@@ -1,0 +1,3853 @@
+import { modeArtSvg } from "./modeArt.js";
+import { formatUsdt } from "../../shared/money.js";
+
+import { venueArt, venueCardCss } from "./venueArt.js";
+
+import { ensureTokens } from "./designTokens.js";
+
+import { ensureOverlayStyles } from "./overlayPrimitive.js";
+
+import { uiTicker } from "./uiTicker.js";
+
+import { initialsFor } from "./initials.js";
+
+import { PRACTICE_LEVELS } from "../practice/practiceLevels.js";
+
+import {
+    FEEDBACK,
+    TONE,
+    insufficientBalanceText,
+    leftKnockoutText
+} from "./Feedback.js";
+
+import {
+    STAKE_TIERS,
+    DEFAULT_STAKE_ID,
+    findStake,
+    describeStakes,
+    winnerPrizeUnits,
+    LOBBY_MODES,
+    DEFAULT_MODE_ID,
+    findMode,
+    modePrizeUnits,
+    modeWinnerMultiple,
+    platformFeePercentText
+} from "../../match/StakeConfig.js";
+
+// ============================================================
+// LOBBY VIEW
+// ============================================================
+//
+// The commercial lobby: who you are, what you have, and which
+// table you want to play on.
+//
+// ---- what this view does NOT do ----
+// No socket, no joinMatchmaking, no readyPaidMatch, no
+// ViewState, no navigation, no page reload. Picking a room calls
+// onPlay(entryFeeUnits, tier) and stops there; where that goes
+// is AppShell's decision. Logout clears the session and hands
+// control back through onLogout.
+//
+// ---- the money rule ----
+// Every figure rendered here is presentation. The amounts come
+// from src/match/StakeConfig.js, which the server does not read
+// and does not trust. A player who edits them sees a lobby
+// offering a stake the server refuses - server/config/stakes.js
+// decides what may actually be charged, and the wallet row under
+// FOR UPDATE decides whether it can be. There is deliberately no
+// input control anywhere in this view: a client must never name
+// an amount, only pick one of a fixed set.
+//
+// ---- Play is armed from exactly one place ----
+// Buttons start disabled with NO click handler attached. A
+// handler that early-returns can be defeated by an accidental
+// `disabled = false`; a button with nothing bound to it cannot
+// call anything under any circumstance. setPlayEnabled(true)
+// attaches them, and main3d.js is the only caller.
+
+const STYLE_ID = "pool3d-lobby-style";
+
+/**
+ * Every amount the lobby prints, with thousands separators: the
+ * venues run from 1 to 32,768 USDT and a 16-player prize to
+ * 471,859.2. Display only - nothing here is read back as a number.
+ */
+const money = (units) => formatUsdt(units, { group: true });
+
+/**
+ * The default stake, in smallest units.
+ *
+ * Retained as a named export because AppShell, main3d and the
+ * existing suites import it. It is the default venue's fee - the
+ * single source is StakeConfig, not a second literal.
+ */
+export const STAKE_UNITS =
+    findStake(DEFAULT_STAKE_ID).entryFeeUnits;
+
+const BALANCE_UNAVAILABLE = "Balance unavailable";
+
+/**
+ * How often an open lobby asks how many people are at the tables.
+ * The server shares one read between requests for a few seconds,
+ * so this sets freshness, not load.
+ */
+export const ACTIVITY_POLL_MS = 20_000;
+
+// How long a lobby status message stays on screen before it fades
+// (2026-12-07). Long enough to read two lines; a tap dismisses it
+// sooner. A BUSY message ("Joining...") stays until it is replaced.
+export const STATUS_TOAST_MS = 6_000;
+
+/**
+ * `active` means "this is where you already are or can go".
+ * Friends stays inert because it has no UI or flow behind it -
+ * lighting it up would promise a screen that does not exist.
+ * `navigates` marks the ones that leave the lobby.
+ *
+ * TOURNAMENT became active when the tournament list and bracket
+ * screens landed. Like the other two, it reaches them through
+ * onNavigate, which takes an id and cannot carry a stake.
+ */
+// ---- CP163: THE SIDEBAR STOPPED PROMISING THINGS ----
+//
+// PLAY and 1V1 were both `active: true` with no `navigates`, so
+// both rendered in the lit "you can go here" style and neither
+// had a click handler. Two of the six entries were decoration
+// that looked like navigation.
+//
+// FRIENDS was honest in intent - the comment above says lighting
+// it up "would promise a screen that does not exist" - but 40%
+// opacity is the same treatment a temporarily-disabled control
+// gets, so it read as "not yet" rather than "not built".
+//
+// Three corrections, none of which invents a screen:
+//
+//   play    `current`. It is not a destination, it is where you
+//           already are: the room grid to the right IS quick
+//           play. Rendered as the selected section, not as a
+//           link, and deliberately not clickable.
+//
+//   1v1     REMOVED. Every room in the grid is 1v1, so it named
+//           no destination the lobby did not already show. A nav
+//           entry whose honest behaviour is "do nothing, you are
+//           already there" is a duplicate of `play`.
+//
+//   friends `soon`. Still inert, now says so in words instead of
+//           relying on opacity to carry the message.
+//
+// 2026-12-07: FRIENDS is a real screen now (FriendsView, backed by
+// /api/friends), so it is `active` and `navigates` like the
+// others. Its honesty moved to the screen: there is no challenge
+// button there, because there is no challenge flow yet.
+const NAV_ITEMS = [
+    { id: "play", label: "PLAY", active: true, current: true },
+    { id: "leaderboard", label: "LEADERBOARD", active: true,
+        navigates: true },
+    { id: "profile", label: "PROFILE", active: true,
+        navigates: true },
+    // CP215. Reaches a real screen: the balance behind it is the
+    // server's own, and the screen says plainly that depositing
+    // and withdrawing are not available yet. Listed as `active`
+    // rather than `soon` because the destination exists - the
+    // honesty lives on the wallet screen, not in this label.
+    { id: "wallet", label: "WALLET", active: true,
+        navigates: true },
+    { id: "tournament", label: "TOURNAMENT", active: true,
+        navigates: true },
+    { id: "friends", label: "FRIENDS", active: true,
+        navigates: true }
+];
+
+/** How many friends the lobby strip shows before "+N". */
+export const LOBBY_FRIENDS_SHOWN = 8;
+
+// One small line icon per nav entry, drawn here rather than
+// loaded: no image request, no copied artwork, and currentColor
+// lets each icon follow its entry's idle / current colour. Static
+// strings only - nothing a player types ever reaches innerHTML.
+export const NAV_ICONS = Object.freeze({
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.6v6.8l5.4-3.4z" fill="currentColor"/></svg>',
+    leaderboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20v-6h4.5v6M9.5 20V9h5v11M14.5 20v-8H19v8"/><path d="m12 3.2.7 1.4 1.5.2-1.1 1 .3 1.5-1.4-.7-1.4.7.3-1.5-1.1-1 1.5-.2z" fill="currentColor" stroke-width="0.8"/></svg>',
+    profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.6-4 3.6-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 7.5V5.8A1.8 1.8 0 0 0 16.2 4H5.5A2.5 2.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/><path d="M3.3 7.5H19a1 1 0 0 1 1 1V10"/><path d="M21 10h-4.5a3 3 0 0 0 0 6H21z"/><circle cx="16.6" cy="13" r=".9" fill="currentColor" stroke="none"/></svg>',
+    tournament: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5a3 3 0 0 0 3.2 4M16.5 6h3a3 3 0 0 1-3.2 4M12 13.5V17M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
+    friends: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c.5-3.4 3-5.4 6.2-5.4s5.7 2 6.2 5.4"/><path d="M15.5 5.4a3.2 3.2 0 0 1 0 6.2M17.4 14.3c2 .6 3.4 2.4 3.8 5.2"/></svg>'
+});
+
+const CSS = `
+/* ---- CP163: the local palette declaration is gone ----
+ *
+ * This opened with a local .p3d-lobby rule re-declaring
+ * --p3d-gold as #e9c877, one of ten copies of that hex across
+ * this directory. designTokens.js
+ * now declares it on :root with the identical value, so the
+ * shadow was doing nothing except making the product's accent
+ * unchangeable in one place.
+ *
+ * Every var() below keeps a literal fallback. Not defensiveness
+ * for its own sake: the token sheet and this sheet are injected
+ * by two different calls, and a lobby that rendered colourless
+ * because one of them was skipped would be a worse bug than the
+ * duplication this replaces. The fallbacks are the same values
+ * the file shipped yesterday, so the computed style is
+ * unchanged either way. */
+/* ---- CP175: OFF THE LEGACY OVERLAY FAMILY ----
+ *
+ * The lobby used .p3d-over / .p3d-over--show / .p3d-over__card,
+ * which are declared in GameplayHUD and shared by eight other
+ * surfaces. It now uses the explicit primitive instead:
+ * .p3d-scrim, .p3d-scrim--show and .p3d-panel.
+ *
+ * The legacy family is NOT touched - the other consumers still
+ * depend on it and are migrated one checkpoint at a time.
+ *
+ * ---- WHAT THE LEGACY BASE WAS QUIETLY PROVIDING ----
+ *
+ * The primitive is deliberately narrower than .p3d-over was, so
+ * three declarations the lobby never wrote for itself have to be
+ * written now or they would silently disappear:
+ *
+ *   scrim background   rgba(6, 8, 10, 0.55) - the backdrop dim
+ *   scrim transition   280ms - .p3d-over's, not the tournament
+ *                      overlays' 200ms
+ *   card background    rgba(20, 15, 12, 0.94)
+ *   card border-radius 14px - the mobile block resets it to 0,
+ *                      which only reads as a reset if something
+ *                      set it first
+ *
+ * All four are copied at their existing values, so the rendered
+ * result is unchanged. They are the reason this migration is
+ * larger than the three tournament ones: those views already
+ * declared their own scrim and card, the lobby did not.
+ *
+ * min-width is carried for the same reason. It is arguably inert
+ * - the width declaration exceeds it at every viewport - but
+ * that is a conclusion from reading, not from running, and a
+ * migration is the wrong place to act on one. */
+.p3d-lobby {
+    background: rgba(6, 8, 10, 0.55);
+    transition: opacity 280ms ease;
+}
+
+/* The card selector changed from the descendant form
+ * .p3d-lobby .p3d-over__card to a class of its own, so the lobby
+ * no longer reaches into the legacy family to style itself.
+ * overflow-y, overflow-x, border and box-shadow now come from
+ * .p3d-panel. */
+.p3d-lobby__card {
+    min-width: clamp(240px, 26vw, 380px);
+    width: min(1100px, 96vw);
+    max-width: 96vw;
+    max-height: 92vh;
+    padding: clamp(14px, 2vw, 26px);
+    text-align: left;
+    border-radius: 14px;
+    background: rgba(20, 15, 12, 0.94);
+}
+
+/* ---- CP314: PREMIUM DEPTH, ON ITS OWN ELEMENT ----
+ *
+ * The reference mock's frame is
+ * radial-gradient(circle at center, #2c1b12, #0a0604).
+ *
+ * It is applied to __main rather than to __card because CP175
+ * made the card's background and overflow part of a contract:
+ * LobbyViewTest 29f2 requires overflow-x to stay on .p3d-panel,
+ * and 29h2 pins the card's own background to the exact
+ * rgba(20, 15, 12, 0.94). Both fired when the first draft of
+ * this rule put the gradient and an overflow-x on .p3d-lobby__card.
+ *
+ * They are right and the draft was wrong: the panel primitive
+ * owns scroll and surface, and a redesign is not a reason to
+ * take them back. The depth goes on the element CP314 actually
+ * introduced content into instead, which gets the same look
+ * without touching either rule. */
+.p3d-lobby__main {
+    background:
+        radial-gradient(
+            ellipse at 50% 0%,
+            rgba(74, 45, 28, 0.5) 0%,
+            rgba(20, 13, 10, 0.18) 55%,
+            rgba(10, 6, 4, 0) 100%);
+    border-radius: 12px;
+}
+
+/* ============================================================
+ * CP314: HERO
+ * ============================================================ */
+.p3d-lobby__hero {
+    text-align: center;
+    padding: clamp(10px, 2.4vw, 22px) 0 clamp(8px, 1.6vw, 16px);
+}
+.p3d-lobby__logo {
+    font: 800 clamp(26px, 7vw, 40px)/1 system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    color: var(--p3d-gold, #e9c877);
+    text-shadow: 0 0 14px rgba(243, 198, 73, 0.35);
+}
+.p3d-lobby__tagline {
+    margin-top: 6px;
+    font: 700 clamp(9px, 2.6vw, 13px)/1.2 system-ui, sans-serif;
+    letter-spacing: 0.34em;
+
+    /* The mock's green. Reused as the product's "crypto" accent,
+     * the same family the balance uses below. */
+    color: #2ea94a;
+
+    /* Letter-spacing on a centred line pushes a trailing gap to
+     * the right; this pulls it back so the text is optically
+     * centred and cannot widen the card. */
+    text-indent: 0.34em;
+}
+
+/* ============================================================
+ * CP314: MODE CARDS
+ * ============================================================ */
+.p3d-lobby__modes {
+    display: grid;
+    gap: clamp(10px, 2.4vw, 14px);
+    margin-bottom: clamp(14px, 3vw, 22px);
+}
+.p3d-lobby__mode {
+    /* button reset - these are real <button>s so they are
+     * focusable and operable from the keyboard. */
+    appearance: none;
+    width: 100%;
+    min-height: 74px;
+    padding: 0 clamp(14px, 4vw, 22px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-radius: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    cursor: pointer;
+    text-align: left;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    transition: transform 120ms ease, border-color 120ms ease;
+}
+.p3d-lobby__mode:active { transform: scale(0.975); }
+.p3d-lobby__mode:hover { border-color: rgba(243, 198, 73, 0.6); }
+.p3d-lobby__mode:focus-visible {
+    outline: 2px solid var(--p3d-gold, #e9c877);
+    outline-offset: 2px;
+}
+.p3d-lobby__mode--1v1 {
+    background: linear-gradient(135deg, #1e7e34 0%, #124a1f 100%);
+}
+.p3d-lobby__mode--tournament {
+    background: linear-gradient(135deg, #5a32a3 0%, #331a63 100%);
+}
+.p3d-lobby__mode-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.p3d-lobby__mode-name {
+    font: 800 clamp(17px, 5vw, 24px)/1 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+
+    /* A long label must wrap or ellipsis rather than widen the
+     * flex row and push the count off the card. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.p3d-lobby__mode-sub {
+    font: 700 clamp(9px, 2.8vw, 12px)/1.2 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    color: var(--p3d-gold, #e9c877);
+}
+.p3d-lobby__mode-count {
+    flex: 0 0 auto;
+    font: 800 clamp(12px, 3.4vw, 16px)/1 system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    padding: 7px 11px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* The transient marker _focusTables() applies. Purely a cue that
+ * the grid below is what 1 VS 1 meant. */
+.p3d-lobby__grid--focus {
+    animation: p3d-lobby-focus 1200ms ease;
+}
+@keyframes p3d-lobby-focus {
+    0%, 100% { filter: none; }
+    35% { filter: drop-shadow(0 0 10px rgba(243, 198, 73, 0.55)); }
+}
+
+/* Motion is decoration. Anyone who has asked the platform for
+ * less of it gets the cue without the movement. */
+@media (prefers-reduced-motion: reduce) {
+    .p3d-lobby__mode { transition: none; }
+    .p3d-lobby__grid--focus { animation: none; }
+}
+
+/* ============================================================
+ * CP314: VENUE PREVIEW - 2026-12-07: A CITY BEHIND THE TABLE
+ * ============================================================
+ *
+ * Each card shows its city (venueArt.js: an inline SVG drawn in
+ * code, no image file) with a little CSS table in front of it. The
+ * table's cloth and rail come from per-venue custom properties that
+ * venueArt.js writes below, in the cloth the venue's table wears in
+ * game, so the card and the match agree. Nothing here is read by
+ * the simulation.
+ *
+ * NOTE: no backticks in this block. It lives inside the CSS
+ * template literal, and one backtick in a comment closes the
+ * literal early - the file still parses far enough to fool
+ * node --check and then throws on import. That cost CP309-B and
+ * CP310 four separate occurrences. */
+.p3d-room__preview {
+    position: relative;
+    height: clamp(56px, 16vw, 84px);
+    margin-bottom: 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(184, 134, 11, 0.55);
+    background: linear-gradient(180deg, #3a2518 0%, #1c110a 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+.p3d-room__art {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+.p3d-room__art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.p3d-room__felt {
+    position: relative;
+    z-index: 2;
+    width: 78%;
+    height: 58%;
+    border-radius: 6px;
+    background: radial-gradient(circle,
+        var(--p3d-felt, #1d8a4e), var(--p3d-felt-deep, #0d5a32));
+    border: 3px solid var(--p3d-felt-rail, #6b4a2a);
+
+    /* Two pocket marks, drawn rather than nested, so the preview
+     * stays a two-element structure. */
+    box-shadow:
+        inset 6px 0 0 -3px rgba(0, 0, 0, 0.85),
+        inset -6px 0 0 -3px rgba(0, 0, 0, 0.85),
+        0 2px 6px rgba(0, 0, 0, 0.5);
+}
+/* One rule per venue: the little table's cloth and rail, the glow
+ * the scene throws, and the gold frame the top venues wear. */
+${venueCardCss()}
+.p3d-lobby__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: clamp(10px, 1.4vw, 16px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.p3d-lobby__brand {
+    font: 800 clamp(16px, 2.1vw, 26px)/1 system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    color: var(--p3d-gold, #e9c877);
+}
+.p3d-lobby__wallet {
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.2vw, 14px);
+}
+.p3d-lobby__balance-block {
+    text-align: right;
+
+    /* CP314: the mock's crypto chip - green on a dark green
+     * field. Applied to the block the balance ALREADY lives in,
+     * so the value element, its label and refreshBalance() are
+     * untouched. */
+    padding: 5px 9px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #153e1b 0%, #0a220e 100%);
+    border: 1px solid #28a745;
+}
+.p3d-lobby__balance-block .p3d-lobby__value { color: #3ddc6b; }
+.p3d-lobby__balance-block .p3d-lobby__label { opacity: 0.8; }
+
+/* The header is the mock's compact top HUD. It was already
+ * flex/space-between; this gives it the gold underline and the
+ * dark bar behind it. */
+.p3d-lobby__header {
+    background: linear-gradient(
+        180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 100%);
+    border-bottom-color: rgba(243, 198, 73, 0.28);
+}
+.p3d-lobby__label {
+    opacity: 0.66;
+    letter-spacing: 0.08em;
+    font-size: clamp(9px, 0.8vw, 11px);
+    display: block;
+}
+.p3d-lobby__value {
+    font-weight: 700;
+    color: var(--p3d-gold-bright, #f0d79a);
+    font-size: clamp(13px, 1.3vw, 18px);
+}
+.p3d-lobby__body {
+    display: flex;
+    gap: clamp(12px, 1.8vw, 24px);
+    padding-top: clamp(12px, 1.6vw, 18px);
+}
+.p3d-lobby__nav {
+    flex: 0 0 clamp(120px, 14vw, 170px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.p3d-lobby__nav-item {
+    padding: clamp(8px, 1vw, 12px) clamp(10px, 1.1vw, 14px);
+    border-radius: 8px;
+    font: 700 clamp(10px, 0.95vw, 13px)/1 system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid transparent;
+}
+.p3d-lobby__nav-item--on {
+    background: var(--p3d-gold-wash, rgba(233, 200, 119, 0.16));
+    border-color: var(--p3d-gold-edge, rgba(233, 200, 119, 0.45));
+    color: var(--p3d-gold, #e9c877);
+}
+.p3d-lobby__nav-item--off { opacity: 0.4; }
+
+/* ---- you are here, not a link ----
+ * PLAY is the section the card is already showing. It is lit so
+ * the sidebar reads as a map, and cursor:default so the pointer
+ * never claims it will do something. */
+.p3d-lobby__nav-item--current { cursor: default; }
+
+/* ---- not built, said in words ----
+ * Opacity alone is how a temporarily-disabled control looks, and
+ * FRIENDS is not temporarily disabled - it has no screen behind
+ * it. The badge says so, so nobody waits for it to load. */
+.p3d-lobby__nav-item--soon {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: not-allowed;
+}
+.p3d-lobby__soon {
+    font-size: clamp(8px, 0.7vw, 9px);
+    letter-spacing: 0.1em;
+    padding: 2px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--p3d-hairline, rgba(255,255,255,0.12));
+    opacity: 0.9;
+}
+
+/* ---- each entry: icon, then its name ----
+ * The icon is appended after the label text, so order: -1 brings
+ * it to the front. On the side rail they sit in a row; the phone
+ * tab bar (arenaTheme.js) stacks them. SOON keeps to the far end. */
+.p3d-lobby__nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.p3d-lobby__nav-item--soon { justify-content: flex-start; }
+.p3d-lobby__nav-item--soon .p3d-lobby__soon { margin-left: auto; }
+.p3d-lobby__nav-icon {
+    order: -1;
+    flex: 0 0 auto;
+    display: inline-flex;
+    width: 18px;
+    height: 18px;
+}
+.p3d-lobby__nav-icon svg { display: block; width: 100%; height: 100%; }
+.p3d-lobby__main { flex: 1 1 auto; min-width: 0; }
+.p3d-lobby__heading {
+    font: 800 clamp(13px, 1.4vw, 18px)/1 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    margin-bottom: clamp(10px, 1.3vw, 16px);
+    color: rgba(255, 255, 255, 0.9);
+}
+.p3d-lobby__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: clamp(10px, 1.2vw, 16px);
+}
+
+/* ---- room cards ---- */
+.p3d-room {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: clamp(12px, 1.3vw, 18px);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(
+        160deg,
+        rgba(38, 28, 20, 0.92),
+        rgba(20, 16, 12, 0.92)
+    );
+}
+.p3d-room__name {
+    font: 800 clamp(12px, 1.2vw, 16px)/1 system-ui, sans-serif;
+    letter-spacing: 0.08em;
+}
+.p3d-room__fee {
+    font: 800 clamp(17px, 2vw, 26px)/1.1 system-ui, sans-serif;
+    color: var(--p3d-gold-bright, #f0d79a);
+}
+.p3d-room__subtitle {
+    font-size: clamp(10px, 0.9vw, 12px);
+    opacity: 0.68;
+    margin-bottom: 6px;
+}
+.p3d-room__prize-label {
+    font-size: clamp(9px, 0.8vw, 11px);
+    letter-spacing: 0.08em;
+    opacity: 0.6;
+}
+.p3d-room__prize {
+    font-weight: 700;
+    color: var(--p3d-prize, #8fe3a8);
+    font-size: clamp(12px, 1.15vw, 15px);
+    margin-bottom: 10px;
+}
+.p3d-room__play { width: 100%; }
+.p3d-room__lock {
+    margin-top: 8px;
+    font-size: clamp(9px, 0.85vw, 11px);
+    line-height: 1.35;
+    color: #ff9c86;
+}
+
+/* ---- the frame: gold for the top venues (venueCardCss) ---- */
+.p3d-room { border-color: var(--p3d-room-frame, rgba(255, 255, 255, 0.14)); }
+
+.p3d-lobby__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: clamp(12px, 1.5vw, 18px);
+    padding-top: clamp(10px, 1.2vw, 14px);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.p3d-btn--disabled {
+    opacity: 0.45;
+    pointer-events: none;
+    cursor: default;
+}
+.p3d-lobby__status {
+    min-height: 1.2em;
+    margin-top: 10px;
+    font-size: clamp(10px, 0.85vw, 12px);
+    opacity: 0.78;
+}
+
+/* ---- CP163: tones, added WITHOUT a second widget ----
+ *
+ * The obvious integration was to mount a Feedback element here.
+ * It was not taken, for two reasons.
+ *
+ * First, .p3d-lobby__status is load-bearing in five Playwright
+ * specs, and matchmaking.spec.js:56 documents that the searching
+ * overlay deliberately shares the class. A new element beside it
+ * would leave two status surfaces where the suite expects one -
+ * which is precisely the "second parallel feedback system" the
+ * lobby should not grow.
+ *
+ * Second, what is worth sharing is the VOCABULARY, not the
+ * widget: one catalogue of states, one set of tones, one rule
+ * about never rendering a server string. showFeedback() below
+ * takes those from Feedback.js and renders them here, into the
+ * element that already exists.
+ *
+ * Tone is additive - the base class is untouched, so every
+ * existing selector and assertion still matches. */
+.p3d-lobby__status--busy { opacity: 0.78; }
+.p3d-lobby__status--info { opacity: 0.78; }
+.p3d-lobby__status--warn {
+    opacity: 1;
+    color: var(--p3d-warn, #e9c877);
+}
+.p3d-lobby__status--error {
+    opacity: 1;
+    color: var(--p3d-error, #ff8080);
+}
+.p3d-lobby__status--ok {
+    opacity: 1;
+    color: var(--p3d-ok, #8fe3a8);
+}
+
+/* ---- searching / opponent-found overlay ----
+   Injected here because this stylesheet is always present by the
+   time a search can start: the lobby is built before Play exists
+   to be pressed. Avoids a second style block for four rules. */
+.p3d-search__title {
+    font: 800 clamp(14px, 1.6vw, 20px)/1.2 system-ui, sans-serif;
+    letter-spacing: 0.08em;
+}
+.p3d-search__room {
+    margin-top: 8px;
+    font-weight: 700;
+    color: var(--p3d-gold, #e9c877);
+    letter-spacing: 0.06em;
+}
+.p3d-search__fee { opacity: 0.75; font-size: clamp(11px,1vw,13px); }
+.p3d-search__vs {
+    margin-top: 12px;
+    font: 800 clamp(13px, 1.4vw, 17px)/1.3 system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    color: #8fe3a8;
+}
+.p3d-search__vs.p3d-hidden { display: none; }
+
+/* ---- two-step lobby: modes, then venues ---- */
+.p3d-lobby__modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 901px) {
+    .p3d-lobby__modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.p3d-lobby__venue-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 4px 0 12px;
+}
+.p3d-lobby__venue-titles { min-width: 0; }
+.p3d-lobby__venue-titles .p3d-lobby__heading { margin: 0; }
+.p3d-lobby__venue-mode {
+    margin-top: 4px;
+    font-size: clamp(11px, 1vw, 13px);
+    opacity: 0.75;
+}
+.p3d-lobby__back {
+    pointer-events: auto;
+    cursor: pointer;
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font: 700 12px/1 system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* ---- who is at the tables (the server's counts) ---- */
+.p3d-lobby__mode-live,
+.p3d-room__live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 700 11px/1.2 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    color: #8fe3a8;
+}
+.p3d-lobby__mode-live::before,
+.p3d-room__live::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 6px currentColor;
+}
+/* An empty mode line keeps its height, so the four mode cards stay
+ * level whether or not a mode has players; a venue card has no
+ * neighbour to line up with, so its empty line takes no room. */
+.p3d-lobby__mode-live { min-height: 1.2em; }
+.p3d-lobby__mode-live:empty { visibility: hidden; }
+.p3d-room__live:empty { display: none; }
+
+/* ---- play again: the last table, one tap ---- */
+.p3d-lobby__again {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: clamp(14px, 3vw, 22px);
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+}
+.p3d-lobby__again-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.p3d-lobby__again-label {
+    font: 700 10px/1 system-ui, sans-serif;
+    letter-spacing: 0.16em;
+    opacity: 0.6;
+}
+.p3d-lobby__again-table {
+    font: 800 15px/1.15 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.p3d-lobby__again-prize { font-size: 12px; opacity: 0.75; }
+.p3d-lobby__again-play {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+}
+
+/* ---- mobile: compact bar, 2-column cards, no overflow ---- */
+@media (max-width: 900px) {
+    /* ---- CP170: FULL-BLEED CARD, HONEST HEIGHT ----
+     *
+     * 100vh is the LAYOUT viewport on iOS Safari and does not
+     * shrink for the URL bar, so a card capped at 100vh runs
+     * under the toolbar and takes its footer - LOG OUT and the
+     * balance - with it. style.css:19-39 already documents this
+     * for the app shell; the overlay cards never got it.
+     *
+     * Fallback first, @supports second, exactly as style.css
+     * does, so a browser without dynamic units keeps 100vh.
+     *
+     * The card is full-bleed here (100vw, radius 0), so its
+     * bottom edge IS the screen edge - hence the inset on the
+     * padding rather than a blanket safe-area rule. */
+    /* CP175: selector only - every declaration below is CP170's,
+     * unchanged. The card is styled by its own class now instead
+     * of by reaching into the legacy .p3d-over__card. */
+    .p3d-lobby__card {
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 100vh;
+        border-radius: 0;
+        padding: 12px;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+    @supports (max-height: 100dvh) {
+        .p3d-lobby__card { max-height: 100dvh; }
+    }
+    /* ---- CP314: NAV BECOMES THE BOTTOM BAR ----
+     *
+     * column-reverse, so the nav that is FIRST in the DOM paints
+     * LAST on mobile. Source order is unchanged, which matters:
+     * the nav is still the first thing after the header for
+     * keyboard and screen-reader users, and no existing test that
+     * walks the DOM sees a different tree.
+     *
+     * The mock's bar is Gift / Friends / Pass / Wallet / Settings.
+     * Those are not this product's sections, and inventing them
+     * would put four labels on screen that lead nowhere. The real
+     * NAV_ITEMS - PLAY, LEADERBOARD, PROFILE, WALLET, TOURNAMENT,
+     * FRIENDS(soon) - keep their existing destinations and their
+     * existing honesty badges, styled as the mock's bar. */
+    .p3d-lobby__body { flex-direction: column-reverse; gap: 12px; }
+    .p3d-lobby__nav {
+        flex: 0 0 auto;
+        flex-direction: row;
+        overflow-x: auto;
+        gap: 6px;
+        -webkit-overflow-scrolling: touch;
+
+        /* The bar itself. Sticky rather than fixed: fixed would
+         * leave it floating over a scrolled card and could cover
+         * the last room card, which the brief explicitly forbids.
+         * Sticky keeps it in flow, so nothing can be trapped
+         * underneath it. */
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        justify-content: space-between;
+        padding: 8px 4px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+        background: rgba(10, 6, 4, 0.95);
+        border-top: 1px solid rgba(243, 198, 73, 0.3);
+    }
+    .p3d-lobby__nav-item--current {
+        color: var(--p3d-gold, #e9c877);
+    }
+
+    /* ---- CP314: MODE CARDS ON A PHONE ---- */
+    .p3d-lobby__modes { gap: 10px; }
+    .p3d-lobby__mode { min-height: 68px; }
+    .p3d-lobby__hero { padding: 6px 0 10px; }
+    /* CP170: 40px -> 44px. The nav scrolls horizontally on
+     * mobile, so these are thumb targets in a row of thumb
+     * targets; 44px is the floor the room and footer buttons
+     * below already use and the value --p3d-touch-min names. */
+    .p3d-lobby__nav-item {
+        flex: 0 0 auto;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+    }
+    .p3d-lobby__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .p3d-room { padding: 11px; }
+    .p3d-room__play { min-height: 44px; }
+    .p3d-lobby__footer .p3d-btn { min-height: 44px; }
+}
+@media (max-width: 380px) {
+    .p3d-lobby__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- venue carousel: one venue at a time, swipe to change ----
+ *
+ * A native horizontal scroller with mandatory scroll-snap. The two
+ * spacer pseudo-elements let the first and last card reach the
+ * centre; card width and spacer width use the same min() so they
+ * stay in step at every size. */
+.p3d-lobby__carousel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.p3d-lobby__grid.p3d-lobby__track {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    /* Room for the centred card's glow, which a scroller clips. */
+    padding: 18px 0 22px;
+    margin: -10px 0 -12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    outline: none;
+}
+.p3d-lobby__track::-webkit-scrollbar { display: none; }
+.p3d-lobby__track::before,
+.p3d-lobby__track::after {
+    content: "";
+    flex: 0 0 max(0px, calc((100% - min(72%, 380px)) / 2 - 12px));
+}
+.p3d-lobby__track > .p3d-room {
+    flex: 0 0 min(72%, 380px);
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+    transform: scale(0.94);
+    opacity: 0.55;
+    cursor: pointer;
+    transition: transform 220ms ease, opacity 220ms ease,
+        border-color 220ms ease, box-shadow 220ms ease;
+}
+.p3d-lobby__track > .p3d-room--active {
+    transform: none;
+    opacity: 1;
+    cursor: default;
+}
+.p3d-lobby__arrow {
+    display: none;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    cursor: pointer;
+    color: inherit;
+    font: 800 24px/1 system-ui, sans-serif;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.p3d-lobby__arrow:disabled { opacity: 0.3; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+    .p3d-lobby__arrow { display: inline-flex; }
+}
+/* Sixteen venues since 2026-12-07, so the dots are narrow: an 8px
+ * dot in an 18 x 28 tap strip, the centred one a 20px bar. Sixteen
+ * of them span 300px, inside a 320px phone. Swipe and the arrows
+ * stay the main way to move; a dot jumps straight to a venue. */
+.p3d-lobby__dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    margin: 2px 0 2px;
+}
+.p3d-lobby__dot {
+    position: relative;
+    flex: 0 0 auto;
+    width: 18px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    background: transparent;
+    transition: width 200ms ease;
+}
+.p3d-lobby__dot::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background-color: var(--p3d-dot, rgba(255, 255, 255, 0.25));
+    transition: width 200ms ease, background-color 200ms ease;
+}
+.p3d-lobby__dot--on { width: 30px; }
+.p3d-lobby__dot--on::before {
+    width: 20px;
+    background-color: var(--p3d-dot-on, var(--p3d-gold, #e9c877));
+}
+.p3d-lobby__swipe-hint {
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    opacity: 0.55;
+}
+@media (hover: hover) and (pointer: fine) {
+    .p3d-lobby__swipe-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .p3d-lobby__track > .p3d-room,
+    .p3d-lobby__dot,
+    .p3d-lobby__dot::before { transition: none; }
+}
+
+/* ============================================================
+ * LIVE NOW + FRIENDS (2026-12-07)
+ * ============================================================
+ * Above CHOOSE A MATCH. LIVE NOW is one line of the server's
+ * counts and hides itself when there are none. FRIENDS is a
+ * scrolling row of initials with an online dot; every part of it
+ * opens the friends screen. Nothing here starts a match. */
+.p3d-lobby__social {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 4px 0 6px;
+}
+.p3d-lobby__pulse {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(198, 255, 90, 0.18);
+    background: linear-gradient(90deg, rgba(198, 255, 90, 0.08), rgba(198, 255, 90, 0.015));
+    font: 700 12px/1 var(--arena-font-body, system-ui, sans-serif);
+    color: var(--arena-text, #EDEFE8);
+    align-self: center;
+    max-width: 100%;
+}
+.p3d-lobby__pulse--off { display: none; }
+.p3d-lobby__pulse-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: var(--arena-lime, #C6FF5A);
+    white-space: nowrap;
+}
+.p3d-lobby__pulse-tag::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff4d4d;
+    box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.6);
+    animation: p3d-lobby-live 1.6s ease-out infinite;
+}
+@keyframes p3d-lobby-live {
+    0% { box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.55); }
+    80%, 100% { box-shadow: 0 0 0 9px rgba(255, 77, 77, 0); }
+}
+.p3d-lobby__pulse-stats {
+    display: inline-flex;
+    gap: 12px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.p3d-lobby__pulse-stat:empty { display: none; }
+.p3d-lobby__pulse-stat + .p3d-lobby__pulse-stat::before {
+    content: "·";
+    margin-right: 12px;
+    color: rgba(237, 239, 232, 0.35);
+}
+.p3d-lobby__friends {
+    padding: 12px 12px 10px;
+    border-radius: 16px;
+    border: 1px solid rgba(237, 239, 232, 0.08);
+    background: rgba(255, 255, 255, 0.025);
+}
+.p3d-lobby__friends-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.p3d-lobby__friends-title {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font: italic 800 17px/1 var(--arena-font-display, system-ui, sans-serif);
+    letter-spacing: 0.06em;
+    color: #fff;
+}
+.p3d-lobby__friends-meta {
+    flex: 1 1 auto;
+    font: 800 10px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.16em;
+    color: var(--arena-lime, #C6FF5A);
+}
+.p3d-lobby__friends-meta--alert { color: var(--arena-gold, #F7D250); }
+.p3d-lobby__friends-add {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(198, 255, 90, 0.45);
+    background: rgba(198, 255, 90, 0.08);
+    color: var(--arena-lime, #C6FF5A);
+    font: 800 11px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.12em;
+    cursor: pointer;
+}
+.p3d-lobby__friends-list {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    padding: 2px 2px 4px;
+}
+.p3d-lobby__friends-list::-webkit-scrollbar { display: none; }
+.p3d-lobby__friend {
+    flex: none;
+    width: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: inherit;
+}
+.p3d-lobby__friend-ava {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font: 800 15px/1 var(--arena-font-display, system-ui, sans-serif);
+    color: #fff;
+    background: radial-gradient(circle at 35% 30%, #2b3227, #0b0e0a 72%);
+    border: 2px solid rgba(237, 239, 232, 0.22);
+}
+.p3d-lobby__friend--on .p3d-lobby__friend-ava {
+    border-color: rgba(198, 255, 90, 0.85);
+    box-shadow: 0 0 14px rgba(198, 255, 90, 0.25);
+}
+.p3d-lobby__friend-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid #050605;
+    background: #59605a;
+}
+.p3d-lobby__friend--on .p3d-lobby__friend-dot {
+    background: var(--arena-lime, #C6FF5A);
+}
+.p3d-lobby__friend--more .p3d-lobby__friend-ava { font-size: 13px; }
+.p3d-lobby__friend-name {
+    max-width: 58px;
+    font: 700 10px/1.1 var(--arena-font-body, system-ui, sans-serif);
+    color: rgba(237, 239, 232, 0.8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.p3d-lobby__friends-invite {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px dashed rgba(237, 239, 232, 0.16);
+    background: none;
+    color: rgba(237, 239, 232, 0.6);
+    font: 600 12px/1.4 var(--arena-font-body, system-ui, sans-serif);
+    text-align: left;
+    cursor: pointer;
+}
+@media (max-width: 900px) {
+    /* 2026-12-08: LIVE NOW and FRIENDS used to be pulled to the top
+     * here (order: -1), ahead of the match modes. They now keep
+     * their place in the page, after practice; the theme's spacer
+     * (.p3d-lobby__main::before) goes last, so a tall phone's spare
+     * room is at the foot of the lobby and not above the modes. */
+    .p3d-lobby__social { order: 0; }
+    /* The install-as-app card (2026-12-07), when it shows, ahead of
+     * those: the very top of the lobby. */
+    .p3d-lobby__banner { order: -2; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .p3d-lobby__pulse-tag::before { animation: none; }
+}
+`;
+
+function ensureStyle(doc) {
+
+    // The token sheet first, so every var() below resolves.
+    // Idempotent by id, so this costs one Map lookup per render.
+    ensureTokens(doc);
+
+    // ---- CP175: THEN THE OVERLAY PRIMITIVE ----
+    //
+    // .p3d-scrim and .p3d-lobby have identical specificity, as do
+    // .p3d-panel and .p3d-lobby__card, so on any property both
+    // declare the LATER sheet wins. Injecting the shared one
+    // first is what lets the lobby keep its own backdrop,
+    // transition, radius and card background. No !important.
+    ensureOverlayStyles(doc);
+
+    if (doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+export default class LobbyView {
+
+    /**
+     * @param {object} options
+     * @param {object} options.authClient - userId + logout().
+     * @param {object} options.walletClient - getMyWallet().
+     * @param {Function} [options.onPlay] - (entryFeeUnits, tier).
+     *   Attached ONLY when setPlayEnabled(true) is called.
+     * @param {Function} [options.onLogout]
+     * @param {Function} [options.onDeposit]
+     * @param {Document} [options.document]
+     */
+    constructor(options = {}) {
+
+        const {
+            authClient = null,
+            walletClient = null,
+            onPlay = null,
+            onLogout = null,
+            onDeposit = null,
+            onNavigate = null,
+            onTournamentPlay = null,
+            onFairPlay = null,
+            activityClient = null,
+            friendsClient = null,
+            document: doc =
+                (typeof document !== "undefined" ? document : null)
+        } = options;
+
+        this.authClient = authClient;
+        this.walletClient = walletClient;
+        this.onPlay = onPlay;
+        this.onLogout = onLogout;
+        this.onDeposit = onDeposit;
+
+        // 4X / 8X / 16X. Receives { size, entryFeeUnits, tier,
+        // mode }; the caller asks the server for a seat
+        // (TournamentClient.quickJoin) and calls releasePlay() if
+        // that fails. 2X still goes through onPlay.
+        this.onTournamentPlay = onTournamentPlay;
+
+        // PRACTICE (2026-12-07): (level) => void, set by main3d. A
+        // free game against the computer on this device; nothing a
+        // practice button does can reach the wallet or the server.
+        this.onPractice = null;
+        this.practiceButtons = new Map();
+        this.practiceEl = null;
+        this.selectedModeId = DEFAULT_MODE_ID;
+        this.modeButtons = new Map();
+
+        // Sidebar navigation. Deliberately a different slot from
+        // onPlay - nothing reached through here can queue a
+        // match or touch a stake.
+        this.onNavigate = onNavigate;
+
+        // FAIR PLAY (2026-12-08): opens the page that says how
+        // matches are judged and paid. Words only - nothing reached
+        // through here can queue a match or touch a stake.
+        this.onFairPlay = onFairPlay;
+        this.doc = doc;
+
+        this.playEnabled = false;
+
+        // The balance the SERVER last reported, or null for "not
+        // known". Never defaulted to 0: an unfetched zero would
+        // lock every room on a wallet that may be full.
+        this._balanceUnits = null;
+
+        /** id -> {tier, button, handler, lockEl, cardEl, prizeEl} */
+        this.rooms = new Map();
+
+        // The venue carousel: which card is centred, and its dots.
+        // null until a mode is first chosen, then remembered across
+        // mode changes, so "8X at CLUB, back, 4X" stays on CLUB.
+        this.activeVenueId = null;
+        this.venueDots = [];
+        this._scrollFrame = null;
+
+        // PLAY AGAIN: the table this player last pressed PLAY on,
+        // as ids only ({ userId, modeId, tierId }). The amounts are
+        // always read back from StakeConfig, never remembered.
+        // In memory, so a reload or a logout forgets it.
+        this._lastPlay = null;
+        this._playAgainHandler = null;
+        this.playAgainEl = null;
+        this.playAgainButton = null;
+
+        // Who is at the tables: the server's counts, keyed
+        // "size:entryFeeUnits", or null for "not known" - which
+        // renders as no numbers at all, never as zero.
+        this.activityClient = activityClient;
+        this._activity = null;
+
+        // Players with a live socket, from the same answer; null
+        // when unknown, which hides the number rather than show 0.
+        this._online = null;
+
+        // Friends for the strip above CHOOSE A MATCH: the server's
+        // {friends, incoming} or null for "not known yet".
+        this.friendsClient = friendsClient;
+        this._friends = null;
+        this._friendsPending = null;
+        this._activityPending = null;
+        this._activityStop = null;
+        this._activityTick = null;
+        this.modeLiveEls = new Map();
+
+        // Shared in-flight promise. A second refreshBalance()
+        // while one is running returns the SAME promise rather
+        // than issuing a second request.
+        this._pending = null;
+
+        this.element = null;
+
+        if (this.doc) {
+            this._build();
+        }
+
+    }
+
+    _el(tag, className, text) {
+
+        const node = this.doc.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+
+    }
+
+    _build() {
+
+        const doc = this.doc;
+
+        ensureStyle(doc);
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        // ---- CP175: THE EXPLICIT PRIMITIVE, NOT THE LEGACY ----
+        //
+        // Was "p3d-over p3d-over--show p3d-lobby". The legacy
+        // family stays alive for the eight surfaces still on it;
+        // the lobby simply no longer uses it, and carries no
+        // .p3d-over alias.
+        //
+        // --show is baked in because this view has no open/closed
+        // state: there is no _applyVisibility here, and ViewState
+        // hides the lobby with display:none rather than by
+        // removing a modifier. So the element is always shown
+        // and always carries both scrim classes.
+        this.element = el(
+            "div", "p3d-scrim p3d-scrim--show p3d-lobby");
+
+        // Held on `this` so a test can reach it directly and
+        // match its classes token-exactly, as the three migrated
+        // tournament views already allow.
+        const card = el("div", "p3d-panel p3d-lobby__card");
+
+        this.card = card;
+
+        card.appendChild(this._buildHeader());
+        card.appendChild(this._buildBody());
+
+        this.statusEl = el("div", "p3d-lobby__status", "");
+
+        // Read out when it changes, and a tap puts it away (see
+        // _popStatus). Probed: the DOM-free tests' stand-in nodes
+        // carry neither method.
+        if (typeof this.statusEl.setAttribute === "function") {
+            this.statusEl.setAttribute("role", "status");
+            this.statusEl.setAttribute("aria-live", "polite");
+        }
+
+        if (typeof this.statusEl.addEventListener === "function") {
+            this.statusEl.addEventListener("click", () =>
+                this._dismissStatus());
+        }
+
+        card.appendChild(this.statusEl);
+        card.appendChild(this._buildFooter());
+
+        this.element.appendChild(card);
+
+    }
+
+    _buildHeader() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const header = el("div", "p3d-lobby__header");
+
+        header.appendChild(el("div", "p3d-lobby__brand", "8BALLX"));
+
+        const wallet = el("div", "p3d-lobby__wallet");
+
+        const block = el("div", "p3d-lobby__balance-block");
+
+        block.appendChild(el("span", "p3d-lobby__label", "BALANCE"));
+
+        // Starts unavailable rather than "0 USDT" - a zero we have
+        // not fetched is a lie, and this one is about money.
+        this.balanceEl = el(
+            "span", "p3d-lobby__value", BALANCE_UNAVAILABLE
+        );
+
+        block.appendChild(this.balanceEl);
+
+        // ---- CP163: DEPOSIT STOPPED LOOKING LIVE ----
+        //
+        // It was a normal-weight button that, when pressed, wrote
+        // "Deposits are not available yet." into the status line.
+        // So the only way to discover that the platform cannot
+        // take money was to try to give it some - and on a page
+        // whose entire purpose is staking real USDT, a button
+        // that looks like it takes deposits and does not is the
+        // worst affordance on the screen.
+        //
+        // It now states its condition before it is pressed, and
+        // follows this file's own rule from the header: a handler
+        // that early-returns can be defeated by an accidental
+        // `disabled = false`, so an unavailable control gets NO
+        // listener rather than a guarded one.
+        //
+        // The wiring is unchanged and nothing new was built. When
+        // onDeposit is supplied - a real deposit flow existing -
+        // the button arms itself exactly as before.
+        const depositReady = typeof this.onDeposit === "function";
+
+        this.depositButton = el(
+            "button",
+            depositReady
+                ? "p3d-btn"
+                : "p3d-btn p3d-btn--disabled",
+            depositReady ? "DEPOSIT" : "DEPOSIT SOON"
+        );
+
+        this.depositButton.type = "button";
+        this.depositButton.disabled = !depositReady;
+
+        if (depositReady) {
+
+            this.depositButton.addEventListener("click", () => {
+                this.onDeposit();
+            });
+
+        } else {
+
+            this.depositButton.setAttribute?.(
+                "aria-disabled", "true");
+
+        }
+
+        wallet.append(block, this.depositButton);
+
+        header.appendChild(wallet);
+
+        return header;
+
+    }
+
+    _buildBody() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const body = el("div", "p3d-lobby__body");
+
+        // ---- sidebar ----
+        const nav = el("div", "p3d-lobby__nav");
+
+        this.navEls = {};
+
+        for (const item of NAV_ITEMS) {
+
+            const node = el(
+                "div",
+                "p3d-lobby__nav-item " +
+                (item.active
+                    ? "p3d-lobby__nav-item--on"
+                    : "p3d-lobby__nav-item--off") +
+                (item.current
+                    ? " p3d-lobby__nav-item--current"
+                    : "") +
+                (item.soon ? " p3d-lobby__nav-item--soon" : ""),
+                item.label
+            );
+
+            // ---- the badge is the honesty ----
+            //
+            // Appended rather than folded into the label so the
+            // label stays exactly "FRIENDS" for anything matching
+            // on text, and so the word SOON is a separate node a
+            // test can assert on.
+            if (item.soon) {
+                node.appendChild(el("span", "p3d-lobby__soon",
+                    "SOON"));
+            }
+
+            // The icon. Decorative: the label already names the
+            // entry, so screen readers skip it. CSS `order` puts it
+            // first on screen while the label stays the node's
+            // own text for anything that reads it.
+            if (NAV_ICONS[item.id]) {
+                const icon = el("span", "p3d-lobby__nav-icon");
+                icon.setAttribute?.("aria-hidden", "true");
+                icon.innerHTML = NAV_ICONS[item.id];
+                node.appendChild(icon);
+            }
+
+            // Announced, not just styled. A sidebar entry that
+            // looks unavailable but reads as a normal item to a
+            // screen reader is only honest to people who can see
+            // the opacity.
+            if (item.current) {
+                node.setAttribute?.("aria-current", "page");
+            }
+
+            if (!item.active) {
+                node.setAttribute?.("aria-disabled", "true");
+            }
+
+            // Only the ones that lead somewhere are clickable.
+            // `current` is deliberately excluded: PLAY is the
+            // section already on screen, and binding a handler
+            // that re-shows it would be motion without movement.
+            //
+            // The file's own rule from the header applies - a
+            // control with nothing bound to it cannot call
+            // anything under any circumstance - so an entry with
+            // no destination gets no listener at all rather than
+            // a handler that early-returns.
+            if (item.navigates) {
+
+                node.addEventListener("click", () => {
+
+                    if (typeof this.onNavigate === "function") {
+                        this.onNavigate(item.id);
+                    }
+
+                });
+
+            }
+
+            nav.appendChild(node);
+
+            this.navEls[item.id] = node;
+
+        }
+
+        // ---- rooms ----
+        const main = el("div", "p3d-lobby__main");
+
+        // ============================================================
+        // CP314: THE HERO AND THE TWO MODE CARDS
+        // ============================================================
+        //
+        // From the supplied reference mock: centred "8 POOL" /
+        // "MULTIPLAYER CRYPTO" branding above large mode cards.
+        //
+        // ---- WHY TWO CARDS AND NOT FOUR ----
+        //
+        // The mock shows 1vs1 / 1vs3 / 1vs7 / 1vs15 with 2x/4x/8x/16x
+        // prize pools. Three of those do not exist:
+        // StakeConfig.PLAYERS_PER_MATCH is 2, and the only match
+        // modes the server knows are 1V1 (MatchmakingService.js:115,
+        // 218, 322) and TOURNAMENT (MatchService.js:68). Rendering
+        // the other three would be advertising matchmaking that
+        // cannot run, so only the two real ones are here.
+        //
+        // PLATFORM_FEE_BPS is 1000 (10%), so the honest 1v1 figure is
+        // a 2x pot paying 1.8x to the winner. The figure shown is derived from
+        // winnerPrizeUnits() on each card below, never hard-coded.
+        //
+        // ---- THESE ARE NAVIGATION, NOT A STATE MACHINE ----
+        //
+        // 1 VS 1 owns no state. It scrolls to the room grid that is
+        // already mounted and marks it as the focused section. The
+        // sixteen .p3d-room cards remain the actual matchmaking
+        // controls, mounted and actionable from first paint, which
+        // is what the 18 e2e specs that click .p3d-room__play
+        // immediately after sign-in depend on.
+        //
+        // TOURNAMENT forwards to the EXISTING onNavigate("tournament")
+        // handler - the same one the nav entry uses. No tournament
+        // behaviour is added here.
+        // LIVE NOW and FRIENDS (2026-12-07). On a phone they take
+        // the top of the free space; the match step stays down by
+        // the thumb (see .p3d-lobby__social in the stylesheet).
+        // A slot for a card main3d hands in (the install-as-app card,
+        // 2026-12-07), above everything else in the lobby.
+        this.bannerSlot = el("div", "p3d-lobby__banner");
+        main.appendChild(this.bannerSlot);
+
+        // 2026-12-08: the friends card used to sit here, above the
+        // match modes - an empty box in the best spot on the screen
+        // for anyone without friends yet. What the player came for
+        // goes first; the card is added after practice, below.
+
+        const hero = el("div", "p3d-lobby__hero");
+
+        hero.appendChild(el("div", "p3d-lobby__logo", "CHOOSE A MATCH"));
+
+        hero.appendChild(
+            el("div", "p3d-lobby__tagline", "FIXED ENTRY PER VENUE · REAL USDT"));
+
+        // THE STREAK (2026-12-08): "DAY 3 · 4 more days in a row for
+        // the Seven Day cue". Empty - and hidden - until the server
+        // has counted today (see setStreak). Words only.
+        this.streakEl = el("div", "p3d-lobby__streak", "");
+        this.streakEl.setAttribute?.("role", "status");
+        hero.appendChild(this.streakEl);
+
+        main.appendChild(hero);
+        this.heroEl = hero;
+
+        // ---- STEP 1: FOUR MODES ----
+        //
+        // 2X is a one-on-one match; 4X / 8X / 16X are knockouts of
+        // that many players, winner takes all. Choosing one opens
+        // step 2, the venues. Nothing here starts a match.
+        const modes = el("div", "p3d-lobby__modes");
+
+        for (const mode of LOBBY_MODES) {
+
+            const card = el(
+                "button", `p3d-lobby__mode p3d-lobby__mode--${mode.id}`);
+            card.type = "button";
+
+            // 2026-12-08, the cards redesigned: a drawing of the mode,
+            // the prize first, a colour per mode (arenaTheme.js). The
+            // figures are the same ones, from the same function.
+            const art = el("span", "p3d-lobby__mode-art");
+            art.setAttribute?.("aria-hidden", "true");
+            // numbers in, shapes out: see modeArt.js
+            art.innerHTML = modeArtSvg(mode.size);
+            card.appendChild(art);
+
+            const info = el("span", "p3d-lobby__mode-info");
+            info.appendChild(el("span", "p3d-lobby__mode-prize",
+                `WIN ${modeWinnerMultiple(mode.size)}`));
+            info.appendChild(
+                el("span", "p3d-lobby__mode-name", mode.title));
+            info.appendChild(el("span", "p3d-lobby__mode-sub",
+                // Plain words (2026-12-08): "Pot 2× · winner 1.8×"
+                // needed working out. The figure is the same one,
+                // from the same function.
+                // One short line for every mode: the title already
+                // says how many players, and the venue step says
+                // which are knockouts.
+                //
+                // The fee is said on the card (2026-12-08): 1.8x is
+                // what is left of a 2x pot, and a player should not
+                // have to work out where the rest went.
+                `of your entry · after ${platformFeePercentText()} fee`));
+
+            // Who is in this mode right now, from the server's
+            // counts. Empty - and hidden - until they arrive.
+            const live = el("span", "p3d-lobby__mode-live", "");
+            info.appendChild(live);
+            this.modeLiveEls.set(mode.id, live);
+
+            card.appendChild(info);
+            card.appendChild(
+                el("span", "p3d-lobby__mode-count", mode.label));
+
+            card.setAttribute?.(
+                "aria-label", `${mode.label}, ${mode.title}: choose a venue`);
+            card.addEventListener("click", () => this.selectMode(mode.id));
+
+            this.modeButtons.set(mode.id, card);
+            modes.appendChild(card);
+
+        }
+
+        this.modeOneVsOneButton = this.modeButtons.get("2x");
+        this.modesEl = modes;
+        main.appendChild(modes);
+
+        // The two house rules a new player meets in their first
+        // game (2026-12-08): every shot names its pocket, and every
+        // shot has 30 seconds. Said here so neither is a surprise
+        // at the table. Words only.
+        const rules = el("div", "p3d-lobby__rules");
+        rules.appendChild(el("span", "p3d-lobby__rules-tag", "RULES"));
+        rules.appendChild(el("span", "p3d-lobby__rules-text",
+            "Once groups are set, call your pocket · wrong pocket is a foul · 30 seconds a shot"));
+
+        // How matches are judged and paid, one tap away (2026-12-08).
+        const fair = el("button", "p3d-lobby__fair", "FAIR PLAY ›");
+        fair.type = "button";
+        fair.setAttribute?.("aria-label", "Fair play: how matches are judged and paid");
+        fair.addEventListener("click", () => {
+            if (typeof this.onFairPlay === "function") {
+                this.onFairPlay();
+            }
+        });
+        rules.appendChild(fair);
+        this.fairPlayButton = fair;
+        main.appendChild(rules);
+
+        // ---- PLAY AGAIN: the last table, one tap ----
+        //
+        // After a game the player usually wants the same table
+        // again. This row names it (mode and venue) and plays it
+        // through the venue's OWN guarded path: playAgain() hands
+        // the room to _onRoomClicked, so a short balance still goes
+        // to Deposit, a double tap still sends one join, and the
+        // row can no more name an amount than a venue card can.
+        // Hidden until this player has pressed PLAY once, and on
+        // the venue step, where that venue's PLAY is on screen.
+        const again = el("div", "p3d-lobby__again");
+        again.style.display = "none";
+
+        const againInfo = el("div", "p3d-lobby__again-info");
+        againInfo.appendChild(
+            el("span", "p3d-lobby__again-label", "PLAY AGAIN"));
+        this.playAgainTableEl = el("span", "p3d-lobby__again-table", "");
+        this.playAgainPrizeEl = el("span", "p3d-lobby__again-prize", "");
+        againInfo.append(this.playAgainTableEl, this.playAgainPrizeEl);
+
+        // Starts disabled with nothing bound, like every room.
+        this.playAgainButton = el(
+            "button", "p3d-btn p3d-lobby__again-play p3d-btn--disabled", "");
+        this.playAgainButton.type = "button";
+        this.playAgainButton.disabled = true;
+
+        again.append(againInfo, this.playAgainButton);
+        this.playAgainEl = again;
+        main.appendChild(again);
+
+        // ---- PRACTICE: free, against the computer (2026-12-07) ----
+        //
+        // One button per level. Each asks main3d for a practice game
+        // and nothing else: no stake, no search, no balance check,
+        // because none of those apply. The opponent is named
+        // COMPUTER on the table for the whole game.
+        const practice = el("div", "p3d-lobby__practice");
+
+        const practiceInfo = el("div", "p3d-lobby__practice-info");
+        practiceInfo.appendChild(
+            el("span", "p3d-lobby__practice-label", "PRACTICE"));
+        practiceInfo.appendChild(
+            el("span", "p3d-lobby__practice-title", "vs the computer"));
+        practiceInfo.appendChild(
+            el("span", "p3d-lobby__practice-sub", "Free · no USDT · not ranked"));
+
+        const levels = el("div", "p3d-lobby__practice-levels");
+        levels.setAttribute?.("role", "group");
+        levels.setAttribute?.("aria-label", "Practice against the computer");
+
+        for (const level of PRACTICE_LEVELS) {
+
+            const button = el(
+                "button", "p3d-btn p3d-lobby__practice-level", level.label);
+            button.type = "button";
+            button.setAttribute?.(
+                "aria-label", `Practice against the computer, ${level.label.toLowerCase()}`);
+            button.addEventListener("click", () => this._onPracticeClicked(level.id));
+
+            this.practiceButtons.set(level.id, button);
+            levels.appendChild(button);
+
+        }
+
+        practice.append(practiceInfo, levels);
+        this.practiceEl = practice;
+        main.appendChild(practice);
+
+        main.appendChild(this._buildSocial());
+
+        // ---- STEP 2: VENUES, after a mode is chosen ----
+        const venue = el("div", "p3d-lobby__venue");
+        venue.style.display = "none";
+
+        const venueHead = el("div", "p3d-lobby__venue-head");
+        this.backButton = el("button", "p3d-lobby__back", "‹ MODES");
+        this.backButton.type = "button";
+        this.backButton.setAttribute?.("aria-label", "Back to modes");
+        this.backButton.addEventListener("click", () => this.showModes());
+
+        const venueTitles = el("div", "p3d-lobby__venue-titles");
+        venueTitles.appendChild(
+            el("div", "p3d-lobby__heading", "SELECT VENUE"));
+        this.modeSummaryEl = el("div", "p3d-lobby__venue-mode", "");
+        venueTitles.appendChild(this.modeSummaryEl);
+        venueHead.append(this.backButton, venueTitles);
+        venue.appendChild(venueHead);
+
+        // ---- THE VENUE CAROUSEL ----
+        //
+        // One venue at a time, centred, with its neighbours peeking
+        // in at the sides: swipe, the arrows or the arrow keys
+        // change venue. It is a native horizontal scroller with
+        // scroll-snap, so momentum, edges and trackpads behave the
+        // way the platform does. Every card stays mounted and keeps
+        // its own PLAY button, so .p3d-room__play is a real control
+        // on every card (the e2e specs click it directly) and PLAY
+        // on a peeking card plays that venue.
+        const carousel = el("div", "p3d-lobby__carousel");
+
+        this.prevButton = el(
+            "button", "p3d-lobby__arrow p3d-lobby__arrow--prev", "‹");
+        this.prevButton.type = "button";
+        this.prevButton.setAttribute?.("aria-label", "Previous venue");
+        this.prevButton.addEventListener("click", () => this.stepVenue(-1));
+
+        this.nextButton = el(
+            "button", "p3d-lobby__arrow p3d-lobby__arrow--next", "›");
+        this.nextButton.type = "button";
+        this.nextButton.setAttribute?.("aria-label", "Next venue");
+        this.nextButton.addEventListener("click", () => this.stepVenue(1));
+
+        const grid = el("div", "p3d-lobby__grid p3d-lobby__track");
+        grid.setAttribute?.("role", "group");
+        grid.setAttribute?.("aria-roledescription", "carousel");
+        grid.setAttribute?.("aria-label", "Venues");
+        grid.tabIndex = 0;
+
+        const dots = el("div", "p3d-lobby__dots");
+
+        STAKE_TIERS.forEach((tier, index) => {
+
+            const card = this._buildRoom(tier);
+            const position = `${index + 1} of ${STAKE_TIERS.length}`;
+
+            card.setAttribute?.("aria-roledescription", "slide");
+            card.setAttribute?.("aria-label", `${tier.name}, ${position}`);
+
+            // A tap on a peeking neighbour brings it to the centre.
+            // A tap on its PLAY button is left to the button.
+            card.addEventListener("click", (event) => {
+                const target = event && event.target;
+                if (target && typeof target.closest === "function" &&
+                    target.closest(".p3d-room__play")) {
+                    return;
+                }
+                this.showVenue(index);
+            });
+
+            grid.appendChild(card);
+
+            const dot = el("button", "p3d-lobby__dot", "");
+            dot.type = "button";
+            dot.setAttribute?.("aria-label", `${tier.name}, venue ${position}`);
+            // 2026-12-08: the dots became a stake ladder - each one
+            // shows its venue's entry, so a player can jump straight
+            // to the stake they want. The figure is the tier's own;
+            // it is drawn from this attribute by the stylesheet.
+            dot.setAttribute?.("data-fee",
+                money(tier.entryFeeUnits).replace(/\s*USDT$/i, ""));
+            dot.addEventListener("click", () => this.showVenue(index));
+            this.venueDots.push(dot);
+            dots.appendChild(dot);
+
+        });
+
+        grid.addEventListener("scroll", () => this._onTrackScroll());
+
+        grid.addEventListener("keydown", (event) => {
+            const key = event && event.key;
+            if (key === "ArrowRight" || key === "ArrowLeft") {
+                event.preventDefault?.();
+                this.stepVenue(key === "ArrowRight" ? 1 : -1);
+            }
+        });
+
+        carousel.append(this.prevButton, grid, this.nextButton);
+
+        this.gridEl = grid;
+        this.dotsEl = dots;
+        venue.appendChild(carousel);
+        venue.appendChild(dots);
+        venue.appendChild(
+            el("div", "p3d-lobby__swipe-hint", "Swipe to change venue"));
+        this.venueEl = venue;
+        main.appendChild(venue);
+
+        body.append(nav, main);
+
+        return body;
+
+    }
+
+    /**
+     * One room card.
+     *
+     * The DEFAULT tier's amount element and button are also
+     * exposed as this.stakeEl and this.playButton. They are the
+     * same nodes, not copies - the lobby has one Play surface per
+     * room and the default room is the canonical one.
+     */
+    _buildRoom(tier) {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const card = el("div", `p3d-room p3d-room--${tier.id}`);
+
+        // ---- CP314: THE VENUE PREVIEW ----
+        //
+        // A PURE CSS table - felt, rail, two pocket marks - tinted
+        // for the tier's own `environment` id, which is the same
+        // value TableEnvironmentConfig.environmentForEntryFee()
+        // uses to pick the in-game venue, so the cloth a player
+        // sees here is the cloth they get at the table.
+        //
+        // ---- 2026-12-07: AND THE CITY BEHIND IT ----
+        //
+        // Behind the table, the venue's city (venueArt.js). The
+        // markup is our own inline SVG - presentation attributes
+        // only, no script, no handler, no external reference, every
+        // id prefixed with the venue - so assigning it is inert.
+        // A venue without art still gets its table.
+        const preview = el(
+            "div",
+            "p3d-room__preview " +
+            `p3d-room__preview--${tier.environment}`
+        );
+
+        const art = venueArt(tier.environment);
+
+        if (art) {
+            const scene = el("span", "p3d-room__art", "");
+            scene.innerHTML = art.svg;
+            preview.appendChild(scene);
+        }
+
+        preview.appendChild(el("span", "p3d-room__felt", ""));
+
+        // Decorative only; the card's real text is read from the
+        // elements below.
+        preview.setAttribute?.("aria-hidden", "true");
+
+        card.appendChild(preview);
+
+        card.appendChild(el("div", "p3d-room__name", tier.name));
+
+        const fee = el(
+            "div", "p3d-room__fee", money(tier.entryFeeUnits)
+        );
+
+        card.appendChild(fee);
+
+        card.appendChild(
+            el("div", "p3d-room__subtitle", tier.subtitle)
+        );
+
+        // Who is at this venue in the chosen mode. Empty - and
+        // hidden - until the server's counts arrive.
+        const live = el("div", "p3d-room__live", "");
+
+        card.appendChild(live);
+
+        card.appendChild(
+            // "after 10% fee" (2026-12-08): the figure under this
+            // label is the pot less the fee, and now says so.
+            el("div", "p3d-room__prize-label",
+                `WINNER GETS · AFTER ${platformFeePercentText()} FEE`)
+        );
+
+        const prize = el(
+            "div",
+            "p3d-room__prize",
+            money(winnerPrizeUnits(tier))
+        );
+
+        card.appendChild(prize);
+
+        const button = el(
+            "button", "p3d-btn p3d-room__play p3d-btn--disabled", ""
+        );
+
+        button.type = "button";
+        button.disabled = true;
+
+        card.appendChild(button);
+
+        const lock = el("div", "p3d-room__lock", "");
+
+        card.appendChild(lock);
+
+        const room = {
+            tier,
+            cardEl: card,
+            feeEl: fee,
+            prizeEl: prize,
+            liveEl: live,
+            button,
+            lockEl: lock,
+            handler: null
+        };
+
+        // The balance is not known yet, so this reads
+        // "PLAY · <entry>" until the server's figure lands.
+        button.textContent = this._roomLabel(room);
+
+        this.rooms.set(tier.id, room);
+
+        if (tier.id === DEFAULT_STAKE_ID) {
+            this.stakeEl = fee;
+            this.playButton = button;
+        }
+
+        return card;
+
+    }
+
+    /**
+     * CP314: brings the already-mounted room grid into view.
+     *
+     * The 1 VS 1 card's entire behaviour. It owns no state, shows
+     * and hides nothing, and cannot start a match: the sixteen
+     * .p3d-room cards were already on screen and already armed
+     * before it was pressed. Deliberately NOT a screen swap - see
+     * the note in _buildBody().
+     *
+     * scrollIntoView is feature-detected because the unit suites
+     * run against a DOM double that does not implement it, and a
+     * decorative scroll must never be able to throw inside a
+     * click handler that the lobby depends on.
+     */
+    _focusTables() {
+
+        const grid = this.gridEl;
+
+        if (!grid) {
+            return false;
+        }
+
+        if (typeof grid.scrollIntoView === "function") {
+
+            grid.scrollIntoView({
+                behavior: "smooth", block: "start"
+            });
+
+        }
+
+        // A transient highlight, removed by the same timer that
+        // set it so no stale class survives the animation.
+        if (grid.classList &&
+            typeof grid.classList.add === "function") {
+
+            grid.classList.add("p3d-lobby__grid--focus");
+
+            if (typeof setTimeout === "function") {
+
+                setTimeout(() => {
+                    grid.classList.remove?.(
+                        "p3d-lobby__grid--focus");
+                }, 1200);
+
+            }
+
+        }
+
+        return true;
+
+    }
+
+    _buildFooter() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const footer = el("div", "p3d-lobby__footer");
+
+        const who = el("div", "p3d-lobby__balance-block");
+
+        who.appendChild(el("span", "p3d-lobby__label", "PLAYER"));
+
+        this.userEl = el("span", "p3d-lobby__value", "Player");
+
+        // textContent only, never innerHTML: a username is
+        // user-controlled and must not be able to inject markup.
+        const userId = this.authClient
+            ? this.authClient.userId
+            : null;
+
+        this.userEl.textContent =
+            (typeof userId === "string" && userId.trim())
+                ? userId
+                : "Player";
+
+        who.appendChild(this.userEl);
+
+        // LOG OUT is on the Profile page now (ProfileView, wired in
+        // main3d.js). logout() below is unchanged: it is what that
+        // button and the time check both call.
+        footer.append(who);
+
+        return footer;
+
+    }
+
+    mount(parent) {
+
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+
+        return this.element;
+
+    }
+
+    // --------------------------------------------------------
+    // Play arming
+    // --------------------------------------------------------
+
+    /**
+     * Arms or disarms every room.
+     *
+     * Enabling ATTACHES click handlers; disabling removes them.
+     * A room the player cannot afford is never armed, so an
+     * unaffordable room has no handler to fire at all.
+     */
+    setPlayEnabled(enabled) {
+
+        this.playEnabled = enabled === true;
+
+        this._applyAll();
+
+        return this.playEnabled;
+
+    }
+
+    /** Every room, then the PLAY AGAIN row that mirrors one. */
+    _applyAll() {
+
+        for (const room of this.rooms.values()) {
+            this._applyRoom(room);
+        }
+
+        this._applyPlayAgain();
+
+    }
+
+    /**
+     * What a venue's PLAY button says.
+     *
+     * The amount is ON the button, so the tap that commits money
+     * names the money: "PLAY · 5 USDT". When the server's last
+     * balance cannot cover the entry, the same button says what is
+     * missing instead - "ADD 3 USDT" - and the tap goes to Deposit
+     * (_onRoomClicked). An unknown balance never guesses: it shows
+     * the entry and lets the server decide.
+     *
+     * Both figures are StakeConfig's entry and the balance the
+     * server reported; the subtraction is the same one the
+     * Deposit hand-off already makes for its shortfall.
+     */
+    _roomLabel(room) {
+
+        const fee = room.tier.entryFeeUnits;
+
+        if (this._affordable(room.tier) === false) {
+            return `ADD ${money(fee - this._balanceUnits)}`;
+        }
+
+        return `PLAY · ${money(fee)}`;
+
+    }
+
+    /**
+     * Brings one room's button in line with the current arming
+     * and affordability state.
+     */
+    _applyRoom(room) {
+
+        const { button } = room;
+
+        if (!button) {
+            return;
+        }
+
+        // No locked rooms. A player who cannot afford a venue can
+        // still press PLAY; _onRoomClicked sends them to Deposit.
+        this._renderLock(room);
+
+        // Whenever a button is (re)applied it reads its resting
+        // label. Only _onRoomClicked writes SEARCHING / JOINING;
+        // the callers of this method are the ones that hand PLAY
+        // back (setPlayEnabled, releasePlay) or report a new
+        // balance, and those reset the labels anyway. Before this
+        // line, AppShell's setPlayEnabled(true) after a cancelled
+        // search re-armed a button that still read "SEARCHING…".
+        button.textContent = this._roomLabel(room);
+
+        const armed = this.playEnabled;
+
+        if (armed) {
+
+            button.disabled = false;
+
+            // A venue the balance does not cover is still a live
+            // button; it is drawn as the deposit action it is.
+            button.className = this._affordable(room.tier) === false
+                ? "p3d-btn p3d-room__play p3d-room__play--add"
+                : "p3d-btn p3d-room__play";
+
+            if (!room.handler) {
+
+                room.handler = () => this._onRoomClicked(room);
+
+                button.addEventListener("click", room.handler);
+
+            }
+
+            return;
+
+        }
+
+        button.disabled = true;
+
+        button.className =
+            "p3d-btn p3d-room__play p3d-btn--disabled";
+
+        if (room.handler && button.removeEventListener) {
+            button.removeEventListener("click", room.handler);
+        }
+
+        room.handler = null;
+
+    }
+
+    _renderLock(room) {
+
+        if (!room.lockEl || !room.cardEl) {
+            return;
+        }
+
+        room.cardEl.className = `p3d-room p3d-room--${room.tier.id}` +
+            (room.tier.id === this.activeVenueId ? " p3d-room--active" : "");
+        room.lockEl.textContent = "";
+
+    }
+
+    _affordable(tier) {
+
+        if (!Number.isInteger(this._balanceUnits)) {
+            return null;
+        }
+
+        return this._balanceUnits >= tier.entryFeeUnits;
+
+    }
+
+    /**
+     * A room's PLAY button was pressed.
+     *
+     * ---- SYNCHRONOUS DEBOUNCE ----
+     * Every room is disabled BEFORE onPlay runs, in the same
+     * tick. Two clicks dispatched back to back - a double tap, or
+     * one click on each of two rooms - would otherwise both reach
+     * onPlay and emit two matchmaking:join events before any
+     * server reply arrived.
+     *
+     * The server serialises a user's joins on their wallet row,
+     * so a second join could not double-lock a stake. This still
+     * matters: it stops the second request ever being sent.
+     *
+     * playEnabled is left TRUE. Only the DOM buttons are switched
+     * off, so AppShell can hand them back through setPlayEnabled
+     * without turning Play on for a build where it is meant to be
+     * off.
+     *
+     * PLAY AGAIN comes through here too (playAgain()), so every
+     * check below applies to it unchanged.
+     */
+    _onRoomClicked(room) {
+
+        if (room.button.disabled === true) {
+            return;
+        }
+
+        // Not enough balance: no lock, no dead button - straight to
+        // Deposit (showFeedback hands off to onDeposit). An UNKNOWN
+        // balance (null) goes ahead and lets the server decide.
+        if (this._affordable(room.tier) === false) {
+            this.showFeedback("INSUFFICIENT_BALANCE", {
+                shortfallUnits:
+                    room.tier.entryFeeUnits - this._balanceUnits,
+                entryFeeUnits: room.tier.entryFeeUnits
+            });
+            return;
+        }
+
+        const mode = this.currentMode();
+
+        for (const other of this.rooms.values()) {
+            other.button.disabled = true;
+            other.button.className =
+                "p3d-btn p3d-room__play p3d-btn--disabled";
+        }
+
+        room.button.textContent =
+            mode.kind === "MATCH" ? "SEARCHING…" : "JOINING…";
+        this.selectedStakeId = room.tier.id;
+        this._rememberPlay(mode, room);
+
+        if (mode.kind === "MATCH") {
+            if (typeof this.onPlay === "function") {
+                this.onPlay(room.tier.entryFeeUnits, room.tier);
+            }
+            return;
+        }
+
+        if (typeof this.onTournamentPlay === "function") {
+            this.onTournamentPlay({
+                size: mode.size,
+                entryFeeUnits: room.tier.entryFeeUnits,
+                tier: room.tier,
+                mode
+            });
+            return;
+        }
+
+        // Knockouts not wired in this build: hand the buttons back.
+        this.releasePlay();
+        this.showFeedback("SERVER_ERROR");
+
+    }
+
+    // --------------------------------------------------------
+    // Play again
+    // --------------------------------------------------------
+
+    /**
+     * The table PLAY AGAIN will offer: this player's, by id. The
+     * amounts are never stored - they are read back from StakeConfig
+     * through the tier id. The row mirrors the room it names, so it
+     * reads SEARCHING / JOINING at once and has no handler until
+     * the buttons are handed back.
+     */
+    _rememberPlay(mode, room) {
+
+        this._lastPlay = {
+            userId: this._userId(),
+            modeId: mode.id,
+            tierId: room.tier.id
+        };
+
+        this._applyPlayAgain();
+
+    }
+
+    /** The signed-in player's id, or null. */
+    _userId() {
+
+        const id = this.authClient ? this.authClient.userId : null;
+
+        return typeof id === "string" && id.trim() ? id : null;
+
+    }
+
+    /**
+     * The room and mode PLAY AGAIN would play, or null.
+     *
+     * Per player: the remembered table carries the id of the
+     * player who pressed PLAY, and a different account signing in
+     * on this page - even one that skipped logout(), such as an
+     * expired session - never sees it.
+     */
+    _playAgainTarget() {
+
+        const last = this._lastPlay;
+
+        if (!last || last.userId !== this._userId()) {
+            return null;
+        }
+
+        const room = this.rooms.get(last.tierId);
+        const mode = findMode(last.modeId);
+
+        return room && mode ? { room, mode } : null;
+
+    }
+
+    /**
+     * Brings the PLAY AGAIN row in line with its room.
+     *
+     * The row MIRRORS the venue button it names: shown on the mode
+     * step once this player has played, armed exactly when that
+     * venue's own PLAY is armed, and labelled the same way (an
+     * amount, ADD for a short balance, or SEARCHING while a game is
+     * being found). A row with nothing to replay, or whose venue is
+     * not armed, carries NO click handler - this file's rule for
+     * every control that can lead to a stake.
+     */
+    _applyPlayAgain() {
+
+        const row = this.playAgainEl;
+        const button = this.playAgainButton;
+
+        if (!row || !button) {
+            return;
+        }
+
+        const target = this._playAgainTarget();
+
+        row.style.display = target && !this.isVenueStep() ? "" : "none";
+
+        if (!target) {
+            button.textContent = "";
+            this._disarmPlayAgain();
+            return;
+        }
+
+        const { room, mode } = target;
+
+        this.playAgainTableEl.textContent =
+            `${mode.label} · ${room.tier.name}`;
+
+        this.playAgainPrizeEl.textContent =
+            `${mode.kind === "MATCH" ? "Winner gets" : "Champion gets"} ` +
+            money(modePrizeUnits(room.tier.entryFeeUnits, mode.size));
+
+        button.textContent = room.button.textContent;
+
+        if (room.button.disabled !== false) {
+            this._disarmPlayAgain();
+            return;
+        }
+
+        button.disabled = false;
+        button.className = this._affordable(room.tier) === false
+            ? "p3d-btn p3d-lobby__again-play p3d-room__play--add"
+            : "p3d-btn p3d-lobby__again-play";
+
+        if (!this._playAgainHandler) {
+            this._playAgainHandler = () => this.playAgain();
+            button.addEventListener("click", this._playAgainHandler);
+        }
+
+    }
+
+    _disarmPlayAgain() {
+
+        const button = this.playAgainButton;
+
+        button.disabled = true;
+        button.className = "p3d-btn p3d-lobby__again-play p3d-btn--disabled";
+
+        if (this._playAgainHandler && button.removeEventListener) {
+            button.removeEventListener("click", this._playAgainHandler);
+        }
+
+        this._playAgainHandler = null;
+
+    }
+
+    /**
+     * What PLAY AGAIN would replay, for a screen outside the lobby to
+     * name it (the result card, 2026-12-07): the mode and venue, and
+     * the entry as the venue states it. Null when there is nothing
+     * to replay. Display only - pressing goes through playAgain().
+     *
+     * @returns {{table: string, fee: string}|null}
+     */
+    playAgainSummary() {
+
+        const target = this._playAgainTarget();
+
+        if (!target) {
+            return null;
+        }
+
+        const { room, mode } = target;
+
+        return {
+            table: `${mode.label} \u00b7 ${room.tier.name}`,
+            fee: money(room.tier.entryFeeUnits)
+        };
+
+    }
+
+    /**
+     * PLAY AGAIN was pressed: the last mode and venue, one tap.
+     *
+     * Puts the lobby in the state a manual pick would have left it
+     * in - that mode, its prizes, that venue centred for when the
+     * venue step is next opened - and then hands the room to
+     * _onRoomClicked, the venue card's own guarded path. Nothing
+     * here starts a game, names an amount or skips a check.
+     *
+     * @returns {boolean} false when there is nothing to replay or
+     *   the lobby is not armed; true when the tap was handed to the
+     *   venue's own PLAY (which may still send it to Deposit).
+     */
+    playAgain() {
+
+        const target = this._playAgainTarget();
+
+        if (!target || target.room.button.disabled === true) {
+            return false;
+        }
+
+        const { room, mode } = target;
+
+        this._applyMode(mode);
+        this._setActiveVenue(
+            STAKE_TIERS.findIndex((tier) => tier.id === room.tier.id));
+
+        this._onRoomClicked(room);
+
+        return true;
+
+    }
+
+    // ============================================================
+    // MODES AND VENUES
+    // ============================================================
+
+    /** The chosen mode, or 2X. */
+    currentMode() {
+        return findMode(this.selectedModeId) || findMode(DEFAULT_MODE_ID);
+    }
+
+    /** Step 2: shows the venues for `modeId`, with its prizes. */
+    selectMode(modeId) {
+
+        const mode = findMode(modeId);
+
+        if (!mode) {
+            return false;
+        }
+
+        this._applyMode(mode);
+
+        if (this.modesEl) this.modesEl.style.display = "none";
+        if (this.heroEl) this.heroEl.style.display = "none";
+        if (this.practiceEl) this.practiceEl.style.display = "none";
+        if (this.venueEl) this.venueEl.style.display = "";
+
+        // The PLAY AGAIN row belongs to the mode step.
+        this._applyPlayAgain();
+
+        // Now that the step is laid out, centre the venue the player
+        // was last on - or the first one, never the priciest.
+        this.showVenue(this._initialVenueIndex(), { smooth: false });
+
+        return true;
+
+    }
+
+    /**
+     * Makes `mode` the current one: the pressed mode card, the
+     * venue step's summary line and every venue's prize. Shared by
+     * a manual pick (selectMode) and PLAY AGAIN, which changes the
+     * mode without leaving the mode step.
+     */
+    _applyMode(mode) {
+
+        this.selectedModeId = mode.id;
+
+        for (const [id, button] of this.modeButtons) {
+            button.setAttribute?.("aria-pressed", String(id === mode.id));
+        }
+
+        if (this.modeSummaryEl) {
+            this.modeSummaryEl.textContent = mode.kind === "MATCH"
+                ? `${mode.label} · ${mode.title} · winner gets ` +
+                  `${modeWinnerMultiple(mode.size)} the entry, after the ${platformFeePercentText()} fee`
+                : `${mode.label} · ${mode.title} · knockout, winner ` +
+                  `takes all (${modeWinnerMultiple(mode.size)} the entry, after the ${platformFeePercentText()} fee)`;
+        }
+
+        for (const room of this.rooms.values()) {
+            this._paintPrize(room);
+        }
+
+        // Venue lines are per mode: 2X counts a 1v1 queue, 8X an
+        // 8-player event.
+        this._renderActivity();
+
+    }
+
+    /** Step 1 again. */
+    showModes() {
+
+        if (this.modesEl) this.modesEl.style.display = "";
+        if (this.heroEl) this.heroEl.style.display = "";
+        if (this.practiceEl) this.practiceEl.style.display = "";
+        if (this.venueEl) this.venueEl.style.display = "none";
+
+        this._applyPlayAgain();
+
+        return true;
+
+    }
+
+    /**
+     * Puts a card in the slot at the top of the lobby (2026-12-07):
+     * the install-as-app card. The card owns whether it shows.
+     */
+    mountBanner(node) {
+
+        if (!this.bannerSlot || !node) {
+            return false;
+        }
+
+        this.bannerSlot.appendChild(node);
+
+        return true;
+
+    }
+
+    /**
+     * A practice level was tapped (2026-12-07). Hands the level to
+     * main3d and nothing more; a level that is not one of the three
+     * is ignored.
+     */
+    _onPracticeClicked(levelId) {
+
+        if (!PRACTICE_LEVELS.some((level) => level.id === levelId)) {
+            return false;
+        }
+
+        if (typeof this.onPractice === "function") {
+            this.onPractice(levelId);
+            return true;
+        }
+
+        return false;
+
+    }
+
+    /** True while the venue step is on screen. */
+    isVenueStep() {
+        return Boolean(this.venueEl) &&
+            this.venueEl.style.display !== "none";
+    }
+
+    // --------------------------------------------------------
+    // Venue carousel
+    // --------------------------------------------------------
+
+    /** Index of the centred venue (0 before any is chosen). */
+    activeVenueIndex() {
+        const index = STAKE_TIERS.findIndex(
+            (tier) => tier.id === this.activeVenueId);
+        return index === -1 ? 0 : index;
+    }
+
+    /** Moves by delta venues, stopping at either end. */
+    stepVenue(delta) {
+        return this.showVenue(this.activeVenueIndex() + delta);
+    }
+
+    /**
+     * Centres venue `index`. Clamped, so pushing past an end stays
+     * on the end card. Returns the venue id now in the centre.
+     */
+    showVenue(index, { smooth = true } = {}) {
+
+        const last = STAKE_TIERS.length - 1;
+        const wanted = Math.trunc(Number(index));
+        const clamped = Number.isFinite(wanted)
+            ? Math.max(0, Math.min(last, wanted))
+            : 0;
+
+        this._setActiveVenue(clamped);
+        this._scrollToVenue(clamped, smooth);
+
+        return STAKE_TIERS[clamped].id;
+
+    }
+
+    /**
+     * Where the carousel opens: the venue the player was last on,
+     * else the first. Deliberately never "the most expensive one
+     * the balance covers" - the lobby does not nudge stakes up.
+     */
+    _initialVenueIndex() {
+        return this.activeVenueId ? this.activeVenueIndex() : 0;
+    }
+
+    /** Marks venue `index` as centred: card class, dots, arrows. */
+    _setActiveVenue(index) {
+
+        const tier = STAKE_TIERS[index];
+
+        if (!tier) {
+            return;
+        }
+
+        this.activeVenueId = tier.id;
+
+        for (const room of this.rooms.values()) {
+            this._renderLock(room);
+        }
+
+        this.venueDots.forEach((dot, i) => {
+            dot.className = i === index
+                ? "p3d-lobby__dot p3d-lobby__dot--on"
+                : "p3d-lobby__dot";
+            if (i === index) {
+                dot.setAttribute?.("aria-current", "true");
+            } else {
+                dot.removeAttribute?.("aria-current");
+            }
+        });
+
+        // Keep the current stake in view on the ladder. Moved by hand
+        // inside the ladder only: scrollIntoView would also drag the
+        // page about.
+        const ladder = this.dotsEl;
+        const current = this.venueDots[index];
+
+        if (ladder && current && typeof ladder.scrollTo === "function" &&
+            Number.isFinite(current.offsetLeft)) {
+            ladder.scrollTo({
+                left: current.offsetLeft -
+                    (ladder.clientWidth - current.offsetWidth) / 2,
+                behavior: "smooth"
+            });
+        }
+
+        if (this.prevButton) this.prevButton.disabled = index === 0;
+        if (this.nextButton) {
+            this.nextButton.disabled = index === STAKE_TIERS.length - 1;
+        }
+
+    }
+
+    /** Scrolls the track so venue `index` sits in the middle. */
+    _scrollToVenue(index, smooth) {
+
+        const track = this.gridEl;
+        const room = this.rooms.get(STAKE_TIERS[index].id);
+
+        // Feature-detected: the unit suites run on a DOM double
+        // with no layout, and a decorative scroll must never throw.
+        if (!track || !room || typeof track.scrollTo !== "function") {
+            return;
+        }
+
+        const card = room.cardEl;
+        const left = card.offsetLeft -
+            (track.clientWidth - card.offsetWidth) / 2;
+
+        track.scrollTo({
+            left: Math.max(0, left),
+            behavior: smooth && !this._prefersReducedMotion()
+                ? "smooth"
+                : "auto"
+        });
+
+    }
+
+    /** A swipe moved the track: follow it, once per frame. */
+    _onTrackScroll() {
+
+        if (this._scrollFrame !== null) {
+            return;
+        }
+
+        const frame = typeof requestAnimationFrame === "function"
+            ? requestAnimationFrame
+            : (fn) => setTimeout(fn, 16);
+
+        this._scrollFrame = frame(() => {
+            this._scrollFrame = null;
+            const index = this._venueNearestCentre();
+            if (index !== null &&
+                STAKE_TIERS[index].id !== this.activeVenueId) {
+                this._setActiveVenue(index);
+            }
+        });
+
+    }
+
+    /** Which card's centre is closest to the track's centre. */
+    _venueNearestCentre() {
+
+        const track = this.gridEl;
+
+        if (!track || typeof track.scrollLeft !== "number" ||
+            typeof track.clientWidth !== "number") {
+            return null;
+        }
+
+        const centre = track.scrollLeft + track.clientWidth / 2;
+        let best = null;
+        let bestDistance = Infinity;
+
+        STAKE_TIERS.forEach((tier, index) => {
+            const card = this.rooms.get(tier.id)?.cardEl;
+            if (!card || typeof card.offsetLeft !== "number") {
+                return;
+            }
+            const distance = Math.abs(
+                card.offsetLeft + card.offsetWidth / 2 - centre);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = index;
+            }
+        });
+
+        return best;
+
+    }
+
+    _prefersReducedMotion() {
+        const view = this.doc && this.doc.defaultView;
+        return Boolean(view && typeof view.matchMedia === "function" &&
+            view.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
+    /**
+     * Draws the streak chip from the server's answer, as words
+     * (StreakChip.streakWords), or clears it for null. Text only:
+     * { day: "DAY 3", note: "...", earned: "..."|null }.
+     */
+    setStreak(words) {
+
+        const host = this.streakEl;
+
+        if (!host) {
+            return;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const nodes = [];
+
+        if (words && typeof words.day === "string") {
+
+            nodes.push(el("span", "p3d-lobby__streak-day", words.day));
+
+            if (typeof words.note === "string" && words.note) {
+                nodes.push(el("span", "p3d-lobby__streak-note", words.note));
+            }
+
+            if (typeof words.earned === "string" && words.earned) {
+                nodes.push(el("span", "p3d-lobby__streak-earned", words.earned));
+            }
+
+        }
+
+        if (typeof host.replaceChildren === "function") {
+            host.replaceChildren(...nodes);
+        } else {
+            host.children = nodes;
+        }
+
+    }
+
+    _paintPrize(room) {
+        if (room && room.prizeEl) {
+            room.prizeEl.textContent = money(modePrizeUnits(
+                room.tier.entryFeeUnits, this.currentMode().size));
+        }
+    }
+
+    /**
+     * Gives PLAY back after a knockout join failed or was
+     * cancelled. Labels reset; buttons re-arm if play is enabled.
+     */
+    releasePlay() {
+
+        this._resetRoomLabels();
+
+        this._applyAll();
+
+    }
+
+    /** Restores every room's label after a search ends. */
+    _resetRoomLabels() {
+
+        for (const room of this.rooms.values()) {
+            room.button.textContent = this._roomLabel(room);
+        }
+
+    }
+
+    // --------------------------------------------------------
+    // Who is at the tables
+    // --------------------------------------------------------
+
+    /**
+     * Asks the server how many people are playing and waiting at
+     * each table, then redraws the lines. A failure of any kind
+     * clears them: the lobby shows the server's numbers or none,
+     * never old ones and never a guess. One request at a time.
+     */
+    refreshActivity() {
+
+        const client = this.activityClient;
+
+        if (!client || typeof client.getActivity !== "function") {
+            return Promise.resolve(null);
+        }
+
+        if (this._activityPending) {
+            return this._activityPending;
+        }
+
+        this._activityPending = (async () => {
+
+            let next = null;
+
+            try {
+
+                const result = await client.getActivity();
+
+                if (result && result.ok === true &&
+                    Array.isArray(result.tables)) {
+
+                    this._online = Number.isInteger(result.online)
+                        ? result.online
+                        : null;
+
+                    next = new Map();
+
+                    for (const row of result.tables) {
+                        next.set(`${row.size}:${row.entryFeeUnits}`, {
+                            playing: row.playing,
+                            waiting: row.waiting
+                        });
+                    }
+
+                }
+
+            } catch {
+
+                next = null;
+
+            } finally {
+
+                this._activityPending = null;
+
+            }
+
+            if (!next) {
+                this._online = null;
+            }
+
+            this._activity = next;
+            this._renderActivity();
+
+            return next;
+
+        })();
+
+        return this._activityPending;
+
+    }
+
+    /**
+     * Keeps the counts fresh while the lobby is on screen.
+     *
+     * A light check every second (uiTicker - a display clock that
+     * nothing waits on) asks the server only when the lobby has
+     * just come on screen - after sign-in, back from a match or the
+     * wallet, the page returning to the foreground - or when
+     * ACTIVITY_POLL_MS has passed since the last ask. While the
+     * lobby is hidden or the page is in the background it asks
+     * nothing at all.
+     */
+    startActivity({
+        everyMs = ACTIVITY_POLL_MS,
+        checkMs = 1_000,
+        now = () => Date.now()
+    } = {}) {
+
+        if (this._activityStop) {
+            return false;
+        }
+
+        let shown = false;
+        let askedAt = -Infinity;
+
+        const tick = () => {
+
+            if (!this._lobbyOnScreen()) {
+                shown = false;
+                return;
+            }
+
+            const at = now();
+
+            if (!shown || at - askedAt >= everyMs) {
+                shown = true;
+                askedAt = at;
+                this.refreshActivity();
+                this.refreshFriends();
+            }
+
+        };
+
+        tick();
+
+        this._activityStop = uiTicker.every(checkMs, tick);
+        this._activityTick = tick;
+
+        return true;
+
+    }
+
+    stopActivity() {
+
+        if (this._activityStop) {
+            this._activityStop();
+            this._activityStop = null;
+            this._activityTick = null;
+        }
+
+        this._activity = null;
+        this._online = null;
+        this._renderActivity();
+
+        this._friends = null;
+        this._renderFriends();
+
+    }
+
+    _lobbyOnScreen() {
+
+        if (!this.element || this.element.style.display === "none") {
+            return false;
+        }
+
+        return !(this.doc && this.doc.hidden === true);
+
+    }
+
+    /** The counts for one table, or null when nobody is there. */
+    _tableActivity(size, entryFeeUnits) {
+
+        const row = this._activity
+            ? this._activity.get(`${size}:${entryFeeUnits}`)
+            : null;
+
+        return row && (row.playing > 0 || row.waiting > 0) ? row : null;
+
+    }
+
+    /**
+     * Writes the live lines from the last answer: one per mode card
+     * (that mode's tables added up) and one per venue card (that
+     * venue in the chosen mode). A table nobody is at gets no line,
+     * and no answer means no lines anywhere.
+     */
+    _renderActivity() {
+
+        const join = (...parts) => parts.filter(Boolean).join(" · ");
+
+        for (const mode of LOBBY_MODES) {
+
+            const line = this.modeLiveEls.get(mode.id);
+
+            if (!line) {
+                continue;
+            }
+
+            let playing = 0;
+            let waiting = 0;
+
+            for (const tier of STAKE_TIERS) {
+                const row = this._tableActivity(
+                    mode.size, tier.entryFeeUnits);
+                if (row) {
+                    playing += row.playing;
+                    waiting += row.waiting;
+                }
+            }
+
+            line.textContent = join(
+                playing > 0 && `${playing} playing`,
+                waiting > 0 && `${waiting} waiting`);
+
+        }
+
+        const mode = this.currentMode();
+
+        for (const room of this.rooms.values()) {
+
+            if (!room.liveEl) {
+                continue;
+            }
+
+            const row = this._tableActivity(
+                mode.size, room.tier.entryFeeUnits);
+
+            if (!row) {
+                room.liveEl.textContent = "";
+                continue;
+            }
+
+            // A 1v1 queue is people waiting for an opponent; a
+            // knockout's is seats taken in the event the next join
+            // would enter, which is the number a player cares about.
+            room.liveEl.textContent = mode.kind === "MATCH"
+                ? join(row.playing > 0 && `${row.playing} playing`,
+                    row.waiting > 0 && `${row.waiting} waiting`)
+                : join(row.waiting > 0 &&
+                        `${row.waiting} of ${mode.size} seated`,
+                    row.playing > 0 && `${row.playing} playing`);
+
+        }
+
+        this._renderPulse();
+
+    }
+
+    // --------------------------------------------------------
+    // LIVE NOW and FRIENDS, above CHOOSE A MATCH (2026-12-07)
+    // --------------------------------------------------------
+
+    /**
+     * The LIVE NOW line: players online and players in matches,
+     * both the server's numbers from the activity answer. With no
+     * answer, or nothing to report, the line is hidden - never a
+     * made-up or remembered number.
+     */
+    _renderPulse() {
+
+        if (!this.pulseEl) {
+            return;
+        }
+
+        let playing = 0;
+        let waiting = 0;
+
+        if (this._activity) {
+            for (const row of this._activity.values()) {
+                playing += Number(row.playing) || 0;
+                waiting += Number(row.waiting) || 0;
+            }
+        }
+
+        const online = this._online;
+
+        this.pulseOnlineEl.textContent = online !== null && online > 0
+            ? `${online} online`
+            : "";
+
+        this.pulsePlayingEl.textContent = playing > 0
+            ? `${playing} in matches`
+            : waiting > 0
+                ? `${waiting} waiting for a match`
+                : "";
+
+        const any = Boolean(this.pulseOnlineEl.textContent ||
+            this.pulsePlayingEl.textContent);
+
+        this.pulseEl.className = "p3d-lobby__pulse" +
+            (any ? "" : " p3d-lobby__pulse--off");
+
+    }
+
+    /**
+     * Asks the server for the friends list. A failure clears the
+     * strip back to "not known" rather than keeping an old list.
+     */
+    refreshFriends() {
+
+        const client = this.friendsClient;
+
+        if (!client || typeof client.getFriends !== "function") {
+            return Promise.resolve(null);
+        }
+
+        if (this._friendsPending) {
+            return this._friendsPending;
+        }
+
+        this._friendsPending = (async () => {
+
+            let next = null;
+
+            try {
+
+                const result = await client.getFriends();
+
+                if (result && result.ok === true &&
+                    Array.isArray(result.friends)) {
+                    next = {
+                        friends: result.friends,
+                        incoming: Array.isArray(result.incoming)
+                            ? result.incoming
+                            : []
+                    };
+                }
+
+            } catch {
+
+                next = null;
+
+            } finally {
+
+                this._friendsPending = null;
+
+            }
+
+            this._friends = next;
+            this._renderFriends();
+
+            return next;
+
+        })();
+
+        return this._friendsPending;
+
+    }
+
+    _openFriends() {
+
+        if (typeof this.onNavigate === "function") {
+            this.onNavigate("friends");
+        }
+
+    }
+
+    _buildSocial() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const social = el("div", "p3d-lobby__social");
+
+        // ---- LIVE NOW ----
+        const pulse = el("div", "p3d-lobby__pulse p3d-lobby__pulse--off");
+
+        const tag = el("span", "p3d-lobby__pulse-tag", "LIVE NOW");
+
+        const stats = el("span", "p3d-lobby__pulse-stats");
+
+        this.pulseOnlineEl = el("span", "p3d-lobby__pulse-stat");
+        this.pulsePlayingEl = el("span", "p3d-lobby__pulse-stat");
+
+        stats.append(this.pulseOnlineEl, this.pulsePlayingEl);
+
+        pulse.append(tag, stats);
+
+        this.pulseEl = pulse;
+
+        // ---- FRIENDS ----
+        const friends = el("div", "p3d-lobby__friends");
+
+        const head = el("div", "p3d-lobby__friends-head");
+
+        this.friendsTitleEl = el("button", "p3d-lobby__friends-title", "FRIENDS");
+        this.friendsTitleEl.type = "button";
+        this.friendsTitleEl.addEventListener("click", () => this._openFriends());
+
+        this.friendsMetaEl = el("span", "p3d-lobby__friends-meta");
+
+        this.friendsAddButton = el("button", "p3d-lobby__friends-add", "+ ADD");
+        this.friendsAddButton.type = "button";
+        this.friendsAddButton.setAttribute?.("aria-label", "Add friends");
+        this.friendsAddButton.addEventListener("click", () => this._openFriends());
+
+        head.append(this.friendsTitleEl, this.friendsMetaEl, this.friendsAddButton);
+
+        this.friendsListEl = el("div", "p3d-lobby__friends-list");
+
+        friends.append(head, this.friendsListEl);
+
+        this.friendsEl = friends;
+
+        social.append(pulse, friends);
+
+        this.socialEl = social;
+
+        this._renderPulse();
+        this._renderFriends();
+
+        return social;
+
+    }
+
+    _renderFriends() {
+
+        if (!this.friendsListEl) {
+            return;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const list = this.friendsListEl;
+
+        if (typeof list.replaceChildren === "function") {
+            list.replaceChildren();
+        } else {
+            list.children = [];
+        }
+
+        const data = this._friends;
+
+        this.friendsMetaEl.className = "p3d-lobby__friends-meta";
+
+        if (!data) {
+
+            // Not known (loading, failed or signed out): no count,
+            // no "you have no friends" - just the way in.
+            this.friendsMetaEl.textContent = "";
+
+            const invite = el("button", "p3d-lobby__friends-invite",
+                "Find friends by name and see when they're online");
+            invite.type = "button";
+            invite.addEventListener("click", () => this._openFriends());
+            list.appendChild(invite);
+
+            return;
+
+        }
+
+        const online = data.friends.filter((f) => f.online === true).length;
+
+        if (data.incoming.length) {
+            this.friendsMetaEl.textContent = data.incoming.length === 1
+                ? "1 REQUEST"
+                : `${data.incoming.length} REQUESTS`;
+            this.friendsMetaEl.className += " p3d-lobby__friends-meta--alert";
+        } else {
+            this.friendsMetaEl.textContent = online ? `${online} ONLINE` : "";
+        }
+
+        if (!data.friends.length) {
+
+            const invite = el("button", "p3d-lobby__friends-invite",
+                data.incoming.length
+                    ? "Someone wants to be your friend - tap to answer"
+                    : "No friends yet - add one by name");
+            invite.type = "button";
+            invite.addEventListener("click", () => this._openFriends());
+            list.appendChild(invite);
+
+            return;
+
+        }
+
+        // The server's order: online first, then by name.
+        for (const f of data.friends.slice(0, LOBBY_FRIENDS_SHOWN)) {
+
+            const chip = el("button", "p3d-lobby__friend" +
+                (f.online ? " p3d-lobby__friend--on" : ""));
+            chip.type = "button";
+            chip.setAttribute?.("aria-label",
+                `${f.username}, ${f.online ? "online" : "offline"}`);
+            chip.addEventListener("click", () => this._openFriends());
+
+            const ava = el("span", "p3d-lobby__friend-ava",
+                initialsFor(f.username));
+
+            ava.appendChild(el("span", "p3d-lobby__friend-dot"));
+
+            chip.append(ava, el("span", "p3d-lobby__friend-name",
+                f.username || "—"));
+
+            list.appendChild(chip);
+
+        }
+
+        const more = data.friends.length - LOBBY_FRIENDS_SHOWN;
+
+        if (more > 0) {
+            const rest = el("button", "p3d-lobby__friend p3d-lobby__friend--more");
+            rest.type = "button";
+            rest.addEventListener("click", () => this._openFriends());
+            rest.append(el("span", "p3d-lobby__friend-ava", `+${more}`),
+                el("span", "p3d-lobby__friend-name", "MORE"));
+            list.appendChild(rest);
+        }
+
+    }
+
+    // --------------------------------------------------------
+    // Status and balance
+    // --------------------------------------------------------
+
+    /**
+     * A short line under the rooms - "Not enough USDT", or
+     * whatever the SERVER said went wrong.
+     *
+     * Never formats an amount and never invents a reason: it
+     * prints what it is given.
+     */
+    setStatus(text) {
+
+        if (!this.statusEl) {
+            return "";
+        }
+
+        this.statusEl.className = "p3d-lobby__status";
+        this.statusEl.textContent = text ? String(text) : "";
+
+        this._popStatus(false);
+
+        return this.statusEl.textContent;
+
+    }
+
+    /**
+     * The status line is a toast near the top of the lobby
+     * (2026-12-07; arenaTheme.js styles it). It used to sit under
+     * the rooms, which on a phone is behind the bottom bar, so
+     * "your entry is back in your balance" and "not enough USDT"
+     * were written where nobody could see them.
+     *
+     * Each new message slides in again and fades after
+     * STATUS_TOAST_MS (a BUSY one stays until it is replaced). The
+     * text stays on the element when it fades - only its look
+     * changes - so nothing that reads the line is affected.
+     */
+    _popStatus(busy) {
+
+        const el = this.statusEl;
+
+        clearTimeout(this._statusTimer);
+        this._statusTimer = null;
+
+        if (!el || !el.textContent) {
+            return;
+        }
+
+        // Restart the slide-in for a message that replaces another.
+        if (el.style) {
+            el.style.animation = "none";
+            void el.offsetWidth;
+            el.style.animation = "";
+        }
+
+        if (busy) {
+            return;
+        }
+
+        this._statusTimer = setTimeout(
+            () => this._dismissStatus(), STATUS_TOAST_MS);
+
+        // Never hold a test process open for a toast.
+        if (this._statusTimer &&
+            typeof this._statusTimer.unref === "function") {
+            this._statusTimer.unref();
+        }
+
+    }
+
+    _dismissStatus() {
+
+        clearTimeout(this._statusTimer);
+        this._statusTimer = null;
+
+        const el = this.statusEl;
+
+        if (!el || typeof el.className !== "string" ||
+            el.className.includes("p3d-lobby__status--gone")) {
+            return;
+        }
+
+        el.className += " p3d-lobby__status--gone";
+
+    }
+
+    /**
+     * The safe path: a catalogue KEY, never a sentence.
+     *
+     * ---- WHY THIS EXISTS ALONGSIDE setStatus ----
+     *
+     * setStatus prints what it is given, and its own docstring
+     * says that includes "whatever the SERVER said went wrong".
+     * That was true and is the hazard: PaymentEventIngestion and
+     * WithdrawalService both go to real trouble to return stable
+     * CODES precisely so a client is never tempted to render the
+     * detail - a constraint name, an internal id, a driver
+     * message - and printing a server string here undoes that at
+     * the last step.
+     *
+     * showFeedback cannot do that. It accepts a key, looks the
+     * copy up in the shared catalogue, and an unknown key resolves
+     * to SERVER_ERROR rather than to itself, so a bad call renders
+     * "Something went wrong" and never a blank line or a symbol.
+     *
+     * setStatus is deliberately left in place and unchanged in
+     * signature: AppShell calls it, and .p3d-lobby__status is
+     * asserted in five Playwright specs. Callers move across as
+     * they are next touched, under test.
+     *
+     * @param {string} key - a FEEDBACK key.
+     * @param {object} [options]
+     * @param {number} [options.shortfallUnits] - for
+     *   INSUFFICIENT_BALANCE only. Omitted, null or unknown
+     *   renders the unquantified copy; it is never shown as 0.
+     * @returns {string} the text rendered.
+     */
+    showFeedback(key, options = {}) {
+
+        if (!this.statusEl) {
+            return "";
+        }
+
+        // Own properties only - see the note in Feedback.show().
+        // Object.freeze does not detach Object.prototype, so
+        // FEEDBACK.toString and friends are truthy and the
+        // fallback below could never fire for them.
+        const entry =
+            Object.prototype.hasOwnProperty.call(FEEDBACK, key)
+                ? FEEDBACK[key]
+                : FEEDBACK.SERVER_ERROR;
+
+        const text = key === "INSUFFICIENT_BALANCE"
+            ? insufficientBalanceText(options.shortfallUnits)
+            : key === "LEFT_KNOCKOUT"
+                ? leftKnockoutText(options.refundedUnits)
+                : entry.text;
+
+        this.statusEl.className =
+            `p3d-lobby__status p3d-lobby__status--${entry.tone}`;
+
+        this.statusEl.textContent = text;
+
+        this._popStatus(entry.tone === "busy");
+
+        // Not enough funds, whether the lobby saw it first or the
+        // server refused: take the player to Deposit.
+        if (key === "INSUFFICIENT_BALANCE" &&
+            typeof this.onDeposit === "function") {
+            this.onDeposit({
+                reason: "INSUFFICIENT_BALANCE",
+                shortfallUnits: Number.isInteger(options.shortfallUnits)
+                    ? options.shortfallUnits : null,
+                entryFeeUnits: Number.isInteger(options.entryFeeUnits)
+                    ? options.entryFeeUnits : null
+            });
+        }
+
+        return text;
+
+    }
+
+    /**
+     * Clears the line and its tone.
+     *
+     * @returns {string}
+     */
+    clearFeedback() {
+        return this.setStatus("");
+    }
+
+    /** @returns {string} the tone class suffix on screen. */
+    feedbackTone() {
+
+        if (!this.statusEl) {
+            return "";
+        }
+
+        for (const tone of Object.values(TONE)) {
+
+            if (String(this.statusEl.className)
+                .includes(`p3d-lobby__status--${tone}`)) {
+                return tone;
+            }
+
+        }
+
+        return "";
+
+    }
+
+    /**
+     * Reads the authoritative balance.
+     *
+     * The number shown is whatever the server returned and
+     * nothing else - no arithmetic, no cached value adjusted by a
+     * payout. On failure the previous figure is replaced with
+     * "Balance unavailable" rather than left on screen going
+     * stale, and every room reverts to "affordability unknown"
+     * rather than being locked on a guess.
+     */
+    refreshBalance() {
+
+        if (this._pending) {
+            return this._pending;
+        }
+
+        if (!this.walletClient ||
+            typeof this.walletClient.getMyWallet !== "function") {
+
+            this._showUnavailable();
+
+            return Promise.resolve(null);
+
+        }
+
+        this._pending = (async () => {
+
+            try {
+
+                const result =
+                    await this.walletClient.getMyWallet();
+
+                if (result && result.ok && result.wallet) {
+
+                    this._showBalance(
+                        result.wallet.availableBalance
+                    );
+
+                    return result;
+
+                }
+
+                // The reason - UNAUTHENTICATED, NETWORK,
+                // MALFORMED - is deliberately not shown. It tells
+                // the player nothing useful and can leak state.
+                this._showUnavailable();
+
+                return null;
+
+            } catch {
+
+                this._showUnavailable();
+
+                return null;
+
+            } finally {
+
+                this._pending = null;
+
+            }
+
+        })();
+
+        return this._pending;
+
+    }
+
+    _showBalance(units) {
+
+        const before = this._balanceUnits;
+
+        this._balanceUnits = Number.isInteger(units) ? units : null;
+
+        if (this.balanceEl) {
+
+            // A known balance that changed rolls to the new figure
+            // (2026-12-07); anything else is written at once.
+            if (Number.isInteger(before) && Number.isInteger(units) &&
+                before !== units) {
+
+                this._rollBalance(before, units);
+
+            } else {
+
+                this._rollToken = null;
+
+                this.balanceEl.textContent = Number.isFinite(units)
+                    ? money(units)
+                    : BALANCE_UNAVAILABLE;
+
+            }
+
+        }
+
+        // Re-evaluate every room against the new figure.
+        this._resetRoomLabels();
+
+        this._applyAll();
+
+    }
+
+    /**
+     * The balance counts from what it was to what the server now
+     * says, in about 0.6 s, and glows lime when it went up or red
+     * when it went down (arenaTheme.js). The last frame writes
+     * money(to) itself, so the figure left on screen is exactly the
+     * server's; the frames before it are display only, in whole
+     * 0.01 USDT steps. With no requestAnimationFrame (the DOM-free
+     * tests) or on a device that asks for reduced motion, the new
+     * figure is written at once.
+     */
+    _rollBalance(from, to) {
+
+        const el = this.balanceEl;
+        const final = money(to);
+
+        const raf = typeof requestAnimationFrame === "function"
+            ? requestAnimationFrame
+            : null;
+
+        let reduce = false;
+
+        try {
+            reduce = typeof matchMedia === "function" &&
+                matchMedia("(prefers-reduced-motion: reduce)").matches;
+        } catch {
+            reduce = false;
+        }
+
+        const token = {};
+        this._rollToken = token;
+
+        if (!raf || reduce) {
+            el.textContent = final;
+            return;
+        }
+
+        // Restart the glow even when it goes the same way twice.
+        const base = "p3d-lobby__value";
+        el.className = base;
+        void el.offsetWidth;
+        el.className = `${base} ${base}--${to > from ? "up" : "down"}`;
+
+        const DURATION_MS = 600;
+        const STEP_UNITS = 10_000;
+        let start = null;
+
+        const frame = (now) => {
+
+            if (this._rollToken !== token) {
+                return;
+            }
+
+            if (start === null) {
+                start = now;
+            }
+
+            const t = Math.min(1, (now - start) / DURATION_MS);
+
+            if (t >= 1) {
+                el.textContent = final;
+                return;
+            }
+
+            const eased = 1 - Math.pow(1 - t, 3);
+            const shown = from + Math.round((to - from) * eased /
+                STEP_UNITS) * STEP_UNITS;
+
+            el.textContent = money(shown);
+
+            raf(frame);
+
+        };
+
+        raf(frame);
+
+    }
+
+    _showUnavailable() {
+
+        this._rollToken = null;
+
+        this._balanceUnits = null;
+
+        if (this.balanceEl) {
+            this.balanceEl.textContent = BALANCE_UNAVAILABLE;
+        }
+
+        this._resetRoomLabels();
+
+        this._applyAll();
+
+    }
+
+    /**
+     * Every tier with its prize and affordability, for callers
+     * that want to render the same data elsewhere - the searching
+     * screen, or the 3D environment hook.
+     */
+    describeRooms() {
+        return describeStakes(this._balanceUnits);
+    }
+
+    /**
+     * Clears the session and hands back to the shell.
+     *
+     * No socket teardown, no ViewState change, no reload - all of
+     * those belong to whoever owns the application.
+     */
+    logout() {
+
+        if (this.authClient &&
+            typeof this.authClient.logout === "function") {
+
+            this.authClient.logout();
+
+        }
+
+        this._showUnavailable();
+
+        this.setStatus("");
+
+        this.selectedModeId = DEFAULT_MODE_ID;
+        this.activeVenueId = null;
+        this._lastPlay = null;
+
+        // The next player sees no counts until their own arrive.
+        this._activity = null;
+        this._renderActivity();
+
+        this.showModes();
+
+        if (typeof this.onLogout === "function") {
+            this.onLogout();
+        }
+
+    }
+
+}
+
+export { BALANCE_UNAVAILABLE };

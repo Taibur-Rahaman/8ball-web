@@ -1,0 +1,346 @@
+// ============================================================
+// WITHDRAW VIEW - USDT on TRON, the manual payout rail
+// ============================================================
+//
+// Presentation and input only. What this view sends:
+//   - a payout address (validated by the server's TRON validator)
+//   - an amount in integer units and the chosen destination id
+//   - an idempotency key, so a double tap cannot reserve twice
+//
+// What it never does: compute a balance, decide a request is
+// paid, or show "sent" before the server says PAID. A request is
+// RESERVED (funds locked) until an operator sends it and records
+// the transaction hash; this view shows that state honestly and
+// lets the player cancel while it is still RESERVED.
+
+import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
+import { ensureStyle } from "./designTokens.js";
+
+export const WITHDRAW_MIN_USDT = 10;
+export const STYLE_ID = "p3d-withdraw";
+
+const CSS = `
+.p3d-withdraw { display:flex; flex-direction:column; gap:14px; padding:16px;
+  padding-bottom:calc(16px + env(safe-area-inset-bottom,0px)); color:var(--arena-text,#e8e6e3); }
+.p3d-withdraw__title { font-size:13px; letter-spacing:.14em; text-transform:uppercase; opacity:.66; margin:0; }
+.p3d-withdraw__field { display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,.12);
+  border-radius:12px; padding:0 12px; background:rgba(0,0,0,.35); }
+.p3d-withdraw__field input { flex:1; min-width:0; background:transparent; border:0; color:inherit;
+  font-size:16px; padding:13px 0; outline:none; }
+.p3d-withdraw__field--amount input { font-size:28px; font-weight:700; }
+.p3d-withdraw__unit { font-weight:700; opacity:.7; }
+.p3d-withdraw__addr { font-family:var(--arena-font-mono,ui-monospace,monospace); font-size:13px; overflow-wrap:anywhere; }
+.p3d-withdraw__dest { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.3); cursor:pointer; text-align:left; color:inherit; font:inherit; width:100%; }
+.p3d-withdraw__dest[aria-pressed="true"] { border-color:var(--arena-lime,#C6FF5A); background:rgba(198,255,90,.08); }
+.p3d-withdraw__note { font-size:12px; opacity:.7; line-height:1.45; margin:0; }
+.p3d-withdraw__error { font-size:13px; color:#ff8a85; margin:0; }
+.p3d-withdraw__ok { font-size:13px; color:var(--arena-lime,#C6FF5A); margin:0; }
+.p3d-withdraw__gate { display:flex; flex-direction:column; gap:10px; padding:12px 14px; border-radius:12px;
+  border:1px solid rgba(255,177,61,.35); background:rgba(255,177,61,.06); }
+.p3d-withdraw__gate-text { font-size:13px; line-height:1.45; color:#FFD69A; margin:0; }
+.p3d-withdraw__primary { min-height:52px; border-radius:12px; border:0; font:inherit; font-weight:800;
+  letter-spacing:.06em; text-transform:uppercase; cursor:pointer;
+  background:linear-gradient(180deg,var(--arena-lime,#C6FF5A),var(--arena-lime-2,#9BE22D)); color:#0B0F05; }
+.p3d-withdraw__primary[disabled] { opacity:.5; cursor:default; }
+.p3d-withdraw__secondary { min-height:44px; border-radius:12px; border:1px solid rgba(255,255,255,.16);
+  background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
+.p3d-withdraw__list { display:flex; flex-direction:column; gap:8px; }
+.p3d-withdraw__item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px;
+  border-radius:12px; border:1px solid rgba(255,255,255,.08); background:rgba(0,0,0,.3); font-size:13px; }
+.p3d-withdraw__status { font:700 10px/1 var(--arena-font-body,system-ui); letter-spacing:.12em; padding:4px 8px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.2); }
+.p3d-withdraw__status--PAID { color:var(--arena-lime,#C6FF5A); border-color:rgba(198,255,90,.4); }
+.p3d-withdraw__status--FAILED, .p3d-withdraw__status--CANCELLED { color:#ff8a85; border-color:rgba(255,138,133,.4); }
+.p3d-withdraw__status--RESERVED, .p3d-withdraw__status--REVIEW_REQUIRED,
+.p3d-withdraw__status--SUBMITTING, .p3d-withdraw__status--SUBMITTED { color:var(--arena-gold,#F7D250); border-color:rgba(247,210,80,.4); }
+`;
+
+/** What each server state means to a player. Never "sent" before PAID. */
+export const STATUS_TEXT = Object.freeze({
+    RESERVED: "Requested — funds held, waiting for review",
+    SUBMITTING: "Being processed",
+    SUBMITTED: "Being processed",
+    REVIEW_REQUIRED: "Being processed",
+    PAID: "Sent",
+    FAILED: "Rejected — funds returned",
+    CANCELLED: "Cancelled — funds returned"
+});
+
+const REASON_TEXT = Object.freeze({
+    INVALID_ADDRESS: "That is not a valid TRON (TRC-20) address.",
+    INVALID_NETWORK: "Only USDT on TRON (TRC-20) is supported.",
+    NETWORK_NOT_SUPPORTED: "Withdrawals are not available right now.",
+    NO_ADDRESS_VALIDATOR: "Withdrawals are not available right now.",
+    INSUFFICIENT_FUNDS: "Not enough available balance.",
+    TOO_MANY_ACTIVE_WITHDRAWALS: "You already have the maximum number of pending withdrawals.",
+    WITHDRAWALS_UNAVAILABLE: "Withdrawals are not available right now.",
+    COMPLIANCE_NOT_AVAILABLE: "Withdrawals are not available for your account yet.",
+    INVALID_AMOUNT: "Enter a valid amount.",
+    NETWORK: "Could not reach the server. Try again.",
+    NO_TOKEN: "Please sign in again.",
+    UNAUTHENTICATED: "Please sign in again.",
+    // The server guard in front of POST /api/payments/withdrawals:
+    // a confirmed email first, and no password reset in 24 hours.
+    EMAIL_NOT_CONFIRMED: "Confirm your email before withdrawing. " +
+        "Use CONFIRM EMAIL to get a 6-digit code.",
+    WITHDRAWALS_PAUSED: "Withdrawals are paused for 24 hours after a " +
+        "password reset. Your balance is safe, and you can still play.",
+    WITHDRAWAL_CHECK_FAILED: "Withdrawals are not available right now. " +
+        "Try again in a minute."
+});
+
+function pausedUntilText(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    try {
+        return d.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Words for a refusal. `body` is the server's answer, used only for
+ * the time a password-reset pause lifts.
+ */
+export function explainReason(reason, body = null) {
+    if (reason === "WITHDRAWALS_PAUSED" && body && typeof body.until === "string") {
+        const when = pausedUntilText(body.until);
+        if (when) {
+            return `Withdrawals are paused until ${when}, 24 hours after your ` +
+                "password reset. Your balance is safe, and you can still play.";
+        }
+    }
+    return REASON_TEXT[reason] || "Something went wrong. Try again.";
+}
+
+/** "12.5" -> 12_500_000, or null. Two decimals at most. */
+export function parseAmountUnits(text) {
+    const t = String(text ?? "").trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    const [whole, frac = ""] = t.split(".");
+    const units = Number(whole) * UNITS_PER_USDT + Number((frac + "00").slice(0, 2)) * 10_000;
+    return Number.isSafeInteger(units) && units > 0 ? units : null;
+}
+
+function newKey() {
+    const c = globalThis.crypto;
+    if (c && typeof c.randomUUID === "function") return `wd-${c.randomUUID()}`;
+    return `wd-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export default class WithdrawView {
+
+    constructor(options = {}) {
+        this.doc = options.doc || (typeof document !== "undefined" ? document : null);
+        this.client = options.client || null;
+        this.onBack = options.onBack || null;
+        this.onChanged = options.onChanged || null;
+        this.availableUnits = Number.isSafeInteger(options.availableUnits) ? options.availableUnits : null;
+        // Whether the account's email is confirmed, as the server last
+        // said (null: not known). false shows the CONFIRM EMAIL notice;
+        // the form stays, because the server is the one that decides.
+        this.emailConfirmed = typeof options.emailConfirmed === "boolean"
+            ? options.emailConfirmed : null;
+        this.onVerifyEmail = options.onVerifyEmail || null;
+        this.element = null;
+        this.destinations = [];
+        this.withdrawals = [];
+        this.selectedId = null;
+        this.busy = false;
+        this._key = newKey();
+    }
+
+    _el(tag, className, text) {
+        const node = this.doc.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    mount(parent) {
+        ensureStyle(this.doc, STYLE_ID, CSS);
+        this.element = this._el("section", "p3d-withdraw");
+        this.element.setAttribute("aria-label", "Withdraw USDT");
+        parent.appendChild(this.element);
+        this.refresh();
+        return this.element;
+    }
+
+    async refresh() {
+        if (!this.client) return;
+        const [dest, list] = await Promise.all([
+            typeof this.client.listDestinations === "function"
+                ? this.client.listDestinations() : { ok: false },
+            typeof this.client.listWithdrawals === "function"
+                ? this.client.listWithdrawals() : { ok: false }
+        ]);
+        this.destinations = dest.ok ? dest.destinations : [];
+        this.withdrawals = list.ok ? list.withdrawals : [];
+        if (!this.destinations.some((d) => d.id === this.selectedId)) {
+            this.selectedId = this.destinations[0]?.id || null;
+        }
+        this.render();
+    }
+
+    render(message = null) {
+        if (!this.element) return;
+        const el = (t, c, x) => this._el(t, c, x);
+        const root = this.element;
+        root.replaceChildren();
+
+        root.appendChild(el("h3", "p3d-withdraw__title", "Withdraw USDT · TRC-20"));
+        if (this.availableUnits !== null) {
+            root.appendChild(el("p", "p3d-withdraw__note",
+                `Available: ${formatUsdt(this.availableUnits)}`));
+        }
+
+        if (this.emailConfirmed === false && typeof this.onVerifyEmail === "function") {
+            const gate = el("div", "p3d-withdraw__gate");
+            gate.setAttribute("role", "note");
+            gate.appendChild(el("p", "p3d-withdraw__gate-text",
+                "Withdrawals need a confirmed email. It takes a minute: " +
+                "we send a 6-digit code to your address."));
+            const go = el("button", "p3d-withdraw__secondary", "CONFIRM EMAIL");
+            go.type = "button";
+            go.addEventListener("click", () => this.onVerifyEmail());
+            gate.appendChild(go);
+            root.appendChild(gate);
+        }
+
+        // ---- destination ----
+        root.appendChild(el("h3", "p3d-withdraw__title", "Send to"));
+        for (const d of this.destinations) {
+            const b = el("button", "p3d-withdraw__dest");
+            b.type = "button";
+            b.setAttribute("aria-pressed", String(d.id === this.selectedId));
+            b.appendChild(el("span", "p3d-withdraw__addr", d.address));
+            b.addEventListener("click", () => { this.selectedId = d.id; this.render(); });
+            root.appendChild(b);
+        }
+        const addrField = el("label", "p3d-withdraw__field");
+        const addr = el("input");
+        addr.type = "text";
+        addr.placeholder = this.destinations.length ? "Add another TRON address (T…)" : "Your TRON address (T…)";
+        addr.autocomplete = "off";
+        addr.spellcheck = false;
+        addrField.appendChild(addr);
+        root.appendChild(addrField);
+        const addBtn = el("button", "p3d-withdraw__secondary", "SAVE ADDRESS");
+        addBtn.type = "button";
+        addBtn.addEventListener("click", () => this.addAddress(addr.value));
+        root.appendChild(addBtn);
+
+        // ---- amount ----
+        root.appendChild(el("h3", "p3d-withdraw__title", "Amount"));
+        const amtField = el("label", "p3d-withdraw__field p3d-withdraw__field--amount");
+        const amt = el("input");
+        amt.type = "text";
+        amt.inputMode = "decimal";
+        amt.placeholder = String(WITHDRAW_MIN_USDT);
+        amtField.appendChild(amt);
+        amtField.appendChild(el("span", "p3d-withdraw__unit", "USDT"));
+        root.appendChild(amtField);
+
+        root.appendChild(el("p", "p3d-withdraw__note",
+            `Minimum ${WITHDRAW_MIN_USDT} USDT. Send only to a TRON (TRC-20) address — ` +
+            "funds sent to another network cannot be recovered. Your request is " +
+            "reviewed and sent by our team; the amount is held from your balance " +
+            "until then, and returned if the request is rejected or you cancel it."));
+
+        if (message) {
+            root.appendChild(el("p", message.ok ? "p3d-withdraw__ok" : "p3d-withdraw__error", message.text));
+        }
+
+        const submit = el("button", "p3d-withdraw__primary", "REQUEST WITHDRAWAL");
+        submit.type = "button";
+        submit.disabled = this.busy || !this.selectedId;
+        submit.addEventListener("click", () => this.submit(amt.value));
+        root.appendChild(submit);
+
+        // ---- requests ----
+        if (this.withdrawals.length) {
+            root.appendChild(el("h3", "p3d-withdraw__title", "Your requests"));
+            const list = el("div", "p3d-withdraw__list");
+            for (const w of this.withdrawals) {
+                const item = el("div", "p3d-withdraw__item");
+                const left = el("div");
+                left.appendChild(el("div", null, `${formatUsdt(Number(w.amount))}`));
+                left.appendChild(el("div", "p3d-withdraw__note", STATUS_TEXT[w.status] || w.status));
+                if (w.status === "PAID" && w.providerTxId) {
+                    left.appendChild(el("div", "p3d-withdraw__addr", `Tx ${w.providerTxId}`));
+                }
+                item.appendChild(left);
+                const right = el("div");
+                right.appendChild(el("span", `p3d-withdraw__status p3d-withdraw__status--${w.status}`, w.status.replace("_", " ")));
+                if (w.status === "RESERVED") {
+                    const cancel = el("button", "p3d-withdraw__secondary", "CANCEL");
+                    cancel.type = "button";
+                    cancel.style.marginLeft = "8px";
+                    cancel.addEventListener("click", () => this.cancel(w.id));
+                    right.appendChild(cancel);
+                }
+                item.appendChild(right);
+                list.appendChild(item);
+            }
+            root.appendChild(list);
+        }
+
+        const back = el("button", "p3d-withdraw__secondary", "BACK");
+        back.type = "button";
+        back.addEventListener("click", () => { if (this.onBack) this.onBack(); });
+        root.appendChild(back);
+    }
+
+    async addAddress(text) {
+        const address = String(text || "").trim();
+        if (!address) return;
+        this.busy = true;
+        const r = await this.client.addDestination(address, "USDT_TRON");
+        this.busy = false;
+        if (!r.ok) {
+            this.render({ ok: false, text: explainReason(r.reason) });
+            return;
+        }
+        this.selectedId = r.destination.id;
+        await this.refresh();
+        this.render({ ok: true, text: "Address saved." });
+    }
+
+    async submit(text) {
+        const units = parseAmountUnits(text);
+        if (units === null || units < WITHDRAW_MIN_USDT * UNITS_PER_USDT) {
+            this.render({ ok: false, text: `Enter at least ${WITHDRAW_MIN_USDT} USDT.` });
+            return;
+        }
+        if (this.busy || !this.selectedId) return;
+        this.busy = true;
+        this.render();
+        const r = await this.client.requestWithdrawal(units, this.selectedId, this._key);
+        this.busy = false;
+        if (!r.ok) {
+            this.render({ ok: false, text: explainReason(r.reason, r.body) });
+            return;
+        }
+        this._key = newKey();
+        if (this.onChanged) this.onChanged();
+        await this.refresh();
+        this.render({ ok: true, text: "Request received. The amount is held until it is sent." });
+    }
+
+    async cancel(id) {
+        const r = await this.client.cancelWithdrawal(id);
+        if (this.onChanged) this.onChanged();
+        await this.refresh();
+        this.render(r.ok ? { ok: true, text: "Cancelled. Funds returned." }
+            : { ok: false, text: explainReason(r.reason) });
+    }
+
+    destroy() {
+        if (this.element && this.element.parentNode) {
+            this.element.parentNode.removeChild(this.element);
+        }
+        this.element = null;
+    }
+}

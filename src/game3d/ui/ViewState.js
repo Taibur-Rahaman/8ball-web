@@ -1,0 +1,229 @@
+// ============================================================
+// VIEW STATE
+// ============================================================
+//
+// Which DOM overlay is visible. That is the whole job.
+//
+// ---- what this deliberately does NOT do ----
+// It does not touch the WebGL canvas, dispose Pool3D, create or
+// tear down a NetworkManager, open or close a socket, log anyone
+// in, or start a match. The 3D scene stays mounted and rendering
+// underneath every view, which is the entire reason this exists
+// rather than separate HTML pages: navigating between lobby and
+// table must not destroy the authenticated socket or re-initialise
+// Rapier's WASM.
+//
+// It also holds no application logic. "Show the lobby" is a view
+// change; "fetch the balance" is not, and belongs to whatever owns
+// the lobby element. If a login form or a matchmaking call ever
+// appears in this file, the separation has been lost.
+//
+// Views are registered, never created here - the caller owns its
+// own DOM. Hiding is `display: none` and nothing more: elements are
+// never removed, so listeners, form contents and scroll position
+// all survive a round trip.
+
+export const VIEW = Object.freeze({
+    LOGIN: "LOGIN",
+    LOBBY: "LOBBY",
+
+    // Queued for a paid match: the stake is LOCKED and no
+    // opponent has arrived yet. It is a view of its own rather
+    // than a flag on the lobby because it is the one state where
+    // the player has money at risk and no game to look at - the
+    // lobby must not sit there looking idle while 2 USDT is held.
+    SEARCHING: "SEARCHING",
+
+    MATCH: "MATCH",
+    RESULT: "RESULT",
+
+    // Progression screens. Reachable only from the lobby and
+    // only when no match is running - they are overlays on the
+    // same running scene, like every other view here, and
+    // returning from either goes back to LOBBY.
+    PROFILE: "PROFILE",
+    LEADERBOARD: "LEADERBOARD",
+
+    // CP215. The player's own wallet, read-only: available,
+    // locked, total and recent activity, all server-authoritative.
+    // An overlay on the same running scene like the two above, and
+    // reachable only from the lobby for the same reason - a
+    // balance read mid-shot would be a network call during play.
+    WALLET: "WALLET",
+
+    // Tournaments. Two screens rather than one because the list
+    // and a single bracket have nothing in common to share, and
+    // because backing out of a bracket must return to the list
+    // rather than all the way to the lobby.
+    TOURNAMENT: "TOURNAMENT",
+    TOURNAMENT_DETAIL: "TOURNAMENT_DETAIL",
+
+    // 2026-12-07. Friends: requests, the list, who is online.
+    // Reachable only from the lobby, like PROFILE and LEADERBOARD.
+    FRIENDS: "FRIENDS"
+});
+
+/** True for a name that is one of the known views. */
+export function isView(name) {
+    return Object.prototype.hasOwnProperty.call(VIEW, name);
+}
+
+export default class ViewState {
+
+    /**
+     * @param {object} [options]
+     * @param {string} [options.hiddenDisplay] - the display value
+     *   used to hide. Overridable because a future view may need
+     *   `visibility` semantics instead.
+     */
+    constructor(options = {}) {
+
+        this.views = new Map();
+
+        // Deterministic starting point: nothing is shown until
+        // show() is called. A default of LOGIN would be an
+        // application decision, and this class does not make
+        // those.
+        this.current = null;
+
+        this.hiddenDisplay = options.hiddenDisplay || "none";
+        this.visibleDisplay = options.visibleDisplay || "";
+
+    }
+
+    /**
+     * Registers an element for a view.
+     *
+     * Registering does NOT show it - a newly registered view is
+     * hidden unless it happens to be the current one, so
+     * registration order cannot change what the player sees.
+     *
+     * @param {string} name - a VIEW value.
+     * @param {HTMLElement} element
+     * @returns {boolean} false if refused.
+     */
+    register(name, element) {
+
+        if (!isView(name)) {
+
+            console.warn(
+                `[view] refusing to register unknown view "${name}"`
+            );
+
+            return false;
+
+        }
+
+        if (!element || !element.style) {
+
+            console.warn(
+                `[view] refusing to register "${name}" without ` +
+                "an element"
+            );
+
+            return false;
+
+        }
+
+        this.views.set(name, element);
+
+        this._apply(name, name === this.current);
+
+        return true;
+
+    }
+
+    /**
+     * Shows exactly one view and hides every other registered one.
+     *
+     * @param {string} name
+     * @returns {boolean} false if the view is unknown or was
+     *   never registered - the current view is then left alone
+     *   rather than leaving the screen blank.
+     */
+    show(name) {
+
+        if (!isView(name)) {
+
+            console.warn(`[view] unknown view "${name}" ignored`);
+
+            return false;
+
+        }
+
+        if (!this.views.has(name)) {
+
+            console.warn(
+                `[view] "${name}" has not been registered - ` +
+                "staying on " + (this.current || "nothing")
+            );
+
+            return false;
+
+        }
+
+        for (const registered of this.views.keys()) {
+            this._apply(registered, registered === name);
+        }
+
+        this.current = name;
+
+        // Told after the change, for things that follow the screen
+        // (keeping the phone awake in a match). A listener that
+        // throws must not stop the screen changing.
+        if (typeof this.onChange === "function") {
+            try {
+                this.onChange(name);
+            } catch (error) {
+                console.error("[view] onChange failed:", error && error.message);
+            }
+        }
+
+        return true;
+
+    }
+
+    getCurrentView() {
+        return this.current;
+    }
+
+    isVisible(name) {
+
+        const element = this.views.get(name);
+
+        if (!element) {
+            return false;
+        }
+
+        return element.style.display !== this.hiddenDisplay;
+
+    }
+
+    /** Hides every view without selecting a new one. */
+    hideAll() {
+
+        for (const registered of this.views.keys()) {
+            this._apply(registered, false);
+        }
+
+        this.current = null;
+
+    }
+
+    _apply(name, visible) {
+
+        const element = this.views.get(name);
+
+        if (!element) {
+            return;
+        }
+
+        // Visibility only. The element is never detached, so
+        // nothing attached to it is lost on a view change.
+        element.style.display = visible
+            ? this.visibleDisplay
+            : this.hiddenDisplay;
+
+    }
+
+}

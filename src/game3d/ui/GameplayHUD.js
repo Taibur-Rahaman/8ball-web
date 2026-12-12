@@ -1,0 +1,2429 @@
+import { paintAvatar } from "./avatars.js";
+import {
+    buildHudModel,
+    buildShotMessage
+} from "./HudModel.js";
+
+import { GROUP } from "../game/GameState.js";
+
+import { TURN_PHASE } from "../network/TurnClock.js";
+
+// ============================================================
+// GAMEPLAY HUD
+// ============================================================
+//
+// Screen-space overlay: player panels, turn indicator, shot
+// messages and the game-over card.
+//
+// Reads a HudModel built from GameRules and renders it. It owns
+// no rules: no group assignment, no foul detection, no winner
+// logic, no ball counting. If a value is not in the model, the
+// HUD does not know it.
+//
+// DOM rather than in-scene geometry - a screen-space overlay must
+// not move with the camera, and it should not be subject to the
+// table's tone mapping or lighting.
+//
+// Everything is built once; update() only writes changed values,
+// so a value that has not moved costs nothing.
+
+const STYLE_ID = "pool3d-hud-style";
+
+const CSS = `
+.p3d-hud, .p3d-hud * { box-sizing: border-box; }
+
+.p3d-hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    font-family: system-ui, "Segoe UI", sans-serif;
+    color: #f2ece0;
+    /* Anchored with percentages and clamp() rather than fixed
+       pixels, so 1280x720 through 1920x1080 all work without
+       breakpoints. */
+    --pad: clamp(10px, 1.4vw, 26px);
+    --panel: clamp(150px, 15vw, 236px);
+}
+
+/* ---- player panels ---- */
+.p3d-hud__players {
+    position: absolute;
+    top: var(--pad);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: clamp(10px, 1.6vw, 30px);
+    align-items: stretch;
+}
+
+.p3d-player {
+    width: var(--panel);
+    padding: clamp(7px, 0.8vw, 12px) clamp(9px, 1vw, 15px);
+    border-radius: 10px;
+    background: rgba(14, 12, 11, 0.72);
+    border: 1px solid rgba(196, 160, 92, 0.22);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(3px);
+    transition: border-color 220ms ease, box-shadow 220ms ease,
+                background 220ms ease;
+}
+
+/* Active player: border + glow + a text label, never colour
+   alone - colour on its own is unreadable to a lot of people. */
+.p3d-player--active {
+    background: rgba(30, 24, 16, 0.86);
+    border-color: rgba(224, 186, 106, 0.85);
+    box-shadow: 0 0 0 1px rgba(224, 186, 106, 0.35),
+                0 0 22px rgba(214, 170, 84, 0.30),
+                0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+/* The username gets the whole first line after the avatar, and the
+   turn label a line of its own under it (2026-12-07). Sharing one
+   line, the label left a 192px desktop card room for about seven
+   letters of the name. Phones have done this since CP310 F2 (see the
+   max-width: 900px block); now every width does. */
+.p3d-player__top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    row-gap: 2px;
+}
+
+.p3d-player__avatar {
+    width: clamp(24px, 2.2vw, 34px);
+    height: clamp(24px, 2.2vw, 34px);
+    border-radius: 50%;
+    background: linear-gradient(160deg, #4a3career, #2a1f18);
+    background: linear-gradient(160deg, #59422c, #2a1f18);
+    border: 1px solid rgba(224, 186, 106, 0.30);
+    flex: none;
+    display: grid;
+    place-items: center;
+    font-size: clamp(10px, 0.9vw, 13px);
+    font-weight: 700;
+    color: rgba(240, 226, 184, 0.85);
+}
+
+.p3d-player__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: clamp(11px, 1vw, 14px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.p3d-player__turn {
+    flex: 0 0 100%;
+    margin-left: 0;
+    font-size: clamp(8px, 0.7vw, 10px);
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    color: #e9c877;
+    opacity: 0;
+    transition: opacity 200ms ease;
+    white-space: nowrap;
+}
+
+.p3d-player--active .p3d-player__turn { opacity: 1; }
+
+.p3d-player__row {
+    margin-top: 6px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.p3d-player__group {
+    font-size: clamp(10px, 0.85vw, 12.5px);
+    letter-spacing: 0.06em;
+    opacity: 0.9;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.p3d-dot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    flex: none;
+    border: 1px solid rgba(255,255,255,0.35);
+}
+.p3d-dot--solid  { background: #d8b23f; }
+.p3d-dot--stripe {
+    background: linear-gradient(
+        180deg, #f2efe4 0 28%, #2f74c0 28% 72%, #f2efe4 72%);
+}
+.p3d-dot--none   { background: rgba(255,255,255,0.16); }
+
+.p3d-player__balls {
+    font-size: clamp(10px, 0.85vw, 12.5px);
+    opacity: 0.78;
+    white-space: nowrap;
+}
+
+.p3d-player__eight {
+    margin-top: 5px;
+    font-size: clamp(8.5px, 0.72vw, 10.5px);
+    letter-spacing: 0.09em;
+    opacity: 0.55;
+}
+.p3d-player__eight--ready {
+    color: #7ee0a0;
+    opacity: 1;
+}
+
+/* ---- who has solids, who has stripes (2026-12-08) ---- */
+.p3d-groupcall {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    transform: translate(-50%, -50%) scale(0.92);
+    z-index: 6;
+    width: min(88vw, 340px);
+    padding: 14px 16px 12px;
+    border-radius: 18px;
+    background: rgba(8, 12, 10, 0.9);
+    border: 1px solid rgba(198, 255, 90, 0.45);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 240ms ease, transform 240ms ease;
+}
+.p3d-groupcall--show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.p3d-groupcall__title {
+    text-align: center;
+    font: 800 11px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.2em;
+    color: #C6FF5A;
+    margin-bottom: 10px;
+}
+.p3d-groupcall__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+}
+.p3d-groupcall__row + .p3d-groupcall__row { margin-top: 8px; }
+.p3d-groupcall__row--mine { background: rgba(198, 255, 90, 0.10); }
+.p3d-groupcall__who {
+    font: 800 14px/1.2 system-ui, sans-serif;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.p3d-groupcall__group {
+    font: 900 15px/1.2 system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    color: #C6FF5A;
+}
+.p3d-groupcall__chips {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 5px;
+}
+.p3d-groupcall__chips .p3d-chip { flex: 0 0 auto; }
+@media (prefers-reduced-motion: reduce) {
+    .p3d-groupcall { transition: opacity 240ms ease; transform: translate(-50%, -50%); }
+}
+
+/* ---- centre banner ---- */
+.p3d-banner {
+    position: absolute;
+    top: calc(var(--pad) + clamp(74px, 7.4vw, 108px));
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    opacity: 0;
+    transition: opacity 260ms ease;
+}
+.p3d-banner--show { opacity: 1; }
+
+.p3d-banner__title {
+    font-size: clamp(14px, 1.5vw, 21px);
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+}
+.p3d-banner__detail {
+    margin-top: 2px;
+    font-size: clamp(10px, 0.9vw, 13px);
+    opacity: 0.82;
+    letter-spacing: 0.05em;
+}
+.p3d-banner--bad     .p3d-banner__title { color: #ff8a72; }
+.p3d-banner--good    .p3d-banner__title { color: #8fe3a8; }
+.p3d-banner--neutral .p3d-banner__title { color: #ecd9a8; }
+
+/* ---- state strip (break / open table / ball in hand) ---- */
+.p3d-strip {
+    position: absolute;
+    bottom: calc(var(--pad) + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: rgba(14, 12, 11, 0.7);
+    border: 1px solid rgba(196, 160, 92, 0.22);
+    font-size: clamp(10px, 0.9vw, 13px);
+    letter-spacing: 0.10em;
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity 200ms ease;
+    white-space: nowrap;
+}
+.p3d-strip--show { opacity: 1; }
+.p3d-strip__hint {
+    display: block;
+    margin-top: 2px;
+    font-size: clamp(9px, 0.75vw, 11px);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    opacity: 0.75;
+}
+.p3d-strip--bad { border-color: rgba(255,120,96,0.5); color: #ff8a72; }
+
+/* ---- turn countdown ----
+   TOP-RIGHT, and the corner is not arbitrary. Every other anchor
+   is taken: .p3d-hud__players is top-centre with the same
+   translateX(-50%), .p3d-hud__tournament is top-left, and the
+   bottom-centre strip is a single-slot message (BALL IN HAND /
+   BREAK / OPEN TABLE). Sharing any of those would mean choosing
+   between telling a player what they may do and telling them how
+   long they have left to do it - and with a stake on the table,
+   losing either one costs real money.
+
+   Display is toggled inline by _renderTurnClock rather than by
+   an opacity class, because "no clock" is the common case -
+   offline play, friendly games, finished matches - and it should
+   occupy nothing at all rather than sit there invisible. */
+.p3d-turnclock {
+    position: absolute;
+    top: var(--pad);
+    right: var(--pad);
+    text-align: center;
+    padding: 6px 18px;
+    border-radius: 999px;
+    background: rgba(14, 12, 11, 0.7);
+    border: 1px solid rgba(196, 160, 92, 0.22);
+    line-height: 1.1;
+    transition: color 200ms ease, border-color 200ms ease;
+}
+.p3d-turnclock__value {
+    display: block;
+    font-size: clamp(16px, 1.6vw, 22px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.p3d-turnclock__label {
+    display: block;
+    margin-top: 1px;
+    font-size: clamp(8px, 0.7vw, 10px);
+    font-weight: 600;
+    letter-spacing: 0.10em;
+    opacity: 0.7;
+}
+/* Urgency is a DISPLAY threshold only. It changes nothing about
+   when the server forfeits the turn. */
+.p3d-turnclock--urgent {
+    color: #ff8a72;
+    border-color: rgba(255, 120, 96, 0.5);
+}
+
+/* ---- tournament button ----
+   Top-left, clear of the centred player panels and clear of the
+   bottom strip, so it covers no existing gameplay control. On
+   mobile the ball panel sits lower down, so this does not collide
+   with it either. */
+.p3d-hud__tournament {
+    position: absolute;
+    top: var(--pad);
+    left: var(--pad);
+    min-height: 44px;
+    min-width: 44px;
+    z-index: 5;
+}
+
+/* ---- EXIT & FORFEIT ----
+ * Top-right, always visible during play. Pressing it never leaves
+ * the match by itself: it opens the confirm sheet below, and only
+ * "EXIT & FORFEIT" there calls onExit. */
+.p3d-hud__exit {
+    position: absolute;
+    top: var(--pad);
+    left: var(--pad);
+    min-height: 44px;
+    min-width: 44px;
+    z-index: 5;
+}
+/* a bracket match shows TOURNAMENT at top-left; EXIT sits beneath */
+.p3d-hud__tournament:not([style*="display: none"]) ~ .p3d-hud__exit {
+    top: calc(var(--pad) + 52px);
+}
+.p3d-exit__title { font-size: clamp(16px, 1.6vw, 22px); font-weight: 800; letter-spacing: 0.06em; }
+.p3d-exit__body { margin-top: 8px; opacity: 0.8; font-size: clamp(11px, 1vw, 13px); line-height: 1.4; }
+.p3d-exit__stake { margin-top: 10px; font-weight: 700; }
+
+@media (max-width: 720px) {
+    /* Same 44px floor, kept explicit: this sits over a live
+       real-money game where a mis-tap costs a shot. */
+    .p3d-hud__tournament {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 8px 14px;
+    }
+}
+
+/* ---- game over ---- */
+.p3d-over {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(6, 8, 10, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 280ms ease;
+}
+.p3d-over--show { opacity: 1; pointer-events: auto; }
+
+/* ---- CP310 F3: A HIDDEN GAME-OVER CARD MUST NOT TAKE TAPS ----
+ *
+ * .p3d-over is opacity: 0 and pointer-events: none while a game
+ * is live, but it is NOT display: none - its card still has a
+ * real layout box in the middle of the screen. .p3d-btn sets
+ * pointer-events: auto, and a child re-enabling pointer events
+ * is not blocked by a none on its ancestor, so REMATCH and
+ * RESET stayed hit-testable over the centre of the table
+ * throughout play.
+ *
+ * Measured in the CP309-E browser audit, with gameOver false:
+ * document.elementFromPoint() at the canvas centre returned
+ * BUTTON.p3d-btn - not the canvas - at 375x667, 390x844 and
+ * 430x932, on both players' pages. REMATCH measured 91x44 at
+ * (101,320) / (109,409) / (129,453).
+ *
+ * This is the same defect class CP309-B fixed for .p3d-hidden:
+ * invisible, but still taking input.
+ *
+ * The fix reuses the EXISTING show/hide class rather than adding
+ * a state: while .p3d-over lacks --show, its buttons are inert.
+ * Specificity (0,3,0) beats .p3d-btn (0,1,0), so no !important
+ * is needed, and because the selector is scoped to a NOT-shown
+ * card it stops applying the moment --show lands - at which
+ * point .p3d-btn's own pointer-events: auto governs again and
+ * the real game-over buttons are fully interactive.
+ *
+ * Deliberately NOT done: disabling pointer-events on .p3d-btn
+ * generally. That button class is shared with the lobby, the
+ * login screen and the tournament control. */
+.p3d-over:not(.p3d-over--show) .p3d-btn {
+    pointer-events: none;
+}
+
+/* ---- CP170: THE CARD IS NOW BOUNDED ----
+ *
+ * This had no max-height and no overflow. The .p3d-over parent
+ * is a place-items: center grid, so a card taller than the
+ * viewport centres and overflows BOTH edges - and because that
+ * parent is inset: 0 with no scrolling, the part that escapes
+ * cannot be reached at all. On a short landscape phone that is the
+ * buttons: a player could finish a paid match and be unable to
+ * press anything.
+ *
+ * It is also the base class every overlay view extends, which is
+ * why eight of them each re-declare their own max-height in a
+ * mobile block. Fixing it here gives the game-over card - the
+ * one surface that never had such a block - the same guarantee.
+ *
+ * max-height before overflow-y so the scroll only ever engages
+ * when the bound actually bites; a short result card is
+ * unchanged, still shrink-to-fit and still centred.
+ *
+ * overflow-x stays hidden so bounding the height cannot
+ * introduce a sideways scrollbar, and the safe-area inset keeps
+ * the buttons clear of a home indicator in landscape. */
+.p3d-over__card {
+    min-width: clamp(240px, 26vw, 380px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: clamp(18px, 2vw, 30px);
+    padding-bottom: calc(
+        clamp(18px, 2vw, 30px) + env(safe-area-inset-bottom));
+    text-align: center;
+    border-radius: 14px;
+    background: rgba(20, 15, 12, 0.94);
+    border: 1px solid rgba(224, 186, 106, 0.42);
+    box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+}
+@supports (max-height: 100dvh) {
+    .p3d-over__card { max-height: calc(100dvh - 24px); }
+}
+/* CP170: this holds the winner's USERNAME - up to thirty
+ * characters at 30px bold with 0.10em tracking, which is far
+ * wider than a phone. The card now bounds its own width, so
+ * without a wrap rule the name would be the thing that clips. */
+.p3d-over__winner {
+    font-size: clamp(19px, 2vw, 30px);
+    font-weight: 800;
+    letter-spacing: 0.10em;
+    color: #f0d79a;
+    overflow-wrap: anywhere;
+}
+.p3d-over__reason {
+    margin-top: 6px;
+    font-size: clamp(11px, 0.95vw, 14px);
+    opacity: 0.8;
+}
+.p3d-over__buttons {
+    margin-top: 18px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+.p3d-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 8px 18px;
+    border-radius: 8px;
+    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    letter-spacing: 0.09em;
+    color: #f2ece0;
+    background: rgba(92, 64, 38, 0.85);
+    border: 1px solid rgba(224, 186, 106, 0.45);
+    transition: background 160ms ease;
+}
+.p3d-btn:hover { background: rgba(126, 88, 50, 0.95); }
+
+/* ---- CP170: THE TOUCH FLOOR, DECLARED ONCE ----
+ *
+ * .p3d-btn is the shared button and had no min-height at all -
+ * 8px padding on a ~12.5px font is roughly 29px, well under the
+ * 44px floor. Seven view files each re-assert min-height: 44px
+ * in their own mobile block precisely because the base never
+ * did, and any button in a view that forgot to was simply small.
+ *
+ * Declared here, in the file that owns .p3d-btn, so every
+ * consumer inherits it. The seven existing re-assertions become
+ * redundant rather than wrong, and are deliberately left alone -
+ * removing them is a CSS cleanup, not a safety fix.
+ *
+ * Mobile-only, matching how those seven already scope it:
+ * desktop proportions are unchanged, and 44px is a thumb
+ * measurement, not a mouse one. 900px is the wider of the two
+ * breakpoints in use, so it covers the 720px views too. */
+@media (max-width: 900px) {
+    .p3d-btn { min-height: 44px; }
+}
+
+/* ---- mobile landscape layout ---- */
+.p3d-mobile-balls {
+    display: none;
+}
+
+/*
+ * ---- THE HUD IS NOT ALWAYS ON (CP272 / CP271-04) ----
+ *
+ * The gameplay HUD used to render from page load, which put
+ * player cards, the ball panel and the spin control on top of the
+ * LOGIN card. A signed-out visitor saw two players and a turn
+ * indicator for a match that did not exist.
+ *
+ * The HUD now opts in: main3d reconciles this class from the SAME
+ * viewState that already gates the render loop
+ * (getCurrentView() === VIEW.MATCH), so there is one source of
+ * truth for "a match is on the table" and not a second state
+ * machine. Default is INACTIVE - a HUD that has never been told
+ * anything must not assert a match.
+ */
+/*
+ * Compound selector, NOT !important. OrientationResizeTest G5
+ * forbids display:none !important in this file, and it is
+ * to: that is how the old portrait gate force-hid gameplay, and a
+ * blanket override is indistinguishable from it by text. Two
+ * classes give specificity 0,2,0, which beats every single-class
+ * rule here - including the ones inside the max-width block -
+ * without reaching for the hammer the test bans.
+ */
+.p3d-hud.p3d-hud--inactive {
+    display: none;
+}
+
+/*
+ * .p3d-landscape-gate is gone. Portrait gameplay is supported,
+ * so there is no orientation in which the game refuses to run
+ * and no element that says ROTATE DEVICE.
+ */
+
+/*
+ * MOBILE HUD - BOTH ORIENTATIONS.
+ *
+ * This was width + orientation:landscape,
+ * paired with a portrait block that hid every gameplay element
+ * and raised a ROTATE DEVICE gate. Portrait play is now a
+ * supported product requirement, so the orientation condition is
+ * gone and the compact mobile sizing applies whichever way the
+ * phone is held.
+ *
+ * Still a width query, not a device list - no resolution is
+ * hard-coded anywhere in this file.
+ */
+@media (max-width: 900px) {
+
+    .p3d-hud {
+        --pad: max(7px, env(safe-area-inset-top));
+    }
+
+    /* ---- CP310 F1: THE CARD ROW RESERVES THE CLOCK'S BAND ----
+     *
+     * The row is centred, so its right edge is
+     * (100vw + width) / 2. The turn clock is anchored to the
+     * right edge and is content-sized; the CP309-E audit measured
+     * it at 49px wide with "TO SHOOT" under "88". min(72vw, 430px)
+     * therefore reached INTO it:
+     *
+     *   375x667   row.right 322.5   clock.x 320.0   2.5px overlap
+     *   390x844   row.right 335.4   clock.x 335.0   0.4px overlap
+     *   430x932   row.right 369.8   clock.x 375.0   5.2px clear
+     *
+     * --clock-reserve is the width the clock needs on the right:
+     * its own box plus its inset plus a margin. Because the row is
+     * centred, the SAME amount has to come off the left, which is
+     * why it is subtracted twice - taking it off one side only
+     * would shift the row off-centre instead of narrowing it.
+     *
+     * Resulting clearance, all three viewports: 7px.
+     *
+     *   375   width 251   row.right 313.0   clock.x 320.0
+     *   390   width 266   row.right 328.0   clock.x 335.0
+     *   430   width 306   row.right 368.0   clock.x 375.0
+     *
+     * The clock is neither hidden nor moved nor shrunk, and the
+     * desktop rule above is untouched - this lives inside the
+     * <=900px block. 56px is the measured 49px plus 7px of slack;
+     * if the clock's text ever grows past that, the e2e overlap
+     * check in cp309-mobile-visual.spec.js is what catches it. */
+    .p3d-hud__players {
+        --clock-reserve: calc(
+            56px + max(6px, env(safe-area-inset-right)));
+
+        top: max(6px, env(safe-area-inset-top));
+        width: min(
+            72vw,
+            430px,
+            calc(100vw - 2 * var(--clock-reserve)));
+        justify-content: center;
+        gap: 6px;
+    }
+
+    /* ---- CP309-B: THE TOURNAMENT BUTTON LEAVES THE CARD BAND ----
+     *
+     * The base rule pins this top-left, and its own comment says
+     * that is "clear of the centred player panels". That was true
+     * for the desktop geometry, where --panel tops out at 236px on
+     * a wide viewport. It is not true here.
+     *
+     * At these widths the card container is min(72vw, 430px)
+     * centred, so its left edge is only (100vw - 72vw)/2 = 14vw
+     * from the screen edge: 52.5px at 375, 54.6px at 390, 60.2px
+     * at 430. With left: var(--pad) (7px) and 14px of horizontal
+     * padding, the button clears the cards only if "TOURNAMENT"
+     * renders narrower than ~17-25px at 10px - which it does not.
+     * It also carries z-index: 5, so it paints OVER player 1.
+     *
+     * ---- WHY BOTTOM-LEFT, AND WHY NOT A NUDGE ----
+     *
+     * A negative offset or a smaller top value would still be
+     * sharing the band with an element whose height this
+     * stylesheet cannot know. Anchoring to the opposite edge
+     * removes the question: the cards are anchored to the TOP, the
+     * button is now anchored to the BOTTOM, so they cannot meet
+     * unless a card is taller than the gap between them.
+     *
+     * The bottom offset stacks above the english widget rather
+     * than guessing: 14px is CueBallEnglishUI's mobile bottom
+     * offset, 78px is its mobile height, 8px is clearance. So the
+     * button's bottom edge sits 100px above the viewport bottom
+     * and its box runs upward from there - clear of the english
+     * disc below it, clear of the bottom-centre strip (which is
+     * ~30px tall at bottom: 7px), and clear of the power meter,
+     * which is anchored to the RIGHT edge.
+     *
+     * Non-overlap with the cards therefore holds for any card
+     * height up to viewport height minus ~144px - 523px at the
+     * shortest target viewport (375x667). Measured card heights
+     * are an order of magnitude below that.
+     *
+     * Preserved: the 44px touch floor, the padding, the font, the
+     * text, z-index, pointer-events, and every JS path. Nothing
+     * here changes tournament availability or clickability, and
+     * the desktop rule above is untouched. */
+    .p3d-hud__tournament {
+        top: auto;
+        left: max(10px, env(safe-area-inset-left));
+        bottom: calc(
+            max(14px, env(safe-area-inset-bottom)) + 78px + 8px);
+    }
+
+    .p3d-player {
+        width: 50%;
+        min-width: 0;
+        padding: 5px 7px;
+        border-radius: 8px;
+    }
+
+    .p3d-player__avatar {
+        width: 22px;
+        height: 22px;
+        font-size: 9px;
+    }
+
+    /*
+     * CP271-03: at 375px and 390px this truncated to "Play...".
+     * The ellipsis rule is kept for genuinely long names, but the
+     * card is now allowed to give the name the room it needs and
+     * the glyphs are tightened rather than clipped.
+     */
+    .p3d-player__name {
+        font-size: clamp(9px, 2.6vw, 12px);
+        letter-spacing: 0;
+        min-width: 0;
+
+        /* CP310 F2: grow into the line the turn label vacated. */
+        flex: 1 1 auto;
+    }
+    .p3d-player { min-width: 0; }
+    .p3d-player__avatar { flex: 0 0 auto; }
+
+    /* ---- CP310 F2: THE NAME AND THE TURN LABEL STOP COMPETING
+     *      FOR ONE LINE ----
+     *
+     * CP271-03 widened the name but left both it and the turn
+     * label sharing a single flex row with the avatar, so the
+     * three still divided one card width between them. The
+     * CP309-E browser audit measured the result:
+     *
+     *   375x667   BOTH cards truncated (scrollWidth 37 vs
+     *             clientWidth 31 - "Player 1" needed 6px more)
+     *   390x844   the card carrying THEIR TURN truncated; the
+     *             one carrying YOUR TURN did not
+     *   430x932   neither truncated
+     *
+     * The 390 split is the tell: "THEIR TURN" is one character
+     * longer than "YOUR TURN", and that one character was the
+     * difference between fitting and clipping. A layout decided
+     * by which word the label happens to hold is the wrong
+     * layout.
+     *
+     * So at mobile widths the label wraps to its own line
+     * (flex-basis: 100% on a wrapping row) and the name gets the
+     * whole first line after the avatar. Nothing is deleted,
+     * nothing is hidden, both labels keep their exact text, both
+     * cards keep their identity, and the ellipsis rule stays for
+     * genuinely long names once real usernames arrive.
+     *
+     * Room for the name on line 1, after CP310 F1 narrowed the
+     * row (card content width minus the 22px avatar and one 8px
+     * gap):
+     *
+     *   375   76px     390   84px     430   104px
+     *
+     * against the 37px "Player 1" needs. The card grows by about
+     * one 7px line - roughly 40px tall to 49px - which stays far
+     * clear of the mobile ball panel at top: 18% (120/152/168px).
+     *
+     * margin-left is reset because the base rule uses
+     * margin-left: auto to push the label to the right of a
+     * shared line; on its own line that would strand it. */
+    .p3d-player__top {
+        flex-wrap: wrap;
+        row-gap: 1px;
+    }
+
+    .p3d-player__turn {
+        font-size: 7px;
+        flex: 0 0 100%;
+        margin-left: 0;
+    }
+    .p3d-player__row,
+    .p3d-player__eight { display: none; }
+
+    .p3d-mobile-balls {
+        position: absolute;
+
+        /*
+         * ---- OFF THE SIDE POCKETS (CP272 / CP271-02) ----
+         *
+         * This was top:50% + translateY(-50%) - vertically
+         * centred, which is precisely where the two SIDE pockets
+         * sit. Pinned right, it landed on the right-hand one by
+         * construction, at every portrait width. Measured at
+         * 375x667 and 390x844 before this change.
+         *
+         * The table is centred in the viewport, so the band
+         * between the top rail and the side pocket is the
+         * nearest reliably clear strip. 18% puts the panel under
+         * the player cards and above the side pocket without
+         * needing a per-device offset, and the table is NOT
+         * moved to accommodate it.
+         */
+        top: 18%;
+        right: max(6px, env(safe-area-inset-right));
+        width: clamp(84px, 15vw, 124px);
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding: 7px;
+        border-radius: 10px;
+        background: rgba(10, 9, 8, 0.74);
+        border: 1px solid rgba(224, 186, 106, 0.28);
+        box-shadow: 0 8px 24px rgba(0,0,0,.42);
+        backdrop-filter: blur(4px);
+        pointer-events: none;
+    }
+
+    .p3d-mobile-player { min-width: 0; }
+
+    .p3d-mobile-player + .p3d-mobile-player {
+        padding-top: 6px;
+        border-top: 1px solid rgba(255,255,255,.10);
+    }
+
+    .p3d-mobile-player__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        font-size: 8px;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .p3d-mobile-player__group { opacity: .75; }
+    .p3d-mobile-player__count { color: #e9c877; }
+
+    .p3d-mobile-player__balls {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        margin-top: 5px;
+    }
+
+    .p3d-mobile-ball {
+        width: 100%;
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        font-size: 7px;
+        font-weight: 800;
+        color: #151515;
+        background: #e7dfc9;
+        border: 1px solid rgba(255,255,255,.5);
+        box-shadow: 0 1px 3px rgba(0,0,0,.45);
+    }
+
+    .p3d-mobile-ball--solid {
+        background: #d2a43d;
+    }
+
+    .p3d-mobile-ball--stripe {
+        background: linear-gradient(180deg, #f3eee1 0 28%, #d2a43d 28% 72%, #f3eee1 72%);
+    }
+
+    .p3d-mobile-ball--potted {
+        opacity: .22;
+        filter: grayscale(1);
+        text-decoration: line-through;
+    }
+
+    .p3d-mobile-ball--eight {
+        color: #fff;
+        background: #151515;
+        border-color: rgba(255,255,255,.35);
+    }
+
+    .p3d-mobile-empty {
+        font-size: 8px;
+        line-height: 1.3;
+        opacity: .55;
+        padding: 3px 0;
+    }
+
+    /* CP170: the bottom inset was already handled; the RIGHT one
+     * was not. In landscape on a notched phone the inset is on
+     * the side, so the meter and its label could sit under it -
+     * and the meter is the touch control that sets shot power. */
+    .p3d-power {
+        right: calc(
+            clamp(92px, 16vw, 132px) + 14px
+            + env(safe-area-inset-right));
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: 18px;
+        height: min(30vh, 150px);
+        border-radius: 9px;
+    }
+
+    .p3d-power__label {
+        right: calc(42px + env(safe-area-inset-right));
+        bottom: max(10px, env(safe-area-inset-bottom));
+        min-width: 52px;
+        font-size: 9px;
+    }
+
+    .p3d-strip {
+        bottom: max(7px, env(safe-area-inset-bottom));
+        max-width: 45vw;
+        padding: 5px 9px;
+        font-size: 9px;
+    }
+
+    /* The player panels take min(72vw, 430px) of the centre here,
+       so the right margin is narrow. Shrink to fit rather than
+       overlap them - an unreadable clock is bad, a clock sitting
+       on top of the score is worse. */
+    .p3d-turnclock {
+        top: max(6px, env(safe-area-inset-top));
+        right: max(6px, env(safe-area-inset-right));
+        padding: 3px 7px;
+    }
+
+    .p3d-turnclock__value { font-size: 13px; }
+    .p3d-turnclock__label { font-size: 7px; letter-spacing: 0.04em; }
+
+    .p3d-hud__keys { display: none; }
+}
+
+/*
+ * The portrait media query is GONE.
+ *
+ * It used to do two things: hide every gameplay element with
+ * display:none !important, and raise the ROTATE DEVICE gate
+ * over the table. Portrait gameplay is now supported, so both
+ * are wrong - there is no orientation in which the game hides
+ * itself.
+ *
+ * The compact mobile sizing that used to be landscape-only now
+ * applies at any mobile width, in either orientation, from the
+ * single max-width:900px block above.
+ */
+
+/* ---- debug keys ---- */
+.p3d-hud__keys {
+    position: absolute;
+    left: var(--pad);
+    bottom: var(--pad);
+    font-size: clamp(9px, 0.72vw, 11px);
+    line-height: 1.5;
+    opacity: 0.32;
+}
+`;
+
+// How long a shot banner stays up.
+const BANNER_MS = 2000;
+
+/**
+ * How long the "who has solids, who has stripes" card stays up
+ * (2026-12-08). Long enough to read two lines; it never blocks play.
+ */
+export const GROUP_CALL_MS = 4200;
+
+// How long a newly potted ball's chip keeps p3d-chip--just-potted, so
+// arenaTheme.js can sink it into its socket (2026-12-07).
+const JUST_POTTED_MS = 700;
+
+/** The shot clock is heard from this many seconds left. */
+export const CLOCK_TICK_FROM = 5;
+
+const clockMs = () => (typeof performance !== "undefined" &&
+    typeof performance.now === "function")
+    ? performance.now()
+    : Date.now();
+
+/**
+ * The balls in `now` that were not in `before` - what this frame
+ * newly potted. Display only: both sets are the model's.
+ *
+ * @param {Set<number>} before
+ * @param {Set<number>} now
+ * @returns {number[]}
+ */
+export function freshlyPotted(before, now) {
+    const fresh = [];
+    for (const number of now) {
+        if (!before.has(number)) {
+            fresh.push(number);
+        }
+    }
+    return fresh;
+}
+
+function ensureStyle() {
+
+    if (
+        typeof document === "undefined" ||
+        document.getElementById(STYLE_ID)
+    ) {
+        return;
+    }
+
+    const style = document.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    document.head.appendChild(style);
+
+}
+
+function el(tag, className, text) {
+
+    const node = document.createElement(tag);
+
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+
+    return node;
+
+}
+
+/** The exit sheet's words, for a real match and for practice. */
+export const EXIT_COPY = Object.freeze({
+    match: Object.freeze({
+        title: "LEAVE THIS MATCH?",
+        body: "Leaving now forfeits the match. Your opponent is " +
+            "declared the winner and the pot is settled to them.",
+        go: "EXIT & FORFEIT"
+    }),
+    practice: Object.freeze({
+        title: "LEAVE PRACTICE?",
+        body: "Nothing is at stake in a practice game, and it is " +
+            "not saved. You go back to the lobby.",
+        go: "LEAVE"
+    }),
+    // WATCHING a friend's match (2026-12-08): leaving forfeits
+    // nothing, because the watcher was never in it.
+    watch: Object.freeze({
+        title: "STOP WATCHING?",
+        body: "You're only watching this match. Leaving changes " +
+            "nothing for the players.",
+        go: "STOP WATCHING"
+    })
+});
+
+export default class GameplayHUD {
+
+    constructor(container, options = {}) {
+
+        this.available = typeof document !== "undefined";
+
+        this.onRematch = options.onRematch || null;
+        this.onReset = options.onReset || null;
+
+        // Opens the in-match bracket. A display request and
+        // nothing more - the HUD neither knows nor can reach a
+        // tournament, a socket or a match.
+        this.onTournament = options.onTournament || null;
+        this.onExit = options.onExit || null;
+
+        // A practice game against the computer, or null (see
+        // setPracticeMode).
+        this._practice = null;
+
+        // What was potted as of the last render, and which balls
+        // went in since (see _notePotted).
+        this._pottedBefore = new Set();
+        this._justPotted = null;
+
+        if (!this.available) {
+            return;
+        }
+
+        ensureStyle();
+
+        this.container = container;
+
+        this.root = el("div", "p3d-hud p3d-hud--inactive");
+
+        this._buildPlayers();
+        this._buildMobileBallPanel();
+        this._buildBanner();
+        this._buildGroupCall();
+        this._buildStrip();
+        this._buildMatchInfo();
+        this._buildTurnClock();
+        this._buildTournamentButton();
+        this._buildExit();
+        this._buildGameOver();
+        this._buildKeys();
+
+        container.appendChild(this.root);
+
+        this._cache = {};
+        this._bannerUntil = 0;
+        this._bannerKey = null;
+
+    }
+
+    // --------------------------------------------------------
+    // Construction
+    // --------------------------------------------------------
+
+    _buildPlayers() {
+
+        this.playersEl = el("div", "p3d-hud__players");
+
+        this.panels = [1, 2].map((id) => {
+
+            const panel = el("div", "p3d-player");
+
+            const top = el("div", "p3d-player__top");
+
+            const avatar = el("div", "p3d-player__avatar", `P${id}`);
+            const name = el("div", "p3d-player__name", `Player ${id}`);
+            const turn = el("div", "p3d-player__turn", "YOUR TURN");
+
+            top.append(avatar, name, turn);
+
+            const row = el("div", "p3d-player__row");
+
+            const group = el("div", "p3d-player__group");
+            const dot = el("span", "p3d-dot p3d-dot--none");
+            const groupText = el("span", null, "OPEN TABLE");
+
+            group.append(dot, groupText);
+
+            const balls = el("div", "p3d-player__balls", "");
+
+            row.append(group, balls);
+
+            const eight = el(
+                "div", "p3d-player__eight", "8-BALL LOCKED"
+            );
+
+            // ---- ARENA CARDS (2026-12) ----
+            // The design board's cards carry the group's balls: what
+            // is left in colour, what is potted as an empty socket,
+            // plus a one-line status. Filled by _renderCardChips from
+            // the same model as the mobile panel; the arena theme
+            // shows them in portrait.
+            const status = el("div", "p3d-player__status", "");
+            const chips = el("div", "p3d-player__chips");
+
+            panel.append(top, row, eight, status, chips);
+
+            this.playersEl.appendChild(panel);
+
+            return {
+                panel, avatar, name, turn, dot, groupText, balls, eight,
+                status, chips, chipsKey: null
+            };
+
+        });
+
+        this.root.appendChild(this.playersEl);
+
+    }
+
+    /**
+     * Puts each seat's chosen avatar on its card (2026-12-08).
+     * Display only. `players` is the match roster ({seatNumber,
+     * avatar}); a seat with no avatar, or one this build cannot
+     * draw, keeps its P1 / P2 mark. An empty list resets both.
+     *
+     * @param {Array<{seatNumber: number, avatar?: string|null}>} [players]
+     */
+    setSeatAvatars(players = []) {
+
+        if (!Array.isArray(this.panels)) {
+            return;
+        }
+
+        const bySeat = new Map();
+
+        for (const entry of Array.isArray(players) ? players : []) {
+            if (entry && Number.isInteger(entry.seatNumber)) {
+                bySeat.set(entry.seatNumber, entry.avatar);
+            }
+        }
+
+        this.panels.forEach((panel, index) => {
+            if (panel && panel.avatar) {
+                paintAvatar(panel.avatar, bySeat.get(index + 1), `P${index + 1}`);
+            }
+        });
+
+    }
+
+    _buildMobileBallPanel() {
+
+        this.mobileBallsEl = el("div", "p3d-mobile-balls");
+
+        this.mobilePanels = [1, 2].map((id) => {
+
+            const section = el("div", "p3d-mobile-player");
+            const header = el("div", "p3d-mobile-player__header");
+            const name = el("span", null, `Player ${id}`);
+            const group = el("span", "p3d-mobile-player__group", "OPEN TABLE");
+            const count = el("span", "p3d-mobile-player__count", "");
+
+            header.append(name, group, count);
+
+            const balls = el("div", "p3d-mobile-player__balls");
+            section.append(header, balls);
+            this.mobileBallsEl.appendChild(section);
+
+            return { section, name, group, count, balls };
+
+        });
+
+        this.root.appendChild(this.mobileBallsEl);
+
+    }
+
+    _renderMobileBallPanel(model) {
+
+        const data = [
+            {
+                name: model.player1Name,
+                group: model.player1Group,
+                label: model.player1GroupLabel,
+                numbers: model.player1BallNumbers
+            },
+            {
+                name: model.player2Name,
+                group: model.player2Group,
+                label: model.player2GroupLabel,
+                numbers: model.player2BallNumbers
+            }
+        ];
+
+        const potted = new Set(model.pottedBalls || []);
+
+        this.mobilePanels.forEach((panel, index) => {
+
+            const d = data[index];
+            const numbers = d.numbers || [];
+
+            panel.name.textContent = d.name || `Player ${index + 1}`;
+            panel.group.textContent = d.label || "OPEN TABLE";
+
+            const remaining = numbers.filter((n) => !potted.has(n)).length;
+            panel.count.textContent = d.group === GROUP.NONE
+                ? ""
+                : `${remaining}/7`;
+
+            panel.balls.replaceChildren();
+
+            if (d.group === GROUP.NONE) {
+                panel.balls.appendChild(
+                    el("div", "p3d-mobile-empty", "GROUP NOT ASSIGNED")
+                );
+                return;
+            }
+
+            for (const number of numbers) {
+
+                const chip = el(
+                    "div",
+                    "p3d-mobile-ball" +
+                    (d.group === GROUP.STRIPES
+                        ? " p3d-mobile-ball--stripe"
+                        : " p3d-mobile-ball--solid") +
+                    (potted.has(number)
+                        ? " p3d-mobile-ball--potted"
+                        : "")
+                );
+
+                chip.textContent = String(number);
+                panel.balls.appendChild(chip);
+
+            }
+
+            if (model[`player${index + 1}EightAvailable`]) {
+                const eight = el(
+                    "div",
+                    "p3d-mobile-ball p3d-mobile-ball--eight"
+                );
+                eight.textContent = "8";
+                eight.title = "8-ball available";
+                panel.balls.appendChild(eight);
+            }
+
+        });
+
+    }
+
+    /**
+     * Notes the balls potted since the last render, so their chips
+     * can sink into the socket once (2026-12-07). One shot pots one
+     * or two balls; more appearing at once is a reconnect or a
+     * re-sync catching up, and those are not animated.
+     */
+    _notePotted(model) {
+
+        const now = new Set(model.pottedBalls || []);
+        const fresh = freshlyPotted(this._pottedBefore, now);
+
+        this._pottedBefore = now;
+
+        if (fresh.length > 0 && fresh.length <= 2) {
+            this._justPotted = {
+                numbers: new Set(fresh),
+                until: clockMs() + JUST_POTTED_MS
+            };
+        }
+
+    }
+
+    _isJustPotted(number) {
+        return Boolean(this._justPotted &&
+            this._justPotted.numbers.has(number) &&
+            clockMs() < this._justPotted.until);
+    }
+
+    /**
+     * The card's ball row and status line. Display only: the
+     * numbers, groups and potted set are the model's, which the
+     * rules (and in a match, the server) decide. Rebuilt only when
+     * something it shows changed, because render() runs per frame.
+     */
+    _renderCardChips(model) {
+
+        const potted = new Set(model.pottedBalls || []);
+
+        this.panels.forEach((panel, index) => {
+
+            const id = index + 1;
+            const group = model[`player${id}Group`];
+            const numbers = model[`player${id}BallNumbers`] || [];
+            const active = model.currentPlayer === id && !model.gameOver;
+            // A watcher (2026-12-08) is in neither seat: without
+            // this, "seat unknown" fell back to "mine" and a friend's
+            // card read YOUR SHOT on the watcher's screen.
+            const mine = this._watching
+                ? false
+                : Number.isInteger(model.localSeat)
+                    ? model.localSeat === id
+                    : true;
+
+            const key = [group, numbers.join(","),
+                [...potted].join(","), active, mine].join("|");
+
+            if (panel.chipsKey === key || !panel.chips) {
+                return;
+            }
+
+            panel.chipsKey = key;
+
+            const done = numbers.filter((n) => potted.has(n)).length;
+            const who = active ? (mine ? "YOUR SHOT" : "SHOOTING") : "WAITING";
+
+            // As the design board writes it: the state, then the
+            // count picked out in white, then "/7 POTTED" muted.
+            // Same text as before, so anything reading textContent
+            // still reads "YOUR SHOT · 1/7 POTTED".
+            panel.status.replaceChildren();
+
+            if (group === GROUP.NONE) {
+                panel.status.append(
+                    el("span", "p3d-player__state", `${who} · `),
+                    el("span", "p3d-player__of", "OPEN TABLE"));
+            } else {
+                // " POTTED" is its own span so a phone can drop it:
+                // in a 150px card "WAITING · 4/7 POTTED" was cut to
+                // "WAITING · 4/7 P..." (2026-12-07).
+                panel.status.append(
+                    el("span", "p3d-player__state", `${who} · `),
+                    el("b", "p3d-player__count", String(done)),
+                    el("span", "p3d-player__of", `/${numbers.length}`),
+                    el("span", "p3d-player__of p3d-player__potted", " POTTED"));
+            }
+
+            panel.status.classList.toggle("p3d-player__status--on", active);
+
+            panel.chips.replaceChildren();
+
+            for (const number of numbers) {
+                const chip = el("span",
+                    `p3d-chip p3d-chip--${number}` +
+                    (number > 8 ? " p3d-chip--stripe" : "") +
+                    (potted.has(number) ? " p3d-chip--potted" : "") +
+                    (potted.has(number) && this._isJustPotted(number)
+                        ? " p3d-chip--just-potted" : ""),
+                    String(number));
+                panel.chips.appendChild(chip);
+            }
+
+        });
+
+    }
+
+    // --------------------------------------------------------
+    // Who has solids, who has stripes (2026-12-08)
+    // --------------------------------------------------------
+    //
+    // The owner asked that once a shot decides the groups, the
+    // screen says who is solids and who is stripes. Until now the
+    // only sign was the small label on each card changing.
+    //
+    // The card appears at the moment the model's groups go from
+    // open to assigned, stays a few seconds and fades. It reads the
+    // same model as the cards (GameRules' groups, through HudModel)
+    // and decides nothing. It lets every touch through, so it never
+    // holds up a shot.
+
+    _buildGroupCall() {
+
+        this.groupCallEl = el("div", "p3d-groupcall");
+        // The HUD is also built on thin stand-in documents (tests,
+        // and anywhere the scene runs without a page): a node there
+        // may lack these, and the card simply stays unused.
+        if (typeof this.groupCallEl.setAttribute === "function") {
+            this.groupCallEl.setAttribute("role", "status");
+            this.groupCallEl.setAttribute("aria-live", "polite");
+        }
+
+        /** null until the first render; then whether groups were assigned. */
+        this._groupsWereAssigned = null;
+        this._groupCallUntil = 0;
+
+        this.root.appendChild(this.groupCallEl);
+
+    }
+
+    _renderGroupCall(model) {
+
+        if (!this.groupCallEl || !this.groupCallEl.classList ||
+            typeof this.groupCallEl.replaceChildren !== "function") {
+            return;
+        }
+
+        const g1 = model.player1Group;
+        const g2 = model.player2Group;
+        const assigned = g1 !== GROUP.NONE && g2 !== GROUP.NONE &&
+            g1 !== undefined && g2 !== undefined;
+
+        const before = this._groupsWereAssigned;
+
+        this._groupsWereAssigned = assigned;
+
+        // Only the change from open to assigned is news. A match
+        // rejoined with the groups already set (before === null)
+        // shows nothing: the cards already say it.
+        if (assigned && before === false && !model.gameOver) {
+
+            const rows = [1, 2].map((id) => {
+
+                const mine = Number.isInteger(model.localSeat) &&
+                    model.localSeat === id;
+
+                const row = el("div", "p3d-groupcall__row" +
+                    (mine ? " p3d-groupcall__row--mine" : ""));
+
+                const name = model[`player${id}Name`] || `Player ${id}`;
+
+                row.append(
+                    el("div", "p3d-groupcall__who", mine ? `YOU · ${name}` : name),
+                    el("div", "p3d-groupcall__group", model[`player${id}GroupLabel`] || ""));
+
+                const chips = el("div", "p3d-groupcall__chips");
+
+                for (const number of model[`player${id}BallNumbers`] || []) {
+                    chips.appendChild(el("span",
+                        `p3d-chip p3d-chip--${number}` +
+                        (number > 8 ? " p3d-chip--stripe" : ""),
+                        String(number)));
+                }
+
+                row.appendChild(chips);
+
+                return row;
+
+            });
+
+            this.groupCallEl.replaceChildren(
+                el("div", "p3d-groupcall__title", "GROUPS DECIDED"), ...rows);
+
+            this.groupCallEl.classList.add("p3d-groupcall--show");
+            this._groupCallUntil = Date.now() + GROUP_CALL_MS;
+
+        }
+
+        if (this._groupCallUntil &&
+            (Date.now() > this._groupCallUntil || !assigned || model.gameOver)) {
+
+            this._groupCallUntil = 0;
+            this.groupCallEl.classList.remove("p3d-groupcall--show");
+
+        }
+
+    }
+
+    _buildBanner() {
+
+        this.bannerEl = el("div", "p3d-banner");
+
+        this.bannerTitle = el("div", "p3d-banner__title", "");
+        this.bannerDetail = el("div", "p3d-banner__detail", "");
+
+        this.bannerEl.append(this.bannerTitle, this.bannerDetail);
+
+        this.root.appendChild(this.bannerEl);
+
+    }
+
+    _buildStrip() {
+
+        this.stripEl = el("div", "p3d-strip");
+
+        this.stripText = el("span", null, "");
+        this.stripHint = el("span", "p3d-strip__hint", "");
+
+        this.stripEl.append(this.stripText, this.stripHint);
+
+        this.root.appendChild(this.stripEl);
+
+    }
+
+    /**
+     * ---- THE MATCH LINE AND PRIZE (ARENA, 2026-12) ----
+     *
+     * The design board's centre column above the table: one line,
+     * "8X · ROUND 2 OF 3 · YOUR SHOT", and a pill, "Champion
+     * receives 72.00 USDT". The line's turn part is the strip's own
+     * message when it has one (WAITING, BALL IN HAND, BREAK, OPEN
+     * TABLE) and otherwise whose shot it is; the strip decides, this
+     * only repeats it, so the two can never disagree. The tag and
+     * the pill come from setMatchInfo() and are absent in a game
+     * with nothing at stake. The arena theme shows this column in
+     * portrait, where it takes the strip's place.
+     */
+    _buildMatchInfo() {
+
+        this.matchEl = el("div", "p3d-hud__match");
+
+        const line = el("div", "p3d-hud__match-line");
+        this.matchTag = el("span", "p3d-hud__match-tag", "");
+        this.matchTurn = el("span", "p3d-hud__match-turn", "");
+        line.append(this.matchTag, this.matchTurn);
+
+        this.matchHint = el("div", "p3d-hud__match-hint", "");
+
+        this.prizeEl = el("div", "p3d-hud__prize");
+        const coin = el("span", "p3d-hud__prize-coin", "₮");
+        const words = el("span", "p3d-hud__prize-words");
+        this.prizeLabel = el("span", "p3d-hud__prize-label", "");
+        this.prizeAmount = el("span", "p3d-hud__prize-amount", "");
+        words.append(this.prizeLabel, this.prizeAmount);
+        this.prizeEl.append(coin, words);
+        this.prizeEl.style.display = "none";
+
+        this.matchEl.append(line, this.matchHint, this.prizeEl);
+        this.root.appendChild(this.matchEl);
+
+        this._matchInfo = null;
+
+    }
+
+    /**
+     * What this table is and what it pays, from matchInfoFor().
+     * Null clears it - an offline or friendly game shows neither.
+     *
+     * @param {{tag: string, prizeLabel: string|null,
+     *   prizeText: string|null}|null} info
+     */
+    setMatchInfo(info) {
+
+        if (!this.available || !this.matchEl) {
+            return;
+        }
+
+        const tag = info && typeof info.tag === "string" ? info.tag : "";
+        const label = info && info.prizeLabel ? String(info.prizeLabel) : "";
+        const amount = info && info.prizeText ? String(info.prizeText) : "";
+
+        this._matchInfo = tag ? { tag } : null;
+        this.matchTag.textContent = tag ? `${tag} · ` : "";
+
+        this.prizeLabel.textContent = label;
+        this.prizeAmount.textContent = amount;
+        this.prizeEl.style.display = label && amount ? "" : "none";
+
+        // The line's turn part is memoised; force it to redraw.
+        if (this._cache) {
+            delete this._cache.matchLine;
+        }
+
+    }
+
+    _renderMatchLine(model) {
+
+        if (!this.matchEl) {
+            return;
+        }
+
+        const strip = this._stripState || { text: "", hint: "", bad: false };
+        const active = model.currentPlayer;
+        // Never "mine" for a watcher - see _renderCardChips.
+        const mine = this._watching
+            ? false
+            : Number.isInteger(model.localSeat)
+                ? model.localSeat === active
+                : true;
+
+        let turn = strip.text;
+        let tone = strip.bad ? "bad" : "info";
+
+        if (model.gameOver) {
+            turn = "";
+        } else if (!turn) {
+            turn = mine
+                ? "YOUR SHOT"
+                : (this._practice ? "COMPUTER'S SHOT" : "OPPONENT'S SHOT");
+            tone = mine ? "mine" : "info";
+        } else if (strip.text === "BALL IN HAND" && !strip.bad && mine) {
+            tone = "mine";
+        }
+
+        const key = `${turn}|${tone}|${strip.hint}`;
+
+        this._set("matchLine", key, () => {
+
+            this.matchTurn.textContent = turn;
+            this.matchTurn.className = `p3d-hud__match-turn p3d-hud__match-turn--${tone}`;
+            this.matchHint.textContent = strip.hint || "";
+            this.matchHint.style.display = strip.hint ? "" : "none";
+
+        });
+
+    }
+
+    /**
+     * The turn countdown.
+     *
+     * ---- WHY IT IS NOT PART OF THE STRIP ----
+     *
+     * The strip is a single-slot, priority-ordered message:
+     * BALL IN HAND beats BREAK beats OPEN TABLE, and only one is
+     * ever shown. Putting the clock there would mean choosing
+     * between telling a player they may place the cue ball and
+     * telling them how long they have left to do it - and losing
+     * either one costs them real money.
+     *
+     * So it gets its own element, and the two never compete.
+     *
+     * Hidden by default and revealed only when the server sends a
+     * deadline. An offline game, a friendly game, and a finished
+     * game all show nothing at all, because in none of them is
+     * there a forfeit to warn about.
+     */
+    _buildTurnClock() {
+
+        this.turnClockEl = el("div", "p3d-turnclock");
+
+        this.turnClockValue = el("span", "p3d-turnclock__value", "");
+        this.turnClockLabel = el("span", "p3d-turnclock__label", "");
+
+        this.turnClockEl.append(
+            this.turnClockValue, this.turnClockLabel
+        );
+
+        this.turnClockEl.style.display = "none";
+
+        this.root.appendChild(this.turnClockEl);
+
+    }
+
+    /**
+     * The TOURNAMENT button.
+     *
+     * ---- WHY IT CANNOT STEAL A SHOT ----
+     * .p3d-hud is pointer-events: none and every control opts in
+     * individually, so the button is the only pixel here that
+     * receives a pointer at all. The aim gesture starts with a
+     * pointerdown on the CANVAS, which this never covers.
+     *
+     * It is hidden unless the player is actually in a tournament,
+     * so a 1v1 table looks and behaves exactly as it always has -
+     * no extra control, no extra listener firing, nothing.
+     */
+    _buildTournamentButton() {
+
+        this.tournamentBtn = el(
+            "button", "p3d-btn p3d-hud__tournament", "TOURNAMENT");
+
+        this.tournamentBtn.type = "button";
+
+        // Hidden by default. setTournamentAvailable() is the only
+        // thing that reveals it, and main3d only calls that for a
+        // table that IS a bracket match.
+        this.tournamentBtn.style.display = "none";
+
+        this.tournamentBtn.addEventListener("click", () => {
+
+            if (this.onTournament) {
+                this.onTournament();
+            }
+
+        });
+
+        this.root.appendChild(this.tournamentBtn);
+
+    }
+
+    /**
+     * Shows or hides the TOURNAMENT button.
+     *
+     * Called by main3d when a table turns out to be a bracket
+     * match. A 1v1 never calls it, so the button never appears
+     * and the 1v1 HUD is unchanged.
+     *
+     * @param {boolean} available
+     * @returns {boolean} whether the button is now shown
+     */
+    setTournamentAvailable(available) {
+
+        if (!this.available || !this.tournamentBtn) {
+            return false;
+        }
+
+        const show = Boolean(available);
+
+        this.tournamentBtn.style.display = show ? "" : "none";
+
+        return show;
+
+    }
+
+    _buildGameOver() {
+
+        this.overEl = el("div", "p3d-over");
+
+        const card = el("div", "p3d-over__card");
+
+        this.overWinner = el("div", "p3d-over__winner", "");
+        this.overReason = el("div", "p3d-over__reason", "");
+
+        const buttons = el("div", "p3d-over__buttons");
+
+        this.rematchBtn = el("button", "p3d-btn", "REMATCH");
+        this.resetBtn = el("button", "p3d-btn", "RESET");
+
+        this.rematchBtn.addEventListener("click", () => {
+            if (this.onRematch) this.onRematch();
+        });
+
+        this.resetBtn.addEventListener("click", () => {
+            // In practice this button is LOBBY.
+            if (this._practice && typeof this._practice.onLeave === "function") {
+                this._practice.onLeave();
+                return;
+            }
+            if (this.onReset) this.onReset();
+        });
+
+        buttons.append(this.rematchBtn, this.resetBtn);
+
+        card.append(this.overWinner, this.overReason, buttons);
+
+        this.overEl.appendChild(card);
+
+        this.root.appendChild(this.overEl);
+
+    }
+
+    _buildExit() {
+
+        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "EXIT");
+        this.exitBtn.type = "button";
+        this.exitBtn.setAttribute?.("aria-label", "Exit match");
+        this.exitBtn.addEventListener("click", () => this.openExitSheet());
+        this.root.appendChild(this.exitBtn);
+
+        this.exitEl = el("div", "p3d-over p3d-exit");
+        const card = el("div", "p3d-over__card");
+        card.setAttribute?.("role", "dialog");
+        card.setAttribute?.("aria-label", "Exit match");
+        this.exitTitleEl = el("div", "p3d-exit__title", EXIT_COPY.match.title);
+        this.exitBodyEl = el("div", "p3d-exit__body", EXIT_COPY.match.body);
+        card.appendChild(this.exitTitleEl);
+        card.appendChild(this.exitBodyEl);
+        this.exitStakeEl = el("div", "p3d-exit__stake", "");
+        card.appendChild(this.exitStakeEl);
+        const buttons = el("div", "p3d-over__buttons");
+        const stay = el("button", "p3d-btn p3d-btn--secondary", "KEEP PLAYING");
+        stay.type = "button";
+        this.exitStayBtn = stay;
+        stay.addEventListener("click", () => this.closeExitSheet());
+        const go = el("button", "p3d-btn p3d-btn--danger", EXIT_COPY.match.go);
+        go.type = "button";
+        this.exitGoBtn = go;
+        go.addEventListener("click", () => {
+            this.closeExitSheet();
+            if (this.onExit) this.onExit();
+        });
+        buttons.append(stay, go);
+        card.appendChild(buttons);
+        this.exitEl.appendChild(card);
+        this.root.appendChild(this.exitEl);
+
+    }
+
+    /**
+     * ---- PRACTICE AGAINST THE COMPUTER (2026-12-07) ----
+     *
+     * A free game on this device. The result offers PLAY AGAIN and
+     * LOBBY, the exit sheet says leaving costs nothing, the winner
+     * line reads YOU WIN or COMPUTER WINS, and the turn line names
+     * the computer. Null puts every word back for a real match.
+     *
+     * @param {{computerSeat: number, onLeave: Function}|null} info
+     */
+    setPracticeMode(info) {
+
+        this._practice = info && typeof info === "object" ? info : null;
+
+        if (!this.available) {
+            return;
+        }
+
+        const on = Boolean(this._practice);
+        const copy = on ? EXIT_COPY.practice : EXIT_COPY.match;
+
+        this.rematchBtn.textContent = on ? "PLAY AGAIN" : "REMATCH";
+        this.resetBtn.textContent = on ? "LOBBY" : "RESET";
+
+        if (this.exitTitleEl) this.exitTitleEl.textContent = copy.title;
+        if (this.exitBodyEl) this.exitBodyEl.textContent = copy.body;
+
+        if (this.exitGoBtn) {
+            this.exitGoBtn.textContent = copy.go;
+            this.exitGoBtn.classList?.toggle("p3d-btn--danger", !on);
+        }
+
+        // Nothing is at stake in practice.
+        if (on && this.exitStakeEl) {
+            this.exitStakeEl.textContent = "";
+        }
+
+        this.exitBtn?.setAttribute?.("aria-label", on ? "Leave practice" : "Exit match");
+
+        // The memoised lines redraw in the new words.
+        if (this._cache) {
+            delete this._cache.winner;
+            delete this._cache.matchLine;
+        }
+
+    }
+
+    /** True during a practice game against the computer. */
+    get practice() {
+        return Boolean(this._practice);
+    }
+
+    /**
+     * WATCHING a friend's match (2026-12-08). The exit sheet stops
+     * talking about a forfeit - a watcher has nothing to forfeit -
+     * and the root carries a class the stylesheet uses to put the
+     * controls away. Turning it off restores the match's words.
+     *
+     * @param {boolean} on
+     */
+    setWatchMode(on) {
+
+        this._watching = on === true;
+
+        if (!this.available) {
+            return;
+        }
+
+        const copy = this._watching ? EXIT_COPY.watch : EXIT_COPY.match;
+
+        if (this.exitTitleEl) this.exitTitleEl.textContent = copy.title;
+        if (this.exitBodyEl) this.exitBodyEl.textContent = copy.body;
+
+        if (this.exitGoBtn) {
+            this.exitGoBtn.textContent = copy.go;
+            this.exitGoBtn.classList?.toggle("p3d-btn--danger", !this._watching);
+        }
+
+        if (this.exitStayBtn) {
+            this.exitStayBtn.textContent = this._watching
+                ? "KEEP WATCHING"
+                : "KEEP PLAYING";
+        }
+
+        if (this._watching && this.exitStakeEl) {
+            this.exitStakeEl.textContent = "";
+        }
+
+        this.exitBtn?.setAttribute?.(
+            "aria-label", this._watching ? "Stop watching" : "Exit match");
+
+        this.root?.classList?.toggle("p3d-hud--watching", this._watching);
+
+    }
+
+    /** True while this client is only watching the table. */
+    get watching() {
+        return this._watching === true;
+    }
+
+    /** Shows the confirm sheet. `stakeText` names what is at risk. */
+    openExitSheet(stakeText = null) {
+        if (!this.exitEl) return;
+        // A watcher has no stake to be reminded of.
+        if (stakeText !== null && !this._watching) this.exitStakeEl.textContent = stakeText;
+        this.exitEl.classList?.add("p3d-over--show");
+    }
+
+    closeExitSheet() {
+        if (this.exitEl) this.exitEl.classList?.remove("p3d-over--show");
+    }
+
+    /** Names the stake on the confirm sheet, e.g. "Stake at risk: 5 USDT". */
+    setExitStake(text) {
+        if (this.exitStakeEl) this.exitStakeEl.textContent = text || "";
+    }
+
+    _buildKeys() {
+
+        const keys = el("div", "p3d-hud__keys");
+
+        keys.innerHTML =
+            "1 3D &nbsp; 2 top-down &nbsp; B break &nbsp; " +
+            "C cue &nbsp; P physics &nbsp; G game";
+
+        this.root.appendChild(keys);
+
+    }
+
+    // --------------------------------------------------------
+    // Update
+    // --------------------------------------------------------
+
+    _set(key, value, apply) {
+
+        if (this._cache[key] === value) {
+            return;
+        }
+
+        this._cache[key] = value;
+
+        apply(value);
+
+    }
+
+    /**
+     * @param {object} model - from buildHudModel()
+     * @param {object} [extra] - cameraMode, etc.
+     */
+    /**
+     * Connection state for a network match.
+     *
+     * Deliberately a separate element from the shot banner: the
+     * banner is keyed on shot number and cleared by the next
+     * render, and "you cannot shoot, the connection is gone" must
+     * not disappear on a timer.
+     *
+     * @param {"CONNECTED"|"RECONNECTING"|"DISCONNECTED"|"OFFLINE"} state
+     */
+    /**
+     * Whether a match is actually on the table (CP272).
+     *
+     * ---- WHY THIS IS A SETTER AND NOT A GUESS ----
+     *
+     * The HUD used to render from page load, so a signed-out
+     * visitor saw two player cards, a turn indicator and a ball
+     * panel over the LOGIN card - a match that did not exist.
+     *
+     * It cannot decide this for itself: "is there a match" is a
+     * VIEW question, and main3d already answers it once, from
+     * viewState, to gate the render loop. This is fed from that
+     * same answer rather than from a second state machine, and
+     * the HUD makes no inference from page load.
+     *
+     * @param {boolean} active - true only for VIEW.MATCH
+     */
+    setActive(active) {
+
+        if (!this.available || !this.root) {
+            return;
+        }
+
+        this.root.classList.toggle(
+            "p3d-hud--inactive", active !== true);
+
+    }
+
+    setConnectionState(state) {
+
+        if (!this.available) {
+            return;
+        }
+
+        if (!this.connectionEl) {
+
+            this.connectionEl = el("div", "p3d-connection");
+
+            this.root.appendChild(this.connectionEl);
+
+        }
+
+        // Offline preview is not a fault condition - show nothing.
+        const hidden =
+            state === "CONNECTED" || state === "OFFLINE" || !state;
+
+        this.connectionEl.style.display = hidden ? "none" : "block";
+
+        if (hidden) {
+            return;
+        }
+
+        this.connectionEl.textContent =
+            state === "RECONNECTING"
+                ? "RECONNECTING - shooting disabled"
+                : "NETWORK DISCONNECTED - shooting disabled";
+
+        // CP170: top:8px put the bar under the notch in portrait
+        // on a notched phone - and this bar is what tells a
+        // player their shots are disabled. env() resolves to 0
+        // where it does not apply, so nothing else changes.
+        this.connectionEl.style.cssText +=
+            ";position:absolute;" +
+            "top:calc(8px + env(safe-area-inset-top));left:50%;" +
+            "transform:translateX(-50%);z-index:40;" +
+            "padding:6px 14px;border-radius:6px;" +
+            "font:600 13px/1.2 system-ui,sans-serif;" +
+            "letter-spacing:.04em;color:#fff;" +
+            "background:rgba(190,40,40,.92);" +
+            "pointer-events:none;display:block";
+
+    }
+
+    render(model, extra = {}) {
+
+        if (!this.available) {
+            return;
+        }
+
+        this._notePotted(model);
+        this._renderPlayers(model);
+        this._renderMobileBallPanel(model);
+        this._renderCardChips(model);
+        this._renderStrip(model);
+        this._renderMatchLine(model);
+        this._renderTurnClock(model);
+        this._renderBanner(model);
+        this._renderGroupCall(model);
+        this._renderGameOver(model);
+
+    }
+
+    _renderPlayers(model) {
+
+        const data = [
+            {
+                group: model.player1Group,
+                label: model.player1GroupLabel,
+                remaining: model.player1Remaining,
+                eight: model.player1EightAvailable,
+                name: model.player1Name
+            },
+            {
+                group: model.player2Group,
+                label: model.player2GroupLabel,
+                remaining: model.player2Remaining,
+                eight: model.player2EightAvailable,
+                name: model.player2Name
+            }
+        ];
+
+        this.panels.forEach((panel, index) => {
+
+            const d = data[index];
+            const id = index + 1;
+
+            const active =
+                model.currentPlayer === id && !model.gameOver;
+
+            this._set(`active${id}`, active, (v) => {
+                panel.panel.classList.toggle(
+                    "p3d-player--active", v
+                );
+            });
+
+            // ---- WHOSE TURN, SAID CORRECTLY (CP269) ----
+            //
+            // The label used to read "YOUR TURN" on whichever
+            // seat was active, so on the opponent's turn the
+            // game told you it was your turn over THEIR panel.
+            // The highlight was right and the words were wrong.
+            //
+            // model.localSeat is the authoritative answer, taken
+            // from the server's seat map and the authenticated
+            // user id. When it is null - offline, or a hot-seat
+            // game where both seats are the same person - the
+            // original wording is kept, because there "your
+            // turn" is true of whichever seat is active.
+            this._set(`turnLabel${id}`,
+                Number.isInteger(model.localSeat)
+                    ? (model.localSeat === id
+                        ? "YOUR TURN"
+                        : "THEIR TURN")
+                    : "YOUR TURN",
+                (v) => { panel.turn.textContent = v; });
+
+            this._set(`name${id}`, d.name, (v) => {
+                if (v) panel.name.textContent = v;
+            });
+
+            this._set(`group${id}`, d.label, (v) => {
+                panel.groupText.textContent = v;
+            });
+
+            this._set(`dot${id}`, d.group, (v) => {
+
+                panel.dot.className =
+                    "p3d-dot p3d-dot--" +
+                    (v === GROUP.SOLIDS
+                        ? "solid"
+                        : v === GROUP.STRIPES
+                            ? "stripe"
+                            : "none");
+
+            });
+
+            this._set(`balls${id}`, d.remaining, (v) => {
+
+                panel.balls.textContent =
+                    v === null
+                        ? ""
+                        : `${v} BALL${v === 1 ? "" : "S"}`;
+
+            });
+
+            this._set(`eight${id}`, d.eight, (v) => {
+
+                panel.eight.textContent = v
+                    ? "8-BALL AVAILABLE"
+                    : "8-BALL LOCKED";
+
+                panel.eight.classList.toggle(
+                    "p3d-player__eight--ready", v
+                );
+
+            });
+
+        });
+
+    }
+
+    /**
+     * Draws the turn countdown.
+     *
+     * ---- THIS METHOD DECIDES NOTHING ----
+     *
+     * It does not compute time, compare clocks, round, or judge
+     * when a turn has expired. Every one of those belongs to the
+     * server, via TurnClock. This reads a resolved number and a
+     * phase and turns them into pixels - which is the only reason
+     * it is safe for it to run on every animation frame.
+     *
+     * The three states are distinguished exactly as the server
+     * states them, and the null case is FIRST, deliberately: no
+     * clock is the common case (offline play, friendly games,
+     * finished games) and it must be impossible to fall through
+     * into showing one.
+     */
+    _renderTurnClock(model) {
+
+        const seconds = model.turnSecondsLeft;
+
+        const running = model.turnPhase !== null
+            && typeof seconds === "number";
+
+        // Memoized on everything that can change the drawing, so
+        // a 60fps render loop writes to the DOM roughly once a
+        // second instead of sixty times.
+        const windowSeconds = model.turnWindowSeconds;
+
+        const key = running
+            ? `${seconds}|${model.turnPhase}|${windowSeconds}`
+            : "off";
+
+        // ---- THE LAST FIVE SECONDS ARE HEARD (2026-12-08) ----
+        // One call per second from 5 down to 1, and only on the
+        // local player's own clock: it is their time running out.
+        // The HUD only reports the second; whoever owns the sound
+        // decides what to play (main3d hands it to the sound
+        // engine, so mute rules it).
+        const ticking = running && model.localIsCurrent === true &&
+            !model.gameOver && seconds >= 1 && seconds <= CLOCK_TICK_FROM;
+
+        if (ticking && this._lastTick !== seconds) {
+
+            this._lastTick = seconds;
+
+            if (typeof this.onClockTick === "function") {
+                try {
+                    this.onClockTick(seconds);
+                } catch {
+                    // a sound is never worth a frame
+                }
+            }
+
+        } else if (!ticking) {
+            this._lastTick = null;
+        }
+
+        this._set("turnclock", key, () => {
+
+            if (!running) {
+                this.turnClockEl.style.display = "none";
+                return;
+            }
+
+            this.turnClockEl.style.display = "";
+
+            this.turnClockValue.textContent = `${seconds}`;
+
+            // The ring's lit share (ARENA board: a lime arc that
+            // runs down). Unknown window: a full ring.
+            const left = typeof windowSeconds === "number" &&
+                windowSeconds > 0
+                ? Math.max(0, Math.min(1, seconds / windowSeconds))
+                : 1;
+
+            this.turnClockEl.style.setProperty?.(
+                "--left", `${Math.round(left * 100)}%`);
+
+            // A first turn is not the player dawdling - it is
+            // their opponent's client still loading, or their
+            // own. Saying "TURN" there would blame somebody for
+            // a download.
+            this.turnClockLabel.textContent =
+                model.turnPhase === TURN_PHASE.FIRST
+                    ? "TO START"
+                    : "TO SHOOT";
+
+            // Urgency is a display threshold, NOT a rule. It
+            // changes nothing about when the server acts.
+            this.turnClockEl.classList.toggle(
+                "p3d-turnclock--urgent", seconds <= 10
+            );
+
+        });
+
+    }
+
+    _renderStrip(model) {
+
+        // Priority: network wait, placement prompt, break, open
+        // table.
+        //
+        // ---- CP530E: WHY THE WAIT COMES FIRST ----
+        //
+        // The other three describe what the player may DO. A wait
+        // describes why they cannot do anything yet, so it has to
+        // outrank them: "BALL IN HAND" next to a frozen table, with
+        // no explanation that the server has not answered, reads as
+        // a broken game rather than a slow one.
+        //
+        // It is also the only one of the four that is transient by
+        // nature and cleared by an event rather than by a rule, so
+        // leaving it lower in the ladder would let a stale
+        // placement prompt mask it.
+        let text = "";
+        let hint = "";
+        let bad = false;
+
+        if (model.waitingText) {
+
+            text = "WAITING";
+
+            hint = model.waitingText;
+
+            // Not `bad`. A wait is not a fault, and colouring it
+            // like one teaches players to distrust the screen
+            // during normal play - the same reason FEEDBACK gives
+            // WAITING_RESULT the BUSY tone rather than WARN.
+            bad = false;
+
+        } else if (model.ballInHand) {
+
+            text = "BALL IN HAND";
+
+            // Which gesture places it, for the hand on the screen
+            // (2026-12-07): phones had no way to know.
+            hint = !model.placementValid
+                ? "Cannot place here"
+                : model.touch
+                    ? "Drag the cue ball, let go to place it"
+                    : "Click to place the cue ball";
+
+            bad = !model.placementValid;
+
+            // A watcher places nothing (2026-12-08): say whose it
+            // is to place, and never colour it as a fault.
+            if (this._watching) {
+                hint = "The shooter places the cue ball";
+                bad = false;
+            }
+
+        } else if (model.isBreak) {
+
+            text = "BREAK";
+
+            // The cue ball may be moved behind the line first
+            // (2026-12-08); say how, to the player who may.
+            if (model.breakPlacement) {
+                hint = model.touch
+                    ? "Drag the cue ball to move it, or just break"
+                    : "Click the cue ball to move it, or just break";
+            }
+
+        } else if (model.openTable && !model.gameOver) {
+
+            text = "OPEN TABLE";
+
+        }
+
+        // The cue ball was placed after a foul and may still be
+        // moved until the shot (2026-12-08): say so where nothing
+        // more pressing is being said.
+        if (model.breakPlacement && !model.isBreak && hint === "" &&
+            (text === "" || text === "OPEN TABLE")) {
+            text = text || "CUE BALL";
+            hint = model.touch
+                ? "Drag the cue ball to move it again"
+                : "Click the cue ball to move it again";
+        }
+
+        const key = `${text}|${hint}|${bad}`;
+
+        this._stripState = { text, hint, bad };
+
+        this._set("strip", key, () => {
+
+            this.stripText.textContent = text;
+            this.stripHint.textContent = hint;
+
+            this.stripEl.classList.toggle(
+                "p3d-strip--show",
+                text !== ""
+            );
+
+            this.stripEl.classList.toggle("p3d-strip--bad", bad);
+
+        });
+
+    }
+
+    _renderBanner(model) {
+
+        const message = buildShotMessage(model);
+
+        // Key on the shot number so the same message on a later
+        // shot re-triggers rather than being swallowed.
+        // A message may name its own key (a timeout carries a
+        // sequence number, so two timeouts in a row - same title,
+        // same wording - each still show). Otherwise it is keyed
+        // on the shot, as before.
+        const key = message
+            ? (message.key ||
+                `${model.shotCount}:${message.title}:${message.detail}`)
+            : null;
+
+        if (key && key !== this._bannerKey) {
+
+            this._bannerKey = key;
+            // A message may ask to stay up longer (a timeout: the
+            // player may have looked away - that is why it happened).
+            this._bannerUntil = Date.now() +
+                (Number.isFinite(message.ms) ? message.ms : BANNER_MS);
+
+            this.bannerTitle.textContent = message.title;
+            this.bannerDetail.textContent = message.detail || "";
+
+            this.bannerEl.className =
+                `p3d-banner p3d-banner--show ` +
+                `p3d-banner--${message.tone}`;
+
+        }
+
+        // Fade out once the window has passed. Never blocks play.
+        if (
+            this._bannerUntil &&
+            Date.now() > this._bannerUntil
+        ) {
+
+            this._bannerUntil = 0;
+
+            this.bannerEl.classList.remove("p3d-banner--show");
+
+        }
+
+    }
+
+    _renderGameOver(model) {
+
+        this._set("over", model.gameOver, (v) => {
+
+            this.overEl.classList.toggle("p3d-over--show", v);
+
+        });
+
+        if (!model.gameOver) {
+            return;
+        }
+
+        // In practice the line is about the person and the
+        // computer, not two names: "YOU WIN" reads better than the
+        // player's own name followed by WINS.
+        const practice = this._practice;
+        const winnerLine = practice && Number.isInteger(model.winner)
+            ? (model.winner === practice.computerSeat ? "COMPUTER WINS" : "YOU WIN")
+            : (model.winnerName ? `${model.winnerName.toUpperCase()} WINS` : "GAME OVER");
+
+        this._set("winner", winnerLine, (v) => {
+
+            this.overWinner.textContent = v;
+
+        });
+
+        this._set("overReason", model.foulLabel, () => {
+
+            this.overReason.textContent = model.foul
+                ? `8-ball lost: ${model.foulLabel}`
+                : "8-BALL POCKETED";
+
+        });
+
+    }
+
+    dispose() {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.root.remove();
+
+    }
+
+}

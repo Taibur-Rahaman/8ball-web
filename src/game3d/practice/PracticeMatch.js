@@ -1,0 +1,614 @@
+import {
+    describeTable,
+    execute,
+    planPlacement,
+    planShot,
+    tuningFor
+} from "./PracticeAI.js";
+import { computerName, practiceLevel, practiceTag } from "./practiceLevels.js";
+
+// ============================================================
+// A PRACTICE GAME AGAINST THE COMPUTER (2026-12-07)
+// ============================================================
+//
+// Runs one free game on this device: the person is seat 1 and
+// breaks, the computer is seat 2. The table is the ordinary local
+// game GameplayScene has always had offline - the same physics and
+// the same GameRules - with three things added for the length of
+// the game and taken away again by stop():
+//
+//   names      seat 1 is the player, seat 2 "COMPUTER", and the
+//              line above the table says "PRACTICE · HARD"
+//   a gate     the table ignores the person's aim, power, spin and
+//              pocket call while it is the computer's turn
+//   the HUD    a PRACTICE tag instead of a prize, PLAY AGAIN and
+//              LOBBY on the result, and an exit that says nothing
+//              about forfeits or pots
+//
+// ---- WHAT IT NEVER TOUCHES ----
+//
+// The wallet, the server and the socket. Nothing here is sent
+// anywhere, so a practice game is in no match history, moves no
+// rating and no USDT, and cannot be confused with a paid match:
+// the computer is named on the table the whole time. If a real
+// match starts while a practice game is open (a tournament the
+// player joined earlier, say), main3d stops this first and the
+// table goes back to exactly what a match expects.
+//
+// ---- HOW THE COMPUTER TAKES ITS TURN ----
+//
+// It waits until the balls have stopped and the turn is its own,
+// "thinks" for a moment, puts the cue ball down if it has ball in
+// hand, swings the aim line round to its shot so the person can see
+// it line up, and then strikes through the same calls a person's
+// release makes: beginPowering, setPower, takeShot. The cue's
+// stroke, the impact and everything after are the game's own.
+
+export const PLAYER_SEAT = 1;
+export const COMPUTER_SEAT = 2;
+
+/** How often the computer looks at the table, ms. */
+export const TICK_MS = 120;
+
+/**
+ * The player's shot clock in practice (2026-12-08): the same 30
+ * seconds as an online match. Running out passes the table to the
+ * computer with ball in hand. There is no "three in a row loses"
+ * here - nobody forfeits a free game for stepping away.
+ */
+export const PRACTICE_SHOT_MS = 30_000;
+
+/** The pause after it places the cue ball, so the placement is seen. */
+export const PLACE_PAUSE_MS = 650;
+
+/** How long the aim line takes to swing round to the shot. */
+export const AIM_SWEEP_MS = 520;
+
+/** The pause on the final aim before the stroke. */
+export const AIM_HOLD_MS = 320;
+
+const AIM_STEP_MS = 16;
+
+function defaultSchedule(fn, ms) {
+    return setTimeout(fn, ms);
+}
+
+function defaultCancel(handle) {
+    clearTimeout(handle);
+}
+
+/**
+ * A countdown with the same face as the online TurnClock (what the
+ * scene and the HUD read), kept here so practice still reaches
+ * nothing in the network code.
+ */
+export class PracticeClock {
+
+    constructor({ now = () => Date.now() } = {}) {
+        this.now = now;
+        this.windowMs = null;
+        this.startedAt = null;
+        this.phase = null;
+    }
+
+    start(ms) {
+        this.windowMs = ms;
+        this.startedAt = this.now();
+        this.phase = "NORMAL_TURN";
+    }
+
+    clear() {
+        const was = this.windowMs !== null;
+        this.windowMs = null;
+        this.startedAt = null;
+        this.phase = null;
+        return was;
+    }
+
+    isRunning() {
+        return this.windowMs !== null;
+    }
+
+    remainingMs() {
+        if (this.windowMs === null) {
+            return null;
+        }
+        const left = this.windowMs - (this.now() - this.startedAt);
+        return left > 0 ? left : 0;
+    }
+
+    displayWindowMs() {
+        return this.windowMs;
+    }
+
+    remainingSeconds() {
+        const ms = this.remainingMs();
+        return ms === null ? null : Math.ceil(ms / 1000);
+    }
+
+}
+
+export default class PracticeMatch {
+
+    /**
+     * @param {object} options
+     * @param {object} options.gameplay - the GameplayScene
+     * @param {Function} [options.onLeave] - the player left; show the lobby
+     * @param {Function} [options.schedule] - setTimeout
+     * @param {Function} [options.cancel] - clearTimeout
+     * @param {Function} [options.random] - Math.random
+     */
+    constructor({
+        gameplay,
+        onLeave = null,
+        schedule = defaultSchedule,
+        cancel = defaultCancel,
+        random = Math.random,
+        now = () => Date.now()
+    } = {}) {
+
+        this.gameplay = gameplay;
+        this.onLeave = onLeave;
+        this.schedule = schedule;
+        this.cancel = cancel;
+        this.random = random;
+
+        this.active = false;
+        this.level = null;
+
+        this._timers = new Set();
+        this._turnToken = 0;
+        this._busy = false;
+        this._savedNames = null;
+
+        /** The last plan, for tests and the console. */
+        this.lastPlan = null;
+
+        /** The player's shot clock; the HUD reads it through the scene. */
+        this.now = now;
+        this.turnClock = new PracticeClock({ now });
+
+    }
+
+    // --------------------------------------------------------
+    // Start and stop
+    // --------------------------------------------------------
+
+    /**
+     * Starts a fresh practice game at `level`. Refused while a real
+     * match is bound to the table.
+     *
+     * @param {string} level - EASY, MEDIUM or HARD
+     * @param {object} [options]
+     * @param {string} [options.playerName] - shown on seat 1
+     * @returns {boolean}
+     */
+    start(level, { playerName = null } = {}) {
+
+        const g = this.gameplay;
+
+        if (!g || g.isNetworkMatch || !practiceLevel(level)) {
+            return false;
+        }
+
+        if (this.active) {
+            this.stop();
+        }
+
+        this.active = true;
+        this.level = level;
+        this._busy = false;
+
+        const [p1, p2] = g.rules.players;
+
+        this._savedNames = [p1 ? p1.name : null, p2 ? p2.name : null];
+
+        if (p1) {
+            const name = typeof playerName === "string" ? playerName.trim() : "";
+            p1.name = name ? name.slice(0, 30) : "YOU";
+        }
+
+        if (p2) {
+            p2.name = computerName();
+        }
+
+        g.localSeat = PLAYER_SEAT;
+        g.inputGate = () => this.humanMayAct();
+
+        this.turnClock.clear();
+        g.localTurnClock = this.turnClock;
+        g.onExitRequested = () => this.leave();
+
+        const hud = g.hud;
+
+        if (hud) {
+            if (typeof hud.setMatchInfo === "function") {
+                hud.setMatchInfo({ tag: practiceTag(level) });
+            }
+            if (typeof hud.setTournamentAvailable === "function") {
+                hud.setTournamentAvailable(false);
+            }
+            if (typeof hud.setPracticeMode === "function") {
+                hud.setPracticeMode({
+                    computerSeat: COMPUTER_SEAT,
+                    onLeave: () => this.leave()
+                });
+            }
+        }
+
+        g.resetGame();
+
+        this._loop();
+
+        return true;
+
+    }
+
+    /**
+     * Ends the practice game and hands the table back as an
+     * ordinary one: names, seat, gate, exit and HUD as they were,
+     * and a fresh rack unless a real match has already taken over.
+     *
+     * @returns {boolean} whether a game was running
+     */
+    stop() {
+
+        if (!this.active) {
+            return false;
+        }
+
+        this.active = false;
+        this._turnToken += 1;
+        this._busy = false;
+
+        for (const handle of this._timers) {
+            this.cancel(handle);
+        }
+
+        this._timers.clear();
+
+        const g = this.gameplay;
+
+        if (this._savedNames) {
+            g.rules.players.forEach((player, index) => {
+                player.name = this._savedNames[index] || `Player ${player.id}`;
+            });
+            this._savedNames = null;
+        }
+
+        if (g.inputGate) {
+            g.inputGate = null;
+        }
+
+        this.turnClock.clear();
+
+        if (g.localTurnClock === this.turnClock) {
+            g.localTurnClock = null;
+        }
+
+        g.onExitRequested = null;
+
+        if (!g.isNetworkMatch) {
+            g.localSeat = null;
+        }
+
+        const hud = g.hud;
+
+        if (hud) {
+            if (typeof hud.setPracticeMode === "function") {
+                hud.setPracticeMode(null);
+            }
+            if (typeof hud.closeExitSheet === "function") {
+                hud.closeExitSheet();
+            }
+            if (!g.isNetworkMatch && typeof hud.setMatchInfo === "function") {
+                hud.setMatchInfo(null);
+            }
+        }
+
+        if (!g.isNetworkMatch) {
+            g.resetGame();
+        }
+
+        return true;
+
+    }
+
+    /**
+     * Puts the player's own username on their seat (2026-12-07):
+     * main3d reads it from their profile, which can answer a moment
+     * after the game has started. Until then, and if it never does,
+     * the seat says YOU. Display only, like every name on the table.
+     *
+     * @param {string} name
+     * @returns {boolean} whether the seat was renamed
+     */
+    setPlayerName(name) {
+
+        const trimmed = typeof name === "string" ? name.trim() : "";
+        const seat = this.active ? this.gameplay.rules.players[PLAYER_SEAT - 1] : null;
+
+        if (!seat || trimmed === "") {
+            return false;
+        }
+
+        seat.name = trimmed.slice(0, 30);
+
+        return true;
+
+    }
+
+    /** The player chose to leave: stop, then the lobby. */
+    leave() {
+
+        const was = this.stop();
+
+        if (typeof this.onLeave === "function") {
+            this.onLeave();
+        }
+
+        return was;
+
+    }
+
+    /**
+     * May the person at the screen aim, charge, place or call now?
+     * Only on their own turn, and never while the computer is part
+     * way through its own.
+     */
+    humanMayAct() {
+
+        if (!this.active) {
+            return true;
+        }
+
+        return this.gameplay.rules.currentPlayerId === PLAYER_SEAT &&
+            !this._busy;
+
+    }
+
+    // --------------------------------------------------------
+    // The computer's turn
+    // --------------------------------------------------------
+
+    _after(ms, fn) {
+
+        const handle = this.schedule(() => {
+            this._timers.delete(handle);
+            fn();
+        }, ms);
+
+        this._timers.add(handle);
+
+        return handle;
+
+    }
+
+    _loop() {
+
+        if (!this.active) {
+            return;
+        }
+
+        this._after(TICK_MS, () => this._loop());
+        this._check();
+        this._tickClock();
+
+    }
+
+    /**
+     * The player's shot clock. It runs only while the table is
+     * waiting on the player (their turn, balls at rest), restarts
+     * for every turn, and is cleared the moment they shoot. When it
+     * reaches zero the scene passes the turn - the rule is
+     * GameRules' passTurnOnTimeout(), the same one a server timeout
+     * applies.
+     */
+    _tickClock() {
+
+        const g = this.gameplay;
+        const clock = this.turnClock;
+
+        const state = typeof g.turn.getState === "function"
+            ? g.turn.getState() : null;
+
+        const waitingOnPlayer = !g.isNetworkMatch &&
+            !g.rules.gameOver &&
+            !this._busy &&
+            g.rules.currentPlayerId === PLAYER_SEAT &&
+            (state === "AIMING" || state === "POWERING");
+
+        if (!waitingOnPlayer) {
+            clock.clear();
+            return;
+        }
+
+        if (!clock.isRunning()) {
+            clock.start(PRACTICE_SHOT_MS);
+            return;
+        }
+
+        if (clock.remainingMs() <= 0) {
+
+            clock.clear();
+
+            if (typeof g.passTurnOnLocalTimeout === "function") {
+                g.passTurnOnLocalTimeout();
+            }
+
+        }
+
+    }
+
+    /** True while the computer may carry on with turn `token`. */
+    _still(token) {
+
+        const g = this.gameplay;
+
+        return this.active &&
+            token === this._turnToken &&
+            !g.isNetworkMatch &&
+            !g.rules.gameOver &&
+            g.rules.currentPlayerId === COMPUTER_SEAT;
+
+    }
+
+    _check() {
+
+        const g = this.gameplay;
+
+        if (this._busy || g.isNetworkMatch || g.rules.gameOver) {
+            return;
+        }
+
+        if (g.rules.currentPlayerId !== COMPUTER_SEAT) {
+            return;
+        }
+
+        // Balls still running, or a stroke under way.
+        if (typeof g.turn.getState !== "function" || g.turn.getState() !== "AIMING") {
+            return;
+        }
+
+        this._busy = true;
+        this._turnToken += 1;
+
+        const token = this._turnToken;
+        const [low, high] = tuningFor(this.level).thinkMs;
+
+        this._after(low + (high - low) * this.random(), () => this._place(token));
+
+    }
+
+    _release(token) {
+
+        if (token === this._turnToken) {
+            this._busy = false;
+        }
+
+    }
+
+    _place(token) {
+
+        if (!this._still(token)) {
+            this._release(token);
+            return;
+        }
+
+        const g = this.gameplay;
+
+        if (g.ballInHand.active) {
+
+            const table = describeTable(g);
+            const zone = table.zone;
+            const spot = planPlacement(table, {
+                level: this.level,
+                random: this.random,
+                canPlace: (p) => g.ballInHand.canPlaceCueBall(p, zone).valid
+            });
+
+            const placed = spot ? g.placeCueBall(spot) : { placed: false };
+
+            if (!placed.placed) {
+                // Nowhere the game accepts: look again next tick.
+                this._release(token);
+                return;
+            }
+
+            this._after(PLACE_PAUSE_MS, () => this._aim(token));
+            return;
+
+        }
+
+        this._aim(token);
+
+    }
+
+    _aim(token) {
+
+        if (!this._still(token)) {
+            this._release(token);
+            return;
+        }
+
+        const g = this.gameplay;
+        const table = describeTable(g);
+        const plan = planShot(table, { level: this.level, random: this.random });
+        const shot = execute(plan, { level: this.level, random: this.random });
+
+        this.lastPlan = { plan, shot };
+
+        // Show the pocket the computer is calling while it aims.
+        // (Only once groups are set: an open table has no calls.)
+        if (typeof g.previewCalledPocket === "function" && !g.rules.openTable) {
+            const seat = g.rules.players[COMPUTER_SEAT - 1];
+            g.previewCalledPocket(
+                shot.calledPocket ?? null,
+                seat && seat.name ? String(seat.name).toUpperCase() : null);
+        }
+
+        // Swing the aim line from where it points to the shot, the
+        // short way round, so the person sees the computer line up.
+        const from = g.aim.getAngle();
+        const to = Math.atan2(shot.direction.x, shot.direction.z);
+        let turn = to - from;
+
+        while (turn > Math.PI) turn -= 2 * Math.PI;
+        while (turn < -Math.PI) turn += 2 * Math.PI;
+
+        const steps = Math.max(1, Math.round(AIM_SWEEP_MS / AIM_STEP_MS));
+        let step = 0;
+
+        const sweep = () => {
+
+            if (!this._still(token)) {
+                this._release(token);
+                return;
+            }
+
+            step += 1;
+
+            const k = step / steps;
+            const eased = 1 - Math.pow(1 - k, 3);
+
+            g.aim.setAngle(from + turn * eased);
+
+            if (step < steps) {
+                this._after(AIM_STEP_MS, sweep);
+            } else {
+                this._after(AIM_HOLD_MS, () => this._shoot(token, shot));
+            }
+
+        };
+
+        sweep();
+
+    }
+
+    _shoot(token, shot) {
+
+        if (!this._still(token)) {
+            this._release(token);
+            return;
+        }
+
+        const g = this.gameplay;
+
+        g.aim.setAngle(Math.atan2(shot.direction.x, shot.direction.z));
+        g.shot.setEnglish(shot.englishX || 0, shot.englishY || 0);
+        g.shot.setCalledPocket(shot.calledPocket ?? null);
+
+        g.turn.beginPowering();
+        g.shot.setPower(shot.power);
+
+        if (!g.takeShot()) {
+            // Not taken (a ball still creeping): put the cue down
+            // and look again on the next tick.
+            g.turn.cancelPowering();
+        }
+
+        this._release(token);
+
+    }
+
+}

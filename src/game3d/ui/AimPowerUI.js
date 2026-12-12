@@ -1,0 +1,526 @@
+// ============================================================
+// AIM / POWER UI
+// ============================================================
+//
+// DOM overlay showing the current shot power. Deliberately DOM
+// rather than geometry in the scene: a HUD element rendered in
+// 3D has to be re-oriented every time the camera moves, and it
+// would be affected by the table lighting and tone mapping.
+//
+// All elements are created once; update() only writes style
+// properties, so nothing is allocated per frame.
+//
+// ---- ALSO THE TOUCH POWER CONTROL ----
+//
+// On a touch device the canvas gesture aims and never charges,
+// so power needs a control of its own. This meter is that
+// control rather than a second widget beside it: it already
+// exists, is already positioned, and already has a mobile
+// layout in GameplayHUD's stylesheet.
+//
+// It stays a passive display until setInteractive(true) is
+// called, which the gameplay layer does the first time a touch
+// is seen. Desktop never enables it, so the mouse path is
+// untouched.
+//
+// It emits the SAME four callbacks InputController3D emits, and
+// the gameplay layer binds both sources to one set of handlers.
+// No shot logic lives here.
+//
+// ---- A PULL, NOT A JUMP (2026-12-07) ----
+//
+// Power used to be the finger's height on the meter, from the
+// first touch: a tap near the top was a 90% shot the moment the
+// finger lifted. Now the thumb can land anywhere on the meter and
+// power starts at zero there; sliding up adds power, sliding back
+// down takes it away, and letting go below the threshold is a
+// cancel. A tap never shoots.
+//
+// The meter shows the fill and nothing else - no percentage and
+// no speed (the owner's call, 2026-12-07).
+//
+// ---- A CONTROL THAT LOOKS LIKE ONE (2026-12-07, later) ----
+//
+// On a phone the owner saw an empty dark strip with a faint arrow,
+// and asked for the power bar's design to be fixed. It now has a
+// groove that the fill rises in (__track), and a grip (__grip) that
+// rides on top of the fill - something for the thumb to push up.
+// update() hands the power to the stylesheet as --p, which places
+// the grip, and marks the meter live while there is any. The look
+// itself is the Arena theme's (ui/arenaTheme.js).
+
+import { MIN_SHOT_POWER } from "../gameplay/InputController3D.js";
+
+const STYLE_ID = "pool3d-aimpower-style";
+
+/**
+ * Thumb travel, in CSS pixels, that makes full power: the meter's
+ * own height, kept between these so a short meter is not twitchy
+ * and a tall one does not need a stretch.
+ */
+const FULL_TRAVEL_MIN = 160;
+const FULL_TRAVEL_MAX = 300;
+
+/** Pull-down: glass kept free at the foot of the screen, and the shortest full-power pull, in px. */
+const PULL_BOTTOM_MARGIN = 28;
+const PULL_TRAVEL_FLOOR = 90;
+
+const CSS = `
+.p3d-power {
+    position: absolute;
+    right: 28px;
+    bottom: 28px;
+    width: 26px;
+    height: 210px;
+    border-radius: 13px;
+    background: rgba(12, 14, 18, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+}
+.p3d-power__fill {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 0%;
+    background: linear-gradient(
+        to top,
+        #2e8b4f 0%,
+        #d8c24a 55%,
+        #d24a2e 100%
+    );
+}
+/* With no numbers on the meter, a chevron says which way to slide.
+   It sits under the fill, so charging covers it. */
+.p3d-power--interactive::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    width: 8px;
+    height: 8px;
+    border-left: 2px solid rgba(237, 239, 232, 0.55);
+    border-top: 2px solid rgba(237, 239, 232, 0.55);
+    transform: translateX(-50%) rotate(45deg);
+    pointer-events: none;
+}
+.p3d-power__label {
+    position: absolute;
+    right: 62px;
+    bottom: 28px;
+    min-width: 74px;
+    text-align: right;
+    font: 600 13px/1.35 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.86);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+}
+/* ---- CP309-B: HIDDEN MEANS UNREACHABLE, NOT JUST INVISIBLE ----
+ *
+ * This set opacity alone, and it is declared BEFORE
+ * .p3d-power--interactive (pointer-events: auto). At equal
+ * specificity (0,1,0) the later rule won, so once a touch had
+ * latched the meter interactive it kept its pointer target - and
+ * its generous -12px/-22px ::after hit area - while hidden.
+ *
+ * The compound selector (0,2,0) outranks the interactive rule on
+ * specificity, so the outcome no longer depends on which line
+ * comes first. Same wording as the fix in CueBallEnglishUI, on
+ * purpose: the two controls should not diverge here.
+ *
+ * Visual/input-state only. setVisible() still decides visibility,
+ * setInteractive() still decides interactivity, and no handler,
+ * power value or shot logic is touched.
+ *
+ * BOTH elements are listed because setVisible toggles
+ * .p3d-hidden onto the meter AND the label, which are separate
+ * siblings in the container. Scoping to .p3d-power alone would
+ * have left the label visible while the meter faded - the label
+ * already carries pointer-events: none, so it needs the opacity
+ * half of this rule, not the pointer half. */
+.p3d-power.p3d-hidden,
+.p3d-power__label.p3d-hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Only ever applied on a touch device. touch-action: none stops
+   the browser claiming the drag as a scroll or a pinch, which
+   would swallow the pointermove stream mid-gesture. */
+.p3d-power--interactive {
+    pointer-events: auto;
+    touch-action: none;
+}
+.p3d-power--interactive::after {
+    /* A 26px-wide bar is a hard target for a fingertip. This
+       widens the HIT AREA without changing the visible meter. */
+    content: "";
+    position: absolute;
+    top: -12px;
+    bottom: -12px;
+    left: -22px;
+    right: -22px;
+}
+
+/* ---- CP170: THE ONE CONTROL ANCHORED TO A SCREEN EDGE ----
+ *
+ * The meter is the only interactive element in the UI with no
+ * media query and no safe-area handling, and it is pinned to the
+ * bottom-right corner - the corner that a home indicator and a
+ * landscape notch both occupy. On a notched phone held in
+ * landscape the 22px hit-area extension can end up under the
+ * inset entirely, so the drag that sets shot power is partly
+ * unreachable.
+ *
+ * Offsets become inset-aware rather than fixed. env() resolves
+ * to 0 everywhere it does not apply, so a desktop browser and a
+ * flat-edged phone are byte-identical to before.
+ *
+ * ---- ONLY THE BASE RULE, DELIBERATELY ----
+ *
+ * GameplayHUD already owns this element below 900px - it
+ * repositions, narrows and shortens the meter there, with its
+ * own safe-area handling. A mobile block here would be a second
+ * rule of identical specificity on the same selector at the same
+ * breakpoint, decided by whichever stylesheet happened to inject
+ * last. That is not a fix, it is a coin toss.
+ *
+ * So this file corrects only the values it actually owns - the
+ * desktop/base position - and the mobile half is corrected in
+ * GameplayHUD where it already lives.
+ *
+ * Visual position only. No aiming, power or input logic is
+ * touched; InputController3D reads the pointer, not these
+ * numbers. */
+.p3d-power {
+    right: calc(28px + env(safe-area-inset-right));
+    bottom: calc(28px + env(safe-area-inset-bottom));
+}
+.p3d-power__label {
+    right: calc(62px + env(safe-area-inset-right));
+    bottom: calc(28px + env(safe-area-inset-bottom));
+}
+`;
+
+function ensureStyle() {
+
+    if (
+        typeof document === "undefined" ||
+        document.getElementById(STYLE_ID)
+    ) {
+        return;
+    }
+
+    const style = document.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    document.head.appendChild(style);
+
+}
+
+export default class AimPowerUI {
+
+    /**
+     * @param {HTMLElement} container
+     */
+    constructor(container) {
+
+        // Guarded so the gameplay layer can be constructed in
+        // headless tests without a DOM.
+        this.available = typeof document !== "undefined";
+
+        if (!this.available) {
+            return;
+        }
+
+        ensureStyle();
+
+        this.container = container;
+
+        this.root = document.createElement("div");
+        this.root.className = "p3d-power";
+
+        // The groove the fill rises in, and the grip on top of it.
+        this.track = document.createElement("div");
+        this.track.className = "p3d-power__track";
+
+        this.fill = document.createElement("div");
+        this.fill.className = "p3d-power__fill";
+
+        this.grip = document.createElement("div");
+        this.grip.className = "p3d-power__grip";
+
+        this.track.appendChild(this.fill);
+        this.root.appendChild(this.track);
+        this.root.appendChild(this.grip);
+
+        this.label = document.createElement("div");
+        this.label.className = "p3d-power__label";
+        this.label.textContent = "";
+
+        container.appendChild(this.root);
+        container.appendChild(this.label);
+
+        // ---- touch power control ----
+
+        this.interactive = false;
+        this.isCharging = false;
+        this.power = 0;
+
+        // The finger doing the charging, where it landed, and how
+        // far it must travel for full power. Set on press.
+        this._pointerId = null;
+        this._startY = 0;
+        this._travel = FULL_TRAVEL_MAX;
+
+        this.onPowerStart = null;
+        this.onPower = null;
+        this.onRelease = null;
+        this.onCancel = null;
+
+        this._onDown = this._onDown.bind(this);
+        this._onMove = this._onMove.bind(this);
+        this._onUp = this._onUp.bind(this);
+
+        this.root.addEventListener("pointerdown", this._onDown);
+
+        if (typeof window !== "undefined") {
+            window.addEventListener("pointermove", this._onMove);
+            window.addEventListener("pointerup", this._onUp);
+
+            // A cancelled pointer never fires pointerup. Without this
+            // the charge stayed latched, and the next finger to lift
+            // anywhere on the screen fired the shot. Routed to the
+            // same handler, which treats a cancel as a cancel.
+            window.addEventListener("pointercancel", this._onUp);
+        }
+
+        this.setVisible(false);
+
+    }
+
+    // --------------------------------------------------------
+    // Touch power control
+    // --------------------------------------------------------
+
+    /**
+     * Turns the meter from a readout into a slider.
+     *
+     * @param {boolean} enabled
+     */
+    setInteractive(enabled) {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.interactive = enabled;
+
+        this.root.classList.toggle(
+            "p3d-power--interactive", enabled);
+
+    }
+
+    /**
+     * Power from a pointer position: how far the finger has slid
+     * up from where it landed, over the travel for full power.
+     * Relative, so the press itself is always zero (see the note
+     * at the top of the file).
+     */
+    _powerAt(clientY) {
+
+        const travel = this._travel > 0 ? this._travel : FULL_TRAVEL_MAX;
+
+        // PULL DOWN to charge (2026-12-08): the thumb draws back
+        // toward the player, as a hand draws a cue back. It used
+        // to be a push up the meter.
+        const slid = (clientY - this._startY) / travel;
+
+        return Math.max(0, Math.min(1, slid));
+
+    }
+
+    /** Full-power travel for this press: the meter's height, bounded. */
+    _fullTravel() {
+
+        const rect = this.root.getBoundingClientRect();
+
+        const height = rect && rect.height > 0 ? rect.height : FULL_TRAVEL_MAX;
+
+        let travel = Math.max(FULL_TRAVEL_MIN, Math.min(FULL_TRAVEL_MAX, height));
+
+        // The pull is downward, so it must fit between where the
+        // thumb landed and the bottom of the screen: a thumb that
+        // lands low on the meter still reaches full power before it
+        // runs out of glass. Never shorter than a usable stroke.
+        const screen = typeof window !== "undefined" && window.innerHeight > 0
+            ? window.innerHeight : 0;
+
+        if (screen > 0 && Number.isFinite(this._startY)) {
+            const room = screen - PULL_BOTTOM_MARGIN - this._startY;
+            travel = Math.max(PULL_TRAVEL_FLOOR, Math.min(travel, room));
+        }
+
+        return travel;
+
+    }
+
+    /** Is this event from the finger that is charging? */
+    _isChargingPointer(event) {
+
+        return (
+            !event ||
+            this._pointerId === null ||
+            event.pointerId === undefined ||
+            event.pointerId === this._pointerId
+        );
+
+    }
+
+    _onDown(event) {
+
+        if (!this.interactive) {
+            return;
+        }
+
+        // Stops the canvas beneath treating the same press as an
+        // aim gesture, which would swing the cue while charging.
+        event.stopPropagation();
+
+        if (event.preventDefault) {
+            event.preventDefault();
+        }
+
+        // A new press always (re)starts the charge, with this finger:
+        // an earlier finger whose lift was lost can never leave the
+        // meter stuck, and its later events no longer count.
+        this.isCharging = true;
+        this._pointerId = event.pointerId ?? null;
+        this._startY = event.clientY;
+        this._travel = this._fullTravel();
+        this.power = 0;
+
+        if (this.onPowerStart) {
+            this.onPowerStart();
+        }
+
+        if (this.onPower) {
+            this.onPower(this.power);
+        }
+
+    }
+
+    _onMove(event) {
+
+        if (!this.isCharging || !this._isChargingPointer(event)) {
+            return;
+        }
+
+        this.power = this._powerAt(event.clientY);
+
+        if (this.onPower) {
+            this.onPower(this.power);
+        }
+
+    }
+
+    _onUp(event) {
+
+        // Only the charging finger ends the charge: the aiming
+        // finger lifting off the table is not a release.
+        if (!this.isCharging || !this._isChargingPointer(event)) {
+            return;
+        }
+
+        this.isCharging = false;
+        this._pointerId = null;
+
+        const power = this.power;
+
+        this.power = 0;
+
+        // Same threshold as the mouse path, imported rather than
+        // restated. A cancelled pointer is the browser taking the
+        // gesture away, never a release: it does not shoot.
+        if (
+            power < MIN_SHOT_POWER ||
+            (event && event.type === "pointercancel")
+        ) {
+
+            if (this.onCancel) {
+                this.onCancel();
+            }
+
+            return;
+
+        }
+
+        if (this.onRelease) {
+            this.onRelease(power);
+        }
+
+    }
+
+    /**
+     * @param {number} power - 0..1
+     *
+     * Callers still pass the speed in m/s as a second argument; it
+     * is no longer shown. The fill is the whole readout - no
+     * percentage, no speed - and the label stays empty.
+     */
+    update(power) {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.fill.style.height = `${Math.round(power * 100)}%`;
+
+        // The grip rides on the fill; the theme reads --p.
+        const p = Math.max(0, Math.min(1, Number(power) || 0));
+
+        if (typeof this.root.style.setProperty === "function") {
+            this.root.style.setProperty("--p", String(Math.round(p * 1000) / 1000));
+        }
+
+        this.root.classList.toggle("p3d-power--live", p > 0.001);
+
+        this.label.textContent = "";
+
+    }
+
+    setVisible(visible) {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.root.classList.toggle("p3d-hidden", !visible);
+        this.label.classList.toggle("p3d-hidden", !visible);
+
+    }
+
+    dispose() {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.root.removeEventListener("pointerdown", this._onDown);
+
+        if (typeof window !== "undefined") {
+            window.removeEventListener("pointermove", this._onMove);
+            window.removeEventListener("pointerup", this._onUp);
+            window.removeEventListener("pointercancel", this._onUp);
+        }
+
+        this.root.remove();
+        this.label.remove();
+
+    }
+
+}

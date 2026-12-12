@@ -1,0 +1,1700 @@
+import { formatUsdt } from "../../shared/money.js";
+
+import TournamentBracket, { roundLabel }
+    from "./TournamentBracket.js";
+
+// The SAME status map the tournament list uses. Shared rather
+// than re-stated so the two screens cannot disagree about what a
+// server status means - and so a new status added to one is not
+// silently missing from the other.
+import { describeStatus } from "./TournamentLobbyView.js";
+import { uiTicker } from "./uiTicker.js";
+
+// The SAME next-opponent derivation the session uses. Imported
+// rather than re-implemented: two copies of a rule about who a
+// player faces next would drift, and the screen must be able to
+// answer the question without waiting for a session push.
+import { deriveNextNode } from "../../tournament/TournamentSession.js";
+
+// roundLabel used to be defined here and is still imported from
+// this module by name. Re-exported rather than moved silently, so
+// the split is invisible to callers.
+export { roundLabel };
+
+// ============================================================
+// TOURNAMENT DETAIL / BRACKET VIEW
+// ============================================================
+//
+// One tournament: its figures, its bracket, and where the player
+// stands in it.
+//
+// ---- THE BRACKET IS THE SERVER'S ----
+// `bracket` is the exact JSON persisted in tournaments.bracket -
+// the same object every match was played against and the same
+// one finalisation derived its standings from. This file walks
+// it and draws it. It does not build one, seed one, decide who
+// advances, or work out who is eliminated.
+//
+// That distinction is the whole point. A client that computed
+// advancement would show a bracket that could disagree with the
+// one the money was paid against, and there would be no way to
+// tell which was right. So the only bracket that exists here is
+// the one that arrived.
+//
+// ---- STANDINGS AND PAYOUTS ARE NEVER COMPUTED HERE ----
+// The champion comes from `bracket.championId`, set by the
+// server. Payouts come from the tournament:finished payload,
+// which carries what finalize() actually paid. There is no
+// prize split in this file - no percentages, no shares, no
+// remainder handling. If the server has not said what somebody
+// won, this screen does not guess.
+//
+// ---- THE PLAYER'S OWN POSITION ----
+// `you` is derived server-side by GET /api/tournaments/:id and
+// re-checked by /my-match through canPlayMatch. This file
+// renders it. It never infers "it must be my turn" from the
+// shape of the bracket, because that inference is exactly the
+// thing the server has to own.
+
+const STYLE_ID = "pool3d-tournament-detail-style";
+
+/**
+ * Does this look like one of the server's stable error codes?
+ *
+ * See the twin in TournamentLobbyView for the full reasoning. In
+ * short: SCREAMING_SNAKE only, so a code still reaches support
+ * while SQL, a stack frame, a path or a uuid cannot render.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+export function isCodeShaped(value) {
+    return typeof value === "string" &&
+        /^[A-Z][A-Z0-9_]{0,39}$/.test(value);
+}
+
+const CSS = `
+.p3d-tdet { --p3d-gold: #e9c877; }
+.p3d-tdet .p3d-over__card {
+    width: min(1100px, 96vw);
+    max-width: 96vw;
+    max-height: 92vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    text-align: left;
+    padding: clamp(14px, 2vw, 26px);
+}
+.p3d-tdet__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: clamp(10px, 1.4vw, 16px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.p3d-tdet__title {
+    font: 800 clamp(15px, 1.9vw, 22px)/1.25 system-ui, sans-serif;
+    letter-spacing: 0.05em;
+    color: var(--p3d-gold);
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.p3d-tdet__badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font: 800 9px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    background: rgba(255, 255, 255, 0.09);
+    color: rgba(255, 255, 255, 0.75);
+}
+.p3d-tdet__stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: clamp(8px, 1.2vw, 14px);
+    margin: clamp(12px, 1.6vw, 18px) 0;
+}
+.p3d-tdet__stat {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    min-width: 0;
+}
+.p3d-tdet__label {
+    display: block;
+    font: 700 8px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    color: rgba(255, 255, 255, 0.42);
+}
+.p3d-tdet__value {
+    display: block;
+    font: 800 clamp(12px, 1.15vw, 15px)/1.4 system-ui, sans-serif;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+.p3d-tdet__value--gold { color: var(--p3d-gold); }
+.p3d-tdet__you {
+    padding: clamp(10px, 1.3vw, 14px);
+    border-radius: 10px;
+    border: 1px solid rgba(233, 200, 119, 0.4);
+    background: rgba(233, 200, 119, 0.08);
+    font: 700 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
+    color: var(--p3d-gold);
+    margin-bottom: clamp(12px, 1.6vw, 18px);
+}
+.p3d-tdet__you--out {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.6);
+}
+.p3d-tdet__you .p3d-btn { margin-top: 10px; min-height: 44px; }
+.p3d-tdet__champion {
+    padding: clamp(12px, 1.6vw, 18px);
+    border-radius: 12px;
+    border: 1px solid rgba(233, 200, 119, 0.5);
+    background: rgba(233, 200, 119, 0.12);
+    margin-bottom: clamp(12px, 1.6vw, 18px);
+}
+.p3d-tdet__champion-name {
+    font: 800 clamp(13px, 1.4vw, 17px)/1.4 system-ui, sans-serif;
+    color: var(--p3d-gold);
+    overflow-wrap: anywhere;
+}
+.p3d-tdet__payout {
+    font: 600 clamp(10px, 0.95vw, 12px)/1.7 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.78);
+}
+/* The board's own rules - .p3d-tdet__rounds and everything
+   inside it - now live in TournamentBracket.js, which is shared
+   with the in-match overlay. The class names did not change, so
+   the two stylesheets compose into exactly the screen that
+   existed before the split. */
+.p3d-tdet__status,
+.p3d-tdet__empty {
+    padding: clamp(18px, 3vw, 34px) 8px;
+    text-align: center;
+    font: 600 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.55);
+}
+.p3d-tdet__error { color: #ff9c9c; }
+
+/* ---- pre-match lobby ---- */
+.p3d-tdet__prematch {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    overflow-wrap: anywhere;
+}
+.p3d-tdet__prematch-title {
+    font: 800 clamp(11px, 1.1vw, 14px)/1.3 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    color: var(--p3d-gold);
+}
+.p3d-tdet__prematch-round {
+    margin-top: 4px;
+    font: 700 9px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.5);
+}
+.p3d-tdet__prematch-line {
+    margin-top: 4px;
+    font: 600 clamp(11px, 1vw, 13px)/1.5 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.85);
+    overflow-wrap: anywhere;
+}
+.p3d-tdet__prematch-wait {
+    margin-top: 6px;
+    font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+/* The one control that enters a real-money match. Given its own
+   colour and its own line so it cannot be mistaken for the
+   secondary actions around it. */
+.p3d-tdet__play {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    min-height: 44px;
+    background: rgba(126, 224, 160, 0.18);
+    border-color: rgba(126, 224, 160, 0.55);
+    color: #d6ffe6;
+}
+.p3d-tdet__play:hover { background: rgba(126, 224, 160, 0.3); }
+
+@media (max-width: 720px) {
+    .p3d-tdet .p3d-over__card {
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 100vh;
+        border-radius: 0;
+        padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+    }
+    /* CP170: 100vh above is the iOS layout viewport and hides
+     * the card's lower edge under the toolbar. Fallback first,
+     * @supports second, per style.css:19-39. */
+    @supports (max-height: 100dvh) {
+        .p3d-tdet .p3d-over__card { max-height: 100dvh; }
+    }
+    .p3d-tdet__head .p3d-btn { min-height: 44px; }
+
+    /* Full-width, stacked, 44px. The PLAY control enters a paid
+       match, so it must be hard to mis-tap on a phone. */
+    .p3d-tdet__you .p3d-btn {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        margin-top: 8px;
+    }
+    .p3d-tdet__prematch { padding: 12px 10px; }
+}
+
+/* ---- the knockout waiting room ---- */
+.p3d-tdet__room {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.p3d-tdet__seats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.p3d-tdet__seat {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    background: transparent;
+}
+.p3d-tdet__seat--in {
+    border-color: #c6ff5a;
+    background: #c6ff5a;
+    box-shadow: 0 0 10px rgba(198, 255, 90, 0.35);
+}
+.p3d-tdet__seats-label {
+    font: 700 13px/1.35 system-ui, sans-serif;
+    color: #fff;
+}
+.p3d-tdet__who {
+    font: 500 12px/1.4 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.62);
+    overflow-wrap: anywhere;
+}
+.p3d-tdet__clock {
+    font: 500 12px/1.45 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.78);
+}
+.p3d-tdet__clock b {
+    font-variant-numeric: tabular-nums;
+    color: var(--p3d-gold);
+}
+.p3d-tdet__leave { align-self: flex-start; min-height: 44px; }
+.p3d-tdet__leave--armed {
+    border-color: #ff8a6b;
+    color: #ff8a6b;
+}
+.p3d-tdet__leave-error {
+    font: 600 12px/1.4 system-ui, sans-serif;
+    color: #ff9c86;
+}
+`;
+
+function ensureStyle(doc) {
+
+    if (doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+/**
+ * A display name for a round.
+ *
+ * Cosmetic labelling of a round NUMBER that came from the
+ * server's own bracket. It decides nothing.
+ */
+/** How a player's own state in the tournament reads. */
+export const PLAYER_STATUS_TEXT = Object.freeze({
+    REGISTERED: "You are entered. Waiting for the bracket.",
+    PLAYING: "You are still in.",
+    ELIMINATED: "You were knocked out.",
+    WITHDRAWN: "You withdrew; your entry fee was returned.",
+    CHAMPION: "You won this tournament."
+});
+
+/** Why a leave was refused, in words. Keyed on the server's reason. */
+export const LEAVE_ERROR_TEXT = Object.freeze({
+    TOURNAMENT_STARTED:
+        "Too late to leave: the last seat just filled and it's starting.",
+    TOURNAMENT_CANCELLED:
+        "This knockout was cancelled and every entry has been returned.",
+    NOT_REGISTERED: "You're not in this knockout any more.",
+    NETWORK: "Can't reach the server. Check your connection and try again.",
+    TIMEOUT: "The server didn't answer. Try again."
+});
+
+/**
+ * The session state, in words.
+ *
+ * These are the ten states from TournamentSession, every one of
+ * them DERIVED from server data. This map only decides how to
+ * say them - it never decides which one is true.
+ */
+export const SESSION_STATE_TEXT = Object.freeze({
+    REGISTER: "Not entered",
+    ENTERED: "Entered — waiting for players",
+    FULL: "Field complete — drawing the bracket",
+    WAITING: "In the draw — waiting for your next match",
+    MATCH_READY: "Your match is ready",
+    PLAYING: "Your match is under way",
+    FINAL: "You are in the final",
+    ELIMINATED: "Knocked out",
+    CHAMPION: "Champion",
+    FINISHED: "Tournament finished"
+});
+
+export default class TournamentDetailView {
+
+    /**
+     * @param {object} options
+     * @param {object} options.tournamentClient
+     * @param {object} [options.authClient] - to mark "you"
+     * @param {Function} [options.onBack]
+     * @param {Function} [options.onPlayMatch] - (matchId, tId)
+     * @param {Function} [options.onSubscribe] - (tournamentId)
+     * @param {Function} [options.onUnsubscribe] - (tournamentId)
+     * @param {Document} [options.document]
+     */
+    constructor(options = {}) {
+
+        const {
+            tournamentClient = null,
+            authClient = null,
+            onBack = null,
+            onPlayMatch = null,
+
+            // Asked when an unregistered player wants in. Receives
+            // the SERVER's tournament row. This screen never calls
+            // register() itself - see _renderJoin().
+            onJoin = null,
+
+            // Asked when an entered player wants out before the
+            // start. Receives the SERVER's row; this screen never
+            // calls leave() on the API itself.
+            onLeave = null,
+            now = () => Date.now(),
+
+            // Display clocks only (the waiting room's countdown and
+            // the leave button's re-arm). Injected for tests.
+            ticker = uiTicker,
+            onSubscribe = null,
+            onUnsubscribe = null,
+            document: doc =
+                (typeof document !== "undefined" ? document : null)
+        } = options;
+
+        this.tournamentClient = tournamentClient;
+        this.authClient = authClient;
+        this.onBack = onBack;
+        this.onPlayMatch = onPlayMatch;
+        this.onJoin = onJoin;
+        this.onLeave = onLeave;
+        this.now = now;
+        this.ticker = ticker;
+
+        // The waiting room's own state: the 1s countdown, the
+        // two-tap leave and what the server said if it refused.
+        // Each "stop" is the function the ticker handed back.
+        this._stopClock = null;
+        this._leaveArmed = false;
+        this._stopDisarm = null;
+        this.leaving = false;
+        this.leaveError = null;
+        this.clockEl = null;
+        this.leaveButton = null;
+
+        this.onSubscribe = onSubscribe;
+        this.onUnsubscribe = onUnsubscribe;
+        this.doc = doc;
+
+        this.tournamentId = null;
+        this.tournament = null;
+        this.players = [];
+        this.bracket = null;
+        this.you = null;
+        this.myMatch = null;
+
+        // Set by TournamentSession. Never derived in this file.
+        this.playerState = null;
+
+        // Why the last bracket ready was refused, in words. Set
+        // by setRefusalNotice(); display only.
+        this.refusal = null;
+
+        // Why live updates are not arriving, in words. Set by
+        // setSubscriptionNotice(); display only.
+        this.subscriptionNotice = null;
+
+        // What finalize() actually paid, as broadcast. Never
+        // computed here - see the header.
+        this.payouts = [];
+
+        // Which tournament the next-match display data was derived
+        // for. Compared against tournamentId before that data is
+        // ever shown, so a bracket belonging to one tournament can
+        // never name an opponent on another's screen.
+        this.derivedFor = null;
+        this.nextRound = null;
+        this.nextOpponentName = null;
+
+        this.state = "idle";
+        this.error = null;
+
+        this.element = null;
+
+        if (this.doc) {
+            this._build();
+        }
+
+    }
+
+    _el(tag, className, text) {
+
+        const node = this.doc.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+
+    }
+
+    _build() {
+
+        ensureStyle(this.doc);
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.element = el("div", "p3d-over p3d-over--show p3d-tdet");
+
+        this.card = el("div", "p3d-over__card");
+
+        const head = el("div", "p3d-tdet__head");
+
+        const titleWrap = el("div");
+
+        this.titleEl = el("div", "p3d-tdet__title", "TOURNAMENT");
+        this.badgeEl = el("span", "p3d-tdet__badge", "");
+
+        titleWrap.append(this.titleEl, this.badgeEl);
+
+        this.backButton = el("button", "p3d-btn", "BACK");
+        this.backButton.type = "button";
+
+        this.backButton.addEventListener("click", () => {
+
+            // Leaving the screen leaves the room. A player who
+            // walked away should not keep receiving a bracket's
+            // events for the rest of the session.
+            this.leave();
+
+            if (typeof this.onBack === "function") {
+                this.onBack();
+            }
+
+        });
+
+        head.append(titleWrap, this.backButton);
+
+        this.statsEl = el("div", "p3d-tdet__stats");
+        this.youEl = el("div", "p3d-tdet__you");
+        this.championEl = el("div", "p3d-tdet__champion");
+        // The board itself. The shared renderer owns this element
+        // - including its .p3d-tdet__rounds class - so it is
+        // placed directly rather than wrapped, which keeps the
+        // markup identical to the pre-split screen.
+        this.bracketView = new TournamentBracket({
+            document: this.doc
+        });
+
+        this.roundsEl = this.bracketView.element;
+
+        this.statusEl = el("div", "p3d-tdet__status", "");
+
+        this.card.append(
+            head, this.statusEl, this.championEl, this.youEl,
+            this.statsEl, this.roundsEl
+        );
+
+        this.element.appendChild(this.card);
+
+        this._render();
+
+    }
+
+    /** Same contract as every other overlay in this folder. */
+    mount(parent) {
+
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+
+        return this.element;
+
+    }
+
+    /**
+     * Opens a tournament: fetch it, then subscribe to its room.
+     *
+     * Subscribing is a request, not a grant. The server checks
+     * tournament_players before it joins the socket to anything,
+     * so a client calling this with somebody else's tournament id
+     * is refused and simply hears nothing.
+     */
+    async open(tournamentId) {
+
+        if (this.tournamentId &&
+            this.tournamentId !== tournamentId) {
+            this.leave();
+        }
+
+        // ---- NOTHING SURVIVES A TOURNAMENT CHANGE ----
+        //
+        // Opening a different tournament used to leave the
+        // previous one's bracket, roster, standing, match and
+        // opponent in place until the fetch came back. The fetch
+        // is guarded, so the wrong data was never PAINTED - but it
+        // sat in the fields, and one applySession or applyChanged
+        // arriving in that window would have rendered tournament
+        // A's opponent on tournament B's screen.
+        //
+        // Cleared rather than trusted-to-be-overwritten: an
+        // absence is honest, and stale is not.
+        if (this.tournamentId !== tournamentId) {
+            this._clearTournamentState();
+        }
+
+        this.tournamentId = tournamentId;
+        this.payouts = [];
+
+        const result = await this.refresh();
+
+        if (typeof this.onSubscribe === "function") {
+            this.onSubscribe(tournamentId);
+        }
+
+        return result;
+
+    }
+
+    /**
+     * Forgets everything that belonged to one tournament.
+     *
+     * Every field here is per-tournament. None of it is a default
+     * worth keeping across a switch, and all of it would be a lie
+     * if shown against a different bracket.
+     */
+    _clearTournamentState() {
+
+        this.tournament = null;
+        this.players = [];
+        this.bracket = null;
+        this.you = null;
+        this.myMatch = null;
+        this.payouts = [];
+
+        this.nextRound = null;
+        this.nextOpponentName = null;
+
+        // Which tournament the derived display data belongs to.
+        // Null means "derived from nothing yet".
+        this.derivedFor = null;
+
+        this.playerState = null;
+        this.refusal = null;
+        this.subscriptionNotice = null;
+
+        this.playButton = null;
+        this.joinButton = null;
+
+        this._resetWaitingRoom();
+
+    }
+
+    /** Stops the countdown and forgets the leave in progress. */
+    _resetWaitingRoom() {
+
+        if (this._stopClock) {
+            this._stopClock();
+            this._stopClock = null;
+        }
+
+        if (this._stopDisarm) {
+            this._stopDisarm();
+            this._stopDisarm = null;
+        }
+
+        this._leaveArmed = false;
+        this.leaving = false;
+        this.leaveError = null;
+        this.clockEl = null;
+        this.leaveButton = null;
+
+    }
+
+    /** Closes the screen's subscription. Safe to call twice. */
+    leave() {
+
+        this._resetWaitingRoom();
+
+        const id = this.tournamentId;
+
+        if (id && typeof this.onUnsubscribe === "function") {
+            this.onUnsubscribe(id);
+        }
+
+        this.tournamentId = null;
+
+    }
+
+    /**
+     * Refetches everything from the server.
+     *
+     * Called on entry, on every socket event, and after a match.
+     * Nothing is patched in place from an event payload: an
+     * event says "something changed", and the server says what
+     * it changed to.
+     */
+    async refresh() {
+
+        if (!this.tournamentClient || !this.tournamentId) {
+            return { ok: false, reason: "NO_TOURNAMENT" };
+        }
+
+        this.state = "loading";
+        this.error = null;
+        this._render();
+
+        const id = this.tournamentId;
+
+        const result = await this.tournamentClient.get(id);
+
+        // A slower response for a tournament we have since left
+        // must not repaint the screen.
+        if (this.tournamentId !== id) {
+            return result;
+        }
+
+        if (!result || !result.ok) {
+
+            this.state = "error";
+            this.error = (result && result.reason) || "REQUEST_FAILED";
+            this._render();
+
+            return result;
+
+        }
+
+        this.tournament = result.tournament || null;
+        this.players = Array.isArray(result.players)
+            ? result.players
+            : [];
+        this.bracket = result.bracket || null;
+        this.you = result.you || { registered: false };
+
+        // "Is it my turn?" is a server answer, re-checked through
+        // canPlayMatch. Never inferred from the bracket picture.
+        const mine = await this.tournamentClient.myMatch(id);
+
+        if (this.tournamentId !== id) {
+            return result;
+        }
+
+        this.myMatch = mine && mine.ok ? mine.match : null;
+
+        // ---- DERIVED HERE, NOT WAITED FOR ----
+        //
+        // These used to be set ONLY by applySession(), which meant
+        // a screen opened before the session pushed a snapshot
+        // showed the opponent left over from the PREVIOUS
+        // tournament - a fabricated opponent, from a different
+        // bracket. Deriving them from the response we just
+        // received makes the screen self-sufficient: it is correct
+        // the first time it renders, whether or not a session ever
+        // pushes anything.
+        //
+        // Same shared helper the session uses, so the two cannot
+        // disagree, and it is stamped with the tournament it came
+        // from so it can never outlive its own tournament.
+        const next = deriveNextNode(this.bracket, this._myUserId());
+
+        this.nextRound = next ? next.round : null;
+
+        this.nextOpponentName = next
+            ? this._nameFor(next.opponentId)
+            : null;
+
+        this.derivedFor = id;
+
+        this.state = "ready";
+        this._render();
+
+        return result;
+
+    }
+
+    /**
+     * A tournament:finished payload arrived.
+     *
+     * The payouts are stored EXACTLY as broadcast - these are
+     * the amounts finalize() paid out of escrow - and the rest
+     * of the screen is refetched rather than patched.
+     */
+    applyFinished(payload = {}) {
+
+        if (!payload || payload.tournamentId !== this.tournamentId) {
+            return false;
+        }
+
+        this.payouts = Array.isArray(payload.payouts)
+            ? payload.payouts
+            : [];
+
+        this.refresh();
+
+        return true;
+
+    }
+
+    /**
+     * Server codes for a refused bracket ready, in words.
+     *
+     * DISPLAY ONLY. Nothing branches on these - the recovery is a
+     * refetch in every case. An unrecognised code falls back to a
+     * generic sentence rather than being shown raw, so a code the
+     * client has never heard of cannot put server jargon in front
+     * of a player.
+     */
+    static REFUSAL_TEXT = Object.freeze({
+        NOT_YOUR_MATCH:
+            "That match is not yours to play.",
+        ELIMINATED:
+            "You are out of this tournament.",
+        NODE_ALREADY_RESOLVED:
+            "That match has already been decided.",
+        MATCH_FINISHED:
+            "That match has already finished.",
+        TOURNAMENT_NOT_RUNNING:
+            "This tournament is not running.",
+        NOT_A_PARTICIPANT:
+            "You are not entered in this tournament.",
+        MATCH_NOT_FOUND:
+            "That match no longer exists."
+    });
+
+    /**
+     * Why live updates are not arriving, in words.
+     *
+     * DISPLAY ONLY, and deliberately separate from REFUSAL_TEXT:
+     * a refused ready is about one match, whereas this is about
+     * the whole screen having gone from live to snapshot. They
+     * can be true at the same time and must not overwrite each
+     * other.
+     *
+     * Every message says what it means for the PLAYER rather
+     * than what the server said. NOT_A_PARTICIPANT is worded to
+     * match REFUSAL_TEXT's equivalent so the product does not
+     * describe the same fact two different ways.
+     */
+    static SUBSCRIPTION_TEXT = Object.freeze({
+        NOT_A_PARTICIPANT:
+            "You are not entered in this tournament, so it " +
+            "will not update by itself.",
+        UNAUTHENTICATED:
+            "Your session expired. Sign in again for live " +
+            "updates.",
+        INVALID_TOURNAMENT_ID:
+            "This tournament could not be followed.",
+        SUBSCRIPTION_FAILED:
+            "Live updates are unavailable right now. Reopen " +
+            "the tournament to refresh."
+    });
+
+    /**
+     * Shows that this screen is no longer updating by itself.
+     *
+     * The bracket shown is still the SERVER's - it was fetched
+     * over REST, which does not depend on the socket room - so
+     * the screen degrades from live to snapshot rather than
+     * becoming wrong. Nothing is fabricated and nothing is lost.
+     *
+     * @param {string|null} reason - a server code, or null to clear
+     */
+    setSubscriptionNotice(reason) {
+
+        this.subscriptionNotice = reason
+            ? (TournamentDetailView.SUBSCRIPTION_TEXT[reason] ||
+                "Live updates are unavailable right now.")
+            : null;
+
+        this._render();
+
+        return this.subscriptionNotice;
+
+    }
+
+    /**
+     * Shows why a bracket ready was refused.
+     *
+     * Purely a message. The bracket itself is repainted by the
+     * refresh the session performs alongside this, so the notice
+     * and the board cannot disagree for long.
+     *
+     * @param {string|null} reason - a server code, or null to clear
+     */
+    setRefusalNotice(reason) {
+
+        // Own properties only. Object.freeze does not detach
+        // Object.prototype, so REFUSAL_TEXT.constructor and
+        // .toString are truthy and the fallback could not fire.
+        this.refusal = reason
+            ? (Object.prototype.hasOwnProperty.call(
+                TournamentDetailView.REFUSAL_TEXT, reason)
+                ? TournamentDetailView.REFUSAL_TEXT[reason]
+                : "That match could not be started.")
+            : null;
+
+        this._render();
+
+        return this.refusal;
+
+    }
+
+    /**
+     * The session's current state, for display.
+     *
+     * Set by TournamentSession, which derived it from server
+     * payloads. This view never computes one - it is told.
+     */
+    setPlayerState(state) {
+
+        this.playerState = state || null;
+
+        this._render();
+
+        return this.playerState;
+
+    }
+
+    /**
+     * Adopts a session's snapshot without refetching.
+     *
+     * The session has just read from the server; asking again
+     * would be a second round trip for the same answer. Only
+     * fields the SERVER produced are copied - there is no branch
+     * here that could invent one.
+     */
+    applySession(session) {
+
+        if (!session || !session.tournamentId ||
+            session.tournamentId !== this.tournamentId) {
+            return false;
+        }
+
+        this.tournament = session.tournament;
+        this.players = Array.isArray(session.players)
+            ? session.players
+            : this.players;
+        this.bracket = session.bracket;
+        this.you = session.you;
+        this.myMatch = session.myMatch;
+        this.playerState = session.state;
+
+        // Display-only next-match detail, derived by the session
+        // from the SERVER's persisted bracket using the same
+        // shared helper this screen uses.
+        //
+        // The id guard at the top of this method already proved
+        // the snapshot is for THIS tournament, so stamping it is
+        // what lets the pre-match block distinguish "derived, and
+        // there is genuinely no opponent yet" from "never derived
+        // for this tournament at all".
+        this.nextRound = session.nextRound ?? null;
+        this.nextOpponentName = session.nextOpponentName ?? null;
+        this.derivedFor = session.tournamentId;
+
+        if (Array.isArray(session.payouts) &&
+            session.payouts.length > 0) {
+            this.payouts = session.payouts;
+        }
+
+        this.state = "ready";
+
+        this._render();
+
+        return true;
+
+    }
+
+    /** Any other tournament event: just refetch. */
+    applyChanged(payload = {}) {
+
+        if (!payload || payload.tournamentId !== this.tournamentId) {
+            return false;
+        }
+
+        this.refresh();
+
+        return true;
+
+    }
+
+    _myUserId() {
+
+        if (!this.authClient) {
+            return null;
+        }
+
+        const user = this.authClient.user ||
+            this.authClient.currentUser;
+
+        return user ? user.id : null;
+
+    }
+
+    _nameFor(userId) {
+
+        if (!userId) {
+            return null;
+        }
+
+        const player = this.players.find((p) => p.userId === userId);
+
+        return player ? player.username : "Player";
+
+    }
+
+    _seedFor(userId) {
+
+        const player = this.players.find((p) => p.userId === userId);
+
+        return player ? player.seed : null;
+
+    }
+
+    _render() {
+
+        if (!this.element) {
+            return;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.statsEl.replaceChildren();
+        this.roundsEl.replaceChildren();
+        this.youEl.replaceChildren();
+        this.championEl.replaceChildren();
+
+        this.youEl.style.display = "none";
+        this.championEl.style.display = "none";
+
+        if (this.state === "loading") {
+            this.statusEl.className = "p3d-tdet__status";
+            this.statusEl.textContent = "Loading tournament…";
+            return;
+        }
+
+        if (this.state === "error") {
+            this.statusEl.className =
+                "p3d-tdet__status p3d-tdet__error";
+            this.statusEl.textContent = isCodeShaped(this.error)
+                ? `Tournament unavailable (${this.error}).`
+                : "This tournament is unavailable right now.";
+            return;
+        }
+
+        // Notices are shown ABOVE the board rather than replacing
+        // it: the player needs to see the reason AND the bracket
+        // that explains it.
+        //
+        // Both can be true at once - a ready can be refused on a
+        // screen that has also lost live updates - so they are
+        // joined rather than one winning. The match refusal comes
+        // first because it is about something the player just
+        // tried to do.
+        const notices = [this.refusal, this.subscriptionNotice]
+            .filter(Boolean);
+
+        if (notices.length > 0) {
+            this.statusEl.className =
+                "p3d-tdet__status p3d-tdet__error";
+            this.statusEl.textContent = notices.join(" ");
+        } else {
+            this.statusEl.textContent = "";
+        }
+
+        if (!this.tournament) {
+            return;
+        }
+
+        this.titleEl.textContent =
+            this.tournament.name || "Tournament";
+
+        // The lobby's words for a status ("IN PROGRESS"), not the
+        // server's code ("IN_PROGRESS") - 2026-12-08.
+        this.badgeEl.textContent = this.tournament.status
+            ? describeStatus(this.tournament.status).label : "";
+
+        // ---- figures, all server-supplied ----
+        const stat = (label, value, gold) => {
+
+            const wrap = el("div", "p3d-tdet__stat");
+
+            wrap.appendChild(el("span", "p3d-tdet__label", label));
+
+            wrap.appendChild(el(
+                "span",
+                "p3d-tdet__value" +
+                (gold ? " p3d-tdet__value--gold" : ""),
+                value
+            ));
+
+            return wrap;
+
+        };
+
+        this.statsEl.appendChild(stat(
+            "ENTRY FEE",
+            this.tournament.entryFeeUnits
+                ? formatUsdt(this.tournament.entryFeeUnits)
+                : "FREE"
+        ));
+
+        this.statsEl.appendChild(stat(
+            "PRIZE POOL",
+            formatUsdt(this.tournament.prizePoolUnits || 0),
+            true
+        ));
+
+        this.statsEl.appendChild(stat(
+            "PLAYERS",
+            `${this.tournament.registeredPlayers ?? 0} / ` +
+            `${this.tournament.maxPlayers ?? 0}`
+        ));
+
+        this.statsEl.appendChild(stat(
+            "STATUS", this.tournament.status
+                ? describeStatus(this.tournament.status).label : "—"));
+
+        this._renderChampion();
+        this._renderYou();
+        this._renderBracket();
+
+    }
+
+    _renderChampion() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const championId = this.bracket
+            ? this.bracket.championId
+            : null;
+
+        if (!championId) {
+            return;
+        }
+
+        this.championEl.style.display = "";
+
+        this.championEl.appendChild(
+            el("span", "p3d-tdet__label", "CHAMPION"));
+
+        this.championEl.appendChild(el(
+            "div",
+            "p3d-tdet__champion-name",
+            this._nameFor(championId) || "Champion"
+        ));
+
+        // Straight from the tournament:finished payload - what
+        // the server actually paid. Nothing is split, shared or
+        // rounded here.
+        for (const payout of this.payouts) {
+
+            this.championEl.appendChild(el(
+                "div",
+                "p3d-tdet__payout",
+                `${this._nameFor(payout.playerId) || "Player"}: ` +
+                `${formatUsdt(payout.amount || 0)}`
+            ));
+
+        }
+
+    }
+
+    /**
+     * Whether the SERVER's tournament row is still taking entries.
+     *
+     * Display only. STATUS_DISPLAY is the same map the list uses,
+     * so the two screens cannot disagree about what a status
+     * means, and neither of them decides anything: the server
+     * re-checks state, capacity and eligibility on POST whatever
+     * this returns.
+     */
+    get joinable() {
+
+        if (!this.tournament) {
+            return false;
+        }
+
+        const display = describeStatus(this.tournament.status);
+
+        return Boolean(display && display.joinable);
+
+    }
+
+    /** True once the server says this player is entered. */
+    get registered() {
+        return Boolean(this.you && this.you.registered);
+    }
+
+    /**
+     * The entry action for a player who is NOT yet in.
+     *
+     * ---- ONE CONFIRMATION, EVERYWHERE ----
+     * Before this, the detail screen had no entry action at all:
+     * a player who opened a tournament from the list had to go
+     * BACK to the list to enter it. Adding a second register()
+     * call here would have been the obvious fix and the wrong
+     * one - it would have meant two join paths, only one of which
+     * warned the player what the entry fee costs.
+     *
+     * So this asks for the SAME dialog the list asks for, and the
+     * dialog owns the single register() call.
+     */
+    _renderJoin() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.joinButton = null;
+
+        if (!this.tournament) {
+            return false;
+        }
+
+        this.youEl.style.display = "";
+        this.youEl.className = "p3d-tdet__you";
+
+        if (!this.joinable) {
+
+            // FULL, IN_PROGRESS, FINISHED, CANCELLED - the server
+            // said so, and the label comes from the shared map
+            // rather than from a sentence invented here.
+            const display = describeStatus(this.tournament.status);
+
+            this.youEl.appendChild(el(
+                "div", null,
+                display.label === "FULL"
+                    ? "This tournament is full."
+                    : "Registration is closed."));
+
+            return false;
+
+        }
+
+        this.youEl.appendChild(el(
+            "div", null, "You are not entered in this tournament."));
+
+        const join = el("button", "p3d-btn", "JOIN TOURNAMENT");
+
+        join.type = "button";
+
+        join.addEventListener("click", () => {
+
+            // The SERVER's row is handed over, so the dialog shows
+            // the server's fee, pool and count rather than
+            // anything this screen might have reshaped.
+            if (typeof this.onJoin === "function") {
+                this.onJoin(this.tournament);
+            }
+
+        });
+
+        this.joinButton = join;
+
+        this.youEl.appendChild(join);
+
+        return true;
+
+    }
+
+    _renderYou() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        // Not in it yet: offer the way in, if the server is still
+        // taking entries.
+        if (!this.registered) {
+            return this._renderJoin();
+        }
+
+        this.joinButton = null;
+
+        this.youEl.style.display = "";
+
+        const out = this.you.status === "ELIMINATED" ||
+            this.you.status === "WITHDRAWN";
+
+        this.youEl.className =
+            "p3d-tdet__you" + (out ? " p3d-tdet__you--out" : "");
+
+        // The session's state when there is one - it is the finer
+        // reading, and it is derived from the same server data
+        // plus my-match. Falls back to the player row's own
+        // status, which is what the server wrote.
+        const text = SESSION_STATE_TEXT[this.playerState] ||
+            PLAYER_STATUS_TEXT[this.you.status] ||
+            "You are entered.";
+
+        this.youEl.appendChild(el("div", null, text));
+
+        if (this.you.seed) {
+
+            this.youEl.appendChild(el(
+                "div", "p3d-tdet__payout", `Seed ${this.you.seed}`));
+
+        }
+
+        const shown = this._renderPreMatch();
+
+        // Still filling: the room (seats, clock, leave) goes under
+        // the usual "you're in" block.
+        if (this.isWaitingRoom()) {
+            this._renderWaitingRoom();
+        }
+
+        return shown;
+
+    }
+
+    /**
+     * True while this player holds a seat in an event that is
+     * still filling: the server says REGISTRATION (or UPCOMING)
+     * and their row says REGISTERED. FULL is not a waiting room -
+     * the field is complete and nobody can leave any more.
+     */
+    isWaitingRoom() {
+
+        // "Still filling" is the list's own reading of the server
+        // status (describeStatus), not a rule restated here.
+        return Boolean(
+            this.registered &&
+            this.you.status === "REGISTERED" &&
+            this.tournament &&
+            describeStatus(this.tournament.status).joinable
+        );
+
+    }
+
+    /**
+     * The knockout waiting room: seats filling, who is in, the
+     * time left before an unfilled event is cancelled and refunded,
+     * and a way out. Every figure is the server's row.
+     */
+    _renderWaitingRoom() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const t = this.tournament;
+        const size = Math.max(0, Math.trunc(Number(t.maxPlayers) || 0));
+        const seated = Math.min(size,
+            Math.max(0, Math.trunc(Number(t.registeredPlayers) || 0)));
+
+        const room = el("div", "p3d-tdet__room");
+
+        const seats = el("div", "p3d-tdet__seats");
+        seats.setAttribute?.("role", "img");
+        seats.setAttribute?.("aria-label", `${seated} of ${size} players in`);
+
+        for (let i = 0; i < size; i++) {
+            seats.appendChild(el("span",
+                "p3d-tdet__seat" + (i < seated ? " p3d-tdet__seat--in" : ""),
+                ""));
+        }
+
+        room.appendChild(seats);
+
+        room.appendChild(el("div", "p3d-tdet__seats-label",
+            `${seated} of ${size} in. It starts the moment the last seat fills.`));
+
+        const names = this.players
+            .map((p) => (p && p.username) || "Player");
+
+        if (names.length > 0) {
+            room.appendChild(el("div", "p3d-tdet__who", names.join(" · ")));
+        }
+
+        this.clockEl = el("div", "p3d-tdet__clock", "");
+        room.appendChild(this.clockEl);
+        this._paintClock();
+        this._startClock();
+
+        const fee = t.entryFeeUnits ? formatUsdt(t.entryFeeUnits) : null;
+
+        const leave = el("button", "p3d-btn p3d-tdet__leave",
+            fee ? `LEAVE · GET ${fee} BACK` : "LEAVE");
+        leave.type = "button";
+
+        if (this.leaving) {
+            leave.disabled = true;
+            leave.textContent = "LEAVING…";
+        } else if (this._leaveArmed) {
+            leave.className = "p3d-btn p3d-tdet__leave p3d-tdet__leave--armed";
+            leave.textContent = "TAP AGAIN TO LEAVE";
+        }
+
+        leave.addEventListener("click", () => this._onLeaveClicked());
+
+        this.leaveButton = leave;
+        room.appendChild(leave);
+
+        if (this.leaveError) {
+            room.appendChild(el("div", "p3d-tdet__leave-error", this.leaveError));
+        }
+
+        this.youEl.appendChild(room);
+
+        return true;
+
+    }
+
+    /** mm:ss until registration closes, from the server's timestamp. */
+    _paintClock() {
+
+        if (!this.clockEl || !this.tournament) {
+            return;
+        }
+
+        const closes = this.tournament.registrationClosesAt
+            ? Date.parse(this.tournament.registrationClosesAt)
+            : NaN;
+
+        this.clockEl.replaceChildren();
+        this.clockEl.textContent = "";
+
+        if (!Number.isFinite(closes)) {
+            this.clockEl.textContent = "Open until the last seat fills.";
+            return;
+        }
+
+        const left = Math.max(0, Math.trunc((closes - this.now()) / 1000));
+
+        if (left === 0) {
+            this.clockEl.textContent =
+                "Time's up. If it didn't fill, it's cancelled and every " +
+                "entry comes back within a few minutes.";
+            return;
+        }
+
+        const mm = Math.trunc(left / 60);
+        const ss = String(left % 60).padStart(2, "0");
+
+        // Three elements rather than a template string, so the time
+        // can be styled without ever going through innerHTML.
+        this.clockEl.append(
+            this._el("span", null, "Closes in "),
+            this._el("b", null, `${mm}:${ss}`),
+            this._el("span", null,
+                ". If it isn't full by then, it's cancelled and every " +
+                "entry comes back.")
+        );
+
+    }
+
+    _startClock() {
+
+        if (this._stopClock) {
+            return;
+        }
+
+        this._stopClock = this.ticker.every(1000, () => {
+
+            if (!this.isWaitingRoom() || !this.clockEl) {
+                if (this._stopClock) {
+                    this._stopClock();
+                    this._stopClock = null;
+                }
+                return;
+            }
+
+            this._paintClock();
+
+        });
+
+    }
+
+    /**
+     * Two taps, so a stray touch cannot give up a seat. The first
+     * arms the button for four seconds; the second hands the
+     * server's row to onLeave and waits for main3d's answer.
+     */
+    _onLeaveClicked() {
+
+        if (!this.leaveButton || this.leaveButton.disabled || this.leaving) {
+            return false;
+        }
+
+        if (!this._leaveArmed) {
+
+            this._leaveArmed = true;
+            this.leaveError = null;
+            this.leaveButton.className =
+                "p3d-btn p3d-tdet__leave p3d-tdet__leave--armed";
+            this.leaveButton.textContent = "TAP AGAIN TO LEAVE";
+
+            this._stopDisarm = this.ticker.after(4000, () => {
+                this._stopDisarm = null;
+                this._leaveArmed = false;
+                this._render();
+            });
+
+            return false;
+
+        }
+
+        if (this._stopDisarm) {
+            this._stopDisarm();
+            this._stopDisarm = null;
+        }
+
+        this._leaveArmed = false;
+        this.leaving = true;
+        this.leaveButton.disabled = true;
+        this.leaveButton.textContent = "LEAVING…";
+
+        if (typeof this.onLeave === "function") {
+            this.onLeave(this.tournament);
+        }
+
+        return true;
+
+    }
+
+    /** main3d reports a refused leave: say why, give the button back. */
+    setLeaveError(reason) {
+
+        this.leaving = false;
+        this.leaveError = LEAVE_ERROR_TEXT[reason] ||
+            "Couldn't leave right now. Try again.";
+        this._render();
+
+        return this.leaveError;
+
+    }
+
+    /**
+     * The pre-match lobby: what happens next, and whether it can
+     * be played yet.
+     *
+     * ---- READINESS HAS EXACTLY ONE SOURCE ----
+     * `myMatch` comes from GET /:id/my-match, which returns a
+     * match ONLY when TournamentService.canPlayMatch() allows it -
+     * the route literally sends `permission.allowed ? {...} :
+     * null`. So a non-null myMatch IS the server saying "you may
+     * play this now", and its absence is the server saying you may
+     * not.
+     *
+     * That is why the states below are split on myMatch rather
+     * than on anything in the bracket. The bracket is used only to
+     * name the round and the opponent - never to decide that a
+     * match can be entered, which is precisely the inference the
+     * shared bracket module warns clients not to make.
+     *
+     * No new state machine: every value read here is already on
+     * the session snapshot.
+     */
+    _renderPreMatch() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.playButton = null;
+
+        // Only trust next-match detail that was derived for THIS
+        // tournament. Anything else is either absent or belongs to
+        // a bracket the player is no longer looking at.
+        const derived = this.derivedFor === this.tournamentId;
+
+        const opponent = derived ? this.nextOpponentName : null;
+        const nextRound = derived ? this.nextRound : null;
+
+        // ---- STATE C: the server says it is playable ----
+        if (this.myMatch && this.myMatch.matchId) {
+
+            const round = this._roundNameFor(this.myMatch.round);
+
+            const block = el("div", "p3d-tdet__prematch");
+
+            block.appendChild(el(
+                "div", "p3d-tdet__prematch-title",
+                "NEXT MATCH READY"));
+
+            if (round) {
+                block.appendChild(el(
+                    "div", "p3d-tdet__prematch-round", round));
+            }
+
+            // Only when the server's bracket names one. An
+            // unresolved seat stays unnamed.
+            if (opponent) {
+                block.appendChild(el(
+                    "div", "p3d-tdet__prematch-line",
+                    `vs ${opponent}`));
+            }
+
+            const play = el(
+                "button", "p3d-btn p3d-tdet__play",
+                "PLAY YOUR MATCH");
+
+            play.type = "button";
+
+            play.addEventListener("click", () => {
+
+                // The SERVER's match id, forwarded. main3d routes
+                // this into TournamentSession.enterMatch(), which
+                // re-reads and re-validates before readying.
+                if (typeof this.onPlayMatch === "function") {
+
+                    this.onPlayMatch(
+                        this.myMatch.matchId, this.tournamentId);
+
+                }
+
+            });
+
+            this.playButton = play;
+
+            block.appendChild(play);
+
+            this.youEl.appendChild(block);
+
+            return true;
+
+        }
+
+        // Terminal players say their piece above and are given no
+        // pre-match block they will never leave.
+        if (this.you.status === "ELIMINATED" ||
+            this.you.status === "WITHDRAWN" ||
+            this.you.status === "CHAMPION") {
+            return false;
+        }
+
+        const block = el("div", "p3d-tdet__prematch");
+
+        // ---- STATE B: opponent known, not yet playable ----
+        //
+        // The bracket has both seats filled but the server has not
+        // authorised entry. A real and common state - the match
+        // row may not exist yet - and it is said plainly rather
+        // than being dressed up as readiness.
+        if (opponent) {
+
+            block.appendChild(el(
+                "div", "p3d-tdet__prematch-title", "NEXT MATCH"));
+
+            const round = this._roundNameFor(nextRound);
+
+            if (round) {
+                block.appendChild(el(
+                    "div", "p3d-tdet__prematch-round", round));
+            }
+
+            block.appendChild(el(
+                "div", "p3d-tdet__prematch-line",
+                `vs ${opponent}`));
+
+            block.appendChild(el(
+                "div", "p3d-tdet__prematch-wait",
+                "Waiting for match readiness…"));
+
+            this.youEl.appendChild(block);
+
+            return true;
+
+        }
+
+        // ---- STATE A: in, with nothing drawn yet ----
+        block.appendChild(el(
+            "div", "p3d-tdet__prematch-title", "YOU'RE IN"));
+
+        const round = this._roundNameFor(nextRound);
+
+        if (round) {
+            block.appendChild(el(
+                "div", "p3d-tdet__prematch-round", round));
+        }
+
+        // No countdown: the server states no start time, and
+        // inventing one for a real-money event would be a lie.
+        block.appendChild(el(
+            "div", "p3d-tdet__prematch-wait",
+            "Waiting for your next match…"));
+
+        this.youEl.appendChild(block);
+
+        return true;
+
+    }
+
+    /** A round number, named against the server's bracket. */
+    _roundNameFor(round) {
+
+        const total = this.bracket && this.bracket.rounds
+            ? Number(this.bracket.rounds)
+            : null;
+
+        if (!total || !Number.isFinite(Number(round))) {
+            return null;
+        }
+
+        return roundLabel(Number(round), total);
+
+    }
+
+    /**
+     * Draws the board through the shared renderer.
+     *
+     * The renderer owns its own root element, so this hands it the
+     * server's data and re-parents the result. Nothing about which
+     * bracket is authoritative changed in the split - it is still
+     * the one that arrived from the server and it is still only
+     * being read.
+     */
+    _renderBracket() {
+
+        this.bracketView.render({
+            bracket: this.bracket,
+            players: this.players,
+            userId: this._myUserId()
+        });
+
+    }
+
+}

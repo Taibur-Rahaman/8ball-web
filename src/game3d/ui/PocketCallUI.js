@@ -1,0 +1,1113 @@
+// ============================================================
+// POCKET CALL UI
+// ============================================================
+//
+// The 8-ball nomination: before shooting at the 8 the player taps
+// the pocket they are calling, on the table itself.
+//
+// ---- ON THE TABLE (2026-12-07) ----
+// The six markers used to sit in a little grid under the table,
+// laid out for the old landscape camera. On the vertical table
+// that grid was upside down: its top row was pockets 4 and 5,
+// which the portrait camera draws at the BOTTOM of the screen, so
+// a player who tapped the grid's top-left dot named the
+// bottom-left pocket - and an 8 potted in the pocket they meant
+// would have lost them the game.
+//
+// Now each marker is a ring drawn over its own pocket, placed
+// through the same camera that draws the table (follow(), once a
+// frame while shown). The pocket a player taps is, by
+// construction, the pocket they call. What stays under the table
+// is a small prompt: what to do, the pocket named, and the
+// warning when they try to shoot before calling.
+//
+// DOM overlay, for the reasons AimPowerUI already sets out and
+// CueBallEnglishUI repeats - a HUD element rendered in the scene
+// has to be re-oriented on every camera move and is affected by
+// the table lighting and tone mapping. A DOM ring also takes the
+// tap itself, so the press never reaches the canvas and never
+// swings the cue.
+//
+// ---- IDENTITY IS THE INDEX, AND ONLY THE INDEX ----
+// A pocket IS its index into PoolTable.pocketPositions(). The
+// coordinates are imported to PLACE and NAME the markers and for
+// nothing else: they are never compared against a shot, never
+// rounded into an identity, and never travel anywhere. What
+// leaves this file is an integer 0-5, which is the same thing the
+// sensors report and the same thing the server validates.
+//
+// Importing PoolTable pulls Three.js, which this module already
+// sits alongside in the browser bundle - GameplayHUD and the
+// renderer are in the same graph - so it costs nothing here. It
+// would be wrong on the server, which is why PoolMatchState
+// states its 0-5 bound as literals instead.
+//
+// ---- WHAT THIS FILE DOES NOT DO ----
+// It does not know what the 8-ball rule is, does not decide when
+// a call is required, and never learns where the 8 actually
+// went. It reports a selection. GameplayScene decides when to
+// show it, and GameRules - on the server - decides what it means.
+
+import * as THREE from "three";
+
+import {
+    pocketPositions,
+    visualPocketCircles,
+    isCornerPocket
+} from "../table/PoolTable.js";
+
+/** How long the prompt stays on screen each time it speaks, in ms. */
+export const PROMPT_MS = 1000;
+
+/** The widget's own prompt waits this long, so whatever else is drawn that frame is known. */
+const PROMPT_DELAY_MS = 90;
+
+const STYLE_ID = "pool3d-pocketcall-style";
+
+/** A marker is never smaller than a comfortable fingertip. */
+const MIN_MARKER = 44;
+
+/** Nor so large that two of them meet on a small screen. */
+const MAX_MARKER = 84;
+
+/** Room around the drawn hole, so the ring sits outside it. */
+const MARKER_PAD = 14;
+
+const _v = new THREE.Vector3();
+
+const CSS = `
+.p3d-call {
+    position: absolute;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 18px 9px;
+    border-radius: 14px;
+    background: rgba(7, 9, 6, 0.9);
+    border: 1px solid rgba(198, 255, 90, 0.35);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+    /* The prompt takes no taps: the rings on the table do. */
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+}
+
+/* Shown only while the 8 is legally on - see GameplayScene. */
+.p3d-call--visible {
+    opacity: 1;
+}
+
+.p3d-call__title {
+    font: 800 13px/1.1 var(--arena-font-display, system-ui), system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    color: var(--arena-lime, #C6FF5A);
+}
+
+.p3d-call__status {
+    font: 600 11px/1.25 var(--arena-font-body, system-ui), system-ui, sans-serif;
+    color: rgba(237, 239, 232, 0.74);
+    min-height: 13px;
+}
+
+/* Raised while the player has not chosen yet and tried to
+   shoot - the reason the cue would not fire. */
+.p3d-call__status--warn {
+    color: #FFB547;
+}
+
+/* On the 8 but placing the cue ball: the prompt stays, dimmed.
+   Only while it is meant to be shown - a bare --disabled used to
+   put a faded "call the 8" under the table on EVERY ball in hand,
+   8 or not (seen on a phone, 2026-12-07). */
+.p3d-call--dimmed {
+    opacity: 0.34;
+}
+
+/* ---- the rings, one over each pocket ---- */
+.p3d-call-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+}
+
+.p3d-call-layer--visible {
+    opacity: 1;
+}
+
+.p3d-call__pocket {
+    position: absolute;
+    /* Off screen until follow() has placed it. */
+    left: -200px;
+    top: -200px;
+    width: 48px;
+    height: 48px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid rgba(198, 255, 90, 0.92);
+    background: rgba(198, 255, 90, 0.07);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45),
+                0 0 16px rgba(198, 255, 90, 0.45);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    pointer-events: none;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 140ms ease,
+                background-color 140ms ease,
+                box-shadow 140ms ease;
+}
+
+.p3d-call-layer--visible .p3d-call__pocket {
+    pointer-events: auto;
+}
+
+/* Until a pocket is named the rings breathe, so they read as
+   something to tap rather than decoration. */
+.p3d-call__pocket::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 2px solid rgba(198, 255, 90, 0.6);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.p3d-call-layer--visible:not(.p3d-call-layer--chosen) .p3d-call__pocket::before {
+    animation: p3d-call-breathe 1.6s ease-out infinite;
+}
+
+@keyframes p3d-call-breathe {
+    0% { opacity: 0.9; transform: scale(0.84); }
+    100% { opacity: 0; transform: scale(1.24); }
+}
+
+/* Once one is named the others step back. They still take a tap,
+   which changes the call. */
+.p3d-call-layer--chosen .p3d-call__pocket {
+    border-color: rgba(237, 239, 232, 0.34);
+    background: transparent;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.p3d-call-layer .p3d-call__pocket.p3d-call__pocket--selected {
+    border: 4px solid var(--arena-lime, #C6FF5A);
+    /* no fill: the pocket shows through its ring */
+    background: transparent;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5),
+                0 0 22px rgba(198, 255, 90, 0.8);
+}
+
+/* A shot tried before a call: the rings turn amber. */
+.p3d-call-layer--warn .p3d-call__pocket {
+    border-color: #FFB547;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45),
+                0 0 18px rgba(255, 181, 71, 0.6);
+}
+
+/* The 8 sits in the pocket it was called for. */
+.p3d-call__eight {
+    display: none;
+    position: relative;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #4a4a4a, #0a0a0a 62%);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+}
+
+.p3d-call__eight::before {
+    content: "8";
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    background: #F4F4EE;
+    color: #111;
+    font: 800 9px/12px system-ui, sans-serif;
+    text-align: center;
+}
+
+/* ---- THE OTHER PLAYER'S CALL IS SHOWN ON THE BOARD ----
+ * (2026-12-08, the owner: "when the opponent selects a pocket, show
+ * it on the board - which pocket the opponent chose".) No message:
+ * the pocket they named wears a gold ring for a moment, and the
+ * other five show nothing. It cannot be tapped. */
+.p3d-call-layer--preview {
+    opacity: 1;
+}
+
+.p3d-call-layer--preview .p3d-call__pocket {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.p3d-call-layer--preview .p3d-call__pocket.p3d-call__pocket--selected {
+    opacity: 1;
+    border: 4px solid #F7D250;
+    background: transparent;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5),
+                0 0 26px rgba(247, 210, 80, 0.9);
+    animation: p3d-call-theirs 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes p3d-call-theirs {
+    from { transform: scale(1); }
+    to { transform: scale(1.14); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .p3d-call-layer--preview .p3d-call__pocket.p3d-call__pocket--selected { animation: none; }
+}
+
+/* ---- THE PROMPT IS A ONE-SECOND NOTE, IN THE MIDDLE ----
+ * (2026-12-08, the owner: "don't show those messages on the board,
+ * show in the middle just one second".) The box used to sit at the
+ * foot of the table for as long as a call was wanted, over the
+ * balls there. Now it appears in the middle of the table when it
+ * has something new to say - a call is wanted, a pocket was named,
+ * a shot was tried without one - and is gone a second later. The
+ * rings on the pockets stay; they are the control. */
+.p3d-call {
+    top: 46%;
+    bottom: auto;
+    transform: translate(-50%, -50%) scale(0.92);
+    /* A card, the same one GROUPS DECIDED uses (the owner: "show
+     * those in the middle of the screen like in a card"): its
+     * size, corners, edge and shadow, so the two read as one kind
+     * of message. */
+    z-index: 6;
+    width: min(88vw, 340px);
+    box-sizing: border-box;
+    gap: 8px;
+    padding: 16px 16px 16px;
+    border-radius: 18px;
+    background: rgba(8, 12, 10, 0.92);
+    border: 1px solid rgba(198, 255, 90, 0.45);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    white-space: normal;
+    text-align: center;
+    transition: opacity 240ms ease, transform 240ms ease;
+}
+
+.p3d-call .p3d-call__title {
+    font: 800 11px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.2em;
+}
+
+.p3d-call .p3d-call__status {
+    font: 800 20px/1.2 var(--arena-font-display, system-ui), system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    color: #EDEFE8;
+    min-height: 24px;
+}
+
+.p3d-call .p3d-call__status--warn {
+    color: #FFB547;
+}
+
+.p3d-call.p3d-call--visible,
+.p3d-call.p3d-call--dimmed {
+    opacity: 0;
+}
+
+.p3d-call.p3d-call--visible.p3d-call--flash,
+.p3d-call.p3d-call--dimmed.p3d-call--flash {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .p3d-call { transition: opacity 240ms ease; transform: translate(-50%, -50%); }
+}
+
+/* The chosen pocket is marked by its ring alone (the owner,
+ * 2026-12-08): nothing is drawn inside it, so the pocket itself
+ * stays in view. The little 8 that used to sit there is gone for
+ * every call, the 8-ball's included. */
+.p3d-call__pocket--selected .p3d-call__eight {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .p3d-call-layer--visible:not(.p3d-call-layer--chosen) .p3d-call__pocket::before {
+        animation: none;
+        opacity: 0.6;
+        transform: none;
+    }
+}
+
+@media (max-width: 900px) {
+    /* The prompt is a card in the middle now (2026-12-08); it no
+     * longer sits at the foot of the table, so nothing to keep
+     * clear of the home indicator here. */
+    .p3d-call {
+        bottom: auto;
+    }
+}
+`;
+
+function ensureStyle() {
+
+    if (
+        typeof document === "undefined" ||
+        document.getElementById(STYLE_ID)
+    ) {
+        return;
+    }
+
+    const style = document.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    document.head.appendChild(style);
+
+}
+
+/** setAttribute where the element has it (the test stubs do not). */
+function attr(element, name, value) {
+
+    if (element && typeof element.setAttribute === "function") {
+        element.setAttribute(name, value);
+    }
+
+}
+
+/**
+ * A pocket's name before the markers have been placed, from the
+ * vertical table every screen now uses: the rack end (-z) at the
+ * top. Display only; nothing downstream reads it.
+ */
+function describePocket(position) {
+
+    if (!isCornerPocket(position)) {
+        return position.x < 0 ? "LEFT SIDE" : "RIGHT SIDE";
+    }
+
+    const end = position.z < 0 ? "TOP" : "BOTTOM";
+    const side = position.x < 0 ? "LEFT" : "RIGHT";
+
+    return `${end} ${side}`;
+
+}
+
+/**
+ * Names from where the markers actually sit on screen, so the
+ * words always agree with the picture whatever the camera does.
+ * Display only, like describePocket.
+ */
+function namesFromScreen(points, pockets) {
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const p of points) {
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y);
+        maxY = Math.max(maxY, p.y);
+    }
+
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const tall = maxY - minY >= maxX - minX;
+
+    return points.map((p, i) => {
+
+        const horizontal = p.x < cx ? "LEFT" : "RIGHT";
+        const vertical = p.y < cy ? "TOP" : "BOTTOM";
+
+        if (isCornerPocket(pockets[i])) {
+            return `${vertical} ${horizontal}`;
+        }
+
+        return `${tall ? horizontal : vertical} SIDE`;
+
+    });
+
+}
+
+export default class PocketCallUI {
+
+    /**
+     * @param {HTMLElement} container - the element the table is
+     *   drawn into; the rings are laid over it in its own pixels
+     */
+    constructor(container) {
+
+        this.available = typeof document !== "undefined";
+
+        /** The selected pocket, 0-5, or null for none. */
+        this.selected = null;
+
+        this.onCall = null;
+
+        // Mirrors pocketPositions() exactly: index i in this array
+        // IS pocket i. Held so the markers and their handlers can
+        // be built once, never per frame.
+        this.pockets = pocketPositions();
+
+        // The holes as drawn, in the same order - where each ring
+        // is centred and how big it is. Layout only.
+        this.holes = visualPocketCircles();
+
+        this.names = this.pockets.map(describePocket);
+
+        this.visible = false;
+        this.enabled = true;
+
+        /** True once follow()/placeMarkers() has put the rings down. */
+        this.placed = false;
+
+        this._warning = false;
+
+        // Scratch for follow(): one point per pocket, reused.
+        this._points = this.pockets.map(() => ({ x: 0, y: 0, r: 0 }));
+        this._boxes = this.pockets.map(() => null);
+
+        if (!this.available) {
+            return;
+        }
+
+        ensureStyle();
+
+        this.container = container;
+
+        // ---- the prompt, under the table ----
+        this.root = document.createElement("div");
+        this.root.className = "p3d-call";
+
+        this.title = document.createElement("div");
+        this.title.className = "p3d-call__title";
+        this.title.textContent = "CALL THE 8";
+
+        this.status = document.createElement("div");
+        this.status.className = "p3d-call__status";
+        this.status.textContent = "";
+
+        this.root.appendChild(this.title);
+        this.root.appendChild(this.status);
+
+        // ---- the rings, over the pockets ----
+        this.layer = document.createElement("div");
+        this.layer.className = "p3d-call-layer";
+
+        // ---- DOM ORDER IS NOT IDENTITY ----
+        //
+        // The rings are appended in an order that is deliberately
+        // not the canonical one. Each carries its OWN index, and
+        // that index is what is reported, so nothing can come to
+        // depend on where a ring sits in the tree.
+        const order = [4, 5, 2, 3, 0, 1];
+
+        this.markers = [];
+        this._handlers = [];
+
+        for (const index of order) {
+
+            const position = this.pockets[index];
+
+            const marker = document.createElement("div");
+
+            marker.className = "p3d-call__pocket" +
+                (isCornerPocket(position)
+                    ? ""
+                    : " p3d-call__pocket--side");
+
+            attr(marker, "role", "button");
+            attr(marker, "aria-label", this._label(index));
+
+            const eight = document.createElement("span");
+            eight.className = "p3d-call__eight";
+            marker.appendChild(eight);
+
+            const handler = (event) => this._onPick(event, index);
+
+            marker.addEventListener("pointerdown", handler);
+
+            this._handlers.push({ marker, handler });
+
+            // Stored by canonical index, so markers[3] is pocket 3
+            // whatever order they were appended in.
+            this.markers[index] = marker;
+
+            this.layer.appendChild(marker);
+
+        }
+
+        container.appendChild(this.layer);
+        container.appendChild(this.root);
+
+        this._render();
+        this._renderStatus();
+
+    }
+
+    // --------------------------------------------------------
+    // State the gameplay layer drives
+    // --------------------------------------------------------
+
+    /**
+     * Shown only while the 8 is legally on and the player may
+     * shoot. GameplayScene owns that decision - this file does
+     * not know the rule and must not learn it.
+     *
+     * @param {boolean} visible
+     */
+    /**
+     * What the prompt asks for (2026-12-08): every shot is called
+     * now, so the scene says whether this one is the 8 or not.
+     * Words only.
+     */
+    setTitle(text) {
+
+        if (this.title && typeof text === "string" && text !== "" &&
+            this.title.textContent !== text) {
+
+            this.title.textContent = text;
+
+            if (this.visible) {
+                this._prompt();
+            }
+
+        }
+
+    }
+
+    /**
+     * The prompt the widget raises BY ITSELF (a call is wanted): a
+     * moment later, and only if nothing more important holds that
+     * spot (noteGate, set by the scene). What the player does - names
+     * a pocket, tries to shoot without one - is said at once, through
+     * _flash, and is never gated.
+     */
+    _prompt() {
+
+        const say = () => {
+            let clear = true;
+            try {
+                clear = typeof this.noteGate !== "function" || this.noteGate() !== false;
+            } catch {
+                clear = true;
+            }
+            if (clear && this.visible && !this.previewing) {
+                this._flash();
+            }
+        };
+
+        if (typeof setTimeout !== "function") {
+            say();
+            return;
+        }
+
+        const timer = setTimeout(say, PROMPT_DELAY_MS);
+
+        if (timer && typeof timer.unref === "function") {
+            timer.unref();
+        }
+
+    }
+
+    /**
+     * Shows the prompt for a moment, then lets it go. Called when it
+     * has something new to say; the rings are not affected.
+     */
+    _flash(ms = PROMPT_MS) {
+
+        if (!this.available || !this.root || !this.root.classList) {
+            return;
+        }
+
+        // The other player's call is a ring on the board, never a
+        // message (see setPreview).
+        if (this.previewing) {
+            return;
+        }
+
+        this.root.classList.toggle("p3d-call--flash", true);
+
+        if (typeof clearTimeout === "function" && this._flashTimer) {
+            clearTimeout(this._flashTimer);
+        }
+
+        if (typeof setTimeout !== "function") {
+            return;
+        }
+
+        this._flashTimer = setTimeout(() => {
+            this._flashTimer = null;
+            if (this.root && this.root.classList) {
+                this.root.classList.toggle("p3d-call--flash", false);
+            }
+        }, ms);
+
+        // never keep a test or a closing page waiting on a note
+        if (this._flashTimer && typeof this._flashTimer.unref === "function") {
+            this._flashTimer.unref();
+        }
+
+    }
+
+    /**
+     * Showing the OTHER player's call (2026-12-08): only the ring on
+     * the pocket they named, in gold, untappable, with no message.
+     * The scene turns this on with setSelected(their pocket) and off
+     * again when the moment has passed.
+     */
+    setPreview(on) {
+
+        this.previewing = Boolean(on);
+
+        if (this.previewing && this.root && this.root.classList) {
+            this.root.classList.toggle("p3d-call--flash", false);
+        }
+
+        this._applyShown();
+
+    }
+
+    /**
+     * Which call this is: "eight" (the 8-ball's own nomination, the
+     * wording and the little 8 it always had) or "any" (an ordinary
+     * called shot: a tick in the ring, "Called: ..." underneath).
+     * Looks and words only.
+     */
+    setKind(kind) {
+
+        this.kind = kind === "any" ? "any" : "eight";
+
+        if (this.layer && this.layer.classList) {
+            this.layer.classList.toggle("p3d-call-layer--any", this.kind === "any");
+        }
+
+        this._renderStatus();
+
+    }
+
+    setVisible(visible) {
+
+        if (!this.available) {
+            return;
+        }
+
+        const was = this.visible;
+
+        this.visible = Boolean(visible);
+
+        this._applyShown();
+
+        if (this.visible && !was) {
+            this._prompt();
+        }
+
+        if (!this.visible) {
+            this.clearWarning();
+        }
+
+    }
+
+    /**
+     * The gameplay gate - currently ball-in-hand. Kept apart from
+     * visibility so restoring one cannot silently clear the other.
+     *
+     * @param {boolean} enabled
+     */
+    setEnabled(enabled) {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.enabled = Boolean(enabled);
+
+        this.root.classList.toggle(
+            "p3d-call--disabled", !this.enabled);
+
+        this._applyShown();
+
+    }
+
+    /**
+     * Reflects a selection WITHOUT emitting.
+     *
+     * Used for the authoritative replay: the server's broadcast
+     * says which pocket the shooter named, and both browsers show
+     * it. Emitting here would write back into the controller the
+     * value came from.
+     *
+     * @param {number|null} index - 0-5, or null
+     */
+    setSelected(index) {
+
+        // Pocket 0 is a real nomination. `?? null` rather than
+        // `|| null`, which would erase it.
+        const before = this.selected;
+
+        this.selected = index ?? null;
+
+        this.clearWarning();
+
+        this._render();
+
+        // "Called: ..." is said once, when the pocket is named.
+        if (this.selected !== null && this.selected !== before && this.visible) {
+            this._flash();
+        }
+
+        return this.selected;
+
+    }
+
+    /** Returns to "no pocket named". Does not emit. */
+    reset() {
+
+        this.selected = null;
+
+        this.clearWarning();
+
+        this._render();
+
+    }
+
+    /**
+     * Says why the cue did not fire. Presentation only - the gate
+     * itself lives in GameplayScene, next to the release path.
+     */
+    warnRequired() {
+
+        if (!this.available) {
+            return;
+        }
+
+        this._warning = true;
+
+        this.status.textContent = "Tap a pocket on the table first";
+
+        // toggle(name, true) rather than add(): it is the only
+        // classList method the headless DOM stubs in this repo
+        // implement, and CueBallEnglishUI/AimPowerUI already keep
+        // to it. One idiom, and the widget stays constructible in
+        // every existing test harness.
+        this.status.classList.toggle(
+            "p3d-call__status--warn", true);
+
+        this.layer.classList.toggle("p3d-call-layer--warn", true);
+
+        this._flash();
+
+    }
+
+    clearWarning() {
+
+        if (!this.available) {
+            return;
+        }
+
+        this._warning = false;
+
+        this.status.classList.toggle(
+            "p3d-call__status--warn", false);
+
+        this.layer.classList.toggle("p3d-call-layer--warn", false);
+
+        this._renderStatus();
+
+    }
+
+    // --------------------------------------------------------
+    // Placement
+    // --------------------------------------------------------
+
+    /**
+     * Lays each ring over its pocket as `camera` draws the table
+     * on a `width` x `height` overlay (the container's own CSS
+     * pixels). Cheap enough to call every frame while shown, and
+     * it writes to the DOM only when a ring actually moves.
+     *
+     * @returns {boolean} whether the rings were placed
+     */
+    follow(camera, width, height) {
+
+        if (
+            !this.available ||
+            !this.visible ||
+            !camera ||
+            !(width > 0) ||
+            !(height > 0)
+        ) {
+            return false;
+        }
+
+        if (typeof camera.updateMatrixWorld === "function") {
+            camera.updateMatrixWorld();
+        }
+
+        for (let i = 0; i < this.holes.length; i += 1) {
+
+            const hole = this.holes[i];
+            const point = this._points[i];
+
+            if (!this._project(camera, hole.x, hole.z, width, height)) {
+                return false;
+            }
+
+            const x = _v.x;
+            const y = _v.y;
+
+            // The hole's two half-axes, as drawn: the larger one
+            // sets the ring, so it clears the whole hole.
+            this._project(camera, hole.x + hole.rx, hole.z, width, height);
+            const ra = Math.hypot(_v.x - x, _v.y - y);
+
+            this._project(camera, hole.x, hole.z + hole.rz, width, height);
+            const rb = Math.hypot(_v.x - x, _v.y - y);
+
+            point.x = x;
+            point.y = y;
+            point.r = Math.max(ra, rb);
+
+        }
+
+        return this.placeMarkers(this._points);
+
+    }
+
+    /**
+     * Puts the rings at screen points the caller has worked out:
+     * points[i] = { x, y, r } in the container's pixels, r being
+     * the drawn hole's radius. Index i is pocket i.
+     *
+     * @returns {boolean} whether the rings were placed
+     */
+    placeMarkers(points) {
+
+        if (
+            !this.available ||
+            !Array.isArray(points) ||
+            points.length !== this.markers.length
+        ) {
+            return false;
+        }
+
+        // All or nothing: a half-placed set of rings would put a
+        // pocket's ring over another pocket.
+        for (let i = 0; i < points.length; i += 1) {
+
+            const p = points[i];
+
+            if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+                return false;
+            }
+
+        }
+
+        let moved = false;
+
+        for (let i = 0; i < points.length; i += 1) {
+
+            const p = points[i];
+
+            const size = Math.round(Math.min(MAX_MARKER, Math.max(
+                MIN_MARKER,
+                2 * (Number.isFinite(p.r) ? p.r : 0) + MARKER_PAD)));
+
+            const left = Math.round(p.x - size / 2);
+            const top = Math.round(p.y - size / 2);
+
+            const last = this._boxes[i];
+
+            if (
+                last &&
+                last.left === left &&
+                last.top === top &&
+                last.size === size
+            ) {
+                continue;
+            }
+
+            this._boxes[i] = { left, top, size };
+            moved = true;
+
+            const style = this.markers[i].style;
+
+            style.left = `${left}px`;
+            style.top = `${top}px`;
+            style.width = `${size}px`;
+            style.height = `${size}px`;
+
+        }
+
+        // Names follow the rings, so they only need working out
+        // again when a ring has moved - not on every frame.
+        const names = moved
+            ? namesFromScreen(points, this.pockets)
+            : this.names;
+
+        if (names.some((name, i) => name !== this.names[i])) {
+
+            this.names = names;
+
+            for (let i = 0; i < this.markers.length; i += 1) {
+                attr(this.markers[i], "aria-label", this._label(i));
+            }
+
+            if (!this._warning) {
+                this._renderStatus();
+            }
+
+        }
+
+        this.placed = true;
+
+        return true;
+
+    }
+
+    dispose() {
+
+        if (!this.available) {
+            return;
+        }
+
+        for (const { marker, handler } of this._handlers) {
+            marker.removeEventListener("pointerdown", handler);
+        }
+
+        this._handlers = [];
+
+        this.root.remove();
+        this.layer.remove();
+
+        this.onCall = null;
+
+    }
+
+    // --------------------------------------------------------
+    // Input
+    // --------------------------------------------------------
+
+    _onPick(event, index) {
+
+        if (!this.visible || !this.enabled) {
+            return;
+        }
+
+        // Stops the canvas beneath treating the same press as an
+        // aim gesture, which would swing the cue while the player
+        // is choosing a pocket.
+        event.stopPropagation();
+
+        if (event.preventDefault) {
+            event.preventDefault();
+        }
+
+        this.selected = index;
+
+        this.clearWarning();
+
+        this._render();
+
+        // "Called: ...", for a second
+        this._flash();
+
+        if (this.onCall) {
+            this.onCall(index);
+        }
+
+    }
+
+    // --------------------------------------------------------
+
+    /** Screen pixels of a cloth point, left in _v; false if behind. */
+    _project(camera, x, z, width, height) {
+
+        _v.set(x, 0, z).project(camera);
+
+        if (!Number.isFinite(_v.x) || !Number.isFinite(_v.y) || _v.z > 1) {
+            return false;
+        }
+
+        _v.set(
+            (_v.x + 1) * 0.5 * width,
+            (1 - _v.y) * 0.5 * height,
+            0);
+
+        return true;
+
+    }
+
+    _label(index) {
+        return `Call the 8 in the ${this.names[index].toLowerCase()} pocket`;
+    }
+
+    _renderStatus() {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.status.textContent =
+            this.selected === null
+                ? "Tap a pocket on the table"
+                : this.kind === "any"
+                    ? `Called: ${this.names[this.selected]}`
+                    : `8-ball → ${this.names[this.selected]}`;
+
+    }
+
+    _applyShown() {
+
+        const shown = this.visible && this.enabled;
+
+        this.root.classList.toggle("p3d-call--visible", shown);
+        this.root.classList.toggle(
+            "p3d-call--dimmed", this.visible && !this.enabled);
+        this.layer.classList.toggle("p3d-call-layer--visible", shown);
+        this.layer.classList.toggle(
+            "p3d-call-layer--preview",
+            Boolean(this.visible && this.previewing));
+
+    }
+
+    /**
+     * Writes the selected state onto markers built once in the
+     * constructor. No element is created or destroyed here, so
+     * this is safe to call as often as the state changes.
+     */
+    _render() {
+
+        if (!this.available) {
+            return;
+        }
+
+        for (let i = 0; i < this.markers.length; i += 1) {
+
+            const marker = this.markers[i];
+
+            if (!marker) {
+                continue;
+            }
+
+            marker.classList.toggle(
+                "p3d-call__pocket--selected", i === this.selected);
+
+        }
+
+        this.layer.classList.toggle(
+            "p3d-call-layer--chosen", this.selected !== null);
+
+    }
+
+}

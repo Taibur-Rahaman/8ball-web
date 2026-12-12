@@ -1,0 +1,986 @@
+import { VIEW } from "./ViewState.js";
+
+// Read-only: the catalogue is used to CHECK that the codes mapped
+// below name real states. AppShell renders nothing itself - the
+// lobby's existing status element stays the single status
+// surface, reached through LobbyView.showFeedback().
+import { FEEDBACK } from "./Feedback.js";
+
+// ============================================================
+// APP SHELL
+// ============================================================
+//
+// The orchestration that decides WHICH view is showing and when
+// the socket connects. Extracted out of main3d.js rather than
+// written inline, for one reason: main3d.js cannot be imported
+// in a test without a browser, WebGL, Rapier's WASM and a canvas.
+// This module has none of those dependencies, so the boot
+// decisions can actually be asserted.
+//
+// main3d.js keeps ownership of Pool3D, GameplayScene and the
+// single NetworkManager; it hands them here already constructed.
+// Nothing in this file creates or disposes any of them.
+//
+// ---- authentication rule ----
+// A token in localStorage is a claim, not proof. The shell only
+// shows the LOBBY once the SERVER has accepted the handshake -
+// the socket's "connect" event. A rejected handshake clears the
+// session and returns to LOGIN. An ordinary network failure does
+// neither: the token may be perfectly good and the server merely
+// unreachable, so silently logging the player out would be wrong.
+
+/**
+ * Handshake rejections, as emitted by the server's io.use()
+ * guard and surfaced verbatim by NetworkManager's connect_error
+ * handler. Matched rather than re-derived so there is one
+ * definition of "your token is bad".
+ */
+const AUTH_FAILURES = [
+    "Authentication required.",
+    "TOKEN_EXPIRED",
+    "Invalid authentication token."
+];
+
+/**
+ * Stable server codes to shared feedback keys.
+ *
+ * The values are FEEDBACK keys, checked against the catalogue by
+ * SEARCH_FAILURE_KEYS_ARE_REAL below rather than trusted - a
+ * typo here would otherwise degrade silently into SERVER_ERROR
+ * and look like a server fault forever.
+ *
+ * The codes are the ones the server actually emits:
+ *
+ *   NOT_FOUND               MatchmakingService.js:431, :455
+ *   NOT_WAITING             MatchmakingService.js:480
+ *   NOT_A_PLAYER            MatchmakingService.js:513
+ *   CANCEL_FAILED           server.js:2255-2258
+ *   COMPLIANCE_NOT_AVAILABLE server.js:2031-2034
+ *
+ * NOT_FOUND and NOT_WAITING both mean the table stopped being
+ * joinable between the click and the join - someone else took
+ * the seat, or the match moved on. That is ROOM_UNAVAILABLE and
+ * it is a fact about the world, not a fault.
+ *
+ * NOT_A_PLAYER and CANCEL_FAILED are different: a correct client
+ * should not be able to produce either, so they say the honest
+ * thing rather than inventing a reassuring explanation.
+ *
+ * ---- COMPLIANCE_NOT_AVAILABLE, AND WHY IT IS NOT SERVER_ERROR
+ * ---- (CP274)
+ *
+ * CP222's fail-closed eligibility boundary refuses MATCH_ENTRY
+ * whenever no compliance policy is configured, which is the
+ * posture of this repository today
+ * (ComplianceModel.COMPLIANCE_POLICY_CONFIGURED === false). The
+ * server says so precisely; this table used to drop the code and
+ * fall through to SERVER_ERROR, so the player was told "something
+ * went wrong, please try again" about a refusal that no amount of
+ * retrying can change.
+ *
+ * Feedback.js's own comment draws the line this needs: MAINTENANCE
+ * means come back, SERVER_ERROR means try again. A compliance
+ * refusal is the former. Mapping it here does NOT weaken the gate
+ * and does not make the match joinable - it stops the client
+ * lying about whether retrying is worth the player's time.
+ *
+ * Still no new catalogue key: MAINTENANCE already carries the
+ * correct behavioural instruction, and Feedback.js stays out of
+ * scope.
+ */
+const SEARCH_FAILURE_KEYS = Object.freeze({
+    NOT_FOUND: "ROOM_UNAVAILABLE",
+    NOT_WAITING: "ROOM_UNAVAILABLE",
+    NOT_A_PLAYER: "SERVER_ERROR",
+    CANCEL_FAILED: "SERVER_ERROR",
+    COMPLIANCE_NOT_AVAILABLE: "MAINTENANCE"
+});
+
+/** Every mapped value names a real catalogue entry. */
+export const SEARCH_FAILURE_KEYS_ARE_REAL =
+    Object.values(SEARCH_FAILURE_KEYS)
+        .every((key) => Boolean(FEEDBACK[key]));
+
+/**
+ * Which feedback state a failed search should show.
+ *
+ * Reads ONLY a stable code, from `reason` (matchmaking:error) or
+ * `error` (paidMatch:error). Deliberately never reads `message`:
+ * see _onSearchFailed for what that field has been observed to
+ * carry.
+ *
+ * Exported so the mapping can be tested without driving a socket.
+ *
+ * @param {object|null} payload
+ * @returns {string} a FEEDBACK key.
+ */
+export function searchFailureKey(payload) {
+
+    if (!payload || typeof payload !== "object") {
+        return "SERVER_ERROR";
+    }
+
+    const code = typeof payload.reason === "string"
+        ? payload.reason
+        : (typeof payload.error === "string" ? payload.error : null);
+
+    if (code !== null &&
+        Object.prototype.hasOwnProperty.call(
+            SEARCH_FAILURE_KEYS, code)) {
+
+        return SEARCH_FAILURE_KEYS[code];
+
+    }
+
+    return "SERVER_ERROR";
+
+}
+
+
+export function isAuthFailure(error) {
+
+    const message = error && error.message
+        ? String(error.message)
+        : String(error || "");
+
+    return AUTH_FAILURES.some((m) => message.includes(m));
+
+}
+
+/**
+ * What the lobby says when a search ends without this player
+ * pressing Cancel (2026-12-07). Keyed by the `reason` the server
+ * puts on matchmaking:cancelled; an opponent's Cancel carries
+ * `cancelledBy` instead. Every one of these follows
+ * cancelWaitingMatch (or a void), which refunds every seat in the
+ * same transaction, so "back in your balance" is a fact by the
+ * time the message arrives. The player's own Cancel gets no
+ * message: they know why they are back.
+ */
+export const CANCELLED_MESSAGES = Object.freeze({
+    PLAYER_LEFT: "Your opponent left before the match started. " +
+        "Your entry is back in your balance.",
+    OPPONENT_CANCELLED: "Your opponent cancelled before the match " +
+        "started. Your entry is back in your balance.",
+    EXPIRED: "No opponent joined in time. " +
+        "Your entry is back in your balance.",
+    RELEASED: "Your search ended while you were away. " +
+        "Your entry is back in your balance.",
+    GONE: "Your search has ended."
+});
+
+export default class AppShell {
+
+    /**
+     * @param {object} deps - everything injected, nothing built.
+     * @param {object} deps.viewState
+     * @param {object} deps.authClient
+     * @param {object} deps.networkManager - the ONE instance.
+     * @param {object} deps.loginView
+     * @param {object} deps.lobbyView
+     */
+    constructor(deps = {}) {
+
+        this.viewState = deps.viewState;
+        this.authClient = deps.authClient;
+        this.networkManager = deps.networkManager;
+        this.loginView = deps.loginView;
+        this.lobbyView = deps.lobbyView;
+
+        // Optional. main3d.js owns the DOM; this file stays
+        // element-free apart from asking the view to show a
+        // message. Absent in tests that do not care about it.
+        this.searchingView = deps.searchingView || null;
+
+        // ---- SEARCHING ----
+        //
+        // The match this player is queued for, or null. Set from
+        // the SERVER's matchmaking:joined payload and never
+        // invented locally: the client must not be able to name a
+        // match it was not put into.
+        this.searchingMatchId = null;
+
+        // paidMatch:ready must be sent exactly ONCE per match. A
+        // second one is refused server-side with
+        // "Player not found or already ready" and surfaces as a
+        // paidMatch:error, so the guard is here rather than
+        // relying on the error path.
+        this._readySentFor = null;
+
+        // The socket is created once by NetworkManager.connect().
+        // Repeated connects would open extra sockets, so this
+        // records that we have already asked for one.
+        this._connectRequested = false;
+
+        // socket.io re-emits "connect" on every reconnection.
+        // Entering the lobby and re-fetching the balance on each
+        // of those would be wrong, so the LOGIN -> LOBBY
+        // transition happens once per session.
+        this._enteredLobby = false;
+
+        this._authExpiryUnsubscribe = null;
+
+        if (this.authClient &&
+            typeof this.authClient.onSessionExpired === "function") {
+
+            this._authExpiryUnsubscribe =
+                this.authClient.onSessionExpired((error) =>
+                    this._onAuthExpired(error));
+
+        }
+
+        this._wireViews();
+
+    }
+
+    _wireViews() {
+
+        if (this.loginView) {
+            this.loginView.onSuccess = () => this._afterLogin();
+        }
+
+        if (this.lobbyView) {
+            this.lobbyView.onLogout = () => this._afterLogout();
+        }
+
+        if (this.searchingView) {
+            this.searchingView.onCancel = () => this.cancelSearch();
+        }
+
+    }
+
+    // =========================================================
+    // MATCHMAKING
+    // =========================================================
+    //
+    // Bound in _bindSocket via NetworkManager's existing callback
+    // slots. No new protocol event is introduced anywhere in this
+    // file - every name below already existed and was already
+    // emitted by the server.
+
+    _bindMatchmaking() {
+
+        const net = this.networkManager;
+
+        if (!net || this._matchmakingBound) {
+            return false;
+        }
+
+        this._matchmakingBound = true;
+
+        net.onMatchmakingJoined = (p) => this._onJoined(p);
+        net.onMatchmakingUpdate = (p) => this._onUpdate(p);
+        net.onMatchmakingError = (p) => this._onSearchFailed(p);
+        net.onMatchmakingCancelled = (p) => this._onCancelled(p);
+        net.onMatchmakingResumed = (p) => this._onResumed(p);
+        net.onPaidMatchError = (p) => this._onSearchFailed(p);
+
+        return true;
+
+    }
+
+    /**
+     * The Play button was pressed.
+     *
+     * LobbyView has ALREADY disabled itself synchronously before
+     * calling this - see its _playHandler - so a second click
+     * cannot arrive. This is the second line of defence, not the
+     * first.
+     *
+     * @param {number} entryFee - smallest units, from the room
+     *   the player picked. Never typed by the player, and the
+     *   server re-checks it against its own allowlist regardless.
+     * @param {object} [tier] - the StakeConfig tier, carried for
+     *   display only. Nothing here reads a money value off it:
+     *   entryFee above is what is sent, and the server decides
+     *   what is actually charged.
+     */
+    startMatchmaking(entryFee, tier = null) {
+
+        if (this.searchingMatchId || this._joinRequested) {
+            return false;
+        }
+
+        // Kept so the searching screen and, later, the 3D
+        // environment can name the room the player queued for.
+        this.selectedStake = tier;
+
+        if (!this.networkManager ||
+            typeof this.networkManager.joinMatchmaking !==
+                "function") {
+            return false;
+        }
+
+        this._joinRequested = true;
+
+        if (this.searchingView &&
+            typeof this.searchingView.setStatus === "function") {
+
+            this.searchingView.setStatus("Looking for an opponent…");
+
+        }
+
+        // Probed, not required: the DOM-free tests inject a
+        // searching view with setStatus only.
+        if (this.searchingView &&
+            typeof this.searchingView.setStake === "function") {
+
+            this.searchingView.setStake(tier);
+
+        }
+
+        if (this.searchingView &&
+            typeof this.searchingView.setFound === "function") {
+
+            this.searchingView.setFound(false);
+
+        }
+
+        // Enter SEARCHING immediately, before the server answers.
+        // The stake is at risk from the moment this is emitted, so
+        // the player must not be looking at an idle lobby in the
+        // meantime.
+        this.viewState.show(VIEW.SEARCHING);
+
+        this.networkManager.joinMatchmaking(entryFee);
+
+        return true;
+
+    }
+
+    /** The server accepted the join and named the match. */
+    _onJoined(payload) {
+
+        const matchId = payload && payload.match
+            ? payload.match.id
+            : null;
+
+        if (!matchId) {
+            return this._onSearchFailed({
+                message: "Matchmaking did not return a match."
+            });
+        }
+
+        this.searchingMatchId = matchId;
+
+        this.viewState.show(VIEW.SEARCHING);
+
+        if (this.searchingView &&
+            typeof this.searchingView.setStatus === "function") {
+
+            this.searchingView.setStatus(
+                payload.action === "JOINED"
+                    ? "Opponent found - starting…"
+                    : "Waiting for an opponent…"
+            );
+
+        }
+
+        // A player who joins an existing match completes it, so
+        // the match is already full from their point of view.
+        if (payload.action === "JOINED") {
+            this._sendReadyOnce(matchId);
+        }
+
+        return true;
+
+    }
+
+    /**
+     * Someone joined or left the room this player is queued in.
+     *
+     * "Full" is inferred from action === "JOINED", which the server
+     * emits when the SECOND player is seated. Since 2026-12-07 that
+     * one also carries `players` ({userId, username} per seat), so
+     * the searching screen can name the opponent.
+     */
+    _onUpdate(payload) {
+
+        if (!payload || payload.matchId !== this.searchingMatchId) {
+            return false;
+        }
+
+        if (payload.action === "JOINED") {
+
+            this._showOpponent(payload.players);
+
+            // The player who was waiting FIRST still had "Waiting for
+            // an opponent…" under OPPONENT FOUND (seen in a real
+            // match, 2026-12-08): only the second to join was told.
+            // Same words _onJoined uses for the second seat.
+            if (this.searchingView &&
+                typeof this.searchingView.setStatus === "function") {
+                this.searchingView.setStatus("Opponent found - starting…");
+            }
+
+            return this._sendReadyOnce(payload.matchId);
+
+        }
+
+        return false;
+
+    }
+
+    /**
+     * Names the other seat on the searching screen, when the server
+     * said who it is. Only a seat that is not this player's own
+     * (by the signed-in user id) is ever shown; with no known id,
+     * nothing is guessed and the screen keeps saying OPPONENT.
+     */
+    _showOpponent(players) {
+
+        const view = this.searchingView;
+        const me = this.authClient ? this.authClient.userId : null;
+
+        if (!Array.isArray(players) || !me || !view ||
+            typeof view.setOpponent !== "function") {
+            return false;
+        }
+
+        const other = players.find((p) =>
+            p && typeof p.userId === "string" && p.userId !== me);
+
+        if (!other || typeof other.username !== "string" ||
+            other.username.trim() === "") {
+            return false;
+        }
+
+        // The ratings ride with the names (2026-12-08). Display
+        // only, like the name.
+        const mine = players.find((p) => p && p.userId === me);
+
+        view.setOpponent(
+            other.username,
+            Number.isInteger(other.rating) ? other.rating : null,
+            mine && Number.isInteger(mine.rating) ? mine.rating : null
+        );
+
+        return true;
+
+    }
+
+    /**
+     * paidMatch:ready, at most once per match.
+     *
+     * Duplicate matchmaking:update events are expected - the
+     * server broadcasts to the whole room, so both players see
+     * the same one - and a second ready is an error server-side.
+     */
+    _sendReadyOnce(matchId) {
+
+        if (!matchId || this._readySentFor === matchId) {
+            return false;
+        }
+
+        // Both seats are filled. Informational: the table still
+        // opens on the server's paidGame:started.
+        if (this.searchingView &&
+            typeof this.searchingView.setFound === "function") {
+
+            this.searchingView.setFound(true);
+
+        }
+
+        if (!this.networkManager ||
+            typeof this.networkManager.readyPaidMatch !==
+                "function") {
+            return false;
+        }
+
+        this._readySentFor = matchId;
+
+        this.networkManager.readyPaidMatch(matchId);
+
+        return true;
+
+    }
+
+    /** The Cancel button in the searching view. */
+    cancelSearch() {
+
+        const matchId = this.searchingMatchId;
+
+        if (!matchId || !this.networkManager ||
+            typeof this.networkManager.cancelMatchmaking !==
+                "function") {
+
+            // Nothing to cancel - do not strand the player in
+            // SEARCHING because of it.
+            this._leaveSearching();
+
+            return false;
+
+        }
+
+        if (this.searchingView &&
+            typeof this.searchingView.setStatus === "function") {
+
+            this.searchingView.setStatus("Cancelling…");
+
+        }
+
+        return this.networkManager.cancelMatchmaking(matchId);
+
+    }
+
+    /**
+     * The server cancelled the search and refunded it: the player
+     * pressed Cancel, or (2026-12-07) the server ended it because the
+     * opponent's app had gone (PLAYER_LEFT) or the search had waited
+     * too long (EXPIRED). The last two now arrive unasked, so one
+     * that names a different match than this screen is waiting on
+     * changes nothing, and the player is told why they are back.
+     */
+    _onCancelled(payload = null) {
+
+        const matchId = payload && payload.matchId;
+
+        // Only the search this screen is waiting on. A cancellation
+        // that names a match while nothing is being searched for
+        // (a late duplicate, or one for a seat in some other tab)
+        // must not pull the player out of wherever they are now.
+        if (matchId && matchId !== this.searchingMatchId) {
+            return null;
+        }
+
+        const reason = payload &&
+            (payload.reason ||
+                (payload.cancelledBy ? "OPPONENT_CANCELLED" : null));
+
+        this._leaveSearching(
+            (reason && CANCELLED_MESSAGES[reason]) || "");
+
+        return VIEW.LOBBY;
+
+    }
+
+    /**
+     * The answer to matchmaking:resume, sent after a reconnect
+     * while searching: the search still stands, and the server
+     * has put this new socket back in the match's room. If the
+     * other seat filled while this phone was away, the
+     * matchmaking:update that announced it went to the old socket,
+     * so ready is sent from here instead (once, as always).
+     */
+    _onResumed(payload) {
+
+        if (!payload || !payload.matchId ||
+            payload.matchId !== this.searchingMatchId) {
+            return false;
+        }
+
+        if (payload.full !== true) {
+            return false;
+        }
+
+        if (this.searchingView &&
+            typeof this.searchingView.setStatus === "function") {
+
+            this.searchingView.setStatus("Opponent found - starting…");
+
+        }
+
+        return this._sendReadyOnce(payload.matchId);
+
+    }
+
+    /**
+     * Anything that ends the search unhappily: matchmaking:error
+     * (bad stake, insufficient balance) or paidMatch:error (a
+     * ready that was refused).
+     *
+     * Both land here so there is ONE way out of SEARCHING for
+     * failure, and no combination of events can leave the player
+     * stuck on a spinner.
+     *
+     * ---- CP164: payload.message IS NOT RENDERED ----
+     *
+     * This read `payload.message` and handed it to
+     * lobbyView.setStatus, which printed it verbatim. The old
+     * test asserted exactly that, calling it "the SERVER's own
+     * words reach the player, unaltered".
+     *
+     * The server does not always send words. Two of its emit
+     * sites are catch blocks:
+     *
+     *     server.js:1984-1990   matchmaking:error
+     *     server.js:3111-3116   paidMatch:error
+     *
+     * both of the form `{ message: error.message }`, where the
+     * error came out of MatchmakingService. Two of the throws it
+     * can carry are
+     *
+     *     "No wallet for user <uuid>"                (:558-560)
+     *     "Locked balance <n> is less than escrow
+     *      amount <n> for user <uuid>"               (:575-579)
+     *
+     * - ANOTHER player's user id and their locked balance, drawn
+     * from the escrow row rather than from the socket's own
+     * session, rendered on an unrelated player's lobby. A pg
+     * driver failure in the same transaction arrives by the same
+     * route.
+     *
+     * _onConnectError six hundred lines below already states the
+     * rule this path was missing: "Never the raw error: it can
+     * carry a stack or a server internal." So the message is not
+     * sanitised, filtered or truncated here - it is not read at
+     * all. Only a stable CODE decides what the player sees, and
+     * an unrecognised one resolves to SERVER_ERROR.
+     *
+     * The server-side half - emitting codes from those two catch
+     * blocks and keeping the detail in the log - is a separate
+     * checkpoint. This one cannot change server code, and the
+     * client should not be trusting that field regardless.
+     */
+    _onSearchFailed(payload) {
+
+        const key = searchFailureKey(payload);
+
+        this._leaveSearching();
+
+        if (this.lobbyView &&
+            typeof this.lobbyView.showFeedback === "function") {
+
+            this.lobbyView.showFeedback(key);
+
+        }
+
+        return VIEW.LOBBY;
+
+    }
+
+    /**
+     * The single exit from SEARCHING back to the lobby.
+     *
+     * Clears the queued match, releases the ready guard and
+     * re-enables Play. Every failure and cancellation path routes
+     * through here so none of them can forget one of the three.
+     */
+    _leaveSearching(message = "") {
+
+        this.searchingMatchId = null;
+        this._joinRequested = false;
+        this._readySentFor = null;
+        this.selectedStake = null;
+
+        if (this.searchingView &&
+            typeof this.searchingView.setFound === "function") {
+
+            this.searchingView.setFound(false);
+
+        }
+
+        if (message && this.lobbyView &&
+            typeof this.lobbyView.setStatus === "function") {
+
+            this.lobbyView.setStatus(message);
+
+        }
+
+        this._releasePlay();
+
+        return this.viewState.show(VIEW.LOBBY);
+
+    }
+
+    /**
+     * Hands the Play button back.
+     *
+     * Only ever re-enables a button that was enabled to begin
+     * with: lobbyView.playEnabled stays false while Play is
+     * switched off for the release, so this cannot turn it on
+     * behind the activation step.
+     */
+    _releasePlay() {
+
+        if (!this.lobbyView ||
+            typeof this.lobbyView.setPlayEnabled !== "function") {
+            return false;
+        }
+
+        if (this.lobbyView.playEnabled !== true) {
+            return false;
+        }
+
+        this.lobbyView.setPlayEnabled(true);
+
+        return true;
+
+    }
+
+    /**
+     * The match actually started. Called from main3d.js on
+     * paidGame:started, which is the only authority for it.
+     */
+    onMatchStarted() {
+
+        this._joinRequested = false;
+        this.searchingMatchId = null;
+
+        if (this.searchingView &&
+            typeof this.searchingView.setStatus === "function") {
+
+            this.searchingView.setStatus("");
+
+        }
+
+        return this.showMatch();
+
+    }
+
+    /**
+     * A terminal outcome - gameOver or matchVoided. Returns the
+     * player to the lobby with Play available again.
+     */
+    onMatchEnded() {
+
+        this._readySentFor = null;
+
+        return this._leaveSearching();
+
+    }
+
+    /**
+     * The boot decision.
+     *
+     * @returns {string} the view that was shown.
+     */
+    start() {
+
+        // A page reload keeps the stored session, so restart the
+        // automatic refresh scheduler as well. Login/register
+        // already start it through AuthClient._store().
+        if (this.authClient &&
+            typeof this.authClient.startAutoRefresh === "function") {
+
+            this.authClient.startAutoRefresh();
+
+        }
+
+        const token = this.authClient
+            ? this.authClient.accessToken
+            : null;
+
+        if (!token) {
+
+            // No stored session: show LOGIN and do NOT open a
+            // socket. An unauthenticated connect would be
+            // rejected by the handshake guard anyway, and asking
+            // is a wasted round trip that produces a confusing
+            // error.
+            this.viewState.show(VIEW.LOGIN);
+
+            return VIEW.LOGIN;
+
+        }
+
+        this.viewState.show(VIEW.LOGIN);
+
+        this._connect(token);
+
+        return VIEW.LOGIN;
+
+    }
+
+    _connect(token) {
+
+        if (this._connectRequested || !this.networkManager) {
+            return false;
+        }
+
+        this._connectRequested = true;
+
+        this.networkManager.connect(token);
+
+        this._bindSocket();
+
+        return true;
+
+    }
+
+    _bindSocket() {
+
+        const socket = this.networkManager
+            ? this.networkManager.socket
+            : null;
+
+        if (!socket || this._socketBound) {
+            return;
+        }
+
+        this._socketBound = true;
+
+        // NetworkManager owns the refresh/reconnect attempt. This
+        // callback runs only after that recovery path has failed.
+        if (this.networkManager) {
+            this.networkManager.onAuthExpired = (error) =>
+                this._onAuthExpired(error);
+        }
+
+        socket.on("connect", () => this._onConnected());
+
+        socket.on("connect_error", (error) =>
+            this._onConnectError(error));
+
+        this._bindMatchmaking();
+
+    }
+
+    _onConnected() {
+
+        // Guarded: socket.io fires this again after every
+        // reconnect, and the lobby must not be re-entered
+        // mid-match.
+        if (this._enteredLobby) {
+
+            // A reconnect in the middle of a search. The new
+            // socket is in no rooms, so ask the server where the
+            // search stands (see _onResumed and _onCancelled).
+            if (this.searchingMatchId && this.networkManager &&
+                typeof this.networkManager.resumeMatchmaking ===
+                    "function") {
+
+                this.networkManager.resumeMatchmaking(
+                    this.searchingMatchId);
+
+            }
+
+            return;
+        }
+
+        this._enteredLobby = true;
+
+        this.viewState.show(VIEW.LOBBY);
+
+        if (this.lobbyView &&
+            typeof this.lobbyView.refreshBalance === "function") {
+
+            this.lobbyView.refreshBalance();
+
+        }
+
+    }
+
+    _onAuthExpired(error) {
+
+        if (this.authClient &&
+            typeof this.authClient.logout === "function") {
+
+            this.authClient.logout();
+
+        }
+
+        this._connectRequested = false;
+        this._socketBound = false;
+        this._enteredLobby = false;
+        this._matchmakingBound = false;
+        this.searchingMatchId = null;
+        this._joinRequested = false;
+        this._readySentFor = null;
+
+        if (this.networkManager) {
+            this.networkManager.matchId = null;
+            this.networkManager.matchPlayers = [];
+        }
+
+        this.viewState.show(VIEW.LOGIN);
+
+        return error;
+
+    }
+
+    _onConnectError(error) {
+
+        if (isAuthFailure(error)) {
+
+            // NetworkManager handles the refresh-token rotation
+            // and retries the handshake with the new access token.
+            // Do NOT log out here: this callback fires before that
+            // asynchronous recovery has completed.
+            return "AUTH_REFRESH";
+
+        }
+
+        // Anything else - server down, DNS, CORS - is NOT an
+        // authentication problem. The session stays, and the
+        // player is told something safe. Never the raw error:
+        // it can carry a stack or a server internal.
+        if (this.loginView &&
+            typeof this.loginView._setMessage === "function") {
+
+            this.loginView._setMessage(
+                "Cannot reach the server. Retrying...", "busy"
+            );
+
+        }
+
+        return "NETWORK";
+
+    }
+
+    /** LoginView reported a successful sign-in. */
+    _afterLogin() {
+
+        const token = this.authClient
+            ? this.authClient.accessToken
+            : null;
+
+        if (!token) {
+            return false;
+        }
+
+        // Still LOGIN at this point. The lobby appears only once
+        // the server accepts the handshake - a token that looks
+        // valid locally may still be refused.
+        return this._connect(token);
+
+    }
+
+    /**
+     * LobbyView already called authClient.logout() before this
+     * runs - see LobbyView.logout(). This must not call it again.
+     */
+    _afterLogout() {
+
+        const socket = this.networkManager
+            ? this.networkManager.socket
+            : null;
+
+        if (socket && socket.connected &&
+            typeof socket.disconnect === "function") {
+
+            socket.disconnect();
+
+        }
+
+        // Allow a fresh connect for the next sign-in. The
+        // NetworkManager itself is NOT recreated - one per page.
+        this._connectRequested = false;
+        this._socketBound = false;
+        this._enteredLobby = false;
+        this._matchmakingBound = false;
+        this.searchingMatchId = null;
+        this._joinRequested = false;
+        this._readySentFor = null;
+
+        if (this.networkManager) {
+            this.networkManager.matchId = null;
+            this.networkManager.matchPlayers = [];
+        }
+
+        this.viewState.show(VIEW.LOGIN);
+
+        return VIEW.LOGIN;
+
+    }
+
+    /** The live table. Called via onMatchStarted(). */
+    showMatch() {
+        return this.viewState.show(VIEW.MATCH);
+    }
+
+    showResult() {
+        return this.viewState.show(VIEW.RESULT);
+    }
+
+}

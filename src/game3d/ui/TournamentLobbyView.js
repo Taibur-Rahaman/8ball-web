@@ -1,0 +1,790 @@
+import { formatUsdt } from "../../shared/money.js";
+
+// ============================================================
+// TOURNAMENT LOBBY VIEW
+// ============================================================
+//
+// The list of tournaments a player can look at and enter.
+//
+// ---- EVERY NUMBER ON THIS SCREEN IS THE SERVER'S ----
+// Entry fee, prize pool, player count, capacity, status and
+// registration deadline all arrive from GET /api/tournaments and
+// are rendered as they came. This file computes no pool, derives
+// no prize and infers no status. The one thing it works out for
+// itself is whether to grey out a button, and greying out a
+// button is not authorization - POST /register re-decides every
+// condition server-side, so a player who edits the DOM to enable
+// a Join button gets the same refusal they would have got by not
+// bothering.
+//
+// ---- NO SECOND UI FRAMEWORK ----
+// Same overlay shell (p3d-over / p3d-over__card), same button
+// class (p3d-btn), same style-injection pattern and the same
+// {ok, ...} client contract as LobbyView, ProfileView and
+// LeaderboardView. A tournament card is a card in the same
+// design system, not a new one.
+//
+// ---- MOBILE ----
+// The grid collapses to one column under 720px and every
+// interactive control keeps a 44px minimum height, matching the
+// touch target size the rest of the UI already uses. Nothing on
+// the card can overflow horizontally: the name wraps, the meta
+// row wraps, and the fee/pool figures are short by construction.
+
+const STYLE_ID = "pool3d-tournament-style";
+
+/**
+ * Does this look like one of the server's stable error codes?
+ *
+ * SCREAMING_SNAKE, 1-40 characters, nothing else. Every code the
+ * API actually returns matches - TOURNAMENT_FULL,
+ * REGISTRATION_CLOSED, REQUEST_FAILED, TIMEOUT, NETWORK - and
+ * nothing that carries internal detail can: SQL has spaces and
+ * punctuation, a stack frame has dots and colons, a path has
+ * slashes, a uuid has lowercase hex and dashes.
+ *
+ * An allowlist rather than a blocklist of dangerous characters,
+ * because a blocklist has to anticipate the next leak and this
+ * does not.
+ *
+ * Duplicated in TournamentDetailView rather than shared: the two
+ * files already own their own copies of every other helper, and a
+ * four-line predicate is a smaller cost than a new module in the
+ * dependency graph of a screen that renders during a match.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+export function isCodeShaped(value) {
+    return typeof value === "string" &&
+        /^[A-Z][A-Z0-9_]{0,39}$/.test(value);
+}
+
+const CSS = `
+.p3d-tour { --p3d-gold: #e9c877; }
+.p3d-tour .p3d-over__card {
+    width: min(1100px, 96vw);
+    max-width: 96vw;
+    max-height: 92vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    text-align: left;
+    padding: clamp(14px, 2vw, 26px);
+}
+.p3d-tour__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: clamp(10px, 1.4vw, 16px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.p3d-tour__title {
+    font: 800 clamp(15px, 1.9vw, 22px)/1 system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    color: var(--p3d-gold);
+}
+.p3d-tour__note {
+    font: 600 clamp(9px, 0.85vw, 11px)/1.5 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.5);
+    margin: clamp(10px, 1.4vw, 14px) 0 0;
+}
+/* ---- CP170 / Phase 5: 300px is SAFE, and here is why ----
+ *
+ * A 300px track minimum looks like it would overflow a 320px
+ * screen once the card's 12px side padding is counted. It does
+ * not, and the reason is auto-fill plus the single-column
+ * override in the 720px block below: every viewport narrow
+ * enough to be at risk is already below that breakpoint, so the
+ * 300px minimum never applies there.
+ *
+ * Left exactly as it is. The override is the fix and it was
+ * already present; changing the minimum here would be a second,
+ * redundant guard that future readers would have to reconcile
+ * with this one. Both halves are now commented so neither gets
+ * "tidied away" as dead. */
+.p3d-tour__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: clamp(10px, 1.4vw, 16px);
+    margin-top: clamp(12px, 1.6vw, 18px);
+}
+.p3d-tour__card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: clamp(12px, 1.4vw, 16px);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    min-width: 0;
+}
+.p3d-tour__card--mine {
+    border-color: rgba(233, 200, 119, 0.45);
+    background: rgba(233, 200, 119, 0.07);
+}
+.p3d-tour__name {
+    font: 800 clamp(12px, 1.2vw, 15px)/1.3 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+.p3d-tour__badge {
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font: 800 9px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    background: rgba(255, 255, 255, 0.09);
+    color: rgba(255, 255, 255, 0.75);
+}
+.p3d-tour__badge--open {
+    background: rgba(120, 220, 150, 0.16);
+    color: #8fe3ac;
+}
+.p3d-tour__badge--live {
+    background: rgba(233, 200, 119, 0.18);
+    color: var(--p3d-gold);
+}
+.p3d-tour__badge--closed { opacity: 0.7; }
+.p3d-tour__meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.p3d-tour__cell { min-width: 0; }
+.p3d-tour__label {
+    display: block;
+    font: 700 8px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    color: rgba(255, 255, 255, 0.42);
+}
+.p3d-tour__value {
+    display: block;
+    font: 800 clamp(11px, 1.05vw, 13px)/1.4 system-ui, sans-serif;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+.p3d-tour__value--gold { color: var(--p3d-gold); }
+.p3d-tour__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.p3d-tour__actions .p3d-btn { flex: 1 1 auto; min-height: 40px; }
+.p3d-btn--disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.p3d-tour__empty,
+.p3d-tour__status {
+    padding: clamp(18px, 3vw, 34px) 8px;
+    text-align: center;
+    font: 600 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.55);
+}
+.p3d-tour__error { color: #ff9c9c; }
+
+@media (max-width: 720px) {
+    .p3d-tour .p3d-over__card {
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 100vh;
+        border-radius: 0;
+        padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+    }
+    /* CP170: see style.css:19-39. 100vh is the iOS layout
+     * viewport and clips the bottom of the tournament list. */
+    @supports (max-height: 100dvh) {
+        .p3d-tour .p3d-over__card { max-height: 100dvh; }
+    }
+    /* CP170 / Phase 5: this single-column override is what keeps
+     * the 300px minmax above from overflowing a 320px screen.
+     * It is load-bearing, not cosmetic - see the note at the
+     * grid declaration. */
+    .p3d-tour__grid { grid-template-columns: minmax(0, 1fr); }
+    .p3d-tour__actions .p3d-btn { min-height: 44px; }
+    .p3d-tour__head .p3d-btn { min-height: 44px; }
+}
+`;
+
+function ensureStyle(doc) {
+
+    if (doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+/**
+ * How a status is shown, and whether it can still be entered.
+ *
+ * `joinable` is a DISPLAY decision only - see the header. The
+ * server owns the real one.
+ */
+export const STATUS_DISPLAY = Object.freeze({
+    UPCOMING: { label: "OPEN", tone: "open", joinable: true },
+    REGISTRATION: { label: "OPEN", tone: "open", joinable: true },
+    FULL: { label: "FULL", tone: "closed", joinable: false },
+    STARTING: { label: "STARTING", tone: "live", joinable: false },
+    IN_PROGRESS: { label: "LIVE", tone: "live", joinable: false },
+    FINISHED: { label: "FINISHED", tone: "closed", joinable: false },
+    CANCELLED: { label: "CANCELLED", tone: "closed", joinable: false }
+});
+
+export function describeStatus(status) {
+
+    return STATUS_DISPLAY[status] ||
+        { label: String(status || "—"), tone: "closed",
+            joinable: false };
+
+}
+
+/**
+ * "Closes in 12m", or a plain absence.
+ *
+ * Purely cosmetic. Nothing is gated on this string: the server
+ * refuses a late registration by comparing timestamps inside the
+ * registration transaction, which is the only comparison that
+ * can be trusted on a clock the client does not own.
+ */
+export function describeDeadline(closesAt, now = Date.now()) {
+
+    if (!closesAt) {
+        return "No deadline";
+    }
+
+    const at = new Date(closesAt).getTime();
+
+    if (!Number.isFinite(at)) {
+        return "No deadline";
+    }
+
+    const remaining = at - now;
+
+    if (remaining <= 0) {
+        return "Closed";
+    }
+
+    const minutes = Math.floor(remaining / 60000);
+
+    if (minutes < 60) {
+        return `Closes in ${Math.max(1, minutes)}m`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+
+    if (hours < 24) {
+        return `Closes in ${hours}h`;
+    }
+
+    return `Closes in ${Math.floor(hours / 24)}d`;
+
+}
+
+export default class TournamentLobbyView {
+
+    /**
+     * @param {object} options
+     * @param {object} options.tournamentClient - list()/register()
+     * @param {Function} [options.onBack]
+     * @param {Function} [options.onOpen] - (tournamentId)
+     * @param {Document} [options.document]
+     */
+    constructor(options = {}) {
+
+        const {
+            tournamentClient = null,
+            onBack = null,
+            onOpen = null,
+            onRegistered = null,
+            document: doc =
+                (typeof document !== "undefined" ? document : null)
+        } = options;
+
+        this.tournamentClient = tournamentClient;
+        this.onBack = onBack;
+        this.onOpen = onOpen;
+
+        // Fired after the SERVER accepted a registration. See
+        // register() for why this is separate from onOpen.
+        this.onRegistered = onRegistered;
+
+        // Asked before a paid join, when wired. Receives the
+        // SERVER's tournament row so the confirmation shows the
+        // server's fee and pool rather than anything local.
+        // Unwired, the card falls back to the direct register()
+        // it has always used.
+        this.onConfirmJoin = options.onConfirmJoin || null;
+
+        this.doc = doc;
+
+        this.tournaments = [];
+        this.state = "idle";
+        this.error = null;
+
+        // Registrations in flight, by tournament id. A second
+        // click on the same card while the first is unanswered
+        // would be a second real entry attempt against a real
+        // wallet, so the button is disabled and the id is held
+        // here until the server has replied.
+        this._registering = new Set();
+
+        this.element = null;
+
+        if (this.doc) {
+            this._build();
+        }
+
+    }
+
+    _el(tag, className, text) {
+
+        const node = this.doc.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+
+    }
+
+    _build() {
+
+        ensureStyle(this.doc);
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.element = el("div", "p3d-over p3d-over--show p3d-tour");
+
+        this.card = el("div", "p3d-over__card");
+
+        const head = el("div", "p3d-tour__head");
+
+        // Same header as the other pages (2026-12-08): a small line
+        // over the title.
+        const titles = el("div");
+
+        titles.append(
+            el("div", "p3d-tour__eyebrow", "KNOCKOUT BRACKETS"),
+            el("div", "p3d-tour__title", "TOURNAMENTS"));
+
+        head.appendChild(titles);
+
+        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
+        this.backButton.type = "button";
+
+        this.backButton.addEventListener("click", () => {
+            if (typeof this.onBack === "function") {
+                this.onBack();
+            }
+        });
+
+        head.appendChild(this.backButton);
+
+        this.grid = el("div", "p3d-tour__grid");
+
+        this.status = el("div", "p3d-tour__status", "");
+
+        this.card.append(head, this.status, this.grid);
+
+        this.element.appendChild(this.card);
+
+        this._render();
+
+    }
+
+    /** Same contract as every other overlay in this folder. */
+    mount(parent) {
+
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+
+        return this.element;
+
+    }
+
+    /**
+     * Refetches the list.
+     *
+     * Always from the server, never from a cache: a tournament
+     * that filled up two seconds ago must not still offer a Join
+     * button, and a prize pool grows with every registration.
+     */
+    async refresh() {
+
+        if (!this.tournamentClient) {
+            return { ok: false, reason: "NO_CLIENT" };
+        }
+
+        this.state = "loading";
+        this.error = null;
+        this._render();
+
+        const result = await this.tournamentClient.list();
+
+        if (!result || !result.ok) {
+
+            this.state = "error";
+            this.error = (result && result.reason) || "REQUEST_FAILED";
+            this._render();
+
+            return result;
+
+        }
+
+        this.tournaments = Array.isArray(result.tournaments)
+            ? result.tournaments
+            : [];
+
+        this.state = "ready";
+        this._render();
+
+        return result;
+
+    }
+
+    /**
+     * Enters a tournament.
+     *
+     * Posts no body - see TournamentClient. On success the list
+     * is refetched rather than patched locally, because the
+     * registration may also have STARTED the tournament and the
+     * card must show what actually happened.
+     */
+    /**
+     * Submits a registration. INTERNAL - see the guard below.
+     *
+     * ---- WHY THIS IS NO LONGER PUBLIC ----
+     * It used to be called straight from the JOIN button, which
+     * meant a click could spend the entry fee with no
+     * confirmation. TournamentJoinDialog now owns the
+     * user-facing path: it shows the server's fee, pool and the
+     * player's balance first, and it makes the one
+     * TournamentClient.register() call.
+     *
+     * The method survives that change because it owns bookkeeping
+     * the dialog does not duplicate: the in-flight de-dupe set,
+     * the error mapping, the follow-and-subscribe callback that
+     * puts a joiner into the tournament's socket room, and the
+     * list refresh. Deleting it would have scattered those four
+     * things into the caller.
+     *
+     * It is underscored so that a future JOIN button cannot reach
+     * it by accident, and the regression test asserts that the
+     * button goes through the dialog instead.
+     */
+    async _submitRegistration(tournamentId) {
+
+        if (!this.tournamentClient || !tournamentId) {
+            return { ok: false, reason: "NO_CLIENT" };
+        }
+
+        if (this._registering.has(tournamentId)) {
+            return { ok: false, reason: "ALREADY_SUBMITTING" };
+        }
+
+        this._registering.add(tournamentId);
+        this._render();
+
+        try {
+
+            const result =
+                await this.tournamentClient.register(tournamentId);
+
+            if (!result || !result.ok) {
+
+                this.error = (result && result.reason) ||
+                    "REGISTRATION_FAILED";
+
+                this._render();
+
+                return result;
+
+            }
+
+            this.error = null;
+
+            // ---- START LISTENING IMMEDIATELY ----
+            //
+            // A player who joins from THIS screen is not in the
+            // tournament's socket room - only the detail screen
+            // subscribes. Without this they would sit on the list
+            // while their tournament filled, started and called
+            // their name, and hear none of it.
+            //
+            // The callback only ASKS. The server re-checks
+            // tournament_players before joining the socket to
+            // anything, so this cannot be used to listen to a
+            // tournament one did not actually enter.
+            if (typeof this.onRegistered === "function") {
+                this.onRegistered(tournamentId, result);
+            }
+
+            await this.refresh();
+
+            return result;
+
+        } finally {
+
+            this._registering.delete(tournamentId);
+            this._render();
+
+        }
+
+    }
+
+    _render() {
+
+        if (!this.element) {
+            return;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.grid.replaceChildren();
+
+        if (this.state === "loading") {
+            this.status.className = "p3d-tour__status";
+            this.status.textContent = "Loading tournaments…";
+            return;
+        }
+
+        if (this.state === "error") {
+            this.status.className = "p3d-tour__status p3d-tour__error";
+            this.status.textContent = isCodeShaped(this.error)
+                ? `Tournaments unavailable (${this.error}).`
+                : "Tournaments are unavailable right now.";
+            return;
+        }
+
+        if (this.error) {
+            this.status.className = "p3d-tour__status p3d-tour__error";
+            this.status.textContent = this._explain(this.error);
+        } else {
+            this.status.className = "p3d-tour__status";
+            this.status.textContent = "";
+        }
+
+        if (this.tournaments.length === 0) {
+
+            const empty = el(
+                "div", "p3d-tour__empty",
+                "No tournaments are open right now."
+            );
+
+            this.grid.appendChild(empty);
+
+            return;
+
+        }
+
+        for (const tournament of this.tournaments) {
+            this.grid.appendChild(this._buildCard(tournament));
+        }
+
+    }
+
+    _explain(reason) {
+
+        if (reason === "INSUFFICIENT_FUNDS") {
+            return "Not enough balance for that entry fee.";
+        }
+
+        if (reason === "ALREADY_REGISTERED") {
+            return "You are already entered in that tournament.";
+        }
+
+        if (reason === "TOURNAMENT_FULL") {
+            return "That tournament filled up.";
+        }
+
+        if (reason === "REGISTRATION_CLOSED") {
+            return "Registration has closed for that tournament.";
+        }
+
+        // ---- CP167: THE FALLBACK STOPPED ECHOING ITS INPUT ----
+        //
+        // This interpolated `reason` straight into the sentence.
+        // It has always been safe in practice - every route in
+        // tournament.routes.js returns a SCREAMING_SNAKE code and
+        // TournamentClient defaults to REQUEST_FAILED / TIMEOUT /
+        // NETWORK - but "safe because the server is currently
+        // disciplined" is not a property, it is a coincidence.
+        // One route returning `error: err.message` would have put
+        // a pg constraint name on the screen.
+        //
+        // The code is still shown when it LOOKS like a code,
+        // because "tell me what the screen said" is how support
+        // actually works and a bare sentence throws that away.
+        // Anything that does not match the shape is dropped, so
+        // SQL, a stack frame, a path or a uuid can never render.
+        return isCodeShaped(reason)
+            ? `Could not enter (${reason}).`
+            : "Could not enter that tournament.";
+
+    }
+
+    _buildCard(tournament) {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const mine = Boolean(
+            tournament.you && tournament.you.registered);
+
+        const card = el(
+            "div",
+            "p3d-tour__card" + (mine ? " p3d-tour__card--mine" : "")
+        );
+
+        card.appendChild(el(
+            "div", "p3d-tour__name", tournament.name || "Tournament"));
+
+        const display = describeStatus(tournament.status);
+
+        card.appendChild(el(
+            "div",
+            `p3d-tour__badge p3d-tour__badge--${display.tone}`,
+            mine ? `${display.label} · ENTERED` : display.label
+        ));
+
+        const meta = el("div", "p3d-tour__meta");
+
+        const cell = (label, value, gold) => {
+
+            const wrap = el("div", "p3d-tour__cell");
+
+            wrap.appendChild(el("span", "p3d-tour__label", label));
+
+            wrap.appendChild(el(
+                "span",
+                "p3d-tour__value" +
+                (gold ? " p3d-tour__value--gold" : ""),
+                value
+            ));
+
+            return wrap;
+
+        };
+
+        // Every one of these came off the payload. None is
+        // derived here.
+        meta.appendChild(cell(
+            "ENTRY FEE",
+            tournament.entryFeeUnits
+                ? formatUsdt(tournament.entryFeeUnits)
+                : "FREE"
+        ));
+
+        meta.appendChild(cell(
+            "PRIZE POOL",
+            formatUsdt(tournament.prizePoolUnits || 0),
+            true
+        ));
+
+        meta.appendChild(cell(
+            "PLAYERS",
+            `${tournament.registeredPlayers ?? 0} / ` +
+            `${tournament.maxPlayers ?? 0}`
+        ));
+
+        meta.appendChild(cell(
+            "REGISTRATION",
+            describeDeadline(tournament.registrationClosesAt)
+        ));
+
+        card.appendChild(meta);
+
+        const actions = el("div", "p3d-tour__actions");
+
+        const submitting = this._registering.has(tournament.id);
+
+        // Enterable only when the server says it is open AND the
+        // player is not already in it. Both are re-decided by the
+        // server on POST regardless of what this button looks
+        // like.
+        const canJoin =
+            display.joinable && !mine && !submitting;
+
+        const joinButton = el(
+            "button",
+            "p3d-btn p3d-tour__join" +
+            (canJoin ? "" : " p3d-btn--disabled"),
+            submitting
+                ? "JOINING…"
+                : mine
+                    ? "ENTERED"
+                    : display.joinable
+                        ? "JOIN"
+                        : display.label
+        );
+
+        joinButton.type = "button";
+        joinButton.disabled = !canJoin;
+
+        if (canJoin) {
+
+            joinButton.addEventListener("click", () => {
+
+                // ---- CONFIRM BEFORE SPENDING, ALWAYS ----
+                //
+                // The entry fee is escrowed on registration, so a
+                // mis-tap here costs real money. There is no
+                // longer a fallback that registers directly: if
+                // no confirmation is wired, this button does
+                // nothing rather than quietly spending a stake.
+                //
+                // Failing closed is the whole point. A silent
+                // direct registration is exactly the bypass this
+                // guard exists to remove.
+                if (typeof this.onConfirmJoin !== "function") {
+
+                    console.warn(
+                        "[tournament] JOIN ignored - no " +
+                        "confirmation handler is wired. Entry " +
+                        "fees are never spent without one."
+                    );
+
+                    return;
+
+                }
+
+                this.onConfirmJoin(tournament);
+
+            });
+
+        }
+
+        actions.appendChild(joinButton);
+
+        const viewButton = el("button", "p3d-btn", "VIEW");
+        viewButton.type = "button";
+
+        viewButton.addEventListener("click", () => {
+
+            if (typeof this.onOpen === "function") {
+                this.onOpen(tournament.id);
+            }
+
+        });
+
+        actions.appendChild(viewButton);
+
+        card.appendChild(actions);
+
+        return card;
+
+    }
+
+}

@@ -1,0 +1,3472 @@
+import "../style.css";
+
+// ---- Pool3D and GameplayScene are NOT imported here ----
+//
+// They are loaded by startEngine() through a dynamic import().
+// Between them they pull in three (568 kB) and
+// @dimforge/rapier3d-compat (2,852 kB - it inlines its WASM as
+// base64), which together were 93% of a 3,675 kB entry chunk.
+//
+// Worse than the size: every one of those bytes had to arrive,
+// parse and finish RAPIER's WASM init before the LOGIN FORM
+// appeared, because the whole UI shell used to be built inside
+// the `await GameplayScene.create(...)` try block below. A
+// player looking at a sign-in box was waiting on a physics
+// engine they could not yet reach.
+//
+// See startEngine() for why deferring it is safe rather than
+// merely faster.
+import { CameraModes } from "./camera/CameraModes.js";
+
+import NetworkManager from "../network/NetworkManager.js";
+import AuthClient from "../network/AuthClient.js";
+import { API_BASE } from "../network/apiConfig.js";
+import WalletClient from "../network/WalletClient.js";
+
+import ViewState, { VIEW } from "./ui/ViewState.js";
+// Arena design: self-hosted fonts, then the theme sheet over the
+// shipping views. ensureArenaTheme keeps itself last in <head>.
+import "./ui/arenaFonts.js";
+import { ensureArenaTheme } from "./ui/arenaTheme.js";
+import LoginView from "./ui/LoginView.js";
+import LobbyView, { NAV_ICONS } from "./ui/LobbyView.js";
+import AppShell from "./ui/AppShell.js";
+import ProfileView from "./ui/ProfileView.js";
+import WalletPanel from "./ui/WalletPanel.js";
+import LeaderboardView from "./ui/LeaderboardView.js";
+import FriendsView from "./ui/FriendsView.js";
+import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
+import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafeArea.js";
+// ImpactListener, BallReturn, CueSkin and the CUE sizes are loaded
+// with the engine in startEngine() (2026-12-08). Each of them imports
+// three.js, and importing them up here put all of three (140 kB on
+// the wire) into the very first download, alongside the sign-in
+// form's own code and ahead of its fonts.
+import CuesClient from "../network/CuesClient.js";
+import ScreenAwake from "./ui/screenAwake.js";
+import PageNav, { PAGE_NAV_HEIGHT } from "./ui/PageNav.js";
+import FineAim from "./ui/FineAim.js";
+import Haptics from "./audio/Haptics.js";
+import { installTapFeedback } from "./audio/tapFeedback.js";
+import SoundToggle from "./ui/SoundToggle.js";
+import TournamentLobbyView from "./ui/TournamentLobbyView.js";
+import TournamentDetailView from "./ui/TournamentDetailView.js";
+import TournamentOverlay from "./ui/TournamentOverlay.js";
+import TournamentResultView from "./ui/TournamentResultView.js";
+import TournamentJoinDialog from "./ui/TournamentJoinDialog.js";
+import TournamentClient from "../network/TournamentClient.js";
+import LobbyClient from "../network/LobbyClient.js";
+import ResponsibleClient from "../network/ResponsibleClient.js";
+import RealityCheck from "./ui/RealityCheck.js";
+import FairPlayView from "./ui/FairPlayView.js";
+import StreakChip from "./ui/StreakChip.js";
+import EmoteBar from "./ui/EmoteBar.js";
+import { winnerPrizeUnits, platformFeePercentText } from "../match/StakeConfig.js";
+import InstallPrompt from "./ui/InstallPrompt.js";
+import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
+import AccountClient from "../network/AccountClient.js";
+import ForgotPasswordView from "./ui/ForgotPasswordView.js";
+import ResetPasswordView, { readResetToken } from "./ui/ResetPasswordView.js";
+import VerifyEmailView from "./ui/VerifyEmailView.js";
+import TournamentSession, {
+    TOURNAMENT_STATE, TERMINAL_STATES
+} from "../tournament/TournamentSession.js";
+import MatchResultView, { accepts as acceptsResult }
+    from "./ui/MatchResultView.js";
+
+import ProfileClient from "../network/ProfileClient.js";
+import FriendsClient from "../network/FriendsClient.js";
+import FairPlayClient, { REPORT_REASONS, MATCH_ID_PATTERN } from "../network/FairPlayClient.js";
+import LeagueClient from "../network/LeagueClient.js";
+
+import { formatUsdt } from "../shared/money.js";
+import { matchInfoFor } from "./ui/matchInfo.js";
+
+// ============================================================
+// 3D MATCH ENTRY POINT
+// ============================================================
+//
+// Separate from src/main.js on purpose: that file boots the
+// existing PixiJS 2D game, and mounting a second WebGL canvas
+// into the same container would fight it. This entry is served
+// at /pool3d.html and leaves the existing game untouched.
+//
+// ---- why the NetworkManager lives HERE ----
+// paidGame:started is received by NetworkManager, and the only
+// other instance of it is inside BallDemoScene on the 2D page -
+// a different document, so its events can never reach this
+// scene. Rather than open a second socket for a player who
+// already has one, this page owns the match outright: one
+// NetworkManager, one socket, one canvas. The 2D page keeps the
+// legacy game and is not touched.
+//
+// ---- opening this page does NOT go online ----
+// The manager is constructed but deliberately never connected
+// here. No token is read, no socket is opened, and
+// initializeNetwork() is only ever called from a real
+// paidGame:started. Loading /pool3d.html is still purely local
+// gameplay, exactly as before.
+//
+// To play a real match from the console:
+//   await poolAuth.login("playerA", "testpass123")
+//   poolNetwork.connect(poolAuth.accessToken)
+//   poolNetwork.joinMatchmaking(1000000)
+//   poolNetwork.readyPaidMatch(poolNetwork.matchId)
+
+// The single client-side connection for this page.
+const network = new NetworkManager();
+
+// Set once the scene exists. Until then a match start is held in
+// pendingMatchId rather than dropped - the server can start the
+// match while Rapier's WASM is still loading.
+let gameplay = null;
+
+// Module scope so the match path can repaint the venue. Owned by
+// boot(); nothing else assigns it.
+let pool = null;
+
+/**
+ * Starts a practice game against the computer (2026-12-07): free,
+ * on this device, nothing sent to the server. Waits for the table if
+ * it is still loading, and is refused while a real match holds it.
+ *
+ * @returns {Promise<boolean>} whether the game started
+ */
+/**
+ * The player's own avatar id, for their card in a practice game
+ * (2026-12-08). Display only; the server's copy is the real one and
+ * an online match's cards are drawn from the match roster instead.
+ */
+let myAvatar = null;
+
+function refreshMyAvatar() {
+
+    return ProfileClient.getMyProfile()
+        .then((result) => {
+            if (result && result.ok && result.profile) {
+                myAvatar = result.profile.avatar || null;
+            }
+        })
+        .catch(() => {});
+
+}
+
+/** Draws the avatars on the two player cards. Never throws. */
+function paintSeatAvatars(players) {
+
+    try {
+        if (gameplay && gameplay.hud &&
+            typeof gameplay.hud.setSeatAvatars === "function") {
+            gameplay.hud.setSeatAvatars(players);
+        }
+    } catch (error) {
+        console.error("[avatar] cards failed:", error && error.message);
+    }
+
+}
+
+/**
+ * Turns the aim by `turn` radians, clockwise as the player sees the
+ * table for a positive turn (2026-12-08, fine aim).
+ *
+ * The same conditions as a drag on the cloth: it must be this
+ * player's go, the aim must be live, and the cue ball must not be
+ * in hand. Which way "clockwise on the screen" is in the table's
+ * own angle depends on how the camera is turned (upright and
+ * sideways phones differ), so it is measured: the aim's far end is
+ * projected before and after a small turn and the side it moved to
+ * is read off the screen.
+ *
+ * @param {number} turn
+ * @returns {boolean} whether the aim moved
+ */
+function turnAimOnScreen(turn) {
+
+    const g = gameplay;
+
+    if (!g || !g.aim || !g.turn || !g.cueBall || !pool || !pool.camera ||
+        !Number.isFinite(turn) || turn === 0) {
+        return false;
+    }
+
+    if (typeof g._humanMayAct === "function" && !g._humanMayAct()) {
+        return false;
+    }
+
+    if ((g.ballInHand && g.ballInHand.active) ||
+        typeof g.turn.canAim !== "function" || !g.turn.canAim()) {
+        return false;
+    }
+
+    if (g.net && !g.net.isMyTurn) {
+        return false;
+    }
+
+    const angle = g.aim.getAngle();
+    const ball = g.cueBall.getPosition();
+    const probe = 0.05;
+
+    // The ball's position is a plain {x, y, z} from the physics
+    // body; the camera's own position lends a vector to project
+    // with, so this file still imports nothing from three.
+    const project = (x, z) =>
+        pool.camera.position.clone().set(x, ball.y || 0, z).project(pool.camera);
+
+    const onScreen = (a) =>
+        project(ball.x + Math.sin(a) * 2, ball.z + Math.cos(a) * 2);
+
+    const origin = project(ball.x, ball.z);
+    const before = onScreen(angle);
+    const after = onScreen(angle + probe);
+
+    // Screen y runs down and the projection's runs up, hence the
+    // sign: a negative cross product here is a clockwise move.
+    const cross =
+        (before.x - origin.x) * (after.y - origin.y) -
+        (before.y - origin.y) * (after.x - origin.x);
+
+    const clockwise = cross < 0 ? 1 : -1;
+
+    g.aim.setAngle(angle + turn * clockwise);
+
+    return true;
+
+}
+
+/**
+ * The cue skin the player chose (2026-12-08). A look only: it is
+ * painted on this screen's cue and the game never reads it. The
+ * choice is the server's (GET /api/cues); until it answers, or if
+ * it does not, the cue is the free one.
+ */
+let cueSkin = null;
+let equippedCue = "classic";
+
+function applyCueSkin(skinId) {
+
+    if (typeof skinId !== "string" || !skinId) {
+        return;
+    }
+
+    equippedCue = skinId;
+
+    syncCueToTurn();
+
+}
+
+/**
+ * In an online match the cue on screen is the one whose turn it is:
+ * mine on my turn, my opponent's on theirs (2026-12-08). Their
+ * choice comes with the match (paidGame:started, players[].cueSkin),
+ * checked by the server against what they own. Looks only.
+ *
+ * @returns {string} the skin the cue should wear right now
+ */
+function cueSkinForTurn() {
+
+    const net = gameplay && gameplay.net;
+
+    if (!net || !net.currentPlayerId ||
+        net.currentPlayerId === net.localPlayerId) {
+        return equippedCue;
+    }
+
+    const players = Array.isArray(network.matchPlayers)
+        ? network.matchPlayers : [];
+
+    const shooter = players.find((p) =>
+        p && p.userId === net.currentPlayerId);
+
+    return shooter && typeof shooter.cueSkin === "string"
+        ? shooter.cueSkin
+        : "classic";
+
+}
+
+/** Repaints the cue when the turn passes to a player with another skin. */
+function syncCueToTurn() {
+
+    try {
+        if (cueSkin) {
+            cueSkin.setSkin(cueSkinForTurn());
+        }
+    } catch (error) {
+        console.error("[cue] skin failed:", error && error.message);
+    }
+
+}
+
+/** Asks the server which cue this player uses. Never throws. */
+function refreshEquippedCue() {
+
+    return CuesClient.list()
+        .then((result) => {
+            if (result && result.ok && typeof result.equipped === "string") {
+                applyCueSkin(result.equipped);
+            }
+        })
+        .catch(() => {});
+
+}
+
+/**
+ * Whether the console helpers (window.debugBalls and friends) are
+ * put on the page: a development build, this computer, or staging.
+ */
+const DEBUG_HELPERS = Boolean(import.meta.env && import.meta.env.DEV) ||
+    (typeof location !== "undefined" &&
+        /^(localhost|127\.0\.0\.1|staging\.)/.test(location.hostname || ""));
+
+async function startPractice(level, lobbyView) {
+
+    refreshEquippedCue();
+
+    // Nobody to talk to at a practice table.
+    if (emoteBar) {
+        emoteBar.setActive(false);
+    }
+
+
+    if (!practice && engineReady) {
+        lobbyView.setStatus("Setting up the table…");
+        await engineReady;
+        // The module loads just after the table; give it a moment.
+        for (let i = 0; i < 20 && !practice; i += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+    }
+
+    if (!practice || !gameplay || gameplay.isNetworkMatch || !viewState) {
+        lobbyView.setStatus(
+            "Practice is not available right now. Try again in a moment.");
+        return false;
+    }
+
+    // The table's own look, whatever venue was last played.
+    if (pool && typeof pool.applyEnvironmentForEntryFee === "function") {
+        pool.applyEnvironmentForEntryFee(null);
+    }
+
+    // The player's own username on their seat (2026-12-07), from
+    // their profile - the same name a real match shows. Read once
+    // per signed-in player; the game does not wait for it, and the
+    // seat says YOU until it arrives or if it never does.
+    const userId = AuthClient.userId;
+    const known = practiceName && practiceName.userId === userId
+        ? practiceName.name
+        : null;
+
+    if (!practice.start(level, { playerName: known })) {
+        return false;
+    }
+
+    // The player's avatar on their card (2026-12-08). Seat 1 is the
+    // player, seat 2 the computer. Drawn at once with what is known,
+    // and again when the server has answered - after the game has
+    // started, whichever of the two is slower.
+    paintSeatAvatars([{ seatNumber: 1, avatar: myAvatar }]);
+
+    refreshMyAvatar().then(() => {
+        if (practice && practice.active) {
+            paintSeatAvatars([{ seatNumber: 1, avatar: myAvatar }]);
+        }
+    });
+
+    if (!known && userId) {
+        ProfileClient.getMyProfile().then((me) => {
+            const name = me && me.ok && me.profile &&
+                typeof me.profile.username === "string"
+                ? me.profile.username.trim()
+                : "";
+            // Still the same player, signed in.
+            if (name && AuthClient.userId === userId) {
+                practiceName = { userId, name };
+                practice.setPlayerName(name);
+            }
+        }).catch(() => {});
+    }
+
+    lobbyView.setStatus("");
+    viewState.show(VIEW.MATCH);
+
+    return true;
+
+}
+
+/**
+ * Paints the venue a stake will play in while the player waits for
+ * an opponent (2026-12-07), so the match opens on its own rail
+ * without a pause. A moment after the tap, so the searching screen
+ * is drawn first. Cosmetic: the venue actually used is still the
+ * one the server's entry fee names at the start of the match.
+ */
+function prepareVenue(entryFeeUnits) {
+
+    setTimeout(() => {
+        try {
+            if (pool && typeof pool.prepareEnvironmentForEntryFee === "function") {
+                pool.prepareEnvironmentForEntryFee(entryFeeUnits);
+            }
+        } catch (error) {
+            console.warn("[venue] could not prepare the venue", error);
+        }
+    }, 120);
+
+}
+
+// Module scope so the terminal handler can reach them. Owned by
+// boot(); nothing else assigns them.
+let matchResultView = null;
+
+// The game's sound (2026-12-07). Null until the table exists; every
+// use checks.
+let gameSound = null;
+let viewState = null;
+
+// Held at module scope because the socket handlers below are
+// bound before the views are built, and a tournament event may
+// arrive at any time after that.
+let tournamentDetailView = null;
+
+// The player's journey through a bracket. Held here for the same
+// reason: a tournament socket event can arrive before boot()
+// finishes building the views.
+let tournamentSession = null;
+
+// The in-match bracket. A LAYER over VIEW.MATCH, deliberately not
+// a ViewState entry - see TournamentOverlay's header.
+let tournamentOverlay = null;
+
+// The bracket-match result card. Also a layer, over the
+// tournament detail screen, so dismissing it reveals the bracket
+// rather than navigating to it.
+let tournamentResultView = null;
+
+// The paid-entry confirmation. A layer over the tournament list,
+// so cancelling leaves the player exactly where they were.
+let tournamentJoinDialog = null;
+
+let pendingMatchId = null;
+
+// The AppShell, once boot() has built it. startNetworkMatch runs
+// from a socket event that can arrive before boot() finishes, so
+// it is reached through this rather than closed over.
+let shell = null;
+
+// A practice game against the computer (2026-12-07), built with the
+// table in startEngine(); null until then. See PracticeMatch.
+let practice = null;
+
+// The signed-in player's username for their practice seat, once
+// read from their profile: { userId, name }. Kept with the userId so
+// a different player signing in on the same page never sees it.
+let practiceName = null;
+
+// Settles once startEngine() has finished, either way, so a tap on
+// PRACTICE while the table is still loading can wait for it.
+let engineReady = null;
+
+// pool:gameOver and pool:matchVoided are already handled by
+// PoolNetworkAdapter for the TABLE. These extra listeners exist
+// only to return the player to the lobby, and are attached once.
+let terminalBound = false;
+
+// QUICK CHAT (2026-12-08): six fixed phrases, online matches only.
+// Built once the HUD exists; null until then, and every use checks.
+let emoteBar = null;
+
+/** The username the server sent for a seat in the current match. */
+function matchUsername(userId) {
+
+    const players = Array.isArray(network.matchPlayers)
+        ? network.matchPlayers
+        : [];
+
+    const seat = players.find((p) => p && p.userId === userId);
+
+    return seat && typeof seat.username === "string" ? seat.username : null;
+
+}
+
+/**
+ * The one place a network match begins.
+ *
+ * matchId comes from NetworkManager, which took it from the
+ * server's paidGame:started - never generated here. Identity is
+ * the authenticated user recorded at login; the server still
+ * derives its own from the socket handshake and ignores this.
+ *
+ * Duplicate events are safe: initializeNetwork() returns the
+ * existing adapter when the matchId is unchanged.
+ */
+// ============================================================
+// WATCHING A FRIEND'S MATCH (2026-12-08)
+// ============================================================
+//
+// The friends list offers WATCH on a friend the server says is at a
+// live table. A tap asks the server (spectate:join); the server
+// checks the friendship and the match and answers spectate:joined
+// with the two seats, or spectate:refused with a reason.
+//
+// A watched match runs through the SAME scene and adapter a played
+// one does, with this client's own user id - which is in neither
+// seat. So the adapter's isMyTurn is never true, nothing can be
+// aimed, placed or shot, and the board simply follows the server.
+// The server, for its part, answers only seated players.
+//
+// What is different is owned here: the words on the exit sheet, the
+// controls put away, and the way back - to the friends list, with
+// no result card, because a watcher has no result.
+
+/** { matchId } while this client is only watching; otherwise null. */
+let watching = null;
+
+/** (text, kind) => void: a line on the friends page. Set by boot. */
+let watchNotice = null;
+
+/** Why the server refused, in a player's words. */
+const WATCH_REFUSAL_WORDS = Object.freeze({
+    NOT_PLAYING: "That match has just ended.",
+    NOT_FRIENDS: "You can only watch a friend's match.",
+    IN_A_MATCH: "You have a match of your own in progress.",
+    YOUR_OWN_MATCH: "That's your own match.",
+    FULL: "That match has as many watchers as it can take.",
+    INVALID_PLAYER: "That match can't be watched.",
+    UNAVAILABLE: "Watching isn't available right now. Try again."
+});
+
+function setWatchingUi(on) {
+
+    const app = document.getElementById("app");
+
+    if (app && app.classList) {
+        app.classList.toggle("p3d-watching", on === true);
+    }
+
+    if (gameplay && gameplay.hud &&
+        typeof gameplay.hud.setWatchMode === "function") {
+        gameplay.hud.setWatchMode(on === true);
+    }
+
+}
+
+/** A tap on WATCH: asks the server. Nothing changes until it answers. */
+function requestWatch(friend) {
+
+    if (!friend || typeof friend.id !== "string" || !network.socket ||
+        watching || !gameplay || gameplay.isNetworkMatch) {
+        return false;
+    }
+
+    // The answers (spectate:joined / spectate:refused) are heard by
+    // listeners bound once per socket. Until now that happened when
+    // this player's first own match started; a player who watches
+    // before ever playing needs them bound here.
+    bindTerminalReturn();
+
+    network.socket.emit("spectate:join", { userId: friend.id });
+
+    return true;
+
+}
+
+/** The server admitted this client to a friend's match. */
+function beginWatching(payload) {
+
+    if (!payload || typeof payload.matchId !== "string" ||
+        !Array.isArray(payload.players) || !gameplay || !viewState ||
+        watching || gameplay.isNetworkMatch) {
+
+        // Admitted but unable to show it: give the place back.
+        if (network.socket) {
+            network.socket.emit("spectate:leave");
+        }
+
+        return false;
+
+    }
+
+    if (practice && practice.active) {
+        practice.stop();
+    }
+
+    network.matchId = payload.matchId;
+    network.matchPlayers = payload.players;
+
+    const adapter = gameplay.initializeNetwork(
+        payload.matchId,
+        AuthClient.userId
+    );
+
+    if (!adapter) {
+
+        network.matchId = null;
+        network.matchPlayers = [];
+        network.socket.emit("spectate:leave");
+
+        return false;
+
+    }
+
+    watching = { matchId: payload.matchId };
+
+    paintSeatAvatars(network.matchPlayers);
+
+    if (emoteBar) {
+        emoteBar.setActive(false);
+    }
+
+    setWatchingUi(true);
+
+    // EXIT leaves the watching, and forfeits nothing.
+    gameplay.onExitRequested = () => stopWatching("");
+
+    if (gameplay.hud && typeof gameplay.hud.setMatchInfo === "function") {
+        gameplay.hud.setMatchInfo({
+            tag: "WATCHING", prizeLabel: null, prizeText: null
+        });
+    }
+
+    viewState.show(VIEW.MATCH);
+
+    return true;
+
+}
+
+/**
+ * Ends the watching: tells the server, puts the table away and goes
+ * back to the friends list with one line about why.
+ *
+ * `toFriends` false is for the one case where the player's OWN match
+ * is about to start (see startNetworkMatch): the table is handed
+ * straight over, and no other screen is shown in between.
+ */
+function stopWatching(text, { toFriends = true } = {}) {
+
+    if (!watching) {
+        return false;
+    }
+
+    watching = null;
+
+    if (network.socket) {
+        network.socket.emit("spectate:leave");
+    }
+
+    if (gameplay) {
+
+        gameplay.onExitRequested = null;
+        gameplay.leaveWatchedMatch();
+
+        if (gameplay.hud && typeof gameplay.hud.setMatchInfo === "function") {
+            gameplay.hud.setMatchInfo(null);
+        }
+
+    }
+
+    setWatchingUi(false);
+
+    if (toFriends) {
+
+        if (viewState) {
+            viewState.show(VIEW.FRIENDS);
+        }
+
+        if (typeof watchNotice === "function") {
+            watchNotice(text || "");
+        }
+
+    }
+
+    return true;
+
+}
+
+function startNetworkMatch() {
+
+    // ---- MY OWN MATCH BEATS ONE I AM WATCHING ----
+    //
+    // A bracket match can start while this player is watching a
+    // friend. The scene refuses to switch matches, so without this
+    // the player's own table would never open and they would time
+    // out of a match they paid to enter. The watching is dropped
+    // first, and the new match's id and roster - which
+    // NetworkManager has just written, and which the watch teardown
+    // clears - are put back before anything reads them.
+    if (watching) {
+
+        const mine = network.matchId;
+        const roster = network.matchPlayers;
+
+        if (mine && mine !== watching.matchId) {
+
+            stopWatching("", { toFriends: false });
+
+            network.matchId = mine;
+            network.matchPlayers = roster;
+
+        }
+
+    }
+
+    refreshEquippedCue();
+
+    const matchId = network.matchId;
+
+    if (!matchId) {
+
+        console.warn(
+            "[pool-net] paidGame:started arrived with no " +
+            "matchId - staying offline."
+        );
+
+        return null;
+
+    }
+
+    if (!gameplay) {
+
+        // Scene still booting. Hold the id; boot() drains this.
+        pendingMatchId = matchId;
+
+        console.log(
+            "[pool-net] match started before the scene was " +
+            "ready - queued:", matchId
+        );
+
+        return null;
+
+    }
+
+    // A practice game gives the table back first (2026-12-07): the
+    // computer's name, the turn gate and the practice HUD must not
+    // carry into a real match.
+    if (practice && practice.active) {
+        practice.stop();
+    }
+
+    const adapter = gameplay.initializeNetwork(
+        matchId,
+        AuthClient.userId
+    );
+
+    // Each seat's avatar, from the roster the server sent with the
+    // match (2026-12-08). Display only.
+    paintSeatAvatars(network.matchPlayers);
+
+    // Quick chat is for a table with another person at it.
+    if (emoteBar) {
+        emoteBar.setActive(true);
+    }
+
+    // If this table is a bracket match, the session moves to
+    // PLAYING. Comparing against the session's OWN match id -
+    // which came from the server's my-match - rather than
+    // guessing from anything in the payload.
+    const isBracketMatch = Boolean(
+        tournamentSession &&
+        tournamentSession.myMatch &&
+        tournamentSession.myMatch.matchId === matchId);
+
+    if (isBracketMatch) {
+
+        tournamentSession.markPlaying(true);
+
+    }
+
+    // ---- THE IN-MATCH BRACKET (G5) ----
+    //
+    // The button appears only on a table that IS a bracket match,
+    // decided by the SAME comparison that moves the session to
+    // PLAYING - the session's own server-fetched my-match, never
+    // anything in the payload. A 1v1 table gets no button, no
+    // listener and no behaviour change of any kind.
+    if (gameplay.hud &&
+        typeof gameplay.hud.setTournamentAvailable === "function") {
+
+        gameplay.hud.setTournamentAvailable(isBracketMatch);
+
+    }
+
+    // Opening reads the session that already exists. No second
+    // tournament state source is created, nothing is fetched, and
+    // the player does not leave VIEW.MATCH.
+    gameplay.onTournamentRequested = () => {
+
+        if (!tournamentOverlay || !tournamentSession) {
+            return;
+        }
+
+        tournamentOverlay.show(tournamentSession.snapshot());
+
+    };
+
+    // ---- THE VENUE ----
+    //
+    // Chosen from the entry fee the SERVER reported in
+    // paidGame:started, not from the room this client clicked.
+    // That is what makes both players land in the same venue,
+    // and what makes a reconnecting player - who never picked a
+    // room in this tab - land there too.
+    //
+    // Visual only, and applied once per match. An unknown or
+    // absent fee falls back to the default venue rather than
+    // failing: a paid match must never be blocked by a cosmetic
+    // lookup.
+    if (pool && typeof pool.applyEnvironmentForEntryFee ===
+        "function") {
+
+        pool.applyEnvironmentForEntryFee(network.matchEntryFee);
+
+    }
+
+    // ---- WHAT IS AT STAKE, ON THE TABLE (ARENA) ----
+    //
+    // The design board's line and pill above the table. Built only
+    // from what the server stated - the 1v1 stake it reported, or
+    // the bracket this player's own session fetched - by the same
+    // display arithmetic as the lobby's WINNER GETS.
+    if (gameplay.hud &&
+        typeof gameplay.hud.setMatchInfo === "function") {
+
+        gameplay.hud.setMatchInfo(matchInfoFor({
+            entryFeeUnits: network.matchEntryFee,
+            session: isBracketMatch ? tournamentSession : null
+        }));
+
+    }
+
+    bindTerminalReturn();
+
+    // ---- A NEW TABLE CLEARS THE PREVIOUS MATCH'S LAYERS ----
+    //
+    // This is the one authoritative "a match has begun" moment, so
+    // it is the right place to retire anything left over from the
+    // last one. Neither layer closed itself here before, and both
+    // are absolutely positioned over the scene: a result card left
+    // open would sit on top of the live 3D table, showing the
+    // previous match's verdict while this one was being played.
+    //
+    // PLAY NEXT MATCH already closes the card on its own way out.
+    // This covers every other route into a table - the detail
+    // screen's PLAY, a reconnect, a rematch - so the guarantee
+    // does not depend on which button was pressed.
+    //
+    // Closing is hiding: neither call readies, enters or
+    // unsubscribes from anything.
+    if (tournamentResultView) {
+        tournamentResultView.close();
+    }
+
+    if (tournamentOverlay) {
+        tournamentOverlay.close();
+    }
+
+    // The table is live: leave SEARCHING and show it. Until now
+    // the lobby overlay sat on top of the running scene.
+    if (shell && typeof shell.onMatchStarted === "function") {
+        shell.onMatchStarted();
+    }
+
+    return adapter;
+
+}
+
+/**
+ * Returns the player to the lobby when the match ends.
+ *
+ * A SECOND listener on events PoolNetworkAdapter already handles.
+ * Socket.IO allows that, and the split is deliberate: the adapter
+ * owns the table's reaction to a terminal event, the shell owns
+ * navigation. Neither has to know about the other.
+ *
+ * Attached once. The scene's own handlers are idempotent, and so
+ * is AppShell.onMatchEnded, so a duplicate event is harmless -
+ * but a duplicate LISTENER would double every future one.
+ */
+function bindTerminalReturn() {
+
+    if (terminalBound || !network.socket) {
+        return false;
+    }
+
+    terminalBound = true;
+
+    const backToLobby = () => {
+
+        if (emoteBar) {
+            emoteBar.setActive(false);
+        }
+
+        // A table with nothing at stake must not show the last
+        // match's prize.
+        if (gameplay && gameplay.hud &&
+            typeof gameplay.hud.setMatchInfo === "function") {
+            gameplay.hud.setMatchInfo(null);
+        }
+
+        if (shell && typeof shell.onMatchEnded === "function") {
+            shell.onMatchEnded();
+        }
+
+    };
+
+    // ---- ONLY A TERMINAL GAME OVER ENDS THE MATCH ----
+    //
+    // Two payloads are terminal and both are handled here:
+    //
+    //   settled:true                 the settlement committed
+    //   settled:false +              the server decided the
+    //   settlementPending:true       winner and the settlement
+    //                                transaction then FAILED
+    //
+    // The second shape used to be dropped by this handler. That
+    // left the losing case of a real-money match with no screen
+    // at all - the player sat on a dead table while the server
+    // had already finished the game and locked the escrows. It
+    // now reaches MatchResultView, which renders it as pending
+    // and shows no money.
+    //
+    // acceptsResult() is the SAME predicate the card uses, so
+    // this gate and that gate cannot drift apart. The bare
+    // pre-settlement announce, {matchId, winnerId} with neither
+    // flag, is still refused by it and still does nothing here -
+    // that announce is not terminal from the server's side.
+    network.socket.on("pool:gameOver", (payload) => {
+
+        // A match this client was only WATCHING ends on the friends
+        // list with one line, never on a result card: the watcher
+        // won and lost nothing.
+        if (watching) {
+
+            if (payload && payload.matchId === watching.matchId &&
+                (payload.settled === true || acceptsResult(payload))) {
+
+                const winner = matchUsername(payload.winnerId);
+
+                stopWatching(winner
+                    ? `${winner} won the match you were watching.`
+                    : "The match you were watching has ended.");
+
+            }
+
+            return;
+
+        }
+
+        if (!payload ||
+            (payload.settled !== true && !acceptsResult(payload))) {
+            return;
+        }
+
+        // The match is over, so the in-match bracket goes with it.
+        // Closed BEFORE any navigation below, or the board would
+        // be left hanging over whichever screen comes next.
+        // Closing is hiding: it readies nothing and unsubscribes
+        // from nothing.
+        if (tournamentOverlay) {
+            tournamentOverlay.close();
+        }
+
+        // The shell's own teardown runs either way: it clears the
+        // searching state and re-arms Play. Only the destination
+        // differs.
+        backToLobby();
+
+        // ---- A BRACKET MATCH ENDS IN THE TOURNAMENT ----
+        //
+        // `status` is the SERVER's, set by settleMatch when it
+        // recognised a zero-fee tournament match. A bracket match
+        // moves no money, so the money result card would show a
+        // 0 USDT pot and a stake of nothing - true, and useless.
+        // The player wants the bracket.
+        //
+        // Advancement itself is NOT triggered here. The server
+        // already did it in the same funnel that emitted this
+        // event; this only decides which screen to show.
+        if (payload && payload.status === "TOURNAMENT_ADVANCE") {
+
+            // The session refetch goes FIRST and is not waited on.
+            // It clears myMatch and re-reads the player's standing;
+            // its onRefresh pushes the fresh snapshot into the card
+            // through applySnapshot() below, so a card shown before
+            // the refetch lands is upgraded in place rather than
+            // being drawn twice.
+            if (tournamentSession) {
+                tournamentSession.handleMatchEnded();
+            }
+
+            // The bracket underneath, so dismissing the card
+            // reveals it rather than navigating anywhere.
+            if (viewState) {
+                viewState.show(VIEW.TOURNAMENT_DETAIL);
+            }
+
+            // ---- THE RESULT (G6) ----
+            //
+            // A bracket match moves no money, so this card shows
+            // no pot and no stake. What it does show is the rating
+            // and XP the server just committed - which this client
+            // received and discarded until now - and a prize only
+            // once finalisation has actually paid one.
+            //
+            // Nothing here readies or enters the next match. That
+            // stays behind the bracket's own PLAY button (G3), so
+            // a card dismissed by reflex cannot start a real-money
+            // game.
+            if (tournamentResultView && tournamentSession) {
+
+                tournamentResultView.show(
+                    payload, tournamentSession.snapshot());
+
+            }
+
+            return;
+
+        }
+
+        // The result card replaces the lobby for a terminal
+        // payload. acceptsResult() is the gate - a voided payload
+        // and the bare pre-settlement announce never get here,
+        // and if the card refuses one the player simply lands in
+        // the lobby. A settlement-pending payload IS shown, as
+        // the pending card; see MatchResultView.
+        if (matchResultView && viewState &&
+            acceptsResult(payload) &&
+            matchResultView.show(payload)) {
+
+            viewState.show(VIEW.RESULT);
+
+            // The result card decided who won; the chime only says it.
+            if (gameSound) {
+                gameSound.chime(matchResultView.won === true);
+            }
+
+        }
+
+    });
+
+    // A void has no winner, so there is no result to show. This
+    // deliberately goes straight to the lobby.
+    network.socket.on("pool:matchVoided", (payload) => {
+
+        if (watching) {
+
+            if (!payload || !payload.matchId ||
+                payload.matchId === watching.matchId) {
+                stopWatching("The match you were watching was cancelled.");
+            }
+
+            return;
+
+        }
+
+        backToLobby();
+
+    });
+
+    // WATCHING: the server's two answers to spectate:join.
+    network.socket.on("spectate:joined", (payload) => {
+        beginWatching(payload);
+    });
+
+    network.socket.on("spectate:refused", (payload) => {
+
+        if (typeof watchNotice === "function") {
+            watchNotice(
+                WATCH_REFUSAL_WORDS[payload && payload.reason] ||
+                WATCH_REFUSAL_WORDS.UNAVAILABLE,
+                "bad");
+        }
+
+    });
+
+    // QUICK CHAT: the server relays a phrase's id and its verified
+    // sender to the table. Only the match on screen is listened to;
+    // the words shown are this client's own copy for that id.
+    network.socket.on("pool:emote", (payload) => {
+
+        if (!emoteBar || !payload || payload.matchId !== network.matchId) {
+            return;
+        }
+
+        emoteBar.receive(payload, {
+            myId: AuthClient.userId,
+            nameOf: matchUsername
+        });
+
+    });
+
+    return true;
+
+}
+
+network.onPaidGameStarted = () => startNetworkMatch();
+
+/**
+ * Brings up the 3D scene and the physics engine.
+ *
+ * ---- WHY THIS IS SEPARATE, AND NOT AWAITED BY boot() ----
+ * This is the heavy half of the application: three plus Rapier,
+ * ~3.4 MB minified. Nothing on the login screen, in the lobby, in
+ * the tournament screens or in matchmaking needs any of it.
+ *
+ * ---- WHY DEFERRING IT IS SAFE ----
+ * Not a hopeful assumption - the entry point was already built
+ * for a scene that is not ready yet. startNetworkMatch() has
+ * always parked an early match in `pendingMatchId` and returned,
+ * and the drain has always existed. That path used to cover
+ * "Rapier is still initialising"; it now also covers "the
+ * gameplay chunk is still downloading", which is the same
+ * condition arriving a few hundred milliseconds earlier.
+ *
+ * Loading also starts IMMEDIATELY on boot rather than at match
+ * start, so by the time a player has signed in, chosen a stake
+ * and been paired, the chunk is long since warm. What changes is
+ * what BLOCKS first paint, not what is available during a game.
+ *
+ * ---- WHAT IS NOT CHANGED ----
+ * Every line inside is the code that used to sit at the top of
+ * boot(), in the same order, with the same wiring. No gameplay,
+ * camera, physics or network behaviour is altered here.
+ *
+ * @param {HTMLElement} container
+ */
+async function startEngine(container) {
+
+    try {
+
+        // The split point. Everything reachable only from these
+        // two modules lands in a lazily-fetched chunk.
+        const [
+            { default: Pool3D }, { default: GameplayScene },
+            { default: ImpactListener }, { default: BallReturn },
+            { default: CueSkin }, { CUE }
+        ] =
+            await Promise.all([
+                import("./core/Pool3D.js"),
+                import("./gameplay/GameplayScene.js"),
+                import("./audio/ImpactListener.js"),
+                import("./balls/BallReturn.js"),
+                import("./ui/CueSkin.js"),
+                import("./gameplay/CueController3D.js")
+            ]);
+
+        pool = new Pool3D(container);
+
+        pool.start();
+
+        window.pool3d = pool;
+
+        gameplay = await GameplayScene.create({
+            scene: pool.scene,
+            camera: pool.camera,
+            domElement: pool.renderer.domElement,
+            container,
+
+            // Handed the existing manager so initializeNetwork()
+            // borrows this socket instead of opening one.
+            networkManager: network
+        });
+
+        // Pool3D's render loop calls this.physics.step(delta).
+        pool.physics = gameplay;
+
+        // Hand camera ownership over, so Pool3D stops repositioning
+        // it on resize and only maintains the aspect ratio.
+        pool.externalCameraControl = true;
+
+        // Seed the gameplay camera from whatever the container
+        // currently is. Falls back to the window when the element
+        // has not been laid out yet - a 0/0 division here would
+        // produce NaN and a blank table.
+        const seedWidth =
+            container.clientWidth || window.innerWidth || 1;
+
+        const seedHeight =
+            container.clientHeight || window.innerHeight || 1;
+
+        gameplay.gameplayCamera.setAspect(seedWidth / seedHeight);
+
+        // ---- THE ARENA HUD'S RESERVED EDGES (2026-12) ----
+        //
+        // The camera frames the table in the space the HUD leaves,
+        // so the HUD never sits on a rail or a pocket. On a phone
+        // held upright the table now fills that space down to the
+        // bottom and over to the left edge (2026-12-07): see
+        // camera/hudSafeArea.js.
+        const hudSafeArea = (width, height) =>
+            tableSafeArea(width, height, readDeviceInsets(document));
+
+        gameplay.gameplayCamera.setSafeArea(
+            hudSafeArea(seedWidth, seedHeight), seedWidth, seedHeight);
+
+        // ---- KEEP THE GAMEPLAY CAMERA IN STEP ----
+        //
+        // This used to reassign pool._onResize. It did not work:
+        // Pool3D's constructor had already passed the ORIGINAL
+        // bound method to addEventListener, so the resize event
+        // kept calling the unpatched version and this camera -
+        // the one actually rendering the table, since
+        // externalCameraControl is true - never received the new
+        // aspect.
+        //
+        // The visible symptom was rotation appearing to work and
+        // then reverting: _scheduleResize() called the property
+        // and got the patch, while the resize event that follows
+        // a rotation called the listener and did not. The table
+        // stayed framed for portrait inside a landscape canvas.
+        //
+        // Pool3D now invokes this.onResize at the end of its own
+        // handler, so there is one path and it cannot go stale.
+        pool.onResize = () => {
+
+            gameplay.gameplayCamera.setAspect(pool.camera.aspect);
+
+            const w = container.clientWidth || window.innerWidth || 1;
+            const h = container.clientHeight || window.innerHeight || 1;
+
+            gameplay.gameplayCamera.setSafeArea(hudSafeArea(w, h), w, h);
+
+        };
+
+        window.poolGame = gameplay;
+
+        // ---- PRACTICE AGAINST THE COMPUTER (2026-12-07) ----
+        //
+        // Free, on this device, and named on the table: see
+        // PracticeMatch. Loaded beside the table it plays on, and
+        // not waited for: nothing below needs it.
+        import("./practice/PracticeMatch.js").then(({ default: PracticeMatch }) => {
+            practice = new PracticeMatch({
+                gameplay,
+                onLeave: () => {
+                    if (viewState) {
+                        viewState.show(VIEW.LOBBY);
+                    }
+                }
+            });
+            window.poolPractice = practice;
+        }).catch((error) => {
+            console.error("[practice] could not load:", error && error.message);
+        });
+
+        // ---- SOUND (2026-12-07) ----
+        //
+        // The table sounds are real recordings (public domain, see
+        // public/sounds/CREDITS.txt), fetched once after the first
+        // tap; the synthesised sounds cover until they arrive. The
+        // listener hears the table after each physics step and
+        // changes nothing; the engine stays silent until the first
+        // tap or key, which is when browsers allow audio to start.
+        // Mute is a button on the table screen and is remembered on
+        // this device.
+        try {
+            gameSound = new SoundEngine({
+                spriteUrl: TABLE_SPRITE_URL, coinsUrl: COINS_URL
+            });
+            // Haptics: a buzz on every pot (double for a scratch) and a
+            // faint tap on the strike, where the phone can vibrate.
+            const haptics = new Haptics();
+            // No visual on a pot: the ring of light out of the pocket
+            // (ui/PocketFlash.js) was taken off on the owner's call
+            // the same day it went on, 2026-12-07.
+            gameplay.impacts = new ImpactListener({
+                sound: gameSound,
+                haptics
+            });
+
+            // Every button in the lobby and the menus: a soft click
+            // and the lightest tick (2026-12-07).
+            installTapFeedback(document, { sound: gameSound, haptics });
+            // Audio starts in a tap. On an iPhone only a finished tap
+            // counts (2026-12-07): the engine listens for all of them.
+            gameSound.listenForGestures(window);
+            if (gameplay.hud && gameplay.hud.root) {
+                new SoundToggle({ sound: gameSound }).mount(gameplay.hud.root);
+
+                // QUICK CHAT (2026-12-08). The button hands on a
+                // phrase's id; the server checks the sender is
+                // seated and relays it. Hidden until an online
+                // match starts.
+                emoteBar = new EmoteBar({
+                    doc: document,
+                    onSend: (id) => {
+                        if (network.socket && network.matchId) {
+                            network.socket.emit("pool:emote", {
+                                matchId: network.matchId,
+                                id
+                            });
+                        }
+                    }
+                });
+                emoteBar.mount(gameplay.hud.root);
+
+                // The shot clock's last five seconds tick
+                // (2026-12-08), on the player's own turn.
+                gameplay.hud.onClockTick = (seconds) => {
+                    if (gameSound) {
+                        gameSound.tick(seconds);
+                    }
+                };
+            }
+        } catch (error) {
+            console.error("[sound] setup failed:", error && error.message);
+        }
+
+        // ---- THE RACK (2026-12-07) ----
+        //
+        // Every object ball potted comes out into a rack just past
+        // the foot of the table, rolls along it until it stops
+        // against the balls already there, and is heard rolling the
+        // whole way. Display only, on its own if the sound failed:
+        // see balls/BallReturn.js.
+        // The cue's look (2026-12-08): a two-piece cue with points,
+        // a linen wrap and rings, over the controller's plain stick.
+        // Display only: a failure leaves the plain stick in place.
+        // ---- FINE AIM (2026-12-08) ----
+        //
+        // Two buttons that trim the aim a hair at a time. Input only:
+        // the same checks a drag on the cloth passes (GameplayScene's
+        // input.onAim) are made here before the aim is touched, and
+        // the shot is sent and judged as it always was.
+        try {
+
+            const fineAim = new FineAim({
+                onTurn: (turn) => turnAimOnScreen(turn)
+            });
+
+            if (fineAim.element && gameplay.hud && gameplay.hud.root) {
+                gameplay.hud.root.appendChild(fineAim.element);
+            }
+
+        } catch (error) {
+            console.error("[aim] fine aim failed:", error && error.message);
+        }
+
+        try {
+            cueSkin = new CueSkin(gameplay.cue, {
+                length: CUE.LENGTH,
+                radii: {
+                    butt: CUE.BUTT_RADIUS, grip: CUE.GRIP_RADIUS,
+                    shaft: CUE.SHAFT_RADIUS, ferrule: CUE.FERRULE_RADIUS
+                },
+                skinId: equippedCue,
+                // asked as the cue is drawn: mine on my turn, my
+                // opponent's on theirs (no timer, no second loop)
+                skinFor: cueSkinForTurn
+            });
+            refreshEquippedCue();
+        } catch (error) {
+            console.error("[cue] skin failed:", error && error.message);
+        }
+
+        try {
+            new BallReturn({
+                scene: pool.scene,
+                gameplay,
+                materials: pool.table && pool.table.materials,
+                sound: gameSound
+            });
+        } catch (error) {
+            console.error("[rack] setup failed:", error && error.message);
+        }
+
+        // ---- CONSOLE HELPERS: NOT ON THE LIVE SITE (2026-12-08) ----
+        //
+        // These print the game's state for whoever is debugging. They
+        // are kept for local work and staging, where the test scripts
+        // use them, and left off everywhere else. The server judges
+        // every online shot whatever a console does, so this is
+        // tidiness on the public site, not the thing keeping it safe.
+        if (DEBUG_HELPERS) {
+            // Temporary ball diagnostic - see section 15 of the
+            // ball-set task. Remove with the other debug helpers.
+            window.debugBalls = () => gameplay.debugBalls();
+            window.debugCue = () => gameplay.debugCue();
+            window.debugGame = () => gameplay.debugGame();
+            window.debugCueBallPlacement =
+                () => gameplay.debugCueBallPlacement();
+            window.debugHUD = () => gameplay.debugHUD();
+            window.debugReset = () => gameplay.debugReset();
+
+            // Reports OFFLINE here by design: this entry point never
+            // calls initializeNetwork(), so /pool3d.html stays local
+            // no matter what. The helper exists so the state can be
+            // inspected from the console in either mode.
+            window.debugNetworkInit = () => gameplay.debugNetworkInit();
+            window.debugNetworkGame = () => gameplay.debugNetworkGame();
+            window.debugNetworkShot = () =>
+                (gameplay.net ? gameplay.net.describeShot() : null);
+        }
+
+        window.poolNetwork = network;
+        window.poolAuth = AuthClient;
+
+        // Both names route to the same implementation - there is
+        // exactly one reset path.
+        window.resetPoolGame = () => gameplay.resetGame();
+
+        installDebugKeys(gameplay);
+
+        console.log(
+            "8 Ball Pro - gameplay engine ready.\n" +
+            "  move mouse   aim\n" +
+            "  drag + release  power and shoot\n" +
+            "  right-drag   orbit (3D mode)\n" +
+            "  1 / 2        camera mode\n" +
+            "  R reset  B break  C cue  P physics state\n" +
+            "  window.poolGame / window.pool3d"
+        );
+
+        // A match that arrived while this chunk was loading.
+        drainPendingMatch();
+
+        // ---- RECONCILE, AFTER EVERYTHING IS ON SCREEN ----
+        //
+        // pool.start() above ran for the whole of this function,
+        // so the table, the rack and the cue have all rendered by
+        // now. Stopping here freezes a complete frame instead of
+        // leaving a blank canvas behind the translucent overlays.
+        //
+        // It comes AFTER drainPendingMatch() deliberately: if a
+        // match arrived while this chunk was still loading, the
+        // drain has already moved the view to MATCH and this call
+        // correctly leaves the loop running.
+        syncEngineToView();
+
+    } catch (error) {
+
+        // The lobby is still usable without the engine, so fail
+        // loudly rather than leaving a silently static scene.
+        console.error(
+            "Gameplay engine failed to initialise:",
+            error
+        );
+
+    }
+
+}
+
+/**
+ * Starts a match that arrived before it could be started.
+ *
+ * Both halves of the boot now finish independently - the UI
+ * shell and the gameplay chunk - and a paidGame:started can land
+ * before either. This runs from the end of BOTH and does nothing
+ * until both are ready, so whichever finishes last performs the
+ * start and it happens exactly once.
+ *
+ * @returns {boolean} whether a match was started
+ */
+function drainPendingMatch() {
+
+    if (!pendingMatchId || !gameplay || !shell) {
+        return false;
+    }
+
+    pendingMatchId = null;
+
+    startNetworkMatch();
+
+    return true;
+
+}
+
+/**
+ * Runs the render loop only while a match is on the table.
+ *
+ * ---- WHY THIS EXISTS ----
+ * Pool3D._tick() is the only requestAnimationFrame loop in the
+ * application, and it does two things per frame: step the
+ * gameplay simulation and render the scene. Until now it started
+ * at boot and never stopped, so a player sitting on the login
+ * form or in the lobby was paying for a full WebGL frame -
+ * MSAA colour pass plus a 2048x2048 shadow pass over the table
+ * and sixteen shadow-casting balls - sixty times a second, with
+ * no match in existence.
+ *
+ * That is a real cost on a phone battery, and under Playwright
+ * it starved the main thread badly enough to make ordinary DOM
+ * work take seconds: 4.8s to fill a password field, 16.2s for a
+ * single click.
+ *
+ * ---- WHY IT IS NOT THE PHYSICS ----
+ * Measured, not assumed. GameplayScene.step() - the same call
+ * _tick() makes - costs 0.095ms per frame at rest when timed
+ * headless through ServerPoolSimulation. At 60fps that is 0.57%
+ * of one core, which cannot produce a sixteen second click. The
+ * remaining per-frame work is renderer.render(), so gating the
+ * WHOLE loop is what recovers the cost; skipping only the
+ * physics would have recovered almost nothing.
+ *
+ * ---- WHY IT IS SAFE TO CALL REPEATEDLY ----
+ * Both halves of the existing API are idempotent. start()
+ * returns immediately when already running, so it cannot stack a
+ * second rAF loop; stop() clears `running` and cancels any
+ * pending frame handle, and _tick() re-checks `running` on entry
+ * so a frame already queued does no work. Nothing here is new
+ * machinery - Pool3D has had start() and stop() all along, and
+ * they were simply never wired to anything.
+ *
+ * ---- WHAT IS DELIBERATELY NOT DONE ----
+ * The engine still BOOTS as it always did and renders normally
+ * while startEngine() completes, so the table, balls and cue are
+ * all on screen before the first stop. Stopping freezes that
+ * frame rather than blanking the canvas, which is what keeps the
+ * translucent lobby and login overlays looking the way they do
+ * today. Nothing is disposed: the scene, the Rapier world, the
+ * socket and the camera all survive, so resuming is just the
+ * loop starting again.
+ *
+ * @returns {boolean} whether the loop state was changed.
+ */
+function syncEngineToView() {
+
+    // ---- THE TABLE IS SEEN ONLY IN A MATCH (2026-12-07) ----
+    //
+    // The canvas keeps its last frame when the loop stops, and the
+    // overlays are see-through, so the table showed blurred behind
+    // the search, the result, the sign-in card and the wallet. The
+    // owner asked for it gone. #app carries p3d-off-table on every
+    // view but MATCH and arenaTheme.js hides the canvas, the spin
+    // control and the power meter under it. Visibility only: the
+    // scene stays mounted and nothing is disposed. Done before the
+    // engine guard below, so it holds while the engine still loads.
+    if (viewState) {
+        markOffTable(viewState.getCurrentView() !== VIEW.MATCH);
+    }
+
+    // The engine loads asynchronously and is deliberately not
+    // awaited, so early view changes arrive before it exists.
+    // startEngine() calls this again once it does, which is what
+    // reconciles the state it missed.
+    if (!pool || !viewState) {
+        return false;
+    }
+
+    const shouldRun = viewState.getCurrentView() === VIEW.MATCH;
+
+    // ---- THE HUD FOLLOWS THE SAME ANSWER (CP272) ----
+    //
+    // One source of truth for "a match is on the table". The
+    // render loop has always been gated on it; the gameplay HUD
+    // now is too, so a signed-out visitor no longer sees player
+    // cards and a turn indicator over the login card.
+    //
+    // Set BEFORE the early return below: that return exists to
+    // skip redundant engine start/stop work, and the HUD still
+    // has to be reconciled on a view change that leaves the
+    // engine's running state unchanged - LOGIN to LOBBY, say.
+    if (gameplay && gameplay.hud &&
+        typeof gameplay.hud.setActive === "function") {
+
+        gameplay.hud.setActive(shouldRun);
+
+    }
+
+    // The power meter and the cue-ball control are siblings of the
+    // HUD, not children of it, so hiding .p3d-hud does not hide
+    // them - measured: the spin widget was still sitting over the
+    // login card after the HUD went away. Same answer, same seam.
+    for (const control of [
+        gameplay && gameplay.powerUI,
+        gameplay && gameplay.englishUI
+    ]) {
+
+        if (control && typeof control.setVisible === "function") {
+            control.setVisible(shouldRun);
+        }
+
+    }
+
+    if (shouldRun === pool.running) {
+        return false;
+    }
+
+    if (shouldRun) {
+
+        // ---- CP72: WARM THE GAMEPLAY RESOURCES FIRST ----
+        //
+        // This is the exact seam CP71 identified. The loop is
+        // gated to VIEW.MATCH, so the transition below is the
+        // FIRST time the renderer is asked to draw the rack and
+        // cue - PoolRack builds them in the GameplayScene
+        // constructor, but nothing has ever drawn them.
+        //
+        // CP71 measured what that first draw costs: 27 meshes,
+        // 24904 triangles, 16 ball maps and two shader programs,
+        // for 492.9ms - inside the authoritative turn window,
+        // because started_at is already running by then. Warm
+        // frames either side are 2.8ms.
+        //
+        // Doing it here pays that cost ONCE, synchronously, at the
+        // view transition, before the first rAF frame of the match
+        // and before the player can shoot. Nothing is skipped and
+        // nothing is reduced: the same frame is drawn, one tick
+        // earlier.
+        //
+        // Guarded so it runs once per engine, and defensively so a
+        // renderer that cannot warm up can never stop a match from
+        // starting - the stall is a performance defect, not a
+        // correctness one, and must not become one here.
+        if (!pool._cp72Warmed &&
+            typeof pool.warmUpRenderResources === "function") {
+
+            pool._cp72Warmed = true;
+
+            try {
+                pool.warmUpRenderResources();
+            } catch (error) {
+                console.warn(
+                    "[CP72] render warm-up failed; continuing " +
+                    "without it:", error
+                );
+            }
+
+        }
+
+        pool.start();
+
+    } else {
+        pool.stop();
+    }
+
+    return true;
+
+}
+
+/** See syncEngineToView: hides the table on every view but MATCH. */
+function markOffTable(off) {
+
+    const app = document.getElementById("app");
+
+    if (app && app.classList) {
+        app.classList.toggle("p3d-off-table", off === true);
+    }
+
+}
+
+async function boot() {
+
+    const container = document.getElementById("app");
+
+    // Off the table from the first paint: the engine builds the
+    // table, the spin control and the power meter while the sign-in
+    // card is up, and none of them belongs on it.
+    markOffTable(true);
+
+    // ---- MIGRATION, FIRST THING ----
+    //
+    // A browser that used this app before Phase 6N still holds a
+    // 30-day refresh token in localStorage. Shipping the cookie
+    // migration does not remove it; only this does, and it runs
+    // before any other code can read it.
+    AuthClient.purgeLegacyStorage();
+
+    // ---- NOT AWAITED, DELIBERATELY ----
+    //
+    // The UI below must not wait for three and Rapier. Loading
+    // begins now so the chunk is warm long before anyone is
+    // paired, but first paint no longer depends on it.
+    //
+    // Its own failures are handled inside it; the .catch here
+    // only stops an unhandled rejection if that ever changes.
+    engineReady = startEngine(container).catch((error) => {
+
+        console.error("Gameplay engine failed to start:", error);
+
+    });
+
+    try {
+
+        // ---- UI SHELL ----
+        //
+        // Overlays only. Pool3D keeps rendering underneath every
+        // view and is never disposed; GameplayScene above is
+        // created once and never rebuilt. Exactly one
+        // NetworkManager exists for this page - `network`, built
+        // at module scope - and the shell borrows it rather than
+        // constructing another.
+        //
+        // All boot decisions live in AppShell so they can be
+        // tested without WebGL, Rapier or a browser. This block
+        // is composition only.
+        viewState = new ViewState();
+
+        // The phone stays awake on the table and while searching, and
+        // sleeps as usual everywhere else (2026-12-08).
+        const screenAwake = new ScreenAwake();
+
+        viewState.onChange = (name) => {
+            screenAwake.set(name === VIEW.MATCH || name === VIEW.SEARCHING);
+        };
+
+        // ---- THE ONE LIFECYCLE SEAM ----
+        //
+        // Every view change in the application goes through this
+        // instance: main3d's own calls, and AppShell's, because
+        // the shell is handed this exact object below. Wrapping
+        // show() here is therefore the single place that sees
+        // login, lobby, searching, match, result, profile,
+        // leaderboard and both tournament screens.
+        //
+        // It is done HERE, in composition, and not inside
+        // ViewState, on purpose. That class states in its own
+        // header that it "does not touch the WebGL canvas" and
+        // holds no application logic; deciding when an engine
+        // runs is exactly the application logic it refuses. So
+        // the decision lives in main3d, which already owns both
+        // the engine and the views.
+        //
+        // The in-match tournament bracket does NOT come through
+        // here - it is tournamentOverlay.show(), a separate layer
+        // that is never registered as a VIEW - so opening the
+        // bracket mid-match cannot pause the table.
+        const showView = viewState.show.bind(viewState);
+
+        viewState.show = (name) => {
+
+            const shown = showView(name);
+
+            // A practice game ends when its table leaves the screen
+            // (2026-12-07), whatever took it away.
+            if (practice && practice.active &&
+                viewState.getCurrentView() !== VIEW.MATCH) {
+                practice.stop();
+            }
+
+            // Reconciled from the view that is ACTUALLY current,
+            // not from `name`: show() refuses an unknown or
+            // unregistered view and leaves the previous one in
+            // place, and in that case the engine must follow the
+            // view that is really on screen.
+            syncEngineToView();
+
+            return shown;
+
+        };
+
+        const loginView = new LoginView({
+            authClient: AuthClient
+        });
+
+        // Deposit from the lobby: the header "+" button, and any PLAY
+        // the balance cannot cover (LobbyView passes the shortfall).
+        // Opens the wallet straight on the deposit form, pre-filled
+        // with what is missing.
+        const openDepositFromLobby = async (info = {}) => {
+            viewState.show(VIEW.WALLET);
+            await walletPanel.load();
+            const short = info && Number.isSafeInteger(info.shortfallUnits)
+                ? info.shortfallUnits : null;
+            walletPanel.openDeposit(short && short > 0
+                ? {
+                    suggestedUnits: short,
+                    note: `You need ${formatUsdt(short)} more to play ` +
+                        "that venue."
+                }
+                : {});
+        };
+
+        // FAIR PLAY (2026-12-08): the page that says how matches are
+        // judged and paid. Built on first open; words only.
+        const fairPlay = new FairPlayView({ doc: document });
+
+        const lobbyView = new LobbyView({
+            authClient: AuthClient,
+            walletClient: WalletClient,
+
+            // How many people are playing and waiting at each
+            // table: the server's counts, shown as they arrive.
+            activityClient: LobbyClient,
+
+            // The FRIENDS strip above CHOOSE A MATCH: names and who
+            // is online, from GET /api/friends.
+            friendsClient: FriendsClient,
+            onDeposit: (info) => { openDepositFromLobby(info); },
+            onFairPlay: () => { fairPlay.open(); }
+        });
+
+        // MATCH is the live 3D table: no overlay of its own, so
+        // an empty div keeps the state machine total. The HUD
+        // owns the in-match UI. RESULT is now a real overlay -
+        // see matchResultView below.
+        const matchEl = document.createElement("div");
+
+        // ---- SEARCHING ----
+        //
+        // Built here rather than in AppShell or ViewState: those
+        // two are deliberately DOM-free so they can be tested
+        // without a browser. This is the only place that owns
+        // elements, so it is the only place that makes one.
+        //
+        // The Cancel button is the whole point. Between
+        // matchmaking:join and paidGame:started the player's
+        // stake is LOCKED, and until this existed the only way
+        // out was the 10-minute reaper.
+        const searchingEl = document.createElement("div");
+
+        // --show always (2026-12-07). .p3d-over is opacity 0 with no
+        // pointer events until --show is added, and nothing ever
+        // added it here: the whole time a player searched they saw
+        // a bare table, and a tap on CANCEL landed on the canvas
+        // behind it. ViewState still hides this with display: none
+        // whenever it is not the current view.
+        searchingEl.className = "p3d-overlay p3d-over p3d-over--show";
+
+        const searchingCard = document.createElement("div");
+
+        // An arena card (2026-12-07). "p3d-card" was never styled
+        // anywhere, so the search showed as loose text over the
+        // table. p3d-over__card is the panel every other overlay
+        // uses; p3d-search lays it out (arenaTheme.js), and
+        // p3d-search--found is added while both seats are filled.
+        searchingCard.className = "p3d-card p3d-over__card p3d-search";
+
+        // The radar: two rings that keep widening out from a cue
+        // ball while the server looks. Decoration only, hidden from
+        // screen readers; it stops (and turns lime) once an
+        // opponent is found, and is still for anyone whose device
+        // asks for reduced motion.
+        const searchingRadar = document.createElement("div");
+
+        searchingRadar.className = "p3d-search__radar";
+        searchingRadar.setAttribute("aria-hidden", "true");
+
+        for (let i = 0; i < 2; i += 1) {
+            const ring = document.createElement("span");
+            ring.className = "p3d-search__ring";
+            searchingRadar.append(ring);
+        }
+
+        const searchingBall = document.createElement("span");
+
+        searchingBall.className = "p3d-search__ball";
+        searchingRadar.append(searchingBall);
+
+        const searchingTitle = document.createElement("div");
+
+        searchingTitle.className = "p3d-search__title";
+        searchingTitle.textContent = "FINDING OPPONENT";
+
+        // Which room, and what it costs. Filled from the tier the
+        // player picked; both lines stay empty until then rather
+        // than showing a stake nobody selected.
+        const searchingRoom = document.createElement("div");
+
+        searchingRoom.className = "p3d-search__room";
+
+        const searchingFee = document.createElement("div");
+
+        searchingFee.className = "p3d-search__fee";
+
+        // The OPPONENT FOUND panel. Hidden until both seats are
+        // filled. Player identity is shown by SEAT, not by name:
+        // the session payload carries userId and seatNumber only,
+        // and inventing a display name here would mean either a
+        // server protocol change or a guess.
+        const searchingVs = document.createElement("div");
+
+        searchingVs.className = "p3d-search__vs p3d-hidden";
+
+        // YOU  VS  <name>. The name arrives with the server's
+        // matchmaking:update once the second seat is filled (the
+        // same username the table shows) - until then, and if it
+        // never does, the seat just says OPPONENT.
+        const searchingYou = document.createElement("span");
+
+        searchingYou.className = "p3d-search__seat";
+        searchingYou.textContent = "YOU";
+
+        const searchingVsMid = document.createElement("span");
+
+        searchingVsMid.className = "p3d-search__vs-mid";
+        searchingVsMid.textContent = "VS";
+
+        const searchingThem = document.createElement("span");
+
+        searchingThem.className = "p3d-search__seat p3d-search__seat--them";
+        searchingThem.textContent = "OPPONENT";
+
+        searchingVs.append(searchingYou, searchingVsMid, searchingThem);
+
+        // Both players' ratings once the seats are filled, and how
+        // the two were put together (2026-12-08). The server pairs
+        // on the venue and time waited, nothing else, so that is
+        // what the line says.
+        const searchingRatings = document.createElement("div");
+
+        searchingRatings.className = "p3d-search__ratings";
+
+        const searchingFair = document.createElement("div");
+
+        searchingFair.className = "p3d-search__fair";
+        searchingFair.textContent =
+            "Seated in the order players arrive at this venue. Rating plays no part.";
+
+        // How long this search has been running, m:ss. Counts while
+        // looking, holds once an opponent is found.
+        const searchingClock = document.createElement("div");
+
+        searchingClock.className = "p3d-search__clock";
+
+        const searchingStatus = document.createElement("div");
+
+        searchingStatus.className = "p3d-lobby__status";
+
+        // Secondary, not lime: on this screen the thing to do is
+        // wait, and CANCEL is the way out rather than the action.
+        const cancelButton = document.createElement("button");
+
+        cancelButton.type = "button";
+        cancelButton.className = "p3d-btn p3d-btn--secondary";
+        cancelButton.textContent = "CANCEL";
+
+        searchingCard.append(
+            searchingRadar,
+            searchingTitle,
+            searchingRoom,
+            searchingFee,
+            searchingClock,
+            searchingVs,
+            searchingRatings,
+            searchingFair,
+            searchingStatus,
+            cancelButton
+        );
+
+        searchingEl.append(searchingCard);
+
+        container.append(matchEl, searchingEl);
+
+        // ---- PROGRESSION SCREENS ----
+        //
+        // Overlays on the same running scene, exactly like the
+        // lobby. Each is display-only: they read from
+        // ProfileClient and hold no rating, XP or money logic.
+        const profileView = new ProfileView({
+            profileClient: ProfileClient,
+            onBack: () => viewState.show(VIEW.LOBBY),
+            // Same sign-out as before, only the button moved: the
+            // lobby's logout() clears the session and the shell
+            // takes the player to the sign-in screen.
+            onLogout: () => lobbyView.logout(),
+            // The cue shop (2026-12-08): the server sells and records;
+            // this repaints the cue and re-reads the balance.
+            cuesClient: CuesClient,
+            onCueEquipped: (skinId) => applyCueSkin(skinId),
+            onCuePurchased: () => lobbyView.refreshBalance(),
+            onAvatarChanged: (avatar) => { myAvatar = avatar; }
+        });
+
+        const leaderboardView = new LeaderboardView({
+            profileClient: ProfileClient,
+
+            // THIS WEEK (2026-12-08): the league table.
+            leagueClient: LeagueClient,
+            authClient: AuthClient,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
+        // Friends (2026-12-07): requests, the list and who is
+        // online. No match or money path behind it.
+        const friendsView = new FriendsView({
+            friendsClient: FriendsClient,
+            onBack: () => viewState.show(VIEW.LOBBY),
+            onChange: () => lobbyView.refreshFriends(),
+
+            // WATCH (2026-12-08): asks the server; it decides.
+            onWatch: (friend) => {
+                if (!requestWatch(friend)) {
+                    friendsView._status(
+                        WATCH_REFUSAL_WORDS.UNAVAILABLE, "bad");
+                }
+            }
+        });
+
+        // Where the watching flow says what happened: the friends
+        // page's own status line, and a fresh list under it.
+        watchNotice = (text, kind = "good") => {
+            friendsView.refresh();
+            if (text) {
+                friendsView._status(text, kind);
+            }
+        };
+
+        // ---- WALLET (CP215) ----
+        //
+        // Display-only, like the two above. It holds no balance of
+        // its own: every figure on it came from GET /wallet/me and
+        // GET /wallet/me/transactions, both authenticated and both
+        // taking no user parameter. Deposit and withdrawal are
+        // rendered as unavailable because they ARE unavailable -
+        // there is no payment rail and payout sending is disabled.
+        const walletPanel = new WalletPanel({
+            client: WalletClient,
+
+            // The player's own deposit limit, under LIMITS & TIME
+            // CHECK. The server enforces it; this only shows it.
+            limitsClient: ResponsibleClient,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
+        // ---- TOURNAMENTS ----
+        //
+        // Two overlays on the same running scene. Both are
+        // display-only: every figure they show - entry fee, pool,
+        // bracket, champion, payout - was computed server-side
+        // and arrives over TournamentClient. Neither file
+        // contains a prize split or an advancement rule.
+        tournamentDetailView = new TournamentDetailView({
+            tournamentClient: TournamentClient,
+            authClient: AuthClient,
+
+            onBack: () => viewState.show(VIEW.TOURNAMENT),
+
+            // Joining and leaving the tournament's socket room
+            // follows the screen. The SERVER decides whether the
+            // join is allowed; this only asks.
+            // Asking is PENDING, not success. The server answers
+            // on tournament:subscribed and that answer is the
+            // only thing that sets SUBSCRIBED.
+            onSubscribe: (id) => {
+                tournamentSession.markSubscribePending(id);
+                network.subscribeTournament(id);
+            },
+
+            onUnsubscribe: (id) => network.unsubscribeTournament(id),
+
+            // The PLAY YOUR MATCH button. It does not ready
+            // anything itself - it asks the session, which
+            // re-reads from the server before deciding. That
+            // keeps ONE route from a bracket into a table
+            // (onEnterMatch, below) rather than two that could
+            // drift apart.
+            onPlayMatch: (matchId) => tournamentSession
+                .enterMatch(matchId),
+
+            // The SAME confirmation the list uses. The detail
+            // screen had no entry action at all before this - a
+            // player who opened a tournament had to go back to the
+            // list to enter it - and adding a second register()
+            // call here would have meant two join paths, only one
+            // of which warned what the entry fee costs.
+            onJoin: (tournament) => {
+
+                if (tournamentJoinDialog) {
+                    tournamentJoinDialog.show(tournament);
+                }
+
+            },
+
+            // ---- LEAVE (the knockout waiting room) ----
+            //
+            // The server decides; this only asks. On success the
+            // seat and the entry are already back (the server
+            // committed), so the player returns to the lobby with
+            // the amount said plainly and a fresh balance. On a
+            // refusal the screen says why and gives the button back.
+            onLeave: async (tournament) => {
+
+                const id = tournament && tournament.id;
+
+                if (!id) {
+                    return;
+                }
+
+                const result = await TournamentClient.leave(id);
+
+                if (!result.ok) {
+                    tournamentDetailView.setLeaveError(result.reason);
+                    tournamentDetailView.refresh();
+                    return;
+                }
+
+                tournamentDetailView.leave();
+
+                if (tournamentSession.tournamentId === id) {
+                    tournamentSession.unfollow();
+                }
+
+                viewState.show(VIEW.LOBBY);
+                lobbyView.refreshBalance();
+                lobbyView.showFeedback("LEFT_KNOCKOUT", {
+                    refundedUnits: result.refundedUnits
+                });
+
+            }
+        });
+
+        // ---- THE IN-MATCH BRACKET (G5) ----
+        //
+        // NOT registered with viewState, deliberately. ViewState
+        // shows exactly one view and hides the rest, so
+        // registering this would hide VIEW.MATCH - the one thing
+        // the overlay exists to avoid. It is a layer over the live
+        // table instead, and the match underneath is never left.
+        //
+        // It is given no client and no session, only snapshots, so
+        // it cannot fetch, subscribe, unsubscribe, ready or enter
+        // a match. That is structural rather than a rule to
+        // remember.
+        tournamentOverlay = new TournamentOverlay({
+            authClient: AuthClient
+        });
+
+        tournamentOverlay.mount(container);
+
+        // ---- THE BRACKET-MATCH RESULT CARD (G6) ----
+        //
+        // Also a layer rather than a ViewState entry: it sits over
+        // TOURNAMENT_DETAIL, so VIEW BRACKET is a dismiss and not
+        // a navigation. Given no client and no session - only a
+        // payload and a snapshot - so it cannot fetch, ready or
+        // enter anything.
+        tournamentResultView = new TournamentResultView({
+            authClient: AuthClient,
+
+            onReturnToLobby: () => viewState.show(VIEW.LOBBY),
+
+            // ---- PLAY NEXT MATCH ----
+            //
+            // The SAME entry path as the bracket's own PLAY
+            // button: enterMatch() re-reads from the server, checks
+            // the refreshed state is playable and that the id
+            // matches the server's my-match, and only then readies.
+            // No second matchmaking route exists, the client never
+            // picks the opponent or the match, and the server
+            // re-authorises the ready regardless.
+            onPlayNextMatch: (matchId) => {
+
+                if (!tournamentSession || !matchId) {
+                    return;
+                }
+
+                tournamentSession.enterMatch(matchId);
+
+            }
+        });
+
+        tournamentResultView.mount(container);
+
+        // Escape closes it. Bound here rather than inside the
+        // overlay: this listener lives for the whole page, and a
+        // component that outlives every match should not be the
+        // thing holding a document-level key handler.
+        //
+        // It returns early unless the board is open, so it changes
+        // nothing about 1v1 play or any other screen.
+        document.addEventListener("keydown", (event) => {
+
+            if (tournamentOverlay) {
+                tournamentOverlay.handleKeydown(event);
+            }
+
+            if (tournamentResultView) {
+                tournamentResultView.handleKeydown(event);
+            }
+
+            if (tournamentJoinDialog) {
+                tournamentJoinDialog.handleKeydown(event);
+            }
+
+        });
+
+        const tournamentLobbyView = new TournamentLobbyView({
+            tournamentClient: TournamentClient,
+            onBack: () => viewState.show(VIEW.LOBBY),
+
+            onOpen: (id) => {
+                viewState.show(VIEW.TOURNAMENT_DETAIL);
+                tournamentDetailView.open(id);
+                tournamentSession.follow(id).refresh();
+            },
+
+            // Joining from the LIST subscribes too. Otherwise a
+            // player who never opened the detail screen would
+            // miss their own tournament starting.
+            onRegistered: (id) => {
+                tournamentSession.follow(id);
+                tournamentSession.markSubscribePending(id);
+                network.subscribeTournament(id);
+                tournamentSession.refresh();
+            },
+
+            // ---- CONFIRM BEFORE SPENDING ----
+            //
+            // The entry fee is escrowed on registration, so a
+            // mis-tap on a phone used to cost real money with no
+            // warning. The dialog shows the SERVER's fee, pool and
+            // balance and then calls the SAME register endpoint.
+            onConfirmJoin: (tournament) => {
+
+                if (tournamentJoinDialog) {
+                    tournamentJoinDialog.show(tournament);
+                }
+
+            }
+        });
+
+        // Built after the lobby so it can hand a successful join
+        // straight back into the lobby's existing follow-and-
+        // subscribe path - no second registration route exists.
+        tournamentJoinDialog = new TournamentJoinDialog({
+            tournamentClient: TournamentClient,
+            walletClient: WalletClient,
+
+            onJoined: (id) => {
+
+                // Exactly what a list-page join already did.
+                tournamentSession.follow(id);
+                tournamentSession.markSubscribePending(id);
+                network.subscribeTournament(id);
+                tournamentSession.refresh();
+
+                // Both screens are re-read from the server rather
+                // than incremented locally: the count after a join
+                // is the server's to state, and whichever screen
+                // the player joined from must show it.
+                tournamentLobbyView.refresh();
+
+                // Harmless when the detail screen was never
+                // opened - refresh() returns early without a
+                // tournament id.
+                tournamentDetailView.refresh();
+
+            },
+
+            onViewTournament: (id) => {
+                viewState.show(VIEW.TOURNAMENT_DETAIL);
+                tournamentDetailView.open(id);
+                tournamentSession.follow(id).refresh();
+            },
+
+            // The existing deposit affordance lives on the lobby.
+            onDeposit: () => viewState.show(VIEW.LOBBY)
+        });
+
+        tournamentJoinDialog.mount(container);
+
+        // ---- THE SESSION ----
+        //
+        // The piece that turns a bracket event into an actual
+        // game. Before it, tournament:matchReady only refreshed a
+        // screen and the player had nowhere to go.
+        //
+        // It holds no gameplay: onEnterMatch is the SAME
+        // readyPaidMatch the 1v1 lobby calls, so the table still
+        // opens on the server's paidGame:started, and settlement,
+        // forfeit and disconnect all keep running through the one
+        // funnel they already used.
+        //
+        // onEnterMatch fires ONLY from the PLAY YOUR MATCH button,
+        // never from a bracket event. A tournament match is real
+        // money, and a player who is not at the keyboard when the
+        // bracket moves must not be seated at one and forfeited.
+        tournamentSession = new TournamentSession({
+            tournamentClient: TournamentClient,
+            authClient: AuthClient,
+
+            // The bracket produced a match for this player. Show
+            // it; do not start it. The button lives on the detail
+            // view, so that is where they need to be looking -
+            // this replaces the old jump straight into the game
+            // with a jump to the screen that offers it.
+            //
+            // ---- ONLY FOR THE TOURNAMENT BEING SHOWN ----
+            //
+            // A player entered in two tournaments receives events
+            // from both. This callback ignored its tournamentId
+            // argument and navigated unconditionally, so a match
+            // becoming ready in tournament A would show the
+            // TOURNAMENT_DETAIL screen - which is displaying B.
+            // The player was bounced to a screen that had nothing
+            // to do with the event, and the screen it landed on
+            // did not offer the match that triggered it.
+            //
+            // The id comes from the SERVER's payload, via
+            // _offerIfMine, so this is a real identity check
+            // rather than a guess. A's offer is still recorded by
+            // the session and still surfaces the moment the player
+            // opens A - it simply no longer hijacks B.
+            onMatchOffered: (matchId, tournamentId) => {
+
+                if (viewState.getCurrentView() === VIEW.MATCH) {
+                    return;
+                }
+
+                // Foreign tournament: the player is deliberately
+                // looking at something else. Do not move them.
+                if (tournamentId &&
+                    tournamentId !== tournamentSession.tournamentId) {
+                    return;
+                }
+
+                viewState.show(VIEW.TOURNAMENT_DETAIL);
+
+            },
+
+            onEnterMatch: (matchId) => {
+
+                if (!matchId) {
+                    return;
+                }
+
+                // A fresh attempt clears the previous refusal, so
+                // a stale "that match is not yours" cannot sit
+                // over a match that is now legitimately starting.
+                tournamentDetailView.setRefusalNotice(null);
+
+                network.matchId = matchId;
+                network.readyPaidMatch(matchId);
+
+            },
+
+            // The player's own screen follows their state. A
+            // finished tournament lands on the detail view, which
+            // is where the champion and the server's payouts are
+            // shown.
+            onStateChange: (state) => {
+
+                tournamentDetailView.setPlayerState(state);
+
+                if (state === TOURNAMENT_STATE.PLAYING) {
+                    return;
+                }
+
+                if (TERMINAL_STATES.includes(state) &&
+                    viewState.getCurrentView() === VIEW.MATCH) {
+
+                    viewState.show(VIEW.TOURNAMENT_DETAIL);
+
+                }
+
+            },
+
+            onRefresh: () => {
+
+                tournamentDetailView.applySession(tournamentSession);
+
+                // The bracket moved while the player was looking
+                // at it. Redraw from the snapshot the session just
+                // produced - no polling, no second subscription,
+                // no fetch of its own.
+                if (tournamentOverlay &&
+                    tournamentOverlay.isOpen()) {
+
+                    tournamentOverlay.update(
+                        tournamentSession.snapshot());
+
+                }
+
+                // The result card was shown from the settled
+                // payload, possibly before this refetch landed.
+                // Feed it the fresh standing so a card that said
+                // VICTORY becomes CHAMPION in place.
+                if (tournamentResultView) {
+
+                    tournamentResultView.applySnapshot(
+                        tournamentSession.snapshot());
+
+                }
+
+            },
+
+            onFinished: (snapshot) => {
+
+                tournamentDetailView.applyFinished({
+                    tournamentId: snapshot.tournamentId,
+                    championId: snapshot.championId,
+                    payouts: snapshot.payouts
+                });
+
+                if (tournamentOverlay &&
+                    tournamentOverlay.isOpen()) {
+
+                    tournamentOverlay.update(
+                        tournamentSession.snapshot());
+
+                }
+
+                // ---- EITHER ORDER MUST WORK ----
+                //
+                // Winning the final emits TOURNAMENT_ADVANCE and
+                // tournament:finished with no guaranteed order.
+                // finished-first: the snapshot already says
+                // CHAMPION and show() renders it that way.
+                // advance-first: the card is up saying VICTORY and
+                // this upgrades it. One card either way - the call
+                // is a no-op when nothing is showing.
+                if (tournamentResultView) {
+                    tournamentResultView.applySnapshot(snapshot);
+                }
+
+                // ---- J3: DO NOT YANK A PLAYER OFF A LIVE TABLE ----
+                //
+                // This navigated unconditionally, unlike its two
+                // siblings above which both check VIEW.MATCH. A
+                // tournament:finished arriving mid-game would have
+                // pulled the player off a running table - and if
+                // that table were their own final, off a match
+                // whose result was still settling.
+                //
+                // The finished payload is NOT dropped: the detail
+                // view has already been given it, so the champion
+                // and the server's payouts are waiting the moment
+                // the match ends and the normal gameOver path
+                // shows that screen. Only the navigation is
+                // deferred, and only while a table is live.
+                if (viewState.getCurrentView() === VIEW.MATCH) {
+                    return;
+                }
+
+                viewState.show(VIEW.TOURNAMENT_DETAIL);
+
+            }
+        });
+
+        // Every tournament event means "the bracket moved". The
+        // session refetches from the server rather than patching
+        // itself from the payload - an event says that something
+        // changed, the server says what it changed to. A forged
+        // or replayed payload therefore buys an attacker one
+        // redundant GET and nothing else.
+        network.onTournamentMatchReady = (data) => {
+            tournamentSession.handleMatchReady(data);
+            tournamentDetailView.applyChanged(data);
+        };
+
+        // Round one arrives on tournament:started rather than
+        // tournament:matchReady, but it is the same thing: a
+        // bracket match this player may now play. Routed through
+        // the same handler so the first match behaves exactly
+        // like the third.
+        network.onTournamentStarted = (data) => {
+            tournamentSession.handleStarted(data);
+            tournamentDetailView.applyChanged(data);
+        };
+
+        network.onTournamentRegistrationChanged = (data) =>
+            tournamentDetailView.applyChanged(data);
+
+        network.onTournamentFinished = (data) => {
+            tournamentSession.handleFinished(data);
+            tournamentDetailView.applyFinished(data);
+        };
+
+        // ---- RECONNECT ----
+        //
+        // The server rejoins the socket to its tournament rooms
+        // from tournament_players; this rebuilds the CLIENT's
+        // picture the same way - by asking. Nothing is restored
+        // from local state, because local state is exactly what a
+        // reconnect cannot vouch for.
+        // ---- G1: A REFUSED SUBSCRIPTION MUST NOT BE SILENT ----
+        //
+        // NetworkManager has always fired this callback and
+        // nothing consumed it, so a refusal reached the console
+        // and stopped there. The player kept looking at a detail
+        // screen that had quietly stopped updating, with no way
+        // to tell a finished tournament from a dead socket.
+        //
+        // The screen does NOT become wrong when this happens -
+        // the bracket came from REST, which does not depend on
+        // the socket room - so the correct behaviour is to say
+        // "this is a snapshot now" and re-read, not to navigate
+        // anywhere. Nothing here routes to the lobby, and nothing
+        // retries the subscription: three of the four refusal
+        // reasons are permanent for this client, and retrying
+        // inside the refusal handler is how a storm starts.
+        network.onTournamentSubscribed = (payload) => {
+
+            if (!tournamentSession.handleSubscribed(payload)) {
+                return;
+            }
+
+            tournamentDetailView.setSubscriptionNotice(
+                tournamentSession.isSubscribed
+                    ? null
+                    : tournamentSession.subscriptionReason
+            );
+
+        };
+
+        // A reconnect. The server rejoined the rooms and named
+        // them, so a tournament in that list is confirmed live
+        // again and any stale refusal notice can go.
+        network.onTournamentResubscribed = (payload) => {
+
+            if (tournamentSession.handleResubscribed(payload)) {
+                tournamentDetailView.setSubscriptionNotice(null);
+            }
+
+            tournamentSession.restore();
+
+        };
+
+        matchResultView = new MatchResultView({
+            authClient: AuthClient,
+
+            // The coin shower's sound (2026-12-08). Through the
+            // game's own sound engine, so the mute button rules it.
+            onCoins: () => {
+                if (gameSound) {
+                    gameSound.coins();
+                }
+            },
+
+            // The table PLAY AGAIN replays, named on the card.
+            playAgainInfo: () => lobbyView.playAgainSummary(),
+
+            // REPORT THIS MATCH (2026-12-08): four reasons, one
+            // request. Only a paid match has an id the server can
+            // find again, so a practice game shows no link.
+            reportClient: {
+                reasons: REPORT_REASONS,
+                canReport: (matchId) => MATCH_ID_PATTERN.test(matchId),
+                reportMatch: (matchId, reason) =>
+                    FairPlayClient.reportMatch(matchId, reason)
+            },
+
+            // PLAY AGAIN replays the same table (2026-12-07): back to
+            // the lobby, then the lobby's OWN PLAY AGAIN - the venue
+            // button's guarded path, so a short balance still goes to
+            // Deposit and a double tap still sends one join. It waits
+            // for the fresh balance first: the figure from before the
+            // match would be wrong both ways. When the lobby has
+            // nothing to replay or is not armed, the player simply
+            // lands in the lobby, as before. No join is emitted here.
+            onPlayAgain: async () => {
+                try {
+                    await lobbyView.refreshBalance();
+                } catch {
+                    // the lobby shows "Balance unavailable" itself
+                }
+                viewState.show(VIEW.LOBBY);
+                if (typeof lobbyView.playAgain === "function") {
+                    lobbyView.playAgain();
+                }
+            },
+
+            onReturnToLobby: () => {
+                lobbyView.refreshBalance();
+                viewState.show(VIEW.LOBBY);
+            }
+        });
+
+        profileView.mount(container);
+        leaderboardView.mount(container);
+        friendsView.mount(container);
+        tournamentLobbyView.mount(container);
+        tournamentDetailView.mount(container);
+        matchResultView.mount(container);
+
+        // How long OPPONENT FOUND may sit before CANCEL comes back
+        // (see setFound), and the timer that brings it back.
+        const FOUND_STALL_MS = 15000;
+        let foundStallTimer = null;
+
+        // The search clock (2026-12-07). Started by setStake, which
+        // AppShell calls as each search begins; held by setFound;
+        // it stops itself once the screen is no longer showing.
+        let searchStartedAt = 0;
+        let searchClockTimer = null;
+
+        const stopSearchClock = () => {
+            clearTimeout(searchClockTimer);
+            searchClockTimer = null;
+        };
+
+        const showSearchClock = () => {
+            const seconds = Math.max(0,
+                Math.floor((Date.now() - searchStartedAt) / 1000));
+            searchingClock.textContent =
+                `${Math.floor(seconds / 60)}:` +
+                String(seconds % 60).padStart(2, "0");
+        };
+
+        // A chain of one-second timeouts rather than an interval:
+        // each tick books the next only while the screen is showing,
+        // so a hidden search screen costs nothing.
+        const startSearchClock = () => {
+            stopSearchClock();
+            searchStartedAt = Date.now();
+            showSearchClock();
+            const tick = () => {
+                if (searchingEl.style.display === "none") {
+                    searchClockTimer = null;
+                    return;
+                }
+                showSearchClock();
+                searchClockTimer = setTimeout(tick, 1000);
+            };
+            searchClockTimer = setTimeout(tick, 1000);
+        };
+
+        // The shape AppShell expects: a status line and an
+        // onCancel slot it fills in. setStake and setFound are
+        // additive - AppShell probes for them and works without
+        // them, which is what keeps its DOM-free tests valid.
+        const searchingView = {
+            element: searchingEl,
+            onCancel: null,
+
+            setStatus(text) {
+                searchingStatus.textContent = text || "";
+            },
+
+            /** The room the player queued for. */
+            setStake(tier) {
+
+                // Venues carry their own full names since
+                // 2026-12-07 ("DOWNTOWN LONDON"), so no " ROOM".
+                searchingRoom.textContent = tier
+                    ? tier.name
+                    : "";
+
+                // Entry, and what the winner is paid once the fee
+                // is off the pot (2026-12-08) - the same figure the
+                // venue card shows, from the same function.
+                searchingFee.textContent = tier
+                    ? `Entry ${formatUsdt(tier.entryFeeUnits, { group: true })}` +
+                      ` · winner gets ${formatUsdt(winnerPrizeUnits(tier), { group: true })}` +
+                      ` after the ${platformFeePercentText()} fee`
+                    : "";
+
+                // A new search: the clock starts again from 0:00 and
+                // the opponent's seat forgets the last name.
+                searchingThem.textContent = "OPPONENT";
+                searchingRatings.textContent = "";
+
+                if (tier) {
+                    startSearchClock();
+                } else {
+                    stopSearchClock();
+                    searchingClock.textContent = "";
+                }
+
+            },
+
+            /**
+             * The other seat's username, from the server's
+             * matchmaking:update (AppShell probes for this). Shown
+             * as text, never as markup.
+             */
+            setOpponent(name, rating = null, myRating = null) {
+                const clean = typeof name === "string" ? name.trim() : "";
+                searchingThem.textContent = clean || "OPPONENT";
+
+                // Both ratings, as the server sent them with the
+                // seats (2026-12-08). Whole numbers only; anything
+                // else and the line stays empty rather than guess.
+                const theirs = Number.isInteger(rating) ? rating : null;
+                const mine = Number.isInteger(myRating) ? myRating : null;
+
+                searchingRatings.textContent = theirs === null
+                    ? ""
+                    : (mine === null
+                        ? `Their rating ${theirs.toLocaleString("en-US")}`
+                        : `Your rating ${mine.toLocaleString("en-US")}` +
+                          ` · theirs ${theirs.toLocaleString("en-US")}`);
+            },
+
+            /**
+             * Both seats are filled. Informational only - the
+             * table still opens on the server's paidGame:started,
+             * never on a click here. A manual gate would let a
+             * player sit on a locked stake indefinitely.
+             */
+            setFound(found) {
+
+                searchingTitle.textContent = found
+                    ? "OPPONENT FOUND"
+                    : "FINDING OPPONENT";
+
+                searchingVs.className = found
+                    ? "p3d-search__vs"
+                    : "p3d-search__vs p3d-hidden";
+
+                searchingCard.className = found
+                    ? "p3d-card p3d-over__card p3d-search p3d-search--found"
+                    : "p3d-card p3d-over__card p3d-search";
+
+                if (found === true) {
+                    stopSearchClock();
+                }
+
+                cancelButton.className = found
+                    ? "p3d-btn p3d-btn--secondary p3d-btn--disabled"
+                    : "p3d-btn p3d-btn--secondary";
+
+                cancelButton.disabled = found === true;
+
+                // ---- AN OPPONENT WHO NEVER ARRIVES (2026-12-07) ----
+                //
+                // A player who queued and then closed the app stays
+                // in the queue until the 10-minute reaper, and the
+                // next player at that table is paired with them:
+                // OPPONENT FOUND, stake locked, CANCEL off, and the
+                // table never opens. Seen on staging. A real start
+                // follows within a second or two, so after
+                // FOUND_STALL_MS the way out comes back. The server
+                // already lets either seat cancel a match that has
+                // not started, and refunds both.
+                clearTimeout(foundStallTimer);
+                foundStallTimer = null;
+
+                if (found === true) {
+                    foundStallTimer = setTimeout(() => {
+                        foundStallTimer = null;
+                        cancelButton.className = "p3d-btn p3d-btn--secondary";
+                        cancelButton.disabled = false;
+                        searchingStatus.textContent =
+                            "Your opponent has not connected. " +
+                            "Cancel to get your entry back.";
+                    }, FOUND_STALL_MS);
+                }
+
+            }
+        };
+
+        cancelButton.addEventListener("click", () => {
+
+            // Disabled immediately: cancelling twice would emit a
+            // second matchmaking:cancel, which the server treats
+            // as an already-cancelled no-op but which has no
+            // business being sent.
+            cancelButton.disabled = true;
+
+            if (typeof searchingView.onCancel === "function") {
+                searchingView.onCancel();
+            }
+
+        });
+
+        loginView.mount(container);
+        lobbyView.mount(container);
+
+        viewState.register(VIEW.LOGIN, loginView.element);
+        viewState.register(VIEW.LOBBY, lobbyView.element);
+        viewState.register(VIEW.SEARCHING, searchingEl);
+        viewState.register(VIEW.MATCH, matchEl);
+        viewState.register(VIEW.RESULT, matchResultView.element);
+        viewState.register(VIEW.PROFILE, profileView.element);
+        viewState.register(VIEW.WALLET, walletPanel.mount(container));
+        viewState.register(
+            VIEW.LEADERBOARD, leaderboardView.element);
+        viewState.register(VIEW.FRIENDS, friendsView.element);
+        viewState.register(
+            VIEW.TOURNAMENT, tournamentLobbyView.element);
+        viewState.register(
+            VIEW.TOURNAMENT_DETAIL, tournamentDetailView.element);
+
+        // Sidebar navigation. Each screen refetches on entry -
+        // a profile is stale the moment a match ends, and a
+        // cached one would show a rating the server has moved.
+        lobbyView.onNavigate = (id) => {
+
+            if (id === "profile") {
+                viewState.show(VIEW.PROFILE);
+                profileView.refresh();
+                return;
+            }
+
+            if (id === "leaderboard") {
+                viewState.show(VIEW.LEADERBOARD);
+                leaderboardView.refresh(1);
+                return;
+            }
+
+            if (id === "friends") {
+                viewState.show(VIEW.FRIENDS);
+                friendsView.refresh();
+                return;
+            }
+
+            if (id === "wallet") {
+                viewState.show(VIEW.WALLET);
+
+                // Refetched on entry, never cached: a stake locked
+                // for a match that has since settled would leave a
+                // remembered balance wrong in the direction that
+                // matters most.
+                walletPanel.load();
+                return;
+            }
+
+            if (id === "tournament") {
+                viewState.show(VIEW.TOURNAMENT);
+                tournamentLobbyView.refresh();
+            }
+
+        };
+
+        // ---- THE MENU ON EVERY PAGE (2026-12-08) ----
+        //
+        // The pages behind the lobby's menu had only BACK TO LOBBY.
+        // They now carry the same menu, so any page is one tap from
+        // any other. It goes through the lobby's own handler above;
+        // PLAY is the lobby itself.
+        const pageNav = new PageNav({
+            icons: NAV_ICONS,
+            onNavigate: (id) => {
+                if (id === "play") {
+                    viewState.show(VIEW.LOBBY);
+                    return;
+                }
+                lobbyView.onNavigate(id);
+            }
+        });
+
+        if (pageNav.element) {
+            document.body.appendChild(pageNav.element);
+        }
+
+        const PAGE_OF_VIEW = {
+            [VIEW.PROFILE]: "profile",
+            [VIEW.LEADERBOARD]: "leaderboard",
+            [VIEW.WALLET]: "wallet",
+            [VIEW.TOURNAMENT]: "tournament",
+            [VIEW.TOURNAMENT_DETAIL]: "tournament",
+            [VIEW.FRIENDS]: "friends"
+        };
+
+        // The menu replaces BACK TO LOBBY on these pages. The buttons
+        // stay in the page (their handlers and tests are untouched)
+        // and are simply not shown.
+        for (const page of [profileView, leaderboardView, friendsView,
+            walletPanel, tournamentLobbyView]) {
+            if (page && page.backButton && page.backButton.style) {
+                page.backButton.style.display = "none";
+            }
+        }
+
+        const afterScreenAwake = viewState.onChange;
+
+        viewState.onChange = (name) => {
+
+            if (typeof afterScreenAwake === "function") {
+                afterScreenAwake(name);
+            }
+
+            const page = PAGE_OF_VIEW[name] || null;
+
+            pageNav.show(page);
+
+            // The page ends where the menu begins, so the menu never
+            // covers its last row - nor a row pinned to its foot, as
+            // the leaderboard's "You" is. Each page is a full-screen
+            // layer holding one scrolling card: the layer is cut
+            // short by the menu's height and the card fills it.
+            const element = viewState.views.get(name);
+
+            if (page && element && element.style) {
+
+                const room =
+                    `calc(${PAGE_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))`;
+
+                element.style.bottom = room;
+                element.style.height = "auto";
+
+                const card = element.firstElementChild;
+
+                if (card && card.style) {
+                    // On a phone the theme gives the card the whole
+                    // screen's height as a minimum, which would win
+                    // over a maximum: it may never be taller than
+                    // its page, and on a phone it is exactly that.
+                    card.style.maxHeight = "100%";
+                    if (getComputedStyle(card).minHeight !== "0px" &&
+                        getComputedStyle(card).minHeight !== "auto") {
+                        card.style.minHeight = "100%";
+                    }
+                }
+
+            }
+
+        };
+
+        ensureArenaTheme(document);
+
+        shell = new AppShell({
+            viewState,
+            authClient: AuthClient,
+            networkManager: network,
+            loginView,
+            lobbyView,
+            searchingView
+        });
+
+        // Play hands straight to the shell, which owns the
+        // SEARCHING lifecycle. The stake comes from the room the
+        // player picked - one of a fixed set, never typed - and
+        // the server re-checks it against its own allowlist in
+        // server/config/stakes.js regardless.
+        lobbyView.onPlay = (entryFee, tier) => {
+
+            cancelButton.disabled = false;
+
+            searchingView.setFound(false);
+            searchingView.setStake(tier);
+
+            shell.startMatchmaking(entryFee, tier);
+
+            prepareVenue(entryFee);
+
+        };
+
+        // PRACTICE (2026-12-07): free, against the computer, on this
+        // device. Nothing is sent to the server, and the table names
+        // the computer for the whole game.
+        lobbyView.onPractice = (level) => {
+            startPractice(level, lobbyView).catch((error) => {
+                console.error("[practice] could not start:", error);
+            });
+        };
+
+        // 4X / 8X / 16X: a seat in a knockout of that size at the
+        // chosen venue. The server picks or opens the event, takes
+        // the entry into escrow and starts it when the last seat
+        // fills; this only asks, then shows the event's page.
+        const QUICK_JOIN_FEEDBACK = {
+            TOURNAMENT_FULL: "TOURNAMENT_FULL",
+            REGISTRATION_CLOSED: "TOURNAMENT_CLOSED",
+            COMPLIANCE_NOT_AVAILABLE: "MAINTENANCE",
+            NETWORK: "OFFLINE",
+            TIMEOUT: "OFFLINE"
+        };
+
+        lobbyView.onTournamentPlay = async ({ size, entryFeeUnits }) => {
+
+            prepareVenue(entryFeeUnits);
+
+            const result = await TournamentClient.quickJoin(
+                size, entryFeeUnits);
+
+            lobbyView.releasePlay();
+
+            if (!result.ok) {
+                if (result.reason === "INSUFFICIENT_FUNDS") {
+                    const required = Number(result.required);
+                    const available = Number(result.available);
+                    lobbyView.showFeedback("INSUFFICIENT_BALANCE", {
+                        shortfallUnits:
+                            Number.isSafeInteger(required) &&
+                            Number.isSafeInteger(available)
+                                ? required - available : null,
+                        entryFeeUnits
+                    });
+                    return;
+                }
+                lobbyView.showFeedback(
+                    QUICK_JOIN_FEEDBACK[result.reason] || "SERVER_ERROR");
+                return;
+            }
+
+            const id = result.tournament && result.tournament.id;
+
+            if (!id) {
+                lobbyView.showFeedback("SERVER_ERROR");
+                return;
+            }
+
+            lobbyView.refreshBalance();
+            tournamentSession.follow(id);
+            tournamentSession.markSubscribePending(id);
+            network.subscribeTournament(id);
+            tournamentSession.refresh();
+            viewState.show(VIEW.TOURNAMENT_DETAIL);
+            tournamentDetailView.open(id);
+
+        };
+
+        // ---- PLAY IS LIVE ----
+        //
+        // This is the single switch for real-money 1V1. Until it
+        // was added, LobbyView constructed with playEnabled=false,
+        // no click listener was attached, and the onPlay handler
+        // above could never fire - the whole flow was wired and
+        // inert.
+        //
+        // Enabling it attaches the listener and swaps the label
+        // from "1V1 PAID MATCH — COMING SOON" to "1V1 PAID MATCH".
+        // From here a click locks a real 2 USDT escrow.
+        //
+        // Nothing else changed to switch it on: matchmaking, the
+        // SEARCHING lifecycle, ready, the server-authoritative
+        // simulation and settlement were already complete and
+        // tested. This line only stops holding them back.
+        lobbyView.setPlayEnabled(true);
+
+        // The live counts on the mode and venue cards. Asks only
+        // while the lobby is on screen; reads, never decides.
+        lobbyView.startActivity();
+
+        // ---- PLAY IT AS AN APP (2026-12-07) ----
+        //
+        // The install card at the top of the lobby, and the service
+        // worker that makes the site installable. Neither sends
+        // anything anywhere: see InstallPrompt and public/sw.js.
+        const installPrompt = new InstallPrompt().start();
+
+        if (installPrompt.element) {
+            lobbyView.mountBanner(installPrompt.element);
+        }
+
+        registerServiceWorker();
+
+        // ---- TIME CHECK ----
+        //
+        // Every 30 minutes of a signed-in session, the next time the
+        // lobby is on screen (never mid-match), a card shows how long
+        // the player has been here and - from the server's ledger -
+        // entries, payouts and the net result over that time.
+        const realityCheck = new RealityCheck({
+            doc: document,
+            client: ResponsibleClient,
+            auth: AuthClient,
+            isLobbyOnScreen: () => viewState.isVisible(VIEW.LOBBY),
+            onLogout: () => lobbyView.logout(),
+            onLimits: async () => {
+                viewState.show(VIEW.WALLET);
+                await walletPanel.load();
+                walletPanel.openLimits();
+            }
+        });
+        realityCheck.start();
+
+        // ---- THE DAILY STREAK (2026-12-08) ----
+        //
+        // With the lobby on screen, the server is asked once a day
+        // to count today, and the lobby shows the day number and the
+        // next cue. Coming in is enough: no match and no deposit
+        // keeps a streak. The count and the cue are the server's.
+        const streakChip = new StreakChip({
+            client: LeagueClient,
+            auth: AuthClient,
+            isLobbyOnScreen: () => viewState.isVisible(VIEW.LOBBY),
+            show: (words) => lobbyView.setStreak(words)
+        });
+        streakChip.start();
+
+        // ---- ACCOUNT RECOVERY ----
+        //
+        // Three full-screen pages over whatever is showing: forgot
+        // password (the login's link), reset password (the emailed
+        // link, #reset=<token>) and verify email (after sign-up, and
+        // from the wallet's CONFIRM EMAIL line). Every decision - is
+        // the link good, is the code right, may another be sent - is
+        // the server's (AccountRecoveryService).
+        let knownEmail = null;
+
+        const forgotView = new ForgotPasswordView({
+            doc: document,
+            client: AccountClient
+        });
+
+        const verifyView = new VerifyEmailView({
+            doc: document,
+            client: AccountClient,
+            onDone: () => walletPanel.setEmailVerified(true)
+        });
+
+        const resetView = new ResetPasswordView({
+            doc: document,
+            client: AccountClient,
+            onForgot: () => forgotView.open(),
+            onDone: () => {
+                // The server has revoked every session the account
+                // had; this tab's goes too, then the sign-in screen.
+                if (AuthClient.accessToken || AuthClient.hasSession) {
+                    lobbyView.logout();
+                }
+                loginView.notice(
+                    "Password saved. Log in with your new password.");
+            }
+        });
+
+        loginView.onForgot = (typed) => forgotView.open({ email: typed });
+
+        // A new account goes straight to "check your email".
+        loginView.onRegistered = (result) => {
+            const user = result && result.user;
+            if (user && user.emailVerified === false) {
+                verifyView.open({ email: user.email, afterSignUp: true });
+            }
+        };
+
+        walletPanel.onVerifyEmail = () =>
+            verifyView.open({ email: knownEmail });
+
+        // Every session answer (sign-in, sign-up, refresh) carries
+        // whether the address is confirmed; the wallet shows the
+        // CONFIRM EMAIL line while it is not.
+        AuthClient.onTokenRefreshed((_token, result) => {
+            const user = result && result.user;
+            if (user && typeof user.emailVerified === "boolean") {
+                knownEmail = typeof user.email === "string"
+                    ? user.email : null;
+                walletPanel.setEmailVerified(user.emailVerified);
+            }
+        });
+
+        // A reset link opens the reset page. The token is read once
+        // and wiped from the address bar, so it is not left in the
+        // history or passed on with a copied URL.
+        const resetToken = readResetToken(window.location.hash);
+
+        if (resetToken) {
+            try {
+                window.history.replaceState(null, "",
+                    window.location.pathname + window.location.search);
+            } catch {
+                // the page still works with the fragment in place
+            }
+            resetView.open(resetToken);
+        }
+
+        shell.start();
+
+        // ---- FACEBOOK SIGN-IN (2026-12-07) ----
+        //
+        // The button is switched on only when the server says the
+        // sign-in exists. A tap is a plain navigation to the server's
+        // route; Facebook's own page does the rest, and the server
+        // sends the browser back here with one word in ?fb=. On a
+        // success the session cookie is already set, so a refresh
+        // gives this page its access token, exactly as a reload does.
+        // Guarded: nothing here may stop the rest of the shell
+        // from starting.
+        try {
+            startFacebookSignIn(loginView, () => {
+                if (typeof loginView.onSuccess === "function") {
+                    loginView.onSuccess();
+                }
+            });
+        } catch (error) {
+            console.error("[facebook] sign-in setup failed:", error && error.message);
+        }
+
+        // ---- GOOGLE SIGN-IN (2026-12-11) ----
+        //
+        // Same shape as Facebook above: the button is switched on
+        // only when the server says the sign-in exists, a tap is a
+        // plain navigation to the server's route, Google's own page
+        // does the rest, and the server sends the browser back here
+        // with one word in ?google=. Guarded the same way.
+        try {
+            startGoogleSignIn(loginView, () => {
+                if (typeof loginView.onSuccess === "function") {
+                    loginView.onSuccess();
+                }
+            });
+        } catch (error) {
+            console.error("[google] sign-in setup failed:", error && error.message);
+        }
+
+        // ---- G2: A REFUSED BRACKET READY IS NOT A FAILED SEARCH
+        //
+        // AppShell binds onPaidMatchError to _onSearchFailed,
+        // which clears the searching state and shows the LOBBY
+        // with a matchmaking message. That is right for a 1v1 -
+        // the player was queuing and the queue failed.
+        //
+        // It is wrong for a tournament. The bracket refuses a
+        // ready for NOT_YOUR_MATCH, ELIMINATED,
+        // NODE_ALREADY_RESOLVED and friends, and none of those
+        // mean "matchmaking failed". Dropping the player into the
+        // lobby loses the tournament they are still entered in,
+        // and tells them the wrong thing about why.
+        //
+        // ---- WHY WRAP RATHER THAN REPLACE ----
+        // Assigning onPaidMatchError here would overwrite
+        // AppShell's binding and break the 1v1 path. The previous
+        // handler is captured and called for everything that is
+        // not ours, so non-tournament behaviour is byte-identical.
+        //
+        // The decision of whose match it is belongs to the
+        // session, not to this file and not to AppShell -
+        // isTournamentMatch() checks the server's own my-match
+        // answer plus the ids this session actually tried to
+        // enter. Nothing branches on the reason string.
+        const shellPaidMatchError = network.onPaidMatchError;
+
+        network.onPaidMatchError = (payload) => {
+
+            const matchId = payload && payload.matchId;
+
+            // `error` is the bracket's code; `message` is the
+            // generic ready failure. Only the id decides routing.
+            const reason = payload && payload.error
+                ? payload.error
+                : null;
+
+            const handled = tournamentSession &&
+                tournamentSession.handleMatchEntryRefused(
+                    matchId, reason);
+
+            if (handled) {
+
+                tournamentDetailView.setRefusalNotice(reason);
+
+                viewState.show(VIEW.TOURNAMENT_DETAIL);
+
+                return;
+
+            }
+
+            if (typeof shellPaidMatchError === "function") {
+                shellPaidMatchError(payload);
+            }
+
+        };
+
+        window.poolShell = shell;
+        window.poolSearching = searchingView;
+        window.poolViews = viewState;
+
+        // A match that started while the UI was still being
+        // built, or while the gameplay chunk was still in
+        // flight. No-ops unless the engine is ready too.
+        drainPendingMatch();
+
+    } catch (error) {
+
+        // Without the shell there is no way to sign in, so this
+        // is fatal to the session and must be loud.
+        console.error(
+            "UI shell failed to initialise:",
+            error
+        );
+
+    }
+
+}
+
+// ------------------------------------------------------------
+// DEBUG CONTROLS
+// ------------------------------------------------------------
+// Development only. Not wired to any production UI, and to be
+// removed once real controls exist.
+
+function installDebugKeys(gameplay) {
+
+    window.addEventListener("keydown", (event) => {
+
+        // Ignore while typing in a field, if one ever exists.
+        if (
+            event.target &&
+            /^(INPUT|TEXTAREA)$/.test(event.target.tagName)
+        ) {
+            return;
+        }
+
+        switch (event.key.toLowerCase()) {
+
+            // The 1 / 2 camera-mode keys are gone. They were the
+            // only remaining way to leave the top-down view, and
+            // gameplay is now always top-down - a debug key that
+            // can tilt the table mid-shot is not a debug key, it
+            // is a way to play a different game.
+            //
+            // setCameraMode() itself is untouched: it remains
+            // available to gameplay code.
+
+            case "r":
+                console.log("Reset:", gameplay.resetGame());
+                break;
+
+            case "b":
+                console.log(
+                    "Break request:",
+                    gameplay.breakRack(0.95)
+                );
+                break;
+
+            case "c":
+                gameplay.cue.toggleVisible();
+                break;
+
+            case "g":
+                gameplay.debugGame();
+                gameplay.debugHUD();
+                break;
+
+            case "p":
+                console.table(gameplay.physicsState().balls);
+                console.log(gameplay.physicsState());
+                break;
+
+            default:
+                break;
+
+        }
+
+    });
+
+}
+
+boot();
+
+// ============================================================
+// Facebook sign-in, client side (2026-12-07)
+// ============================================================
+
+// A function, not a const: the shell is built while this module is
+// still evaluating, before a const declared down here exists.
+function facebookResults() {
+    return {
+        cancelled: "Facebook sign-in was cancelled.",
+        email_exists: "That Facebook email already has an account here. " +
+            "Sign in with your password, then connect Facebook from the Friends screen.",
+        taken: "That Facebook account is already connected to another player.",
+        already_linked: "This account is already connected to a different Facebook account.",
+        expired: "That Facebook sign-in timed out or started in another browser. Try again.",
+        failed: "Facebook sign-in didn't work. Try again.",
+        off: "Facebook sign-in isn't switched on yet."
+    };
+}
+
+function startFacebookSignIn(loginView, signedIn) {
+
+    if (typeof window === "undefined" || !loginView) {
+        return;
+    }
+
+    loginView.onSocial = (id) => {
+        if (id === "facebook") {
+            window.location.assign(`${API_BASE}/auth/facebook/start`);
+        }
+    };
+
+    fetch(`${API_BASE}/auth/facebook/status`, { credentials: "same-origin" })
+        .then((r) => r.json())
+        .then((body) => {
+            if (body && body.success && body.enabled === true &&
+                typeof loginView.setProviderEnabled === "function") {
+                loginView.setProviderEnabled("facebook", true);
+            }
+        })
+        .catch(() => {});
+
+    const params = new URLSearchParams(window.location.search);
+    const word = params.get("fb");
+
+    if (!word) {
+        return;
+    }
+
+    // One word, read once: take it out of the address bar so a reload
+    // does not replay it.
+    params.delete("fb");
+    const rest = params.toString();
+    window.history.replaceState(null, "",
+        window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+
+    const FACEBOOK_RESULTS = facebookResults();
+
+    if (word === "ok" || word === "new" || word === "linked") {
+        AuthClient.refresh()
+            .then(() => signedIn())
+            .catch(() => loginView.showNotice &&
+                loginView.showNotice(FACEBOOK_RESULTS.failed, "error"));
+        return;
+    }
+
+    if (FACEBOOK_RESULTS[word] && typeof loginView.showNotice === "function") {
+        loginView.showNotice(FACEBOOK_RESULTS[word], word === "cancelled" ? "info" : "error");
+    }
+
+}
+
+// ============================================================
+// Google sign-in, client side (2026-12-11)
+// ============================================================
+//
+// Mirrors startFacebookSignIn above: the button is switched on
+// only when the server says the sign-in exists, a tap is a plain
+// navigation to the server's route, Google's own page does the
+// rest, and the server sends the browser back here with one word
+// in ?google=. On a success the session cookie is already set,
+// so a refresh gives this page its access token, exactly as a
+// reload does.
+//
+// The server route lives under /api/auth/google for the status
+// check and the start navigation (the same /api topology as
+// Facebook's); Google itself calls back to /auth/google/callback,
+// the redirect URI registered in the Console client - the server
+// mounts the same router there too. See googleAuth.routes.js.
+
+function googleResults() {
+    return {
+        cancelled: "Google sign-in was cancelled.",
+        email_exists: "That Google email already has an account here. " +
+            "Sign in with your password, then connect Google from your profile.",
+        taken: "That Google account is already connected to another player.",
+        already_linked: "This account is already connected to a different Google account.",
+        expired: "That Google sign-in timed out or started in another browser. Try again.",
+        failed: "Google sign-in didn't work. Try again.",
+        off: "Google sign-in isn't switched on yet."
+    };
+}
+
+function startGoogleSignIn(loginView, signedIn) {
+
+    if (typeof window === "undefined" || !loginView) {
+        return;
+    }
+
+    // Chain onto whatever onSocial already does (Facebook's):
+    // replacing it would switch Facebook off again.
+    const previousOnSocial = loginView.onSocial;
+
+    loginView.onSocial = (id) => {
+        if (id === "google") {
+            window.location.assign(`${API_BASE}/auth/google/start`);
+            return;
+        }
+        if (typeof previousOnSocial === "function") {
+            previousOnSocial(id);
+        }
+    };
+
+    fetch(`${API_BASE}/auth/google/status`, { credentials: "same-origin" })
+        .then((r) => r.json())
+        .then((body) => {
+            if (body && body.success && body.enabled === true &&
+                typeof loginView.setProviderEnabled === "function") {
+                loginView.setProviderEnabled("google", true);
+            }
+        })
+        .catch(() => {});
+
+    const params = new URLSearchParams(window.location.search);
+    const word = params.get("google");
+
+    if (!word) {
+        return;
+    }
+
+    // One word, read once: take it out of the address bar so a reload
+    // does not replay it.
+    params.delete("google");
+    const rest = params.toString();
+    window.history.replaceState(null, "",
+        window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+
+    const GOOGLE_RESULTS = googleResults();
+
+    if (word === "ok" || word === "new" || word === "linked") {
+        AuthClient.refresh()
+            .then(() => signedIn())
+            .catch(() => loginView.showNotice &&
+                loginView.showNotice(GOOGLE_RESULTS.failed, "error"));
+        return;
+    }
+
+    if (GOOGLE_RESULTS[word] && typeof loginView.showNotice === "function") {
+        loginView.showNotice(GOOGLE_RESULTS[word], word === "cancelled" ? "info" : "error");
+    }
+
+}

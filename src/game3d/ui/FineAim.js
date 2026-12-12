@@ -1,0 +1,238 @@
+// ============================================================
+// FINE AIM (2026-12-08)
+// ============================================================
+//
+// On a phone the aim follows a fingertip, and a fingertip covers
+// about a ball's width of the table: lining up a thin cut by
+// dragging alone is luck. These two buttons turn the aim a hair at
+// a time - a tap is a sixth of a degree, holding one sweeps slowly
+// and then faster - so a shot can be dragged roughly into place
+// and then trimmed.
+//
+// Input only, exactly like a drag on the cloth: it changes the
+// direction the cue points, the shot is whatever direction the aim
+// ends with, and that is sent and judged as before. The control
+// does not know the rules; it reports a turn and main3d decides
+// whether the player may aim at that moment.
+//
+// Kept out of gameplay/ (the physics digest's scope), like cueHold.
+
+const STYLE_ID = "pool3d-fineaim-style";
+
+/** One tap: a sixth of a degree, in radians. */
+export const FINE_STEP = (Math.PI / 180) / 6;
+
+/** Holding: wait this long, then repeat this often. */
+export const HOLD_DELAY_MS = 320;
+export const HOLD_EVERY_MS = 45;
+
+/** After this many repeats a held button turns three times as fast. */
+export const FAST_AFTER = 22;
+export const FAST_FACTOR = 3;
+
+const CSS = `
+.p3d-fineaim {
+    position: absolute;
+    z-index: 5;
+    display: none;
+    gap: 4px;
+    pointer-events: auto;
+    touch-action: none;
+    -webkit-user-select: none; user-select: none;
+}
+.p3d-fineaim__btn {
+    width: 30px; height: 42px;
+    padding: 0;
+    border-radius: 10px;
+    border: 1px solid rgba(198, 255, 90, 0.45);
+    background: rgba(7, 9, 6, 0.9);
+    color: #C6FF5A;
+    font: 900 20px/1 system-ui, sans-serif;
+    cursor: pointer;
+    position: relative;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+}
+/* an invisible margin round each, so a thumb need not be exact */
+.p3d-fineaim__btn::after { content: ""; position: absolute; inset: -5px -2px; }
+.p3d-fineaim__btn:active, .p3d-fineaim__btn--down { background: rgba(198, 255, 90, 0.22); }
+.p3d-fineaim::before {
+    content: "AIM"; position: absolute; left: 0; right: 0; top: -15px; text-align: center;
+    font: italic 800 12px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: 0.04em;
+    color: #C6FF5A; pointer-events: none;
+}
+/* Only on a phone's two layouts, where the aim is a finger. A mouse
+   already points exactly. */
+@media (orientation: portrait) and (max-width: 700px) {
+    .p3d-fineaim {
+        display: flex;
+        right: max(4px, env(safe-area-inset-right));
+        bottom: calc(max(26px, env(safe-area-inset-bottom)) + 84px);
+    }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+    .p3d-fineaim {
+        display: flex;
+        left: calc(max(6px, env(safe-area-inset-left)) + 10px);
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+    }
+}
+.p3d-hud--inactive .p3d-fineaim { display: none; }
+`;
+
+function ensureStyle(doc) {
+
+    if (!doc.head || doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+export default class FineAim {
+
+    /**
+     * @param {object} options
+     * @param {(turn: number) => void} options.onTurn - asked to turn
+     *   the aim by this many radians; positive is clockwise as the
+     *   player sees the table
+     * @param {Document} [options.document]
+     * @param {Function} [options.setTimeout]
+     * @param {Function} [options.clearTimeout]
+     */
+    constructor(options = {}) {
+
+        const {
+            onTurn = null,
+            document: doc = (typeof document !== "undefined" ? document : null),
+            setTimeout: setTimer = (typeof setTimeout === "function"
+                ? (fn, ms) => setTimeout(fn, ms) : null),
+            clearTimeout: clearTimer = (typeof clearTimeout === "function"
+                ? (id) => clearTimeout(id) : null)
+        } = options;
+
+        this.onTurn = onTurn;
+        this.doc = doc;
+        this._setTimer = setTimer;
+        this._clearTimer = clearTimer;
+
+        this._timer = null;
+        this._held = 0;
+        this._repeats = 0;
+
+        this.element = null;
+        this.buttons = {};
+
+        if (!doc) {
+            return;
+        }
+
+        ensureStyle(doc);
+
+        this.element = doc.createElement("div");
+        this.element.className = "p3d-fineaim";
+
+        for (const [key, sign, glyph, label] of [
+            ["left", -1, "‹", "Turn the aim a little left"],
+            ["right", 1, "›", "Turn the aim a little right"]
+        ]) {
+
+            const button = doc.createElement("button");
+
+            button.type = "button";
+            button.className = "p3d-fineaim__btn";
+            button.textContent = glyph;
+            button.setAttribute?.("aria-label", label);
+
+            button.addEventListener("pointerdown", (event) => {
+                event?.preventDefault?.();
+                event?.stopPropagation?.();
+                this.press(sign);
+            });
+
+            for (const name of ["pointerup", "pointercancel", "pointerleave"]) {
+                button.addEventListener(name, () => this.release());
+            }
+
+            // A keyboard or switch user gets one step per activation.
+            button.addEventListener("click", (event) => {
+                if (event && event.detail === 0) {
+                    this._emit(sign, 1);
+                }
+            });
+
+            this.buttons[key] = button;
+            this.element.appendChild(button);
+
+        }
+
+    }
+
+    _emit(sign, factor) {
+
+        if (typeof this.onTurn === "function") {
+            this.onTurn(sign * FINE_STEP * factor);
+        }
+
+    }
+
+    /** A finger went down on a button: one step now, more if it stays. */
+    press(sign) {
+
+        this.release();
+
+        this._held = sign;
+        this._repeats = 0;
+
+        this._emit(sign, 1);
+
+        if (!this._setTimer) {
+            return;
+        }
+
+        const again = () => {
+
+            if (this._held !== sign) {
+                return;
+            }
+
+            this._repeats += 1;
+            this._emit(sign, this._repeats > FAST_AFTER ? FAST_FACTOR : 1);
+            this._timer = this._setTimer(again, HOLD_EVERY_MS);
+
+        };
+
+        this._timer = this._setTimer(again, HOLD_DELAY_MS);
+
+    }
+
+    /** The finger lifted, slid off, or the browser took the touch. */
+    release() {
+
+        this._held = 0;
+
+        if (this._timer !== null && this._clearTimer) {
+            this._clearTimer(this._timer);
+        }
+
+        this._timer = null;
+
+    }
+
+    dispose() {
+
+        this.release();
+
+        if (this.element && this.element.parentNode) {
+            this.element.parentNode.removeChild(this.element);
+        }
+
+    }
+
+}

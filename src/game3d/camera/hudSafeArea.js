@@ -1,0 +1,152 @@
+// ============================================================
+// WHERE THE TABLE MAY GO ON SCREEN (2026-12-07)
+// ============================================================
+//
+// The HUD's reserved edges, in CSS pixels, for
+// GameplayCamera.setSafeArea(). Moved out of main3d.js so it can be
+// tested, and changed for a phone held upright after the owner saw
+// a strip of empty screen to the table's left and another under it.
+//
+// ---- PORTRAIT (the GameplayPortrait board) ----
+//
+// The cards, then EXIT, the match line and the sound button stay
+// above, and the prize, the power bar and the spin control stand in
+// a column down the right edge. The table now takes everything else: from 8px
+// off the left edge to that column, and from under the EXIT row to
+// 8px off the bottom - the strip that used to be kept under it for
+// the spin control is gone, since the control sits in the column
+// beside the table, not below it.
+//
+// The table keeps its shape, so it fills one of those directions
+// and has a little room over in the other. The room goes beside the
+// controls (alignX 0, the table against the left edge) and above
+// the table (alignY 1, standing on the bottom edge), never in a
+// strip at its left or under it. The cue runs off the bottom of the
+// screen when the player shoots up the table, as on the board.
+//
+// ---- LANDSCAPE ----
+//
+// Unchanged: the whole canvas, minus the cards' strip on tall
+// screens.
+//
+// ---- NOTCHES AND THE HOME BAR ----
+//
+// The HUD's CSS moves its edges in by env(safe-area-inset-*); these
+// move by the same amounts, so the table never slides under the
+// cards in an installed app with a notch above it.
+
+/**
+ * Portrait, before any notch (ui/arenaTheme.js): the top bar - the
+ * cards, then EXIT, the match line and its hint, and the sound
+ * button - ends at about 108px, and the rack peeks some 15px above
+ * the table, so the table starts at 126 (it was 150 before the bar
+ * was made compact, 2026-12-07). The spin control is 62px wide and
+ * 10px in from the right edge, plus 8px of air: the column is 80px.
+ */
+// 2026-12-08, a little bigger again at the owner's request: the top
+// bar sits 6px higher, the column is 66px (spin 56px, 6px in, 4px of
+// air) and the table runs to 4px off the left and bottom edges.
+export const PORTRAIT_INSETS = Object.freeze({ top: 119, right: 66, bottom: 4, left: 4 });
+
+/**
+ * Sideways on a phone: the screen is this tall or less (the same
+ * breakpoint as the stylesheet's), and each column of controls is
+ * 84px wide, 6px in, with 6px of air.
+ */
+export const LANDSCAPE_PHONE_HEIGHT = 520;
+export const LANDSCAPE_COLUMN = 96;
+
+/** The HUD's own edges before a notch moves them (see the CSS). */
+const HUD_TOP = 6;
+const HUD_RIGHT = 6;
+
+const PROBE_ID = "p3d-safe-probe";
+
+/**
+ * @param {number} width - the canvas, CSS px
+ * @param {number} height
+ * @param {{top?: number, right?: number, bottom?: number, left?: number}} [device]
+ *   the device's own safe-area insets (readDeviceInsets)
+ * @returns {{top: number, right: number, bottom: number, left: number,
+ *   alignX?: number, alignY?: number}}
+ */
+export function hudSafeArea(width, height, device = {}) {
+
+    const inset = (side) => Math.max(0, Number(device && device[side]) || 0);
+
+    if (height > width) {
+        return {
+            top: PORTRAIT_INSETS.top + Math.max(0, inset("top") - HUD_TOP),
+            right: PORTRAIT_INSETS.right + Math.max(0, inset("right") - HUD_RIGHT),
+            bottom: PORTRAIT_INSETS.bottom + inset("bottom"),
+            left: PORTRAIT_INSETS.left + inset("left"),
+            alignX: 0,
+            alignY: 1
+        };
+    }
+
+    // A phone held sideways (2026-12-08): a column of controls each
+    // side (EXIT, a player card and the spin control; sound, the
+    // other card and the power bar), the table between them.
+    if (height <= LANDSCAPE_PHONE_HEIGHT) {
+        return {
+            top: 6,
+            right: LANDSCAPE_COLUMN + Math.max(0, inset("right") - 6),
+            bottom: 6 + inset("bottom"),
+            left: LANDSCAPE_COLUMN + Math.max(0, inset("left") - 6),
+            // nothing floats over the table here, so it needs no air
+            tight: true
+        };
+    }
+
+    return height >= 600
+        ? { top: 104, right: 0, bottom: 0, left: 0 }
+        : { top: 0, right: 0, bottom: 0, left: 0 };
+
+}
+
+/**
+ * The device's safe-area insets in CSS px, read from a hidden probe
+ * whose padding is env(safe-area-inset-*). Zero wherever there is
+ * no notch or home bar, or no DOM.
+ *
+ * @param {Document} [doc]
+ */
+export function readDeviceInsets(doc = typeof document !== "undefined" ? document : null) {
+
+    const none = { top: 0, right: 0, bottom: 0, left: 0 };
+
+    try {
+
+        if (!doc || !doc.body || typeof getComputedStyle !== "function") {
+            return none;
+        }
+
+        let probe = doc.getElementById(PROBE_ID);
+
+        if (!probe) {
+            probe = doc.createElement("div");
+            probe.id = PROBE_ID;
+            probe.setAttribute("aria-hidden", "true");
+            probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;" +
+                "visibility:hidden;pointer-events:none;" +
+                "padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) " +
+                "env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);";
+            doc.body.appendChild(probe);
+        }
+
+        const style = getComputedStyle(probe);
+        const px = (value) => Math.max(0, parseFloat(value) || 0);
+
+        return {
+            top: px(style.paddingTop),
+            right: px(style.paddingRight),
+            bottom: px(style.paddingBottom),
+            left: px(style.paddingLeft)
+        };
+
+    } catch {
+        return none;
+    }
+
+}

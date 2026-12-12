@@ -1,0 +1,1485 @@
+import { TABLE, TABLE_VISUAL, pocketPositions } from "../table/PoolTable.js";
+import { BALL_RADIUS, CUSHION_RESTITUTION } from "../physics/PhysicsConstants.js";
+import { SHOT } from "../gameplay/ShotController3D.js";
+import { HEAD_STRING_Z, ZONE } from "../game/BallInHandController.js";
+import { PRACTICE_LEVEL } from "./practiceLevels.js";
+
+// ============================================================
+// THE COMPUTER OPPONENT (2026-12-07) - PRACTICE ONLY
+// ============================================================
+//
+// Plans one shot for the computer in a practice game: where to put
+// the cue ball when it has ball in hand, then a direction, a power,
+// a tip offset and, on the 8, a pocket. It reads a plain description
+// of the table and returns numbers. It moves nothing itself:
+// PracticeMatch hands the plan to the same controls a person uses,
+// and the same physics and rules decide what happens.
+//
+// ---- WHERE IT CAN NEVER BE ----
+//
+// Nothing here is imported by the server, by matchmaking or by any
+// money path. A practice game has no wallet, no entry and no
+// opponent but this, and the table says COMPUTER the whole time. A
+// computer posing as a person in a match for money is not something
+// this file can be wired into: it has no network at all.
+//
+// ---- HOW IT AIMS ----
+//
+// The ghost-ball method. For each ball it may hit and each pocket,
+// the object ball must travel from where it lies through the
+// pocket's mouth, so the cue ball has to arrive at the "ghost"
+// position one ball-width behind it on that line. A shot is kept
+// when both paths are clear and the cut is not too thin. Each is
+// then scored by how likely it is to go in for this level's hand:
+// the angle the cue ball may be off by and still pot the ball,
+// against how much this level's aim wanders.
+//
+// The numbers below were measured on this engine, not borrowed
+// from a real table: how far a rolling ball runs, how wide each
+// pocket really accepts a ball from each angle, and how much the
+// object ball is thrown off line by the contact. See the
+// calibration notes in src/game3d/tests/PracticeAITest.js.
+//
+// ---- HOW IT MISSES ----
+//
+// On purpose, and by level. Every planned shot is played with a
+// random error in its angle and power, drawn from a bell curve
+// whose width is the level's. Hard is accurate but not perfect;
+// Easy picks worse shots and plays them less well. No level knows
+// anything a person at the table could not see.
+
+const R = BALL_RADIUS;
+const HALF_W = TABLE.PLAY_WIDTH / 2;
+const HALF_L = TABLE.PLAY_LENGTH / 2;
+
+/** How far the mouth's centre sits inside a corner point. */
+const CORNER_HALF = TABLE_VISUAL.POCKET_MOUTH / Math.SQRT2;
+
+/** Rolling deceleration of a ball on this cloth, units/s². Measured. */
+export const ROLL_DECEL = 0.565;
+
+/** A struck ball rolls at 5/7 of its launch speed once the skid ends. */
+const ROLL_SHARE = 5 / 7;
+
+/** Share of the cue ball's speed along the line of centres that the object ball keeps. */
+const TRANSFER = 0.95;
+
+/** Cuts thinner than this are never played. */
+const MAX_CUT = (78 * Math.PI) / 180;
+
+// ---- A CLEAR PATH, WITH ROOM TO SPARE ----
+//
+// When this was written the rules took the first ball hit from the
+// physics engine's list of contact pairs, built from square
+// bounding boxes rather than touching, so a ball passed by a hair
+// could be recorded as hit. ContactTracker now counts only a real
+// touch (2026-12-07), but the computer still keeps the cue ball's
+// box clear of every ball but the one it means to hit, with a
+// little to spare: its stroke wanders, and a path that only just
+// misses a ball is one it would often not make.
+const BOX_MARGIN = 0.03;
+
+/** The same for the object ball, which only has to not collide. */
+const OBJECT_TOUCH = 2 * R + 0.005;
+
+const DEG = Math.PI / 180;
+
+// ---- WHAT EACH LEVEL MEANS ----
+//
+// aimSigmaDeg   how far, one standard deviation, the stroke's angle
+//               wanders from the plan
+// powerSigma    the same for power, as a share of it
+// throw         allows for the object ball being thrown off line
+// scratch       looks where the cue ball goes, and avoids a scratch
+// position      prefers the shot that leaves a next shot
+// rankSigmaDeg  the hand it imagines when choosing between shots
+// pick          "best" takes the top score; "loose" draws by score
+// thinkMs       how long it looks at the table before it shoots
+export const LEVEL_TUNING = Object.freeze({
+    [PRACTICE_LEVEL.EASY]: Object.freeze({
+        aimSigmaDeg: 1.1,
+        powerSigma: 0.22,
+        throw: false,
+        scratch: false,
+        position: false,
+        rankSigmaDeg: 0.6,
+        pick: "loose",
+        thinkMs: Object.freeze([1400, 2200]),
+        breakPower: 0.85
+    }),
+    [PRACTICE_LEVEL.MEDIUM]: Object.freeze({
+        aimSigmaDeg: 0.5,
+        powerSigma: 0.1,
+        throw: true,
+        scratch: true,
+        position: false,
+        rankSigmaDeg: 0.5,
+        pick: "best",
+        thinkMs: Object.freeze([1100, 1700]),
+        breakPower: 0.9
+    }),
+    [PRACTICE_LEVEL.HARD]: Object.freeze({
+        aimSigmaDeg: 0.2,
+        powerSigma: 0.05,
+        throw: true,
+        scratch: true,
+        position: true,
+        rankSigmaDeg: 0.2,
+        pick: "best",
+        thinkMs: Object.freeze([800, 1300]),
+        breakPower: 0.95
+    })
+});
+
+export function tuningFor(level) {
+    return LEVEL_TUNING[level] || LEVEL_TUNING[PRACTICE_LEVEL.MEDIUM];
+}
+
+// ============================================================
+// POCKETS, AS THIS ENGINE ACCEPTS THEM
+// ============================================================
+//
+// Measured by rolling a ball at each kind of pocket from every
+// approach angle with every sideways offset and recording which
+// went in. For each angle, `w` is half the width of the window
+// that pots and `c` is where its centre lies off the line through
+// the middle of the mouth. Angles are from the pocket's own axis,
+// in the frame of the top-right pockets; the others are mirror
+// images, and are mapped into that frame to look them up.
+
+const CORNER_WINDOW = Object.freeze([
+    // [|angle| deg, c (for a positive angle), w]
+    [0, 0, 0.14],
+    [15, -0.06, 0.21],
+    [30, -0.06, 0.2],
+    [40, -0.015, 0.145],
+    [45, 0.045, 0.075],
+    [48, 0.045, 0]
+]);
+
+const SIDE_WINDOW = Object.freeze([
+    [0, 0, 0.21],
+    [15, 0.005, 0.205],
+    [30, 0.03, 0.175],
+    [40, 0.03, 0.14],
+    [50, 0.05, 0.1],
+    [60, 0.05, 0.065],
+    [64, 0.05, 0]
+]);
+
+function lerpWindow(table, angleDeg) {
+
+    const a = Math.abs(angleDeg);
+    const last = table[table.length - 1];
+
+    if (a >= last[0]) {
+        return null;
+    }
+
+    for (let i = 1; i < table.length; i += 1) {
+
+        const [a1, c1, w1] = table[i];
+
+        if (a <= a1) {
+            const [a0, c0, w0] = table[i - 1];
+            const k = (a - a0) / (a1 - a0);
+            const c = c0 + (c1 - c0) * k;
+            const w = w0 + (w1 - w0) * k;
+            return w > 0 ? { c: angleDeg < 0 ? -c : c, w } : null;
+        }
+
+    }
+
+    return null;
+
+}
+
+/** The six pockets, in pocketPositions() order: index = the pocket a call names. */
+export const POCKETS = Object.freeze(pocketPositions().map((p, index) => {
+
+    const corner = Math.abs(p.z) > 1e-6;
+    const sx = Math.sign(p.x) || 1;
+    const sz = corner ? Math.sign(p.z) : 1;
+
+    // The pocket's axis, pointing out of the table through it.
+    const nx = corner ? sx / Math.SQRT2 : sx;
+    const nz = corner ? sz / Math.SQRT2 : 0;
+
+    return Object.freeze({
+        index,
+        corner,
+        x: p.x,
+        z: p.z,
+        sx,
+        sz,
+        nx,
+        nz,
+        // The middle of the mouth, between the cushion tips.
+        mx: corner ? p.x - nx * CORNER_HALF : p.x,
+        mz: corner ? p.z - nz * CORNER_HALF : 0
+    });
+
+}));
+
+/**
+ * The line an object ball at (ox, oz) should take into `pocket`,
+ * and how much room it has. Null if this engine would not take a
+ * ball from there.
+ *
+ * @returns {{ax, az, dx, dz, dist, w, angle}|null}
+ */
+export function pocketLine(pocket, ox, oz) {
+
+    let ax = pocket.mx;
+    let az = pocket.mz;
+    let window = null;
+    let dx = 0;
+    let dz = 0;
+    let angle = 0;
+
+    // The window's centre depends on the approach angle, and the
+    // angle on where the line ends: two passes settle it.
+    for (let pass = 0; pass < 3; pass += 1) {
+
+        const vx = ax - ox;
+        const vz = az - oz;
+        const len = Math.hypot(vx, vz);
+
+        if (len < 1e-6) {
+            return null;
+        }
+
+        dx = vx / len;
+        dz = vz / len;
+
+        // Into the top-right frame.
+        const cdx = dx * pocket.sx;
+        const cdz = dz * pocket.sz;
+        const cnx = pocket.corner ? Math.SQRT1_2 : 1;
+        const cnz = pocket.corner ? Math.SQRT1_2 : 0;
+
+        // Signed: positive turns the pocket's axis toward +z there.
+        angle = Math.atan2(cnx * cdz - cnz * cdx, cnx * cdx + cnz * cdz) / DEG;
+
+        window = lerpWindow(pocket.corner ? CORNER_WINDOW : SIDE_WINDOW, angle);
+
+        if (!window) {
+            return null;
+        }
+
+        // Offset along the line's own perpendicular, back out of the frame.
+        const px = -cdz * window.c;
+        const pz = cdx * window.c;
+
+        ax = pocket.mx + px * pocket.sx;
+        az = pocket.mz + pz * pocket.sz;
+
+    }
+
+    const dist = Math.hypot(ax - ox, az - oz);
+
+    return { ax, az, dx, dz, dist, w: window.w, angle };
+
+}
+
+// ============================================================
+// GEOMETRY
+// ============================================================
+
+function segmentDistance(ax, az, bx, bz, px, pz) {
+
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len2 = dx * dx + dz * dz;
+
+    let t = len2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+
+}
+
+/** True when no ball but those in `ignore` comes within `clearance` of the segment. */
+function pathClear(ax, az, bx, bz, balls, ignore, clearance) {
+
+    for (const ball of balls) {
+
+        if (ignore.has(ball.number)) {
+            continue;
+        }
+
+        if (segmentDistance(ax, az, bx, bz, ball.x, ball.z) < clearance) {
+            return false;
+        }
+
+    }
+
+    return true;
+
+}
+
+/** P(a normal draw is below k standard deviations). */
+function below(k) {
+    return 0.5 * (1 + erf(k / Math.SQRT2));
+}
+
+/**
+ * The chance that a ball sent from a to b, whose line wanders
+ * sideways by `spread` per unit of run, passes every ball not in
+ * `ignore` by more than `touch`. 0 when one is in the way already.
+ */
+function clearChance(ax, az, bx, bz, balls, ignore, touch, spread) {
+
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len2 = dx * dx + dz * dz;
+    const len = Math.sqrt(len2);
+    let chance = 1;
+
+    for (const ball of balls) {
+
+        if (ignore.has(ball.number)) {
+            continue;
+        }
+
+        let t = len2 > 0 ? ((ball.x - ax) * dx + (ball.z - az) * dz) / len2 : 0;
+        t = Math.max(0, Math.min(1, t));
+
+        const gap = Math.hypot(ball.x - (ax + t * dx), ball.z - (az + t * dz)) - touch;
+
+        if (gap <= 0) {
+            return 0;
+        }
+
+        const sideways = Math.max(1e-4, spread * t * len);
+
+        if (gap < 4 * sideways) {
+            chance *= below(gap / sideways);
+        }
+
+    }
+
+    return chance;
+
+}
+
+/**
+ * The least distance, along either axis, between a point moving a
+ * -> b and the point p: min over t of max(|dx(t)|, |dz(t)|). The
+ * function is convex in t, so its least value is at an end or where
+ * the two terms cross.
+ */
+function boxDistance(ax, az, bx, bz, px, pz) {
+
+    const ux = bx - ax;
+    const uz = bz - az;
+    const qx = ax - px;
+    const qz = az - pz;
+
+    const at = (t) => Math.max(Math.abs(qx + ux * t), Math.abs(qz + uz * t));
+    const ts = [0, 1];
+
+    if (ux !== 0) ts.push(-qx / ux);
+    if (uz !== 0) ts.push(-qz / uz);
+    if (ux - uz !== 0) ts.push(-(qx - qz) / (ux - uz));
+    if (ux + uz !== 0) ts.push(-(qx + qz) / (ux + uz));
+
+    let best = Infinity;
+    let bestT = 0;
+
+    for (const raw of ts) {
+        const t = Math.max(0, Math.min(1, raw));
+        const d = at(t);
+        if (d < best) {
+            best = d;
+            bestT = t;
+        }
+    }
+
+    return { d: best, t: bestT };
+
+}
+
+/**
+ * The chance that the cue ball, sent from a to b, reaches b with no
+ * ball but those in `ignore` recorded as hit on the way - by the
+ * rules' box measure - for a line that wanders by `spread` per unit
+ * of run. 0 when one is in the way already.
+ */
+function cueClearChance(ax, az, bx, bz, balls, ignore, spread) {
+
+    const len = Math.hypot(bx - ax, bz - az);
+    let chance = 1;
+
+    for (const ball of balls) {
+
+        if (ignore.has(ball.number)) {
+            continue;
+        }
+
+        const { d, t } = boxDistance(ax, az, bx, bz, ball.x, ball.z);
+        const gap = d - 2 * R - BOX_MARGIN;
+
+        if (gap <= 0) {
+            return 0;
+        }
+
+        const sideways = Math.max(1e-4, spread * t * len);
+
+        if (gap < 4 * sideways) {
+            chance *= below(gap / sideways);
+        }
+
+    }
+
+    return chance;
+
+}
+
+/**
+ * Whether a ball's centre can be at (x, z): inside the cushions.
+ * A ball sitting in a pocket's mouth can put the spot the cue ball
+ * would have to reach behind the cushion line, where the cue ball
+ * meets the jaw instead of the ball (2026-12-07: two computers once
+ * played that same shot, a no-contact foul, two hundred times).
+ */
+function onTable(x, z) {
+    return Math.abs(x) <= HALF_W - R + 0.02 && Math.abs(z) <= HALF_L - R + 0.02;
+}
+
+/** How far a ball at (x, z) runs along (dx, dz) before it meets a cushion. */
+function runToCushion(x, z, dx, dz) {
+
+    const limX = HALF_W - R;
+    const limZ = HALF_L - R;
+    const tX = dx > 0 ? (limX - x) / dx : dx < 0 ? (-limX - x) / dx : Infinity;
+    const tZ = dz > 0 ? (limZ - z) / dz : dz < 0 ? (-limZ - z) / dz : Infinity;
+
+    return Math.max(0, Math.min(tX, tZ));
+
+}
+
+function rotate(x, z, radians) {
+    const c = Math.cos(radians);
+    const s = Math.sin(radians);
+    return { x: x * c - z * s, z: x * s + z * c };
+}
+
+function erf(x) {
+    // Abramowitz and Stegun 7.1.26; plenty for a score.
+    const sign = x < 0 ? -1 : 1;
+    const a = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * a);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t -
+        0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+    return sign * y;
+}
+
+function gaussian(random) {
+    // Box-Muller.
+    let u = 0;
+    while (u === 0) {
+        u = random();
+    }
+    const v = random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+/** Launch speed -> the power control's 0..1. */
+export function powerForSpeed(speed) {
+
+    if (!(speed > SHOT.MIN_SPEED)) {
+        return SHOT.MIN_POWER;
+    }
+
+    const p = Math.sqrt((speed - SHOT.MIN_SPEED) / (SHOT.MAX_SPEED - SHOT.MIN_SPEED));
+
+    return Math.min(1, Math.max(SHOT.MIN_POWER, p));
+
+}
+
+export function speedForPower(power) {
+    const p = Math.min(1, Math.max(0, power));
+    return SHOT.MIN_SPEED + (SHOT.MAX_SPEED - SHOT.MIN_SPEED) * p * p;
+}
+
+/** Rolling speed left after `distance`, from a launch at `speed`. */
+function speedAfter(speed, distance) {
+    const roll = speed * ROLL_SHARE;
+    const left = roll * roll - 2 * ROLL_DECEL * distance;
+    return left > 0 ? Math.sqrt(left) : 0;
+}
+
+/** How far a ball rolls from a launch at `speed`. */
+function rollDistance(speed) {
+    const roll = speed * ROLL_SHARE;
+    return (roll * roll) / (2 * ROLL_DECEL);
+}
+
+// ============================================================
+// THE TABLE, READ FROM THE GAME
+// ============================================================
+
+/**
+ * A plain picture of the table for the planner, read from a
+ * GameplayScene. Reads only; changes nothing.
+ */
+export function describeTable(gameplay) {
+
+    const { rack, pockets, rules } = gameplay;
+    const cue = rack.cueBall.getPosition();
+
+    const balls = [];
+
+    for (const ball of rack.objectBalls) {
+
+        if (pockets.isPocketed(ball) || pockets.isAnimating(ball)) {
+            continue;
+        }
+
+        const p = ball.getPosition();
+        balls.push({ number: ball.number, x: p.x, z: p.z });
+
+    }
+
+    const onTable = new Set(balls.map((b) => b.number));
+    const player = rules.getCurrentPlayer();
+
+    return {
+        cue: { x: cue.x, z: cue.z },
+        balls,
+        targets: rules.getValidTargets(player).filter((n) => onTable.has(n)),
+        group: player && player.group ? player.group : "NONE",
+        isBreak: rules.state === "BREAK",
+        eightOn: rules.isEightBallAvailable(player),
+        ballInHand: Boolean(rules.ballInHand),
+        zone: rules.ballInHandZone || ZONE.ANYWHERE
+    };
+
+}
+
+// ============================================================
+// ONE SHOT, EVALUATED
+// ============================================================
+
+/**
+ * Every pot the cue ball at (cx, cz) could try, with its plan and
+ * its chance for a hand of `sigmaDeg`. Each target is a ball the
+ * rules allow to be hit first.
+ */
+export function potCandidates(table, cx, cz, options = {}) {
+
+    const {
+        sigmaDeg = 0.4,
+        throwComp = true,
+        targets = table.targets,
+        balls = table.balls
+    } = options;
+
+    const sigma = Math.max(0.02, sigmaDeg) * DEG;
+    const out = [];
+
+    for (const number of targets) {
+
+        const object = balls.find((b) => b.number === number);
+
+        if (!object) {
+            continue;
+        }
+
+        const ignoreObject = new Set([number]);
+
+        for (const pocket of POCKETS) {
+
+            const line = pocketLine(pocket, object.x, object.z);
+
+            if (!line) {
+                continue;
+            }
+
+            // The object ball's way to the mouth: nothing in it now.
+            if (!pathClear(object.x, object.z, line.ax, line.az, balls,
+                ignoreObject, OBJECT_TOUCH)) {
+                continue;
+            }
+
+            // Where the cue ball has to be at contact.
+            let gx = object.x - line.dx * 2 * R;
+            let gz = object.z - line.dz * 2 * R;
+
+            let ux = gx - cx;
+            let uz = gz - cz;
+            let d1 = Math.hypot(ux, uz);
+
+            if (d1 < 1e-6) {
+                continue;
+            }
+
+            ux /= d1;
+            uz /= d1;
+
+            const cosCut = ux * line.dx + uz * line.dz;
+
+            if (cosCut <= Math.cos(MAX_CUT)) {
+                continue;
+            }
+
+            const cut = Math.acos(Math.min(1, cosCut));
+
+            // ---- THROW ----
+            //
+            // The contact drags the object ball a few degrees toward
+            // the side the cue ball is moving across: about 5° times
+            // the sine of the cut once the cue ball rolls, more when
+            // it still skids. Aim that much the other way.
+            if (throwComp && cut > 0.5 * DEG) {
+
+                const throwDeg = Math.min(6, (d1 < 0.9 ? 7 : 5) * Math.sin(cut));
+                const side = Math.sign(line.dx * uz - line.dz * ux) || 1;
+                const turned = rotate(line.dx, line.dz, -side * throwDeg * DEG);
+
+                gx = object.x - turned.x * 2 * R;
+                gz = object.z - turned.z * 2 * R;
+                ux = gx - cx;
+                uz = gz - cz;
+                d1 = Math.hypot(ux, uz);
+
+                if (d1 < 1e-6) {
+                    continue;
+                }
+
+                ux /= d1;
+                uz /= d1;
+
+            }
+
+            if (!onTable(gx, gz)) {
+                continue;
+            }
+
+            // ---- THE POWER ----
+            //
+            // Enough to roll the object ball through the mouth with
+            // some to spare, then back to a launch speed.
+            const run = line.dist + 0.5 + 0.25 * line.dist;
+            const objectSpeed = Math.sqrt(2 * ROLL_DECEL * run) / ROLL_SHARE;
+            const contactSpeed = objectSpeed / (Math.max(0.2, Math.cos(cut)) * TRANSFER);
+            const launch = Math.max(SHOT.MIN_SPEED,
+                Math.sqrt(contactSpeed * contactSpeed + 2 * ROLL_DECEL * d1) / ROLL_SHARE);
+            const power = powerForSpeed(launch);
+
+            // ---- THE CHANCE ----
+            //
+            // The object ball may be off by `w` at the mouth, so by
+            // that angle over its run. A cue ball off by δ moves the
+            // contact by d1·δ, which turns the object ball by
+            // d1·δ / (2R·cos cut). So δ may be 2R·cos(cut)·ε / d1.
+            const eps = Math.atan(line.w / Math.max(line.dist, 0.05));
+            const reach = Math.max(d1, 3 * R);
+            const allowed = (eps * 2 * R * Math.cos(cut)) / reach;
+            let chance = erf(allowed / (sigma * Math.SQRT2));
+
+            // And both balls have to get there. The cue ball wanders
+            // by the hand's error, and must not be recorded as
+            // meeting another ball first; the object ball wanders by
+            // that error magnified by the cut, and a little for the
+            // throw.
+            chance *= cueClearChance(cx, cz, gx, gz, balls, ignoreObject, sigma);
+
+            if (chance <= 0) {
+                continue;
+            }
+
+            const objectSpread = (sigma * reach) / (2 * R * Math.max(0.2, Math.cos(cut))) +
+                (throwComp ? 0.4 : 1.5) * DEG;
+
+            chance *= clearChance(object.x, object.z, line.ax, line.az, balls,
+                ignoreObject, OBJECT_TOUCH, objectSpread);
+
+            if (chance <= 0) {
+                continue;
+            }
+
+            if (power > 0.8) {
+                chance *= 0.75;
+            }
+
+            out.push({
+                number,
+                pocket: pocket.index,
+                direction: { x: ux, z: uz },
+                power,
+                speed: launch,
+                cut,
+                d1,
+                d2: line.dist,
+                objectDir: { x: line.dx, z: line.dz },
+                chance
+            });
+
+        }
+
+    }
+
+    return out;
+
+}
+
+// ============================================================
+// WHERE THE CUE BALL GOES NEXT
+// ============================================================
+//
+// A rough guess, enough to see a scratch coming and to prefer a
+// shot that leaves another. After contact a rolling cue ball keeps
+// the speed across the line of centres and, from its topspin, gains
+// 2/7 of the speed along it; a draw takes some of that back. One
+// cushion bounce is followed.
+
+const SCRATCH_RADIUS = 0.17;
+
+export function cueAfter(candidate, englishY = 0) {
+
+    const v1 = speedAfter(candidate.speed, candidate.d1);
+    const { direction: u, objectDir: d, cut } = candidate;
+
+    // Across the line of centres.
+    let tx = u.x - d.x * Math.cos(cut);
+    let tz = u.z - d.z * Math.cos(cut);
+    const tl = Math.hypot(tx, tz);
+
+    if (tl > 1e-6) {
+        tx /= tl;
+        tz /= tl;
+    } else {
+        tx = 0;
+        tz = 0;
+    }
+
+    const across = v1 * Math.sin(cut);
+    const spinLeft = Math.max(0, 1 - candidate.d1 / 3);
+    const along = (2 / 7) * v1 * Math.cos(cut) * (1 + 1.3 * englishY * spinLeft);
+
+    let vx = tx * across + d.x * along;
+    let vz = tz * across + d.z * along;
+    const speed = Math.hypot(vx, vz);
+
+    const start = {
+        x: candidate.ghost ? candidate.ghost.x : 0,
+        z: candidate.ghost ? candidate.ghost.z : 0
+    };
+
+    if (speed < 1e-6) {
+        return { points: [start, start], end: start };
+    }
+
+    vx /= speed;
+    vz /= speed;
+
+    let left = (speed * speed) / (2 * ROLL_DECEL);
+    const points = [start];
+    let x = start.x;
+    let z = start.z;
+
+    for (let bounce = 0; bounce < 2 && left > 1e-3; bounce += 1) {
+
+        const limX = HALF_W - R;
+        const limZ = HALF_L - R;
+
+        const tX = vx > 0 ? (limX - x) / vx : vx < 0 ? (-limX - x) / vx : Infinity;
+        const tZ = vz > 0 ? (limZ - z) / vz : vz < 0 ? (-limZ - z) / vz : Infinity;
+        const hit = Math.min(tX, tZ);
+
+        if (hit >= left) {
+            x += vx * left;
+            z += vz * left;
+            points.push({ x, z });
+            left = 0;
+            break;
+        }
+
+        x += vx * hit;
+        z += vz * hit;
+        points.push({ x, z });
+
+        if (tX < tZ) {
+            vx = -vx;
+        } else {
+            vz = -vz;
+        }
+
+        // A cushion keeps about 80% of the speed: 64% of the run.
+        left = (left - hit) * 0.64;
+
+    }
+
+    return { points, end: { x, z } };
+
+}
+
+/** 1 if the path runs over a pocket, 0.4 if it brushes one, else 0. */
+function scratchRisk(points) {
+
+    let risk = 0;
+
+    for (let i = 1; i < points.length; i += 1) {
+
+        const a = points[i - 1];
+        const b = points[i];
+
+        for (const pocket of POCKETS) {
+
+            const near = Math.min(
+                segmentDistance(a.x, a.z, b.x, b.z, pocket.mx, pocket.mz),
+                segmentDistance(a.x, a.z, b.x, b.z, pocket.x, pocket.z));
+
+            if (near < SCRATCH_RADIUS) {
+                return 1;
+            }
+
+            if (near < SCRATCH_RADIUS * 2) {
+                risk = Math.max(risk, 0.4);
+            }
+
+        }
+
+    }
+
+    return risk;
+
+}
+
+/** The balls this player may aim at after potting `number`. */
+function nextTargets(table, number) {
+
+    const SOLIDS = [1, 2, 3, 4, 5, 6, 7];
+    const STRIPES = [9, 10, 11, 12, 13, 14, 15];
+    const onTable = new Set(table.balls.map((b) => b.number));
+    onTable.delete(number);
+
+    if (number === 8) {
+        return [];
+    }
+
+    const group = table.group === "SOLIDS" || table.group === "STRIPES"
+        ? table.group
+        : (number < 8 ? "SOLIDS" : "STRIPES");
+
+    const mine = (group === "SOLIDS" ? SOLIDS : STRIPES)
+        .filter((n) => onTable.has(n));
+
+    return mine.length > 0 ? mine : (onTable.has(8) ? [8] : []);
+
+}
+
+// ============================================================
+// CHOOSING
+// ============================================================
+
+/** The candidates, scored for `level`. Each gains `score` and `englishY`. */
+function scoreCandidates(table, cx, cz, tuning) {
+
+    const candidates = potCandidates(table, cx, cz, {
+        sigmaDeg: tuning.rankSigmaDeg,
+        throwComp: tuning.throw
+    });
+
+    for (const c of candidates) {
+
+        c.ghost = {
+            x: cx + c.direction.x * c.d1,
+            z: cz + c.direction.z * c.d1
+        };
+        c.englishY = 0;
+        c.score = c.chance;
+
+        if (!tuning.scratch) {
+            continue;
+        }
+
+        let after = cueAfter(c, 0);
+        let risk = scratchRisk(after.points);
+
+        // A follow into the pocket: try a draw instead.
+        if (risk > 0) {
+            const drawn = cueAfter(c, -0.6);
+            const drawnRisk = scratchRisk(drawn.points);
+            if (drawnRisk < risk) {
+                c.englishY = -0.6;
+                after = drawn;
+                risk = drawnRisk;
+            }
+        }
+
+        c.scratch = risk;
+        c.end = after.end;
+        c.score = c.chance * (1 - 0.85 * risk);
+
+        if (tuning.position && risk < 1) {
+
+            const rest = {
+                ...table,
+                balls: table.balls.filter((b) => b.number !== c.number)
+            };
+            const next = nextTargets(table, c.number);
+            let best = 0;
+
+            if (next.length > 0) {
+                for (const n of potCandidates(rest, after.end.x, after.end.z, {
+                    sigmaDeg: tuning.rankSigmaDeg,
+                    throwComp: tuning.throw,
+                    targets: next
+                })) {
+                    best = Math.max(best, n.chance);
+                }
+            } else {
+                best = 1;
+            }
+
+            c.next = best;
+            c.score = c.chance * (0.6 + 0.4 * best) * (1 - 0.85 * risk);
+
+        }
+
+    }
+
+    return candidates;
+
+}
+
+function pickCandidate(candidates, tuning, random) {
+
+    if (candidates.length === 0) {
+        return null;
+    }
+
+    const sorted = [...candidates].sort((a, b) => b.score - a.score);
+
+    if (tuning.pick !== "loose") {
+        return sorted[0];
+    }
+
+    // Easy: draws among the shots, likelier the better they look,
+    // and now and then simply takes the one nearest its first idea.
+    const pool = sorted.slice(0, 6);
+    const weights = pool.map((c) => Math.max(0.02, c.score) ** 1.5);
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    let roll = random() * total;
+
+    for (let i = 0; i < pool.length; i += 1) {
+        roll -= weights[i];
+        if (roll <= 0) {
+            return pool[i];
+        }
+    }
+
+    return pool[pool.length - 1];
+
+}
+
+// ============================================================
+// WHEN NOTHING GOES IN
+// ============================================================
+
+/**
+ * The rules also want a ball to reach a cushion after the contact,
+ * when nothing goes in. The launch speed that sends the ball struck
+ * full at `ball` from `run` away on to the cushion behind it.
+ */
+function speedToCushion(ball, ux, uz, run) {
+
+    const beyond = runToCushion(ball.x, ball.z, ux, uz) + 0.7;
+    const objectSpeed = Math.sqrt(2 * ROLL_DECEL * beyond) / ROLL_SHARE;
+    const contactSpeed = objectSpeed / (TRANSFER * 0.92);
+
+    return Math.sqrt(contactSpeed * contactSpeed + 2 * ROLL_DECEL * (run + 0.5)) / ROLL_SHARE;
+
+}
+
+/**
+ * Within this of a cushion, a ball counts as frozen to it
+ * (2026-12-07): a little wider than the rules' own FROZEN_GAP, to be
+ * safe. Pushing a frozen ball into its own cushion does not count as
+ * driving it there (WPA 2.7), so it has to come back off it and
+ * carry on, or knock the cue ball across.
+ */
+const FROZEN_RUN = 0.02;
+
+/**
+ * The cushion a ball struck along (ux, uz) is frozen to and pushed
+ * into, as its inward normal, or null.
+ */
+function frozenInto(ball, ux, uz) {
+
+    const limX = HALF_W - R;
+    const limZ = HALF_L - R;
+
+    if (ux > 0 && limX - ball.x < FROZEN_RUN) return { x: -1, z: 0 };
+    if (ux < 0 && ball.x + limX < FROZEN_RUN) return { x: 1, z: 0 };
+    if (uz > 0 && limZ - ball.z < FROZEN_RUN) return { x: 0, z: -1 };
+    if (uz < 0 && ball.z + limZ < FROZEN_RUN) return { x: 0, z: 1 };
+
+    return null;
+
+}
+
+/**
+ * The pace for a ball frozen to the cushion it is pushed into: it
+ * comes back off that cushion, mirrored, at CUSHION_RESTITUTION of
+ * its speed, and that has to carry it - or the cue ball it runs into
+ * - on to another cushion.
+ */
+function speedOffFrozen(ball, ux, uz, normal, run) {
+
+    const dot = ux * normal.x + uz * normal.z;
+    const across = runToCushion(ball.x, ball.z,
+        ux - 2 * dot * normal.x, uz - 2 * dot * normal.z) + 0.7;
+    const back = Math.sqrt(2 * ROLL_DECEL * across) / ROLL_SHARE;
+    const contactSpeed = back / CUSHION_RESTITUTION / (TRANSFER * 0.92);
+
+    return Math.sqrt(contactSpeed * contactSpeed + 2 * ROLL_DECEL * (run + 0.5)) / ROLL_SHARE;
+
+}
+
+// ---- OFF A CUSHION ----
+//
+// The cushions here do not bounce a slow ball like a mirror: its
+// topspin carries it along the rail, so it comes off much wider
+// than it went in. Struck firmly - about 8 units a second at the
+// cushion - it comes off close to the mirror angle, a little wider
+// the steeper it went in. Measured: tan(out) ≈ k·tan(in), with k
+// about 1.05 up to 40° and 1.25 by 55°. So a kick is played firm.
+const KICK_SPEED = 8;
+
+function reboundFactor(inAngle) {
+    const over = Math.max(0, inAngle / DEG - 40) / 15;
+    return 1.05 + 0.2 * Math.min(1, over);
+}
+
+function kickShot(table, cx, cz, legal) {
+
+    const balls = table.balls;
+    const limX = HALF_W - R;
+    const limZ = HALF_L - R;
+    let best = null;
+
+    for (const ball of legal) {
+
+        const ignore = new Set([ball.number]);
+
+        // Each cushion as (the axis it is across, where it is).
+        for (const [axis, at] of [["x", limX], ["x", -limX], ["z", limZ], ["z", -limZ]]) {
+
+            // Distances of the cue ball and the target from the cushion line.
+            const a = axis === "x" ? Math.abs(at - cx) : Math.abs(at - cz);
+            const b = axis === "x" ? Math.abs(at - ball.x) : Math.abs(at - ball.z);
+
+            if (a < 0.05 || b < 0.05) {
+                continue;
+            }
+
+            const cAlong = axis === "x" ? cz : cx;
+            const tAlong = axis === "x" ? ball.z : ball.x;
+
+            // The k depends on the angle in, and the angle on where
+            // the cue ball meets the cushion: settle it in two passes.
+            let k = 1.05;
+            let h = 0;
+
+            for (let pass = 0; pass < 2; pass += 1) {
+                h = (tAlong + ((k * b) / a) * cAlong) / (1 + (k * b) / a);
+                k = reboundFactor(Math.atan2(Math.abs(h - cAlong), a));
+            }
+
+            const hx = axis === "x" ? at : h;
+            const hz = axis === "x" ? h : at;
+
+            if (Math.abs(hx) > limX + 1e-6 || Math.abs(hz) > limZ + 1e-6) {
+                continue;
+            }
+
+            // Not into a pocket on the way.
+            if (POCKETS.some((p) => Math.hypot(p.x - hx, p.z - hz) < 0.6)) {
+                continue;
+            }
+
+            if (cueClearChance(cx, cz, hx, hz, balls, ignore, 0) <= 0 ||
+                cueClearChance(hx, hz, ball.x, ball.z, balls, ignore, 0) <= 0) {
+                continue;
+            }
+
+            const inRun = Math.hypot(hx - cx, hz - cz);
+            const total = inRun + Math.hypot(ball.x - hx, ball.z - hz);
+
+            if (!best || total < best.total) {
+                best = {
+                    kind: "KICK",
+                    number: ball.number,
+                    direction: { x: (hx - cx) / inRun, z: (hz - cz) / inRun },
+                    power: powerForSpeed(
+                        Math.sqrt(KICK_SPEED * KICK_SPEED + 2 * ROLL_DECEL * inRun) / ROLL_SHARE),
+                    total
+                };
+            }
+
+        }
+
+    }
+
+    if (best) {
+        delete best.total;
+    }
+
+    return best;
+
+}
+
+/**
+ * A shot that at least hits a ball it may hit first: straight at
+ * one with a clear path, else off one cushion, else straight at the
+ * nearest. Paced so a ball reaches a cushion after the contact.
+ */
+export function contactShot(table, cx, cz) {
+
+    const balls = table.balls;
+    const legal = balls.filter((b) => table.targets.includes(b.number));
+
+    if (legal.length === 0) {
+        return null;
+    }
+
+    legal.sort((a, b) =>
+        Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
+
+    // Straight on, full ball: nearest first, but a ball frozen to the
+    // cushion it would be pushed into after every other.
+    const straight = legal.map((ball) => {
+        const d = Math.hypot(ball.x - cx, ball.z - cz);
+        const ux = d > 1e-6 ? (ball.x - cx) / d : 0;
+        const uz = d > 1e-6 ? (ball.z - cz) / d : 0;
+        return { ball, d, ux, uz, frozen: frozenInto(ball, ux, uz) };
+    }).sort((a, b) => Number(Boolean(a.frozen)) - Number(Boolean(b.frozen)));
+
+    for (const { ball, d, ux, uz, frozen } of straight) {
+
+        const ignore = new Set([ball.number]);
+
+        if (d < 1e-6 || !onTable(ball.x - ux * 2 * R, ball.z - uz * 2 * R)) {
+            continue;
+        }
+
+        const launch = Math.max(SHOT.MIN_SPEED, frozen
+            ? speedOffFrozen(ball, ux, uz, frozen, d - 2 * R)
+            : speedToCushion(ball, ux, uz, d - 2 * R));
+
+        if (cueClearChance(cx, cz, ball.x - ux * 2 * R, ball.z - uz * 2 * R,
+            balls, ignore, 0) > 0) {
+            return {
+                kind: "CONTACT",
+                number: ball.number,
+                direction: { x: ux, z: uz },
+                power: powerForSpeed(launch)
+            };
+        }
+
+    }
+
+    const kick = kickShot(table, cx, cz, legal);
+
+    if (kick) {
+        return kick;
+    }
+
+    const ball = legal[0];
+    const d = Math.hypot(ball.x - cx, ball.z - cz) || 1;
+
+    return {
+        kind: "BLIND",
+        number: ball.number,
+        direction: { x: (ball.x - cx) / d, z: (ball.z - cz) / d },
+        power: 0.3
+    };
+
+}
+
+// ============================================================
+// THE PLAN
+// ============================================================
+
+function nearestPocketTo(x, z) {
+    let best = POCKETS[0];
+    for (const p of POCKETS) {
+        if (Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z)) {
+            best = p;
+        }
+    }
+    return best.index;
+}
+
+/** The pocket to name for a shot that is only trying to make a legal hit. */
+function callFor(table, shot) {
+
+    const target = Number.isInteger(shot.number)
+        ? table.balls.find((b) => b.number === shot.number)
+        : null;
+
+    const ball = target || table.balls.find((b) => b.number !== 8) || null;
+
+    return ball ? nearestPocketTo(ball.x, ball.z) : 0;
+
+}
+
+/**
+ * The shot to play, before the hand's error: what PracticeMatch
+ * shows as the aim. `execute()` then adds the error.
+ *
+ * @returns {{kind, direction:{x,z}, power, englishX, englishY,
+ *   calledPocket, number?, pocket?, chance?}}
+ */
+export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.random } = {}) {
+
+    const tuning = tuningFor(level);
+    const { cue } = table;
+
+    // ---- THE BREAK ----
+    //
+    // Hard into the head of the rack: the ball nearest the cue ball.
+    if (table.isBreak) {
+
+        let apex = null;
+        for (const ball of table.balls) {
+            if (!apex || Math.hypot(ball.x - cue.x, ball.z - cue.z) <
+                Math.hypot(apex.x - cue.x, apex.z - cue.z)) {
+                apex = ball;
+            }
+        }
+
+        const tx = apex ? apex.x - cue.x : 0;
+        const tz = apex ? apex.z - cue.z : -1;
+        const len = Math.hypot(tx, tz) || 1;
+
+        return {
+            kind: "BREAK",
+            direction: { x: tx / len, z: tz / len },
+            power: tuning.breakPower,
+            englishX: 0,
+            englishY: 0,
+            calledPocket: null
+        };
+
+    }
+
+    const candidates = scoreCandidates(table, cue.x, cue.z, tuning);
+    const choice = pickCandidate(candidates, tuning, random);
+
+    // Hard gives up on a long shot it would probably miss and just
+    // makes a legal hit; the others go for it.
+    const floor = level === PRACTICE_LEVEL.HARD ? 0.12 : 0.02;
+
+    if (choice && choice.score >= floor) {
+        return {
+            kind: "POT",
+            number: choice.number,
+            pocket: choice.pocket,
+            chance: choice.chance,
+            direction: { ...choice.direction },
+            power: choice.power,
+            englishX: 0,
+            englishY: choice.englishY || 0,
+            // Every shot names its pocket (call-shot, 2026-12-08).
+            calledPocket: choice.pocket
+        };
+    }
+
+    const fallback = contactShot(table, cue.x, cue.z) || {
+        kind: "BLIND",
+        direction: { x: 0, z: -1 },
+        power: 0.3
+    };
+
+    const eight = table.balls.find((b) => b.number === 8);
+
+    return {
+        ...fallback,
+        englishX: 0,
+        englishY: 0,
+        // A call is required on every shot: on the 8 the pocket
+        // nearest it, otherwise the one nearest the ball played at.
+        calledPocket: table.eightOn && eight
+            ? nearestPocketTo(eight.x, eight.z)
+            : callFor(table, fallback)
+    };
+
+}
+
+/**
+ * The plan as the hand plays it: the angle and the power drawn
+ * from this level's bell curves. Easy now and then plays a much
+ * looser stroke.
+ */
+export function execute(plan, { level = PRACTICE_LEVEL.MEDIUM, random = Math.random } = {}) {
+
+    const tuning = tuningFor(level);
+
+    let sigma = tuning.aimSigmaDeg;
+    let powerSigma = tuning.powerSigma;
+
+    if (plan.kind === "BREAK") {
+        sigma = 0.6;
+        powerSigma = 0.03;
+    } else if (level === PRACTICE_LEVEL.EASY && random() < 0.15) {
+        sigma *= 3;
+    }
+
+    const turned = rotate(plan.direction.x, plan.direction.z, gaussian(random) * sigma * DEG);
+    const len = Math.hypot(turned.x, turned.z) || 1;
+
+    const power = Math.min(1, Math.max(SHOT.MIN_POWER,
+        plan.power * (1 + gaussian(random) * powerSigma)));
+
+    return {
+        ...plan,
+        direction: { x: turned.x / len, z: turned.z / len },
+        power
+    };
+
+}
+
+// ============================================================
+// BALL IN HAND
+// ============================================================
+
+function placementValid(table, x, z, zone, canPlace) {
+
+    if (Math.abs(x) > HALF_W - R - 0.01 || Math.abs(z) > HALF_L - R - 0.01) {
+        return false;
+    }
+
+    if (zone === ZONE.BEHIND_HEAD_STRING && z < HEAD_STRING_Z) {
+        return false;
+    }
+
+    for (const pocket of POCKETS) {
+        if (Math.hypot(x - pocket.x, z - pocket.z) < TABLE.POCKET_RADIUS + R + 0.05) {
+            return false;
+        }
+    }
+
+    for (const ball of table.balls) {
+        if (Math.hypot(x - ball.x, z - ball.z) < 2 * R + 0.03) {
+            return false;
+        }
+    }
+
+    return typeof canPlace === "function" ? canPlace({ x, z }) === true : true;
+
+}
+
+/**
+ * Where to put the cue ball. Tries spots behind each ball on its
+ * line to each pocket - straight in, and cut a little either way,
+ * near and far - then a coarse grid, and keeps the spot whose best
+ * shot scores highest. `canPlace` is the game's own check
+ * (BallInHandController.canPlaceCueBall), applied on top of this
+ * file's.
+ */
+export function planPlacement(table, {
+    level = PRACTICE_LEVEL.MEDIUM,
+    random = Math.random,
+    canPlace = null
+} = {}) {
+
+    const tuning = tuningFor(level);
+    const zone = table.zone || ZONE.ANYWHERE;
+    const spots = [];
+
+    if (table.isBreak) {
+        spots.push({ x: 0, z: HEAD_STRING_Z + 0.05 });
+    }
+
+    for (const number of table.targets) {
+
+        const object = table.balls.find((b) => b.number === number);
+
+        if (!object) {
+            continue;
+        }
+
+        for (const pocket of POCKETS) {
+
+            const line = pocketLine(pocket, object.x, object.z);
+
+            if (!line) {
+                continue;
+            }
+
+            for (const back of [0.55, 0.9, 1.4]) {
+                for (const turn of [-24, -12, 0, 12, 24]) {
+                    const dir = rotate(line.dx, line.dz, turn * DEG);
+                    spots.push({
+                        x: object.x - line.dx * 2 * R - dir.x * back,
+                        z: object.z - line.dz * 2 * R - dir.z * back
+                    });
+                }
+            }
+
+        }
+
+    }
+
+    for (let x = -HALF_W + 0.4; x <= HALF_W - 0.4; x += 0.5) {
+        for (let z = -HALF_L + 0.4; z <= HALF_L - 0.4; z += 0.5) {
+            spots.push({ x, z });
+        }
+    }
+
+    const valid = spots.filter((s) => placementValid(table, s.x, s.z, zone, canPlace));
+
+    if (valid.length === 0) {
+        // Anywhere at all that is allowed, from the head spot out.
+        for (let ring = 0; ring < 40; ring += 1) {
+            for (let k = 0; k < 16; k += 1) {
+                const a = (k / 16) * 2 * Math.PI;
+                const x = Math.sin(a) * ring * 0.12;
+                const z = HEAD_STRING_Z + Math.cos(a) * ring * 0.12;
+                if (placementValid(table, x, z, zone, canPlace)) {
+                    return { x, z };
+                }
+            }
+        }
+        return null;
+    }
+
+    if (table.isBreak) {
+        return valid[0];
+    }
+
+    const bestFrom = (spot, how) => {
+        let best = 0;
+        for (const c of scoreCandidates(table, spot.x, spot.z, how)) {
+            best = Math.max(best, c.score);
+        }
+        return best;
+    };
+
+    // Every spot on the plain score first, then the most promising
+    // again with this level's full judgement: the look ahead to the
+    // next shot is the costly part, and most spots never need it.
+    let scored = valid
+        .map((spot) => ({ spot, best: bestFrom(spot, { ...tuning, position: false }) }))
+        .sort((a, b) => b.best - a.best);
+
+    if (tuning.position) {
+        scored = scored.slice(0, 24)
+            .map(({ spot }) => ({ spot, best: bestFrom(spot, tuning) }))
+            .sort((a, b) => b.best - a.best);
+    }
+
+    if (tuning.pick === "loose") {
+        // Easy finds a decent spot, not the best one.
+        const pool = scored.slice(0, Math.max(1, Math.ceil(scored.length * 0.3)));
+        return pool[Math.floor(random() * pool.length)].spot;
+    }
+
+    return scored[0].spot;
+
+}

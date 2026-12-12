@@ -1,0 +1,324 @@
+// ============================================================
+// FAIR PLAY - how matches are judged and paid, in plain words
+// ============================================================
+//
+// A page of statements about what the SERVER does, opened from the
+// lobby's rules line (2026-12-08). Players of other pool games
+// complain most about cheating, hidden fees and matchmaking they
+// cannot see into; this platform already answers all three in
+// code, and until now said so nowhere.
+//
+// ---- EVERY LINE HERE IS A CLAIM ABOUT REAL CODE ----
+// Nothing on this page is a promise or a slogan. Each section
+// names the file that makes it true, and FairPlayViewTest reads
+// those files and fails if the fact moved:
+//
+//   server plays every shot      server/game/ServerPoolSimulation.js,
+//                                pool:shot in server/server.js
+//   entry locked, server pays    server/wallet/EscrowService.js,
+//                                server/services/MatchSettlementService.js
+//   the fee                      PLATFORM_FEE_BPS (StakeConfig.js, and
+//                                the server's settlement)
+//   who you are matched with     MatchmakingService.join1v1:
+//                                ORDER BY m.created_at ASC, no rating
+//   30 seconds, 3 timeouts       server/net/ShotClock.js
+//   90 seconds to come back      server/net/PlayerDisconnectGrace.js
+//   both leave -> refund         server/services/MatchVoidService.js
+//   cues are looks               server/config/cueSkins.js
+//
+// A number that appears in the text is passed in by the caller
+// from those constants' client mirrors, or read from StakeConfig -
+// never typed here twice.
+//
+// Words only. Nothing on this page can queue a match, read a
+// balance or reach the wallet.
+
+import {
+    PLATFORM_FEE_BPS,
+    STAKE_TIERS,
+    potUnits,
+    platformFeeUnits,
+    winnerPrizeUnits,
+    platformFeePercentText
+} from "../../match/StakeConfig.js";
+import { formatUsdt } from "../../shared/money.js";
+
+export const STYLE_ID = "p3d-fair";
+
+/** The server's numbers this page quotes. FairPlayViewTest pins each to its source. */
+export const FAIR_FACTS = Object.freeze({
+    shotSeconds: 30,
+    timeoutsToLose: 3,
+    reconnectSeconds: 90
+});
+
+const CSS = `
+.p3d-fair { position:fixed; inset:0; z-index:9000; display:none; place-items:center;
+  padding:max(12px, env(safe-area-inset-top,0px)) 12px max(12px, env(safe-area-inset-bottom,0px));
+  background:rgba(3,4,3,.82); backdrop-filter:blur(4px); }
+.p3d-fair--open { display:grid; }
+.p3d-fair__card { width:min(520px,100%); max-height:100%; box-sizing:border-box; display:flex; flex-direction:column;
+  border-radius:20px; border:1px solid #2a3a26; color:var(--arena-text,#EDEFE8);
+  background:linear-gradient(180deg,#141b12 0%,#0a0d09 100%); box-shadow:0 18px 40px rgba(0,0,0,.6); overflow:hidden; }
+.p3d-fair__head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px 12px;
+  border-bottom:1px solid rgba(255,255,255,.08); }
+.p3d-fair__kicker { font:700 11px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.2em;
+  color:var(--arena-lime,#C6FF5A); }
+.p3d-fair__title { margin:6px 0 0; font:900 26px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.02em; }
+.p3d-fair__close { flex:0 0 auto; width:44px; height:44px; border-radius:12px; border:1px solid rgba(237,239,232,.18);
+  background:transparent; color:inherit; font:700 20px/1 system-ui,sans-serif; cursor:pointer; }
+.p3d-fair__body { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 18px 18px; }
+.p3d-fair__item { padding:14px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+.p3d-fair__item:last-child { border-bottom:0; }
+.p3d-fair__h { margin:0 0 6px; font:800 15px/1.2 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.04em;
+  color:var(--arena-text,#EDEFE8); }
+.p3d-fair__p { margin:0; font:400 13.5px/1.5 var(--arena-font-body,system-ui,sans-serif); color:rgba(237,239,232,.74); }
+.p3d-fair__sum { margin:10px 0 0; display:grid; grid-template-columns:1fr auto; gap:6px 14px; padding:10px 12px;
+  border-radius:12px; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.08); font-size:13px; }
+.p3d-fair__sum dt { color:rgba(237,239,232,.62); }
+.p3d-fair__sum dd { margin:0; font-weight:700; text-align:right; }
+.p3d-fair__sum .p3d-fair__win { color:var(--arena-gold,#F7D250); }
+`;
+
+function ensureStyle(doc) {
+    if (!doc || doc.getElementById(STYLE_ID)) return;
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (doc.head || doc.documentElement).appendChild(style);
+}
+
+/**
+ * The page's text, as data. Kept apart from the DOM so a test can
+ * read every sentence, and so a claim is changed in one place.
+ *
+ * @returns {Array<{id: string, title: string, text: string,
+ *   sum?: Array<{label: string, value: string, win?: boolean}>}>}
+ */
+export function fairPlaySections() {
+
+    const tier = STAKE_TIERS[0];
+    const fee = platformFeePercentText();
+    const money = (units) => formatUsdt(units, { group: true });
+
+    return [
+        {
+            id: "server",
+            title: "The server plays every shot",
+            text: "Your phone sends three things: where you aimed, how hard, " +
+                "and the spin. The server runs that shot on its own table and " +
+                "tells both players where the balls stopped. A changed app " +
+                "can't move a ball, pot one, or take an extra turn, because " +
+                "the result never comes from a phone."
+        },
+        {
+            id: "money",
+            title: "Entries are locked, and the server pays",
+            text: "When a match is made, both entries are held. When it ends, " +
+                "the server pays the winner from what it held. Nothing on " +
+                "your screen decides who won or how much is paid."
+        },
+        {
+            id: "fee",
+            title: `The fee is ${fee} of the pot`,
+            text: `That's the only charge for a match, and it's the same at ` +
+                "every venue and in every knockout. The prize on each venue " +
+                "card is already the figure after the fee.",
+            sum: [
+                { label: `Two entries at ${tier.name}`, value: money(potUnits(tier)) },
+                { label: `Fee, ${fee}`, value: money(platformFeeUnits(tier)) },
+                { label: "Winner gets", value: money(winnerPrizeUnits(tier)), win: true }
+            ]
+        },
+        {
+            id: "matching",
+            title: "Who you play",
+            text: "You're seated with whoever has waited longest at the venue " +
+                "you chose. Your rating, your last results and your balance " +
+                "play no part. You see your opponent's name and rating " +
+                "before the first shot."
+        },
+        {
+            id: "people",
+            title: "Real players only",
+            text: "A paid table never seats a computer. The computer plays " +
+                "in practice, where no money is involved, and it's labelled " +
+                "as the computer."
+        },
+        {
+            id: "cues",
+            title: "Cues change looks, nothing else",
+            text: "Every cue hits with the same power, aim and spin. You " +
+                "can't buy an advantage here."
+        },
+        {
+            id: "clock",
+            title: `${FAIR_FACTS.shotSeconds} seconds a shot, ` +
+                `${FAIR_FACTS.reconnectSeconds} to come back`,
+            text: `Run out of time and it's a foul: your opponent gets the ` +
+                `cue ball in hand. ${FAIR_FACTS.timeoutsToLose} timeouts in a ` +
+                "row lose the match. If your connection drops you have " +
+                `${FAIR_FACTS.reconnectSeconds} seconds to return before the ` +
+                "match goes to your opponent. If both players leave, the " +
+                "match is cancelled and both entries are returned."
+        },
+        {
+            id: "wallet",
+            title: "No bonus money",
+            text: "Your balance is USDT you deposited or won. There's no " +
+                "bonus balance and nothing to play through before a " +
+                "withdrawal. A withdrawal can be checked by a person before " +
+                "it's sent."
+        },
+        {
+            id: "report",
+            title: "If something looked wrong",
+            text: "After a paid match, tap Report this match on the result " +
+                "card. The server keeps its own record of every shot in " +
+                "the match, so a person can check what happened against " +
+                "that, not against anyone's word."
+        }
+    ];
+
+}
+
+export default class FairPlayView {
+
+    /**
+     * @param {object} [options]
+     * @param {Document} [options.doc]
+     * @param {HTMLElement} [options.host] - where the sheet is added
+     */
+    constructor({ doc = typeof document !== "undefined" ? document : null, host = null } = {}) {
+        this.doc = doc;
+        this.host = host;
+        this.element = null;
+        this.isOpen = false;
+        this._returnFocus = null;
+        this._onKey = (event) => {
+            if (event && event.key === "Escape") this.close();
+        };
+    }
+
+    _build() {
+
+        const doc = this.doc;
+
+        ensureStyle(doc);
+
+        const root = doc.createElement("div");
+        root.className = "p3d-fair";
+        root.setAttribute("role", "dialog");
+        root.setAttribute("aria-modal", "true");
+        root.setAttribute("aria-label", "Fair play");
+
+        const card = doc.createElement("div");
+        card.className = "p3d-fair__card";
+
+        const head = doc.createElement("div");
+        head.className = "p3d-fair__head";
+
+        const titles = doc.createElement("div");
+        const kicker = doc.createElement("div");
+        kicker.className = "p3d-fair__kicker";
+        kicker.textContent = "HOW MATCHES ARE JUDGED AND PAID";
+        const title = doc.createElement("h2");
+        title.className = "p3d-fair__title";
+        title.textContent = "FAIR PLAY";
+        titles.append(kicker, title);
+
+        const close = doc.createElement("button");
+        close.type = "button";
+        close.className = "p3d-fair__close";
+        close.setAttribute("aria-label", "Close");
+        close.textContent = "×";
+        close.addEventListener("click", () => this.close());
+        this.closeButton = close;
+
+        head.append(titles, close);
+
+        const body = doc.createElement("div");
+        body.className = "p3d-fair__body";
+
+        for (const section of fairPlaySections()) {
+
+            const item = doc.createElement("section");
+            item.className = "p3d-fair__item";
+            item.setAttribute("data-fair", section.id);
+
+            const h = doc.createElement("h3");
+            h.className = "p3d-fair__h";
+            h.textContent = section.title;
+
+            const p = doc.createElement("p");
+            p.className = "p3d-fair__p";
+            p.textContent = section.text;
+
+            item.append(h, p);
+
+            if (Array.isArray(section.sum)) {
+                const dl = doc.createElement("dl");
+                dl.className = "p3d-fair__sum";
+                for (const row of section.sum) {
+                    const dt = doc.createElement("dt");
+                    dt.textContent = row.label;
+                    const dd = doc.createElement("dd");
+                    dd.textContent = row.value;
+                    if (row.win) dd.className = "p3d-fair__win";
+                    dl.append(dt, dd);
+                }
+                item.append(dl);
+            }
+
+            body.append(item);
+
+        }
+
+        card.append(head, body);
+        root.append(card);
+
+        // A tap on the dark surround closes; a tap on the card does not.
+        root.addEventListener("click", (event) => {
+            if (event && event.target === root) this.close();
+        });
+
+        this.element = root;
+
+        const host = this.host || doc.body;
+        host.appendChild(root);
+
+    }
+
+    open() {
+
+        if (!this.doc) return false;
+        if (!this.element) this._build();
+
+        this._returnFocus = this.doc.activeElement || null;
+        this.element.className = "p3d-fair p3d-fair--open";
+        this.isOpen = true;
+        this.doc.addEventListener?.("keydown", this._onKey);
+        this.closeButton?.focus?.();
+
+        return true;
+
+    }
+
+    close() {
+
+        if (!this.element || !this.isOpen) return false;
+
+        this.element.className = "p3d-fair";
+        this.isOpen = false;
+        this.doc.removeEventListener?.("keydown", this._onKey);
+        this._returnFocus?.focus?.();
+        this._returnFocus = null;
+
+        return true;
+
+    }
+
+}
+
+// Re-exported so the test can hold the page's figure against the constant.
+export { PLATFORM_FEE_BPS };

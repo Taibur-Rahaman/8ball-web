@@ -1,0 +1,289 @@
+// ============================================================
+// PLAY IT AS AN APP (2026-12-07)
+// ============================================================
+//
+// A slim card at the top of the lobby that offers to install 8BALL
+// ARENA on the home screen. What it offers depends on the device:
+//
+//   Android, desktop  Chrome and Edge announce that the site can be
+//                     installed (beforeinstallprompt). The card holds
+//                     that announcement and INSTALL plays it: the
+//                     browser's own install sheet, nothing of ours.
+//   iPhone, iPad      Safari never announces it and cannot be asked
+//                     to; Add to Home Screen is in its Share menu. The
+//                     card says so, and HOW opens the three steps.
+//   already an app    nothing. Nor anywhere else nothing is possible.
+//
+// "Not now" hides it for INSTALL_SNOOZE_DAYS on this device; once
+// installed it never shows again. All of that is a note in this
+// browser's storage and nothing more: the card sends nothing
+// anywhere, and the game plays the same in the browser as installed.
+
+export const INSTALL_SNOOZE_DAYS = 14;
+
+const SNOOZE_KEY = "arena.install.snoozedAt";
+const INSTALLED_KEY = "arena.install.installed";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const INSTALL_COPY = Object.freeze({
+    title: "PLAY IT AS AN APP",
+    prompt: "Full screen, one tap from your home screen.",
+    ios: "In Safari: Share, then Add to Home Screen.",
+    iosSteps: Object.freeze([
+        "Tap Share - the square with an arrow, in the toolbar.",
+        "Scroll down and tap Add to Home Screen.",
+        "Tap Add. 8BALLX is on your home screen."
+    ])
+});
+
+function safeGet(storage, key) {
+    try {
+        return storage ? storage.getItem(key) : null;
+    } catch {
+        return null;
+    }
+}
+
+function safeSet(storage, key, value) {
+    try {
+        if (storage) storage.setItem(key, value);
+    } catch {
+        // Private mode or blocked storage: the card simply comes back.
+    }
+}
+
+/** True when the page is running as an installed app. */
+export function runningAsApp(win, nav) {
+    try {
+        if (win && typeof win.matchMedia === "function" &&
+            (win.matchMedia("(display-mode: standalone)").matches ||
+             win.matchMedia("(display-mode: fullscreen)").matches)) {
+            return true;
+        }
+    } catch {
+        // No matchMedia: fall through.
+    }
+    return Boolean(nav && nav.standalone === true);
+}
+
+/** An iPhone, iPod or iPad, including an iPad that reports itself as a Mac. */
+export function isAppleMobile(nav) {
+    if (!nav) return false;
+    const ua = String(nav.userAgent || "");
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return nav.platform === "MacIntel" && Number(nav.maxTouchPoints) > 1;
+}
+
+export default class InstallPrompt {
+
+    /**
+     * @param {object} options
+     * @param {Window} [options.window]
+     * @param {Document} [options.document]
+     * @param {Navigator} [options.navigator]
+     * @param {Storage} [options.storage]
+     * @param {Function} [options.now]
+     */
+    constructor({
+        window: win = typeof window !== "undefined" ? window : null,
+        document: doc = typeof document !== "undefined" ? document : null,
+        navigator: nav = typeof navigator !== "undefined" ? navigator : null,
+        storage = null,
+        now = () => Date.now()
+    } = {}) {
+
+        this.win = win;
+        this.doc = doc;
+        this.nav = nav;
+        this.now = now;
+
+        let store = storage;
+        if (!store) {
+            try {
+                store = win && win.localStorage ? win.localStorage : null;
+            } catch {
+                store = null;
+            }
+        }
+        this.storage = store;
+
+        /** "prompt", "ios" or null: what the card can offer now. */
+        this.mode = null;
+        this.deferred = null;
+        this.element = null;
+        this.started = false;
+
+    }
+
+    /** Builds the card (hidden) and starts listening. Safe to call once. */
+    start() {
+
+        if (this.started || !this.doc || !this.win) {
+            return this;
+        }
+
+        this.started = true;
+        this._build();
+
+        if (runningAsApp(this.win, this.nav)) {
+            return this;
+        }
+
+        this.win.addEventListener("beforeinstallprompt", (event) => {
+            // Keep the browser's offer for our own button.
+            if (event && typeof event.preventDefault === "function") {
+                event.preventDefault();
+            }
+            this.deferred = event;
+            this.mode = "prompt";
+            this._render();
+        });
+
+        this.win.addEventListener("appinstalled", () => {
+            safeSet(this.storage, INSTALLED_KEY, "1");
+            this.deferred = null;
+            this.mode = null;
+            this._render();
+        });
+
+        if (isAppleMobile(this.nav)) {
+            this.mode = "ios";
+        }
+
+        this._render();
+
+        return this;
+
+    }
+
+    /** Whether the card should be on screen now. */
+    get visible() {
+
+        if (!this.mode || safeGet(this.storage, INSTALLED_KEY) === "1") {
+            return false;
+        }
+
+        const snoozed = Number(safeGet(this.storage, SNOOZE_KEY));
+
+        return !(Number.isFinite(snoozed) && snoozed > 0 &&
+            this.now() - snoozed < INSTALL_SNOOZE_DAYS * DAY_MS);
+
+    }
+
+    _el(tag, className, text) {
+        const node = this.doc.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    _build() {
+
+        const card = this._el("div", "p3d-install");
+        card.setAttribute?.("role", "region");
+        card.setAttribute?.("aria-label", "Install the app");
+        card.style.display = "none";
+
+        const icon = this._el("img", "p3d-install__icon");
+        icon.src = "/icons/icon-192.png";
+        icon.alt = "";
+        icon.setAttribute?.("aria-hidden", "true");
+
+        const text = this._el("div", "p3d-install__text");
+        text.appendChild(this._el("div", "p3d-install__title", INSTALL_COPY.title));
+        this.subEl = this._el("div", "p3d-install__sub", "");
+        text.appendChild(this.subEl);
+
+        this.goButton = this._el("button", "p3d-btn p3d-install__go", "INSTALL");
+        this.goButton.type = "button";
+        this.goButton.addEventListener("click", () => this._go());
+
+        this.closeButton = this._el("button", "p3d-install__close", "×");
+        this.closeButton.type = "button";
+        this.closeButton.setAttribute?.("aria-label", "Not now");
+        this.closeButton.addEventListener("click", () => this.snooze());
+
+        this.stepsEl = this._el("ol", "p3d-install__steps");
+        for (const step of INSTALL_COPY.iosSteps) {
+            this.stepsEl.appendChild(this._el("li", null, step));
+        }
+        this.stepsEl.style.display = "none";
+
+        const row = this._el("div", "p3d-install__row");
+        row.append(icon, text, this.goButton, this.closeButton);
+
+        card.append(row, this.stepsEl);
+        this.element = card;
+
+    }
+
+    _render() {
+
+        if (!this.element) {
+            return;
+        }
+
+        const show = this.visible;
+
+        this.element.style.display = show ? "" : "none";
+
+        if (!show) {
+            return;
+        }
+
+        if (this.mode === "ios") {
+            this.subEl.textContent = INSTALL_COPY.ios;
+            this.goButton.textContent = "HOW";
+        } else {
+            this.subEl.textContent = INSTALL_COPY.prompt;
+            this.goButton.textContent = "INSTALL";
+            this.stepsEl.style.display = "none";
+        }
+
+    }
+
+    async _go() {
+
+        if (this.mode === "ios") {
+            const open = this.stepsEl.style.display !== "none";
+            this.stepsEl.style.display = open ? "none" : "";
+            this.goButton.textContent = open ? "HOW" : "OK";
+            if (open) this.snooze();
+            return "ios";
+        }
+
+        const offer = this.deferred;
+
+        if (!offer || typeof offer.prompt !== "function") {
+            return null;
+        }
+
+        // The browser's offer can be played once.
+        this.deferred = null;
+
+        try {
+            await offer.prompt();
+            const choice = offer.userChoice ? await offer.userChoice : null;
+            if (choice && choice.outcome === "accepted") {
+                safeSet(this.storage, INSTALLED_KEY, "1");
+            } else {
+                safeSet(this.storage, SNOOZE_KEY, String(this.now()));
+            }
+            this.mode = null;
+            this._render();
+            return choice ? choice.outcome : null;
+        } catch {
+            this.mode = null;
+            this._render();
+            return null;
+        }
+
+    }
+
+    /** "Not now": hidden on this device for INSTALL_SNOOZE_DAYS. */
+    snooze() {
+        safeSet(this.storage, SNOOZE_KEY, String(this.now()));
+        this._render();
+    }
+
+}

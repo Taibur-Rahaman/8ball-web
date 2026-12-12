@@ -1,0 +1,875 @@
+import { formatUsdt } from "../../shared/money.js";
+
+import { ensureOverlayStyles } from "./overlayPrimitive.js";
+
+// ============================================================
+// TOURNAMENT JOIN CONFIRMATION
+// ============================================================
+//
+// Entering a paid tournament used to be one click on a list. The
+// entry fee is real money and is escrowed on registration, so a
+// mis-tap on a phone cost the player a stake they had not agreed
+// to spend. This is the step that says what it costs before it
+// costs it.
+//
+// ---- IT CONFIRMS, IT DOES NOT DECIDE ----
+// Nothing here authorises anything. The dialog shows figures the
+// SERVER supplied - fee, pool, balance - and, if the player says
+// yes, calls the SAME register endpoint the list already called.
+// The server then re-checks authentication, tournament state,
+// eligibility, capacity, duplicate registration, the fee and the
+// balance, exactly as it did before this file existed.
+//
+// ---- THE BALANCE IS DISPLAYED, NEVER SPENT ----
+// "After entry" is arithmetic on two numbers the server gave us,
+// shown so the player can see the consequence. It is not a
+// deduction: no balance is written anywhere on the client, and
+// the figure is discarded the moment the dialog closes. The
+// authoritative balance change happens inside the registration
+// transaction, server-side, where the escrow is taken.
+//
+// The insufficient-balance check below is the same kind of thing
+// - a courtesy, so the player is not sent into a refusal they
+// could have been told about. A client that skipped it would
+// simply be refused by the server instead.
+
+const STYLE_ID = "pool3d-tournament-join-style";
+
+const CSS = `
+/* ---- CP173: THE SHARED HALF COMES FROM .p3d-scrim ----
+ *
+ * Layout and visibility mechanics - position, inset, grid,
+ * place-items, opacity, pointer-events, and the --show pair -
+ * are identical across all four overlays and now live in
+ * overlayPrimitive.js. The element carries both classes, so
+ * every selector that matched .p3d-tjoin before still matches.
+ *
+ * What stays is what is genuinely this dialog's. The z-index of
+ * 60 in particular: it puts the join confirmation above the
+ * results board at 45 and the tournament board at 40, and that
+ * ladder is three independent decisions, not one shared value.
+ *
+ * The backdrop is also the DARKEST of the four at 0.78, because
+ * this is the dialog that spends money and the table behind it
+ * should recede furthest. That is a deliberate difference, not
+ * drift, and it stays here. */
+.p3d-tjoin {
+    background: rgba(6, 8, 10, 0.78);
+    transition: opacity 180ms ease;
+    z-index: 60;
+}
+
+/* ---- CP173: THE CARD KEEPS ITS OWN FRAME ----
+ *
+ * overflow-y, overflow-x and the border are shared and now come
+ * from .p3d-panel.
+ *
+ * box-shadow does NOT: this card uses 0.65 where the primitive
+ * uses 0.6. Keeping the declaration here is what preserves it -
+ * the consumer sheet is injected after the primitive, so on a
+ * property both declare, this one wins. Removing it because it
+ * "looked shared" would have silently lightened the shadow on
+ * the one dialog that most needs to sit forward.
+ *
+ * border-radius stays for the same reason it did in
+ * TournamentOverlay: the mobile block resets it to 0, and a
+ * shared 14px would be an equal-specificity rule racing that
+ * override on injection order. */
+.p3d-tjoin__card {
+    width: min(420px, 94vw);
+    max-height: 90vh;
+    padding: clamp(18px, 2.4vw, 28px);
+    border-radius: 14px;
+    background: rgba(20, 15, 12, 0.97);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+    --p3d-gold: #e9c877;
+}
+
+.p3d-tjoin__eyebrow {
+    font: 700 9px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.16em;
+    color: rgba(255, 255, 255, 0.45);
+    text-align: center;
+}
+.p3d-tjoin__name {
+    margin-top: 5px;
+    font: 800 clamp(17px, 2.1vw, 24px)/1.2 system-ui, sans-serif;
+    letter-spacing: 0.05em;
+    color: #f0d79a;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.p3d-tjoin__rows { margin-top: 16px; }
+.p3d-tjoin__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    font: 600 clamp(11px, 1vw, 13px)/1.4 system-ui, sans-serif;
+}
+.p3d-tjoin__row:last-child { border-bottom: none; }
+.p3d-tjoin__key {
+    color: rgba(255, 255, 255, 0.55);
+    letter-spacing: 0.06em;
+    min-width: 0;
+}
+.p3d-tjoin__val {
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.92);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.p3d-tjoin__val--fee { color: var(--p3d-gold); }
+.p3d-tjoin__val--after { color: rgba(255, 255, 255, 0.7); }
+.p3d-tjoin__row--total {
+    margin-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: none;
+}
+
+.p3d-tjoin__warn {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255, 138, 114, 0.1);
+    border: 1px solid rgba(255, 138, 114, 0.4);
+}
+.p3d-tjoin__warn-title {
+    font: 800 clamp(11px, 1.1vw, 13px)/1.3 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    color: #ff8a72;
+}
+.p3d-tjoin__warn-line {
+    margin-top: 4px;
+    font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.p3d-tjoin__ok {
+    margin-top: 8px;
+    text-align: center;
+}
+.p3d-tjoin__ok-title {
+    font: 800 clamp(15px, 1.8vw, 20px)/1.2 system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    color: #7ee0a0;
+}
+
+.p3d-tjoin__error {
+    margin-top: 12px;
+    font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
+    color: #ff9c9c;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.p3d-tjoin__buttons {
+    margin-top: 18px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+.p3d-tjoin__btn {
+    pointer-events: auto;
+    cursor: pointer;
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    letter-spacing: 0.09em;
+    color: #f2ece0;
+    background: rgba(92, 64, 38, 0.85);
+    border: 1px solid rgba(224, 186, 106, 0.45);
+}
+.p3d-tjoin__btn:hover { background: rgba(126, 88, 50, 0.95); }
+.p3d-tjoin__btn--confirm {
+    background: rgba(126, 224, 160, 0.18);
+    border-color: rgba(126, 224, 160, 0.55);
+    color: #d6ffe6;
+}
+.p3d-tjoin__btn--confirm:hover {
+    background: rgba(126, 224, 160, 0.3);
+}
+.p3d-tjoin__btn--disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+    .p3d-tjoin__card {
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 100vh;
+        border-radius: 0;
+        padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+    }
+    /* Stacked: two side-by-side targets on a narrow phone are
+       easy to mis-hit, and one of them spends money. */
+    .p3d-tjoin__buttons { flex-direction: column; }
+    .p3d-tjoin__btn { width: 100%; min-height: 44px; }
+
+    /* ---- CP170, placed LAST on purpose ----
+     *
+     * 100vh above is the iOS layout viewport, and on a
+     * confirmation dialog the element it can hide is the CONFIRM
+     * button. Fallback first, @supports second, per
+     * style.css:19-39.
+     *
+     * It sits at the END of this block rather than beside the
+     * card rule it overrides: G2 asserts the stacking rule
+     * appears within 500 characters of the breakpoint, and an
+     * eight-line insertion above it pushed it out of that
+     * window. The test was right to notice - the rules a reader
+     * looks for first should be near the top of the block. */
+    @supports (max-height: 100dvh) {
+        .p3d-tjoin__card { max-height: 100dvh; }
+    }
+}
+`;
+
+function ensureStyle(doc) {
+
+    // ---- CP173: THE PRIMITIVE GOES IN FIRST ----
+    //
+    // .p3d-scrim and .p3d-tjoin have identical specificity, so on
+    // any property both declare the LATER sheet wins. Injecting
+    // the shared one first is what lets this dialog keep its own
+    // box-shadow at 0.65 over the primitive's 0.6, and its own
+    // border-radius over the mobile reset. No !important anywhere.
+    //
+    // Outside the early return on purpose: the two sheets have
+    // separate ids, and the shared one must be present even on a
+    // second construction where this dialog's own sheet already
+    // is.
+    ensureOverlayStyles(doc);
+
+    if (!doc || doc.getElementById(STYLE_ID)) {
+        return false;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+    return true;
+
+}
+
+/** Server refusal codes, said in words. Display only. */
+export const JOIN_ERROR_TEXT = Object.freeze({
+    INSUFFICIENT_BALANCE:
+        "You do not have enough balance for this entry fee.",
+    ALREADY_REGISTERED: "You are already entered in this tournament.",
+    TOURNAMENT_FULL: "This tournament filled up.",
+    REGISTRATION_CLOSED: "Registration has closed.",
+    TOURNAMENT_NOT_FOUND: "This tournament is no longer available.",
+    INVALID_TOURNAMENT_ID: "This tournament could not be opened.",
+    UNAUTHENTICATED: "Your session expired. Sign in again.",
+    REGISTRATION_FAILED: "Registration could not be completed."
+});
+
+export default class TournamentJoinDialog {
+
+    /**
+     * @param {object} options
+     * @param {object} options.tournamentClient - the EXISTING one
+     * @param {object} [options.walletClient] - for display only
+     * @param {Function} [options.onJoined] - (tournamentId, result)
+     * @param {Function} [options.onDeposit] - existing deposit path
+     * @param {Function} [options.onViewTournament] - (tournamentId)
+     * @param {Document} [options.document]
+     */
+    constructor(options = {}) {
+
+        const doc = options.document ||
+            (typeof document !== "undefined" ? document : null);
+
+        this.doc = doc;
+        this.tournamentClient = options.tournamentClient || null;
+        this.walletClient = options.walletClient || null;
+
+        this.onJoined = options.onJoined || null;
+        this.onDeposit = options.onDeposit || null;
+        this.onViewTournament = options.onViewTournament || null;
+
+        this.open = false;
+
+        // The tournament being joined, exactly as the server
+        // listed it. Never edited here.
+        this.tournament = null;
+
+        // The server's balance, or null when it could not be
+        // read. null is NOT zero - a wallet that failed to load
+        // must not look like an empty one.
+        this.availableUnits = null;
+
+        this.submitting = false;
+        this.error = null;
+        this.joined = null;
+
+        if (!doc) {
+            this.element = null;
+            return;
+        }
+
+        ensureStyle(doc);
+
+        this._build();
+
+    }
+
+    _el(tag, className, text) {
+
+        const node = this.doc.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+
+    }
+
+    _build() {
+
+        // Shared class first, view class second - the same order
+        // _applyVisibility rebuilds them in.
+        //
+        // The click-outside guard below compares event.target by
+        // IDENTITY against this.element, not by class, so adding
+        // a class cannot change which clicks dismiss a money
+        // dialog.
+        this.element = this._el("div", "p3d-scrim p3d-tjoin");
+
+        this.card = this._el("div", "p3d-panel p3d-tjoin__card");
+
+        this.bodyEl = this._el("div", "p3d-tjoin__body");
+
+        this.card.appendChild(this.bodyEl);
+
+        // Click-outside cancels. Bound to the backdrop only, so a
+        // click on the card itself never dismisses a money dialog.
+        this.element.addEventListener("click", (event) => {
+
+            if (event && event.target === this.element &&
+                !this.submitting) {
+                this.close();
+            }
+
+        });
+
+        this.element.appendChild(this.card);
+
+    }
+
+    mount(parent) {
+
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+
+        return this.element;
+
+    }
+
+    /** The entry fee in smallest units, as the server stated it. */
+    get feeUnits() {
+
+        const fee = this.tournament
+            ? Number(this.tournament.entryFeeUnits)
+            : 0;
+
+        return Number.isFinite(fee) && fee > 0 ? fee : 0;
+
+    }
+
+    /**
+     * Whether the SERVER's balance covers the SERVER's fee.
+     *
+     * A courtesy check so the player is not walked into a refusal.
+     * It grants nothing: a client that forced its way past this
+     * would be refused by the registration transaction, which
+     * checks the real balance under a lock.
+     *
+     * Unknown balance is NOT treated as insufficient - refusing on
+     * a failed wallet read would lock a funded player out of a
+     * tournament over a network blip. The server decides.
+     */
+    get insufficient() {
+
+        if (this.availableUnits === null || this.feeUnits === 0) {
+            return false;
+        }
+
+        return this.availableUnits < this.feeUnits;
+
+    }
+
+    /**
+     * Opens the confirmation for one tournament.
+     *
+     * @param {object} tournament - a row from the server's list
+     * @returns {Promise<boolean>} whether it opened
+     */
+    async show(tournament) {
+
+        if (!this.element || !tournament || !tournament.id) {
+            return false;
+        }
+
+        this.tournament = tournament;
+        this.open = true;
+        this.error = null;
+        this.joined = null;
+        this.submitting = false;
+        this.availableUnits = null;
+
+        this._applyVisibility();
+        this._render();
+
+        // The balance is read from the wallet API every time the
+        // dialog opens rather than cached, because a stale figure
+        // on a money screen is worse than a slow one.
+        await this._loadBalance();
+
+        return true;
+
+    }
+
+    async _loadBalance() {
+
+        if (!this.walletClient ||
+            typeof this.walletClient.getMyWallet !== "function") {
+            return false;
+        }
+
+        const result = await this.walletClient.getMyWallet();
+
+        // A failed read leaves it null, which renders as "—".
+        if (result && result.ok && result.wallet &&
+            Number.isFinite(Number(result.wallet.availableBalance))) {
+
+            this.availableUnits =
+                Number(result.wallet.availableBalance);
+
+        }
+
+        this._render();
+
+        return this.availableUnits !== null;
+
+    }
+
+    /**
+     * Sends the join through the EXISTING register endpoint.
+     *
+     * No second join route, no client-side eligibility decision.
+     * Success is taken from the server's own `ok`, never from the
+     * mere absence of a thrown error.
+     *
+     * @returns {Promise<object>} the server's result
+     */
+    async confirm() {
+
+        if (!this.tournamentClient || !this.tournament ||
+            this.submitting || this.joined) {
+            return { ok: false, reason: "NOT_READY" };
+        }
+
+        this.submitting = true;
+        this.error = null;
+        this._render();
+
+        try {
+
+            const result = await this.tournamentClient.register(
+                this.tournament.id);
+
+            // The server's answer, not the transport's. A 200 with
+            // ok:false is a refusal and is shown as one.
+            if (!result || result.ok !== true) {
+
+                this.error = (result && result.reason) ||
+                    "REGISTRATION_FAILED";
+
+                return result || { ok: false, reason: this.error };
+
+            }
+
+            this.joined = result;
+
+            if (typeof this.onJoined === "function") {
+                this.onJoined(this.tournament.id, result);
+            }
+
+            return result;
+
+        } finally {
+
+            this.submitting = false;
+            this._render();
+
+        }
+
+    }
+
+    close() {
+
+        if (!this.element || !this.open) {
+            return false;
+        }
+
+        this.open = false;
+        this._applyVisibility();
+
+        return true;
+
+    }
+
+    isOpen() {
+        return this.open === true;
+    }
+
+    handleKeydown(event) {
+
+        if (!this.open || !event || this.submitting) {
+            return false;
+        }
+
+        if (event.key !== "Escape" && event.key !== "Esc") {
+            return false;
+        }
+
+        return this.close();
+
+    }
+
+    _applyVisibility() {
+
+        // ---- CP173: THE SHARED CLASSES ARE REBUILT TOO ----
+        //
+        // This is a className REWRITE, not a classList toggle, so
+        // every class the element should carry must appear in
+        // BOTH branches. Anything omitted here is silently
+        // dropped the first time the dialog opens or closes.
+        //
+        // .p3d-scrim carries pointer-events: none. Losing it
+        // would leave an invisible money dialog able to intercept
+        // a click meant for the table underneath.
+        this.element.className = this.open
+            ? "p3d-scrim p3d-scrim--show p3d-tjoin p3d-tjoin--show"
+            : "p3d-scrim p3d-tjoin";
+
+    }
+
+    _row(key, value, tone) {
+
+        const row = this._el("div", "p3d-tjoin__row" +
+            (tone === "total" ? " p3d-tjoin__row--total" : ""));
+
+        row.appendChild(this._el("div", "p3d-tjoin__key", key));
+
+        row.appendChild(this._el(
+            "div",
+            "p3d-tjoin__val" +
+                (tone && tone !== "total"
+                    ? ` p3d-tjoin__val--${tone}` : ""),
+            value
+        ));
+
+        return row;
+
+    }
+
+    _render() {
+
+        if (!this.element) {
+            return false;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.bodyEl.replaceChildren();
+
+        const t = this.tournament;
+
+        if (!t) {
+            return false;
+        }
+
+        // ---- SUCCESS ----
+        if (this.joined) {
+            return this._renderJoined();
+        }
+
+        this.bodyEl.appendChild(
+            el("div", "p3d-tjoin__eyebrow", "JOIN TOURNAMENT"));
+
+        this.bodyEl.appendChild(el(
+            "div", "p3d-tjoin__name",
+            String(t.name || "TOURNAMENT").toUpperCase()));
+
+        const rows = el("div", "p3d-tjoin__rows");
+
+        rows.appendChild(this._row(
+            "ENTRY FEE", formatUsdt(this.feeUnits), "fee"));
+
+        // Only shown when the server actually stated a pool. A
+        // prize is never computed here.
+        if (Number.isFinite(Number(t.prizePoolUnits))) {
+
+            rows.appendChild(this._row(
+                "PRIZE POOL",
+                formatUsdt(Number(t.prizePoolUnits))));
+
+        }
+
+        if (Number.isFinite(Number(t.registeredPlayers)) &&
+            Number.isFinite(Number(t.maxPlayers))) {
+
+            rows.appendChild(this._row(
+                "PLAYERS",
+                `${t.registeredPlayers} / ${t.maxPlayers}`));
+
+        }
+
+        rows.appendChild(this._row(
+            "YOUR BALANCE",
+            this.availableUnits === null
+                ? "—"
+                : formatUsdt(this.availableUnits)));
+
+        // "After entry" is a DISPLAY subtraction of two
+        // server-supplied numbers. Nothing is deducted: the real
+        // movement happens in the registration transaction.
+        if (this.availableUnits !== null && this.feeUnits > 0) {
+
+            rows.appendChild(this._row(
+                "AFTER ENTRY",
+                formatUsdt(
+                    Math.max(0, this.availableUnits - this.feeUnits)),
+                "after"));
+
+        }
+
+        this.bodyEl.appendChild(rows);
+
+        if (this.insufficient) {
+            this._renderInsufficient();
+        }
+
+        if (this.error) {
+
+            // Own properties only. Object.freeze does not detach
+            // Object.prototype, so JOIN_ERROR_TEXT.toString and
+            // .constructor are truthy and the fallback could not
+            // fire for them - a reason of "toString" rendered a
+            // native function's source instead of safe copy.
+            this.errorEl = el(
+                "div", "p3d-tjoin__error",
+                Object.prototype.hasOwnProperty.call(
+                    JOIN_ERROR_TEXT, this.error)
+                    ? JOIN_ERROR_TEXT[this.error]
+                    : JOIN_ERROR_TEXT.REGISTRATION_FAILED);
+
+            this.bodyEl.appendChild(this.errorEl);
+
+        }
+
+        this.bodyEl.appendChild(this._buildButtons());
+
+        return true;
+
+    }
+
+    _renderInsufficient() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const warn = el("div", "p3d-tjoin__warn");
+
+        warn.appendChild(el(
+            "div", "p3d-tjoin__warn-title", "INSUFFICIENT BALANCE"));
+
+        warn.appendChild(el(
+            "div", "p3d-tjoin__warn-line",
+            `Required: ${formatUsdt(this.feeUnits)}`));
+
+        warn.appendChild(el(
+            "div", "p3d-tjoin__warn-line",
+            `Available: ${formatUsdt(this.availableUnits)}`));
+
+        this.bodyEl.appendChild(warn);
+
+        return warn;
+
+    }
+
+    _renderJoined() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const t = this.tournament;
+
+        const ok = el("div", "p3d-tjoin__ok");
+
+        ok.appendChild(el(
+            "div", "p3d-tjoin__ok-title", "✓ YOU'RE IN!"));
+
+        this.bodyEl.appendChild(ok);
+
+        this.bodyEl.appendChild(el(
+            "div", "p3d-tjoin__name",
+            String(t.name || "TOURNAMENT").toUpperCase()));
+
+        const rows = el("div", "p3d-tjoin__rows");
+
+        rows.appendChild(this._row(
+            "ENTRY", formatUsdt(this.feeUnits), "fee"));
+
+        // The count AFTER the join, taken from the server's own
+        // response where it sent one. Never incremented locally -
+        // a client that added one to its old number would be
+        // guessing at a figure the server already knows.
+        const joinedTournament = this.joined &&
+            this.joined.tournament
+            ? this.joined.tournament
+            : null;
+
+        const registered = joinedTournament &&
+            Number.isFinite(Number(joinedTournament.registeredPlayers))
+            ? Number(joinedTournament.registeredPlayers)
+            : null;
+
+        const max = joinedTournament &&
+            Number.isFinite(Number(joinedTournament.maxPlayers))
+            ? Number(joinedTournament.maxPlayers)
+            : (Number.isFinite(Number(t.maxPlayers))
+                ? Number(t.maxPlayers) : null);
+
+        if (registered !== null && max !== null) {
+
+            rows.appendChild(this._row(
+                "PLAYERS", `${registered} / ${max}`));
+
+        }
+
+        rows.appendChild(this._row("STATUS", "REGISTERED"));
+
+        this.bodyEl.appendChild(rows);
+
+        const buttons = el("div", "p3d-tjoin__buttons");
+
+        const view = el(
+            "button", "p3d-tjoin__btn p3d-tjoin__btn--confirm",
+            "VIEW TOURNAMENT");
+
+        view.type = "button";
+
+        view.addEventListener("click", () => {
+
+            const id = this.tournament ? this.tournament.id : null;
+
+            this.close();
+
+            if (id && typeof this.onViewTournament === "function") {
+                this.onViewTournament(id);
+            }
+
+        });
+
+        buttons.appendChild(view);
+
+        this.bodyEl.appendChild(buttons);
+
+        return true;
+
+    }
+
+    _buildButtons() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const row = el("div", "p3d-tjoin__buttons");
+
+        this.cancelButton = el(
+            "button", "p3d-tjoin__btn", "CANCEL");
+
+        this.cancelButton.type = "button";
+        this.cancelButton.disabled = this.submitting;
+
+        this.cancelButton.addEventListener("click", () => {
+
+            if (!this.submitting) {
+                this.close();
+            }
+
+        });
+
+        row.appendChild(this.cancelButton);
+
+        // A player who cannot afford the fee is offered the
+        // EXISTING deposit path rather than a confirm button that
+        // would only be refused.
+        if (this.insufficient) {
+
+            this.depositButton = el(
+                "button", "p3d-tjoin__btn p3d-tjoin__btn--confirm",
+                "DEPOSIT");
+
+            this.depositButton.type = "button";
+
+            this.depositButton.addEventListener("click", () => {
+
+                this.close();
+
+                if (typeof this.onDeposit === "function") {
+                    this.onDeposit();
+                }
+
+            });
+
+            row.appendChild(this.depositButton);
+
+            this.confirmButton = null;
+
+            return row;
+
+        }
+
+        this.confirmButton = el(
+            "button",
+            "p3d-tjoin__btn p3d-tjoin__btn--confirm" +
+                (this.submitting ? " p3d-tjoin__btn--disabled" : ""),
+            this.submitting ? "JOINING…" : "CONFIRM JOIN"
+        );
+
+        this.confirmButton.type = "button";
+        this.confirmButton.disabled = this.submitting;
+
+        this.confirmButton.addEventListener("click", () => {
+
+            if (!this.submitting) {
+                this.confirm();
+            }
+
+        });
+
+        row.appendChild(this.confirmButton);
+
+        return row;
+
+    }
+
+}

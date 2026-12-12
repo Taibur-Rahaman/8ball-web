@@ -1,0 +1,697 @@
+import * as THREE from "three";
+
+import { BALL_RADIUS } from "../physics/PhysicsConstants.js";
+
+// ============================================================
+// CUE CONTROLLER
+// ============================================================
+//
+// A real 3D cue - butt, shaft, ferrule, leather tip and metal
+// collars - built procedurally with LatheGeometry, plus the
+// pullback/strike/follow-through animation.
+//
+// Entirely visual. This class never touches a rigid body: the
+// impulse is applied by ShotController3D at the moment the
+// strike animation reports contact. If the cue applied force
+// itself, a dropped frame during the animation would change the
+// shot, which is exactly the kind of non-determinism that makes
+// a pool game feel unfair.
+//
+// Real cue: ~1.47m. At 0.2646 m per world unit that is ~5.56
+// units, so the proportions below are life-size for the table.
+
+export const CUE = Object.freeze({
+    // A regulation cue is ~1.45m, which at 0.2646 m/unit is 5.48
+    // units - over half the table's length. Rendered at that size
+    // in a near-top-down view it dominates the frame and reads as
+    // a beam laid across the table. Scaled to ~1.1m equivalent:
+    // still unmistakably a cue, no longer the main object on
+    // screen. Physical length has no effect on the shot, which is
+    // driven entirely by ShotController.
+    LENGTH: 4.2,
+
+    BUTT_RADIUS: 0.055,
+    GRIP_RADIUS: 0.050,
+    SHAFT_RADIUS: 0.030,
+    FERRULE_RADIUS: 0.026,
+    TIP_RADIUS: 0.025,
+
+    // Gap between the leather tip and the ball SURFACE at the
+    // moment of contact. Positive by construction, which is what
+    // guarantees the tip can never penetrate the ball: every
+    // offset in the stroke is measured outward from
+    // BALL_RADIUS + offset, and the strike eases offset down to
+    // this value rather than to zero.
+    CUE_TIP_GAP: 0.025,
+
+    // Where the tip sits while the player is aiming.
+    CUE_STRIKE_DISTANCE: 0.035,
+
+    // Where the cue parks between shots.
+    CUE_REST_DISTANCE: 0.12,
+
+    // How far back the cue draws before striking, at full power.
+    CUE_PULLBACK_DISTANCE: 0.95,
+
+    // How far past the ball the cue continues after contact.
+    CUE_FOLLOW_THROUGH: 0.12,
+
+    // Animation timings, seconds.
+    PULLBACK_TIME: 0.28,
+    // Beat at the top of the backswing. Without it the stroke
+    // reads as one continuous sweep; the pause is what makes it
+    // look like a deliberate shot.
+    PAUSE_TIME: 0.09,
+    STRIKE_TIME: 0.065,
+    RECOVER_TIME: 0.34,
+
+    // Butt raised, as a player holds it. Also functional: at
+    // this angle the shaft clears the rail top (y 0.34) roughly
+    // one unit back from the ball, so the cue rides over the
+    // rail instead of through it.
+    ELEVATION_DEGREES: 7
+});
+
+const PHASE = Object.freeze({
+    IDLE: "IDLE",
+    PULLING: "PULLING",
+    PAUSED: "PAUSED",
+    STRIKING: "STRIKING",
+    FOLLOWING: "FOLLOWING",
+    RECOVERING: "RECOVERING"
+});
+
+const _dir = new THREE.Vector3();
+const _pos = new THREE.Vector3();
+const _tip = new THREE.Vector3();
+const _toTip = new THREE.Vector3();
+const _axis = new THREE.Vector3(0, 1, 0);
+
+function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+}
+
+function easeInQuart(t) {
+    return t * t * t * t;
+}
+
+export default class CueController3D {
+
+    constructor(scene) {
+
+        this.scene = scene;
+
+        this.group = new THREE.Group();
+        this.group.name = "Cue";
+
+        this._geometries = [];
+        this._materials = [];
+
+        this._build();
+
+        this.scene.add(this.group);
+
+        this.visible = true;
+
+        this.phase = PHASE.IDLE;
+        this.phaseTime = 0;
+
+        // Normalised power the current stroke was started with.
+        this.strokePower = 0;
+
+        // Set true for exactly one frame, on the frame contact
+        // happens. ShotController polls this.
+        this.contactFrame = false;
+
+        // Current offset of the tip behind the ball surface.
+        this.offset = CUE.CUE_REST_DISTANCE;
+
+        this.aimDirection = new THREE.Vector3(0, 0, -1);
+        this.ballPosition = new THREE.Vector3();
+
+        // Anchor captured at startStroke(). While a stroke is
+        // running these - not the live cue-ball position - drive
+        // the cue transform.
+        this.strokeAnchor = new THREE.Vector3();
+        this.strokeAim = new THREE.Vector3(0, 0, -1);
+
+    }
+
+    // --------------------------------------------------------
+    // Geometry
+    // --------------------------------------------------------
+
+    _track(geometry, material) {
+
+        this._geometries.push(geometry);
+        this._materials.push(material);
+
+    }
+
+    _build() {
+
+        const L = CUE.LENGTH;
+
+        // Lathe profile from butt (y=0) to tip (y=L). A single
+        // revolved profile gives the continuous taper a stack of
+        // cylinders cannot.
+        const points = [
+            new THREE.Vector2(0, 0),
+            new THREE.Vector2(CUE.BUTT_RADIUS, 0),
+            new THREE.Vector2(CUE.BUTT_RADIUS, L * 0.02),
+            new THREE.Vector2(CUE.GRIP_RADIUS, L * 0.06),
+            new THREE.Vector2(CUE.GRIP_RADIUS, L * 0.30),
+            new THREE.Vector2(CUE.SHAFT_RADIUS * 1.22, L * 0.46),
+            new THREE.Vector2(CUE.SHAFT_RADIUS, L * 0.74),
+            new THREE.Vector2(CUE.FERRULE_RADIUS, L * 0.96)
+        ];
+
+        const bodyGeometry = new THREE.LatheGeometry(
+            points,
+            20
+        );
+
+        // Butt is dark stained hardwood, shaft pale maple. Two
+        // materials on one lathe would need group splitting, so
+        // the butt wrap is a separate short sleeve instead.
+        const shaftMaterial = new THREE.MeshStandardMaterial({
+            color: 0xd9b787,
+            roughness: 0.34,
+            metalness: 0.04
+        });
+
+        const body = new THREE.Mesh(bodyGeometry, shaftMaterial);
+
+        body.castShadow = true;
+
+        this.group.add(body);
+        this._track(bodyGeometry, shaftMaterial);
+
+        // ---- butt wrap ----
+        const wrapGeometry = new THREE.CylinderGeometry(
+            CUE.BUTT_RADIUS * 1.02,
+            CUE.GRIP_RADIUS * 1.02,
+            L * 0.28,
+            20
+        );
+
+        const wrapMaterial = new THREE.MeshStandardMaterial({
+            color: 0x2e140c,
+            roughness: 0.5,
+            metalness: 0.06
+        });
+
+        const wrap = new THREE.Mesh(wrapGeometry, wrapMaterial);
+
+        wrap.position.y = L * 0.16;
+        wrap.castShadow = true;
+
+        this.group.add(wrap);
+        this._track(wrapGeometry, wrapMaterial);
+
+        // ---- metal collars ----
+        const ringMaterial = new THREE.MeshStandardMaterial({
+            color: 0xc8c2b2,
+            roughness: 0.25,
+            metalness: 0.92
+        });
+
+        const ringGeometry = new THREE.CylinderGeometry(
+            1, 1, 1, 20
+        );
+
+        this._track(ringGeometry, ringMaterial);
+
+        // [radius, height, y]
+        const rings = [
+            [CUE.GRIP_RADIUS * 1.06, 0.035, L * 0.30],
+            [CUE.SHAFT_RADIUS * 1.30, 0.028, L * 0.455],
+            [CUE.FERRULE_RADIUS * 1.10, 0.018, L * 0.955]
+        ];
+
+        for (const [r, h, y] of rings) {
+
+            const ring = new THREE.Mesh(
+                ringGeometry,
+                ringMaterial
+            );
+
+            ring.scale.set(r, h, r);
+            ring.position.y = y;
+
+            ring.castShadow = true;
+
+            this.group.add(ring);
+
+        }
+
+        // ---- ferrule ----
+        const ferruleGeometry = new THREE.CylinderGeometry(
+            CUE.FERRULE_RADIUS,
+            CUE.FERRULE_RADIUS,
+            L * 0.028,
+            20
+        );
+
+        const ferruleMaterial = new THREE.MeshStandardMaterial({
+            color: 0xf4f1e6,
+            roughness: 0.22,
+            metalness: 0.02
+        });
+
+        const ferrule = new THREE.Mesh(
+            ferruleGeometry,
+            ferruleMaterial
+        );
+
+        ferrule.position.y = L * 0.978;
+        ferrule.castShadow = true;
+
+        this.group.add(ferrule);
+        this._track(ferruleGeometry, ferruleMaterial);
+
+        // ---- leather tip ----
+        const tipGeometry = new THREE.CylinderGeometry(
+            CUE.TIP_RADIUS * 0.92,
+            CUE.TIP_RADIUS,
+            L * 0.012,
+            20
+        );
+
+        const tipMaterial = new THREE.MeshStandardMaterial({
+            color: 0x2f4a7a,
+            roughness: 0.85,
+            metalness: 0.0
+        });
+
+        const tip = new THREE.Mesh(tipGeometry, tipMaterial);
+
+        tip.position.y = L * 0.998;
+
+        this.group.add(tip);
+        this._track(tipGeometry, tipMaterial);
+
+        // The lathe is built along +Y with the tip at the top.
+        // Rotate so the cue lies along -Z, then aiming is a
+        // single Y rotation.
+        this.group.rotation.order = "YXZ";
+
+    }
+
+    // --------------------------------------------------------
+    // Placement
+    // --------------------------------------------------------
+
+    setVisible(visible) {
+
+        this.visible = visible;
+        this.group.visible = visible;
+
+    }
+
+    toggleVisible() {
+        this.setVisible(!this.visible);
+    }
+
+    /**
+     * Aims the cue at a ball. Position and rotation only - the
+     * cue ball's rigid body is never touched here, which is what
+     * guarantees aiming cannot nudge the ball.
+     *
+     * @param {THREE.Vector3|{x,y,z}} ballPosition
+     * @param {THREE.Vector3} aimDirection - unit, in XZ
+     */
+    aimAt(ballPosition, aimDirection) {
+
+        // ---- A STROKE IS ANCHORED, NOT LIVE ----
+        //
+        // GameplayScene calls this every frame with the CURRENT
+        // cue-ball position. That is right while aiming and wrong
+        // the instant the ball starts moving: _applyTransform()
+        // rebuilds the cue from ballPosition, so a moving ball
+        // dragged the cue along with it and the cue appeared
+        // welded to the ball for the whole shot.
+        //
+        // Once a stroke begins, the anchor captured in
+        // startStroke() is the only thing that positions the cue.
+        // Nothing is parented, and the cue ball's rigid body is
+        // never touched.
+        if (this.isStroking()) {
+            return;
+        }
+
+        this.ballPosition.set(
+            ballPosition.x,
+            ballPosition.y,
+            ballPosition.z
+        );
+
+        this.aimDirection.copy(aimDirection);
+
+    }
+
+    /**
+     * Rebuilds the cue transform from the current aim direction
+     * and stroke offset.
+     */
+    _applyTransform() {
+
+        // While a stroke runs, the cue is built around the FROZEN
+        // anchor. Outside a stroke it tracks the live cue ball.
+        const stroking = this.isStroking();
+
+        const anchor = stroking
+            ? this.strokeAnchor
+            : this.ballPosition;
+
+        _dir.copy(stroking ? this.strokeAim : this.aimDirection)
+            .normalize();
+
+        // ---- 1. where the TIP must be ----
+        // Directly behind the ball along the aim line, at ball
+        // height. `offset` is the stroke position, so this single
+        // point drives the whole animation.
+        const distance = BALL_RADIUS + this.offset;
+
+        _tip.copy(anchor)
+            .addScaledVector(_dir, -distance);
+
+        _tip.y = anchor.y;
+
+        // ---- 2. cue axis ----
+        // Butt raised, tip down at the ball, as a player holds
+        // it. Previously the sign was inverted and the tip sat
+        // ABOVE the butt.
+        const elevation = THREE.MathUtils.degToRad(
+            CUE.ELEVATION_DEGREES
+        );
+
+        // Unit vector pointing butt -> tip.
+        _toTip.copy(_dir)
+            .multiplyScalar(Math.cos(elevation));
+
+        _toTip.y = -Math.sin(elevation);
+
+        _toTip.normalize();
+
+        // ---- 3. butt position ----
+        // The lathe runs butt(y=0) -> tip(y=LENGTH), so the group
+        // origin IS the butt and must sit a full cue length back
+        // along the axis.
+        //
+        // This was the bug behind "a huge line across the table":
+        // the origin was placed just behind the ball, so the cue
+        // extended LENGTH units FORWARD, straight through the
+        // ball and out the far side. Measured tip overshoot was
+        // 5.17 units.
+        _pos.copy(_tip).addScaledVector(_toTip, -CUE.LENGTH);
+
+        this.group.position.copy(_pos);
+
+        // ---- 4. orientation ----
+        // Map the lathe's local +Y onto the butt->tip axis.
+        // Simpler and safer than composing yaw and pitch by hand,
+        // which is where the inverted elevation crept in.
+        this.group.quaternion.setFromUnitVectors(
+            _axis,
+            _toTip
+        );
+
+    }
+
+    /** World-space tip position, for tests and debugging. */
+    getTipPosition(out = new THREE.Vector3()) {
+
+        this.group.updateMatrixWorld(true);
+
+        return out
+            .set(0, CUE.LENGTH, 0)
+            .applyMatrix4(this.group.matrixWorld);
+
+    }
+
+    /** World-space butt position. */
+    getButtPosition(out = new THREE.Vector3()) {
+
+        this.group.updateMatrixWorld(true);
+
+        return out.setFromMatrixPosition(this.group.matrixWorld);
+
+    }
+
+    // --------------------------------------------------------
+    // Stroke
+    // --------------------------------------------------------
+
+    /**
+     * Begins the pullback. Contact is reported later, via
+     * contactFrame, once the strike animation reaches the ball.
+     *
+     * @param {number} power - normalised 0..1
+     */
+    startStroke(power) {
+
+        this.strokePower = THREE.MathUtils.clamp(power, 0, 1);
+
+        this.phase = PHASE.PULLING;
+        this.phaseTime = 0;
+
+        this.contactFrame = false;
+
+        // Freeze the anchor for the duration of the stroke. From
+        // here until the stroke ends, aimAt() is ignored, so the
+        // cue swings through the position the ball occupied when
+        // the player committed - not wherever it has since gone.
+        this.strokeAnchor.copy(this.ballPosition);
+        this.strokeAim.copy(this.aimDirection);
+
+    }
+
+    isStroking() {
+        return this.phase !== PHASE.IDLE;
+    }
+
+    /**
+     * Abandons a stroke in flight without reporting contact.
+     *
+     * Needed when an authoritative sync lands mid-stroke: the
+     * board has just been reset to the server's state, and a cue
+     * that is still swinging would reach the ball a few frames
+     * later and apply a fresh impulse to a position the server
+     * already considers final.
+     *
+     * Deliberately does NOT fire contactFrame - that is the whole
+     * point. Nothing else about the cue is duplicated.
+     */
+    cancelStroke() {
+
+        this.phase = PHASE.IDLE;
+        this.phaseTime = 0;
+        this.strokePower = 0;
+        this.contactFrame = false;
+
+        // Release the anchor. Leaving it set would let a stale
+        // position drive the next stroke if one began before
+        // aimAt() ran again.
+        this.strokeAnchor.set(0, 0, 0);
+        this.strokeAim.set(0, 0, -1);
+
+    }
+
+    /**
+     * @param {number} delta - seconds
+     */
+    update(delta) {
+
+        this.contactFrame = false;
+
+        if (this.phase !== PHASE.IDLE) {
+
+            this.phaseTime += delta;
+
+        }
+
+        switch (this.phase) {
+
+            case PHASE.IDLE: {
+
+                // Rest just off the ball while aiming.
+                this.offset = THREE.MathUtils.lerp(
+                    this.offset,
+                    CUE.CUE_STRIKE_DISTANCE,
+                    1 - Math.exp(-12 * delta)
+                );
+
+                break;
+
+            }
+
+            case PHASE.PULLING: {
+
+                const t = Math.min(
+                    1,
+                    this.phaseTime / CUE.PULLBACK_TIME
+                );
+
+                // Draw further back for a harder shot - the
+                // stroke length telegraphs the power.
+                const back =
+                    CUE.CUE_STRIKE_DISTANCE +
+                    CUE.CUE_PULLBACK_DISTANCE *
+                    (0.25 + 0.75 * this.strokePower);
+
+                this.offset = THREE.MathUtils.lerp(
+                    CUE.CUE_STRIKE_DISTANCE,
+                    back,
+                    easeOutCubic(t)
+                );
+
+                if (t >= 1) {
+
+                    this.phase = PHASE.PAUSED;
+                    this.phaseTime = 0;
+                    this.strikeFrom = this.offset;
+
+                }
+
+                break;
+
+            }
+
+            case PHASE.PAUSED: {
+
+                // Held at the top of the backswing. Offset is
+                // left untouched so the cue is perfectly still.
+                if (this.phaseTime >= CUE.PAUSE_TIME) {
+
+                    this.phase = PHASE.STRIKING;
+                    this.phaseTime = 0;
+
+                }
+
+                break;
+
+            }
+
+            case PHASE.STRIKING: {
+
+                const t = Math.min(
+                    1,
+                    this.phaseTime / CUE.STRIKE_TIME
+                );
+
+                // Accelerating into the ball, not linear.
+                // Eases to CUE_TIP_GAP, never to 0: at 0 the
+                // leather would be exactly tangent to the ball
+                // and any float error puts it inside.
+                this.offset = THREE.MathUtils.lerp(
+                    this.strikeFrom,
+                    CUE.CUE_TIP_GAP,
+                    easeInQuart(t)
+                );
+
+                if (t >= 1) {
+
+                    this.offset = CUE.CUE_TIP_GAP;
+
+                    // Exactly one frame of contact. The impulse
+                    // is applied by ShotController when it sees
+                    // this flag, so it can never double-fire.
+                    this.contactFrame = true;
+
+                    this.phase = PHASE.FOLLOWING;
+                    this.phaseTime = 0;
+
+                }
+
+                break;
+
+            }
+
+            case PHASE.FOLLOWING: {
+
+                const t = Math.min(
+                    1,
+                    this.phaseTime / (CUE.STRIKE_TIME * 1.6)
+                );
+
+                // Continues past the contact point. Visual
+                // only - no second impulse is applied.
+                // Swings forward from the contact gap, but is
+                // floored at a small positive value so the tip
+                // still never reaches the ball surface.
+                const swing =
+                    CUE.CUE_FOLLOW_THROUGH *
+                    Math.sin(t * Math.PI) *
+                    (0.4 + 0.6 * this.strokePower);
+
+                this.offset = Math.max(
+                    CUE.CUE_TIP_GAP * 0.35,
+                    CUE.CUE_TIP_GAP - swing
+                );
+
+                if (t >= 1) {
+
+                    this.phase = PHASE.RECOVERING;
+                    this.phaseTime = 0;
+                    this.recoverFrom = this.offset;
+
+                }
+
+                break;
+
+            }
+
+            case PHASE.RECOVERING: {
+
+                const t = Math.min(
+                    1,
+                    this.phaseTime / CUE.RECOVER_TIME
+                );
+
+                this.offset = THREE.MathUtils.lerp(
+                    this.recoverFrom,
+                    CUE.CUE_REST_DISTANCE,
+                    easeOutCubic(t)
+                );
+
+                if (t >= 1) {
+
+                    this.phase = PHASE.IDLE;
+                    this.phaseTime = 0;
+
+                }
+
+                break;
+
+            }
+
+            default:
+                break;
+
+        }
+
+        this._applyTransform();
+
+    }
+
+    dispose() {
+
+        this.scene.remove(this.group);
+
+        for (const geometry of this._geometries) {
+            geometry.dispose();
+        }
+
+        for (const material of this._materials) {
+            material.dispose();
+        }
+
+        this._geometries.length = 0;
+        this._materials.length = 0;
+
+    }
+
+}
+
+export { PHASE as CUE_PHASE };

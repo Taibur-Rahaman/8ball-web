@@ -1,0 +1,657 @@
+import { formatUsdt } from "../../shared/money.js";
+import { paintCuePreview } from "./cuePainting.js";
+import { cuePalette } from "./cuePalettes.js";
+
+// ============================================================
+// THE CUE SHOP, IN THE PROFILE (2026-12-08)
+// ============================================================
+//
+// The owner asked that a player can choose and buy cue skins from
+// their profile. This is that section: every skin with a picture,
+// its price, and one button - BUY, USE, or the words IN USE.
+//
+// ---- DISPLAY AND INPUT ONLY ----
+// The list, the prices, what is owned and what is in use all come
+// from GET /api/cues and are drawn as sent. A tap sends a skin id.
+// Nothing here knows the balance, takes a price off anything or
+// marks a skin as owned on its own: after a purchase or a choice
+// the list is fetched again and drawn from the server's answer.
+//
+// ---- BUYING TAKES TWO TAPS ----
+// It spends real money, so the first tap turns BUY into CONFIRM
+// and the second one buys. The confirm lapses after a few seconds
+// or when another card is tapped.
+//
+// A skin is a look. It never changes how the cue plays, and the
+// section says so.
+
+const STYLE_ID = "pool3d-cueshop-style";
+
+/**
+ * A cue at this price or more wears the PREMIUM tag. A label on the
+ * card and nothing else; the price itself is the server's.
+ */
+const PREMIUM_FROM_UNITS = 3_000_000;
+
+/** How long a CONFIRM waits for its second tap. */
+export const CONFIRM_MS = 5000;
+
+const CSS = `
+.p3d-cues__note {
+    font-size: clamp(11px, 0.95vw, 13px);
+    opacity: 0.7;
+    margin: -4px 0 10px;
+}
+.p3d-cues__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(8px, 1vw, 12px);
+}
+.p3d-cue {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: clamp(10px, 1vw, 14px);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    min-width: 0;
+}
+.p3d-cue--equipped {
+    border-color: rgba(198, 255, 90, 0.6);
+    background: rgba(198, 255, 90, 0.06);
+}
+.p3d-cue__picture {
+    position: relative;
+    border-radius: 10px;
+    background:
+        radial-gradient(90% 140% at 30% 0%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 60%),
+        linear-gradient(180deg, #14181d 0%, #07090b 100%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 12px 11px;
+    overflow: hidden;
+}
+.p3d-cue__picture canvas {
+    width: 100%;
+    display: block;
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
+}
+.p3d-cue__detail { height: 30px; }
+.p3d-cue__whole { height: 9px; opacity: 0.95; }
+.p3d-cue__swatch { width: 100%; height: 8px; border-radius: 999px; }
+.p3d-cue__tier {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font: 800 9px/1.5 system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    color: #1a1305;
+    background: linear-gradient(180deg, #ffe9a6 0%, #d9b24a 100%);
+}
+.p3d-cue__picture--tier { padding-top: 28px; }
+.p3d-cue--premium { border-color: rgba(217, 178, 74, 0.38); }
+.p3d-cue__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+.p3d-cue__name {
+    font: 800 clamp(13px, 1.2vw, 16px)/1.15 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+.p3d-cue__price {
+    margin-top: 3px;
+    font-size: clamp(11px, 0.95vw, 13px);
+    opacity: 0.72;
+}
+.p3d-cue__action.p3d-btn { min-height: 44px; min-width: 96px; padding: 10px 14px; flex: 0 0 auto; }
+.p3d-cue__inuse {
+    flex: 0 0 auto;
+    min-width: 96px;
+    text-align: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font: 800 11px/1.6 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    color: #C6FF5A;
+    border: 1px solid rgba(198, 255, 90, 0.55);
+}
+.p3d-cues__message {
+    min-height: 20px;
+    margin-top: 10px;
+    font-size: clamp(12px, 1vw, 14px);
+}
+.p3d-cues__message--good { color: #C6FF5A; }
+.p3d-cues__message--bad { color: #FF9A9A; }
+@media (max-width: 620px) {
+    .p3d-cues__grid { grid-template-columns: minmax(0, 1fr); }
+}
+`;
+
+function ensureStyle(doc) {
+
+    if (!doc.head || doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+/** What the player reads when a purchase or a choice is refused. */
+export function cueMessage(reason, { shortfallUnits = null } = {}) {
+
+    switch (reason) {
+        case "INSUFFICIENT_BALANCE":
+            return Number.isSafeInteger(shortfallUnits) && shortfallUnits > 0
+                ? `Not enough balance. You need ${formatUsdt(shortfallUnits)} more - add funds in your wallet.`
+                : "Not enough balance. Add funds in your wallet.";
+        case "ALREADY_OWNED":
+            return "You already own this cue.";
+        case "NOT_OWNED":
+            return "You don't own this cue yet.";
+        case "UNKNOWN_SKIN":
+            return "That cue is no longer in the shop.";
+        case "UNAUTHENTICATED":
+            return "Please sign in again.";
+        case "TIMEOUT":
+        case "NETWORK":
+            return "Couldn't reach the server. Check below whether the cue is yours - a cue is never charged twice.";
+        default:
+            return "That didn't work. Nothing was charged.";
+    }
+
+}
+
+/** { by: "STREAK"|"LEAGUE", needs } from the server, or null. */
+export function earnedOf(value) {
+
+    if (!value || typeof value !== "object") {
+        return null;
+    }
+
+    const by = value.by === "STREAK" || value.by === "LEAGUE" ? value.by : null;
+    const needs = Number.isInteger(value.needs) && value.needs > 0 ? value.needs : null;
+
+    return by && needs ? { by, needs } : null;
+
+}
+
+/** The short line under an earned cue's name. */
+export function earnedLabel(earned) {
+    return earned.by === "STREAK"
+        ? `${earned.needs}-day streak`
+        : `League top ${earned.needs}`;
+}
+
+/** The sentence a tap on HOW says. */
+export function earnedHow(earned) {
+    return earned.by === "STREAK"
+        ? `Come in ${earned.needs} days in a row to earn this cue. It can't be bought.`
+        : `Finish a week in the league's top ${earned.needs} to earn this cue. It can't be bought.`;
+}
+
+export default class CueShop {
+
+    /**
+     * @param {object} options
+     * @param {object} options.cuesClient - list / purchase / equip
+     * @param {(skinId: string) => void} [options.onEquipped] - the cue in use changed
+     * @param {() => void} [options.onPurchased] - the balance changed
+     * @param {Document} [options.document]
+     * @param {Function} [options.setTimeout]
+     * @param {Function} [options.clearTimeout]
+     */
+    constructor(options = {}) {
+
+        const {
+            cuesClient = null,
+            onEquipped = null,
+            onPurchased = null,
+            document: doc = (typeof document !== "undefined" ? document : null),
+            // wrapped: a browser's timers refuse to be called as
+            // another object's methods ("Illegal invocation")
+            setTimeout: setTimer = (typeof setTimeout === "function"
+                ? (fn, ms) => setTimeout(fn, ms) : null),
+            clearTimeout: clearTimer = (typeof clearTimeout === "function"
+                ? (id) => clearTimeout(id) : null)
+        } = options;
+
+        this.cuesClient = cuesClient;
+        this.onEquipped = onEquipped;
+        this.onPurchased = onPurchased;
+        this.doc = doc;
+        this._setTimer = setTimer;
+        this._clearTimer = clearTimer;
+
+        /** The server's list, as last sent. */
+        this.skins = [];
+        this.equipped = null;
+
+        // "idle" | "loading" | "ready" | "error"
+        this.state = "idle";
+
+        /** The skin whose BUY was tapped once and is waiting for its confirm. */
+        this.confirming = null;
+        this._confirmTimer = null;
+
+        /** True while a purchase or a choice is on its way. */
+        this.busy = false;
+
+        this.message = "";
+        this.messageKind = "";
+
+        this.buttons = {};
+        this.element = null;
+
+        /** skin id -> its two pictures, painted once. */
+        this._pictures = new Map();
+
+        if (this.doc) {
+            ensureStyle(this.doc);
+            this.element = this._el("div", "p3d-section p3d-cues");
+            this._render();
+        }
+
+    }
+
+    _el(tag, className, text) {
+
+        const node = this.doc.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+
+    }
+
+    /** Fetches the list and draws it. Never throws. */
+    async refresh() {
+
+        if (!this.cuesClient) {
+            this.state = "error";
+            this._render();
+            return null;
+        }
+
+        if (this.state !== "ready") {
+            this.state = "loading";
+            this._render();
+        }
+
+        let result = null;
+
+        try {
+            result = await this.cuesClient.list();
+        } catch {
+            result = null;
+        }
+
+        if (!result || !result.ok || !Array.isArray(result.skins)) {
+            this.state = "error";
+            this._render();
+            return null;
+        }
+
+        // Named fields only, as everywhere in the profile.
+        this.skins = result.skins
+            .filter((skin) => skin && typeof skin.id === "string")
+            .map((skin) => ({
+                id: skin.id,
+                name: typeof skin.name === "string" ? skin.name : skin.id,
+                priceUnits: Number.isSafeInteger(skin.priceUnits) ? skin.priceUnits : null,
+                owned: skin.owned === true,
+                equipped: skin.equipped === true,
+                // An EARNED cue (2026-12-08): { by, needs } from the
+                // server, or null for a cue that is free or for
+                // sale. It has no price and no BUY button.
+                earned: earnedOf(skin.earned)
+            }));
+
+        const previous = this.equipped;
+
+        this.equipped = typeof result.equipped === "string" ? result.equipped : null;
+        this.state = "ready";
+
+        this._render();
+
+        if (this.equipped && this.equipped !== previous &&
+            typeof this.onEquipped === "function") {
+            this.onEquipped(this.equipped);
+        }
+
+        return result;
+
+    }
+
+    _say(text, kind = "") {
+        this.message = text;
+        this.messageKind = kind;
+    }
+
+    _clearConfirm() {
+
+        this.confirming = null;
+
+        if (this._confirmTimer !== null && this._clearTimer) {
+            this._clearTimer(this._confirmTimer);
+        }
+
+        this._confirmTimer = null;
+
+    }
+
+    /** A tap on a card's button. */
+    async press(skinId) {
+
+        if (this.busy) {
+            return;
+        }
+
+        const skin = this.skins.find((s) => s.id === skinId);
+
+        if (!skin || skin.equipped) {
+            return;
+        }
+
+        if (skin.owned) {
+            this._clearConfirm();
+            await this._equip(skin);
+            return;
+        }
+
+        // An earned cue is never bought: a tap on one the player
+        // does not have yet says how it is earned, and sends nothing.
+        if (skin.earned) {
+            this._clearConfirm();
+            this._say(earnedHow(skin.earned));
+            this._render();
+            return;
+        }
+
+        if (skin.priceUnits === null) {
+            return;
+        }
+
+        // First tap: ask. Second tap on the same card: buy.
+        if (this.confirming !== skin.id) {
+
+            this._clearConfirm();
+            this.confirming = skin.id;
+            this._say(`Buy ${skin.name} for ${formatUsdt(skin.priceUnits)} from your balance? Tap CONFIRM.`);
+
+            if (this._setTimer) {
+                this._confirmTimer = this._setTimer(() => {
+                    this._confirmTimer = null;
+                    if (this.confirming === skin.id && !this.busy) {
+                        this.confirming = null;
+                        this._say("");
+                        this._render();
+                    }
+                }, CONFIRM_MS);
+            }
+
+            this._render();
+
+            return;
+
+        }
+
+        this._clearConfirm();
+        await this._buy(skin);
+
+    }
+
+    async _buy(skin) {
+
+        this.busy = true;
+        this._say(`Buying ${skin.name}…`);
+        this._render();
+
+        let result = null;
+
+        try {
+            result = await this.cuesClient.purchase(skin.id);
+        } catch {
+            result = { ok: false, reason: "NETWORK" };
+        }
+
+        if (result && result.ok) {
+
+            this._say(`${skin.name} is yours.`, "good");
+
+            if (typeof this.onPurchased === "function") {
+                this.onPurchased();
+            }
+
+            // Put it straight on the table: that is why it was bought.
+            try {
+                await this.cuesClient.equip(skin.id);
+            } catch {
+                // the list below shows what the server holds either way
+            }
+
+        } else {
+            this._say(cueMessage(result && result.reason, result || {}), "bad");
+        }
+
+        this.busy = false;
+
+        // Always from the server: owned or not is its answer, also
+        // after a timeout, when the purchase may have gone through.
+        await this.refresh();
+
+    }
+
+    async _equip(skin) {
+
+        this.busy = true;
+        this._say("");
+        this._render();
+
+        let result = null;
+
+        try {
+            result = await this.cuesClient.equip(skin.id);
+        } catch {
+            result = { ok: false, reason: "NETWORK" };
+        }
+
+        if (result && result.ok) {
+            this._say(`Playing with ${skin.name}.`, "good");
+        } else {
+            this._say(cueMessage(result && result.reason), "bad");
+        }
+
+        this.busy = false;
+
+        await this.refresh();
+
+    }
+
+    _picture(skin) {
+
+        const box = this._el("div", "p3d-cue__picture");
+
+        // The handle up close, where the work is, and the whole cue
+        // under it.
+        //
+        // Painted once per skin and kept (2026-12-08): the shop is
+        // redrawn on every tap, and repainting twelve pictures each
+        // time froze a mid-range phone for a third of a second.
+        let pictures = this._pictures.get(skin.id);
+
+        if (!pictures) {
+
+            pictures = { detail: null, whole: null };
+
+            try {
+                pictures.detail = paintCuePreview(this.doc, skin.id,
+                    { width: 1100, height: 96, from: 0, to: 0.56 });
+                pictures.whole = paintCuePreview(this.doc, skin.id,
+                    { width: 1100, height: 30 });
+            } catch {
+                pictures = { detail: null, whole: null };
+            }
+
+            this._pictures.set(skin.id, pictures);
+
+        }
+
+        const { detail, whole } = pictures;
+
+        if (skin.priceUnits !== null && skin.priceUnits >= PREMIUM_FROM_UNITS) {
+            box.className += " p3d-cue__picture--tier";
+            box.appendChild(this._el("div", "p3d-cue__tier", "PREMIUM"));
+        }
+
+        if (detail && whole) {
+            detail.className = "p3d-cue__detail";
+            whole.className = "p3d-cue__whole";
+            box.appendChild(detail);
+            box.appendChild(whole);
+        } else {
+            // no canvas here: a bar in the skin's colours
+            const palette = cuePalette(skin.id);
+            const swatch = this._el("div", "p3d-cue__swatch");
+            swatch.style.background =
+                `linear-gradient(90deg, ${palette.sleeve} 0 10%, ${palette.wrap} 10% 33%, ` +
+                `${palette.forearm} 33% 52%, ${palette.shaft} 52% 96%, ${palette.tip} 96% 100%)`;
+            box.appendChild(swatch);
+        }
+
+        return box;
+
+    }
+
+    _render() {
+
+        if (!this.element) {
+            return;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        if (typeof this.element.replaceChildren === "function") {
+            this.element.replaceChildren();
+        } else {
+            this.element.children = [];
+        }
+
+        this.buttons = {};
+
+        this.element.appendChild(el("div", "p3d-section__title", "CUES"));
+        this.element.appendChild(el("div", "p3d-cues__note",
+            "A cue skin is a look only. Every cue plays exactly the same."));
+
+        if (this.state === "loading" || this.state === "idle") {
+            this.element.appendChild(el("div", "p3d-empty", "Loading cues…"));
+            return;
+        }
+
+        if (this.state === "error") {
+
+            const box = el("div", "p3d-empty", "Unable to load the cues.");
+
+            this.retryButton = el("button", "p3d-btn", "RETRY");
+            this.retryButton.type = "button";
+            this.retryButton.addEventListener("click", () => this.refresh());
+
+            box.appendChild(this.retryButton);
+            this.element.appendChild(box);
+
+            return;
+
+        }
+
+        const grid = el("div", "p3d-cues__grid");
+
+        for (const skin of this.skins) {
+
+            const card = el("div", "p3d-cue" +
+                (skin.priceUnits !== null && skin.priceUnits >= PREMIUM_FROM_UNITS ? " p3d-cue--premium" : "") +
+                (skin.equipped ? " p3d-cue--equipped" : ""));
+
+            card.appendChild(this._picture(skin));
+
+            const row = el("div", "p3d-cue__row");
+            const text = el("div");
+
+            text.appendChild(el("div", "p3d-cue__name", skin.name));
+            text.appendChild(el("div", "p3d-cue__price",
+                skin.earned
+                    ? (skin.owned ? "Earned" : earnedLabel(skin.earned))
+                    : (skin.owned
+                        ? (skin.priceUnits === 0 ? "Free" : "Owned")
+                        : (skin.priceUnits === null ? "—" : formatUsdt(skin.priceUnits)))));
+
+            row.appendChild(text);
+
+            if (skin.equipped) {
+                row.appendChild(el("div", "p3d-cue__inuse", "IN USE"));
+            } else {
+
+                const confirming = this.confirming === skin.id;
+                const label = skin.owned
+                    ? "USE"
+                    : (skin.earned ? "HOW" : (confirming ? "CONFIRM" : "BUY"));
+
+                const button = el("button",
+                    "p3d-btn p3d-cue__action" +
+                    (skin.owned ? " p3d-btn--secondary" : ""), label);
+
+                button.type = "button";
+                button.disabled = this.busy;
+                button.setAttribute("aria-label",
+                    skin.owned
+                        ? `Use ${skin.name}`
+                        : skin.earned
+                        ? `How to earn ${skin.name}`
+                        : (confirming
+                            ? `Confirm buying ${skin.name} for ${formatUsdt(skin.priceUnits)}`
+                            : `Buy ${skin.name} for ${formatUsdt(skin.priceUnits)}`));
+                button.addEventListener("click", () => this.press(skin.id));
+
+                this.buttons[skin.id] = button;
+
+                row.appendChild(button);
+
+            }
+
+            card.appendChild(row);
+            grid.appendChild(card);
+
+        }
+
+        this.element.appendChild(grid);
+
+        this.messageEl = el("div",
+            "p3d-cues__message" +
+            (this.messageKind ? ` p3d-cues__message--${this.messageKind}` : ""),
+            this.message);
+        this.messageEl.setAttribute("role", "status");
+
+        this.element.appendChild(this.messageEl);
+
+    }
+
+}

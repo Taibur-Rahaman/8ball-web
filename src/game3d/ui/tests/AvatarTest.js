@@ -1,0 +1,178 @@
+// ============================================================
+// CHOOSING AN AVATAR (2026-12-08)
+// ============================================================
+//
+// Twelve drawn avatars, picked in the profile, stored by the server
+// as a short id, shown on the profile, the leaderboard and the
+// match cards.
+//
+// Run: node src/game3d/ui/tests/AvatarTest.js
+
+import fs from "node:fs";
+
+import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "../avatars.js";
+import ProfileView from "../ProfileView.js";
+
+import {
+    makeDocument, allText, makeProfileClient
+} from "./ProgressionUiTestSupport.js";
+
+let passed = 0;
+let failed = 0;
+
+function check(name, cond, detail = "") {
+    if (cond) {
+        passed += 1;
+        console.log(`  PASS  ${name}`);
+    } else {
+        failed += 1;
+        console.log(`  FAIL  ${name}${detail ? "  " + detail : ""}`);
+    }
+}
+
+function section(t) {
+    console.log(`\n  -- ${t} --`);
+}
+
+const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+
+console.log("\nCHOOSING AN AVATAR\n");
+
+section("A. the set");
+
+{
+    check("A1 twelve avatars", AVATAR_IDS.length === 12);
+    check("A2 every id is one the server accepts (PATCH /api/profile/me's pattern)",
+        AVATAR_IDS.every((id) => /^[a-z0-9-]{1,24}$/.test(id)) &&
+        /AVATAR_PATTERN = \/\^\[a-z0-9-\]\{1,24\}\$\//.test(read("../../../../server/routes/profile.routes.js")));
+    check("A3 each has a name and its own drawing",
+        AVATAR_IDS.every((id) => AVATARS[id].name.length > 2 && AVATARS[id].svg.startsWith("<svg")) &&
+        new Set(AVATAR_IDS.map((id) => AVATARS[id].svg)).size === 12);
+    check("A4 the drawings load nothing: no script, link, image or outside address",
+        AVATAR_IDS.every((id) => !/<script|<image|href|url\(\s*["']?http|on\w+=/i.test(AVATARS[id].svg)));
+    check("A5 only ids from the set count; object keys such as constructor do not",
+        isAvatar("eight") && !isAvatar("constructor") && !isAvatar("toString") &&
+        !isAvatar(null) && !isAvatar(7) && !isAvatar("<svg>"));
+}
+
+section("B. painting one");
+
+{
+    const doc = makeDocument();
+    const node = doc.createElement("div");
+    node.textContent = "J";
+
+    check("B1 a known id draws its emblem", paintAvatar(node, "crown", "J") === true &&
+        node.innerHTML === AVATARS.crown.svg && node.textContent === "");
+
+    const hostile = '<img src=x onerror=alert(1)>';
+    check("B2 anything else is shown as the initials, as text, never as markup",
+        paintAvatar(node, hostile, "J") === false && node.textContent === "J" && node.innerHTML === "" &&
+        paintAvatar(node, null, "J") === false && paintAvatar(node, "not-in-set", "AB") === false &&
+        node.textContent === "AB");
+    check("B3 no element is not an error", paintAvatar(null, "crown") === false);
+
+    const src = read("../avatars.js").split("\n")
+        .filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*")).join("\n");
+    check("B4 the only markup ever written is this file's own table",
+        (src.match(/innerHTML\s*=\s*[^;]+;/g) || []).every((m) =>
+            /innerHTML = AVATARS\[avatarId\]\.svg;|innerHTML = "";/.test(m)),
+        (src.match(/innerHTML\s*=\s*[^;]+;/g) || []).join(" | "));
+}
+
+section("C. picking one in the profile");
+
+{
+    const saves = [];
+    const makeClient = (answer) => {
+        const client = makeProfileClient();
+        client.updateProfile = async (body) => {
+            saves.push(body);
+            return typeof answer === "function" ? answer(body) : answer;
+        };
+        return client;
+    };
+
+    const changed = [];
+    const client = makeClient((body) => ({ ok: true, profile: { avatar: body.avatar } }));
+    const view = new ProfileView({
+        profileClient: client, document: makeDocument(),
+        onAvatarChanged: (a) => changed.push(a)
+    });
+    await view.refresh();
+
+    check("C1 the profile offers CHANGE AVATAR, with the choices closed",
+        view.avatarToggle && view.avatarToggle.textContent === "CHANGE AVATAR" &&
+        Object.keys(view.avatarButtons).length === 0);
+
+    view.avatarToggle.click();
+    check("C2 opening shows the twelve and an initials choice, each named for a screen reader",
+        Object.keys(view.avatarButtons).length === 13 && view.avatarButtons.initials &&
+        view.avatarButtons.shark.getAttribute("aria-label") === "Shark" &&
+        view.avatarToggle.textContent === "DONE");
+
+    await view.chooseAvatar("shark");
+    check("C3 a tap sends the id and nothing else", JSON.stringify(saves) === '[{"avatar":"shark"}]');
+    check("C4 once the server has saved it, the profile shows it and the app is told",
+        view.profile.avatar === "shark" && view.avatarEl.innerHTML === AVATARS.shark.svg &&
+        changed.join() === "shark" && /Saved\./.test(allText(view.element)) &&
+        view.avatarButtons.shark.getAttribute("aria-pressed") === "true");
+
+    await view.chooseAvatar("shark");
+    check("C5 choosing the same one again sends nothing", saves.length === 1);
+
+    await view.chooseAvatar(null);
+    check("C6 initials can be taken back",
+        saves.length === 2 && saves[1].avatar === null && view.profile.avatar === null &&
+        view.avatarEl.innerHTML === "" && view.avatarEl.textContent.length === 1);
+
+    await view.chooseAvatar("definitely-not-one");
+    await view.chooseAvatar("constructor");
+    check("C7 an id outside the set is never sent", saves.length === 2);
+
+    const refusing = new ProfileView({
+        profileClient: makeClient({ ok: false, reason: "NETWORK" }), document: makeDocument(),
+        onAvatarChanged: (a) => changed.push("x" + a)
+    });
+    await refusing.refresh();
+    refusing.avatarToggle.click();
+    await refusing.chooseAvatar("bolt");
+    check("C8 if the save fails the avatar stays as it was and the profile says so",
+        !refusing.profile.avatar && /Couldn't save your avatar/.test(allText(refusing.element)) &&
+        !changed.some((c) => String(c).startsWith("x")));
+
+    const readOnly = makeProfileClient();
+    const plain = new ProfileView({ profileClient: readOnly, document: makeDocument() });
+    await plain.refresh();
+    check("C9 a client that cannot save gets no picker", !plain.avatarToggle);
+
+    check("C10 the choices are thumb-sized", /\.p3d-avatars__choice \{[\s\S]{0,120}min-width: 48px/.test(read("../ProfileView.js")) &&
+        /\.p3d-avatars__toggle\.p3d-btn \{ min-height: 44px/.test(read("../ProfileView.js")));
+}
+
+section("D. where it is seen");
+
+{
+    const hud = read("../GameplayHUD.js");
+    const board = read("../LeaderboardView.js");
+    const main = read("../../main3d.js");
+    const server = read("../../../../server/server.js");
+    const matches = read("../../../../server/services/MatchService.js");
+
+    check("D1 the leaderboard draws each player's avatar, initials otherwise",
+        /paintAvatar\(ava, entry\.avatar, initialsFor\(entry\.username\)\)/.test(board));
+    check("D2 the match cards draw each seat's avatar, P1 / P2 otherwise",
+        /setSeatAvatars\(players = \[\]\)/.test(hud) &&
+        /paintAvatar\(panel\.avatar, bySeat\.get\(index \+ 1\), `P\$\{index \+ 1\}`\)/.test(hud));
+    check("D3 an online match's cards come from the roster the server sent",
+        /paintSeatAvatars\(network\.matchPlayers\)/.test(main));
+    check("D4 the roster carries the avatar id, pattern-checked, or none",
+        /SELECT mp\.\*, u\.username, u\.avatar/.test(matches) &&
+        /avatar: typeof player\.avatar === "string" &&\s*\/\^\[a-z0-9-\]\{1,24\}\$\/\.test\(player\.avatar\)\s*\? player\.avatar\s*: null/.test(server));
+    check("D5 the gameplay code is untouched by avatars",
+        !/avatar/i.test(read("../../gameplay/GameplayScene.js").replace(/\/\/.*$/gm, "")));
+}
+
+console.log(`\n  ${passed} passed, ${failed} failed\n`);
+
+process.exit(failed === 0 ? 0 : 1);

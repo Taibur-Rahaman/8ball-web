@@ -1,0 +1,447 @@
+// ============================================================
+// NO RAIL AFTER CONTACT - THE WPA RULE, IN FULL (2026-12-07)
+// ============================================================
+//
+// WPA 3.3: if nothing is pocketed, after the cue ball's first
+// contact some ball must be DRIVEN TO A RAIL, or it is a foul.
+// WPA 2.7: driven to a rail means not touching it and then touching
+// it; a ball frozen to a rail at the start of the shot is not driven
+// to it unless it leaves and comes back.
+//
+// The game used to count any cushion at any moment of the shot. Two
+// shots were legal that are fouls everywhere else, and in a match
+// for money that cost the shooter's opponent a ball in hand:
+//
+//   A  the cushion before the hit: a kick that comes off a cushion
+//      and only just reaches its ball is a foul now; played firmer,
+//      legal; the cue ball's own cushion after the hit counts; and a
+//      pot still needs no cushion at all
+//   B  a frozen ball: nudged into its own cushion is a foul now, and
+//      so is one a millimetre off it, which looks frozen on any
+//      screen; the same ball clearly off the cushion is driven to it,
+//      legal; hit hard, it comes off and the shot is legal, and the
+//      tracker lets go of the cushion once it is off
+//   C  the break: four to a rail is unchanged
+//   D  on random shots - plain ones, frozen balls and kicks mixed -
+//      against the old reading: the new one never sees a cushion the
+//      old one did not, and the two agree on every shot with no
+//      cushion before the hit and no ball on a cushion at the start
+//   E  a rail is the whole cushion: each pocket jaw belongs to the
+//      rail it is built on, so a ball frozen to a rail and pushed
+//      into that rail's own jaw has not been driven to a rail, while
+//      the jaw across the pocket is another rail and counts
+//
+// The production GameplayScene headless (the class the server
+// resolves every paid shot with), nothing mocked. "The old reading"
+// is an observer alongside the tracker that counts any cushion push
+// at any time, as the tracker did before this change.
+//
+// Run: node src/game3d/tests/RailAfterContactTest.js
+
+import ServerPoolSimulation from "../../../server/game/ServerPoolSimulation.js";
+import { BALL_RADIUS } from "../physics/PhysicsConstants.js";
+import { SHOT } from "../gameplay/ShotController3D.js";
+import { TOUCH_IMPULSE, FROZEN_GAP, LEAVE_GAP } from "../game/ContactTracker.js";
+import { FOUL_LABEL } from "../ui/HudModel.js";
+
+let passed = 0;
+let failed = 0;
+
+function check(name, cond, detail = "") {
+    if (cond) {
+        passed += 1;
+        console.log(`  PASS  ${name}`);
+    } else {
+        failed += 1;
+        console.log(`  FAIL  ${name}${detail ? "  -> " + detail : ""}`);
+    }
+}
+
+function section(t) {
+    console.log(`\n  -- ${t} --`);
+}
+
+const R = BALL_RADIUS;
+const LIM_X = 2.4 - R;
+const LIM_Z = 4.8 - R;
+
+const sim = await ServerPoolSimulation.create();
+const g = sim.gameplay;
+const world = () => g.physicsWorld.world;
+
+function quiet(fn) {
+    const log = console.log;
+    console.log = () => {};
+    try {
+        return fn();
+    } finally {
+        console.log = log;
+    }
+}
+
+function put(ball, x, z) {
+    ball.stop();
+    ball.body.setTranslation({ x, y: R, z }, true);
+    ball.stop();
+}
+
+/** Launch speed (u/s) -> the power control. */
+function power(speed) {
+    return Math.sqrt(Math.max(0, speed - SHOT.MIN_SPEED) / (SHOT.MAX_SPEED - SHOT.MIN_SPEED)) ||
+        SHOT.MIN_POWER;
+}
+
+/** Named balls where given, the rest parked in a corner, the cue ball at `cue`. */
+function setup(objects, cue) {
+    quiet(() => sim.reset());
+    let i = 0;
+    for (const ball of g.rack.objectBalls) {
+        const at = objects.find((o) => o.n === ball.number);
+        if (at) {
+            put(ball, at.x, at.z);
+        } else {
+            put(ball, -2.15 + (i % 2) * 0.33, -4.5 + Math.floor(i / 2) * 0.33);
+            i += 1;
+        }
+    }
+    put(g.rack.cueBall, cue.x, cue.z);
+    g.rules.state = "OPEN_TABLE";
+    g.contacts.rebuildIndex();
+}
+
+/** The cushion push between two colliders in the last step. */
+function push(a, b) {
+    let largest = 0;
+    world().contactPair(a, b, (m) => {
+        for (let i = 0; i < m.numContacts(); i += 1) {
+            largest = Math.max(largest, m.contactImpulse(i));
+        }
+    });
+    return largest;
+}
+
+/** Whether any ball on the table is within `gap` of a cushion. */
+function anyOnCushion(gap) {
+    for (const ball of g.rack.balls) {
+        if (!ball.collider) continue;
+        for (const cushion of g.physicsWorld.colliders.cushions) {
+            if (ball.collider.contactCollider(cushion, gap) !== null) return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Plays one shot to the end, with the old reading beside the
+ * tracker: `old.rail` any cushion push at any time, `old.balls`
+ * object balls that pushed one, `cueBefore` the cue ball pushed one
+ * before the hit, `atHit` a cushion push in the substep of the hit.
+ */
+function shoot(dir, speed, english = [0, 0]) {
+    const t = g.contacts;
+    const old = { rail: false, balls: new Set(), cueBefore: false, atHit: false };
+    // Taken where the tracker takes its own: on the shot's first
+    // update, once the physics has placed every collider.
+    let clearAtStart = null;
+    const update = t.update.bind(t);
+    t.update = () => {
+        if (clearAtStart === null) {
+            clearAtStart = !anyOnCushion(LEAVE_GAP);
+        }
+        const before = t.firstContactBall;
+        update();
+        for (const ball of g.rack.balls) {
+            if (!ball.collider) continue;
+            world().contactPairsWith(ball.collider, (other) => {
+                if (!t.cushionHandles.has(other.handle) ||
+                    push(ball.collider, other) <= TOUCH_IMPULSE) return;
+                old.rail = true;
+                if (!ball.isCueBall) old.balls.add(ball.number);
+                if (ball.isCueBall && t.firstContactBall === null) old.cueBefore = true;
+                if (before === null && t.firstContactBall !== null) old.atHit = true;
+            });
+        }
+    };
+    g.aim.direction.set(dir.x, 0, dir.z).normalize();
+    g.shot.englishX = english[0];
+    g.shot.englishY = english[1];
+    t.reset();
+    g.takeShotInstant(power(speed));
+    const start = g.rules.lastResult;
+    for (let f = 0; f < 900; f += 1) {
+        quiet(() => g.step(1 / 60));
+        if (g.rules.lastResult !== start) break;
+    }
+    t.update = update;
+    const result = g.rules.lastResult;
+    return {
+        first: t.firstContactBall,
+        rail: t.railContact,
+        railBalls: [...t.railBalls],
+        holding: [...(t.touching || new Map()).keys()].map((b) => b.number),
+        old,
+        clearAtStart,
+        result,
+        foul: result ? result.foul : null,
+        reason: result ? result.foulReason : null,
+        pots: result ? result.pocketedBalls : []
+    };
+}
+
+console.log("\nNO RAIL AFTER CONTACT\n");
+
+// ============================================================
+section("A. the cushion before the hit");
+// ============================================================
+
+{
+    // Off the bottom cushion and back on to ball 1.
+    const kick = { x: 0.45, z: LIM_Z - 1.0 };
+
+    setup([{ n: 1, x: 0.9, z: 2.4 }], { x: 0, z: 1.0 });
+    const soft = shoot(kick, 10);
+
+    check("A1 a kick that comes off a cushion and only just reaches its ball, with nothing " +
+        "driven to a cushion after: foul - 'No rail after contact'",
+        soft.first === 1 && soft.old.cueBefore && soft.rail === false &&
+        soft.foul === true && soft.reason === "OTHER" &&
+        FOUL_LABEL.OTHER === "No rail after contact",
+        `first ${soft.first} rail ${soft.rail} ${soft.reason}`);
+
+    check("A1b which the old reading called legal (it counted the cushion on the way in)",
+        soft.old.rail === true && soft.old.balls.size === 0);
+
+    setup([{ n: 1, x: 0.9, z: 2.4 }], { x: 0, z: 1.0 });
+    const firm = shoot(kick, 12);
+
+    check("A2 the same kick played firmer drives ball 1 to a cushion: legal",
+        firm.first === 1 && firm.railBalls.includes(1) && firm.foul === false,
+        `${firm.reason} ${firm.railBalls}`);
+
+    setup([{ n: 3, x: 0.26, z: -0.5 }], { x: 0, z: 1.0 });
+    const thin = shoot({ x: 0, z: -1 }, 4);
+
+    check("A3 a thin cut where only the cue ball goes on to a cushion: legal, its cushion counts",
+        thin.first === 3 && thin.rail === true && thin.railBalls.length === 0 &&
+        thin.foul === false, `${thin.reason} ${thin.railBalls}`);
+
+    setup([{ n: 1, x: 1.95, z: 4.35 }], { x: 1.35, z: 3.75 });
+    // call-shot: the corner this ball is played into is pocket 5
+    g.shot.setCalledPocket(5);
+    const pot = shoot({ x: 1, z: 1 }, 3.6, [0, -0.3]);
+
+    check("A4 a pot needs no cushion: legal with nothing driven to one",
+        pot.pots.includes(1) && pot.rail === false && pot.foul === false,
+        `${pot.pots} ${pot.reason}`);
+}
+
+// ============================================================
+section("B. a ball frozen to a cushion");
+// ============================================================
+
+{
+    setup([{ n: 5, x: LIM_X, z: 0.4 }], { x: 0.6, z: 0.4 });
+    const nudge = shoot({ x: 1, z: 0 }, 3.6);
+
+    check("B1 frozen to the right cushion and pushed straight into it, nothing else to a " +
+        "cushion: foul, where the old reading called it legal",
+        nudge.first === 5 && nudge.old.balls.has(5) && nudge.rail === false &&
+        nudge.reason === "OTHER", `rail ${nudge.rail} ${nudge.reason}`);
+
+    setup([{ n: 5, x: LIM_X - 0.004, z: 0.4 }], { x: 0.6, z: 0.4 });
+    const looks = shoot({ x: 1, z: 0 }, 3.6);
+
+    check("B1b a ball a millimetre off its cushion looks frozen on any screen, and is " +
+        "treated as frozen",
+        0.004 < FROZEN_GAP && looks.first === 5 && looks.rail === false &&
+        looks.reason === "OTHER", `${looks.reason}`);
+
+    setup([{ n: 5, x: LIM_X, z: 0.4 }], { x: 0.6, z: 1.4 });
+    const angled = shoot({ x: LIM_X - 0.6 - 2 * R * 0.6, z: -1.0 }, 3.6);
+
+    check("B2 the same pushed at an angle: foul",
+        angled.first === 5 && angled.rail === false && angled.reason === "OTHER",
+        `${angled.reason}`);
+
+    setup([{ n: 5, x: LIM_X - 0.02, z: 0.4 }], { x: 0.6, z: 0.4 });
+    const near = shoot({ x: 1, z: 0 }, 3.6);
+
+    check("B3 the same ball 0.02 off the cushion is driven to it: legal",
+        near.first === 5 && near.railBalls.includes(5) && near.foul === false &&
+        FROZEN_GAP < 0.02, `${near.reason}`);
+
+    setup([{ n: 5, x: LIM_X, z: 0.4 }], { x: 0.6, z: 0.4 });
+    const hard = shoot({ x: 1, z: 0 }, 25);
+
+    check("B4 frozen and hit hard: it comes off its cushion and the shot is legal, and the " +
+        "tracker has let go of that cushion",
+        hard.first === 5 && hard.rail === true && hard.foul === false &&
+        !hard.holding.includes(5), `${hard.reason} holding ${hard.holding}`);
+}
+
+// ============================================================
+section("C. the break");
+// ============================================================
+
+{
+    quiet(() => sim.reset());
+    g.contacts.rebuildIndex();
+    const apex = g.rack.objectBalls.reduce((best, b) =>
+        (b.getPosition().z > best.getPosition().z ? b : best));
+    const cue = g.rack.cueBall.getPosition();
+    const ap = apex.getPosition();
+    const brk = shoot({ x: ap.x - cue.x, z: ap.z - cue.z }, 38);
+
+    check("C1 a full break: the head ball first, four or more to a cushion, legal - and " +
+        "the same balls the old reading counted",
+        brk.first === apex.number && brk.railBalls.length >= 4 && brk.foul === false &&
+        brk.railBalls.length === brk.old.balls.size,
+        `${brk.railBalls.length} vs ${brk.old.balls.size} ${brk.reason}`);
+}
+
+// ============================================================
+section("D. random shots, against the old reading");
+// ============================================================
+
+{
+    let seed = 20261207;
+    const random = () => {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+    };
+
+    // A ball against a random cushion, clear of the pockets.
+    const onACushion = () => {
+        const side = Math.floor(random() * 4);
+        if (side < 2) {
+            const z = (0.7 + random() * 3.3) * (random() < 0.5 ? -1 : 1);
+            return { x: side === 0 ? LIM_X : -LIM_X, z };
+        }
+        return { x: (random() * 2 - 1) * 1.8, z: side === 2 ? LIM_Z : -LIM_Z };
+    };
+
+    // Plain shots, frozen balls and kicks, mixed.
+    const runs = [];
+    for (let i = 0; i < 100; i += 1) {
+        const objects = [];
+        for (let n = 1; n <= 5; n += 1) {
+            const at = random() < 0.12 ? onACushion()
+                : { x: (random() * 2 - 1) * 1.9, z: (random() * 2 - 1) * 4.0 };
+            objects.push({ n, ...at });
+        }
+        const cue = { x: (random() * 2 - 1) * 1.9, z: (random() * 2 - 1) * 4.0 };
+        setup(objects, cue);
+        const target = random() < 0.4 ? onACushion() : objects[Math.floor(random() * 5)];
+        const dir = {
+            x: target.x - cue.x + (random() - 0.5) * 0.4,
+            z: target.z - cue.z + (random() - 0.5) * 0.4
+        };
+        runs.push(shoot(dir, 3.6 + random() * 18));
+    }
+
+    const extra = runs.filter((r) => r.rail && !r.old.rail);
+
+    check("D1 the new reading never sees a cushion the old one missed",
+        extra.length === 0, `${extra.length} of ${runs.length}`);
+
+    const plain = runs.filter((r) => r.first !== null && !r.old.cueBefore &&
+        !r.old.atHit && r.clearAtStart);
+    const differ = plain.filter((r) => r.rail !== r.old.rail ||
+        r.railBalls.length !== r.old.balls.size);
+
+    check("D2 with no cushion before the hit and no ball on one at the start, they agree",
+        plain.length >= 15 && differ.length === 0,
+        `${differ.length} of ${plain.length} differ`);
+
+    const changed = runs.filter((r) => r.old.rail && !r.rail && r.first !== null);
+
+    check("D3 every shot whose reading moved had a cushion before or at the hit, or a ball " +
+        "on a cushion at the start - and there were some",
+        changed.length >= 3 &&
+        changed.every((r) => r.old.cueBefore || r.old.atHit || !r.clearAtStart),
+        `${changed.length} moved`);
+}
+
+// ============================================================
+section("E. a rail is the whole cushion, pocket jaws included");
+// ============================================================
+
+{
+    const t = g.contacts;
+    const colliders = g.physicsWorld.colliders;
+    t.rebuildIndex();
+
+    const segments = colliders.cushionSegments;
+    const jaws = colliders.jaws;
+    const railOfJaw = (jaw) => t.railOf.get(jaw.collider.handle);
+    const segmentOfJaw = (jaw) => segments.findIndex((s) => {
+        const c = jaw.collider.contactCollider(s, 0.25);
+        return c !== null && c.distance <= 0;
+    });
+
+    check("E1 six rails, each a straight cushion and the two jaws built on its ends",
+        t.rails.length === 6 && t.rails.every((rail) => rail.length === 3) &&
+        jaws.every((jaw) => railOfJaw(jaw) === segmentOfJaw(jaw)),
+        t.rails.map((r) => r.length).join(","));
+
+    // The two facings of one pocket belong to the rails either side.
+    const atPocket = new Map();
+    for (const jaw of jaws) {
+        const side = Math.abs(jaw.facing.anchor.z) < 1;
+        const key = `${Math.sign(jaw.facing.anchor.x)}|` +
+            `${side ? "side" : Math.sign(jaw.facing.anchor.z)}`;
+        atPocket.set(key, [...(atPocket.get(key) || []), railOfJaw(jaw)]);
+    }
+
+    check("E1b the two jaws of every pocket are on two different rails",
+        atPocket.size === 6 && [...atPocket.values()].every((r) => r.length === 2 && r[0] !== r[1]));
+
+    // Ball 5 starts frozen to the right rail's straight cushion. Once
+    // the first ball has been hit, it is pushed into a jaw: that rail's
+    // own, at the bottom right corner, or the bottom rail's, across the
+    // same pocket. The engine's facings angle away from their rail, so
+    // a real shot along the rail never reaches its own jaw (measured:
+    // rail-huggers pass every pocket clean); the ball is moved there.
+    const ownJaw = jaws.find((j) => j.facing.outward.x === 1 && j.facing.anchor.z > 4);
+    const otherJaw = jaws.find((j) => j.facing.outward.z === 1 && j.facing.anchor.x > 0);
+
+    const pushInto = (jaw) => {
+        setup([{ n: 5, x: LIM_X, z: 4.0 }], { x: -1.5, z: -3.0 });
+        const ball = g.rack.objectBalls.find((b) => b.number === 5);
+        t.reset();
+        g.physicsWorld.step(1 / 60, () => {});
+        t.update();
+        const frozen = t.touching.has(ball);
+        // As if the cue ball has just hit ball 1.
+        t.firstContactBall = 1;
+        t.afterHit = true;
+        const f = jaw.facing;
+        const n = jaw.normal;
+        const mid = {
+            x: f.anchor.x + f.noseDir.x * f.length / 2,
+            z: f.anchor.z + f.noseDir.z * f.length / 2
+        };
+        put(ball, mid.x + n.x * (R + 0.008), mid.z + n.z * (R + 0.008));
+        ball.body.setLinvel({ x: -n.x * 1.5, y: 0, z: -n.z * 1.5 }, true);
+        for (let i = 0; i < 6; i += 1) {
+            g.physicsWorld.step(1 / 60, () => t.update());
+        }
+        return { frozen, rail: t.railContact };
+    };
+
+    const own = pushInto(ownJaw);
+
+    check("E2 frozen to the right rail and pushed into that rail's own corner jaw: not driven " +
+        "to a rail", own.frozen && own.rail === false, JSON.stringify(own));
+
+    const across = pushInto(otherJaw);
+
+    check("E2b pushed into the bottom rail's jaw across the same pocket: driven to a rail",
+        across.frozen && across.rail === true, JSON.stringify(across));
+}
+
+sim.dispose();
+
+console.log(`\n  ${passed} passed, ${failed} failed\n`);
+
+process.exit(failed === 0 ? 0 : 1);

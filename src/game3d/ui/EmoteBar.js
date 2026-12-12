@@ -1,0 +1,442 @@
+// ============================================================
+// QUICK CHAT - six phrases, a bubble, and a mute
+// ============================================================
+//
+// A round button on the table, in online matches only. It opens a
+// short list of fixed phrases (shared/constants/Emotes.js); tapping
+// one hands its ID to the caller, which sends it to the server. When
+// the server relays a phrase - the player's own included - a bubble
+// shows who said it for a moment.
+//
+// ---- NO TEXT IS EVER TYPED OR RECEIVED ----
+// There is no input here. A received message is an id; the words in
+// the bubble are this file's own copy of the phrase for that id, and
+// an id that is not on the list shows nothing. So nothing a player
+// (or a changed app) sends can put its own words on another
+// player's screen.
+//
+// ---- MUTE ----
+// One switch in the list: with it on, the other player's phrases are
+// not shown. It is kept for this device (storage is wrapped - it can
+// be missing or throw) and changes nothing on the server.
+//
+// Display only. No rule, shot, clock or payout knows this exists.
+
+import { EMOTES, findEmote, emoteAllowed } from "../../../shared/constants/Emotes.js";
+import { uiTicker } from "./uiTicker.js";
+
+export const STYLE_ID = "p3d-emote";
+export const BUBBLE_MS = 2600;
+const MUTE_KEY = "p3d.chat.muted";
+
+const CSS = `
+.p3d-emote { position:absolute; z-index:6; top:calc(var(--pad, 12px) + 116px); right:var(--pad, 12px);
+  display:none; pointer-events:auto; }
+.p3d-emote--on { display:block; }
+.p3d-emote__button { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; padding:0;
+  border:1px solid rgba(255,255,255,.14); background:rgba(7,9,6,.85); color:var(--arena-text,#EDEFE8); cursor:pointer; }
+.p3d-emote__button svg { width:21px; height:21px; }
+.p3d-emote__button[disabled] { opacity:.45; cursor:default; }
+.p3d-emote__list { position:absolute; top:0; right:calc(100% + 8px); width:168px; display:none; flex-direction:column; gap:6px;
+  padding:8px; border-radius:14px; border:1px solid #2a3a26; background:rgba(10,13,9,.96); box-shadow:0 12px 28px rgba(0,0,0,.55); }
+.p3d-emote--open .p3d-emote__list { display:flex; }
+.p3d-emote__phrase { min-height:40px; padding:0 10px; border-radius:10px; border:1px solid rgba(237,239,232,.16);
+  background:rgba(0,0,0,.3); color:var(--arena-text,#EDEFE8); text-align:left; cursor:pointer;
+  font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
+.p3d-emote__mute { min-height:36px; padding:0 10px; border:0; background:none; color:rgba(237,239,232,.6); text-align:left;
+  cursor:pointer; font:500 12px/1 var(--arena-font-body,system-ui,sans-serif); text-decoration:underline; }
+.p3d-emote__bubble { position:absolute; z-index:6; left:50%; top:calc(var(--pad, 12px) + 118px); transform:translateX(-50%);
+  max-width:min(78vw, 320px); padding:8px 14px; border-radius:999px; pointer-events:none; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; border:1px solid rgba(198,255,90,.35); background:rgba(10,13,9,.94); color:var(--arena-text,#EDEFE8);
+  font:600 13px/1.2 var(--arena-font-body,system-ui,sans-serif); box-shadow:0 8px 22px rgba(0,0,0,.5); display:none; }
+.p3d-emote__bubble--on { display:block; }
+.p3d-emote__bubble b { color:var(--arena-lime,#C6FF5A); font-weight:800; }
+@media (orientation: portrait) and (max-width: 700px) {
+  /* On a phone the right-hand column under the sound button holds the
+     prize pill, so the chat button goes on the LEFT, under EXIT, and
+     its list opens to the right. (Seen covering the pill in a real
+     match, 2026-12-08.) */
+  .p3d-emote { top:calc(max(6px, env(safe-area-inset-top)) + 104px); left:8px; right:auto; }
+  .p3d-emote__list { left:calc(100% + 8px); right:auto; }
+  .p3d-emote__button { width:34px; height:34px; }
+  .p3d-emote__button svg { width:17px; height:17px; }
+  .p3d-emote__bubble { top:calc(max(6px, env(safe-area-inset-top)) + 108px); max-width:min(64vw, 280px); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* A phone on its side is short: tighter rows, and the list scrolls
+     rather than run off the bottom. */
+  .p3d-emote__list { gap:4px; padding:6px; max-height:calc(100vh - 56px); overflow-y:auto; }
+  .p3d-emote__phrase { min-height:32px; }
+  .p3d-emote__mute { min-height:30px; }
+  .p3d-emote { top:46px; right:max(6px, env(safe-area-inset-right)); }
+  .p3d-emote__button { width:34px; height:34px; }
+  .p3d-emote__button svg { width:17px; height:17px; }
+  .p3d-emote__bubble { top:46px; }
+}
+`;
+
+const SVG = "http://www.w3.org/2000/svg";
+
+function ensureStyle(doc) {
+    if (!doc || doc.getElementById(STYLE_ID)) return;
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (doc.head || doc.documentElement).appendChild(style);
+}
+
+/** A speech-bubble icon, drawn with elements (no markup string). */
+function icon(doc) {
+
+    if (typeof doc.createElementNS !== "function") {
+        return null;
+    }
+
+    const svg = doc.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+
+    const path = doc.createElementNS(SVG, "path");
+    path.setAttribute("d", "M4 5h16v11H9l-5 4z");
+    svg.appendChild(path);
+
+    return svg;
+
+}
+
+export default class EmoteBar {
+
+    /**
+     * @param {object} options
+     * @param {Document} [options.doc]
+     * @param {(id: string) => void} options.onSend - hands the id on
+     * @param {Storage|null} [options.storage]
+     * @param {() => number} [options.now]
+     * @param {object} [options.ticker]
+     */
+    constructor({ doc = typeof document !== "undefined" ? document : null,
+        onSend = null, storage, now = () => Date.now(), ticker = uiTicker } = {}) {
+
+        this.doc = doc;
+        this.onSend = onSend;
+        this.now = now;
+        this.ticker = ticker;
+
+        this.storage = storage !== undefined
+            ? storage
+            : (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
+
+        this.active = false;
+        this.open = false;
+        this.muted = this._readMuted();
+
+        this._lastSentAt = null;
+        this._hideBubble = null;
+        this._rearm = null;
+
+        this.element = null;
+        this.bubbleEl = null;
+
+        if (this.doc) {
+            this._build();
+        }
+
+    }
+
+    _readMuted() {
+        try {
+            return Boolean(this.storage) && this.storage.getItem(MUTE_KEY) === "1";
+        } catch {
+            return false;
+        }
+    }
+
+    _writeMuted() {
+        try {
+            if (this.storage) {
+                this.storage.setItem(MUTE_KEY, this.muted ? "1" : "0");
+            }
+        } catch {
+            // Storage can be full, blocked or missing; the choice
+            // then lasts for this visit only.
+        }
+    }
+
+    _build() {
+
+        const doc = this.doc;
+
+        ensureStyle(doc);
+
+        const root = doc.createElement("div");
+        root.className = "p3d-emote";
+
+        const button = doc.createElement("button");
+        button.type = "button";
+        button.className = "p3d-emote__button";
+        button.setAttribute("aria-label", "Quick chat");
+        button.setAttribute("aria-expanded", "false");
+
+        const svg = icon(doc);
+
+        if (svg) {
+            button.appendChild(svg);
+        } else {
+            button.textContent = "…";
+        }
+
+        button.addEventListener("click", () => this.toggle());
+        this.button = button;
+
+        const list = doc.createElement("div");
+        list.className = "p3d-emote__list";
+        list.setAttribute("role", "menu");
+
+        this.phraseButtons = [];
+
+        for (const emote of EMOTES) {
+
+            const b = doc.createElement("button");
+            b.type = "button";
+            b.className = "p3d-emote__phrase";
+            b.textContent = emote.text;
+            b.setAttribute("role", "menuitem");
+            b.addEventListener("click", () => this.send(emote.id));
+            this.phraseButtons.push(b);
+            list.appendChild(b);
+
+        }
+
+        const mute = doc.createElement("button");
+        mute.type = "button";
+        mute.className = "p3d-emote__mute";
+        mute.addEventListener("click", () => this.setMuted(!this.muted));
+        this.muteButton = mute;
+        list.appendChild(mute);
+
+        root.append(button, list);
+
+        const bubble = doc.createElement("div");
+        bubble.className = "p3d-emote__bubble";
+        bubble.setAttribute("role", "status");
+        this.bubbleEl = bubble;
+
+        this.element = root;
+
+        this._labelMute();
+
+    }
+
+    mount(parent) {
+
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+            parent.appendChild(this.bubbleEl);
+        }
+
+        return this.element;
+
+    }
+
+    _labelMute() {
+        if (this.muteButton) {
+            this.muteButton.textContent = this.muted
+                ? "Show opponent's chat"
+                : "Mute opponent's chat";
+        }
+    }
+
+    _paint() {
+
+        if (!this.element) {
+            return;
+        }
+
+        this.element.className = "p3d-emote" +
+            (this.active ? " p3d-emote--on" : "") +
+            (this.active && this.open ? " p3d-emote--open" : "");
+
+        this.button.setAttribute("aria-expanded", String(this.active && this.open));
+
+    }
+
+    /** Shown only while an online match is on the table. */
+    setActive(active) {
+
+        this.active = active === true;
+
+        if (!this.active) {
+
+            this.open = false;
+            this._clearBubble();
+            this._lastSentAt = null;
+
+            if (this._rearm) {
+                this._rearm();
+                this._rearm = null;
+            }
+
+            if (this.button) {
+                this.button.disabled = false;
+            }
+
+        }
+
+        this._paint();
+
+    }
+
+    toggle() {
+
+        if (!this.active || (this.button && this.button.disabled)) {
+            return;
+        }
+
+        this.open = !this.open;
+        this._paint();
+
+    }
+
+    setMuted(muted) {
+
+        this.muted = muted === true;
+        this._writeMuted();
+        this._labelMute();
+
+        if (this.muted) {
+            this._clearBubble();
+        }
+
+    }
+
+    /**
+     * A phrase was tapped. Hands its id on - at most one every
+     * cooldown, the same rule the server enforces - and closes the
+     * list. Nothing is shown yet: the bubble appears when the server
+     * relays it, which is how the player knows it arrived.
+     */
+    send(id) {
+
+        const emote = findEmote(id);
+
+        if (!this.active || !emote) {
+            return false;
+        }
+
+        const now = this.now();
+
+        if (!emoteAllowed(this._lastSentAt, now)) {
+            return false;
+        }
+
+        this._lastSentAt = now;
+        this.open = false;
+        this._paint();
+
+        if (this.button) {
+
+            this.button.disabled = true;
+
+            this._rearm = this.ticker.after(3000, () => {
+                this._rearm = null;
+                if (this.button) {
+                    this.button.disabled = false;
+                }
+            });
+
+        }
+
+        if (typeof this.onSend === "function") {
+            try {
+                this.onSend(emote.id);
+            } catch {
+                // A failed send is a phrase that was not said.
+            }
+        }
+
+        return true;
+
+    }
+
+    _clearBubble() {
+
+        if (this._hideBubble) {
+            this._hideBubble();
+            this._hideBubble = null;
+        }
+
+        if (this.bubbleEl) {
+            this.bubbleEl.className = "p3d-emote__bubble";
+        }
+
+    }
+
+    /**
+     * The server relayed a phrase.
+     *
+     * @param {{userId: string, id: string}} message
+     * @param {{myId: string|null, nameOf?: (userId: string) => string|null}} who
+     * @returns {boolean} whether a bubble was shown
+     */
+    receive(message, { myId = null, nameOf = null } = {}) {
+
+        if (!this.active || !message || !this.bubbleEl) {
+            return false;
+        }
+
+        const emote = findEmote(message.id);
+
+        if (!emote || typeof message.userId !== "string") {
+            return false;
+        }
+
+        const mine = myId !== null && message.userId === myId;
+
+        if (!mine && this.muted) {
+            return false;
+        }
+
+        let name = mine ? "You" : null;
+
+        if (!mine && typeof nameOf === "function") {
+            const given = nameOf(message.userId);
+            name = typeof given === "string" && given.trim() ? given.trim().slice(0, 30) : null;
+        }
+
+        const who = this.doc.createElement("b");
+        who.textContent = `${name || "Opponent"}: `;
+
+        const said = this.doc.createTextNode
+            ? this.doc.createTextNode(emote.text)
+            : null;
+
+        if (typeof this.bubbleEl.replaceChildren === "function" && said) {
+            this.bubbleEl.replaceChildren(who, said);
+        } else {
+            this.bubbleEl.textContent = `${name || "Opponent"}: ${emote.text}`;
+        }
+
+        this.bubbleText = `${name || "Opponent"}: ${emote.text}`;
+
+        if (this._hideBubble) {
+            this._hideBubble();
+        }
+
+        this.bubbleEl.className = "p3d-emote__bubble p3d-emote__bubble--on";
+
+        this._hideBubble = this.ticker.after(BUBBLE_MS, () => {
+            this._hideBubble = null;
+            if (this.bubbleEl) {
+                this.bubbleEl.className = "p3d-emote__bubble";
+            }
+        });
+
+        return true;
+
+    }
+
+}

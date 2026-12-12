@@ -1,0 +1,1158 @@
+// ============================================================
+// LOGIN VIEW
+// ============================================================
+//
+// A DOM overlay that collects credentials and calls
+// AuthClient.login(). That is all it does.
+//
+// ---- what it deliberately does NOT do ----
+// It does not decide what happens next. On success it calls
+// onSuccess and stops: it never touches ViewState, never connects
+// a socket, never starts matchmaking. The application shell owns
+// sequencing, and a view that navigates is a view that cannot be
+// reused or tested in isolation.
+//
+// AuthClient is INJECTED rather than imported. Not for purity -
+// so the tests can prove login is called exactly once, with the
+// right arguments, without a server.
+//
+// ---- credential handling ----
+// The password is read from the input at submit time, passed
+// straight to AuthClient, and never stored on the instance,
+// never logged, never put in a URL. Tokens are not read here at
+// all - AuthClient owns storage.
+
+const STYLE_ID = "pool3d-login-style";
+
+// Deliberately generic. A message distinguishing "no such user"
+// from "wrong password" is a username oracle, and a raw server
+// error can leak internals. Everything that is not a local
+// validation problem collapses to this.
+const GENERIC_FAILURE =
+    "Sign in failed. Check your details and try again.";
+
+// A server that was never reached is NOT a credential problem,
+// and saying "check your details" sends the player off to verify
+// a password that was always correct. This says what actually
+// happened without naming a host or a port.
+//
+// It leaks nothing: an attacker already knows whether their own
+// request got a response.
+const NETWORK_FAILURE =
+    "Cannot reach the game server. Check your connection " +
+    "and try again.";
+
+// ---- CREATE ACCOUNT ----
+//
+// The server's rules, restated so a player sees the problem before
+// a round trip (AuthService.register is still the authority and
+// re-checks every one of them).
+const USERNAME_RULE = /^[A-Za-z0-9_]{3,30}$/;
+const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PASSWORD_MIN = 8;
+
+const REGISTER_FAILURE =
+    "Could not create the account. Try again.";
+
+// ---- SIGN IN WITH GOOGLE / FACEBOOK ----
+//
+// Both now exist on the server (Facebook 2026-12-07, Google
+// 2026-12-11), each switched on by its settings. The shell asks
+// GET /api/auth/<provider>/status and calls
+// setProviderEnabled("<provider>", true) only when it is on; until
+// then the button stays as designed: SOON, and a tap says so in
+// words and leaves the form as it was - no request, no redirect,
+// no provider script loaded. When on, a tap hands the provider id
+// to onSocial - the shell sends the browser to the server's
+// sign-in route. No provider script is loaded on this page either
+// way. (2026-11-25, design-only origin: Google's and Facebook's
+// own SDKs would draw their official buttons, with their logos,
+// in this same spot - which is also why no logo is drawn here.)
+const SOCIAL_PROVIDERS = Object.freeze([
+    Object.freeze({ id: "google", name: "Google" }),
+    Object.freeze({ id: "facebook", name: "Facebook" })
+]);
+
+// Server messages that are written for players and safe to show
+// as they are. Anything else (a database error surfacing through
+// the controller's catch-all, say) is replaced by REGISTER_FAILURE.
+const SAFE_REGISTER_MESSAGES = new Set([
+    "Username must be 3-30 characters, letters, numbers or underscore.",
+    "A valid email address is required.",
+    "Password must be at least 8 characters.",
+    "An account with those details already exists.",
+    "Please confirm you are 18 or older."
+]);
+
+// Which box a safe server message belongs beside (2026-12-07). The
+// duplicate-account message stays a form-level line on purpose: it
+// is vague so it cannot say which detail is taken, and putting it
+// under one box would say exactly that.
+const REGISTER_MESSAGE_FIELD = new Map([
+    ["Username must be 3-30 characters, letters, numbers or underscore.",
+        "username"],
+    ["A valid email address is required.", "email"],
+    ["Password must be at least 8 characters.", "password"],
+    ["Please confirm you are 18 or older.", "age"]
+]);
+
+// What each box says when the page's own check stops it. Short, and
+// about what to do rather than what went wrong.
+const REGISTER_FIELD_ERRORS = Object.freeze({
+    username: "Use 3-30 letters, numbers or _.",
+    email: "Enter a valid email address.",
+    password: `Use at least ${PASSWORD_MIN} characters.`,
+    confirmEmpty: "Type the same password again.",
+    confirm: "The two passwords don't match.",
+    age: "You must be 18 or older to create an account."
+});
+
+// The order the boxes appear in, which is the order a player is
+// taken back to the first one with a problem.
+const REGISTER_FIELD_ORDER =
+    Object.freeze(["username", "email", "password", "confirm", "age"]);
+
+const CSS = `
+.p3d-login__form {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1vw, 12px);
+    margin-top: clamp(12px, 1.6vw, 20px);
+}
+.p3d-login__input {
+    pointer-events: auto;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font: 500 clamp(12px, 1vw, 14px)/1.2 system-ui, sans-serif;
+    color: #f2ece0;
+    background: rgba(10, 8, 7, 0.85);
+    border: 1px solid rgba(224, 186, 106, 0.35);
+}
+.p3d-login__input:focus {
+    outline: none;
+    border-color: rgba(224, 186, 106, 0.85);
+}
+.p3d-login__msg {
+    min-height: 1.2em;
+    margin-top: 4px;
+    font-size: clamp(10px, 0.9vw, 13px);
+    letter-spacing: 0.03em;
+}
+.p3d-login__msg--error { color: #ff8a72; }
+.p3d-login__msg--busy  { color: #ecd9a8; }
+.p3d-login__msg--ok    { color: #C6FF5A; }
+.p3d-login__msg--info  { color: rgba(237, 239, 232, 0.72); }
+.p3d-login__social {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+}
+.p3d-login__or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font: 600 11px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(237, 239, 232, 0.45);
+}
+.p3d-login__or::before,
+.p3d-login__or::after {
+    content: "";
+    flex: 1 1 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.12);
+}
+.p3d-login__social-btn {
+    pointer-events: auto;
+    position: relative;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 64px;
+    border-radius: var(--arena-radius-2, 12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--arena-card-1, #0B0E0A);
+    color: var(--arena-text, #EDEFE8);
+    font: 700 15px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.01em;
+    cursor: pointer;
+}
+.p3d-login__social-btn:hover { border-color: rgba(255, 255, 255, 0.34); }
+.p3d-login__social-btn:focus-visible {
+    outline: 2px solid rgba(198, 255, 90, 0.6);
+    outline-offset: 2px;
+}
+.p3d-login__soon {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font: 700 9px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.12em;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(247, 210, 80, 0.4);
+    color: var(--arena-gold-2, #F2C14E);
+}
+.p3d-login__forgot {
+    pointer-events: auto;
+    align-self: flex-end;
+    min-height: 36px;
+    padding: 4px 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: 500 14px/1.2 system-ui, sans-serif;
+    color: #B9BFB4;
+}
+.p3d-login__forgot:hover { color: #C6FF5A; }
+.p3d-login__switch {
+    margin-top: 10px;
+    font-size: clamp(11px, 0.95vw, 13px);
+    opacity: 0.85;
+    text-align: center;
+}
+.p3d-login__link {
+    pointer-events: auto;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 4px 2px;
+    font: inherit;
+    font-weight: 700;
+    color: #e9c877;
+    text-decoration: underline;
+}
+.p3d-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    text-align: left;
+}
+.p3d-field__label {
+    font: 600 12px/1.2 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.04em;
+    color: rgba(237, 239, 232, 0.82);
+}
+.p3d-field__control {
+    position: relative;
+    display: flex;
+}
+.p3d-field__control .p3d-login__input {
+    min-height: 44px;
+}
+.p3d-field__control--eye .p3d-login__input {
+    padding-right: 72px;
+}
+.p3d-field__eye {
+    pointer-events: auto;
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    min-width: 60px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+    font: 700 11px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.12em;
+    color: #C6FF5A;
+}
+.p3d-field__eye:focus-visible {
+    outline: 2px solid rgba(198, 255, 90, 0.6);
+    outline-offset: 0;
+}
+.p3d-field__hint {
+    font-size: 12px;
+    line-height: 1.3;
+    color: rgba(237, 239, 232, 0.55);
+}
+.p3d-field__error {
+    font-size: 12px;
+    line-height: 1.3;
+    color: #ff8a72;
+}
+.p3d-field__error:empty {
+    display: none;
+}
+.p3d-field--invalid .p3d-login__input {
+    border-color: #ff8a72;
+}
+.p3d-check {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+    font: 600 14px/1.3 var(--arena-font-body, system-ui, sans-serif);
+    color: var(--arena-text, #EDEFE8);
+}
+.p3d-check__box {
+    pointer-events: auto;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: #C6FF5A;
+    cursor: pointer;
+}
+.p3d-field--invalid .p3d-check__box {
+    outline: 2px solid #ff8a72;
+    outline-offset: 2px;
+}
+`;
+
+function ensureStyle(doc) {
+
+    if (doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+export default class LoginView {
+
+    /**
+     * @param {object} options
+     * @param {object} options.authClient - must expose
+     *   login(identifier, password). Injected, never imported.
+     * @param {Function} [options.onSuccess] - called with the
+     *   login result. The shell decides what happens next.
+     * @param {Document} [options.document]
+     */
+    constructor(options = {}) {
+
+        const {
+            authClient,
+            onSuccess = null,
+            document: doc =
+                (typeof document !== "undefined" ? document : null)
+        } = options;
+
+        this.authClient = authClient;
+        this.onSuccess = onSuccess;
+        this.doc = doc;
+
+        // Account recovery hooks, supplied by the shell: the
+        // "Forgot password?" link, and what follows a new account
+        // (the verify-email page). The view only reports.
+        this.onForgot = options.onForgot || null;
+        this.onRegistered = options.onRegistered || null;
+
+        // Guards against a double submit from a fast second click
+        // or an Enter keypress landing while the first request is
+        // still in flight. Checked before anything else in
+        // submit(), so a duplicate cannot even reach validation.
+        this.busy = false;
+
+        this.element = null;
+
+        if (this.doc) {
+            this._build();
+        }
+
+    }
+
+    _build() {
+
+        const doc = this.doc;
+
+        ensureStyle(doc);
+
+        const el = (tag, className, text) => {
+
+            const node = doc.createElement(tag);
+
+            if (className) {
+                node.className = className;
+            }
+
+            if (text !== undefined) {
+                node.textContent = text;
+            }
+
+            return node;
+
+        };
+
+        // Same overlay shell as the game-over card, so the login
+        // screen inherits the existing centring, backdrop and
+        // responsive sizing rather than reinventing them.
+        this.element = el("div", "p3d-over p3d-over--show");
+
+        const card = el("div", "p3d-over__card");
+
+        card.appendChild(el("div", "p3d-over__winner", "8BALLX"));
+
+        // A real <form> so Enter submits, and semantic input
+        // types so password managers and mobile keyboards behave.
+        this.form = el("form", "p3d-login__form");
+        this.form.setAttribute("novalidate", "novalidate");
+
+        this.identifierInput = el("input", "p3d-login__input");
+        this.identifierInput.type = "text";
+        this.identifierInput.name = "identifier";
+        this.identifierInput.placeholder = "Username or email";
+        this.identifierInput.autocomplete = "username";
+
+        this.passwordInput = el("input", "p3d-login__input");
+        this.passwordInput.type = "password";
+        this.passwordInput.name = "password";
+        this.passwordInput.placeholder = "Password";
+        this.passwordInput.autocomplete = "current-password";
+
+        // ---- FORGOT PASSWORD (design 1.3) ----
+        // Hands what was typed in the first box to the shell, which
+        // opens the reset-link page with it if it is an address.
+        this.forgotButton = el("button", "p3d-login__forgot",
+            "Forgot password?");
+        this.forgotButton.type = "button";
+        this.forgotButton.addEventListener("click", () => {
+            if (typeof this.onForgot === "function") {
+                this.onForgot((this.identifierInput
+                    ? this.identifierInput.value : "").trim());
+            }
+        });
+
+        this.submitButton = el("button", "p3d-btn", "SIGN IN");
+        this.submitButton.type = "submit";
+
+        this.messageEl = el("div", "p3d-login__msg", "");
+
+        this.form.append(
+            this.identifierInput,
+            this.passwordInput,
+            this.forgotButton,
+            this.submitButton
+        );
+
+        this.form.addEventListener("submit", (event) => {
+
+            // Never let the browser navigate - a GET form would
+            // put the password in the URL.
+            if (event && event.preventDefault) {
+                event.preventDefault();
+            }
+
+            this.submit();
+
+        });
+
+        // ---- the create-account form, hidden until asked for ----
+        //
+        // 2026-12-07: every box has a visible label above it (a
+        // placeholder vanishes as soon as you type), a hint where the
+        // rule is not obvious, and an error line of its own, so a
+        // problem shows beside the box it is about. The password can
+        // be shown, and an account needs the 18+ box ticked.
+        this.registerForm = el("form", "p3d-login__form");
+        this.registerForm.setAttribute("novalidate", "novalidate");
+        this.registerForm.style.display = "none";
+
+        this.regFields = {};
+
+        const field = (key, labelText, input, hintText = "") => {
+
+            const id = `p3d-reg-${key}`;
+            const wrap = el("div", "p3d-field");
+            const label = el("label", "p3d-field__label", labelText);
+            const control = el("div", "p3d-field__control");
+            const error = el("div", "p3d-field__error", "");
+
+            label.setAttribute("for", id);
+            input.setAttribute("id", id);
+            error.setAttribute("id", `${id}-error`);
+            error.setAttribute("aria-live", "polite");
+
+            control.append(input);
+            wrap.append(label, control);
+
+            const describedBy = [];
+
+            if (hintText) {
+                const hint = el("div", "p3d-field__hint", hintText);
+                hint.setAttribute("id", `${id}-hint`);
+                wrap.append(hint);
+                describedBy.push(`${id}-hint`);
+            }
+
+            describedBy.push(`${id}-error`);
+            input.setAttribute("aria-describedby", describedBy.join(" "));
+            wrap.append(error);
+
+            input.addEventListener("input", () =>
+                this._setFieldError(key, ""));
+
+            this.regFields[key] = { wrap, input, error, control };
+
+            return wrap;
+
+        };
+
+        this.regUsernameInput = el("input", "p3d-login__input");
+        this.regUsernameInput.type = "text";
+        this.regUsernameInput.name = "username";
+        this.regUsernameInput.placeholder = "e.g. cue_master";
+        this.regUsernameInput.autocomplete = "username";
+
+        this.regEmailInput = el("input", "p3d-login__input");
+        this.regEmailInput.type = "email";
+        this.regEmailInput.name = "email";
+        this.regEmailInput.placeholder = "you@example.com";
+        this.regEmailInput.autocomplete = "email";
+
+        this.regPasswordInput = el("input", "p3d-login__input");
+        this.regPasswordInput.type = "password";
+        this.regPasswordInput.name = "new-password";
+        this.regPasswordInput.autocomplete = "new-password";
+
+        this.regConfirmInput = el("input", "p3d-login__input");
+        this.regConfirmInput.type = "password";
+        this.regConfirmInput.name = "confirm-password";
+        this.regConfirmInput.autocomplete = "new-password";
+
+        const usernameField = field("username", "Username",
+            this.regUsernameInput, "3-30 letters, numbers or _");
+        const emailField = field("email", "Email", this.regEmailInput);
+        const passwordField = field("password", "Password",
+            this.regPasswordInput, `At least ${PASSWORD_MIN} characters`);
+        const confirmField = field("confirm", "Repeat password",
+            this.regConfirmInput);
+
+        // One SHOW/HIDE for both password boxes, inside the first.
+        // Words rather than an eye icon: nothing is drawn or loaded
+        // on this screen (LoginViewRegisterTest H3), and SHOW says
+        // what it does to someone who has never seen the icon.
+        this.showPasswordButton = el("button", "p3d-field__eye", "SHOW");
+        this.showPasswordButton.type = "button";
+        this.showPasswordButton.setAttribute("aria-label", "Show password");
+        this.showPasswordButton.setAttribute("aria-pressed", "false");
+        this.showPasswordButton.addEventListener("click", () =>
+            this._showPasswords(this.regPasswordInput.type === "password"));
+        this.regFields.password.control.className =
+            "p3d-field__control p3d-field__control--eye";
+        this.regFields.password.control.append(this.showPasswordButton);
+
+        // ---- 18+ ----
+        // A self-declaration, and recorded server-side as one
+        // (users.age_confirmed_at): it proves nothing about age.
+        // AuthService.register refuses the account without it too.
+        this.regAgeInput = el("input", "p3d-check__box");
+        this.regAgeInput.type = "checkbox";
+        this.regAgeInput.name = "age-confirmed";
+        this.regAgeInput.setAttribute("id", "p3d-reg-age");
+        this.regAgeInput.setAttribute("aria-describedby",
+            "p3d-reg-age-error");
+
+        const ageLabel = el("label", "p3d-check");
+        ageLabel.setAttribute("for", "p3d-reg-age");
+        ageLabel.append(this.regAgeInput,
+            el("span", "p3d-check__text", "I'm 18 or older"));
+
+        const ageError = el("div", "p3d-field__error", "");
+        ageError.setAttribute("id", "p3d-reg-age-error");
+        ageError.setAttribute("aria-live", "polite");
+
+        const ageField = el("div", "p3d-field p3d-field--check");
+        ageField.append(ageLabel, ageError);
+
+        this.regAgeInput.addEventListener("change", () =>
+            this._setFieldError("age", ""));
+
+        this.regFields.age = {
+            wrap: ageField, input: this.regAgeInput, error: ageError
+        };
+
+        this.registerButton = el("button", "p3d-btn", "CREATE ACCOUNT");
+        this.registerButton.type = "submit";
+
+        this.registerForm.append(
+            usernameField,
+            emailField,
+            passwordField,
+            confirmField,
+            ageField,
+            this.registerButton
+        );
+
+        this.registerForm.addEventListener("submit", (event) => {
+            if (event && event.preventDefault) {
+                event.preventDefault();
+            }
+            this.register();
+        });
+
+        // ---- Google / Facebook: design only (see SOCIAL_PROVIDERS) ----
+        // Outside both forms, so it shows under whichever is in use.
+        this.socialEl = el("div", "p3d-login__social");
+        this.socialEl.appendChild(el("div", "p3d-login__or", "or"));
+        this.socialButtons = {};
+        this.socialEnabled = {};
+
+        for (const provider of SOCIAL_PROVIDERS) {
+
+            const button = el("button",
+                `p3d-login__social-btn p3d-login__social-btn--${provider.id}`);
+            button.type = "button";
+            button.setAttribute("aria-label",
+                `Continue with ${provider.name} (not available yet)`);
+            button.append(
+                el("span", "p3d-login__social-label",
+                    `Continue with ${provider.name}`),
+                el("span", "p3d-login__soon", "SOON")
+            );
+            button.addEventListener("click", () => {
+                if (this.socialEnabled[provider.id] &&
+                    typeof this.onSocial === "function") {
+                    this.onSocial(provider.id);
+                    return;
+                }
+                this._socialUnavailable(provider);
+            });
+
+            this.socialButtons[provider.id] = button;
+            this.socialEl.appendChild(button);
+
+        }
+
+        // ---- the switch between the two ----
+        this.switchEl = el("div", "p3d-login__switch");
+        this.switchText = el("span", null, "New here? ");
+        this.switchButton = el("button", "p3d-login__link", "Create an account");
+        this.switchButton.type = "button";
+        this.switchButton.addEventListener("click", () => {
+            if (this.mode === "register") {
+                this.showSignIn();
+            } else {
+                this.showRegister();
+            }
+        });
+        this.switchEl.append(this.switchText, this.switchButton);
+
+        this.mode = "signin";
+
+        card.append(
+            this.form,
+            this.registerForm,
+            this.messageEl,
+            this.socialEl,
+            this.switchEl
+        );
+
+        // Only the form in use stays in the document (see
+        // _swapForms), so the create-account fields leave it again
+        // straight away.
+        if (typeof this.registerForm.remove === "function") {
+            this.registerForm.remove();
+        }
+
+        this.element.appendChild(card);
+
+    }
+
+    /**
+     * A Google or Facebook button was tapped. Nothing exists behind
+     * it yet, so this says so and changes nothing else: no request,
+     * and whatever was typed into the form stays typed.
+     */
+    _socialUnavailable(provider) {
+
+        const name = provider && provider.name ? provider.name : "That";
+
+        this._setMessage(
+            `${name} sign-in isn't available yet. ` +
+            (this.mode === "register"
+                ? "Create your account with an email for now."
+                : "Sign in with your username or email for now."),
+            "info"
+        );
+
+    }
+
+    /**
+     * Turns a provider's button on once the server says that sign-in
+     * exists (or back off). On: its own name only, no SOON.
+     */
+    setProviderEnabled(id, enabled) {
+
+        const button = this.socialButtons && this.socialButtons[id];
+        const provider = SOCIAL_PROVIDERS.find((p) => p.id === id);
+
+        if (!button || !provider || !this.doc) {
+            return false;
+        }
+
+        this.socialEnabled[id] = Boolean(enabled);
+
+        const span = (className, text) => {
+            const node = this.doc.createElement("span");
+            node.className = className;
+            node.textContent = text;
+            return node;
+        };
+
+        if (typeof button.replaceChildren === "function") {
+            button.replaceChildren();
+        } else {
+            button.children = [];
+        }
+
+        button.append(span("p3d-login__social-label", `Continue with ${provider.name}`));
+
+        if (enabled) {
+            button.setAttribute("aria-label", `Continue with ${provider.name}`);
+        } else {
+            button.append(span("p3d-login__soon", "SOON"));
+            button.setAttribute("aria-label",
+                `Continue with ${provider.name} (not available yet)`);
+        }
+
+        return true;
+
+    }
+
+    /** A line for the player, e.g. how a Facebook sign-in ended. */
+    showNotice(text, kind = "info") {
+        this._setMessage(String(text || ""), text ? kind : "");
+    }
+
+    /** Mounts into a parent. The shell owns placement. */
+    mount(parent) {
+
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+
+        return this.element;
+
+    }
+
+    /** A neutral note on the sign-in screen, e.g. after a reset. */
+    notice(text) {
+        this._setMessage(String(text || ""), text ? "ok" : "");
+    }
+
+    _setMessage(text, kind = "") {
+
+        if (!this.messageEl) {
+            return;
+        }
+
+        this.messageEl.textContent = text;
+
+        this.messageEl.className =
+            "p3d-login__msg" +
+            (kind ? ` p3d-login__msg--${kind}` : "");
+
+    }
+
+    _setBusy(busy) {
+
+        this.busy = busy;
+
+        if (this.submitButton) {
+            this.submitButton.disabled = busy;
+        }
+
+        if (this.registerButton) {
+            this.registerButton.disabled = busy;
+        }
+
+    }
+
+    /**
+     * Attempts a sign-in.
+     *
+     * @returns {Promise<object|null>} the login result, or null
+     *   if the attempt was refused or failed.
+     */
+    async submit() {
+
+        // First line, before validation: a duplicate submit must
+        // not even re-run validation, let alone reach the server.
+        if (this.busy) {
+            return null;
+        }
+
+        const identifier = (this.identifierInput
+            ? this.identifierInput.value
+            : "").trim();
+
+        // NOT trimmed - leading or trailing spaces may be part of
+        // the password, and silently altering it would make a
+        // correct password fail.
+        const password = this.passwordInput
+            ? this.passwordInput.value
+            : "";
+
+        if (!identifier) {
+            this._setMessage(
+                "Enter your username or email.", "error"
+            );
+            return null;
+        }
+
+        if (!password) {
+            this._setMessage("Enter your password.", "error");
+            return null;
+        }
+
+        if (!this.authClient ||
+            typeof this.authClient.login !== "function") {
+
+            this._setMessage(GENERIC_FAILURE, "error");
+
+            return null;
+
+        }
+
+        this._setBusy(true);
+        this._setMessage("Signing in...", "busy");
+
+        // Tracked so the finally below can tell a completed
+        // sign-in from any other exit. Success deliberately keeps
+        // the button disabled - see below.
+        let succeeded = false;
+
+        try {
+
+            const result = await this.authClient.login(
+                identifier,
+                password
+            );
+
+            succeeded = true;
+
+            // Success keeps the button disabled: the shell is
+            // about to move away from this view, and re-enabling
+            // would allow a second login during that gap.
+            this._setMessage("", "");
+
+            if (typeof this.onSuccess === "function") {
+                this.onSuccess(result);
+            }
+
+            return result;
+
+        } catch (error) {
+
+            // The credential path is deliberately NOT surfaced.
+            // The error may carry a server message, a stack, or a
+            // status that distinguishes a bad username from a bad
+            // password.
+            //
+            // A NETWORK failure is different in kind and is worth
+            // separating: it means the request never got an
+            // answer, so "check your details" would be actively
+            // misleading. AuthClient flags those explicitly.
+            this._setMessage(
+                error && error.isNetworkError
+                    ? NETWORK_FAILURE
+                    : GENERIC_FAILURE,
+                "error"
+            );
+
+            return null;
+
+        } finally {
+
+            // ---- THE BUTTON ALWAYS COMES BACK ----
+            //
+            // Previously the reset lived only in catch, so any
+            // path that neither resolved nor rejected left the
+            // form disabled on "Signing in..." forever. That is
+            // exactly what a hanging request produced before
+            // AuthClient grew a timeout.
+            //
+            // finally cannot be skipped, so the only way the
+            // button stays disabled now is the deliberate success
+            // case above.
+            if (!succeeded) {
+                this._setBusy(false);
+            }
+
+        }
+
+    }
+
+    /** Clears credentials from the DOM. */
+    reset() {
+
+        if (this.identifierInput) {
+            this.identifierInput.value = "";
+        }
+
+        if (this.passwordInput) {
+            this.passwordInput.value = "";
+        }
+
+        for (const input of [this.regUsernameInput, this.regEmailInput,
+            this.regPasswordInput, this.regConfirmInput]) {
+            if (input) {
+                input.value = "";
+            }
+        }
+
+        if (this.regAgeInput) {
+            this.regAgeInput.checked = false;
+        }
+
+        this._clearFieldErrors();
+        this._showPasswords(false);
+
+        this._setBusy(false);
+        this._setMessage("", "");
+
+        if (this.mode === "register") {
+            this.showSignIn();
+        }
+
+    }
+
+    /**
+     * Puts `text` under one create-account box, or clears it. The
+     * box is outlined while it has a problem, and screen readers
+     * hear the text (aria-live on the line, aria-invalid on the box).
+     */
+    _setFieldError(key, text) {
+
+        const f = this.regFields ? this.regFields[key] : null;
+
+        if (!f) {
+            return;
+        }
+
+        f.error.textContent = text || "";
+
+        f.wrap.className = "p3d-field" +
+            (key === "age" ? " p3d-field--check" : "") +
+            (text ? " p3d-field--invalid" : "");
+
+        f.input.setAttribute("aria-invalid", text ? "true" : "false");
+
+    }
+
+    _clearFieldErrors() {
+
+        for (const key of REGISTER_FIELD_ORDER) {
+            this._setFieldError(key, "");
+        }
+
+    }
+
+    /** SHOW/HIDE for both create-account password boxes. */
+    _showPasswords(show) {
+
+        if (!this.regPasswordInput || !this.showPasswordButton) {
+            return;
+        }
+
+        for (const input of [this.regPasswordInput, this.regConfirmInput]) {
+            if (input) {
+                input.type = show ? "text" : "password";
+            }
+        }
+
+        this.showPasswordButton.textContent = show ? "HIDE" : "SHOW";
+        this.showPasswordButton.setAttribute("aria-pressed",
+            show ? "true" : "false");
+        this.showPasswordButton.setAttribute("aria-label",
+            show ? "Hide password" : "Show password");
+
+    }
+
+    /** Shows the create-account form in place of sign in. */
+    showRegister() {
+        if (!this.registerForm) {
+            return;
+        }
+        this.mode = "register";
+        this._swapForms(this.form, this.registerForm);
+        this.switchText.textContent = "Already have an account? ";
+        this.switchButton.textContent = "Sign in";
+        this._setMessage("", "");
+    }
+
+    /**
+     * Puts one form in the other's place. A hidden form is still
+     * part of the page: browsers offer to save or fill its password
+     * fields, and anything that looks a field up by its placeholder
+     * ("Password") would find three instead of one. So the form not
+     * in use is taken out of the document, not only hidden.
+     */
+    _swapForms(hide, show) {
+        hide.style.display = "none";
+        show.style.display = "";
+        if (typeof hide.replaceWith === "function" && hide.parentNode) {
+            hide.replaceWith(show);
+        }
+    }
+
+    /** Back to the sign-in form. */
+    showSignIn() {
+        if (!this.registerForm) {
+            return;
+        }
+        this.mode = "signin";
+        // A password left showing is not left showing for whoever
+        // opens create-account next.
+        this._showPasswords(false);
+        this._swapForms(this.registerForm, this.form);
+        this.switchText.textContent = "New here? ";
+        this.switchButton.textContent = "Create an account";
+        this._setMessage("", "");
+    }
+
+    /**
+     * Creates an account through AuthClient.register, which also
+     * signs the player in (the server answers with a session), so
+     * success goes to the same onSuccess as a sign in.
+     *
+     * Nothing about the account is decided here: the server checks
+     * every rule again and owns uniqueness.
+     */
+    async register() {
+
+        if (this.busy) {
+            return null;
+        }
+
+        const username = (this.regUsernameInput
+            ? this.regUsernameInput.value : "").trim();
+        const email = (this.regEmailInput
+            ? this.regEmailInput.value : "").trim();
+        const password = this.regPasswordInput
+            ? this.regPasswordInput.value : "";
+        const confirm = this.regConfirmInput
+            ? this.regConfirmInput.value : "";
+        const ageConfirmed = Boolean(
+            this.regAgeInput && this.regAgeInput.checked === true);
+
+        // Every box is checked at once and each problem is shown
+        // beside its own box, rather than one at a time in a line
+        // at the bottom of the card.
+        const problems = {};
+
+        if (!USERNAME_RULE.test(username)) {
+            problems.username = REGISTER_FIELD_ERRORS.username;
+        }
+
+        if (!EMAIL_RULE.test(email)) {
+            problems.email = REGISTER_FIELD_ERRORS.email;
+        }
+
+        if (password.length < PASSWORD_MIN) {
+            problems.password = REGISTER_FIELD_ERRORS.password;
+        } else if (password !== confirm) {
+            problems.confirm = confirm
+                ? REGISTER_FIELD_ERRORS.confirm
+                : REGISTER_FIELD_ERRORS.confirmEmpty;
+        }
+
+        if (!ageConfirmed) {
+            problems.age = REGISTER_FIELD_ERRORS.age;
+        }
+
+        this._clearFieldErrors();
+
+        const first = REGISTER_FIELD_ORDER.find((key) => problems[key]);
+
+        if (first) {
+
+            for (const key of REGISTER_FIELD_ORDER) {
+                if (problems[key]) {
+                    this._setFieldError(key, problems[key]);
+                }
+            }
+
+            this._setMessage("", "");
+
+            const input = this.regFields && this.regFields[first]
+                ? this.regFields[first].input : null;
+
+            if (input && typeof input.focus === "function") {
+                input.focus();
+            }
+
+            return null;
+
+        }
+
+        if (!this.authClient ||
+            typeof this.authClient.register !== "function") {
+            this._setMessage(REGISTER_FAILURE, "error");
+            return null;
+        }
+
+        this._setBusy(true);
+        this._setMessage("Creating your account...", "busy");
+
+        let succeeded = false;
+
+        try {
+
+            const result = await this.authClient.register(
+                username, email, password, { ageConfirmed: true });
+
+            succeeded = true;
+            this._setMessage("", "");
+
+            if (typeof this.onSuccess === "function") {
+                this.onSuccess(result);
+            }
+
+            // After the shell has moved on: the verify-email page
+            // opens over wherever it went.
+            if (typeof this.onRegistered === "function") {
+                this.onRegistered(result);
+            }
+
+            return result;
+
+        } catch (error) {
+
+            const message = error && error.isNetworkError
+                ? NETWORK_FAILURE
+                : (error && SAFE_REGISTER_MESSAGES.has(error.message)
+                    ? error.message
+                    : REGISTER_FAILURE);
+
+            // A server message about one box goes beside that box;
+            // everything else stays a line under the form.
+            const key = REGISTER_MESSAGE_FIELD.get(message);
+
+            if (key && this.regFields && this.regFields[key]) {
+                this._setFieldError(key, message);
+                this._setMessage("", "");
+            } else {
+                this._setMessage(message, "error");
+            }
+
+            return null;
+
+        } finally {
+
+            if (!succeeded) {
+                this._setBusy(false);
+            }
+
+        }
+
+    }
+
+}
+
+export { GENERIC_FAILURE, REGISTER_FAILURE };
