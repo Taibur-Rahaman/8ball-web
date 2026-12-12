@@ -1,0 +1,56 @@
+8BALL ARENA - table sounds (table-sounds-v2.mp3)
+
+Every take in table-sounds-v2.mp3 was cut from a recording that its
+author released into the public domain under Creative Commons Zero
+(CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
+CC0 asks for no credit; these are listed so the source of each sound
+can always be traced. Downloaded from freesound.org on 2026-12-07.
+
+table-sounds-v1.mp3 is the same file without the rolling loop at
+its end, kept for pages still open on the version before it.
+
+Cue strike (5 takes)
+  "S02-22 Billiards cue stick hits ball.wav" by craigsmith
+  https://freesound.org/s/675330/
+
+Ball on ball (5 hard takes, 2 soft)
+  "Billiard Ball percussive hits.wav" by Cymeon
+  https://freesound.org/s/245397/
+  "biljart.WAV"
+  https://freesound.org/s/332472/
+  "Billiards.wav" by 13FPanska_Marval_Lukas
+  https://freesound.org/s/379327/
+
+Cushion (2 takes)
+  "pool-ball-bounce-off-rail.wav"
+  https://freesound.org/s/42364/
+  "biljart.WAV"
+  https://freesound.org/s/332472/
+
+Pocket (3 takes)
+  "B_1 pool ball falling.wav" by Yarmonics
+  https://freesound.org/s/441857/
+  "Inside_Pool_Table.WAV" by AmberdeMeillon
+  https://freesound.org/s/443057/
+
+Button tick (1 take)
+  "Wood_Block_Percussion_Ui_Click_1" by SignatureSoundsOrg
+  https://freesound.org/s/882366/
+
+Rack roll (1 loop, v2 only)
+  "Golfballs rolling on Wooden Surface.wav" by juanstrydom2002
+  https://freesound.org/s/655042/
+  A 2.2 s stretch, its level evened out and its two ends crossfaded
+  into a seamless loop. The game plays it a little slower, so it is
+  closer to a heavier pool ball.
+
+Processing: cut to single hits, room noise between hits lowered,
+short fades, levels evened, joined into one mono 48 kHz MP3 sprite.
+The clip positions live in src/game3d/audio/SoundEngine.js
+(TABLE_SPRITE_CLIPS, and TABLE_SPRITE_LOOPS for the loop).
+
+Coins on the result card (coins-v1.mp3)
+  "Coins Being Poured" by TheWoodlandNomad (CC0 1.0)
+  https://freesound.org/s/363089/
+  2.45 s cut from the pour (1.40 s to 3.85 s of the 128 kbps
+  preview), faded at both ends. Downloaded 2026-12-08.

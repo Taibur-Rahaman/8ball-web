@@ -1,0 +1,587 @@
+import RankingService from "./RankingService.js";
+
+// ============================================================
+// FRIENDSHIP SERVICE (2026-12-07)
+// ============================================================
+//
+// Friend requests, friends lists and who of your friends is
+// online. Backed by the friendships table (migration 042).
+//
+// ---- WHAT IT NEVER DOES ----
+// It reads and writes friendships only. No wallet, escrow, match
+// or stake is touched, and nothing here starts a game: a friend
+// is a name on a list, not a way into the money path.
+//
+// ---- WHO CAN SEE WHAT ----
+//   - Every call acts for `userId`, which the route takes from the
+//     verified token. There is no parameter for "as someone else".
+//   - Online status is shown for ACCEPTED friends only. Sending
+//     someone a request does not let you watch when they are on.
+//   - Player cards carry the same public fields the leaderboard
+//     already shows (name, avatar, rating, tier, level). Never an
+//     email, a balance or anything from the wallet.
+//
+// ---- RACES ----
+// The pair is unique in either direction (idx_friendships_pair),
+// so two requests crossing in flight cannot make two rows. A
+// request that finds the other player's pending request accepts
+// it instead - asking someone who already asked you is a yes.
+//
+// ---- FACEBOOK (2026-12-07, migration 043) ----
+// syncFacebookFriends() makes two players friends straight away
+// when they are friends on Facebook and both have signed in here
+// with it. A pair either player took apart on purpose (unfriend,
+// decline, cancel) is recorded in friendship_dismissals and never
+// re-added by the sync; asking by name clears that record.
+//
+// Returns {ok, ...} or {ok: false, error: CODE}; never throws for
+// a player's mistake, only for a database failure.
+
+/** Most friends one player can have. */
+export const MAX_FRIENDS = 200;
+
+/** Most unanswered requests one player can have out at once. */
+export const MAX_PENDING_OUT = 50;
+
+/** Most Facebook friends one sync looks at. */
+export const MAX_FACEBOOK_SYNC = 1000;
+
+/** Facebook's app-scoped ids are digits only. */
+export const FACEBOOK_ID_PATTERN = /^[0-9]{1,32}$/;
+
+/** Most rows a search returns. */
+export const SEARCH_LIMIT = 10;
+
+/** Same shape the profile route accepts for a username. */
+export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,30}$/;
+
+/** What a search box may send: a username prefix. */
+export const SEARCH_PATTERN = /^[A-Za-z0-9_]{2,30}$/;
+
+export const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// The columns RankingService.toPublicProfile reads, from the other
+// player's row (aliased `u` in every query below).
+const CARD_COLUMNS = `
+    u.id, u.username, u.avatar, u.level, u.exp, u.rating,
+    u.wins, u.losses, u.matches_played, u.current_streak,
+    u.best_streak, u.total_winnings, u.highest_stake, u.created_at
+`;
+
+/** The few fields a friends list shows. */
+function card(row) {
+
+    const p = RankingService.toPublicProfile(row);
+
+    return {
+        id: p.id,
+        username: p.username,
+        avatar: p.avatar,
+        rating: p.rating,
+        rank: p.rank,
+        level: p.level
+    };
+
+}
+
+const fail = (error) => ({ ok: false, error });
+
+export default class FriendshipService {
+
+    /**
+     * Friends, requests waiting for you, and requests you sent.
+     *
+     * Friends come online-first, then by name. That order is a
+     * convenience for a short list, not a ranking.
+     *
+     * @param {object} db
+     * @param {string} userId
+     * @param {{ isOnline?: (id: string) => boolean }} [options]
+     */
+    static async list(db, userId, {
+        isOnline = () => false,
+        // (2026-12-08) true while a friend is seated at a live
+        // match, so the list can offer WATCH. Asked only for
+        // accepted friends, exactly like isOnline.
+        isPlaying = () => false
+    } = {}) {
+
+        if (!UUID_PATTERN.test(String(userId || ""))) {
+            return fail("UNAUTHENTICATED");
+        }
+
+        const result = await db.query(
+            `
+            SELECT f.status, f.requester_id, f.created_at AS since,
+                   f.accepted_at, f.source, ${CARD_COLUMNS}
+            FROM friendships f
+            JOIN users u ON u.id = CASE
+                WHEN f.requester_id = $1 THEN f.addressee_id
+                ELSE f.requester_id
+            END
+            WHERE f.requester_id = $1 OR f.addressee_id = $1
+            ORDER BY u.username ASC
+            LIMIT $2
+            `,
+            [userId, MAX_FRIENDS + 2 * MAX_PENDING_OUT + 50]
+        );
+
+        const friends = [];
+        const incoming = [];
+        const outgoing = [];
+
+        for (const row of result.rows) {
+
+            if (row.status === "ACCEPTED") {
+
+                friends.push({
+                    ...card(row),
+                    online: Boolean(isOnline(row.id)),
+                    playing: Boolean(isPlaying(row.id)),
+                    fromFacebook: row.source === "FACEBOOK"
+                });
+
+            } else if (row.requester_id === userId) {
+
+                outgoing.push(card(row));
+
+            } else {
+
+                incoming.push(card(row));
+
+            }
+
+        }
+
+        // Online first; the query already sorted by name, and a
+        // stable sort keeps that order within each group.
+        friends.sort((a, b) => Number(b.online) - Number(a.online));
+
+        // Whether this player has connected Facebook (never the id).
+        const me = await db.query(
+            "SELECT facebook_id IS NOT NULL AS linked FROM users WHERE id = $1",
+            [userId]
+        );
+
+        return {
+            ok: true,
+            friends,
+            incoming,
+            outgoing,
+            online: friends.filter((f) => f.online).length,
+            facebookLinked: Boolean(me.rows[0] && me.rows[0].linked)
+        };
+
+    }
+
+    /**
+     * Are these two players accepted friends? The one question
+     * watching a match asks (2026-12-08). A pending request is not a
+     * friendship, and a player is not their own friend.
+     *
+     * @param {object} db
+     * @param {string} a
+     * @param {string} b
+     * @returns {Promise<boolean>}
+     */
+    static async areFriends(db, a, b) {
+
+        if (!UUID_PATTERN.test(String(a || "")) ||
+            !UUID_PATTERN.test(String(b || "")) || a === b) {
+            return false;
+        }
+
+        const result = await db.query(
+            `
+            SELECT 1
+            FROM friendships
+            WHERE status = 'ACCEPTED'
+              AND LEAST(requester_id, addressee_id) = LEAST($1::uuid, $2::uuid)
+              AND GREATEST(requester_id, addressee_id) = GREATEST($1::uuid, $2::uuid)
+            LIMIT 1
+            `,
+            [a, b]
+        );
+
+        return result.rows.length > 0;
+
+    }
+
+    /**
+     * Players whose username starts with `query`, with how each
+     * relates to the caller. Never includes the caller.
+     */
+    static async search(db, userId, query) {
+
+        if (!UUID_PATTERN.test(String(userId || ""))) {
+            return fail("UNAUTHENTICATED");
+        }
+
+        const q = typeof query === "string" ? query.trim() : "";
+
+        if (!SEARCH_PATTERN.test(q)) {
+            return fail("INVALID_QUERY");
+        }
+
+        // The pattern admits no % or \, but _ is a LIKE wildcard
+        // and a legal username character, so it is escaped.
+        const prefix = q.replace(/_/g, "\\_") + "%";
+
+        const result = await db.query(
+            `
+            SELECT ${CARD_COLUMNS}, f.status, f.requester_id
+            FROM users u
+            LEFT JOIN friendships f
+                ON LEAST(f.requester_id, f.addressee_id) =
+                       LEAST(u.id, $1::uuid)
+               AND GREATEST(f.requester_id, f.addressee_id) =
+                       GREATEST(u.id, $1::uuid)
+            WHERE u.username ILIKE $2
+            AND u.id <> $1
+            ORDER BY lower(u.username) ASC, u.id ASC
+            LIMIT $3
+            `,
+            [userId, prefix, SEARCH_LIMIT]
+        );
+
+        return {
+            ok: true,
+            players: result.rows.map((row) => ({
+                ...card(row),
+                relation: !row.status
+                    ? "NONE"
+                    : row.status === "ACCEPTED"
+                        ? "FRIEND"
+                        : row.requester_id === userId
+                            ? "REQUESTED"
+                            : "INCOMING"
+            }))
+        };
+
+    }
+
+    /**
+     * Ask `username` to be friends. If they already asked you,
+     * this accepts their request instead.
+     *
+     * @returns {{ok: true, status: "REQUESTED"|"FRIENDS", friend}}
+     */
+    static async request(db, userId, username) {
+
+        if (!UUID_PATTERN.test(String(userId || ""))) {
+            return fail("UNAUTHENTICATED");
+        }
+
+        const name = typeof username === "string" ? username.trim() : "";
+
+        if (!USERNAME_PATTERN.test(name)) {
+            return fail("INVALID_USERNAME");
+        }
+
+        const target = await db.query(
+            `SELECT ${CARD_COLUMNS} FROM users u
+             WHERE lower(u.username) = lower($1)
+             LIMIT 1`,
+            [name]
+        );
+
+        if (!target.rows.length) {
+            return fail("PLAYER_NOT_FOUND");
+        }
+
+        const other = target.rows[0];
+
+        if (other.id === userId) {
+            return fail("CANNOT_ADD_SELF");
+        }
+
+        const friend = card(other);
+
+        // Asking by name is the player changing their mind about a
+        // pair they once took apart: the sync may add it again.
+        await db.query(
+            `DELETE FROM friendship_dismissals
+             WHERE user_id = $1 AND other_id = $2`,
+            [userId, other.id]
+        );
+
+        // They asked first: this is a yes.
+        if (await FriendshipService._acceptFrom(db, userId, other.id)) {
+            return { ok: true, status: "FRIENDS", friend };
+        }
+
+        const existing = await FriendshipService._pair(db, userId, other.id);
+
+        if (existing) {
+            return FriendshipService._settled(
+                db, userId, other.id, existing, friend);
+        }
+
+        const counts = await db.query(
+            `
+            SELECT
+                COUNT(*) FILTER (WHERE status = 'ACCEPTED') AS friends,
+                COUNT(*) FILTER (
+                    WHERE status = 'PENDING' AND requester_id = $1
+                ) AS pending_out
+            FROM friendships
+            WHERE requester_id = $1 OR addressee_id = $1
+            `,
+            [userId]
+        );
+
+        if (Number(counts.rows[0].friends) >= MAX_FRIENDS) {
+            return fail("FRIEND_LIMIT");
+        }
+
+        if (Number(counts.rows[0].pending_out) >= MAX_PENDING_OUT) {
+            return fail("TOO_MANY_PENDING");
+        }
+
+        const inserted = await db.query(
+            `INSERT INTO friendships (requester_id, addressee_id)
+             VALUES ($1, $2)
+             ON CONFLICT DO NOTHING
+             RETURNING id`,
+            [userId, other.id]
+        );
+
+        if (inserted.rows.length) {
+            return { ok: true, status: "REQUESTED", friend };
+        }
+
+        // Lost a race with a row made since the read above.
+        const raced = await FriendshipService._pair(db, userId, other.id);
+
+        return raced
+            ? FriendshipService._settled(db, userId, other.id, raced, friend)
+            : fail("TRY_AGAIN");
+
+    }
+
+    /** Accept the request `otherId` sent you. */
+    static async accept(db, userId, otherId) {
+
+        if (!UUID_PATTERN.test(String(userId || ""))) {
+            return fail("UNAUTHENTICATED");
+        }
+
+        if (!UUID_PATTERN.test(String(otherId || ""))) {
+            return fail("INVALID_PLAYER");
+        }
+
+        const friends = await db.query(
+            `SELECT COUNT(*) AS n FROM friendships
+             WHERE status = 'ACCEPTED'
+             AND (requester_id = $1 OR addressee_id = $1)`,
+            [userId]
+        );
+
+        if (Number(friends.rows[0].n) >= MAX_FRIENDS) {
+            return fail("FRIEND_LIMIT");
+        }
+
+        return await FriendshipService._acceptFrom(db, userId, otherId)
+            ? { ok: true, status: "FRIENDS" }
+            : fail("REQUEST_NOT_FOUND");
+
+    }
+
+    /**
+     * Unfriend, decline a request, or cancel one you sent - all
+     * the same act: the pair's row is deleted.
+     *
+     * @returns {{ok: true, removed: "FRIEND"|"DECLINED"|"CANCELLED"}}
+     */
+    static async remove(db, userId, otherId) {
+
+        if (!UUID_PATTERN.test(String(userId || ""))) {
+            return fail("UNAUTHENTICATED");
+        }
+
+        if (!UUID_PATTERN.test(String(otherId || ""))) {
+            return fail("INVALID_PLAYER");
+        }
+
+        const result = await db.query(
+            `DELETE FROM friendships
+             WHERE (requester_id = $1 AND addressee_id = $2)
+                OR (requester_id = $2 AND addressee_id = $1)
+             RETURNING status, requester_id`,
+            [userId, otherId]
+        );
+
+        if (!result.rows.length) {
+            return fail("NOT_FOUND");
+        }
+
+        const row = result.rows[0];
+
+        // Taken apart on purpose: Facebook sync must not put it back.
+        await db.query(
+            `INSERT INTO friendship_dismissals (user_id, other_id)
+             VALUES ($1, $2)
+             ON CONFLICT DO NOTHING`,
+            [userId, otherId]
+        );
+
+        return {
+            ok: true,
+            removed: row.status === "ACCEPTED"
+                ? "FRIEND"
+                : row.requester_id === userId
+                    ? "CANCELLED"
+                    : "DECLINED"
+        };
+
+    }
+
+    /**
+     * Friends on Facebook who also play here become friends here.
+     *
+     * `facebookIds` are the app-scoped ids Facebook returned for
+     * the player's friends - Facebook only ever returns friends who
+     * have signed in to this game with Facebook themselves. A
+     * pending request either way between two of them is accepted;
+     * a pair with no row gets an ACCEPTED one marked FACEBOOK. Pairs
+     * in friendship_dismissals are left alone, as is anyone past
+     * the friends limit.
+     *
+     * @returns {{ok: true, added: number, accepted: number}}
+     */
+    static async syncFacebookFriends(db, userId, facebookIds) {
+
+        if (!UUID_PATTERN.test(String(userId || ""))) {
+            return fail("UNAUTHENTICATED");
+        }
+
+        const ids = [...new Set((Array.isArray(facebookIds) ? facebookIds : [])
+            .map(String)
+            .filter((id) => FACEBOOK_ID_PATTERN.test(id)))]
+            .slice(0, MAX_FACEBOOK_SYNC);
+
+        if (!ids.length) {
+            return { ok: true, added: 0, accepted: 0 };
+        }
+
+        const players = await db.query(
+            `
+            SELECT u.id FROM users u
+            WHERE u.facebook_id = ANY($2::text[])
+            AND u.id <> $1
+            AND NOT EXISTS (
+                SELECT 1 FROM friendship_dismissals d
+                WHERE (d.user_id = $1 AND d.other_id = u.id)
+                   OR (d.user_id = u.id AND d.other_id = $1)
+            )
+            ORDER BY u.id
+            `,
+            [userId, ids]
+        );
+
+        const others = players.rows.map((r) => r.id);
+
+        if (!others.length) {
+            return { ok: true, added: 0, accepted: 0 };
+        }
+
+        const accepted = await db.query(
+            `UPDATE friendships
+             SET status = 'ACCEPTED', accepted_at = now()
+             WHERE status = 'PENDING'
+             AND ((requester_id = $1 AND addressee_id = ANY($2::uuid[]))
+               OR (addressee_id = $1 AND requester_id = ANY($2::uuid[])))
+             RETURNING id`,
+            [userId, others]
+        );
+
+        const count = await db.query(
+            `SELECT COUNT(*) AS n FROM friendships
+             WHERE status = 'ACCEPTED'
+             AND (requester_id = $1 OR addressee_id = $1)`,
+            [userId]
+        );
+
+        const room = Math.max(0, MAX_FRIENDS - Number(count.rows[0].n));
+
+        let added = 0;
+
+        if (room > 0) {
+
+            const inserted = await db.query(
+                `
+                INSERT INTO friendships
+                    (requester_id, addressee_id, status, accepted_at, source)
+                SELECT $1, o.id, 'ACCEPTED', now(), 'FACEBOOK'
+                FROM unnest($2::uuid[]) AS o(id)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM friendships f
+                    WHERE LEAST(f.requester_id, f.addressee_id) = LEAST($1::uuid, o.id)
+                    AND GREATEST(f.requester_id, f.addressee_id) = GREATEST($1::uuid, o.id)
+                )
+                LIMIT $3
+                ON CONFLICT DO NOTHING
+                RETURNING id
+                `,
+                [userId, others, room]
+            );
+
+            added = inserted.rows.length;
+
+        }
+
+        return { ok: true, added, accepted: accepted.rows.length };
+
+    }
+
+    // --------------------------------------------------------
+
+    /** True when a pending request from `otherId` was accepted. */
+    static async _acceptFrom(db, userId, otherId) {
+
+        const result = await db.query(
+            `UPDATE friendships
+             SET status = 'ACCEPTED', accepted_at = now()
+             WHERE requester_id = $2 AND addressee_id = $1
+             AND status = 'PENDING'
+             RETURNING id`,
+            [userId, otherId]
+        );
+
+        return result.rows.length > 0;
+
+    }
+
+    static async _pair(db, userId, otherId) {
+
+        const result = await db.query(
+            `SELECT status, requester_id FROM friendships
+             WHERE (requester_id = $1 AND addressee_id = $2)
+                OR (requester_id = $2 AND addressee_id = $1)`,
+            [userId, otherId]
+        );
+
+        return result.rows[0] || null;
+
+    }
+
+    /** What an existing row means for a new request. */
+    static async _settled(db, userId, otherId, row, friend) {
+
+        if (row.status === "ACCEPTED") {
+            return { ok: true, status: "FRIENDS", friend };
+        }
+
+        if (row.requester_id === userId) {
+            return { ok: true, status: "REQUESTED", friend };
+        }
+
+        // Their request arrived after we looked: accept it.
+        return await FriendshipService._acceptFrom(db, userId, otherId)
+            ? { ok: true, status: "FRIENDS", friend }
+            : fail("TRY_AGAIN");
+
+    }
+
+}

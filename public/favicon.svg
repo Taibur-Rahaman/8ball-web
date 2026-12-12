@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="8 ball">
+  <title>8 Ball Pro</title>
+
+  <!--
+    Browser-tab icon: a pool 8 ball.
+
+    Sized for 16px first. Everything here is chosen so the shape
+    survives being drawn six pixels across:
+
+      * The white disc is deliberately large (r 8.2 of a 15.5
+        ball, ~53%) rather than the ~35% a real 8 ball has. At
+        16px a realistic disc collapses into a dot, and the
+        white-on-black contrast IS the recognisable part.
+      * The "8" is two stroked circles, not text. A <text> glyph
+        would depend on a font being available in whatever
+        context the icon is rasterised, and would render
+        differently - or not at all - across platforms. Two
+        circles are geometry, so they are identical everywhere.
+      * Stroke is 2 units (1px at 16px render). Thinner
+        disappears under antialiasing.
+
+    Self-contained: no external references, no embedded raster,
+    no fonts. Vector only, so it is sharp at 16, 32, 180 and any
+    other size a browser or OS asks for.
+  -->
+
+  <defs>
+    <!--
+      Off-centre highlight, upper left, the way a lit sphere
+      reads. Pure #000 is avoided at the centre so the ball keeps
+      some form on a dark tab strip.
+    -->
+    <radialGradient id="ball" cx="34%" cy="30%" r="78%">
+      <stop offset="0%" stop-color="#4a4a55" />
+      <stop offset="42%" stop-color="#1c1c22" />
+      <stop offset="100%" stop-color="#08080b" />
+    </radialGradient>
+  </defs>
+
+  <!-- The ball. -->
+  <circle cx="16" cy="16" r="15.5" fill="url(#ball)" />
+
+  <!--
+    A faint rim. Without it a near-black ball loses its edge
+    against a dark browser theme and reads as a white blob
+    floating in nothing.
+  -->
+  <circle
+    cx="16" cy="16" r="15"
+    fill="none"
+    stroke="#ffffff"
+    stroke-opacity="0.22"
+    stroke-width="1"
+  />
+
+  <!-- The number disc. -->
+  <circle cx="16" cy="16" r="8.2" fill="#ffffff" />
+
+  <!--
+    The 8: two circles that meet at y≈15.7. The upper one is
+    smaller, which is what makes it read as an 8 rather than as a
+    figure of eight - and it keeps the whole glyph inside the
+    disc with roughly a unit of margin top and bottom.
+  -->
+  <g fill="none" stroke="#0a0a0d" stroke-width="2">
+    <circle cx="16" cy="13.0" r="2.55" />
+    <circle cx="16" cy="18.9" r="3.15" />
+  </g>
+
+  <!-- Specular glint. Last, so it sits over the disc edge. -->
+  <ellipse
+    cx="10.6" cy="9.4"
+    rx="3.1" ry="2.1"
+    fill="#ffffff"
+    fill-opacity="0.16"
+    transform="rotate(-35 10.6 9.4)"
+  />
+
+</svg>

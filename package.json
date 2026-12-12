@@ -1,0 +1,42 @@
+{
+  "name": "8ball-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "node scripts/run-tests.mjs",
+    "test:e2e": "playwright test",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/start-production.js",
+    "server": "node server/start-development.js",
+    "migrate": "node database/migrate.js",
+    "inspect": "node database/inspect.js",
+    "inspect:test-residue": "node scripts/inspect-test-residue.mjs",
+    "seed": "node database/seed-dev-users.js",
+    "fund:dev": "node database/fund-dev-users.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "vite": "^8.2.0"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.20.0",
+    "@fontsource/barlow": "^5.2.6",
+    "@fontsource/barlow-condensed": "^5.2.6",
+    "@fontsource/jetbrains-mono": "^5.2.6",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.22.0",
+    "pixi.js": "^8.19.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
+    "three": "^0.185.1"
+  }
+}

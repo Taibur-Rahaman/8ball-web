@@ -1,0 +1,207 @@
+// ============================================================
+// DEPOSIT RAIL SERVICE
+// ============================================================
+//
+// Opens a deposit for a player end to end:
+//
+//   1. createIntent      -> a server reference bound to the user
+//   2. provider.create   -> NOWPayments payment for that reference
+//   3. record            -> address, amount and payment id on the
+//                           intent row, so the player can be shown
+//                           where to pay and the webhook can match
+//
+// Money never moves here. Credit happens only when a verified
+// provider event arrives on the webhook and PaymentCreditProcessor
+// matches it to this intent by reference. This service hands the
+// player an address; it does not believe anything about payment.
+//
+// Provider failure after the intent row exists:
+//   REFUSED       -> the intent is CANCELLED (nothing to pay to)
+//   INDETERMINATE -> the intent stays ACTIVE and is reported for
+//                    review; a payment MAY exist provider-side and
+//                    must not be created twice for the same reference
+
+import pool from "../config/database.js";
+import { createIntent, INTENT_ERROR } from "./DepositIntentService.js";
+import {
+    createPayment,
+    CREATE_OUTCOME
+} from "../providers/nowpayments/client.js";
+import { PROVIDER_ID } from "../providers/nowpayments/config.js";
+import {
+    depositNetwork,
+    SUPPORTED_DEPOSIT_NETWORKS
+} from "../config/deposits.js";
+
+export const RAIL_ERROR = Object.freeze({
+    PROVIDER_REFUSED: "PROVIDER_REFUSED",
+    PROVIDER_INDETERMINATE: "PROVIDER_INDETERMINATE",
+    NETWORK_UNSUPPORTED: "NETWORK_UNSUPPORTED"
+});
+
+export async function openDeposit(userId, request, options = {}) {
+
+    const env = options.env ?? process.env;
+    const db = options.pool ?? pool;
+    const create = options.createPayment ?? createPayment;
+
+    const network = typeof request?.network === "string" &&
+        request.network.trim() !== ""
+        ? request.network.trim().toUpperCase()
+        : depositNetwork(env);
+
+    if (!network || !SUPPORTED_DEPOSIT_NETWORKS.includes(network)) {
+        return { success: false, reason: RAIL_ERROR.NETWORK_UNSUPPORTED };
+    }
+
+    const intentOutcome = await createIntent(userId, request, {
+        db
+    });
+
+    if (!intentOutcome.success) {
+        return intentOutcome;
+    }
+
+    const { reference, intent } = intentOutcome;
+
+    const provider = await create({
+        network,
+        amountUnits: Number(intent.amount),
+        orderId: reference
+    }, { env });
+
+    if (provider.outcome === CREATE_OUTCOME.CREATED) {
+
+        await db.query(
+            `
+            UPDATE deposit_intents
+            SET provider = $2,
+                provider_payment_id = $3,
+                network = $4,
+                pay_currency = $5,
+                pay_address = $6,
+                pay_amount = $7,
+                provider_opened_at = NOW(),
+                updated_at = NOW()
+            WHERE id = $1
+            `,
+            [
+                intent.id,
+                PROVIDER_ID,
+                provider.paymentId,
+                network,
+                provider.payCurrency,
+                provider.payAddress,
+                provider.payAmount || null
+            ]
+        );
+
+        return {
+            success: true,
+            reference,
+            intent,
+            deposit: {
+                provider: PROVIDER_ID,
+                paymentId: provider.paymentId,
+                network,
+                payCurrency: provider.payCurrency,
+                payAddress: provider.payAddress,
+                payAmount: provider.payAmount || null
+            }
+        };
+
+    }
+
+    if (provider.outcome === CREATE_OUTCOME.REFUSED) {
+
+        await db.query(
+            `
+            UPDATE deposit_intents
+            SET status = 'CANCELLED', updated_at = NOW()
+            WHERE id = $1 AND status = 'ACTIVE'
+            `,
+            [intent.id]
+        );
+
+        console.error(
+            "[payments] provider refused deposit:",
+            provider.reason, provider.httpStatus ?? "");
+
+        return {
+            success: false,
+            reason: RAIL_ERROR.PROVIDER_REFUSED,
+            providerReason: provider.reason
+        };
+
+    }
+
+    console.error(
+        "[payments] provider INDETERMINATE for intent",
+        intent.id, provider.reason);
+
+    return {
+        success: false,
+        reason: RAIL_ERROR.PROVIDER_INDETERMINATE,
+        providerReason: provider.reason,
+        intentId: intent.id
+    };
+
+}
+
+/**
+ * What the player may see about one of their own intents.
+ * Credit state comes from payment_events, never from the provider
+ * field on the intent.
+ */
+export async function describeDeposit(userId, intentId, options = {}) {
+
+    const db = options.pool ?? pool;
+
+    const found = await db.query(
+        `
+        SELECT
+            i.id, i.status, i.currency, i.amount, i.expires_at,
+            i.created_at, i.provider, i.network, i.pay_currency,
+            i.pay_address, i.pay_amount,
+            (i.expires_at <= NOW()) AS is_expired,
+            (
+                SELECT COUNT(*)::int FROM payment_events e
+                WHERE e.deposit_intent_id = i.id
+            ) AS event_count
+        FROM deposit_intents i
+        WHERE i.id = $1 AND i.user_id = $2
+        `,
+        [intentId, userId]
+    );
+
+    if (found.rows.length === 0) {
+        return null;
+    }
+
+    const row = found.rows[0];
+
+    const stage =
+        row.status === "CONSUMED" ? "CONFIRMED"
+        : row.status === "CANCELLED" ? "CANCELLED"
+        : row.status === "EXPIRED" || row.is_expired ? "EXPIRED"
+        : row.event_count > 0 ? "SEEN"
+        : row.pay_address ? "AWAITING_PAYMENT"
+        : "OPENING";
+
+    return {
+        intentId: row.id,
+        stage,
+        status: row.status,
+        amount: String(row.amount),
+        currency: row.currency,
+        network: row.network,
+        payCurrency: row.pay_currency,
+        payAddress: row.pay_address,
+        payAmount: row.pay_amount,
+        expiresAt: row.expires_at,
+        createdAt: row.created_at
+    };
+
+}
+
+export default openDeposit;

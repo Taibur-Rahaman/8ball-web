@@ -1,0 +1,704 @@
+import crypto from "crypto";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+
+import pool from "../config/database.js";
+import WalletService from "./WalletService.js";
+
+import {
+    ACCESS_TOKEN_SECRET,
+    REFRESH_TOKEN_SECRET,
+    ACCESS_TOKEN_TTL,
+    REFRESH_TOKEN_TTL_DAYS,
+    BCRYPT_ROUNDS,
+    TOKEN_ISSUER
+} from "../config/auth.js";
+
+// ============================================================
+// AUTH SERVICE
+// ============================================================
+//
+// Short-lived access JWT for requests, long-lived refresh token
+// persisted in `refresh_tokens` so sessions can actually be
+// revoked (ban an account, log out a device, kill a stolen
+// token). See database/migrations/001_auth.sql.
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,30}$/;
+
+// The one message register() gives when the 18+ box was not ticked.
+// LoginView shows it beside the box (SAFE_REGISTER_MESSAGES there).
+export const AGE_CONFIRMATION_REQUIRED =
+    "Please confirm you are 18 or older.";
+
+export default class AuthService {
+
+    // --------------------------------------------------------
+    // Helpers
+    // --------------------------------------------------------
+
+    static _hashToken(token) {
+
+        return crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+    }
+
+    static _signAccessToken(user) {
+
+        return jwt.sign(
+            {
+                sub: user.id,
+                username: user.username
+            },
+            ACCESS_TOKEN_SECRET,
+            {
+                expiresIn: ACCESS_TOKEN_TTL,
+                issuer: TOKEN_ISSUER
+            }
+        );
+
+    }
+
+    /**
+     * Verifies an access token and returns its payload.
+     * Throws if the token is invalid, expired, or not ours.
+     *
+     * Used by both the Express middleware and the Socket.IO
+     * handshake, so there is exactly one definition of "valid".
+     */
+    static verifyAccessToken(token) {
+
+        return jwt.verify(
+            token,
+            ACCESS_TOKEN_SECRET,
+            { issuer: TOKEN_ISSUER }
+        );
+
+    }
+
+    /**
+     * Issues a refresh token and records its hash.
+     *
+     * The raw token goes to the client and is never stored. Only
+     * the SHA-256 lands in the database.
+     */
+    static async _issueRefreshToken(
+        client,
+        userId,
+        context = {}
+    ) {
+
+        const token = jwt.sign(
+            {
+                sub: userId,
+                jti: crypto.randomUUID()
+            },
+            REFRESH_TOKEN_SECRET,
+            {
+                expiresIn: `${REFRESH_TOKEN_TTL_DAYS}d`,
+                issuer: TOKEN_ISSUER
+            }
+        );
+
+        const expiresAt = new Date(
+            Date.now() +
+            REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000
+        );
+
+        const result = await client.query(
+            `
+            INSERT INTO refresh_tokens (
+                user_id,
+                token_hash,
+                expires_at,
+                user_agent,
+                ip_address
+            )
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING id
+            `,
+            [
+                userId,
+                AuthService._hashToken(token),
+                expiresAt,
+                context.userAgent || null,
+                context.ipAddress || null
+            ]
+        );
+
+        return {
+            token,
+            id: result.rows[0].id,
+            expiresAt
+        };
+
+    }
+
+    static _publicUser(row) {
+
+        return {
+            id: row.id,
+            username: row.username,
+            email: row.email,
+            avatar: row.avatar,
+            level: row.level,
+            exp: row.exp,
+            rating: row.rating,
+            country: row.country,
+            status: row.status,
+            // Whether the CURRENT address is confirmed (migration
+            // 041, AccountRecoveryService). False until then.
+            emailVerified: Boolean(row.email_verified_at),
+            // Whether Facebook is connected; never the id itself.
+            facebookLinked: Boolean(row.facebook_id),
+            // Whether Google is connected; never the id itself.
+            // (2026-12-11, migration 048.)
+            googleLinked: Boolean(row.google_id),
+            createdAt: row.created_at
+        };
+
+    }
+
+    // --------------------------------------------------------
+    // Facebook sign-in support (2026-12-07)
+    // --------------------------------------------------------
+
+    /**
+     * A full session for a player FacebookAuthService has already
+     * identified: the same access token and refresh token a password
+     * login gets, issued by the same code.
+     */
+    static async issueSession(userId, { userAgent = null, ipAddress = null } = {}) {
+
+        const result = await pool.query(
+            "SELECT * FROM users WHERE id = $1", [userId]);
+
+        const user = result.rows[0];
+
+        if (!user) {
+            throw new Error("No such player.");
+        }
+
+        const refresh = await AuthService._issueRefreshToken(
+            pool, user.id, { userAgent, ipAddress });
+
+        return {
+            user: AuthService._publicUser(user),
+            accessToken: AuthService._signAccessToken(user),
+            refreshToken: refresh.token,
+            refreshExpiresAt: refresh.expiresAt
+        };
+
+    }
+
+    /**
+     * Whose live session a refresh token is, checked as refresh()
+     * checks it but read-only: nothing is rotated or revoked. Null
+     * for anything that is not a live, unrotated token.
+     */
+    static async userIdForRefreshToken(refreshToken) {
+
+        if (!refreshToken) {
+            return null;
+        }
+
+        let payload;
+
+        try {
+            payload = jwt.verify(
+                refreshToken,
+                REFRESH_TOKEN_SECRET,
+                { issuer: TOKEN_ISSUER }
+            );
+        } catch {
+            return null;
+        }
+
+        const result = await pool.query(
+            `SELECT user_id FROM refresh_tokens
+             WHERE token_hash = $1
+             AND rotated_to IS NULL
+             AND revoked_at IS NULL
+             AND expires_at > NOW()`,
+            [AuthService._hashToken(refreshToken)]
+        );
+
+        const row = result.rows[0];
+
+        return row && String(row.user_id) === String(payload.sub)
+            ? row.user_id
+            : null;
+
+    }
+
+    // --------------------------------------------------------
+    // REGISTER
+    // --------------------------------------------------------
+
+    static async register({
+        username,
+        email,
+        password,
+        country = null,
+        ageConfirmed = false,
+        userAgent = null,
+        ipAddress = null
+    }) {
+
+        if (!USERNAME_PATTERN.test(username || "")) {
+
+            throw new Error(
+                "Username must be 3-30 characters, letters, numbers or underscore."
+            );
+
+        }
+
+        if (!EMAIL_PATTERN.test(email || "")) {
+
+            throw new Error("A valid email address is required.");
+
+        }
+
+        if (!password || password.length < 8) {
+
+            throw new Error(
+                "Password must be at least 8 characters."
+            );
+
+        }
+
+        // ---- 18+ (2026-12-07) ----
+        //
+        // The create-account form's "I'm 18 or older" box, checked
+        // here as well as on the page: no account is created without
+        // it. Strictly `true` - a string "true", a 1 or a missing
+        // field is a no. Recorded as age_confirmed_at (migration
+        // 044), a self-declaration that verifies nothing.
+        if (ageConfirmed !== true) {
+
+            throw new Error(AGE_CONFIRMATION_REQUIRED);
+
+        }
+
+        const client = await pool.connect();
+
+        try {
+
+            await client.query("BEGIN");
+
+            const existing = await client.query(
+                `
+                SELECT id
+                FROM users
+                WHERE LOWER(email) = LOWER($1)
+                OR LOWER(username) = LOWER($2)
+                `,
+                [email, username]
+            );
+
+            if (existing.rows.length > 0) {
+
+                // Deliberately vague: naming which field collided
+                // turns this endpoint into an account enumeration
+                // oracle.
+                throw new Error(
+                    "An account with those details already exists."
+                );
+
+            }
+
+            const passwordHash = await bcrypt.hash(
+                password,
+                BCRYPT_ROUNDS
+            );
+
+            const userResult = await client.query(
+                `
+                INSERT INTO users (
+                    username,
+                    email,
+                    password_hash,
+                    level,
+                    exp,
+                    rating,
+                    country,
+                    age_confirmed_at,
+                    created_at,
+                    updated_at
+                )
+                VALUES ($1, $2, $3, 1, 0, 1000, $4, NOW(), NOW(), NOW())
+                RETURNING *
+                `,
+                [
+                    username,
+                    email.toLowerCase(),
+                    passwordHash,
+                    country
+                ]
+            );
+
+            const user = userResult.rows[0];
+
+            const refresh =
+                await AuthService._issueRefreshToken(
+                    client,
+                    user.id,
+                    { userAgent, ipAddress }
+                );
+
+            await client.query("COMMIT");
+
+            // Wallet creation runs after COMMIT because
+            // WalletService uses its own pool connection and would
+            // not see this transaction's uncommitted user row.
+            await WalletService.createWallet(user.id);
+
+            return {
+                user: AuthService._publicUser(user),
+                accessToken:
+                    AuthService._signAccessToken(user),
+                refreshToken: refresh.token,
+                refreshExpiresAt: refresh.expiresAt
+            };
+
+        } catch (error) {
+
+            await client.query("ROLLBACK");
+
+            throw error;
+
+        } finally {
+
+            client.release();
+
+        }
+
+    }
+
+    // --------------------------------------------------------
+    // LOGIN
+    // --------------------------------------------------------
+
+    static async login({
+        identifier,
+        password,
+        userAgent = null,
+        ipAddress = null
+    }) {
+
+        if (!identifier || !password) {
+
+            throw new Error(
+                "Email/username and password are required."
+            );
+
+        }
+
+        const client = await pool.connect();
+
+        try {
+
+            await client.query("BEGIN");
+
+            const userResult = await client.query(
+                `
+                SELECT *
+                FROM users
+                WHERE LOWER(email) = LOWER($1)
+                OR LOWER(username) = LOWER($1)
+                LIMIT 1
+                `,
+                [identifier]
+            );
+
+            const user = userResult.rows[0];
+
+            // Compare against a dummy hash when the user does not
+            // exist, so a missing account and a wrong password
+            // take the same amount of time. Skipping this leaks
+            // which emails are registered via response timing.
+            const hash =
+                user?.password_hash ||
+                "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinva";
+
+            const passwordValid = await bcrypt.compare(
+                password,
+                hash
+            );
+
+            if (!user || !passwordValid) {
+
+                throw new Error("Invalid credentials.");
+
+            }
+
+            if (user.status && user.status !== "ACTIVE") {
+
+                throw new Error(
+                    `Account is ${user.status.toLowerCase()}.`
+                );
+
+            }
+
+            const refresh =
+                await AuthService._issueRefreshToken(
+                    client,
+                    user.id,
+                    { userAgent, ipAddress }
+                );
+
+            await client.query(
+                `
+                UPDATE users
+                SET last_login_at = NOW(),
+                    updated_at = NOW()
+                WHERE id = $1
+                `,
+                [user.id]
+            );
+
+            await client.query("COMMIT");
+
+            return {
+                user: AuthService._publicUser(user),
+                accessToken:
+                    AuthService._signAccessToken(user),
+                refreshToken: refresh.token,
+                refreshExpiresAt: refresh.expiresAt
+            };
+
+        } catch (error) {
+
+            await client.query("ROLLBACK");
+
+            throw error;
+
+        } finally {
+
+            client.release();
+
+        }
+
+    }
+
+    // --------------------------------------------------------
+    // REFRESH
+    // --------------------------------------------------------
+    //
+    // Rotating: every refresh burns the presented token and issues
+    // a new one. Presenting an already-rotated token means it was
+    // captured and replayed, so every session for that user is
+    // revoked.
+
+    static async refresh({
+        refreshToken,
+        userAgent = null,
+        ipAddress = null
+    }) {
+
+        if (!refreshToken) {
+
+            throw new Error("Refresh token is required.");
+
+        }
+
+        let payload;
+
+        try {
+
+            payload = jwt.verify(
+                refreshToken,
+                REFRESH_TOKEN_SECRET,
+                { issuer: TOKEN_ISSUER }
+            );
+
+        } catch {
+
+            throw new Error("Invalid or expired refresh token.");
+
+        }
+
+        const tokenHash =
+            AuthService._hashToken(refreshToken);
+
+        const client = await pool.connect();
+
+        try {
+
+            await client.query("BEGIN");
+
+            const tokenResult = await client.query(
+                `
+                SELECT *
+                FROM refresh_tokens
+                WHERE token_hash = $1
+                FOR UPDATE
+                `,
+                [tokenHash]
+            );
+
+            const stored = tokenResult.rows[0];
+
+            if (!stored) {
+
+                throw new Error("Refresh token not recognised.");
+
+            }
+
+            if (stored.rotated_to || stored.revoked_at) {
+
+                // Replay of a spent token. Assume compromise and
+                // invalidate the entire family.
+                await client.query(
+                    `
+                    UPDATE refresh_tokens
+                    SET revoked_at = NOW()
+                    WHERE user_id = $1
+                    AND revoked_at IS NULL
+                    `,
+                    [stored.user_id]
+                );
+
+                await client.query("COMMIT");
+
+                throw new Error(
+                    "Refresh token reuse detected. All sessions revoked."
+                );
+
+            }
+
+            if (new Date(stored.expires_at) < new Date()) {
+
+                throw new Error("Refresh token has expired.");
+
+            }
+
+            const userResult = await client.query(
+                `SELECT * FROM users WHERE id = $1`,
+                [stored.user_id]
+            );
+
+            const user = userResult.rows[0];
+
+            if (!user) {
+
+                throw new Error("User no longer exists.");
+
+            }
+
+            if (user.status && user.status !== "ACTIVE") {
+
+                throw new Error(
+                    `Account is ${user.status.toLowerCase()}.`
+                );
+
+            }
+
+            const next =
+                await AuthService._issueRefreshToken(
+                    client,
+                    user.id,
+                    { userAgent, ipAddress }
+                );
+
+            await client.query(
+                `
+                UPDATE refresh_tokens
+                SET rotated_to = $1,
+                    revoked_at = NOW()
+                WHERE id = $2
+                `,
+                [next.id, stored.id]
+            );
+
+            await client.query("COMMIT");
+
+            return {
+                user: AuthService._publicUser(user),
+                accessToken:
+                    AuthService._signAccessToken(user),
+                refreshToken: next.token,
+                refreshExpiresAt: next.expiresAt
+            };
+
+        } catch (error) {
+
+            try {
+                await client.query("ROLLBACK");
+            } catch {
+                // The reuse-detection branch already committed.
+            }
+
+            throw error;
+
+        } finally {
+
+            client.release();
+
+        }
+
+    }
+
+    // --------------------------------------------------------
+    // LOGOUT
+    // --------------------------------------------------------
+
+    static async logout(refreshToken) {
+
+        if (!refreshToken) {
+            return { success: true };
+        }
+
+        await pool.query(
+            `
+            UPDATE refresh_tokens
+            SET revoked_at = NOW()
+            WHERE token_hash = $1
+            AND revoked_at IS NULL
+            `,
+            [AuthService._hashToken(refreshToken)]
+        );
+
+        return { success: true };
+
+    }
+
+    static async logoutAll(userId) {
+
+        await pool.query(
+            `
+            UPDATE refresh_tokens
+            SET revoked_at = NOW()
+            WHERE user_id = $1
+            AND revoked_at IS NULL
+            `,
+            [userId]
+        );
+
+        return { success: true };
+
+    }
+
+    // --------------------------------------------------------
+    // CURRENT USER
+    // --------------------------------------------------------
+
+    static async getById(userId) {
+
+        const result = await pool.query(
+            `SELECT * FROM users WHERE id = $1`,
+            [userId]
+        );
+
+        if (result.rows.length === 0) {
+            return null;
+        }
+
+        return AuthService._publicUser(result.rows[0]);
+
+    }
+
+}

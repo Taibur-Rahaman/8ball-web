@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Arena Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#050605;--panel:#0C0E0B;--panel2:#12150F;--line:#1E231A;--line2:#2A3124;--ink:#F2F3EE;--ink2:#A3A99B;--ink3:#6B7163;--lime:#9BE22D;--lime2:#C6FF5A;--lime3:#78B81C;--gold:#F2C14E;--gold2:#F7D250;--red:#FF5C5C;--blue:#5CC8FF}
+*{box-sizing:border-box}html,body{margin:0;background:var(--ground);color:var(--ink);font-family:Barlow,system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;margin:0}
+.mono{font-family:"JetBrains Mono",monospace;font-size:12.5px}
+a{color:var(--lime)}
+#login{min-height:100vh;display:grid;place-items:center;padding:16px}
+#login form{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
+#login h1{font-size:34px;line-height:1}#login h1 span{color:var(--lime)}
+#login p{color:var(--ink2);margin:6px 0 20px}
+label{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin:14px 0 6px}
+input,select{width:100%;background:var(--ground);border:1px solid var(--line2);border-radius:10px;padding:11px 12px;outline:none}
+input:focus,select:focus{border-color:var(--lime3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:11px 16px;font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:16px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;background:var(--lime);color:#0B0F05}
+.btn:hover{background:var(--lime2)}.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--ink2)}.btn.ghost:hover{color:var(--ink);border-color:var(--ink3)}
+.btn.danger{background:transparent;border:1px solid #5a2323;color:var(--red)}.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn[disabled]{opacity:.5;cursor:default}
+.err{color:var(--red);margin-top:12px;min-height:18px;font-size:13px}
+#app{display:none;min-height:100vh}
+#app.on{display:grid;grid-template-columns:220px 1fr}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+nav .brand{font-family:"Barlow Condensed",sans-serif;font-weight:900;font-size:24px;letter-spacing:.04em;padding:4px 10px 16px}
+nav .brand span{color:var(--lime)}
+nav button{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;border-radius:10px;padding:10px 12px;text-align:left;color:var(--ink2);cursor:pointer;font-weight:600;font-size:14px}
+nav button:hover{background:var(--panel2);color:var(--ink)}nav button.on{background:var(--panel2);color:var(--lime)}
+nav .pill{font-family:"JetBrains Mono",monospace;font-size:11px;background:var(--ground);border:1px solid var(--line2);border-radius:999px;padding:1px 7px;color:var(--ink3)}
+nav .pill.live{color:var(--lime);border-color:#2f4a13}
+nav .me{margin-top:auto;padding:12px 10px;border-top:1px solid var(--line);color:var(--ink3);font-size:12px}
+nav .me b{display:block;color:var(--ink);font-size:13px}
+main{padding:22px 26px;min-width:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.head h2{font-size:30px;line-height:1}.head .sub{color:var(--ink3);font-size:12.5px;margin-top:4px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tools input,.tools select{width:auto;min-width:160px;padding:8px 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:22px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.tile .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.tile .v{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:30px;line-height:1.1;margin-top:6px}
+.tile .v.usdt{color:var(--gold)}.tile .v.lime{color:var(--lime)}.tile .s{color:var(--ink3);font-size:12px;margin-top:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:18px}
+.card h3{font-size:16px;padding:12px 16px;border-bottom:1px solid var(--line);color:var(--ink2)}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-weight:600;background:var(--panel2)}
+tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
+.tw{overflow:auto}
+.usdt{color:var(--gold);font-family:"JetBrains Mono",monospace;font-size:12.5px}.neg{color:var(--red)}.pos{color:var(--lime)}
+.tag{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--ink2)}
+.tag.ok{color:var(--lime);border-color:#2f4a13}.tag.warn{color:var(--gold);border-color:#5a4a1a}.tag.bad{color:var(--red);border-color:#5a2323}.tag.info{color:var(--blue);border-color:#1f4557}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink3);margin-right:6px}.dot.on{background:var(--lime);box-shadow:0 0 8px var(--lime)}
+.link{color:var(--ink);cursor:pointer;text-decoration:underline dotted var(--ink3)}.link:hover{color:var(--lime)}
+.pager{display:flex;align-items:center;gap:10px;padding:10px 14px;color:var(--ink3);font-size:12.5px}
+.empty{padding:28px;text-align:center;color:var(--ink3)}
+.drawer{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:20}.drawer.on{display:block}
+.drawer>div{position:absolute;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--ground);border-left:1px solid var(--line);overflow:auto;padding:22px}
+.drawer .x{position:absolute;top:14px;right:16px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0 18px}
+.kv div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.kv .k{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}.kv .v{font-weight:600;margin-top:3px;word-break:break-all}
+.bars{display:flex;align-items:flex-end;gap:4px;height:140px;padding:16px 16px 6px}
+.bars div{flex:1;background:var(--lime3);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.bars div:hover{background:var(--lime)}.bars div span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;color:var(--ink2);white-space:nowrap;display:none;padding-bottom:3px}
+.bars div:hover span{display:block}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px 16px;display:none;z-index:30}
+.toast.on{display:block}
+@media(max-width:820px){#app.on{grid-template-columns:1fr}nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;gap:4px;padding:10px}nav .brand{width:100%;padding-bottom:8px}nav button{width:auto}nav .me{display:none}main{padding:16px}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <form id="loginForm" autocomplete="on">
+    <h1>Arena <span>Admin</span></h1>
+    <p>Sign in with a platform-admin account.</p>
+    <label>Email or username</label><input id="email" type="text" required autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label>Password</label><input id="password" type="password" required autocomplete="current-password">
+    <div class="err" id="loginErr"></div>
+    <button class="btn" style="width:100%" type="submit">Sign in</button>
+  </form>
+</div>
+
+<div id="app">
+  <nav>
+    <div class="brand">ARENA <span>ADMIN</span></div>
+    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="live">Live <span class="pill live" id="pillLive">0</span></button>
+    <button data-tab="players">Players <span class="pill" id="pillPlayers">–</span></button>
+    <button data-tab="transactions">Transactions</button>
+    <button data-tab="deposits">Deposits <span class="pill" id="pillDeposits">–</span></button>
+    <button data-tab="withdrawals">Withdrawals <span class="pill" id="pillWithdrawals">–</span></button>
+    <button data-tab="matches">Matches</button>
+    <button data-tab="fairplay">Fair play <span class="pill" id="pillFair">–</span></button>
+    <button data-tab="fees">Platform fees</button>
+    <div class="me"><b id="meName"></b><span id="meEnv"></span><br><a href="#" id="logout">Sign out</a></div>
+  </nav>
+  <main id="main"></main>
+</div>
+
+<div class="drawer" id="drawer"><div id="drawerBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- API ----------
+const API_PORT = 3000;
+function apiOrigin(){
+  const l = location, port = String(l.port||"");
+  if (port === "5173" || port === "4173") return "";            // vite dev proxy
+  if (port === "" ) return `${l.protocol}//${l.hostname}`;      // reverse-proxied prod
+  return `${l.protocol === "https:" ? "https:" : "http:"}//${l.hostname}:${API_PORT}`;
+}
+const API = apiOrigin() + "/api";
+const session = { token: sessionStorage.getItem("adminToken") || null, csrf: sessionStorage.getItem("adminCsrf") || null, user: JSON.parse(sessionStorage.getItem("adminUser") || "null") };
+function saveSession(){ sessionStorage.setItem("adminToken", session.token||""); sessionStorage.setItem("adminCsrf", session.csrf||""); sessionStorage.setItem("adminUser", JSON.stringify(session.user||null)); }
+
+async function refresh(){
+  const r = await fetch(`${API}/auth/refresh`, { method:"POST", credentials:"include", headers:{ "x-csrf-token": session.csrf||"" } });
+  if (!r.ok) return false;
+  const j = await r.json(); if (!j.accessToken) return false;
+  session.token = j.accessToken; if (j.csrfToken) session.csrf = j.csrfToken; saveSession(); return true;
+}
+async function api(path, init={}, retry=true){
+  const r = await fetch(`${API}${path}`, { ...init, credentials:"include",
+    headers:{ "Content-Type":"application/json", Authorization:`Bearer ${session.token}`, ...(init.headers||{}) } });
+  if (r.status === 401 && retry && await refresh()) return api(path, init, false);
+  const j = await r.json().catch(()=>({}));
+  if (r.status === 401) { signOut(); throw new Error("Session expired"); }
+  if (r.status === 403) throw new Error("This account is not a platform admin. Run: node scripts/grant-admin.mjs --user <email>");
+  if (!r.ok || j.success === false) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+
+// ---------- helpers ----------
+const U = 1_000_000;
+const usdt = (units, {sign=false}={}) => { const n = Number(units||0)/U; const s = n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:6}); return (sign && n>0 ? "+" : "") + s; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const when = (d) => d ? new Date(d).toLocaleString() : "—";
+const ago = (d) => { if(!d) return "—"; const s=(Date.now()-new Date(d))/1000; if(s<60) return `${s|0}s ago`; if(s<3600) return `${s/60|0}m ago`; if(s<86400) return `${s/3600|0}h ago`; return `${s/86400|0}d ago`; };
+const short = (id) => id ? `<span class="mono" title="${esc(id)}">${esc(String(id).slice(0,8))}</span>` : "—";
+const STATUS_CLASS = { ACTIVE:"ok", PLAYING:"ok", PAID:"ok", CONFIRMED:"ok", FINISHED:"info", WAITING:"warn", RESERVED:"warn", SUBMITTING:"warn", SUBMITTED:"warn", REVIEW_REQUIRED:"warn", SUSPENDED:"bad", FAILED:"bad", CANCELLED:"bad", EXPIRED:"bad" };
+const tag = (s) => `<span class="tag ${STATUS_CLASS[s]||""}">${esc(s)}</span>`;
+const amt = (units) => `<span class="usdt ${Number(units)<0?"neg":Number(units)>0?"pos":""}">${usdt(units,{sign:true})}</span>`;
+let toastT; function toast(m){ const t=document.getElementById("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),3500); }
+const $ = (s) => document.querySelector(s);
+const main = $("#main");
+function pager(total, limit, offset, go){ const from = total? offset+1 : 0, to = Math.min(total, offset+limit);
+  return `<div class="pager"><span>${from}–${to} of ${total}</span>
+    <button class="btn ghost sm" ${offset<=0?"disabled":""} onclick="(${go})(${Math.max(0,offset-limit)})">‹ Prev</button>
+    <button class="btn ghost sm" ${to>=total?"disabled":""} onclick="(${go})(${offset+limit})">Next ›</button></div>`; }
+function table(cols, rows, empty="Nothing here yet."){
+  if (!rows.length) return `<div class="empty">${esc(empty)}</div>`;
+  return `<div class="tw"><table><thead><tr>${cols.map(c=>`<th class="${c.r?"r":""}">${c.h}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td class="${c.r?"r":""}">${c.f(r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+// ---------- auth ----------
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("#loginErr").textContent = "";
+  try {
+    const r = await fetch(`${API}/auth/login`, { method:"POST", credentials:"include", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ identifier: $("#email").value.trim(), password: $("#password").value }) });
+    const j = await r.json().catch(()=>({}));
+    if (!r.ok || !j.accessToken) throw new Error(j.error || j.message || "Invalid credentials");
+    session.token = j.accessToken; session.csrf = j.csrfToken || null; session.user = j.user || null; saveSession();
+    await boot();
+  } catch (err) { $("#loginErr").textContent = err.message; }
+});
+function signOut(){ session.token=null; session.csrf=null; session.user=null; saveSession(); stopPolling(); $("#app").classList.remove("on"); $("#login").style.display=""; }
+$("#logout").addEventListener("click", async (e)=>{ e.preventDefault(); try{ await fetch(`${API}/auth/logout`,{method:"POST",credentials:"include",headers:{"x-csrf-token":session.csrf||""}}); }catch{} signOut(); });
+
+// ---------- navigation ----------
+let tab = "overview", pollT = null;
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+function show(t){ tab = t; document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t)); render(); }
+function stopPolling(){ clearInterval(pollT); pollT=null; }
+async function boot(){
+  try { await api("/admin/overview"); }
+  catch (err) { if (/not a platform admin/.test(err.message)) { $("#loginErr").textContent = err.message; signOut(); return; } throw err; }
+  $("#login").style.display="none"; $("#app").classList.add("on");
+  $("#meName").textContent = session.user?.username || session.user?.email || "admin";
+  $("#meEnv").textContent = API;
+  show("overview");
+  stopPolling(); pollT = setInterval(() => { if (tab==="overview"||tab==="live") render(true); else pills(); }, 10000);
+}
+async function pills(){ try { const o = await api("/admin/overview"); $("#pillLive").textContent = o.players.online; $("#pillPlayers").textContent = o.players.total; $("#pillDeposits").textContent = o.deposits.open; $("#pillWithdrawals").textContent = o.withdrawals.pending; } catch {} }
+
+// ---------- views ----------
+const views = {};
+const state = { players:{q:"",status:"",offset:0}, tx:{type:"",q:"",offset:0}, deposits:{status:"",offset:0}, withdrawals:{status:"",offset:0}, matches:{status:"",offset:0}, fees:{days:30} };
+async function render(silent){
+  try { if(!silent) main.innerHTML = `<div class="empty">Loading…</div>`; await views[tab](); pills(); }
+  catch (err) { main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+
+views.overview = async () => {
+  const o = await api("/admin/overview");
+  const tiles = [
+    ["Players online", o.players.online, "lime", `${o.matches.live} live matches`],
+    ["Total players", o.players.total, "", `${o.players.new24h} new today · ${o.players.new7d} this week`],
+    ["Player balances", usdt(o.balances.available), "usdt", `+ ${usdt(o.balances.locked)} locked in matches`],
+    ["Platform fees (24h)", usdt(o.fees.last24h), "usdt", `${usdt(o.fees.last7d)} this week · ${usdt(o.fees.total)} all time`],
+    ["Deposits credited (24h)", usdt(o.deposits.credited24h), "usdt", `${o.deposits.open} open · ${usdt(o.deposits.creditedTotal)} all time`],
+    ["Withdrawals pending", o.withdrawals.pending, o.withdrawals.pending?"lime":"", `${usdt(o.withdrawals.pendingAmount)} USDT · ${usdt(o.withdrawals.paidTotal)} paid out`],
+    ["Matches finished (24h)", o.matches.finished24h, "", `${usdt(o.matches.pot24h)} USDT in pots`],
+    ["Waiting in lobby", o.matches.waiting, "", `${o.matches.playingDb} playing (db)`],
+  ];
+  main.innerHTML = `<div class="head"><div><h2>Overview</h2><div class="sub">Updated ${when(o.at)} · refreshes every 10s</div></div></div>
+  <div class="grid">${tiles.map(([k,v,c,s])=>`<div class="tile"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("")}</div>
+  <div id="liveInline"></div>`;
+  await views.live($("#liveInline"), true);
+};
+
+views.live = async (el = main, inline=false) => {
+  const l = await api("/admin/live");
+  const html = `${inline?"":`<div class="head"><div><h2>Live</h2><div class="sub">Connected sockets and in-memory paid sessions · ${when(l.at)}</div></div></div>`}
+  <div class="card"><h3>Live matches (${l.matches.length})</h3>${table([
+    {h:"Match", f:m=>short(m.matchId)}, {h:"Mode", f:m=>esc(m.mode)}, {h:"Status", f:m=>tag(m.status)},
+    {h:"Entry", f:m=>`<span class="usdt">${usdt(m.entryFee)}</span>`},
+    {h:"Players", f:m=>m.players.map(p=>`<span class="link" onclick="openPlayer('${p.userId}')">${esc(p.username||p.userId.slice(0,8))}</span>`).join(" vs ")},
+    {h:"Turn", f:m=>esc(m.currentTurnUsername||"—")}, {h:"Started", f:m=>ago(m.startedAt)}
+  ], l.matches, "No paid match is running right now.")}</div>
+  <div class="card"><h3>Online players (${l.online.length})</h3>${table([
+    {h:"", f:o=>`<span class="dot on"></span>`}, {h:"Player", f:o=>`<span class="link" onclick="openPlayer('${o.userId}')">${esc(o.username||"?")}</span>`},
+    {h:"User id", f:o=>short(o.userId)}, {h:"Sockets", f:o=>o.sockets}
+  ], l.online, "Nobody is connected.")}</div>`;
+  el.innerHTML = html;
+};
+
+views.players = async () => {
+  const s = state.players;
+  const p = await api(`/admin/players?q=${encodeURIComponent(s.q)}&status=${s.status}&limit=50&offset=${s.offset}`);
+  main.innerHTML = `<div class="head"><div><h2>Players</h2><div class="sub">${p.total} accounts</div></div>
+    <div class="tools"><input id="pq" placeholder="Search username or email" value="${esc(s.q)}">
+    <select id="ps"><option value="">All statuses</option><option ${s.status==="ACTIVE"?"selected":""}>ACTIVE</option><option ${s.status==="SUSPENDED"?"selected":""}>SUSPENDED</option></select>
+    <button class="btn sm" id="pgo">Search</button></div></div>
+  <div class="card">${table([
+    {h:"", f:r=>`<span class="dot ${r.online?"on":""}"></span>`},
+    {h:"Player", f:r=>`<span class="link" onclick="openPlayer('${r.id}')">${esc(r.username)}</span><br><span style="color:var(--ink3);font-size:12px">${esc(r.email)}</span>`},
+    {h:"Status", f:r=>tag(r.status)}, {h:"Country", f:r=>esc(r.country||"—")},
+    {h:"Level", f:r=>r.level}, {h:"Rating", f:r=>r.rating},
+    {h:"Available", r:1, f:r=>`<span class="usdt">${usdt(r.available)}</span>`}, {h:"Locked", r:1, f:r=>`<span class="usdt">${usdt(r.locked)}</span>`},
+    {h:"Joined", f:r=>ago(r.createdAt)}, {h:"Last login", f:r=>ago(r.lastLoginAt)}
+  ], p.players, "No players match.")}${pager(p.total, p.limit, p.offset, "o=>{state.players.offset=o;render()}")}</div>`;
+  const go = () => { s.q = $("#pq").value.trim(); s.status = $("#ps").value; s.offset = 0; render(); };
+  $("#pgo").onclick = go; $("#pq").onkeydown = (e)=>{ if(e.key==="Enter") go(); }; $("#ps").onchange = go;
+};
+
+window.openPlayer = async (id) => {
+  const d = $("#drawer"), b = $("#drawerBody"); d.classList.add("on"); b.innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    const r = await api(`/admin/players/${id}`); const p = r.player;
+    const suspended = p.status === "SUSPENDED";
+    b.innerHTML = `<button class="btn ghost sm x" onclick="closeDrawer()">✕</button>
+      <h2 style="font-size:28px"><span class="dot ${p.online?"on":""}"></span>${esc(p.username)} ${tag(p.status)}</h2>
+      <div class="sub" style="color:var(--ink3)">${esc(p.email)} · ${esc(p.country||"—")} · joined ${when(p.createdAt)}</div>
+      <div class="kv">
+        <div><div class="k">Available</div><div class="v usdt">${usdt(p.available)}</div></div>
+        <div><div class="k">Locked</div><div class="v usdt">${usdt(p.locked)}</div></div>
+        <div><div class="k">Level / Rating</div><div class="v">${p.level} · ${p.rating}</div></div>
+        <div><div class="k">Matches (last 50)</div><div class="v">${p.stats.won} won / ${p.stats.played} finished</div></div>
+        <div><div class="k">Last login</div><div class="v">${when(p.lastLoginAt)}</div></div>
+        <div><div class="k">Authorities</div><div class="v">${p.authorities.length ? p.authorities.map(tag).join(" ") : "—"}</div></div>
+        <div><div class="k">User id</div><div class="v mono">${esc(p.id)}</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:18px">
+        ${suspended ? `<button class="btn sm" onclick="setStatus('${p.id}','ACTIVE')">Reinstate account</button>`
+                    : `<button class="btn danger sm" onclick="setStatus('${p.id}','SUSPENDED')">Suspend account</button>`}
+        <span style="color:var(--ink3);font-size:12px;align-self:center">Suspending blocks login only. Balances are never edited here.</span>
+      </div>
+      <div class="card"><h3>Wallet ledger (last 50)</h3>${table([
+        {h:"When", f:t=>when(t.created_at)}, {h:"Type", f:t=>tag(t.type)}, {h:"Amount", r:1, f:t=>amt(t.amount)},
+        {h:"Balance after", r:1, f:t=>`<span class="usdt">${usdt(t.balanceAfter)}</span>`}, {h:"Ref", f:t=>short(t.reference_id)}, {h:"Note", f:t=>esc(t.description||"")}
+      ], r.transactions)}</div>
+      <div class="card"><h3>Matches (last 50)</h3>${table([
+        {h:"When", f:m=>when(m.created_at)}, {h:"Mode", f:m=>esc(m.mode)}, {h:"Status", f:m=>tag(m.status)},
+        {h:"Entry", r:1, f:m=>`<span class="usdt">${usdt(m.entry_fee)}</span>`}, {h:"Pot", r:1, f:m=>`<span class="usdt">${usdt(m.pot_amount)}</span>`},
+        {h:"Result", f:m=>m.status!=="FINISHED"?"—":m.won?`<span class="pos">WON</span>`:m.winner_id?`<span class="neg">LOST</span>`:"VOID"}, {h:"Match", f:m=>short(m.id)}
+      ], r.matches)}</div>
+      <div class="card"><h3>Deposits</h3>${table([
+        {h:"When", f:x=>when(x.created_at)}, {h:"Status", f:x=>tag(x.status)}, {h:"Amount", r:1, f:x=>`<span class="usdt">${usdt(x.amount)}</span>`},
+        {h:"Network", f:x=>esc(x.network||"—")}, {h:"Pay address", f:x=>`<span class="mono">${esc(x.pay_address||"—")}</span>`}, {h:"Credited", f:x=>when(x.consumed_at)}
+      ], r.deposits)}</div>
+      <div class="card"><h3>Withdrawals</h3>${table([
+        {h:"When", f:x=>when(x.created_at)}, {h:"Status", f:x=>tag(x.status)}, {h:"Amount", r:1, f:x=>`<span class="usdt">${usdt(x.amount)}</span>`},
+        {h:"Provider tx", f:x=>`<span class="mono">${esc(x.provider_tx_id||"—")}</span>`}, {h:"Paid", f:x=>when(x.paid_at)}, {h:"Failure", f:x=>esc(x.failure_reason||"")}
+      ], r.withdrawals)}</div>`;
+  } catch (err) { b.innerHTML = `<button class="btn ghost sm x" onclick="closeDrawer()">✕</button><div class="empty">${esc(err.message)}</div>`; }
+};
+window.closeDrawer = () => $("#drawer").classList.remove("on");
+$("#drawer").addEventListener("click", (e)=>{ if (e.target.id==="drawer") closeDrawer(); });
+window.setStatus = async (id, status) => {
+  if (!confirm(`${status==="SUSPENDED"?"Suspend":"Reinstate"} this account?`)) return;
+  try { await api(`/admin/players/${id}/status`, { method:"POST", body: JSON.stringify({ status }) }); toast(`Account ${status.toLowerCase()}.`); openPlayer(id); if (tab==="players") render(true); }
+  catch (err) { toast(err.message); }
+};
+
+views.transactions = async () => {
+  const s = state.tx;
+  const t = await api(`/admin/transactions?type=${s.type}&q=${encodeURIComponent(s.q)}&limit=50&offset=${s.offset}`);
+  main.innerHTML = `<div class="head"><div><h2>Transactions</h2><div class="sub">${t.total} ledger entries · every balance change on the platform</div></div>
+    <div class="tools"><input id="tq" placeholder="Username" value="${esc(s.q)}">
+    <select id="tt"><option value="">All types</option>${t.types.map(x=>`<option ${x===s.type?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <button class="btn sm" id="tgo">Filter</button></div></div>
+  <div class="card">${table([
+    {h:"When", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
+    {h:"Type", f:x=>tag(x.type)}, {h:"Amount", r:1, f:x=>amt(x.amount)},
+    {h:"Before", r:1, f:x=>`<span class="usdt">${usdt(x.balanceBefore)}</span>`}, {h:"After", r:1, f:x=>`<span class="usdt">${usdt(x.balanceAfter)}</span>`},
+    {h:"Ref", f:x=>short(x.referenceId)}, {h:"Note", f:x=>esc(x.description||"")}
+  ], t.transactions)}${pager(t.total, t.limit, t.offset, "o=>{state.tx.offset=o;render()}")}</div>`;
+  const go = () => { s.q=$("#tq").value.trim(); s.type=$("#tt").value; s.offset=0; render(); };
+  $("#tgo").onclick = go; $("#tq").onkeydown=(e)=>{ if(e.key==="Enter") go(); }; $("#tt").onchange = go;
+};
+
+views.deposits = async () => {
+  const s = state.deposits;
+  const d = await api(`/admin/deposits?status=${s.status}&limit=50&offset=${s.offset}`);
+  main.innerHTML = `<div class="head"><div><h2>Deposits</h2><div class="sub">${d.total} deposit intents · credited only after the provider webhook confirms</div></div>
+    <div class="tools"><select id="ds"><option value="">All</option>${["ACTIVE","CONFIRMED","EXPIRED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
+  <div class="card">${table([
+    {h:"Created", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
+    {h:"Status", f:x=>tag(x.status)}, {h:"Amount", r:1, f:x=>`<span class="usdt">${usdt(x.amount)}</span>`},
+    {h:"Provider", f:x=>esc(x.provider||"—")}, {h:"Network", f:x=>esc(x.network||"—")},
+    {h:"Pay amount", f:x=>esc(x.payAmount ? `${x.payAmount} ${x.payCurrency||""}` : "—")},
+    {h:"Pay address", f:x=>`<span class="mono">${esc(x.payAddress||"—")}</span>`},
+    {h:"Provider id", f:x=>`<span class="mono">${esc(x.providerPaymentId||"—")}</span>`},
+    {h:"Expires", f:x=>ago(x.expiresAt)}, {h:"Credited", f:x=>when(x.consumedAt)}
+  ], d.deposits)}${pager(d.total, d.limit, d.offset, "o=>{state.deposits.offset=o;render()}")}</div>`;
+  $("#ds").onchange = () => { s.status=$("#ds").value; s.offset=0; render(); };
+};
+
+views.withdrawals = async () => {
+  const s = state.withdrawals;
+  const w = await api(`/admin/withdrawals?status=${s.status}&limit=50&offset=${s.offset}`);
+  main.innerHTML = `<div class="head"><div><h2>Withdrawals</h2><div class="sub">${w.total} requests · payouts are sent only by the payout rail, never from this page</div></div>
+    <div class="tools"><select id="ws"><option value="">All</option>${["RESERVED","SUBMITTING","SUBMITTED","REVIEW_REQUIRED","PAID","FAILED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
+  <div class="card">${table([
+    {h:"Created", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
+    {h:"Status", f:x=>tag(x.status)}, {h:"Amount", r:1, f:x=>`<span class="usdt">${usdt(x.amount)}</span>`},
+    {h:"Destination", f:x=>`<span class="mono">${esc(x.destinationAddress||"—")}</span>${x.destinationNetwork?` <span class="tag">${esc(x.destinationNetwork)}</span>`:""}`},
+    {h:"Provider tx", f:x=>`<span class="mono">${esc(x.providerTxId||"—")}</span>`}, {h:"Attempts", f:x=>x.attemptCount??0},
+    {h:"Paid", f:x=>when(x.paidAt)}, {h:"Failure", f:x=>esc(x.failureReason||"")},
+    {h:"Action", f:x=>withdrawalActions(x)}
+  ], w.withdrawals, "No withdrawal requests yet.")}${pager(w.total, w.limit, w.offset, "o=>{state.withdrawals.offset=o;render()}")}</div>
+  <div class="card"><h3>How review works</h3><div style="padding:12px 16px;color:var(--ink2);font-size:13px;line-height:1.5">
+    <b>Take</b> marks a request as being handled (funds stay locked). Send the USDT to the destination yourself (NOWPayments custody or your own wallet),
+    then <b>Mark paid</b> with the on-chain transaction hash — the locked amount leaves the player's wallet and the hash is stored as the ledger row's external id.
+    <b>Reject</b> returns the locked amount to the player's available balance. Amounts are never typed here; they come from the withdrawal row.</div></div>`;
+  $("#ws").onchange = () => { s.status=$("#ws").value; s.offset=0; render(); };
+};
+function withdrawalActions(x){
+  const open = ["RESERVED","SUBMITTING","SUBMITTED","REVIEW_REQUIRED"].includes(x.status);
+  if (!open) return "—";
+  return `<span style="display:inline-flex;gap:6px">
+    ${x.status==="RESERVED" ? `<button class="btn ghost sm" onclick="wdTake('${x.id}')">Take</button>` : ""}
+    <button class="btn sm" onclick="wdPaid('${x.id}','${esc(x.destinationAddress||"")}',${x.amount})">Mark paid</button>
+    <button class="btn danger sm" onclick="wdFail('${x.id}')">Reject</button></span>`;
+}
+async function wdPost(path, body, ok){ try { const r = await api(path, { method:"POST", body: JSON.stringify(body||{}) }); toast(ok(r)); render(true); } catch (err) { toast(err.message); } }
+window.wdTake = (id) => wdPost(`/admin/withdrawals/${id}/take`, {}, () => "Withdrawal taken for review.");
+window.wdPaid = (id, address, amount) => {
+  const tx = prompt(`Send ${usdt(amount)} USDT to\n${address || "(no destination on file)"}\n\nThen paste the transaction hash:`);
+  if (!tx || !tx.trim()) return;
+  const provider = confirm("Was it sent from NOWPayments custody? OK = NOWPayments, Cancel = another wallet (manual)") ? "NOWPAYMENTS" : "MANUAL";
+  wdPost(`/admin/withdrawals/${id}/paid`, { providerTxId: tx.trim(), provider }, () => "Marked paid. Locked funds settled.");
+};
+window.wdFail = (id) => {
+  const reason = prompt("Reason for rejecting (the player's locked funds return to their balance):");
+  if (!reason || !reason.trim()) return;
+  if (!confirm("Reject this withdrawal and return the funds?")) return;
+  wdPost(`/admin/withdrawals/${id}/failed`, { reason: reason.trim() }, () => "Rejected. Funds returned to the player.");
+};
+
+views.matches = async () => {
+  const s = state.matches;
+  const m = await api(`/admin/matches?status=${s.status}&limit=50&offset=${s.offset}`);
+  main.innerHTML = `<div class="head"><div><h2>Matches</h2><div class="sub">${m.total} matches</div></div>
+    <div class="tools"><select id="ms"><option value="">All</option>${["WAITING","PLAYING","FINISHED","CANCELLED"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></div></div>
+  <div class="card">${table([
+    {h:"Created", f:x=>when(x.createdAt)}, {h:"Match", f:x=>short(x.id)}, {h:"Mode", f:x=>esc(x.mode)}, {h:"Status", f:x=>tag(x.status)},
+    {h:"Players", f:x=>x.players.map(p=>`<span class="link" onclick="openPlayer('${p.userId}')">${esc(p.username||"?")}</span>`).join(" vs ")},
+    {h:"Entry", r:1, f:x=>`<span class="usdt">${usdt(x.entryFee)}</span>`}, {h:"Pot", r:1, f:x=>`<span class="usdt">${usdt(x.pot)}</span>`},
+    {h:"Fee", r:1, f:x=>x.fee===null?"—":`<span class="usdt">${usdt(x.fee)}</span>`},
+    {h:"Winner", f:x=>x.winnerUsername?`<span class="pos">${esc(x.winnerUsername)}</span>`:(x.status==="FINISHED"?"void":"—")},
+    {h:"Finished", f:x=>when(x.finishedAt)}
+  ], m.matches)}${pager(m.total, m.limit, m.offset, "o=>{state.matches.offset=o;render()}")}</div>`;
+  $("#ms").onchange = () => { s.status=$("#ms").value; s.offset=0; render(); };
+};
+
+// Fair play: what players reported and what the server flagged, with the
+// server's own shot record for each match. Looking only - "Reviewed" marks
+// the row as read and changes nothing about a player, a match or a balance.
+const FAIR_REASON = { CHEATING:"Suspected cheating", STALLING:"Stalling", NAME:"Abusive name", OTHER:"Something else" };
+const FAIR_KIND = { PERFECT_GAME:"Perfect game", HIGH_POT_RATE:"High pot rate" };
+const fairDetail = (d) => d && d.shots ? `${d.potting}/${d.shots} shots potted · ${d.fouls} fouls${d.matches?` · last ${d.matches} matches`:""}` : "—";
+views.fairplay = async () => {
+  const f = await api(`/admin/fairplay?limit=100`);
+  const openR = f.reports.filter(x=>x.status==="OPEN").length, openF = f.flags.filter(x=>x.status==="OPEN").length;
+  $("#pillFair").textContent = openR + openF;
+  main.innerHTML = `<div class="head"><div><h2>Fair play</h2><div class="sub">${openR} open reports · ${openF} open flags · a flag is a reason to look, not a finding</div></div></div>
+  <div class="card"><h3>Player reports</h3>${table([
+    {h:"Sent", f:x=>when(x.createdAt)}, {h:"Match", f:x=>short(x.matchId)},
+    {h:"Reported", f:x=>`<span class="link" onclick="openPlayer('${esc(x.reportedId)}')">${esc(x.reported)}</span>`},
+    {h:"By", f:x=>`<span class="link" onclick="openPlayer('${esc(x.reporterId)}')">${esc(x.reporter)}</span>`},
+    {h:"Reason", f:x=>esc(FAIR_REASON[x.reason]||x.reason)}, {h:"Note", f:x=>esc(x.note||"—")},
+    {h:"Status", f:x=>tag(x.status)},
+    {h:"", r:1, f:x=>`${x.hasShots?`<button class="btn ghost sm" onclick="openShots('${esc(x.matchId)}')">Shots</button> `:""}${x.status==="OPEN"?`<button class="btn ghost sm" onclick="fairReviewed('report','${esc(x.id)}')">Reviewed</button>`:""}`}
+  ], f.reports, "No reports yet.")}</div>
+  <div class="card"><h3>Server flags</h3>${table([
+    {h:"Raised", f:x=>when(x.createdAt)}, {h:"Match", f:x=>short(x.matchId)},
+    {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${esc(x.userId)}')">${esc(x.username)}</span>`},
+    {h:"Flag", f:x=>esc(FAIR_KIND[x.kind]||x.kind)}, {h:"Why", f:x=>esc(fairDetail(x.detail))},
+    {h:"Status", f:x=>tag(x.status)},
+    {h:"", r:1, f:x=>`<button class="btn ghost sm" onclick="openShots('${esc(x.matchId)}')">Shots</button> ${x.status==="OPEN"?`<button class="btn ghost sm" onclick="fairReviewed('flag','${esc(x.id)}')">Reviewed</button>`:""}`}
+  ], f.flags, "No flags yet.")}</div><div id="shotsBox"></div>`;
+};
+async function fairReviewed(kind, id){ try { await api(`/admin/fairplay/${kind}/${id}/reviewed`, { method:"POST", body:"{}" }); toast("Marked as reviewed"); render(true); } catch(e){ toast(e.message); } }
+async function openShots(matchId){
+  const box = $("#shotsBox"); if(!box) return; box.innerHTML = `<div class="card"><div class="empty">Loading shots…</div></div>`;
+  try {
+    const r = await api(`/admin/fairplay/matches/${matchId}/shots`);
+    const name = (id) => esc(r.usernames[id] || String(id||"?").slice(0,8));
+    const totals = Object.entries(r.stats||{}).map(([id,s])=>`${name(id)}: ${s.potting}/${s.shots} shots potted, ${s.fouls} fouls`).join(" · ");
+    box.innerHTML = `<div class="card"><h3>Shot record · match ${short(r.matchId)}</h3><div class="sub">${r.shotCount} shots, as the server judged them · ${totals}</div>${table([
+      {h:"#", f:x=>x.n}, {h:"Player", f:x=>name(x.userId)},
+      {h:"Power", r:1, f:x=>x.power===null?"—":Number(x.power).toFixed(2)},
+      {h:"Spin", f:x=>x.spin?`${Number(x.spin[0]).toFixed(2)}, ${Number(x.spin[1]).toFixed(2)}`:"—"},
+      {h:"Called", f:x=>x.called===null?"—":`pocket ${x.called}`}, {h:"First hit", f:x=>x.first===null?"none":x.first},
+      {h:"Potted", f:x=>x.potted&&x.potted.length?esc(x.potted.join(", ")):"—"},
+      {h:"Result", f:x=>x.foul?`<span class="neg">foul${x.reason?` · ${esc(x.reason)}`:""}</span>`:(x.kept?`<span class="pos">kept the table</span>`:"turn passed")},
+      {h:"Time", f:x=>x.at?new Date(x.at).toLocaleTimeString():"—"}
+    ], r.shots)}</div>`;
+    box.scrollIntoView({ behavior:"smooth", block:"start" });
+  } catch(e){ box.innerHTML = `<div class="card"><div class="empty">${esc(e.message||"No shot record for this match.")}</div></div>`; }
+}
+
+views.fees = async () => {
+  const f = await api(`/admin/fees?days=${state.fees.days}`);
+  const max = Math.max(1, ...f.daily.map(d=>d.fee));
+  const total = f.daily.reduce((a,d)=>a+d.fee,0);
+  main.innerHTML = `<div class="head"><div><h2>Platform fees</h2><div class="sub">10% of every settled pot · ${usdt(total)} USDT in the last ${f.days} days</div></div>
+    <div class="tools"><select id="fd">${[7,30,90].map(x=>`<option value="${x}" ${x===f.days?"selected":""}>Last ${x} days</option>`).join("")}</select></div></div>
+  <div class="grid">${f.byKind.map(k=>`<div class="tile"><div class="k">${esc(k.kind)} fees</div><div class="v usdt">${usdt(k.fee)}</div><div class="s">${k.count} settlements · ${usdt(k.gross)} gross</div></div>`).join("") || `<div class="tile"><div class="k">Fees</div><div class="v usdt">0.00</div><div class="s">No settled matches yet</div></div>`}</div>
+  <div class="card"><h3>Daily fees</h3>${f.daily.length ? `<div class="bars">${f.daily.map(d=>`<div style="height:${Math.max(2, d.fee/max*100)}%"><span>${d.day}: ${usdt(d.fee)} (${d.count})</span></div>`).join("")}</div>` : `<div class="empty">No fees in this window.</div>`}</div>
+  <div class="card"><h3>Recent settlements</h3>${table([
+    {h:"When", f:x=>when(x.createdAt)}, {h:"Kind", f:x=>tag(x.kind)}, {h:"Source", f:x=>short(x.sourceId)},
+    {h:"Gross pot", r:1, f:x=>`<span class="usdt">${usdt(x.gross)}</span>`}, {h:"Fee", r:1, f:x=>`<span class="usdt">${usdt(x.fee)}</span>`}, {h:"Rate", f:x=>`${x.feeBps/100}%`}
+  ], f.recent)}</div>`;
+  $("#fd").onchange = () => { state.fees.days = Number($("#fd").value); render(); };
+};
+
+if (session.token) boot().catch(()=>signOut());
+</script>
+</body>
+</html>

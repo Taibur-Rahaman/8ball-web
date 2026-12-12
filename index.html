@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!--
+    viewport-fit=cover lets the landscape HUD use the full screen
+    on notched phones; the CSS already reads env(safe-area-inset-*)
+    to keep controls clear of the cutout.
+
+    maximum-scale=1 stops the double-tap/pinch zoom that otherwise
+    fires mid-shot while aiming. user-scalable is deliberately NOT
+    set to "no": pinch-zoom stays available for accessibility, it
+    just no longer zooms past 1x on a tap.
+  -->
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0a0d10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <!--
+    Declaring an icon is what stops Chromium probing the spec
+    default /favicon.ico, which this project has never had - so
+    every page load produced a 404 in the console. Vite serves
+    public/ at the root in dev and copies it into dist/ on build,
+    so one path works in both.
+  -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <!--
+    Installable as an app (2026-12-07): public/manifest.webmanifest,
+    the icons in public/icons/ and the service worker public/sw.js.
+    use-credentials sends the site's cookies with the manifest
+    request, which the private staging server needs to let it
+    through; on an open site it changes nothing.
+  -->
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+  <!-- iPhone and iPad read these, not the manifest, for Add to Home Screen. -->
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="8BALLX" />
+  <title>8BALLX</title>
+</head>
+
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/game3d/main3d.js"></script>
+</body>
+</html>

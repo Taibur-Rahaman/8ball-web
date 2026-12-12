@@ -1,0 +1,514 @@
+import express from "express";
+import pool from "../config/database.js";
+import authenticate from "../middleware/authenticate.js";
+import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
+import FairPlayService from "../services/FairPlayService.js";
+
+/**
+ * Admin panel API - /api/admin
+ *
+ * READ-MOSTLY. The only writes here are account status changes
+ * (suspend / reinstate). No endpoint in this file moves money:
+ * deposits are credited only by the provider webhook path,
+ * withdrawals only by the payout path, matches only by
+ * MatchSettlementService. The panel shows the ledger; it does not
+ * edit it.
+ *
+ * Gated by authenticate + PLATFORM_ADMIN (user_authorities).
+ */
+
+const UUID_SHAPE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PAGE_MAX = 200;
+
+function page(query) {
+    const limit = Math.min(PAGE_MAX, Math.max(1,
+        Number.parseInt(query.limit, 10) || 50));
+    const offset = Math.max(0, Number.parseInt(query.offset, 10) || 0);
+    return { limit, offset };
+}
+
+function safe(handler) {
+    return async (req, res) => {
+        try {
+            await handler(req, res);
+        } catch (error) {
+            console.error(`[admin] ${req.method} ${req.path}:`, error);
+            res.status(500).json({ success: false, error: "ADMIN_QUERY_FAILED" });
+        }
+    };
+}
+
+const num = (v) => (v === null || v === undefined ? 0 : Number(v));
+
+export function createAdminRouter({ getLiveState, db = pool } = {}) {
+
+    const router = express.Router();
+    router.use(authenticate, requirePlatformAdmin({
+        check: (userId) => isPlatformAdmin(userId, { db })
+    }));
+
+    // ---- live view (process memory: sockets + paid sessions) ----
+
+    function liveSnapshot() {
+        const live = typeof getLiveState === "function" ? getLiveState() : null;
+        const online = new Map();
+        if (live?.io?.sockets?.sockets) {
+            for (const socket of live.io.sockets.sockets.values()) {
+                const userId = socket.data?.userId;
+                if (!userId) continue;
+                const entry = online.get(userId) || { userId, sockets: 0 };
+                entry.sockets += 1;
+                online.set(userId, entry);
+            }
+        }
+        const matches = [];
+        if (live?.paidGameSessions instanceof Map) {
+            for (const s of live.paidGameSessions.values()) {
+                matches.push({
+                    matchId: s.matchId,
+                    mode: s.mode,
+                    status: s.status,
+                    entryFee: num(s.entryFee),
+                    players: (s.players || []).map((p) => p.userId),
+                    currentTurn: s.currentTurn || null,
+                    startedAt: s.startedAt || null
+                });
+            }
+        }
+        return { online: [...online.values()], matches };
+    }
+
+    async function usernames(ids) {
+        const unique = [...new Set(ids.filter((id) => UUID_SHAPE.test(String(id))))];
+        if (unique.length === 0) return {};
+        const { rows } = await db.query(
+            `SELECT id, username, country FROM users WHERE id = ANY($1::uuid[])`,
+            [unique]
+        );
+        return Object.fromEntries(rows.map((r) => [r.id, r]));
+    }
+
+    // ---- overview ----
+
+    router.get("/overview", safe(async (req, res) => {
+        const live = liveSnapshot();
+        const [users, money, matches, deposits, withdrawals, fees] =
+            await Promise.all([
+                db.query(`
+                    SELECT COUNT(*)::int AS total,
+                           COUNT(*) FILTER (WHERE status = 'ACTIVE')::int AS active,
+                           COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS new_24h,
+                           COUNT(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new_7d
+                      FROM users`),
+                db.query(`
+                    SELECT COALESCE(SUM(available_balance),0)::bigint AS available,
+                           COALESCE(SUM(locked_balance),0)::bigint AS locked
+                      FROM wallets`),
+                db.query(`
+                    SELECT COUNT(*) FILTER (WHERE status = 'PLAYING')::int AS playing,
+                           COUNT(*) FILTER (WHERE status = 'WAITING')::int AS waiting,
+                           COUNT(*) FILTER (WHERE finished_at > now() - interval '24 hours')::int AS finished_24h,
+                           COALESCE(SUM(pot_amount) FILTER (WHERE finished_at > now() - interval '24 hours'),0)::bigint AS pot_24h
+                      FROM matches`),
+                db.query(`
+                    SELECT COUNT(*) FILTER (WHERE status = 'ACTIVE')::int AS open,
+                           COALESCE(SUM(amount) FILTER (WHERE type = 'DEPOSIT_CREDIT' AND created_at > now() - interval '24 hours'),0)::bigint AS credited_24h,
+                           COALESCE(SUM(amount) FILTER (WHERE type = 'DEPOSIT_CREDIT'),0)::bigint AS credited_total
+                      FROM (
+                          SELECT status, NULL::varchar AS type, NULL::bigint AS amount, created_at FROM deposit_intents
+                          UNION ALL
+                          SELECT NULL, type, amount, created_at FROM wallet_transactions WHERE type = 'DEPOSIT_CREDIT'
+                      ) t`),
+                db.query(`
+                    SELECT COUNT(*) FILTER (WHERE status IN ('RESERVED','SUBMITTING','SUBMITTED','REVIEW_REQUIRED'))::int AS pending,
+                           COALESCE(SUM(amount) FILTER (WHERE status IN ('RESERVED','SUBMITTING','SUBMITTED','REVIEW_REQUIRED')),0)::bigint AS pending_amount,
+                           COALESCE(SUM(amount) FILTER (WHERE status = 'PAID'),0)::bigint AS paid_total
+                      FROM withdrawals`),
+                db.query(`
+                    SELECT COALESCE(SUM(fee_units),0)::bigint AS total,
+                           COALESCE(SUM(fee_units) FILTER (WHERE created_at > now() - interval '24 hours'),0)::bigint AS last_24h,
+                           COALESCE(SUM(fee_units) FILTER (WHERE created_at > now() - interval '7 days'),0)::bigint AS last_7d,
+                           COUNT(*)::int AS settled
+                      FROM platform_fees`)
+            ]);
+        const u = users.rows[0], m = money.rows[0], mt = matches.rows[0];
+        const d = deposits.rows[0], w = withdrawals.rows[0], f = fees.rows[0];
+        res.json({
+            success: true,
+            at: new Date().toISOString(),
+            players: { total: u.total, active: u.active, new24h: u.new_24h, new7d: u.new_7d,
+                       online: live.online.length },
+            balances: { available: num(m.available), locked: num(m.locked) },
+            matches: { live: live.matches.length, playingDb: mt.playing, waiting: mt.waiting,
+                       finished24h: mt.finished_24h, pot24h: num(mt.pot_24h) },
+            deposits: { open: d.open, credited24h: num(d.credited_24h), creditedTotal: num(d.credited_total) },
+            withdrawals: { pending: w.pending, pendingAmount: num(w.pending_amount), paidTotal: num(w.paid_total) },
+            fees: { total: num(f.total), last24h: num(f.last_24h), last7d: num(f.last_7d), settled: f.settled }
+        });
+    }));
+
+    // ---- live players + matches ----
+
+    router.get("/live", safe(async (req, res) => {
+        const live = liveSnapshot();
+        const ids = [
+            ...live.online.map((o) => o.userId),
+            ...live.matches.flatMap((m) => m.players)
+        ];
+        const names = await usernames(ids);
+        const name = (id) => names[id]?.username || null;
+        res.json({
+            success: true,
+            at: new Date().toISOString(),
+            online: live.online.map((o) => ({ ...o, username: name(o.userId) })),
+            matches: live.matches.map((m) => ({
+                ...m,
+                players: m.players.map((id) => ({ userId: id, username: name(id) })),
+                currentTurnUsername: name(m.currentTurn)
+            }))
+        });
+    }));
+
+    // ---- players ----
+
+    router.get("/players", safe(async (req, res) => {
+        const { limit, offset } = page(req.query);
+        const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+        const status = typeof req.query.status === "string" ? req.query.status.toUpperCase() : "";
+        const params = [limit, offset];
+        const where = [];
+        if (q) { params.push(`%${q}%`); where.push(`(u.username ILIKE $${params.length} OR u.email ILIKE $${params.length})`); }
+        if (status) { params.push(status); where.push(`u.status = $${params.length}`); }
+        const { rows } = await db.query(`
+            SELECT u.id, u.username, u.email, u.status, u.country, u.level, u.rating,
+                   u.created_at, u.last_login_at,
+                   COALESCE(w.available_balance,0)::bigint AS available,
+                   COALESCE(w.locked_balance,0)::bigint AS locked,
+                   COUNT(*) OVER()::int AS total
+              FROM users u
+              LEFT JOIN wallets w ON w.user_id = u.id
+              ${where.length ? "WHERE " + where.join(" AND ") : ""}
+             ORDER BY u.created_at DESC
+             LIMIT $1 OFFSET $2`, params);
+        const live = liveSnapshot();
+        const onlineSet = new Set(live.online.map((o) => o.userId));
+        res.json({
+            success: true,
+            total: rows[0]?.total ?? 0, limit, offset,
+            players: rows.map((r) => ({
+                id: r.id, username: r.username, email: r.email, status: r.status,
+                country: r.country, level: r.level, rating: r.rating,
+                createdAt: r.created_at, lastLoginAt: r.last_login_at,
+                available: num(r.available), locked: num(r.locked),
+                online: onlineSet.has(r.id)
+            }))
+        });
+    }));
+
+    router.get("/players/:id", safe(async (req, res) => {
+        const id = req.params.id;
+        if (!UUID_SHAPE.test(id)) {
+            return res.status(400).json({ success: false, error: "INVALID_USER_ID" });
+        }
+        const [user, wallet, tx, matches, deposits, withdrawals, authorities] =
+            await Promise.all([
+                db.query(`SELECT id, username, email, status, country, level, exp, rating,
+                                 avatar, created_at, last_login_at
+                            FROM users WHERE id = $1`, [id]),
+                db.query(`SELECT available_balance::bigint AS available, locked_balance::bigint AS locked
+                            FROM wallets WHERE user_id = $1`, [id]),
+                db.query(`SELECT id, type, amount::bigint AS amount, balance_before::bigint AS balance_before,
+                                 balance_after::bigint AS balance_after, reference_id, description, created_at
+                            FROM wallet_transactions WHERE user_id = $1
+                           ORDER BY created_at DESC LIMIT 50`, [id]),
+                db.query(`SELECT m.id, m.mode, m.status, m.entry_fee::bigint AS entry_fee,
+                                 m.pot_amount::bigint AS pot_amount, m.winner_id, m.created_at, m.finished_at,
+                                 (m.winner_id = $1) AS won
+                            FROM match_players mp JOIN matches m ON m.id = mp.match_id
+                           WHERE mp.user_id = $1
+                           ORDER BY m.created_at DESC LIMIT 50`, [id]),
+                db.query(`SELECT id, status, amount::bigint AS amount, provider, network, pay_address,
+                                 pay_amount, created_at, expires_at, consumed_at
+                            FROM deposit_intents WHERE user_id = $1
+                           ORDER BY created_at DESC LIMIT 20`, [id]),
+                db.query(`SELECT id, status, amount::bigint AS amount, provider, provider_tx_id,
+                                 failure_reason, created_at, paid_at, failed_at
+                            FROM withdrawals WHERE user_id = $1
+                           ORDER BY created_at DESC LIMIT 20`, [id]),
+                db.query(`SELECT authority, granted_at FROM user_authorities
+                           WHERE user_id = $1 AND revoked_at IS NULL`, [id])
+            ]);
+        if (user.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "USER_NOT_FOUND" });
+        }
+        const live = liveSnapshot();
+        const u = user.rows[0];
+        const stats = {
+            played: matches.rows.filter((m) => m.status === "FINISHED").length,
+            won: matches.rows.filter((m) => m.won).length
+        };
+        res.json({
+            success: true,
+            player: {
+                id: u.id, username: u.username, email: u.email, status: u.status,
+                country: u.country, level: u.level, exp: u.exp, rating: u.rating,
+                avatar: u.avatar, createdAt: u.created_at, lastLoginAt: u.last_login_at,
+                online: live.online.some((o) => o.userId === u.id),
+                available: num(wallet.rows[0]?.available), locked: num(wallet.rows[0]?.locked),
+                authorities: authorities.rows.map((a) => a.authority),
+                stats
+            },
+            transactions: tx.rows.map((t) => ({ ...t, amount: num(t.amount),
+                balanceBefore: num(t.balance_before), balanceAfter: num(t.balance_after) })),
+            matches: matches.rows.map((m) => ({ ...m, entry_fee: num(m.entry_fee), pot_amount: num(m.pot_amount) })),
+            deposits: deposits.rows.map((d) => ({ ...d, amount: num(d.amount) })),
+            withdrawals: withdrawals.rows.map((w) => ({ ...w, amount: num(w.amount) }))
+        });
+    }));
+
+    // Suspend / reinstate. Status is what AuthService checks at
+    // login ("Account is suspended."). Balances are untouched.
+    router.post("/players/:id/status", safe(async (req, res) => {
+        const id = req.params.id;
+        const status = String(req.body?.status || "").toUpperCase();
+        if (!UUID_SHAPE.test(id)) {
+            return res.status(400).json({ success: false, error: "INVALID_USER_ID" });
+        }
+        if (!["ACTIVE", "SUSPENDED"].includes(status)) {
+            return res.status(400).json({ success: false, error: "INVALID_STATUS" });
+        }
+        if (id === req.userId) {
+            return res.status(400).json({ success: false, error: "CANNOT_CHANGE_OWN_STATUS" });
+        }
+        const { rows } = await db.query(
+            `UPDATE users SET status = $2, updated_at = now()
+              WHERE id = $1 RETURNING id, username, status`,
+            [id, status]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({ success: false, error: "USER_NOT_FOUND" });
+        }
+        console.log(`[admin] ${req.userId} set ${rows[0].username} status=${status}`);
+        res.json({ success: true, player: rows[0] });
+    }));
+
+    // ---- ledger ----
+
+    router.get("/transactions", safe(async (req, res) => {
+        const { limit, offset } = page(req.query);
+        const params = [limit, offset];
+        const where = [];
+        if (typeof req.query.type === "string" && req.query.type) {
+            params.push(req.query.type.toUpperCase()); where.push(`t.type = $${params.length}`);
+        }
+        if (typeof req.query.userId === "string" && UUID_SHAPE.test(req.query.userId)) {
+            params.push(req.query.userId); where.push(`t.user_id = $${params.length}`);
+        }
+        if (typeof req.query.q === "string" && req.query.q.trim()) {
+            params.push(`%${req.query.q.trim()}%`); where.push(`u.username ILIKE $${params.length}`);
+        }
+        const { rows } = await db.query(`
+            SELECT t.id, t.user_id, u.username, t.type, t.amount::bigint AS amount,
+                   t.balance_before::bigint AS balance_before, t.balance_after::bigint AS balance_after,
+                   t.reference_id, t.description, t.created_at,
+                   COUNT(*) OVER()::int AS total
+              FROM wallet_transactions t
+              LEFT JOIN users u ON u.id = t.user_id
+              ${where.length ? "WHERE " + where.join(" AND ") : ""}
+             ORDER BY t.created_at DESC
+             LIMIT $1 OFFSET $2`, params);
+        const types = await db.query(`SELECT DISTINCT type FROM wallet_transactions ORDER BY type`);
+        res.json({
+            success: true, total: rows[0]?.total ?? 0, limit, offset,
+            types: types.rows.map((r) => r.type),
+            transactions: rows.map((t) => ({
+                id: t.id, userId: t.user_id, username: t.username, type: t.type,
+                amount: num(t.amount), balanceBefore: num(t.balance_before),
+                balanceAfter: num(t.balance_after), referenceId: t.reference_id,
+                description: t.description, createdAt: t.created_at
+            }))
+        });
+    }));
+
+    // ---- deposits ----
+
+    router.get("/deposits", safe(async (req, res) => {
+        const { limit, offset } = page(req.query);
+        const params = [limit, offset];
+        const where = [];
+        if (typeof req.query.status === "string" && req.query.status) {
+            params.push(req.query.status.toUpperCase()); where.push(`d.status = $${params.length}`);
+        }
+        const { rows } = await db.query(`
+            SELECT d.id, d.user_id, u.username, d.status, d.amount::bigint AS amount, d.currency,
+                   d.provider, d.provider_payment_id, d.network, d.pay_currency, d.pay_address,
+                   d.pay_amount, d.created_at, d.expires_at, d.consumed_at,
+                   COUNT(*) OVER()::int AS total
+              FROM deposit_intents d
+              LEFT JOIN users u ON u.id = d.user_id
+              ${where.length ? "WHERE " + where.join(" AND ") : ""}
+             ORDER BY d.created_at DESC
+             LIMIT $1 OFFSET $2`, params);
+        res.json({
+            success: true, total: rows[0]?.total ?? 0, limit, offset,
+            deposits: rows.map((d) => ({
+                id: d.id, userId: d.user_id, username: d.username, status: d.status,
+                amount: num(d.amount), currency: d.currency, provider: d.provider,
+                providerPaymentId: d.provider_payment_id, network: d.network,
+                payCurrency: d.pay_currency, payAddress: d.pay_address, payAmount: d.pay_amount,
+                createdAt: d.created_at, expiresAt: d.expires_at, consumedAt: d.consumed_at
+            }))
+        });
+    }));
+
+    // ---- withdrawals (read-only here; approval lands with the payout rail) ----
+
+    router.get("/withdrawals", safe(async (req, res) => {
+        const { limit, offset } = page(req.query);
+        const params = [limit, offset];
+        const where = [];
+        if (typeof req.query.status === "string" && req.query.status) {
+            params.push(req.query.status.toUpperCase()); where.push(`w.status = $${params.length}`);
+        }
+        const { rows } = await db.query(`
+            SELECT w.id, w.user_id, u.username, w.status, w.amount::bigint AS amount, w.currency,
+                   w.provider, w.provider_tx_id, w.failure_reason, w.attempt_count,
+                   w.created_at, w.submitted_at, w.paid_at, w.failed_at, w.review_required_at, w.released_at,
+                   wd.network AS destination_network, wd.address AS destination_address,
+                   COUNT(*) OVER()::int AS total
+              FROM withdrawals w
+              LEFT JOIN users u ON u.id = w.user_id
+              LEFT JOIN withdrawal_destinations wd ON wd.id = w.destination_id
+              ${where.length ? "WHERE " + where.join(" AND ") : ""}
+             ORDER BY w.created_at DESC
+             LIMIT $1 OFFSET $2`, params);
+        res.json({
+            success: true, total: rows[0]?.total ?? 0, limit, offset,
+            withdrawals: rows.map((w) => ({
+                id: w.id, userId: w.user_id, username: w.username, status: w.status,
+                amount: num(w.amount), currency: w.currency, provider: w.provider,
+                providerTxId: w.provider_tx_id, failureReason: w.failure_reason,
+                attemptCount: w.attempt_count, destinationNetwork: w.destination_network,
+                destinationAddress: w.destination_address,
+                createdAt: w.created_at, submittedAt: w.submitted_at, paidAt: w.paid_at,
+                failedAt: w.failed_at, reviewRequiredAt: w.review_required_at, releasedAt: w.released_at
+            }))
+        });
+    }));
+
+    // ---- matches ----
+
+    router.get("/matches", safe(async (req, res) => {
+        const { limit, offset } = page(req.query);
+        const params = [limit, offset];
+        const where = [];
+        if (typeof req.query.status === "string" && req.query.status) {
+            params.push(req.query.status.toUpperCase()); where.push(`m.status = $${params.length}`);
+        }
+        const { rows } = await db.query(`
+            SELECT m.id, m.mode, m.status, m.entry_fee::bigint AS entry_fee, m.pot_amount::bigint AS pot_amount,
+                   m.winner_id, wu.username AS winner_username,
+                   m.created_at, m.started_at, m.finished_at,
+                   COALESCE(json_agg(json_build_object('userId', mp.user_id, 'username', pu.username,
+                                                       'seat', mp.seat_number, 'status', mp.status)
+                            ORDER BY mp.seat_number) FILTER (WHERE mp.id IS NOT NULL), '[]') AS players,
+                   pf.fee_units::bigint AS fee_units,
+                   COUNT(*) OVER()::int AS total
+              FROM matches m
+              LEFT JOIN users wu ON wu.id = m.winner_id
+              LEFT JOIN match_players mp ON mp.match_id = m.id
+              LEFT JOIN users pu ON pu.id = mp.user_id
+              LEFT JOIN platform_fees pf ON pf.source_kind = 'MATCH' AND pf.source_id = m.id
+              ${where.length ? "WHERE " + where.join(" AND ") : ""}
+             GROUP BY m.id, wu.username, pf.fee_units
+             ORDER BY m.created_at DESC
+             LIMIT $1 OFFSET $2`, params);
+        res.json({
+            success: true, total: rows[0]?.total ?? 0, limit, offset,
+            matches: rows.map((m) => ({
+                id: m.id, mode: m.mode, status: m.status, entryFee: num(m.entry_fee),
+                pot: num(m.pot_amount), winnerId: m.winner_id, winnerUsername: m.winner_username,
+                fee: m.fee_units === null ? null : num(m.fee_units),
+                players: m.players, createdAt: m.created_at, startedAt: m.started_at, finishedAt: m.finished_at
+            }))
+        });
+    }));
+
+    // ---- fair play: reports, review flags, shot records ----
+    //
+    // Read, plus "I have looked at this". Marking something reviewed
+    // changes that one row's status and nothing else: no account,
+    // match or balance is touched from here.
+
+    router.get("/fairplay", safe(async (req, res) => {
+        const { limit } = page(req.query);
+        const r = await FairPlayService.listForReview(db, { limit });
+        res.json({
+            success: true,
+            reports: r.reports.map((x) => ({
+                id: x.id, matchId: x.match_id, reason: x.reason, note: x.note, status: x.status,
+                createdAt: x.created_at, reporterId: x.reporter_id, reporter: x.reporter,
+                reportedId: x.reported_id, reported: x.reported, hasShots: x.has_shots === true
+            })),
+            flags: r.flags.map((x) => ({
+                id: x.id, matchId: x.match_id, kind: x.kind, detail: x.detail, status: x.status,
+                createdAt: x.created_at, userId: x.user_id, username: x.username
+            }))
+        });
+    }));
+
+    router.get("/fairplay/matches/:id/shots", safe(async (req, res) => {
+        const r = await FairPlayService.getShotRecord(db, req.params.id);
+        if (!r.ok) {
+            return res.status(r.error === "NOT_FOUND" ? 404 : 400)
+                .json({ success: false, error: r.error });
+        }
+        const names = await usernames(Object.keys(r.record.stats || {}));
+        res.json({
+            success: true, matchId: r.record.match_id, shotCount: r.record.shot_count,
+            shots: r.record.shots, stats: r.record.stats, createdAt: r.record.created_at,
+            usernames: Object.fromEntries(Object.entries(names).map(([id, u]) => [id, u.username]))
+        });
+    }));
+
+    router.post("/fairplay/:kind/:id/reviewed", safe(async (req, res) => {
+        const r = await FairPlayService.markReviewed(db, req.params.kind, req.params.id);
+        if (!r.ok) {
+            return res.status(400).json({ success: false, error: r.error });
+        }
+        res.json({ success: true, changed: r.changed });
+    }));
+
+    // ---- platform fees ----
+
+    router.get("/fees", safe(async (req, res) => {
+        const days = Math.min(90, Math.max(1, Number.parseInt(req.query.days, 10) || 30));
+        const [daily, byKind, recent] = await Promise.all([
+            db.query(`
+                SELECT date_trunc('day', created_at)::date AS day,
+                       SUM(fee_units)::bigint AS fee, SUM(gross_units)::bigint AS gross, COUNT(*)::int AS count
+                  FROM platform_fees
+                 WHERE created_at > now() - ($1 || ' days')::interval
+                 GROUP BY 1 ORDER BY 1`, [String(days)]),
+            db.query(`
+                SELECT source_kind, SUM(fee_units)::bigint AS fee, SUM(gross_units)::bigint AS gross, COUNT(*)::int AS count
+                  FROM platform_fees GROUP BY source_kind`),
+            db.query(`
+                SELECT id, source_kind, source_id, gross_units::bigint AS gross, fee_units::bigint AS fee, fee_bps, created_at
+                  FROM platform_fees ORDER BY created_at DESC LIMIT 50`)
+        ]);
+        res.json({
+            success: true, days,
+            daily: daily.rows.map((r) => ({ day: r.day, fee: num(r.fee), gross: num(r.gross), count: r.count })),
+            byKind: byKind.rows.map((r) => ({ kind: r.source_kind, fee: num(r.fee), gross: num(r.gross), count: r.count })),
+            recent: recent.rows.map((r) => ({ id: r.id, kind: r.source_kind, sourceId: r.source_id,
+                gross: num(r.gross), fee: num(r.fee), feeBps: r.fee_bps, createdAt: r.created_at }))
+        });
+    }));
+
+    return router;
+}
+
+export default createAdminRouter;

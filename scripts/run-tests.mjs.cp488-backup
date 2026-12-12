@@ -1,0 +1,340 @@
+// ============================================================
+// TEST RUNNER
+// ============================================================
+//
+// The project has no test framework and does not need one. Every
+// suite is a self-contained Node ESM script that prints its own
+// results and sets an exit code. This just discovers them, runs
+// them one at a time, and adds up what they report.
+//
+// ---- the exit-code convention (already in use) ----
+//
+//   0  every assertion passed
+//   1  at least one assertion failed
+//   2  the suite skipped itself
+//
+// Code 2 is how the PostgreSQL-backed suites report that no
+// database was reachable (see PlayingRehydrationTest) and how
+// suites with skipped assertions report it (see
+// RematchAuthorityTest). Honouring it is the whole reason this
+// runner exists rather than `node --test`, which would read a
+// deliberate skip as a failure.
+//
+// Suites run SEQUENTIALLY and never in parallel. Several build a
+// Rapier world or claim a scratch database, and running those
+// concurrently would have them competing for the same resources.
+//
+// Adds no dependency.
+//
+// Run: npm test
+//      npm test -- --filter=Cloth
+
+// ---- CP437: THE RUNNER MUST READ .env TOO ----
+//
+// Tripwire A (below) replaces DB_NAME for every spawned suite and
+// carries the real database name across as PRODUCTION_DB_NAME, so
+// Tripwire B keeps an independent record of what production is.
+//
+// It read that name from `process.env.DB_NAME` - but .env is
+// loaded by each SUITE via `import "dotenv/config"`, never by the
+// runner. So in this process DB_NAME was undefined, and every
+// child was handed PRODUCTION_DB_NAME="".
+//
+// Two consequences, both real:
+//
+//   * ProductionSecurityGateTest P1 failed - the name it checks
+//     was an empty string.
+//   * scratchDatabase.js fell back to DB_NAME, which Tripwire A
+//     had already replaced, so originalDatabaseName() captured
+//     the sentinel. Tripwire B's env-derived clause was guarding
+//     "8ball_no_database_selected" instead of the real database.
+//     The hard-coded FORBIDDEN_DATABASE_NAMES still refused
+//     production, so nothing was exposed - but half of B was
+//     pointed at the wrong name.
+//
+// Loading .env here gives Tripwire A the real name to carry.
+// dotenv does not overwrite variables that are already set, so a
+// child still keeps the sentinel DB_NAME this runner hands it;
+// only the previously-missing PRODUCTION_DB_NAME changes.
+//
+// The runner opens no database connection of its own.
+import "dotenv/config";
+
+import { spawn } from "node:child_process";
+import { readdir } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// Every directory holding *Test.js. The first version of this
+// runner listed only the first two, so 15 suites - including the
+// client network and UI coverage - were silently not running.
+// Anything added here must be a real suite directory; a missing
+// entry is invisible, which is exactly how those 15 went unseen.
+const TEST_DIRS = [
+    "server/tests",
+    "src/game3d/tests",
+    "src/game3d/network/tests",
+    "src/game3d/ui/tests",
+    "src/network/tests",
+    "src/match/tests",
+    "src/game3d/table/tests",
+    "src/ranking/tests",
+    "src/tournament/tests"
+];
+
+// Generous: the physics suites simulate several full shots at
+// 480Hz, which is slow but not stuck.
+const TIMEOUT_MS = 600_000;
+
+const ARGV = process.argv.slice(2);
+
+const FILTER = (() => {
+    const a = ARGV.find((s) => s.startsWith("--filter="));
+    return a ? a.slice(9).toLowerCase() : null;
+})();
+
+const VERBOSE = ARGV.includes("--verbose");
+
+
+// ============================================================
+// CP436: EXPLICIT SUITE PATHS ON THE COMMAND LINE
+// ============================================================
+//
+// ---- THE DEFECT ----
+//
+//     npm test -- --runInBand server/tests/TestRunnerParserTest.js
+//
+// printed "Running 232 test suite(s)". ARGV was read, but only
+// `--filter=` was ever parsed; a positional path was silently
+// discarded and discover() scanned every TEST_DIR regardless. A
+// developer asking for one suite got the whole run and no
+// indication that their argument had been ignored.
+//
+// ---- THE RULE ----
+//
+// An explicit path SELECTS from the discovered suites. It never
+// introduces a file. Anything named on the command line must
+// already be a discovered `*Test.js` suite in a TEST_DIR, or the
+// run stops - so the CLI cannot be used to execute an arbitrary
+// file through the runner.
+//
+// ---- WHY `--filter` IS SKIPPED WHEN PATHS ARE GIVEN ----
+//
+// discover() applies FILTER while scanning. If both were applied,
+// a path excluded by the filter would be reported as "not a known
+// suite", which is true but useless - the file plainly exists.
+// Naming a path is the more specific request, so it wins, and
+// validation happens against the unfiltered set.
+
+/** Flags the runner consumes itself, never suite paths. */
+const RUNNER_FLAGS = Object.freeze([
+    "--runInBand",
+    "--verbose"
+]);
+
+/**
+ * The positional suite paths in `args`.
+ *
+ * `--runInBand` is accepted and ignored: suites already run one
+ * at a time, so it describes what the runner does anyway. It is
+ * listed rather than silently swallowed by a generic "starts with
+ * a dash" rule, because an unrecognised flag should not be
+ * mistaken for a path.
+ *
+ * @param {string[]} args
+ * @returns {string[]}
+ */
+export function explicitPathArguments(args = []) {
+
+    return args.filter((arg) =>
+        typeof arg === "string" &&
+        !RUNNER_FLAGS.includes(arg) &&
+        !arg.startsWith("--") &&
+        arg.endsWith("Test.js"));
+
+}
+
+/** `./a\b.js` and `a/b.js` are the same request. */
+const normalisePath = (value) =>
+    String(value).replace(/\\/g, "/").replace(/^\.\//, "");
+
+/**
+ * Resolve explicit path arguments against the discovered suites.
+ *
+ * Pure, and exported so the selection can be tested without
+ * spawning anything - the same reason parseSuiteSummary and
+ * classifySuiteStatus are exported.
+ *
+ * A request matches either the full repository-relative path
+ * (`server/tests/FooTest.js`) or the bare file name
+ * (`FooTest.js`). A bare name matching more than one discovered
+ * suite is AMBIGUOUS and refused rather than guessed at: two
+ * TEST_DIRS may hold the same file name, and picking one would be
+ * a coin toss about which test ran.
+ *
+ * @param {Array<{file: string, name: string}>} discovered
+ * @param {string[]} args
+ * @returns {{requested: string[], selected: Array, unknown: string[],
+ *            ambiguous: string[]}}
+ */
+export function selectExplicitSuites(discovered = [], args = []) {
+
+    const requested = explicitPathArguments(args).map(normalisePath);
+
+    const unknown = [];
+    const ambiguous = [];
+    const chosen = new Set();
+
+    for (const request of requested) {
+
+        const byPath = discovered.filter((entry) =>
+            normalisePath(entry.file) === request);
+
+        const matches = byPath.length > 0
+            ? byPath
+            : discovered.filter((entry) => entry.name === request);
+
+        if (matches.length === 0) {
+            unknown.push(request);
+            continue;
+        }
+
+        if (matches.length > 1) {
+            ambiguous.push(request);
+            continue;
+        }
+
+        // A Set keyed on the resolved file deduplicates a suite
+        // named twice, so it is never run twice.
+        chosen.add(matches[0].file);
+
+    }
+
+    // Discovery order, not argument order: the run stays
+    // deterministic however the paths were typed.
+    const selected = discovered
+        .filter((entry) => chosen.has(entry.file));
+
+    return { requested, selected, unknown, ambiguous };
+
+}
+
+/** Paths named on this invocation's command line. */
+const EXPLICIT_PATHS = explicitPathArguments(ARGV);
+
+export const STATUS = {
+    PASS: "PASS",
+    FAIL: "FAIL",
+    SKIP: "SKIP",
+
+    // CP439. Exit 2 with assertions run: the suite executed, did
+    // not fail, and did NOT run everything it contains. That is
+    // neither PASS nor SKIP, and collapsing it into either one
+    // loses the only fact a reader needs.
+    PARTIAL: "PARTIAL"
+};
+
+
+// ============================================================
+// CP399: TRIPWIRE A - NO SUITE INHERITS THE PRODUCTION DATABASE
+// ============================================================
+//
+// ---- THE DEFECT THIS CLOSES ----
+//
+// .env sets DB_NAME to the production database. The runner used to
+// spawn each suite with no `env` option, so every child inherited
+// it, and server/config/database.js builds its shared pool AT
+// MODULE LOAD from process.env.DB_NAME.
+//
+// The established discipline handles that: create a scratch
+// database, call redirectProcessToScratch(), and only THEN
+// dynamically import the application modules, so the pool binds to
+// the scratch name. PaymentEventIngestionTest and
+// PaymentEventFlowTest both say so in a comment at the top.
+//
+// But it is a discipline, not a mechanism. A suite that imports
+// the route STATICALLY binds the shared pool to the production
+// database before any redirect can run - and
+// MoneyIngressProviderDispatchTest did exactly that. On a host
+// with PostgreSQL actually running, its webhook requests would
+// have inserted payment_events rows into production. On a host
+// without PostgreSQL it looked like a connection refusal, which is
+// why it went unnoticed.
+//
+// ---- WHAT THIS DOES ----
+//
+// Every suite is given a DB_NAME that is deliberately NOT a real
+// database: a name no deployment uses and that is not a valid
+// scratch name either. A suite that forgets to redirect now fails
+// to connect to something harmless and says so loudly, instead of
+// succeeding against production.
+//
+// ---- WHY THE REAL NAME IS STILL PASSED ----
+//
+// TRIPWIRE B (assertNotProduction) refuses the production database
+// by name, and it learns that name from the environment at import.
+// If this function simply deleted DB_NAME, B would lose half its
+// input and the two tripwires would stop being independent -
+// exactly what CP399 forbids. So the real name travels as
+// PRODUCTION_DB_NAME, which scratchDatabase.js reads in preference
+// to DB_NAME.
+//
+// A and B therefore remain independent: A stops a suite reaching
+// production, B stops a scratch helper being pointed at it, and
+// neither is implemented in terms of the other.
+
+/** A name that is not production, and not a valid scratch name. */
+export const NO_DATABASE_SELECTED = "8ball_no_database_selected";
+
+/** The variable that carries the real production name to the suites. */
+export const PRODUCTION_DB_NAME_VAR = "PRODUCTION_DB_NAME";
+
+/**
+ * The environment every suite is spawned with.
+ *
+ * Exported so TestRunnerParserTest can assert it rather than
+ * trusting it.
+ *
+ * @param {object} [env] injectable for tests
+ */
+export function testSuiteEnvironment(env = process.env) {
+    const configuredDatabaseName =
+        typeof env.DB_NAME === "string" ? env.DB_NAME.trim() : "";
+
+    const productionDatabaseName =
+        typeof env[PRODUCTION_DB_NAME_VAR] === "string"
+            ? env[PRODUCTION_DB_NAME_VAR].trim()
+            : "";
+
+    if (!configuredDatabaseName) {
+        throw new Error(
+            "Refusing to spawn test suite: DB_NAME is not configured."
+        );
+    }
+
+    if (!productionDatabaseName) {
+        throw new Error(
+            "Refusing to spawn test suite: PRODUCTION_DB_NAME is not configured."
+        );
+    }
+
+    if (configuredDatabaseName === productionDatabaseName) {
+        throw new Error(
+            `Refusing to spawn test suite: DB_NAME (${configuredDatabaseName}) ` +
+            `equals PRODUCTION_DB_NAME (${productionDatabaseName}).`
+        );
+    }
+
+    return {
+        ...env,
+
+        // E2E suites need the configured NON-PRODUCTION database during
+        // scratch-database bootstrap. Production is carried separately.
+        DB_NAME: configuredDatabaseName,
+
+        [PRODUCTION_DB_NAME_VAR]: productionDatabaseName
+    };
+}
