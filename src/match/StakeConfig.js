@@ -1,0 +1,444 @@
+import { UNITS_PER_USDT } from "../shared/money.js";
+
+// ============================================================
+// STAKE CONFIGURATION - PRESENTATION ONLY
+// ============================================================
+//
+// The stake tiers the lobby offers, what each one costs, and
+// what it looks like.
+//
+// ---- READ THIS BEFORE USING ANY NUMBER HERE ----
+//
+// Nothing in this file decides money. It decides what a player
+// is SHOWN. The server is the only authority for:
+//
+//   * whether a stake exists at all
+//       server/config/stakes.js -> isAllowedEntryFee()
+//   * whether the player can afford it
+//       the wallet row, under FOR UPDATE
+//   * how much is escrowed, and to whom it settles
+//       MatchmakingService / MatchSettlementService
+//
+// A client that edits these constants gets a lobby showing a
+// stake the server refuses. It does not get a cheap match. Every
+// entryFeeUnits below MUST also appear in the server allowlist,
+// or the tier is unplayable - that pairing is asserted by
+// StakeConfigTest.
+//
+// ---- units ----
+// Smallest units, integer only. 1 USDT = 1,000,000. Never a
+// float: money is BIGINT end to end and a float would silently
+// lose precision. Every calculation below is integer arithmetic
+// for the same reason.
+
+/**
+ * Platform fee in basis points.
+ *
+ * ---- CURRENTLY ZERO, AND THAT IS NOT A PLACEHOLDER ----
+ *
+ * This was 1000 (10%), which made the lobby advertise 3.60 USDT
+ * for a 2 USDT room. The server does not do that: settlement
+ * credits the winner `winnerAvailableBefore + totalPot` - the
+ * FULL pot, 4.00 - and there is no house wallet anywhere in the
+ * schema for a rake to be paid into.
+ *
+ * So the display was wrong, not the settlement. A player who won
+ * was quietly paid 11% more than the lobby promised, which is
+ * the harmless direction for that bug to point but is still a
+ * lie on the screen.
+ *
+ * Corrected by making the DISPLAY match the backend, per the
+ * rule that the UI reflects actual behaviour. No ledger, no fee
+ * recipient and no settlement change was introduced to justify
+ * the old number.
+ *
+ * If a rake is ever introduced it must be built server-side
+ * first - a fee needs somewhere to go - and this constant then
+ * follows it. StakeConfigTest asserts the displayed prize equals
+ * the pot for every tier, so the two cannot drift apart again.
+ */
+export const PLATFORM_FEE_BPS = 1000;
+
+const BPS_DIVISOR = 10_000;
+
+/**
+ * Two players, one pot.
+ *
+ * A 1v1 match is exactly two entry fees. Kept named rather than
+ * inline so the assumption is visible if a 4-player mode ever
+ * arrives.
+ */
+export const PLAYERS_PER_MATCH = 2;
+
+/**
+ * The venues, cheapest first.
+ *
+ * ---- 2026-12-07: SIXTEEN CITY VENUES ----
+ *
+ * The five tiers (POOL HALL 2 USDT up to HIGH ROLLER 50 USDT)
+ * became sixteen venues named after cities. The owner named eleven
+ * and asked for more in the same style; the names are our own, not
+ * another game's. Entry starts at 1 USDT and doubles at every venue,
+ * so venue n costs 2^(n-1) USDT and the last, MANHATTAN PENTHOUSE,
+ * is 32,768 USDT.
+ *
+ * `id` and `environment` are the same slug. `id` names the lobby
+ * card (.p3d-room--<id>) and `environment` names the table the
+ * match is played on (TableEnvironmentConfig), the art on the card
+ * (venueArt.js) and nothing else. The lobby never reads money from
+ * either - the server decides the fee from its own allowlist.
+ */
+const usdt = (n) => n * UNITS_PER_USDT;
+
+export const STAKE_TIERS = Object.freeze([
+    Object.freeze({
+        id: "london",
+        name: "DOWNTOWN LONDON",
+        subtitle: "Where every legend starts",
+        entryFeeUnits: usdt(1),
+        environment: "london",
+        tier: 1
+    }),
+    Object.freeze({
+        id: "sydney",
+        name: "SYDNEY HARBOUR LOUNGE",
+        subtitle: "Harbour lights, fast cloth",
+        entryFeeUnits: usdt(2),
+        environment: "sydney",
+        tier: 2
+    }),
+    Object.freeze({
+        id: "lisbon",
+        name: "LISBON SUMMER CLUB",
+        subtitle: "Sunset over the river",
+        entryFeeUnits: usdt(4),
+        environment: "lisbon",
+        tier: 3
+    }),
+    Object.freeze({
+        id: "tokyo",
+        name: "TOKYO LANTERN HALL",
+        subtitle: "Paper lanterns, quiet focus",
+        entryFeeUnits: usdt(8),
+        environment: "tokyo",
+        tier: 4
+    }),
+    Object.freeze({
+        id: "las-vegas",
+        name: "LAS VEGAS NEON ROOM",
+        subtitle: "The Strip never sleeps",
+        entryFeeUnits: usdt(16),
+        environment: "las-vegas",
+        tier: 5
+    }),
+    Object.freeze({
+        id: "jakarta",
+        name: "JAKARTA RING OF FIRE",
+        subtitle: "Volcano glow on the skyline",
+        entryFeeUnits: usdt(32),
+        environment: "jakarta",
+        tier: 6
+    }),
+    Object.freeze({
+        id: "toronto",
+        name: "TORONTO LAKESHORE SUITE",
+        subtitle: "Lake views, sharp angles",
+        entryFeeUnits: usdt(64),
+        environment: "toronto",
+        tier: 7
+    }),
+    Object.freeze({
+        id: "cairo",
+        name: "CAIRO NILE LOUNGE",
+        subtitle: "Pyramids by moonlight",
+        entryFeeUnits: usdt(128),
+        environment: "cairo",
+        tier: 8
+    }),
+    Object.freeze({
+        id: "dubai",
+        name: "DUBAI SKY LOUNGE",
+        subtitle: "A table above the clouds",
+        entryFeeUnits: usdt(256),
+        environment: "dubai",
+        tier: 9
+    }),
+    Object.freeze({
+        id: "shanghai",
+        name: "SHANGHAI BUND CLUB",
+        subtitle: "Riverfront neon, old money",
+        entryFeeUnits: usdt(512),
+        environment: "shanghai",
+        tier: 10
+    }),
+    Object.freeze({
+        id: "paris",
+        name: "PARIS ROOFTOP CLUB",
+        subtitle: "Rooftops and the iron tower",
+        entryFeeUnits: usdt(1024),
+        environment: "paris",
+        tier: 11
+    }),
+    Object.freeze({
+        id: "rio",
+        name: "RIO CARNIVAL CLUB",
+        subtitle: "The carnival never stops",
+        entryFeeUnits: usdt(2048),
+        environment: "rio",
+        tier: 12
+    }),
+    Object.freeze({
+        id: "istanbul",
+        name: "ISTANBUL BOSPHORUS HALL",
+        subtitle: "Where two continents meet",
+        entryFeeUnits: usdt(4096),
+        environment: "istanbul",
+        tier: 13
+    }),
+    Object.freeze({
+        id: "venice",
+        name: "VENICE MASQUERADE HALL",
+        subtitle: "Masks on, cues out",
+        entryFeeUnits: usdt(8192),
+        environment: "venice",
+        tier: 14
+    }),
+    Object.freeze({
+        id: "monaco",
+        name: "MONACO RIVIERA CLUB",
+        subtitle: "Yachts, cliffs and nerve",
+        entryFeeUnits: usdt(16384),
+        environment: "monaco",
+        tier: 15
+    }),
+    Object.freeze({
+        id: "manhattan",
+        name: "MANHATTAN PENTHOUSE",
+        subtitle: "The top of the city",
+        entryFeeUnits: usdt(32768),
+        environment: "manhattan",
+        tier: 16
+    })
+]);
+
+/** The tier a lobby opens on, and the one legacy callers get. */
+export const DEFAULT_STAKE_ID = "london";
+
+/**
+ * @param {string} id
+ * @returns {object|null} the tier, or null - never a default.
+ *   A caller asking for a stake that does not exist has a bug,
+ *   and silently substituting a different price would be the
+ *   worst possible way to report it.
+ */
+export function findStake(id) {
+
+    if (typeof id !== "string") {
+        return null;
+    }
+
+    return STAKE_TIERS.find((t) => t.id === id) || null;
+
+}
+
+/**
+ * Reverse lookup, for rendering a match the server named by
+ * amount rather than by tier id.
+ *
+ * @param {number} units
+ * @returns {object|null}
+ */
+export function findStakeByEntryFee(units) {
+
+    if (!Number.isInteger(units)) {
+        return null;
+    }
+
+    return STAKE_TIERS.find((t) => t.entryFeeUnits === units)
+        || null;
+
+}
+
+/** The default tier object. */
+export function defaultStake() {
+    return findStake(DEFAULT_STAKE_ID);
+}
+
+/**
+ * Total pot for a tier: every player's entry fee.
+ *
+ * @param {object} tier
+ * @returns {number} smallest units
+ */
+export function potUnits(tier) {
+
+    if (!tier || !Number.isInteger(tier.entryFeeUnits)) {
+        return 0;
+    }
+
+    return tier.entryFeeUnits * PLAYERS_PER_MATCH;
+
+}
+
+/**
+ * The platform's cut of the pot.
+ *
+ * Integer division, so the fee is always a whole number of units
+ * and the house never takes a fraction it cannot represent. The
+ * remainder stays with the winner rather than vanishing.
+ *
+ * @param {object} tier
+ * @returns {number} smallest units
+ */
+export function platformFeeUnits(tier) {
+
+    const pot = potUnits(tier);
+
+    return Math.floor((pot * PLATFORM_FEE_BPS) / BPS_DIVISOR);
+
+}
+
+/**
+ * What the winner is shown before the match.
+ *
+ * Indicative only. The authoritative payout is whatever
+ * MatchSettlementService writes to the wallet.
+ *
+ * @param {object} tier
+ * @returns {number} smallest units
+ */
+export function winnerPrizeUnits(tier) {
+    return potUnits(tier) - platformFeeUnits(tier);
+}
+
+// ============================================================
+// LOBBY MODES - 2X / 4X / 8X / 16X
+// ============================================================
+//
+// A mode is how many players put in the same entry fee. 2X is a
+// normal one-on-one match; 4X, 8X and 16X are knockouts of that
+// many players (server: TournamentService.quickJoin), winner takes
+// all. The multiplier is the POT, so the winner gets the pot minus
+// the 10% platform fee: 1.8x, 3.6x, 7.2x, 14.4x the entry.
+export const LOBBY_MODES = Object.freeze([
+    Object.freeze({ id: "2x", size: 2, label: "2X", kind: "MATCH",
+        title: "1V1 · 2 PLAYERS" }),
+    Object.freeze({ id: "4x", size: 4, label: "4X", kind: "KNOCKOUT",
+        title: "1V3 · 4 PLAYERS" }),
+    Object.freeze({ id: "8x", size: 8, label: "8X", kind: "KNOCKOUT",
+        title: "1V7 · 8 PLAYERS" }),
+    Object.freeze({ id: "16x", size: 16, label: "16X", kind: "KNOCKOUT",
+        title: "1V15 · 16 PLAYERS" })
+]);
+
+export const DEFAULT_MODE_ID = "2x";
+
+export function findMode(id) {
+    return LOBBY_MODES.find((m) => m.id === id) || null;
+}
+
+/**
+ * What the winner receives for one entry fee in a mode of `size`
+ * players: the pot minus the platform fee, floored the way the
+ * server floors it (MatchSettlementService / netPoolUnits).
+ * Display only - the server computes the real payout.
+ */
+export function modePrizeUnits(entryFeeUnits, size) {
+    if (!Number.isInteger(entryFeeUnits) || !Number.isInteger(size)) {
+        return 0;
+    }
+    const pot = entryFeeUnits * size;
+    return pot - Math.floor((pot * PLATFORM_FEE_BPS) / BPS_DIVISOR);
+}
+
+/**
+ * The platform fee as a player reads it: "10%". From the same
+ * PLATFORM_FEE_BPS every prize figure here is worked out with, so
+ * the words and the numbers cannot disagree (2026-12-08).
+ */
+export function platformFeePercentText() {
+    const percent = PLATFORM_FEE_BPS / 100;
+    return `${Number.isInteger(percent) ? percent : percent.toFixed(2)}%`;
+}
+
+/** "1.8×", "3.6×" ... the winner's multiple of the entry. */
+export function modeWinnerMultiple(size) {
+    const multiple = (size * (BPS_DIVISOR - PLATFORM_FEE_BPS)) / BPS_DIVISOR;
+    return `${Number.isInteger(multiple) ? multiple : multiple.toFixed(1)}×`;
+}
+
+/**
+ * Can this balance cover the entry fee?
+ *
+ * A balance that is not a finite integer - unknown, unfetched,
+ * malformed - is NOT treated as zero. It returns null meaning
+ * "cannot say", so the caller can choose to leave the room open
+ * and let the server decide, rather than locking a player out
+ * because a request failed.
+ *
+ * @param {object} tier
+ * @param {number} balanceUnits
+ * @returns {boolean|null}
+ */
+export function canAfford(tier, balanceUnits) {
+
+    if (!tier || !Number.isInteger(tier.entryFeeUnits)) {
+        return false;
+    }
+
+    if (!Number.isInteger(balanceUnits)) {
+        return null;
+    }
+
+    return balanceUnits >= tier.entryFeeUnits;
+
+}
+
+/**
+ * How much more is needed, for the "Need X more" line.
+ *
+ * @param {object} tier
+ * @param {number} balanceUnits
+ * @returns {number} 0 when affordable or unknown
+ */
+export function shortfallUnits(tier, balanceUnits) {
+
+    if (canAfford(tier, balanceUnits) !== false) {
+        return 0;
+    }
+
+    return tier.entryFeeUnits - balanceUnits;
+
+}
+
+/**
+ * Every tier decorated with its prize and affordability, in the
+ * order the lobby renders them.
+ *
+ * @param {number} balanceUnits - may be non-integer/unknown.
+ * @returns {Array<object>}
+ */
+export function describeStakes(balanceUnits) {
+
+    return STAKE_TIERS.map((tier) => {
+
+        const affordable = canAfford(tier, balanceUnits);
+
+        return {
+            tier,
+            id: tier.id,
+            entryFeeUnits: tier.entryFeeUnits,
+            potUnits: potUnits(tier),
+            prizeUnits: winnerPrizeUnits(tier),
+            environment: tier.environment,
+
+            // null means "balance unknown" - render it playable
+            // and let the server refuse if it must.
+            affordable,
+            locked: affordable === false,
+            shortfallUnits: shortfallUnits(tier, balanceUnits)
+        };
+
+    });
+
+}

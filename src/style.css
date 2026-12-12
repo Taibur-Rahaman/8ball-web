@@ -1,0 +1,91 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+    width: 100%;
+
+    /* Fallback first, for browsers without dynamic units. */
+    height: 100%;
+
+    overflow: hidden;
+    background: #101010;
+}
+
+/*
+ * iOS Safari: height:100% resolves against the LAYOUT viewport,
+ * which does not shrink for the URL bar and toolbar. After a
+ * rotation the container therefore reports a height taller than
+ * the area actually on screen, the canvas is sized to it, and the
+ * table sits partly underneath the toolbar - the "landscape does
+ * not reframe correctly" symptom.
+ *
+ * dvh tracks the DYNAMIC viewport, so the container measures what
+ * is really visible. Declared after the 100% rule so browsers
+ * that do not understand it keep the fallback.
+ */
+@supports (height: 100dvh) {
+
+    html,
+    body,
+    #app {
+        height: 100dvh;
+    }
+
+}
+
+/*
+ * Installed on the home screen (2026-12-08). In an installed iOS
+ * app 100dvh is shorter than the screen by about the safe areas
+ * (WebKit bug 254868; seen again on iOS 26.0), which left a dark
+ * band under the bottom menu on the owner's iPhone Air. 100vh is
+ * the whole screen there, and an installed app has no address bar
+ * for dvh to follow. Browser tabs keep the rule above.
+ */
+@media all and (display-mode: standalone) {
+
+    html,
+    body,
+    #app {
+        height: 100vh;
+    }
+
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ---- CP312: THE AIM SURFACE MUST KEEP ITS OWN GESTURES ----
+ *
+ * Every other drag surface in the app already declares this:
+ * .p3d-power--interactive (AimPowerUI.js:105), .p3d-english
+ * (CueBallEnglishUI.js:42) and .p3d-call (PocketCallUI.js:57).
+ * The canvas - the surface the player actually aims on - was the
+ * one that did not.
+ *
+ * With the default touch-action: auto, Chromium keeps a touch
+ * drag as a candidate pan/pinch gesture. When the compositor
+ * claims it, the pointer is CANCELLED: pointermove stops and
+ * pointercancel is dispatched instead of pointerup. That is the
+ * mechanism behind the CP311 failure - the aim gesture started,
+ * moved, and then ended in a way InputController3D was not
+ * listening for.
+ *
+ * touch-action: none tells the browser this element handles its
+ * own touch gestures, so the aim drag is never stolen. Paired
+ * with the pointercancel listener added in CP312, one stops the
+ * cancellation happening and the other cleans up if it does
+ * anyway.
+ *
+ * Presentation/input only: no physics, no aim maths, no gameplay
+ * state. InputController3D reads pointer coordinates exactly as
+ * before. */
+canvas {
+    display: block;
+    touch-action: none;
+}
