@@ -1,0 +1,94 @@
+// WATCHING A FRIEND'S MATCH (2026-12-08): the part decided from
+// memory (net/spectate.js) with two Maps, and the wiring in
+// server.js as text. The friendship check and the real sockets are
+// run in ShotClockSocketIntegrationTest section 5c.
+
+import { readFileSync } from "node:fs";
+import {
+    MAX_WATCHERS, WATCH_REFUSED, findLiveMatchOf, isPlayingLive, publicSeat, watchVerdict
+} from "../net/spectate.js";
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const server = read("../server.js");
+const module_ = read("../net/spectate.js");
+const friends = read("../services/FriendshipService.js");
+
+let passed = 0, failed = 0;
+function check(label, ok, detail = "") {
+    if (ok) { passed += 1; console.log("  PASS ", label); }
+    else { failed += 1; console.log("  FAIL ", label, detail ? `- ${detail}` : ""); }
+}
+
+const seat = (userId, seatNumber, extra = {}) => ({ userId, seatNumber, username: userId.toUpperCase(), avatar: "crown", cueSkin: "neon", rating: 1200, socketId: "sock-" + userId, ...extra });
+const live = () => {
+    const paidGameSessions = new Map([
+        ["m1", { matchId: "m1", mode: "1V1", entryFee: 2_000_000, players: [seat("a", 1), seat("b", 2)], currentTurn: "a" }],
+        ["m2", { matchId: "m2", mode: "1V1", entryFee: 4_000_000, players: [seat("c", 1), seat("d", 2)], currentTurn: "c" }],
+        ["m3", { matchId: "m3", mode: "1V1", entryFee: 1_000_000, players: [seat("e", 1), seat("f", 2)], currentTurn: "e" }]
+    ]);
+    const poolGames = new Map([
+        ["m1", { matchId: "m1", rules: { gameOver: false } }],
+        ["m2", { matchId: "m2", rules: { gameOver: true } }]
+        // m3 has a session but no board: it is not live
+    ]);
+    return { paidGameSessions, poolGames };
+};
+
+console.log("A. which match is live");
+check("A1 a seated player's live match is found", findLiveMatchOf("a", live()).matchId === "m1" && findLiveMatchOf("b", live()).matchId === "m1");
+check("A2 a finished game is not live", findLiveMatchOf("c", live()) === null);
+check("A3 a session with no board is not live", findLiveMatchOf("e", live()) === null);
+check("A4 nobody, or nonsense, is in no match", findLiveMatchOf("zz", live()) === null && findLiveMatchOf("", live()) === null && findLiveMatchOf(null, live()) === null && findLiveMatchOf("a", {}) === null);
+check("A5 the friends list's flag is the same question", isPlayingLive("a", live()) === true && isPlayingLive("c", live()) === false);
+
+console.log("B. who may watch");
+check("B1 an outsider may watch a live match", (() => { const v = watchVerdict("w", "a", live()); return v.ok && v.session.matchId === "m1"; })());
+check("B2 nobody watches themselves", watchVerdict("a", "a", live()).reason === WATCH_REFUSED.INVALID_PLAYER);
+check("B3 a player with a live match of their own is refused, whoever they ask for", watchVerdict("a", "c", live()).reason === WATCH_REFUSED.IN_A_MATCH && watchVerdict("b", "a", live()).reason === WATCH_REFUSED.IN_A_MATCH);
+check("B4 a friend who is not at a table cannot be watched", watchVerdict("w", "zz", live()).reason === WATCH_REFUSED.NOT_PLAYING && watchVerdict("w", "c", live()).reason === WATCH_REFUSED.NOT_PLAYING);
+check("B5 a target that is not a string is refused without a lookup", watchVerdict("w", { $ne: 1 }, live()).reason === WATCH_REFUSED.INVALID_PLAYER && watchVerdict("w", "", live()).reason === WATCH_REFUSED.INVALID_PLAYER && watchVerdict(null, "a", live()).reason === WATCH_REFUSED.INVALID_PLAYER);
+check("B6 the verdict says nothing about friendship: that is the database's answer", !/NOT_FRIENDS/.test(module_.slice(module_.indexOf("export function watchVerdict"))));
+
+console.log("C. what a watcher is told about a seat");
+{
+    const s = publicSeat(seat("a", 1));
+    check("C1 a name and a look", s.userId === "a" && s.seatNumber === 1 && s.username === "A" && s.avatar === "crown" && s.cueSkin === "neon" && s.rating === 1200);
+    check("C2 exactly six fields: no socket id, no money", Object.keys(s).sort().join() === "avatar,cueSkin,rating,seatNumber,userId,username");
+    check("C3 odd values become nothing, not a guess", publicSeat({ userId: "a", seatNumber: 1, username: 5, rating: "x" }).username === null && publicSeat({ userId: "a", seatNumber: 1, rating: "x" }).rating === null);
+    check("C4 the module has no socket, database or money in it", !/^import /m.test(module_) && !/pgPool|\.query\(|socket\.|entryFee|balance/.test(module_.replace(/\/\/.*$/gm, "")));
+}
+
+console.log("D. the server's two handlers");
+{
+    const i = server.indexOf('socket.on("spectate:join"');
+    const join = server.slice(i, server.indexOf('socket.on("spectate:leave"', i));
+    const leave = server.slice(server.indexOf('socket.on("spectate:leave"'), server.indexOf("// ---- QUICK CHAT", i));
+    check("D1 the watcher is the verified socket's user", /const watcherId = socket\.data\.userId;/.test(join));
+    check("D2 the friendship is asked of the database, as accepted friends", /await FriendshipService\.areFriends\(\s*pgPool, watcherId, targetId\)/.test(join) && /WHERE status = 'ACCEPTED'/.test(friends.slice(friends.indexOf("static async areFriends"))));
+    check("D3 the verdict is taken again after the await", (join.match(/watchVerdict\(\s*watcherId, targetId, \{ paidGameSessions, poolGames \}\)/g) || []).length === 2 && join.indexOf("areFriends") < join.lastIndexOf("watchVerdict("));
+    check("D4 a match takes a limited number of watchers", MAX_WATCHERS === 20 && />= MAX_WATCHERS/.test(join));
+    check("D5 the answer carries the seats through publicSeat, and no stake", /players: session\.players\.map\(publicSeat\)/.test(join) && !/entryFee|session\.players,/.test(join.slice(join.indexOf('socket.emit("spectate:joined"'))));
+    check("D6 a failure inside says UNAVAILABLE and nothing about why", /refuse\(WATCH_REFUSED\.UNAVAILABLE\);/.test(join) && !/refuse\(error/.test(join));
+    check("D7 leaving only ever leaves a room joined as a watcher", /const matchId = socket\.data\.watching;\s*if \(!matchId\) \{\s*return;/.test(leave) && /socket\.leave\(`match:\$\{matchId\}`\);/.test(leave));
+    check("D8 neither handler touches the board, the clock, a seat or money", !/markConnected|playerGrace|noteTableReady|clearPlayerLeft|armNextTurn|settlePaidMatch|wallet|escrow/i.test((join + leave).replace(/\/\/.*$/gm, "")));
+}
+
+console.log("E. the board, for a watcher");
+{
+    const i = server.indexOf('socket.on("pool:syncState"');
+    const sync = server.slice(i, server.indexOf("clearPlayerLeft(game.matchId", i));
+    const watcher = sync.slice(sync.indexOf("if (socket.data.watching === game.matchId) {"), sync.indexOf('reason: "NOT_A_PLAYER"'));
+    const helper = server.slice(server.indexOf("function sendBoardToWatcher(socket, game) {"), server.indexOf("function recordMatchActivity(matchId) {"));
+    check("E1 only a socket admitted to THIS match is sent the board", /if \(socket\.data\.watching === game\.matchId\) \{\s*sendBoardToWatcher\(socket, game\);\s*return;/.test(sync) && /\.\.\.game\.toSyncState\(\)/.test(helper));
+    check("E2 and then nothing that is done for a player happens", !/markConnected|playerGrace|noteTableReady|socket\.join|clearPlayerLeft|await /.test((watcher + helper).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")));
+    check("E3 the watcher branch comes before a player is marked connected", sync.indexOf("socket.data.watching === game.matchId") < sync.indexOf("game.markConnected(socket.data.userId)"));
+    check("E4 anyone else is still refused", /reason: "NOT_A_PLAYER"/.test(sync));
+    check("E5 every table handler still answers a seat, not a room", ["pool:shot", "pool:cueBallPlaced", "pool:forfeit", "pool:emote", "pool:rematch"].every((ev) => {
+        const j = server.indexOf(`socket.on("${ev}"`);
+        return /isPlayer\(|validateShot\(socket\.data\.userId|validatePlacement\(\s*socket\.data\.userId|canRematch\(socket\.data\.userId/.test(server.slice(j, j + 9000));
+    }));
+    check("E6 the friends list is told who is at a live table, from memory", /isPlaying: \(userId\) =>\s*isPlayingLive\(String\(userId\), \{ paidGameSessions, poolGames \}\)/.test(server));
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
