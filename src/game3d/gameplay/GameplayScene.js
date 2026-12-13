@@ -229,6 +229,34 @@ export default class GameplayScene {
                 // per touch. Same gate as the contact observation
                 // above, so a resting ball is never nudged.
                 this.cushionEnglish.apply(this.rack.balls);
+                // V3 fix (2026-12-13): keep the rack awake while
+                // the shot is running. Rapier puts a still ball
+                // to sleep after a fixed number of still
+                // substeps, and a body that slept mid-shot
+                // resolves its next contact differently from one
+                // that never slept (wake-on-contact path, frozen
+                // warm-start impulse) - even when the sleep
+                // itself is symmetric on both sides, the solver
+                // state it leaves behind is not. The client
+                // world and the server world step different
+                // numbers of substeps between shots, so the same
+                // ball sleeps at a different substep, or is
+                // asleep at shot start, on one side only. Waking
+                // every ball on every substep of the shot removes
+                // sleep from the shot entirely: the solver then
+                // sees only body state, which is bit-identical
+                // on both sides. Sleep still works between
+                // shots - this gate is off once the balls stop,
+                // and the strike itself wakes the rack too (see
+                // ShotController3D.executeShot) - so a settling
+                // ball still comes to rest and sleeps as before.
+                for (const ball of this.rack.balls) {
+
+                    if (ball.body) {
+                        ball.body.wakeUp();
+                    }
+
+                }
             }
 
             this.pockets.detect();

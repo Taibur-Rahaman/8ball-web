@@ -252,8 +252,31 @@ const EXPECTED = Object.freeze({
     //     the rack. Ws6PhysicsUiTest pins the new behaviour:
     //     section D the cushion grip, section F the rattle,
     //     section B the shot input.
+    //
+    // 2026-12-13 (ReconnectTest V3 fix): a shot starts with the
+    // rack asleep on one side and awake on the other, and Rapier
+    // resolves a contact differently for a body that slept
+    // mid-shot than for one that never slept - so the client
+    // replay and the server sim diverged by 6.08e-6 on the
+    // 12-15 contact and V3 failed its 1e-9 check. The fix wakes
+    // the rack at the strike (ShotController3D.executeShot, the
+    // single funnel for the impulse on both sides) and keeps it
+    // awake on every substep while the balls are moving
+    // (GameplayScene._afterSubstep, same gate as the cushion
+    // applier); sleep still works between shots.
+    //
+    //   - TEXT moves, from ShotController3D.js only:
+    //     GameplayScene.js is excluded from the scope, so its
+    //     per-substep wake does not move TEXT.
+    //   - PHYSICS-CONST and COLLIDER are unchanged.
+    //   - PHYSICS-SIM (not pinned here) moves 28fbad02 ->
+    //     20bbf7a3, on purpose: balls that would have slept
+    //     mid-shot now stay awake, so the scripted shots'
+    //     contacts resolve differently. Still deterministic
+    //     (C1/C2). ReconnectTest V3 pins the behaviour (52/52,
+    //     was 51/1); Ws6PhysicsUiTest is still 76/76.
     physicsText:
-        "d2d58228496273f58eb4bfc3361db671deb1e4f56978b0c0198bcf5628d54545",
+        "1d2aeee6f9dd1d8cc46fbc79740fbb5b0fb7bb6afbf5d9a14f7ac0ff31454027",
     physicsConstants:
         "5a4f6b03f6eee686799038c1ebc9a0a3d890a1b756cf080f2ece84a0e1318484",
     collider:

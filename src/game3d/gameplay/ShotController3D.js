@@ -226,6 +226,38 @@ export default class ShotController3D {
             return null;
         }
 
+        // ---- WAKE THE WHOLE RACK BEFORE THE STRIKE ----
+        //
+        // Rapier puts a still ball to sleep after a fixed number
+        // of still substeps, and a sleeping body resolves a
+        // contact differently from an awake one (wake-on-contact
+        // path, frozen warm-start impulse). The client world and
+        // the server world step different numbers of substeps
+        // between shots - the client steps every rendered frame,
+        // the server only inside executeShot - so the same ball
+        // is asleep on one side and awake on the other, or falls
+        // asleep at a different substep mid-shot. Measured in
+        // ReconnectTest V3: balls 1 and 15 asleep on the server
+        // but awake on the client at shot start, ball 12 asleep
+        // on the client at substep 24 but not on the server; the
+        // first velocity divergence is the 12-15 contact at
+        // substep 1092, ~1e-5, integrating to the 6.08e-6 final
+        // position error V3 reports. Waking every ball here -
+        // the single funnel for the strike on both sides, with
+        // no world step between the wake and the impulse -
+        // resets every sleep timer to the same phase on both
+        // sides, and the identical substep sequences that
+        // follow keep them in phase for the rest of the shot.
+        // Sleep still works between shots: this only resets the
+        // timers at the strike, it does not disable sleeping.
+        for (const ball of this.rack.balls) {
+
+            if (ball.body) {
+                ball.body.wakeUp();
+            }
+
+        }
+
         const speed = this.powerToSpeed();
 
         _velocity
