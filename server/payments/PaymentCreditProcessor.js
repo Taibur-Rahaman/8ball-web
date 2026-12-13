@@ -1,5 +1,8 @@
 import WalletService from "../services/WalletService.js";
 
+import DepositWindowRewardService
+    from "../services/DepositWindowRewardService.js";
+
 import { hashReference } from "./DepositIntentService.js";
 
 import { OUTCOME } from "./PaymentEventRecovery.js";
@@ -288,7 +291,20 @@ export async function creditPaymentEvent(event, client, {
     // supplies one still has to produce a genuine CP250
     // decision, because `executionPermitted` checks a brand this
     // file cannot forge either.
-    compliance = productionExecutionGate
+    compliance = productionExecutionGate,
+
+    // ---- Decision #13 (2026-12-14): deposit-window skin ----
+    //
+    // Best-effort reward hook, run after the credit (step 7).
+    // Defaults to the real service with the shipped config —
+    // disabled, no window — so production grants nothing while
+    // deposits are off. Injectable so suites can drive an
+    // enabled window and a throwing grant; `now` likewise, so
+    // window boundaries are testable without waiting.
+    depositWindowReward =
+        DepositWindowRewardService.grantForCreditedDeposit
+            .bind(DepositWindowRewardService),
+    now = Date.now
 } = {}) {
 
     // ========================================================
@@ -643,13 +659,57 @@ export async function creditPaymentEvent(event, client, {
 
     }
 
+    // ---- 7. decision #13: time-window deposit reward skin ----
+    //
+    // Only here — after wallet.credit and intent consumption,
+    // inside the sweep's transaction — is a deposit actually
+    // credited, so only here may the reward look at it. An
+    // intent, an observation or a refused event never reaches
+    // this line.
+    //
+    // Best-effort behind a SAVEPOINT, the ChallengeService
+    // rating-hook pattern: a reward fault (database error,
+    // grant refused) rolls back only the reward's claim+grant;
+    // the credit above is outside the savepoint and commits
+    // regardless. A reward failure must never roll back a
+    // deposit credit. With the shipped config (disabled, no
+    // window) the service refuses before any query, so this
+    // costs one savepoint per credit and grants nothing while
+    // deposits are off.
+    let reward = null;
+
+    await client.query("SAVEPOINT deposit_window_reward");
+
+    try {
+
+        reward = await depositWindowReward(client, {
+            userId: intent.user_id,
+            paymentEventId: event.id,
+            depositIntentId: intent.id,
+            amountUnits: amount,
+            now: now()
+        });
+
+        await client.query("RELEASE SAVEPOINT deposit_window_reward");
+
+    } catch {
+
+        await client.query(
+            "ROLLBACK TO SAVEPOINT deposit_window_reward");
+        await client.query("RELEASE SAVEPOINT deposit_window_reward");
+
+        reward = { granted: false, reason: "REWARD_FAILED" };
+
+    }
+
     // The sweep writes the event's terminal state - it owns the
     // event state machine. This hands it the two facts only
     // resolution knows.
     return {
         outcome: OUTCOME.CREDIT,
         userId: intent.user_id,
-        depositIntentId: intent.id
+        depositIntentId: intent.id,
+        depositWindowReward: reward
     };
 
 }

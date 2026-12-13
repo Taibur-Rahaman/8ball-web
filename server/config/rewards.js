@@ -113,13 +113,18 @@ export const TEMP_SKIN_DURATIONS = Object.freeze({
     TOURNAMENT_WIN: 7,
     SEASON_REWARD: 7,
     MISSION: 3,
-    BEST_SHOT_PRIZE: 3
+    BEST_SHOT_PRIZE: 3,
+    // 2026-12-14 (co-founder decision #13): time-window deposit
+    // reward. See DEPOSIT_WINDOW_REWARD below.
+    DEPOSIT_WINDOW: 7
 });
 
-/** Sources a temporary_skins row may carry (migration 052 CHECK). */
+/** Sources a temporary_skins row may carry (migration 052 CHECK,
+ *  extended by migration 057 with DEPOSIT_WINDOW). */
 export const TEMP_SKIN_SOURCES = Object.freeze([
     "DAILY_REWARD", "MATCH_WIN", "WIN_STREAK", "TOURNAMENT",
-    "SEASON", "MISSION", "BEST_SHOT", "SKIN_RENTAL", "MYSTERY_BOX"
+    "SEASON", "MISSION", "BEST_SHOT", "SKIN_RENTAL", "MYSTERY_BOX",
+    "DEPOSIT_WINDOW"
 ]);
 
 // ------------------------------------------------------------
@@ -161,6 +166,95 @@ export const BEST_SHOT = Object.freeze({
     MIN_LOSS_UNITS: 1 * UNITS_PER_USDT,
     MESSAGE: "You played such a great shot"
 });
+
+// ------------------------------------------------------------
+// Time-window deposit reward skins — co-founder decision #13
+// (2026-12-13): NO peak-hour reward skins; instead, deposit
+// inside a configured time window and get a skin. The
+// best-shot prize above stays as it is.
+// ------------------------------------------------------------
+//
+// ---- INERT TODAY, BY CONSTRUCTION ----
+// Deposits are OFF (server/config/deposits.js allowlist is []
+// by Sir's 2026-12-13 decision) and this reward is DISABLED
+// with NO window configured. Both facts independently mean
+// nothing can be granted: the grant path is only reached from
+// an actually credited deposit (PaymentCreditProcessor, after
+// wallet.credit), and even then this config refuses. Turning
+// it on is a deliberate two-part act for when deposits return:
+// set a window here AND enabled: true. This file never reads
+// the deposit allowlist and cannot re-enable deposits.
+//
+// ---- WINDOW SEMANTICS ----
+// One window at a time, in UTC (the server's day is UTC
+// everywhere else — DailyRewardsService). The window is
+// [windowStartUtc, windowEndUtc): start INCLUSIVE, end
+// EXCLUSIVE, so back-to-back windows never double-count the
+// boundary instant. Instants are ISO-8601 UTC strings; an
+// unparseable, empty or inverted window refuses (fail closed).
+//
+// ---- ONE GRANT PER USER PER WINDOW ----
+// Not per deposit: splitting one deposit into many inside the
+// window must not farm extensions. Enforced durably by
+// deposit_window_skin_grants UNIQUE (user_id, window_key)
+// (migration 057), where window_key is the normalised
+// "start/end" pair — reconfiguring a different window is a
+// different promotion and may grant again.
+//
+// OPEN DEFAULTS (Sir has not set these): skin, duration and
+// the minimum qualifying deposit. The minimum exists so a
+// dust deposit cannot claim the skin; 10 USDT matches the
+// first rarity threshold above. All three are one-line
+// changes here.
+
+export const DEPOSIT_WINDOW_REWARD = Object.freeze({
+    enabled: false,
+    windowStartUtc: null,
+    windowEndUtc: null,
+    // OPEN DEFAULTS — see the note above.
+    skinId: "neon",
+    skinDays: TEMP_SKIN_DURATIONS.DEPOSIT_WINDOW,
+    minDepositUnits: 10 * UNITS_PER_USDT
+});
+
+/**
+ * Is a deposit credited at `nowMs` inside the configured
+ * window, and for enough? Pure; fail-closed on any malformed
+ * config. Returns { eligible, reason, windowKey? }.
+ */
+export function depositWindowRewardAt(
+    nowMs, amountUnits, config = DEPOSIT_WINDOW_REWARD) {
+
+    if (!config || config.enabled !== true) {
+        return { eligible: false, reason: "DISABLED" };
+    }
+
+    const startMs = Date.parse(config.windowStartUtc);
+    const endMs = Date.parse(config.windowEndUtc);
+
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) ||
+        endMs <= startMs) {
+        return { eligible: false, reason: "NO_WINDOW" };
+    }
+
+    if (!Number.isFinite(nowMs) || nowMs < startMs || nowMs >= endMs) {
+        return { eligible: false, reason: "OUTSIDE_WINDOW" };
+    }
+
+    if (!Number.isSafeInteger(amountUnits) ||
+        amountUnits < config.minDepositUnits) {
+        return { eligible: false, reason: "BELOW_MINIMUM" };
+    }
+
+    return {
+        eligible: true,
+        reason: "IN_WINDOW",
+        windowKey:
+            new Date(startMs).toISOString() + "/" +
+            new Date(endMs).toISOString()
+    };
+
+}
 
 // ------------------------------------------------------------
 // Board (table) designs — plan §12. Permanent, not temporary.

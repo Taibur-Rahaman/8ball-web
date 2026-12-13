@@ -357,13 +357,14 @@ check("B7 the predicate is parameterised, never interpolated",
 // later work (latest: 053, 054, 055). The claim about CP256
 // still did not move.
 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+// RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
 check("B8 no migration was added for this BY CP256 - 033 is "
     + "CP257's disposition subject",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 56 &&
+        return files.length === 57 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 
@@ -1004,12 +1005,13 @@ section("F. deduplication and recurrence");
     // 053, 054, 055); CP256 still added none, CP257 still
     // exactly one (033).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("F8 CP256 added no migration; CP257 added exactly one",
         (() => {
             const files = fs
                 .readdirSync(path.join(ROOT, "database/migrations"))
                 .filter((f2) => f2.endsWith(".sql")).sort();
-            return files.length === 56 &&
+            return files.length === 57 &&
                 files[32] ===
                     "033_deposit_disposition_subject.sql";
         })());

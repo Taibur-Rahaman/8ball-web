@@ -2976,10 +2976,11 @@ section("R. Phase 18 - is a new replay contract justified?");
     // CP264 itself still added no migration, which is the
     // claim; 009 is still absent.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("R7 CP264 ADDED NO MIGRATION - the count is "
-        + "fifty-six after later work, and 009 is still absent",
+        + "fifty-seven after later work, and 009 is still absent",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56 &&
+            .filter((f) => f.endsWith(".sql")).length === 57 &&
         !fs.readdirSync(path.join(ROOT, "database/migrations"))
             .some((f) => f.startsWith("009")));
 

@@ -469,10 +469,11 @@ section("A. Phase 0 - the CP262 baseline, re-measured");
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("A2 migrations = 55, and this is the scratch "
         + "database, not production",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56 &&
+            .filter((f) => f.endsWith(".sql")).length === 57 &&
         String(scratch).startsWith("8ball_integration_") &&
         scratch !== "pool_platform");
 
@@ -3295,10 +3296,11 @@ section("R. Phase 19 - production fail-closed");
     // with them - the %financial% column census below still
     // reads zero.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("R14 migrations = 55, and NO new persisted financial "
         + "state exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56 &&
+            .filter((f) => f.endsWith(".sql")).length === 57 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns

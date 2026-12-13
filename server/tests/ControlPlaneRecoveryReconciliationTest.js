@@ -3860,7 +3860,8 @@ try {
     // moderation). 055 is now the highest; 033 is still the
     // deposit disposition migration, in its same position.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
-    check("S10 there are FIFTY-SIX migrations, 056 is the "
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
+    check("S10 there are FIFTY-SEVEN migrations, 057 is the "
         + "highest, 033 is still the deposit disposition migration, "
         + "and there is still no 009",
         await (async () => {
@@ -3870,11 +3871,13 @@ try {
                 .filter((f) => f.endsWith(".sql"))
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
-            return files.length === 56 &&
+            // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
+            return files.length === 57 &&
                 files[32].startsWith("033_deposit_disposition") &&
                 files[files.length - 1]
                     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
-                    .startsWith("056_platform_config") &&
+                    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
+                    .startsWith("057_deposit_window_skins") &&
                 !files.some((f) => f.startsWith("009"));
         })());
 

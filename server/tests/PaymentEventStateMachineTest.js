@@ -475,11 +475,12 @@ section("A. Phase 0 - the CP266 baseline, re-measured");
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055). CP267 still adds none.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("A3 there are 55 migrations and CP267 adds none - a "
         + "new lifecycle state would need one, and none is "
         + "needed",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56);
+            .filter((f) => f.endsWith(".sql")).length === 57);
 
     check("A4 migration 009 is still deliberately ABSENT",
         !fs.existsSync(path.join(ROOT,

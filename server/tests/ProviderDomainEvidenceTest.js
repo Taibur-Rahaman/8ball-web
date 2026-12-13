@@ -531,10 +531,11 @@ section("A. Phase 0 - database provenance");
     // 053, 054, 055). The fifth subject column
     // (subject_payment_event_id, added by 033) is unchanged.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("A4 all 55 migrations are present and the chain ran "
         + "- the fifth discrepancy subject exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56 &&
+            .filter((f) => f.endsWith(".sql")).length === 57 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -2939,9 +2940,10 @@ section("S. Phase 18 - production fail-closed, re-measured");
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055), after CP261. CP261 itself still added none.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("S11 migrations = 55, unchanged by CP261",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56);
+            .filter((f) => f.endsWith(".sql")).length === 57);
 
     check("S12 and NO new persisted financial state exists - "
         + "no column anywhere in the schema matches "
@@ -3977,11 +3979,12 @@ section("T. the twelve questions, answered by assertion");
     // financial state came with them. CP261 still added no
     // migration.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("T10 Did CP261 add any financial capability?  NO - "
         + "no migration, no new state, no provider, no "
         + "credit path",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56 &&
+            .filter((f) => f.endsWith(".sql")).length === 57 &&
         contract.FINANCIAL_DISPOSITION.configured === false);
 
     check("T11 Is the money rail still closed?  YES",

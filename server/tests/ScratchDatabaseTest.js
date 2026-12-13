@@ -108,6 +108,10 @@ const EXPECTED_TABLES = [
     "deposit_intents",
     // 040: the player's own deposit limit.
     "deposit_limits",
+    // RE-BASELINED 2026-12-14 (deposit-window skins,
+    // decision #13): 057 claim rows, one per user per
+    // window. Reward ships disabled; no money table.
+    "deposit_window_skin_grants",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 elite board gifts.
     "elite_board_gifts",
     // 041: email verification codes (HMAC only).
@@ -585,7 +589,11 @@ const MIGRATIONS = [
     // RE-BASELINED 2026-12-14 (platform config,
     // decisions #6/#8): 056 platform settings +
     // audit tables. No money table touched.
-    "056_platform_config.sql"
+    "056_platform_config.sql",
+    // RE-BASELINED 2026-12-14 (deposit-window skins,
+    // decision #13): 057 claim table + temporary_skins
+    // source. No money table touched.
+    "057_deposit_window_skins.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1217,7 +1225,11 @@ try {
         // RE-BASELINED 2026-12-14 (platform config, decisions
         // #6/#8): 056 - the audit newest-first index is the
         // only idx_% index 056 creates.
-        "idx_platform_settings_audit_key_recent"
+        "idx_platform_settings_audit_key_recent",
+        // RE-BASELINED 2026-12-14 (deposit-window skins,
+        // decision #13): 057 - the per-user newest-first
+        // index is the only idx_% index 057 creates.
+        "idx_deposit_window_skin_grants_user"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

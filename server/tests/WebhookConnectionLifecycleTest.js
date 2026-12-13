@@ -2905,9 +2905,10 @@ section("S. Phase 17 - production closure re-audit");
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055); this checkpoint still added none.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("S9 NO MIGRATION was added - still 55",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 56);
+            .filter((f) => f.endsWith(".sql")).length === 57);
 
     check("S10 REPLAY DETECTION IS STILL NOT PRESENT - measured "
         + "over the delivery path; the payout subtree's "

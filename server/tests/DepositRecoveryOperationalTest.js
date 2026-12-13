@@ -2412,14 +2412,15 @@ check("T5 the retryable and terminal sets are unchanged",
 // later work (latest: 053, 054, 055), none of it CP255's and
 // none of it CP257's beyond 033.
 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+// RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
 check("T6 no migration was added BY CP255 - the count is "
-    + "fifty-six, and 033 is CP257's; 034-055 were added by "
+    + "fifty-seven, and 033 is CP257's; 034-055 were added by "
     + "later work",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 56 &&
+        return files.length === 57 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 

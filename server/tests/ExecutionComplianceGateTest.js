@@ -2065,9 +2065,10 @@ if (!permission.ok) {
     // 053, 054, 055); CP250 still added none, CP257 still
     // exactly one (033).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
-    check("S1 fifty-six migrations, CP250 added none and "
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
+    check("S1 fifty-seven migrations, CP250 added none and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 56, String(migrations.rows[0].n));
+        migrations.rows[0].n === 57, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2182,9 +2183,10 @@ if (!permission.ok) {
     // 035 -> 055. Migrations 036-055 were added deliberately
     // by later work (latest: 053, 054, 055).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
-    check("S14 fifty-six migration files, highest is 056",
-        migrationFiles.length === 56 &&
-        numbers[numbers.length - 1] === 56);
+    // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
+    check("S14 fifty-seven migration files, highest is 057",
+        migrationFiles.length === 57 &&
+        numbers[numbers.length - 1] === 57);
 
     check("S15 009 is still the only gap",
         [...Array(34).keys()].filter(

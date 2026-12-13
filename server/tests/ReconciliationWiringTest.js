@@ -1247,7 +1247,11 @@ const EXPECTED_MIGRATIONS = [
     // RE-BASELINED 2026-12-14 (platform config,
     // decisions #6/#8): 056 platform settings +
     // audit tables. No money table touched.
-    "056_platform_config.sql"
+    "056_platform_config.sql",
+    // RE-BASELINED 2026-12-14 (deposit-window
+    // skins, decision #13): 057 claim table +
+    // temporary_skins source. No money table touched.
+    "057_deposit_window_skins.sql"
 ];
 
 const actualMigrations =
