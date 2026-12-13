@@ -39,6 +39,14 @@ import GlobalChatView from "./ui/GlobalChatView.js";
 import ChatClient from "../network/ChatClient.js";
 import ChallengesBoard from "./ui/ChallengesBoard.js";
 import ChallengeClient from "../network/ChallengeClient.js";
+// WS5 views (2026-12-13): seasons, clubs, replays + shot
+// coach, all on Ws5Client - the same thin fetch surface the
+// WS5 routes were built with, and no view of their own until
+// now.
+import SeasonsView from "./ui/SeasonsView.js";
+import ClubsView from "./ui/ClubsView.js";
+import ReplaysView from "./ui/ReplaysView.js";
+import Ws5Client from "../network/Ws5Client.js";
 import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
 import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafeArea.js";
 // ImpactListener, BallReturn, CueSkin and the CUE sizes are loaded
@@ -2044,6 +2052,25 @@ async function boot() {
             }
         });
 
+        // WS5 views (2026-12-13): seasons, clubs, replays.
+        // Display-only, like the chat and the challenges board:
+        // every figure on them came from Ws5Client, and each
+        // refetches on entry from the lobby.
+        const seasonsView = new SeasonsView({
+            ws5Client: Ws5Client,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
+        const clubsView = new ClubsView({
+            ws5Client: Ws5Client,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
+        const replaysView = new ReplaysView({
+            ws5Client: Ws5Client,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
         // Where the watching flow says what happened: the friends
         // page's own status line, and a fresh list under it.
         watchNotice = (text, kind = "good") => {
@@ -2879,6 +2906,9 @@ async function boot() {
         viewState.register(VIEW.FRIENDS, friendsView.element);
         viewState.register(VIEW.CHAT, globalChatView.element);
         viewState.register(VIEW.CHALLENGES, challengesBoard.element);
+        viewState.register(VIEW.SEASONS, seasonsView.element);
+        viewState.register(VIEW.CLUBS, clubsView.element);
+        viewState.register(VIEW.REPLAYS, replaysView.element);
         viewState.register(
             VIEW.TOURNAMENT, tournamentLobbyView.element);
         viewState.register(
@@ -2935,6 +2965,24 @@ async function boot() {
                 return;
             }
 
+            if (id === "seasons") {
+                viewState.show(VIEW.SEASONS);
+                seasonsView.refresh();
+                return;
+            }
+
+            if (id === "clubs") {
+                viewState.show(VIEW.CLUBS);
+                clubsView.refresh();
+                return;
+            }
+
+            if (id === "replays") {
+                viewState.show(VIEW.REPLAYS);
+                replaysView.refresh();
+                return;
+            }
+
         };
 
         // ---- THE MENU ON EVERY PAGE (2026-12-08) ----
@@ -2965,14 +3013,18 @@ async function boot() {
             [VIEW.TOURNAMENT]: "tournament",
             [VIEW.TOURNAMENT_DETAIL]: "tournament",
             [VIEW.CHALLENGES]: "challenges",
-            [VIEW.FRIENDS]: "friends"
+            [VIEW.FRIENDS]: "friends",
+            [VIEW.SEASONS]: "seasons",
+            [VIEW.CLUBS]: "clubs",
+            [VIEW.REPLAYS]: "replays"
         };
 
         // The menu replaces BACK TO LOBBY on these pages. The buttons
         // stay in the page (their handlers and tests are untouched)
         // and are simply not shown.
         for (const page of [profileView, leaderboardView, friendsView,
-            walletPanel, tournamentLobbyView, challengesBoard]) {
+            walletPanel, tournamentLobbyView, challengesBoard,
+            seasonsView, clubsView, replaysView]) {
             if (page && page.backButton && page.backButton.style) {
                 page.backButton.style.display = "none";
             }

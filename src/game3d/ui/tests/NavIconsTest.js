@@ -113,8 +113,15 @@ const LABELS = {
     // 2026-12-12: GLOBAL CHAT (GlobalChatView, /api/chat + socket)
     // and CHALLENGES (ChallengesBoard, /api/challenges) are real
     // screens now, with their own nav entries and icons.
+    // 2026-12-13: SEASONS (SeasonsView, /api/seasons), CLUBS
+    // (ClubsView, /api/clubs) and REPLAYS (ReplaysView,
+    // /api/replays + /api/coach) are real screens now, with
+    // their own nav entries and icons.
     chat: "GLOBAL CHAT",
-    challenges: "CHALLENGES"
+    challenges: "CHALLENGES",
+    seasons: "SEASONS",
+    clubs: "CLUBS",
+    replays: "REPLAYS"
 };
 
 // ============================================================
@@ -124,7 +131,7 @@ section("A. every entry has one icon, and keeps its name");
 {
     const ids = Object.keys(lobby.navEls);
 
-    check("A1 the eight entries are still there, in order",
+    check("A1 the eleven entries are still there, in order",
         ids.join() === Object.keys(LABELS).join(), ids.join());
 
     for (const id of ids) {
@@ -177,8 +184,10 @@ section("B. the icons are static drawings and nothing more");
         icons.every((s) => !/<script|\son[a-z]+=|href|url\(|<image|<use/i
             .test(s)));
 
-    check("B4 eight different drawings",
-        new Set(icons).size === 8);
+    // 2026-12-13: eleven drawings now - SEASONS, CLUBS and
+    // REPLAYS joined the menu with their own icons.
+    check("B4 eleven different drawings",
+        new Set(icons).size === 11);
 
     const source = read("LobbyView.js");
 

@@ -1,0 +1,891 @@
+// ============================================================
+// WS5 UI VIEWS — SEASONS / CLUBS / REPLAYS (2026-12-13)
+// ============================================================
+//
+// The three WS5 views, wired to Ws5Client the way
+// ChallengesBoard and GlobalChatView are wired to theirs:
+//
+//   A  SeasonsView pure helpers: tierName, formatSeasonEnd,
+//      rewardText.
+//   B  SeasonsView render: season + my tier + reward, API
+//      failure never throws, and no hidden-point / wallet /
+//      USDT figure is ever rendered, whatever the payload
+//      carries.
+//   C  ClubsView pure helpers: challengeStatusLabel,
+//      challengeText.
+//   D  ClubsView render + flows: create/join/leave, chat,
+//      challenge throw/accept/result, API failure never
+//      throws, and no money figure is ever rendered.
+//   E  ReplaysView pure helpers: formatChance, shotLine,
+//      coachLineText.
+//   F  ReplaysView render + flows: load, step through shots,
+//      slow-mo, share, coach, API failure never throws, and
+//      no stake / payout figure is ever rendered.
+//   G  Wiring: the three VIEW names exist, the lobby menu and
+//      the bottom menu carry them, and main3d registers them,
+//      routes to them and shows the menu on their pages.
+//
+// Run: node src/game3d/ui/tests/Ws5UiViewsTest.js
+
+import fs from "node:fs";
+
+import SeasonsView, {
+    tierName, formatSeasonEnd, rewardText
+} from "../SeasonsView.js";
+import ClubsView, {
+    challengeStatusLabel, challengeText
+} from "../ClubsView.js";
+import ReplaysView, {
+    formatChance, shotLine, coachLineText
+} from "../ReplaysView.js";
+import ViewState, { VIEW } from "../ViewState.js";
+import PageNav, { PAGE_NAV_ITEMS } from "../PageNav.js";
+import { NAV_ICONS } from "../LobbyView.js";
+import LobbyView from "../LobbyView.js";
+
+import {
+    makeDocument, allText, findByClass
+} from "./ProgressionUiTestSupport.js";
+
+let passed = 0;
+let failed = 0;
+
+function check(name, cond, detail = "") {
+    if (cond) {
+        passed += 1;
+        console.log(`  PASS  ${name}`);
+    } else {
+        failed += 1;
+        console.log(`  FAIL  ${name}${detail ? "  " + detail : ""}`);
+    }
+}
+
+function section(t) {
+    console.log(`\n  -- ${t} --`);
+}
+
+/** Every button under root, in render order. */
+function buttons(root) {
+    const found = [];
+    const walk = (node) => {
+        if (node.tagName === "BUTTON") {
+            found.push(node);
+        }
+        for (const child of node.children || []) {
+            walk(child);
+        }
+    };
+    walk(root);
+    return found;
+}
+
+function buttonNamed(root, text) {
+    return buttons(root).find(
+        (b) => String(b.textContent).includes(text));
+}
+
+const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+
+console.log("\nWS5 UI VIEWS — SEASONS / CLUBS / REPLAYS\n");
+
+// ---- shared fake payloads ----
+//
+// The adversarial fields are the point: the server must never
+// send them, but if it ever did, the views must not print
+// them. Sentinels are strings no honest field contains.
+
+const SEASON_PAYLOAD = Object.freeze({
+    ok: true,
+    seasonId: "2026-12",
+    endsAt: "2027-01-01T00:00:00.000Z",
+    rewards: {
+        BRONZE: { coins: 500, cueSkin: null, frame: "frame-bronze" },
+        SILVER: { coins: 1000, cueSkin: "midnight", frame: "frame-silver" },
+        GOLD: { coins: 2500, cueSkin: "royal-gold", frame: "frame-gold" },
+        DIAMOND: { coins: 5000, cueSkin: "neon", frame: "frame-diamond" }
+    },
+    // Adversarial: must never be rendered.
+    hiddenPoint: "HIDDEN-SENTINEL-999",
+    hiddenSkill: 424242,
+    walletBalance: "WALLET-SENTINEL-888",
+    usdtBalance: "USDT-SENTINEL-777"
+});
+
+const MY_SEASON_PAYLOAD = Object.freeze({
+    ok: true,
+    seasonId: "2026-12",
+    endsAt: "2027-01-01T00:00:00.000Z",
+    rating: 1372,
+    tier: "GOLD",
+    reward: { coins: 2500, cueSkin: "royal-gold", frame: "frame-gold" },
+    hiddenPoint: "HIDDEN-SENTINEL-999",
+    walletBalance: "WALLET-SENTINEL-888",
+    usdtBalance: "USDT-SENTINEL-777"
+});
+
+function makeSeasonsClient(overrides = {}) {
+    return {
+        seasonCalls: 0,
+        meCalls: 0,
+        async getSeason() {
+            this.seasonCalls += 1;
+            return overrides.season !== undefined
+                ? overrides.season
+                : { ...SEASON_PAYLOAD };
+        },
+        async getMySeason() {
+            this.meCalls += 1;
+            return overrides.me !== undefined
+                ? overrides.me
+                : { ...MY_SEASON_PAYLOAD };
+        }
+    };
+}
+
+// ============================================================
+section("A. SeasonsView pure helpers");
+// ============================================================
+
+{
+    check("A1 tier names read as words",
+        tierName("BRONZE") === "Bronze" &&
+        tierName("SILVER") === "Silver" &&
+        tierName("GOLD") === "Gold" &&
+        tierName("DIAMOND") === "Diamond" &&
+        tierName(null) === "Bronze");
+
+    check("A2 season end: date + days left while it runs",
+        formatSeasonEnd("2027-01-01T00:00:00.000Z",
+            Date.parse("2026-12-13T00:00:00.000Z")) ===
+            "Ends 1 Jan 2027 · 19 days left");
+
+    check("A3 one day left reads as one day, not days",
+        formatSeasonEnd("2026-12-14T00:00:00.000Z",
+            Date.parse("2026-12-13T12:00:00.000Z")) ===
+            "Ends 14 Dec 2026 · 1 day left");
+
+    check("A4 a past end reads as ended",
+        formatSeasonEnd("2026-12-01T00:00:00.000Z",
+            Date.parse("2026-12-13T00:00:00.000Z")) ===
+            "Season ended 1 Dec 2026");
+
+    check("A5 a bad date says nothing rather than a wrong date",
+        formatSeasonEnd("not-a-date") === "" &&
+        formatSeasonEnd(null) === "");
+
+    check("A6 a reward reads as Coins + cue skin + frame",
+        rewardText({ coins: 2500, cueSkin: "royal-gold", frame: "frame-gold" }) ===
+            "2500 Coins · cue skin royal-gold · frame frame-gold");
+
+    check("A7 a reward with no skin names only what it has",
+        rewardText({ coins: 500, cueSkin: null, frame: "frame-bronze" }) ===
+            "500 Coins · frame frame-bronze" &&
+        rewardText(null) === "No reward for this tier.");
+}
+
+// ============================================================
+section("B. SeasonsView render + failure + no hidden data");
+// ============================================================
+
+{
+    const view = new SeasonsView({
+        ws5Client: makeSeasonsClient(),
+        document: makeDocument()
+    });
+    await view.refresh();
+    const text = allText(view.element);
+    check("B1 the season, its end and the four tier rewards render",
+        text.includes("Season 2026-12") &&
+        text.includes("Ends 1 Jan 2027") &&
+        text.includes("Bronze") && text.includes("Silver") &&
+        text.includes("Gold") && text.includes("Diamond") &&
+        text.includes("500 Coins") && text.includes("2500 Coins"));
+
+    check("B2 my rating, my tier and my tier reward render",
+        text.includes("Gold · 1372 rating") &&
+        text.includes("Your tier reward at season end") &&
+        text.includes("cue skin royal-gold"));
+
+    check("B3 my tier is marked on the rewards table",
+        findByClass(view.element, "p3d-seasons__reward--mine").length === 2,
+        String(findByClass(view.element, "p3d-seasons__reward--mine").length));
+
+    check("B4 no hidden-point, wallet or USDT figure is rendered, " +
+        "even though the payloads carry them",
+        !text.includes("HIDDEN-SENTINEL-999") &&
+        !text.includes("424242") &&
+        !text.includes("WALLET-SENTINEL-888") &&
+        !text.includes("USDT-SENTINEL-777"));
+
+    check("B5 the reset note names the visible rating only",
+        text.includes("your visible rating resets to 1000"));
+}
+
+{
+    // API failure: never throws, leaves an error line.
+    const failing = new SeasonsView({
+        ws5Client: {
+            async getSeason() { return { ok: false, reason: "NETWORK_ERROR" }; },
+            async getMySeason() { return { ok: false, reason: "NETWORK_ERROR" }; }
+        },
+        document: makeDocument()
+    });
+    let result = null;
+    let threw = false;
+    try {
+        result = await failing.refresh();
+    } catch {
+        threw = true;
+    }
+    check("B6 a failed season call never throws and reports itself",
+        threw === false && result && result.ok === false &&
+        allText(failing.element).includes("could not be loaded"));
+
+    // A throwing client: same contract.
+    const throwing = new SeasonsView({
+        ws5Client: {
+            async getSeason() { throw new Error("boom"); },
+            async getMySeason() { throw new Error("boom"); }
+        },
+        document: makeDocument()
+    });
+    threw = false;
+    try {
+        result = await throwing.refresh();
+    } catch {
+        threw = true;
+    }
+    check("B7 a throwing client never throws either",
+        threw === false && result && result.ok === false);
+
+    // No client at all.
+    const none = new SeasonsView({ document: makeDocument() });
+    threw = false;
+    try {
+        result = await none.refresh();
+    } catch {
+        threw = true;
+    }
+    check("B8 no client is a reported failure, not a crash",
+        threw === false && result && result.reason === "NO_CLIENT");
+}
+
+{
+    // My season fails but the season itself loads: the season
+    // still renders, my section says it could not load.
+    const view = new SeasonsView({
+        ws5Client: makeSeasonsClient({
+            me: { ok: false, reason: "UNAVAILABLE" }
+        }),
+        document: makeDocument()
+    });
+    await view.refresh();
+    const text = allText(view.element);
+    check("B9 a failed my-season leaves the season up and says so",
+        text.includes("Season 2026-12") &&
+        text.includes("Your season could not be loaded"));
+}
+
+// ============================================================
+section("C. ClubsView pure helpers");
+// ============================================================
+
+{
+    check("C1 challenge statuses read as plain words",
+        challengeStatusLabel("open") ===
+            "Open — waiting for the other club" &&
+        challengeStatusLabel("accepted") ===
+            "Accepted — play it, then record the result" &&
+        challengeStatusLabel("played") === "Played" &&
+        challengeStatusLabel("weird") === "weird");
+
+    check("C2 a challenge reads as both clubs, format, status",
+        challengeText(
+            { fromClubId: "a", toClubId: "b", format: "duel", status: "open" },
+            (id) => (id === "a" ? "Rack Kings" : "Cue Crew")) ===
+            "Rack Kings vs Cue Crew · duel · Open — waiting for the other club");
+
+    check("C3 a played challenge names its winner",
+        challengeText(
+            { fromClubId: "a", toClubId: "b", format: "bracket",
+              status: "played", winnerClubId: "b" },
+            (id) => (id === "a" ? "Rack Kings" : "Cue Crew")) ===
+            "Rack Kings vs Cue Crew · bracket · Played · winner Cue Crew");
+}
+
+// ---- shared fake club payloads ----
+
+const MY_CLUB = Object.freeze({
+    id: "club-a",
+    name: "Rack Kings",
+    ownerId: "me-1",
+    memberCount: 3,
+    members: [
+        { userId: "me-1", role: "owner", joinedAt: "2026-12-01T00:00:00.000Z" },
+        { userId: "u-2", role: "member", joinedAt: "2026-12-02T00:00:00.000Z" }
+    ],
+    wins: 4,
+    matches: 6,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    hiddenPoint: "HIDDEN-SENTINEL-999",
+    walletBalance: "WALLET-SENTINEL-888"
+});
+
+const BOARD = Object.freeze([
+    { clubId: "club-a", name: "Rack Kings", wins: 4, matches: 6, members: 3 },
+    { clubId: "club-b", name: "Cue Crew", wins: 2, matches: 5, members: 12 },
+    { clubId: "club-c", name: "Spin Doctors", wins: 1, matches: 2, members: 5 }
+]);
+
+const CLUB_CHAT = Object.freeze({
+    ok: true,
+    messages: [
+        { username: "PlayerTwo", body: "Good game last night", kind: "message",
+          createdAt: "2026-12-12T10:00:00.000Z" },
+        { body: "Club challenge: Rack Kings beat Cue Crew (duel).",
+          kind: "system", createdAt: "2026-12-12T11:00:00.000Z" }
+    ],
+    slowMode: false
+});
+
+function makeClubsClient(overrides = {}) {
+    const calls = [];
+    const client = {
+        calls,
+        myClub: overrides.myClub !== undefined ? overrides.myClub : MY_CLUB,
+        board: overrides.board !== undefined ? overrides.board : BOARD,
+        chat: overrides.chat !== undefined ? overrides.chat : CLUB_CHAT,
+        async getMyClub() {
+            calls.push("getMyClub");
+            return overrides.getMyClub !== undefined
+                ? overrides.getMyClub
+                : { ok: true, club: client.myClub };
+        },
+        async getClubLeaderboard() {
+            calls.push("getClubLeaderboard");
+            return overrides.getClubLeaderboard !== undefined
+                ? overrides.getClubLeaderboard
+                : { ok: true, leaderboard: [...client.board] };
+        },
+        async createClub(name) {
+            calls.push(`createClub:${name}`);
+            return overrides.createClub !== undefined
+                ? overrides.createClub
+                : { ok: true, club: { ...MY_CLUB, name } };
+        },
+        async joinClub(clubId) {
+            calls.push(`joinClub:${clubId}`);
+            return overrides.joinClub !== undefined
+                ? overrides.joinClub
+                : { ok: true, club: { ...MY_CLUB, id: clubId } };
+        },
+        async leaveClub(clubId) {
+            calls.push(`leaveClub:${clubId}`);
+            return overrides.leaveClub !== undefined
+                ? overrides.leaveClub
+                : { ok: true, club: { ...MY_CLUB } };
+        },
+        async getClubChat(clubId) {
+            calls.push(`getClubChat:${clubId}`);
+            return overrides.getClubChat !== undefined
+                ? overrides.getClubChat
+                : { ...client.chat };
+        },
+        async postClubChat(clubId, text) {
+            calls.push(`postClubChat:${clubId}:${text}`);
+            return overrides.postClubChat !== undefined
+                ? overrides.postClubChat
+                : { ok: true, message: { username: "Me", body: text, kind: "message" } };
+        },
+        async throwClubChallenge(clubId, toClubId, format) {
+            calls.push(`throw:${clubId}:${toClubId}:${format}`);
+            return overrides.throwClubChallenge !== undefined
+                ? overrides.throwClubChallenge
+                : { ok: true, challenge: {
+                    id: "ch-1", fromClubId: clubId, toClubId,
+                    format, status: "open", winnerClubId: null } };
+        },
+        async acceptClubChallenge(challengeId) {
+            calls.push(`accept:${challengeId}`);
+            return overrides.acceptClubChallenge !== undefined
+                ? overrides.acceptClubChallenge
+                : { ok: true, challenge: {
+                    id: challengeId, fromClubId: "club-a", toClubId: "club-b",
+                    format: "duel", status: "accepted", winnerClubId: null } };
+        },
+        async recordClubChallengeResult(challengeId, winnerClubId) {
+            calls.push(`result:${challengeId}:${winnerClubId}`);
+            return overrides.recordClubChallengeResult !== undefined
+                ? overrides.recordClubChallengeResult
+                : { ok: true, challenge: {
+                    id: challengeId, fromClubId: "club-a", toClubId: "club-b",
+                    format: "duel", status: "played", winnerClubId } };
+        }
+    };
+    return client;
+}
+
+// ============================================================
+section("D. ClubsView render + flows + no money data");
+// ============================================================
+
+{
+    const client = makeClubsClient();
+    const view = new ClubsView({ ws5Client: client, document: makeDocument() });
+    await view.refresh();
+    const text = allText(view.element);
+    check("D1 my club renders: name, members, wins, matches",
+        text.includes("Rack Kings") &&
+        text.includes("3 members") &&
+        text.includes("4 wins") && text.includes("6 matches"));
+
+    check("D2 the leaderboard renders every club, in order",
+        text.includes("CLUB LEADERBOARD") &&
+        text.indexOf("Rack Kings") < text.indexOf("Cue Crew") &&
+        text.indexOf("Cue Crew") < text.indexOf("Spin Doctors"));
+
+    check("D3 club chat renders: a member line and a system line",
+        text.includes("PlayerTwo") &&
+        text.includes("Good game last night") &&
+        text.includes("Club challenge: Rack Kings beat Cue Crew (duel)."));
+
+    check("D4 the chat rules are stated on the screen",
+        text.includes("Same rules as Global Chat") &&
+        text.includes("max 200 characters"));
+
+    check("D5 the no-fee rule is stated on the screen",
+        text.includes("no entry fee"));
+
+    check("D6 no hidden-point or wallet figure is rendered",
+        !text.includes("HIDDEN-SENTINEL-999") &&
+        !text.includes("WALLET-SENTINEL-888"));
+
+    check("D7 no JOIN button while in a club",
+        buttonNamed(view.element, "JOIN") === undefined);
+
+    check("D8 a member can leave, and the chat + challenge " +
+        "sections exist",
+        buttonNamed(view.element, "LEAVE CLUB") !== undefined &&
+        text.includes("CLUB CHAT") &&
+        text.includes("CLUB VS CLUB CHALLENGES"));
+
+    // ---- challenge flow: throw, then record the result ----
+    // The DOM stub gives a select no value, so the target and
+    // format are picked the way a player would before throwing.
+    view.targetSelect.value = "club-b";
+    view.formatSelect.value = "duel";
+    const throwButton = buttonNamed(view.element, "THROW CHALLENGE");
+    throwButton.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    check("D9 throwing a challenge sends only the two club ids " +
+        "and the format, and shows the challenge",
+        client.calls.some((c) => c === "throw:club-a:club-b:duel") &&
+        allText(view.element).includes("Rack Kings vs Cue Crew"));
+
+    // The thrown challenge is open, so it offers no result
+    // yet. Accept it (as the challenged club would), and the
+    // two winner buttons appear.
+    await view._acceptChallenge("ch-1");
+    const wonButton = buttonNamed(view.element, "Rack Kings WON");
+    check("D10 an accepted challenge offers both winners",
+        client.calls.includes("accept:ch-1") &&
+        wonButton !== undefined &&
+        buttonNamed(view.element, "Cue Crew WON") !== undefined);
+
+    wonButton.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    check("D11 recording the result sends only the challenge " +
+        "id and the winning club id",
+        client.calls.includes("result:ch-1:club-a") &&
+        allText(view.element).includes("Rack Kings won the club challenge."));
+}
+
+{
+    // Accept flow: the challenged club accepts by id.
+    const client = makeClubsClient();
+    const view = new ClubsView({ ws5Client: client, document: makeDocument() });
+    await view.refresh();
+    await view._acceptChallenge("ch-9");
+    check("D12 accepting by id sends only the challenge id",
+        client.calls.includes("accept:ch-9") &&
+        view.challenges.some((c) => c.id === "ch-9" && c.status === "accepted"));
+
+    // Chat send: only the text goes.
+    view.chatInput.value = "Hello club";
+    await view._sendChat();
+    check("D13 sending a chat message sends only its text",
+        client.calls.includes("postClubChat:club-a:Hello club"));
+
+    // Leave.
+    await view._leaveClub();
+    check("D14 leaving sends only the club id",
+        client.calls.includes("leaveClub:club-a"));
+
+    // Empty message is refused before any call.
+    const before = client.calls.length;
+    view.chatInput.value = "   ";
+    await view._sendChat();
+    check("D15 an empty chat message is refused without a call",
+        client.calls.length === before &&
+        allText(view.element).includes("Type a message first."));
+}
+
+{
+    // No club yet: create form + join buttons, no chat section.
+    const client = makeClubsClient({ myClub: null });
+    const view = new ClubsView({ ws5Client: client, document: makeDocument() });
+    await view.refresh();
+    const text = allText(view.element);
+    check("D16 with no club: create form, join buttons, no chat",
+        text.includes("You are not in a club yet") &&
+        buttonNamed(view.element, "CREATE CLUB") !== undefined &&
+        buttonNamed(view.element, "JOIN") !== undefined &&
+        !text.includes("CLUB CHAT"));
+
+    view.createInput.value = "New Crew";
+    await view._createClub();
+    check("D17 creating a club sends only its name",
+        client.calls.includes("createClub:New Crew"));
+}
+
+{
+    // API failure: never throws, leaves an error line.
+    const view = new ClubsView({
+        ws5Client: {
+            async getMyClub() { return { ok: false, reason: "NETWORK_ERROR" }; },
+            async getClubLeaderboard() { return { ok: false, reason: "NETWORK_ERROR" }; }
+        },
+        document: makeDocument()
+    });
+    let result = null;
+    let threw = false;
+    try {
+        result = await view.refresh();
+    } catch {
+        threw = true;
+    }
+    check("D18 a failed clubs call never throws and reports itself",
+        threw === false && result && result.ok === false &&
+        allText(view.element).includes("could not be loaded"));
+}
+
+// ============================================================
+section("E. ReplaysView pure helpers");
+// ============================================================
+
+{
+    check("E1 chances read as whole percents",
+        formatChance(0.62) === "62%" &&
+        formatChance(1) === "100%" &&
+        formatChance(0) === "0%" &&
+        formatChance(null) === "—");
+
+    const nameOf = (id) => (id === "me-1" ? "PlayerOne" : "PlayerTwo");
+    check("E2 a shot line names the shot, the player, the pots",
+        shotLine({ n: 3, userId: "me-1", potted: [2, 5] }, nameOf) ===
+            "Shot 3 · PlayerOne · potted 2, 5");
+    check("E3 a shot with no pot, and a foul, read plainly",
+        shotLine({ n: 4, userId: "u-2", potted: [], foul: false }, nameOf) ===
+            "Shot 4 · PlayerTwo · no pot" &&
+        shotLine({ n: 5, userId: "me-1", potted: [], foul: true }, nameOf) ===
+            "Shot 5 · PlayerOne · no pot · foul");
+
+    check("E4 a coach line names the ball, the pocket, the chance",
+        coachLineText({
+            shotNumber: 4, targetBall: 3, pocket: "corner",
+            ghost: { x: 0.3, z: 0.4 },
+            direction: { x: 0.1, z: -0.2 },
+            objectDir: { x: 0.5, z: 0.5 },
+            power: 0.7, chance: 0.62, cutDeg: 12
+        }) === "Shot 4: pot ball 3 into the corner pocket — 62% " +
+            "chance, power 0.70. Aim the cue ball towards " +
+            "(0.1, -0.2). Ghost ball at (0.3, 0.4).");
+}
+
+// ---- shared fake replay payloads ----
+
+const REPLAY = Object.freeze({
+    matchId: "m-123",
+    players: [
+        { userId: "me-1", username: "PlayerOne" },
+        { userId: "u-2", username: "PlayerTwo" }
+    ],
+    shots: [
+        { n: 1, userId: "me-1", dir: { x: 0, z: 1 }, power: 0.8, spin: 0,
+          called: 2, first: null, potted: [2], foul: false, reason: null,
+          kept: true, over: false, at: "2026-12-12T10:00:00.000Z",
+          table: null, stakeUnits: "STAKE-SENTINEL-111",
+          payoutUnits: "PAYOUT-SENTINEL-222" },
+        { n: 2, userId: "u-2", dir: { x: 0.5, z: 0.5 }, power: 0.6, spin: 0,
+          called: 5, first: null, potted: [], foul: false, reason: null,
+          kept: true, over: false, at: "2026-12-12T10:01:00.000Z",
+          table: null, hiddenPoint: "HIDDEN-SENTINEL-999" },
+        { n: 3, userId: "me-1", dir: { x: -0.2, z: 1 }, power: 0.9, spin: 0,
+          called: 8, first: null, potted: [8], foul: false, reason: null,
+          kept: true, over: true, at: "2026-12-12T10:02:00.000Z",
+          table: null }
+    ],
+    shotCount: 3,
+    recordedAt: "2026-12-12T10:02:00.000Z"
+});
+
+const COACH = Object.freeze({
+    ok: true,
+    matchId: "m-123",
+    shots: [
+        { shotNumber: 2, targetBall: 5, pocket: "side",
+          ghost: { x: 0.3, z: 0.4 }, direction: { x: 0.1, z: -0.2 },
+          objectDir: { x: 0.5, z: 0.5 }, power: 0.7, chance: 0.62,
+          cutDeg: 12, hiddenPoint: "HIDDEN-SENTINEL-999",
+          walletAddress: "WALLET-SENTINEL-888" }
+    ],
+    missed: 1,
+    skippedNoTable: 0
+});
+
+function makeReplaysClient(overrides = {}) {
+    const calls = [];
+    return {
+        calls,
+        async getReplay(matchId) {
+            calls.push(`getReplay:${matchId}`);
+            return overrides.getReplay !== undefined
+                ? overrides.getReplay
+                : { ok: true, replay: REPLAY };
+        },
+        async getSlowMoLastShot(matchId) {
+            calls.push(`getSlowMo:${matchId}`);
+            return overrides.getSlowMoLastShot !== undefined
+                ? overrides.getSlowMoLastShot
+                : { ok: true, matchId,
+                    shot: REPLAY.shots[2], slowMoFactor: 0.25,
+                    phases: ["aim", "strike", "travel", "contact", "settle"] };
+        },
+        async shareReplay(matchId) {
+            calls.push(`share:${matchId}`);
+            return overrides.shareReplay !== undefined
+                ? overrides.shareReplay
+                : { ok: true, token: "tok-abc", matchId };
+        },
+        async getCoach(matchId) {
+            calls.push(`getCoach:${matchId}`);
+            return overrides.getCoach !== undefined
+                ? overrides.getCoach
+                : { ...COACH };
+        }
+    };
+}
+
+// ============================================================
+section("F. ReplaysView render + flows + no money data");
+// ============================================================
+
+{
+    const client = makeReplaysClient();
+    const view = new ReplaysView({ ws5Client: client, document: makeDocument() });
+    const result = await view.load("m-123");
+    const text = allText(view.element);
+    check("F1 loading a replay sends only the match id",
+        result && result.ok === true &&
+        client.calls.includes("getReplay:m-123"));
+
+    check("F2 the match renders: both players, the shot count",
+        text.includes("PlayerOne vs PlayerTwo") &&
+        text.includes("3 shots"));
+
+    check("F3 every recorded shot renders, shot by shot",
+        text.includes("Shot 1 · PlayerOne · potted 2") &&
+        text.includes("Shot 2 · PlayerTwo · no pot") &&
+        text.includes("Shot 3 · PlayerOne · potted 8 · match over"));
+
+    check("F4 the first shot is current, with a step counter",
+        text.includes("Shot 1 of 3") &&
+        findByClass(view.element, "p3d-replays__shot--current").length === 1);
+
+    check("F5 no stake, payout or hidden-point figure is rendered",
+        !text.includes("STAKE-SENTINEL-111") &&
+        !text.includes("PAYOUT-SENTINEL-222") &&
+        !text.includes("HIDDEN-SENTINEL-999"));
+
+    // Step through the shots.
+    buttonNamed(view.element, "NEXT SHOT").click();
+    check("F6 stepping forward moves the current shot",
+        view.currentShot === 1 &&
+        allText(view.element).includes("Shot 2 of 3"));
+    buttonNamed(view.element, "PREV SHOT").click();
+    check("F7 stepping back moves it back",
+        view.currentShot === 0 &&
+        allText(view.element).includes("Shot 1 of 3"));
+
+    // Slow-mo.
+    await view.slowMoLastShot();
+    check("F8 slow-mo shows the factor, the phases and the last shot",
+        client.calls.includes("getSlowMo:m-123") &&
+        allText(view.element).includes("0.25× speed") &&
+        allText(view.element).includes("aim → strike → travel → contact → settle") &&
+        allText(view.element).includes("Shot 3 · PlayerOne · potted 8"));
+
+    // Share.
+    await view.shareReplay();
+    check("F9 sharing mints a token link, and the link is the API path",
+        client.calls.includes("share:m-123") &&
+        allText(view.element).includes("/api/replays/share/tok-abc"));
+
+    // Coach.
+    await view.loadCoach();
+    const coachText = allText(view.element);
+    check("F10 the coach lines render with ball, pocket, chance",
+        client.calls.includes("getCoach:m-123") &&
+        coachText.includes("SHOT COACH") &&
+        coachText.includes("Shot 2: pot ball 5 into the side pocket") &&
+        coachText.includes("62% chance") &&
+        coachText.includes("1 missed shot"));
+
+    check("F11 the coach lines carry no hidden-point or wallet data",
+        !coachText.includes("HIDDEN-SENTINEL-999") &&
+        !coachText.includes("WALLET-SENTINEL-888"));
+}
+
+{
+    // Failure: unknown match, and a throwing client.
+    const view = new ReplaysView({
+        ws5Client: makeReplaysClient({
+            getReplay: { ok: false, reason: "REPLAY_NOT_FOUND" }
+        }),
+        document: makeDocument()
+    });
+    let result = null;
+    let threw = false;
+    try {
+        result = await view.load("m-missing");
+    } catch {
+        threw = true;
+    }
+    check("F12 an unknown match never throws and says so",
+        threw === false && result && result.ok === false &&
+        result.reason === "REPLAY_NOT_FOUND" &&
+        allText(view.element).includes("could not be loaded"));
+
+    const throwing = new ReplaysView({
+        ws5Client: {
+            async getReplay() { throw new Error("boom"); }
+        },
+        document: makeDocument()
+    });
+    threw = false;
+    try {
+        result = await throwing.load("m-123");
+    } catch {
+        threw = true;
+    }
+    check("F13 a throwing client never throws either",
+        threw === false && result && result.ok === false);
+
+    const empty = new ReplaysView({
+        ws5Client: makeReplaysClient(),
+        document: makeDocument()
+    });
+    check("F14 an empty match id is refused without a call",
+        (await empty.load("   ")).reason === "EMPTY_MATCH_ID");
+
+    check("F15 refresh with no match loaded is a reported no-op",
+        (await empty.refresh()).reason === "NO_MATCH");
+}
+
+// ============================================================
+section("G. wiring: views, menus, main3d");
+// ============================================================
+
+{
+    check("G1 the three views exist in ViewState",
+        VIEW.SEASONS === "SEASONS" &&
+        VIEW.CLUBS === "CLUBS" &&
+        VIEW.REPLAYS === "REPLAYS");
+
+    const vs = new ViewState();
+    const doc = makeDocument();
+    const el = () => {
+        const n = doc.createElement("div");
+        return n;
+    };
+    const seasonsEl = el();
+    const clubsEl = el();
+    const replaysEl = el();
+    check("G2 the three views register and show, hiding each other",
+        vs.register(VIEW.SEASONS, seasonsEl) === true &&
+        vs.register(VIEW.CLUBS, clubsEl) === true &&
+        vs.register(VIEW.REPLAYS, replaysEl) === true &&
+        vs.show(VIEW.SEASONS) === true &&
+        vs.isVisible(VIEW.SEASONS) === true &&
+        vs.isVisible(VIEW.CLUBS) === false &&
+        vs.show(VIEW.CLUBS) === true &&
+        vs.isVisible(VIEW.SEASONS) === false &&
+        vs.isVisible(VIEW.CLUBS) === true);
+}
+
+{
+    check("G3 the bottom menu carries all three, each with its icon",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() ===
+            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays" &&
+        ["seasons", "clubs", "replays"].every((id) =>
+            typeof NAV_ICONS[id] === "string" &&
+            NAV_ICONS[id].startsWith("<svg")));
+}
+
+{
+    // The lobby menu carries them too, with icons, in order.
+    const lobby = new LobbyView({
+        authClient: { userId: "playerA", accessToken: "t", logout() {} },
+        walletClient: {
+            async getMyWallet() {
+                return { ok: true, wallet: {
+                    availableBalance: 0, lockedBalance: 0, currency: "USDT"
+                } };
+            }
+        },
+        document: makeDocument(),
+        onNavigate: () => {}
+    });
+    const ids = Object.keys(lobby.navEls);
+    check("G4 the lobby menu carries them after CHALLENGES",
+        ids.slice(-3).join() === "seasons,clubs,replays",
+        ids.join());
+    check("G5 each navigates with one click handler",
+        ["seasons", "clubs", "replays"].every((id) =>
+            lobby.navEls[id].listenerCount("click") === 1));
+}
+
+{
+    const main = read("../../main3d.js");
+    check("G6 main3d builds the three views on Ws5Client",
+        /import SeasonsView from "\.\/ui\/SeasonsView\.js";/.test(main) &&
+        /import ClubsView from "\.\/ui\/ClubsView\.js";/.test(main) &&
+        /import ReplaysView from "\.\/ui\/ReplaysView\.js";/.test(main) &&
+        /import Ws5Client from "\.\.\/network\/Ws5Client\.js";/.test(main) &&
+        /new SeasonsView\(\{\s*ws5Client: Ws5Client,/.test(main) &&
+        /new ClubsView\(\{\s*ws5Client: Ws5Client,/.test(main) &&
+        /new ReplaysView\(\{\s*ws5Client: Ws5Client,/.test(main));
+
+    check("G7 main3d registers the three views with ViewState",
+        /viewState\.register\(VIEW\.SEASONS, seasonsView\.element\);/.test(main) &&
+        /viewState\.register\(VIEW\.CLUBS, clubsView\.element\);/.test(main) &&
+        /viewState\.register\(VIEW\.REPLAYS, replaysView\.element\);/.test(main));
+
+    check("G8 the lobby routes to them, refetching on entry",
+        /if \(id === "seasons"\) \{\s*viewState\.show\(VIEW\.SEASONS\);\s*seasonsView\.refresh\(\);/.test(main) &&
+        /if \(id === "clubs"\) \{\s*viewState\.show\(VIEW\.CLUBS\);\s*clubsView\.refresh\(\);/.test(main) &&
+        /if \(id === "replays"\) \{\s*viewState\.show\(VIEW\.REPLAYS\);\s*replaysView\.refresh\(\);/.test(main));
+
+    check("G9 the bottom menu shows on their pages, and their " +
+        "BACK TO LOBBY buttons are hidden like the other pages",
+        /\[VIEW\.SEASONS\]: "seasons",/.test(main) &&
+        /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
+        /\[VIEW\.REPLAYS\]: "replays"/.test(main) &&
+        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView\]\)/.test(main));
+}
+
+console.log(`\n  ${passed} passed, ${failed} failed\n`);
+
+process.exit(failed === 0 ? 0 : 1);

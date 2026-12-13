@@ -69,7 +69,14 @@ export const VIEW = Object.freeze({
     // 2026-12-12. Challenges: the CoC-style challenge board
     // (ChallengeService + ChallengesBoard). Reachable only from
     // the lobby, like TOURNAMENT.
-    CHALLENGES: "CHALLENGES"
+    CHALLENGES: "CHALLENGES",
+
+    // 2026-12-13. WS5 views: Seasons (SeasonService), Clubs
+    // (ClubService) and Replays (ReplayService + ShotCoach).
+    // Reachable only from the lobby, like CHALLENGES.
+    SEASONS: "SEASONS",
+    CLUBS: "CLUBS",
+    REPLAYS: "REPLAYS"
 });
 
 /** True for a name that is one of the known views. */

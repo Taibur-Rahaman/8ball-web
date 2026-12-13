@@ -167,6 +167,16 @@ const NAV_ITEMS = [
     // (ChallengesBoard, backed by /api/challenges), so it is
     // `active` and `navigates` like the others.
     { id: "challenges", label: "CHALLENGES", active: true,
+        navigates: true },
+    // 2026-12-13: SEASONS, CLUBS and REPLAYS are real screens
+    // now (SeasonsView / ClubsView / ReplaysView, backed by
+    // /api/seasons, /api/clubs and /api/replays + /api/coach),
+    // so they are `active` and `navigates` like the others.
+    { id: "seasons", label: "SEASONS", active: true,
+        navigates: true },
+    { id: "clubs", label: "CLUBS", active: true,
+        navigates: true },
+    { id: "replays", label: "REPLAYS", active: true,
         navigates: true }
 ];
 
@@ -185,7 +195,12 @@ export const NAV_ICONS = Object.freeze({
     tournament: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5a3 3 0 0 0 3.2 4M16.5 6h3a3 3 0 0 1-3.2 4M12 13.5V17M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
     friends: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c.5-3.4 3-5.4 6.2-5.4s5.7 2 6.2 5.4"/><path d="M15.5 5.4a3.2 3.2 0 0 1 0 6.2M17.4 14.3c2 .6 3.4 2.4 3.8 5.2"/></svg>',
     challenges: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>',
-    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>'
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>',
+    // 2026-12-13: WS5 views (SeasonsView / ClubsView /
+    // ReplaysView), same static line drawings as the rest.
+    seasons: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>',
+    clubs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c.5-3.4 3-5.4 6.2-5.4 1.5 0 2.9.4 4 1.2"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M17.5 14.5c2 .7 3.3 2.5 3.7 5"/></svg>',
+    replays: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>'
 });
 
 const CSS = `

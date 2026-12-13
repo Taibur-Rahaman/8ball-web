@@ -81,7 +81,14 @@ export const PAGE_NAV_ITEMS = Object.freeze([
     // 2026-12-12: challenges board (WS1). (Note: "chat" is not
     // in this list either - that belongs to the Global Chat
     // workstream, not this edit.)
-    Object.freeze({ id: "challenges", label: "CHALLENGES" })
+    Object.freeze({ id: "challenges", label: "CHALLENGES" }),
+    // 2026-12-13: WS5 views (SeasonsView / ClubsView /
+    // ReplaysView). Ten entries now: the labels already
+    // ellipsised on a narrow phone at seven, so the menu does
+    // not grow wider - each entry simply takes a smaller share.
+    Object.freeze({ id: "seasons", label: "SEASONS" }),
+    Object.freeze({ id: "clubs", label: "CLUBS" }),
+    Object.freeze({ id: "replays", label: "REPLAYS" })
 ]);
 
 function ensureStyle(doc) {
