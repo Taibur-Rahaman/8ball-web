@@ -349,6 +349,30 @@ export class ChatService {
             };
         }
 
+        // ---- 2026-12-13: the new-account hourly check lives
+        // HERE, before the rate check, on purpose. It used to
+        // sit below the rate check, and its `await countSince`
+        // fell between the rate decision and the `times.push`
+        // below — so N concurrent posts from one new account
+        // all read the same empty `times`, all passed, and all
+        // were stored (LoadTest L30: 2 of 12 concurrent posts
+        // got through). Now the rate decision, the duplicate
+        // check and the push are one synchronous stretch with
+        // no await in between, so concurrent calls serialize
+        // on the event loop and at most one passes per window.
+        // Precedence change, both 429: a new account over its
+        // hourly cap now gets NEW_ACCOUNT_LIMIT even when it
+        // would also be rate-limited. The extra cost is one
+        // SELECT COUNT per post attempt for new accounts only.
+        if (isNewAccount(account, nowMs)) {
+            const hourAgo = new Date(nowMs - 60 * 60 * 1000);
+            const sentLastHour =
+                await this.store.countSince(userId, hourAgo);
+            if (sentLastHour >= CHAT_NEW_ACCOUNT_MAX_PER_HOUR) {
+                return { ok: false, error: "NEW_ACCOUNT_LIMIT" };
+            }
+        }
+
         const state = this._rate.get(userId) || {
             times: [],
             lastBody: null,
@@ -375,15 +399,6 @@ export class ChatService {
                 error: "RATE_LIMITED",
                 retryAfterMs: result.retryAfterMs
             };
-        }
-
-        if (isNewAccount(account, nowMs)) {
-            const hourAgo = new Date(nowMs - 60 * 60 * 1000);
-            const sentLastHour =
-                await this.store.countSince(userId, hourAgo);
-            if (sentLastHour >= CHAT_NEW_ACCOUNT_MAX_PER_HOUR) {
-                return { ok: false, error: "NEW_ACCOUNT_LIMIT" };
-            }
         }
 
         if (state.lastBody === body) {

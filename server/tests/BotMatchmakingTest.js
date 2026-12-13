@@ -31,6 +31,7 @@
 import "dotenv/config";
 
 import {
+    assertNotProduction,
     checkCreateDatabasePermission,
     createScratchDatabase,
     migrateScratchDatabase,
@@ -200,11 +201,17 @@ section("pure: registry + audit log (fresh instances)");
 
 // ============================================================
 // DATABASE — scratch only, skips cleanly without one
+// (PaymentIntentTest shape: create, then try { migrate;
+// redirect; all work } finally { end pools; cleanup }, so
+// the scratch database reaches its cleanup on every path —
+// see support/scratchLifecycleAudit.js, enforced by
+// ScratchCleanupAndSweepTest F2)
 // ============================================================
 
 console.log("\n  -- database: practice queue, fill, finish --");
 
-let scratch = null;
+let pool = null;
+let appPool = null;
 
 {
     const permission = await checkCreateDatabasePermission();
@@ -219,22 +226,20 @@ let scratch = null;
         console.log(`\nBOT MATCHMAKING: ${passed} passed, ${failed} failed (pure only)\n`);
         process.exit(failed === 0 ? 0 : 1);
     }
+}
 
-    scratch = scratchDatabaseName();
+const scratch = scratchDatabaseName();
+assertNotProduction(scratch);
 
-    await createScratchDatabase(scratch);
+await createScratchDatabase(scratch);
 
-    try {
-        await migrateScratchDatabase(scratch);
-        redirectProcessToScratch(scratch);
-    } catch (error) {
-        await cleanupScratchDatabase(scratch);
-        throw error;
-    }
+try {
+
+    await migrateScratchDatabase(scratch);
+    redirectProcessToScratch(scratch);
 
     console.log(`  scratch database : ${scratch}`);
     console.log("  production       : REFUSED");
-}
 
 const bootstrapFailed = async (error) => {
     await cleanupScratchDatabase(scratch);
@@ -254,7 +259,7 @@ const {
     __sweepOnlyTheseMatchIdsForTests
 } = await import("../bots/botMatchmaking.js").catch(bootstrapFailed);
 
-const pool = await (async () => scratchPool(scratch))()
+pool = await (async () => scratchPool(scratch))()
     .catch(bootstrapFailed);
 
 let dbFailed = false;
@@ -752,10 +757,20 @@ if (!dbFailed) {
     await pool.end().catch(() => {});
 }
 
-// ---- teardown ----
-if (scratch) {
+} finally {
+
+    // End BOTH pools before dropping the scratch database:
+    // the test's scratchPool and the application pool the
+    // services use (PaymentIntentTest pattern). Dropping the
+    // database first terminates their idle connections and
+    // the application pool's error handler logs the noise
+    // after every passing run.
+    try { if (pool) await pool.end(); } catch { /* already closed */ }
+    appPool = (await import("../config/database.js")).default;
+    try { if (appPool) await appPool.end(); } catch { /* already closed */ }
     await cleanupScratchDatabase(scratch);
+
 }
 
 console.log(`\nBOT MATCHMAKING: ${passed} passed, ${failed} failed\n`);
-process.exit(failed === 0 ? 0 : 1);
+process.exitCode = failed === 0 ? 0 : 1;

@@ -35,6 +35,7 @@ process.env.REFRESH_TOKEN_SECRET ||= "test-dummy-refresh-123";
 import "dotenv/config";
 
 import {
+    assertNotProduction,
     checkCreateDatabasePermission,
     createScratchDatabase,
     migrateScratchDatabase,
@@ -98,35 +99,50 @@ section("pure: Elo swing for a challenge result");
 }
 
 // ============================================================
-// DATABASE - scratch only, decides the DB section
+// DATABASE - scratch only (PaymentIntentTest shape:
+// create, then try { migrate; redirect; all work }
+// finally { end pools; cleanup }, so the scratch database
+// reaches its cleanup on every path — see
+// support/scratchLifecycleAudit.js, enforced by
+// ScratchCleanupAndSweepTest F2)
 // ============================================================
 
-let scratch = null;
 let dbReady = false;
+let dbError = null;
+let pool = null;
+let appPool = null;
 
 {
     const permission = await checkCreateDatabasePermission();
 
     if (!permission.ok) {
+        // Skipped, not passed: exit 2 BEFORE any create, so
+        // the exit can never skip a cleanup.
         console.log(`\n  DB section SKIPPED - ${permission.reason}\n`);
-    } else {
-        scratch = scratchDatabaseName();
-        await createScratchDatabase(scratch);
-        try {
-            await migrateScratchDatabase(scratch);
-            redirectProcessToScratch(scratch);
-            dbReady = true;
-        } catch (error) {
-            await cleanupScratchDatabase(scratch);
-            throw error;
-        }
-        console.log(`  scratch database : ${scratch}`);
-        console.log("  production       : REFUSED");
+        console.log(
+            "  NOTE: the DB section did not run - no disposable " +
+            "database was available. The memory section above is " +
+            "the only evidence in this run; the Postgres claims " +
+            "(SAVEPOINT, rating_after guard, FINISHED rows, " +
+            "leaderboard, match history) are NOT verified by it.\n");
+        process.exit(2);
     }
 }
 
-// ---- IMPORTED AFTER THE REDIRECT (or, without one, after
-// the decision not to redirect) ----
+const scratch = scratchDatabaseName();
+assertNotProduction(scratch);
+console.log(`  scratch database : ${scratch}`);
+console.log("  production       : REFUSED");
+
+await createScratchDatabase(scratch);
+
+try {
+
+    await migrateScratchDatabase(scratch);
+    redirectProcessToScratch(scratch);
+    dbReady = true;
+
+// ---- IMPORTED AFTER THE REDIRECT, INSIDE THE TRY ----
 // The memory store never touches the pool, so the memory
 // section is meaningful either way; the Postgres store
 // reads the pool this import builds, which is the scratch
@@ -136,7 +152,7 @@ const { default: ChallengeService, MemoryChallengeStore } =
 const { default: RankingService } =
     await import("../services/RankingService.js");
 
-const pool = dbReady ? await scratchPool(scratch) : null;
+pool = await scratchPool(scratch);
 
 // ============================================================
 // MEMORY - always runs
@@ -629,13 +645,9 @@ section("memory: history shows challenge win-rate and streak");
 // DATABASE - real Postgres, scratch only
 // ============================================================
 
-// A throw inside the DB section must not strand the scratch
-// database: the section runs inside try/catch and cleanup
-// below always runs, then the error is reported and the run
-// exits 1.
-let dbError = null;
-
-if (dbReady) {
+// A throw inside the DB section is caught below into
+// dbError; the outer finally always cleans up, then the
+// error is reported and the run exits 1.
 
   try {
 
@@ -1068,8 +1080,6 @@ if (dbReady) {
     dbError = error;
   }
 
-}
-
 // ============================================================
 // ROUTE - GET /mine returns the stats block
 // ============================================================
@@ -1126,21 +1136,19 @@ section("route: GET /mine carries challenge stats");
     }
 }
 
-// ============================================================
-// CLEANUP + EXIT
-// ============================================================
+} finally {
 
-if (dbReady) {
     // End BOTH pools before dropping the scratch database:
     // the test's scratchPool and the application pool the
     // services use (PaymentIntentTest pattern). Dropping the
     // database first terminates their idle connections and
     // the application pool's error handler logs the noise
     // after every passing run.
-    try { await pool.end(); } catch { /* already closed */ }
-    const appPool = (await import("../config/database.js")).default;
-    try { await appPool.end(); } catch { /* already closed */ }
+    try { if (pool) await pool.end(); } catch { /* already closed */ }
+    appPool = (await import("../config/database.js")).default;
+    try { if (appPool) await appPool.end(); } catch { /* already closed */ }
     await cleanupScratchDatabase(scratch);
+
 }
 
 if (dbError) {
@@ -1148,23 +1156,10 @@ if (dbError) {
     console.log(
         `\nCHALLENGE RATING MOVEMENT: ${passed} passed, ` +
         `${failed} failed (DB SECTION CRASHED)\n`);
-    process.exit(1);
-}
-
-if (!dbReady) {
-    console.log(
-        "\n  NOTE: the DB section did not run - no disposable " +
-        "database was available. The memory section above is " +
-        "the only evidence in this run; the Postgres claims " +
-        "(SAVEPOINT, rating_after guard, FINISHED rows, " +
-        "leaderboard, match history) are NOT verified by it.\n");
+    process.exitCode = 1;
+} else {
     console.log(
         `\nCHALLENGE RATING MOVEMENT: ${passed} passed, ` +
-        `${failed} failed (memory + route only, DB SKIPPED)\n`);
-    process.exit(failed === 0 ? 0 : 1);
+        `${failed} failed\n`);
+    process.exitCode = failed === 0 ? 0 : 1;
 }
-
-console.log(
-    `\nCHALLENGE RATING MOVEMENT: ${passed} passed, ` +
-    `${failed} failed\n`);
-process.exit(failed === 0 ? 0 : 1);
