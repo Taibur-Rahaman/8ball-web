@@ -70,12 +70,17 @@ const ENTRY_FEE = 2_000_000;
 const START_BALANCE = 50_000_000;
 const POOL = ENTRY_FEE * 4;
 
-// A 4-player bracket pays TWO placings - there is no third-place
-// play-off - so 70/20/10 renormalises to 7778/2222 bps.
-// Hardcoded on purpose: importing the module under test to
-// compute its own expected answer would assert nothing.
-const CHAMPION_PRIZE = 6_222_400;
-const RUNNER_UP_PRIZE = 1_777_600;
+// A 4-player bracket pays ONE placing - the champion takes the
+// whole net pool (winner takes all, decided 2026-12-06) after
+// the 10% platform fee. Hardcoded on purpose: importing the
+// module under test to compute its own expected answer would
+// assert nothing. Re-baselined 2026-12-13: the old 70/20/10
+// split (renormalised to 7778/2222 bps for a 4-player field)
+// predates that decision.
+const PLATFORM_FEE = 800_000;
+const NET_POOL = POOL - PLATFORM_FEE;
+const CHAMPION_PRIZE = 7_200_000;
+const RUNNER_UP_PRIZE = 0;
 
 console.log("\nTOURNAMENT POSTGRESQL INTEGRATION\n");
 
@@ -667,8 +672,11 @@ try {
              WHERE tournament_id = $1 AND user_id = $2`,
             [cup.id, champion])).status === "CHAMPION");
 
-    check("E7 the pool finalised equals the pool collected",
-        finalized.poolUnits === POOL,
+    check("E7 the pool finalised equals the pool collected, the " +
+        "fee is 800000 and the net pool is 7200000",
+        finalized.poolUnits === POOL &&
+        finalized.platformFee === PLATFORM_FEE &&
+        finalized.netPoolUnits === NET_POOL,
         `${finalized.poolUnits} vs ${POOL}`);
 
     // ---- MONEY CONSERVATION - the point of this file ----
@@ -678,8 +686,11 @@ try {
          WHERE type = 'TOURNAMENT_PRIZE' AND reference_id = $1`,
         [cup.id]);
 
-    check("E8 SUM(payouts) == POOL, EXACTLY",
-        paidOut === POOL, `${paidOut} vs ${POOL}`);
+    // Re-baselined 2026-12-13 (winner takes all + 10% fee, decided
+    // 2026-12-06): the prizes total the NET pool, not the gross
+    // pool - the 800,000 fee sits in platform_fees.
+    check("E8 SUM(payouts) == NET POOL (pool minus the 10% fee), EXACTLY",
+        paidOut === NET_POOL, `${paidOut} vs ${NET_POOL}`);
 
     // ---- ONE PLACING, ONE ROW ----
     //
@@ -694,17 +705,20 @@ try {
         String(await ledgerRows(
             champion, "TOURNAMENT_PRIZE", cup.id)));
 
-    check("E8b the runner-up has EXACTLY ONE prize ledger row",
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): the runner-up is paid nothing by design, so
+    // there is no runner-up prize row at all.
+    check("E8b the runner-up has NO prize ledger row",
         await ledgerRows(
-            runnerUp, "TOURNAMENT_PRIZE", cup.id) === 1,
+            runnerUp, "TOURNAMENT_PRIZE", cup.id) === 0,
         String(await ledgerRows(
             runnerUp, "TOURNAMENT_PRIZE", cup.id)));
 
-    check("E8c the tournament wrote one row per paid placing",
+    check("E8c the tournament wrote one row for the one paid placing",
         await num(
             `SELECT COUNT(*)::int AS n FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE'
-             AND reference_id = $1`, [cup.id]) === 2);
+             AND reference_id = $1`, [cup.id]) === 1);
 
     check("E8d the champion's single row carries the whole prize",
         await num(
@@ -730,17 +744,20 @@ try {
         (await wallet(runnerUp)).available -
         before[runnerUp].available;
 
-    check("E9 the champion received 7778 bps of the pool",
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): the champion takes the whole net pool; the
+    // runner-up receives nothing.
+    check("E9 the champion received the whole net pool",
         championGain === CHAMPION_PRIZE,
         `${championGain} vs ${CHAMPION_PRIZE}`);
 
-    check("E10 the runner-up received 2222 bps of the pool",
+    check("E10 the runner-up received nothing",
         runnerUpGain === RUNNER_UP_PRIZE,
         `${runnerUpGain} vs ${RUNNER_UP_PRIZE}`);
 
-    check("E11 the two prizes are the WHOLE pool",
-        championGain + runnerUpGain === POOL,
-        `${championGain + runnerUpGain} vs ${POOL}`);
+    check("E11 the prizes total the WHOLE net pool",
+        championGain + runnerUpGain === NET_POOL,
+        `${championGain + runnerUpGain} vs ${NET_POOL}`);
 
     const eliminated = players.filter(
         (id) => id !== champion && id !== runnerUp);
@@ -786,12 +803,15 @@ try {
         refinalized.success === true &&
         refinalized.alreadyFinalized === true);
 
+    // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+    // second finalisation credited nobody, so the paid total is
+    // still the NET pool.
     check("E19 and credited NOBODY",
         await num(
             `SELECT COALESCE(SUM(amount), 0)::bigint AS n
              FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE'
-             AND reference_id = $1`, [cup.id]) === POOL);
+             AND reference_id = $1`, [cup.id]) === NET_POOL);
 
     check("E20 the champion's balance did not move again",
         (await wallet(champion)).available -
@@ -801,11 +821,13 @@ try {
         await ledgerRows(
             champion, "TOURNAMENT_PRIZE", cup.id) === 1);
 
-    check("E20b and the tournament still has two in total",
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): one prize row in total.
+    check("E20b and the tournament still has one in total",
         await num(
             `SELECT COUNT(*)::int AS n FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE'
-             AND reference_id = $1`, [cup.id]) === 2);
+             AND reference_id = $1`, [cup.id]) === 1);
 
     check("E21 no escrow was released beyond its amount",
         await num(
@@ -852,12 +874,14 @@ try {
             .length === 1,
         `${finA.alreadyFinalized} / ${finB.alreadyFinalized}`);
 
-    check("E23 and the total paid is still exactly the pool",
+    // Re-baselined 2026-12-13 (fee decided 2026-12-06): the total
+    // paid is the NET pool.
+    check("E23 and the total paid is still exactly the net pool",
         await num(
             `SELECT COALESCE(SUM(amount), 0)::bigint AS n
              FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE'
-             AND reference_id = $1`, [twinCup.id]) === POOL);
+             AND reference_id = $1`, [twinCup.id]) === NET_POOL);
 
     check("E24 the winner has exactly one prize ledger row",
         await ledgerRows(
@@ -866,11 +890,13 @@ try {
         String(await ledgerRows(
             twinFinalSeats[0], "TOURNAMENT_PRIZE", twinCup.id)));
 
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): one prize row in total.
     check("E24a a concurrent finalise wrote no extra placing row",
         await num(
             `SELECT COUNT(*)::int AS n FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE'
-             AND reference_id = $1`, [twinCup.id]) === 2);
+             AND reference_id = $1`, [twinCup.id]) === 1);
 
     check("E24b no player holds two prize rows for one tournament",
         await num(
@@ -1212,9 +1238,19 @@ try {
 
     const expected = START_BALANCE * accounted.length;
 
+    // Re-baselined 2026-12-13 (fee decided 2026-12-06): two
+    // tournaments finalised above (the cup and the twin cup),
+    // each keeping an 800,000 platform fee. The wallets hold the
+    // starting balances less the fees; the fees themselves sit in
+    // platform_fees, so the conservation equation counts them.
+    const totalFees = await num(
+        `SELECT COALESCE(SUM(fee_units), 0)::bigint AS n
+         FROM platform_fees`);
+
     check("I1 no money was created or destroyed, anywhere",
-        totalAvailable + totalLocked === expected,
-        `${totalAvailable} + ${totalLocked} vs ${expected}`);
+        totalAvailable + totalLocked + totalFees === expected,
+        `${totalAvailable} + ${totalLocked} + ${totalFees} ` +
+        `vs ${expected}`);
 
     check("I2 the only locked funds are the one open entry",
         totalLocked === ENTRY_FEE,
@@ -3990,9 +4026,16 @@ try {
         // The two-player pot, exactly as the brief states it.
         const M_POT = 8_000_000n;
 
+        // The 10% platform fee (decided 2026-12-06) and the
+        // winner's payout: the pot minus the fee. Re-baselined
+        // 2026-12-13: the old pins paid the winner the whole pot.
+        const M_PLATFORM_FEE = 800_000n;
+        const M_PAYOUT = M_POT - M_PLATFORM_FEE;
+
         // e1 / e2 after joining the 1v1; e2 after winning it.
         const M_AFTER_JOIN = M_START - M_FEE - M_STAKE_UNITS;
-        const M_WINNER_AFTER = M_START - M_FEE + M_STAKE_UNITS;
+        const M_WINNER_AFTER =
+            M_AFTER_JOIN + M_PAYOUT;
 
         const mRows = async (sql, params = []) =>
             (await db.query(sql, params)).rows;
@@ -4408,7 +4451,8 @@ try {
             check("M4 settleMatch(m, e2) - exactly two arguments - took " +
                 "the PAID path: success, status SETTLED (not " +
                 "TOURNAMENT_ADVANCE), winner e2 (seat 2), loser e1, each " +
-                "stake M_STAKE and a pot of exactly two stakes",
+                "stake M_STAKE and a pot of exactly two stakes, a 10% " +
+                "platform fee of 800000 and a winner payout of 7200000",
                 Boolean(settled) && settled.success === true &&
                 settled.status === "SETTLED" &&
                 String(settled.matchId) === m &&
@@ -4416,7 +4460,9 @@ try {
                 String(settled.loserUserId) === e1 &&
                 settled.winnerStake === M_STAKE &&
                 settled.loserStake === M_STAKE &&
-                settled.totalPot === M_STAKE * 2,
+                settled.totalPot === M_STAKE * 2 &&
+                settled.platformFee === Number(M_PLATFORM_FEE) &&
+                settled.winnerPayout === Number(M_PAYOUT),
                 JSON.stringify({ ...settled, progression: undefined }));
 
             // ---- S2: immediately after it ----
@@ -4454,16 +4500,19 @@ try {
             const movedW = moved(e2);
             const movedL = moved(e1);
 
-            check("M6 the winner e2 gains EXACTLY 10,000,000 available - " +
-                "the two-player pot - and releases its stake, ending at " +
-                "START - ENTRY_FEE + M_STAKE / ENTRY_FEE; the loser e1 " +
+            // Re-baselined 2026-12-13 (10% fee, decided 2026-12-06):
+            // the winner gains the pot minus the fee, 7,200,000.
+            check("M6 the winner e2 gains EXACTLY 7,200,000 available - " +
+                "the two-player pot minus the 10% platform fee - and " +
+                "releases its stake, ending at START - ENTRY_FEE - " +
+                "M_STAKE + 7,200,000 / ENTRY_FEE; the loser e1 " +
                 "receives no winnings (available unchanged) and its stake " +
                 "leaves locked, ending at START - ENTRY_FEE - M_STAKE / " +
                 "ENTRY_FEE; the bystanders e3/e4 are identical",
                 s1.wallets.length === 4 && s2.wallets.length === 4 &&
                 Boolean(movedW) && Boolean(movedL) &&
-                movedW.available === M_POT &&
-                movedW.available === 2n * M_STAKE_UNITS &&
+                movedW.available === M_PAYOUT &&
+                M_PAYOUT === M_POT - M_PLATFORM_FEE &&
                 movedW.locked === -M_STAKE_UNITS &&
                 movedL.available === 0n &&
                 movedL.locked === -M_STAKE_UNITS &&
@@ -4513,18 +4562,20 @@ try {
 
             const censusTypes = [...new Set([...c1.keys(), ...c2.keys()])];
 
+            // Re-baselined 2026-12-13 (10% fee, decided 2026-12-06):
+            // one MATCH_WIN of 7,200,000 - the pot minus the fee.
             check("M8 the settlement wrote EXACTLY two ledger rows in the " +
-                "whole database - one MATCH_WIN of 10,000,000 to e2 " +
-                "(START - ENTRY_FEE - M_STAKE -> START - ENTRY_FEE + " +
-                "M_STAKE) and one MATCH_LOSS of 0 to e1 (balance " +
-                "unchanged), both referencing the 1v1; every earlier " +
-                "entrant row is unchanged, and per-type totals moved only " +
-                "for MATCH_WIN and MATCH_LOSS",
+                "whole database - one MATCH_WIN of 7,200,000 to e2 " +
+                "(START - ENTRY_FEE - M_STAKE -> START - ENTRY_FEE - " +
+                "M_STAKE + 7,200,000) and one MATCH_LOSS of 0 to e1 " +
+                "(balance unchanged), both referencing the 1v1; every " +
+                "earlier entrant row is unchanged, and per-type totals " +
+                "moved only for MATCH_WIN and MATCH_LOSS",
                 s2.ledgerCount - s1.ledgerCount === 2 &&
                 newRows.length === 2 &&
                 Boolean(winRow) && Boolean(lossRow) &&
                 winRow.user_id === e2 && winRow.reference_id === m &&
-                winRow.amount === String(M_POT) &&
+                winRow.amount === String(M_PAYOUT) &&
                 winRow.before === String(M_AFTER_JOIN) &&
                 winRow.after === String(M_WINNER_AFTER) &&
                 lossRow.user_id === e1 && lossRow.reference_id === m &&
@@ -4540,7 +4591,7 @@ try {
                 censusTypes.every((type) => {
                     const d = censusDelta(type);
                     if (type === "MATCH_WIN") {
-                        return d.n === 1 && d.total === M_POT;
+                        return d.n === 1 && d.total === M_PAYOUT;
                     }
                     if (type === "MATCH_LOSS") {
                         return d.n === 1 && d.total === 0n;
@@ -4611,24 +4662,38 @@ try {
             const settledStakes = s2.matchEscrows.reduce(
                 (sum, e) => sum + BigInt(e.amount), 0n);
 
+            // Re-baselined 2026-12-13 (10% fee, decided 2026-12-06):
+            // the four entrants hold 800,000 less after the
+            // settlement - the fee, which sits in platform_fees -
+            // and the movements net to -800,000. The MATCH_WIN, the
+            // winner's gain and the payout are the same 7,200,000;
+            // the reported pot and the two settled stakes are the
+            // same 8,000,000 (payout + fee). The all-wallet total is
+            // 800,000 lower; the LOCKED tournament outstanding is
+            // unchanged.
             check("M11 money is conserved (BigInt): the four entrants hold " +
-                "4 x START before and after; the movements net to zero " +
-                "(+10,000,000 - 5,000,000 + 0 - 5,000,000); the MATCH_WIN, " +
-                "the winner's gain, the reported pot and the two settled " +
-                "stakes are the same 10,000,000; and the all-wallet total " +
-                "and the LOCKED tournament outstanding are unchanged " +
+                "4 x START before and 4 x START minus the 800000 fee " +
+                "after; the movements net to -800000 " +
+                "(+7,200,000 - 4,000,000 + 0 - 4,000,000); the MATCH_WIN, " +
+                "the winner's gain and the payout are the same 7,200,000, " +
+                "the reported pot and the two settled stakes are the same " +
+                "8,000,000; and the all-wallet total is 800000 lower " +
+                "while the LOCKED tournament outstanding is unchanged " +
                 "across the database",
                 s1.wallets.length === 4 && s2.wallets.length === 4 &&
                 totalOf(s1) === 4n * M_START &&
-                totalOf(s2) === 4n * M_START &&
-                netChange === 0n &&
+                totalOf(s2) === 4n * M_START - M_PLATFORM_FEE &&
+                netChange === -M_PLATFORM_FEE &&
                 Boolean(winRow) && Boolean(movedW) &&
                 Number.isSafeInteger(settled.totalPot) &&
                 BigInt(winRow.amount) === movedW.available &&
-                BigInt(settled.totalPot) === movedW.available &&
-                settledStakes === movedW.available &&
-                movedW.available === M_POT &&
-                s2.walletTotal === s1.walletTotal &&
+                BigInt(settled.totalPot) ===
+                    movedW.available + M_PLATFORM_FEE &&
+                settledStakes === BigInt(settled.totalPot) &&
+                movedW.available === M_PAYOUT &&
+                s2.walletTotal ===
+                    (BigInt(s1.walletTotal) - M_PLATFORM_FEE)
+                        .toString() &&
                 s2.tournamentOutstanding === s1.tournamentOutstanding,
                 `entrants=${totalOf(s1)}->${totalOf(s2)} ` +
                 `net=${netChange} ` +
@@ -4742,6 +4807,12 @@ try {
 
         // The two-player pot, exactly as the plan states it.
         const N_POT = 8_000_000n;
+
+        // The 10% platform fee (decided 2026-12-06) and the
+        // winner's payout. Re-baselined 2026-12-13: the old
+        // pins paid the winner the whole pot.
+        const N_PLATFORM_FEE = 800_000n;
+        const N_PAYOUT = N_POT - N_PLATFORM_FEE;
 
         const N_OUTSIDER_REFUSAL =
             "Winner is not a participant in this match.";
@@ -5158,23 +5229,32 @@ try {
                 const wins = nOfType(s2, "MATCH_WIN");
                 const losses = nOfType(s2, "MATCH_LOSS");
 
+                // Re-baselined 2026-12-13 (10% fee, decided
+                // 2026-12-06): the winner gains the pot minus the
+                // fee, 7,200,000; the three users' wallets hold
+                // 800,000 less in total - the fee, which sits in
+                // platform_fees - and so does the all-wallet total.
                 check(`${id}.3 a clean settlement afterwards pays ` +
-                    "exactly once: SETTLED, pot 10,000,000, the winner " +
-                    "gains 10,000,000 and releases its stake, the loser's " +
+                    "exactly once: SETTLED, pot 8,000,000, the winner " +
+                    "gains 7,200,000 (the pot minus the 10% fee) and " +
+                    "releases its stake, the loser's " +
                     "stake leaves locked with available unchanged, the " +
                     "outsider is untouched, both escrows SETTLED, one " +
                     "MATCH_WIN and one MATCH_LOSS (two ledger rows in the " +
-                    "whole database), money conserved, and a repeat is " +
+                    "whole database), money conserved once the fee is " +
+                    "counted, and a repeat is " +
                     "refused as already FINISHED with nothing changed",
                     Boolean(result) && result.success === true &&
                     result.status === "SETTLED" &&
                     result.totalPot === N_STAKE * 2 &&
+                    result.platformFee === Number(N_PLATFORM_FEE) &&
+                    result.winnerPayout === Number(N_PAYOUT) &&
                     String(result.winnerUserId) === fx.winner &&
                     Boolean(s2.match) && s2.match.status === "FINISHED" &&
                     s2.match.winner_id === fx.winner &&
                     Boolean(w0 && w2 && l0 && l2 && x0 && x2) &&
                     BigInt(w2.available) - BigInt(w0.available) ===
-                        N_POT &&
+                        N_PAYOUT &&
                     BigInt(w0.locked) - BigInt(w2.locked) ===
                         N_STAKE_UNITS &&
                     l2.available === l0.available &&
@@ -5184,13 +5264,15 @@ try {
                     s2.escrows.length === 2 &&
                     s2.escrows.every((e) => e.status === "SETTLED") &&
                     wins.length === 1 && wins[0].user_id === fx.winner &&
-                    wins[0].amount === String(N_POT) &&
+                    wins[0].amount === String(N_PAYOUT) &&
                     losses.length === 1 &&
                     losses[0].user_id === fx.loser &&
                     losses[0].amount === "0" &&
                     s2.ledgerCount - s0.ledgerCount === 2 &&
-                    nTotal(s2) === nTotal(s0) &&
-                    s2.walletTotal === s0.walletTotal &&
+                    nTotal(s2) === nTotal(s0) - N_PLATFORM_FEE &&
+                    s2.walletTotal ===
+                        (BigInt(s0.walletTotal) - N_PLATFORM_FEE)
+                            .toString() &&
                     repeat === `Match ${fx.matchId} is already ` +
                         "FINISHED; refusing to settle it twice." &&
                     nSame(s3, s2) &&

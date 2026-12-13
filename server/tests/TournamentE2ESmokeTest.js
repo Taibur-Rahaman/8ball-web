@@ -40,9 +40,16 @@
 //
 // Four is the smallest ALLOWED bracket, and it is the better
 // test anyway: it has two rounds, so it exercises advancement
-// between them, and the champion's prize (6,222,400 out of four
-// 2,000,000 escrows) SPANS FOUR ESCROW SEGMENTS - which is
-// precisely the shape that produced the Phase 6F ledger bug.
+// between them, and the champion's prize (7,200,000 out of four
+// 2,000,000 escrows, less the 10% platform fee) SPANS FOUR
+// ESCROW SEGMENTS - which is precisely the shape that produced
+// the Phase 6F ledger bug.
+//
+// (Note, 2026-12-13: the brief's old "a two-player bracket
+// would still pay two placings" rationale predates the
+// 2026-12-06 winner-takes-all decision - a two-player bracket
+// would now pay one placing. The ALLOWED_SIZES constraint
+// itself is unchanged and still pinned by A0.)
 //
 // ---- DATABASE SAFETY ----
 // The order below is the safety property, not a style choice:
@@ -126,11 +133,19 @@ const START_BALANCE = 50_000_000;
 const SEATS = 4;
 const POOL = ENTRY_FEE * SEATS;
 
-// A 4-player bracket pays two placings; 70/20/10 renormalises to
-// 7778/2222 bps. Hardcoded rather than imported: asking the
-// module under test what it expects would assert nothing.
-const CHAMPION_PRIZE = 6_222_400;
-const RUNNER_UP_PRIZE = 1_777_600;
+// ---- 2026-12-13 re-baseline (decided 2026-12-06, Javed) ----
+// The platform keeps 10% of every settled pool
+// (shared/constants/PlatformFee.js: PLATFORM_FEE_BPS = 1000) and
+// the champion takes the WHOLE net pool - winner takes all
+// (src/tournament/TournamentPrizes.js: PRIZE_SHARES_BPS =
+// [10000]). The old pins below asserted the pre-Dec-6 split:
+// 70/20 renormalised to 7778/2222 bps of the FULL pool, no fee.
+// Hardcoded rather than imported: asking the module under test
+// what it expects would assert nothing.
+const PLATFORM_FEE = 800000;
+const NET_POOL = POOL - PLATFORM_FEE;
+const CHAMPION_PRIZE = 7_200_000;
+const RUNNER_UP_PRIZE = 0;
 
 console.log("\nTOURNAMENT END TO END\n");
 
@@ -1131,9 +1146,14 @@ try {
         finishedPayload.championId === champion,
         `${finishedPayload.championId} vs ${champion}`);
 
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): the payload carries ONE payout - the whole
+    // net pool to the champion - not two.
     check("E7 it carries the server-computed payouts",
         Array.isArray(finishedPayload.payouts) &&
-        finishedPayload.payouts.length === 2,
+        finishedPayload.payouts.length === 1 &&
+        finishedPayload.payouts[0].placement === 1 &&
+        finishedPayload.payouts[0].amount === NET_POOL,
         JSON.stringify(finishedPayload.payouts));
 
     check("E8 it exposes no escrow or wallet internals",
@@ -1156,8 +1176,11 @@ try {
          WHERE type = 'TOURNAMENT_PRIZE' AND reference_id = $1`,
         [cup.id]);
 
-    check("F1 SUM(payouts) == POOL exactly",
-        paidTotal === POOL, `${paidTotal} vs ${POOL}`);
+    // Re-baselined 2026-12-13 (fee + winner takes all, decided
+    // 2026-12-06): the prizes sum to the NET pool, not the pool;
+    // the 10% fee is the platform's, recorded in platform_fees.
+    check("F1 SUM(payouts) == NET POOL exactly",
+        paidTotal === NET_POOL, `${paidTotal} vs ${NET_POOL}`);
 
     const championGain =
         (await wallet(champion)).available -
@@ -1170,17 +1193,23 @@ try {
     check("F2 the prize is greater than zero",
         championGain > 0, String(championGain));
 
-    check("F3 the champion received 7778 bps of the pool",
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): the champion takes the whole net pool.
+    check("F3 the champion received the whole net pool",
         championGain === CHAMPION_PRIZE,
         `${championGain} vs ${CHAMPION_PRIZE}`);
 
-    check("F4 the runner-up received 2222 bps",
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): the runner-up is paid nothing by design -
+    // there is no second placing to pay. The check still guards
+    // the money: a runner-up gain here would be a real leak.
+    check("F4 the runner-up received nothing",
         runnerUpGain === RUNNER_UP_PRIZE,
         `${runnerUpGain} vs ${RUNNER_UP_PRIZE}`);
 
     // ---- THE PHASE 6F REGRESSION ----
     //
-    // 6,222,400 is drawn from FOUR 2,000,000 escrows. Before the
+    // 7,200,000 is drawn from FOUR 2,000,000 escrows. Before the
     // fix, releaseAmount wrote a ledger row per escrow SEGMENT
     // and the champion ended up with four rows for one prize.
     const championRows = await ledgerRows(
@@ -1191,15 +1220,19 @@ try {
         `${championRows} - a prize spanning four escrows must ` +
         "still be one row");
 
-    check("F6 the runner-up has exactly one too",
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): the runner-up has NO prize row by design.
+    check("F6 the runner-up has no prize row",
         await ledgerRows(
-            runnerUp, "TOURNAMENT_PRIZE", cup.id) === 1);
+            runnerUp, "TOURNAMENT_PRIZE", cup.id) === 0);
 
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): one placing is paid, so one row in total.
     check("F7 exactly one row per paid placing, and no more",
         await num(
             `SELECT COUNT(*)::int AS n FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE' AND reference_id = $1`,
-            [cup.id]) === 2);
+            [cup.id]) === 1);
 
     check("F8 the champion's prize spans MORE than one escrow",
         CHAMPION_PRIZE > ENTRY_FEE,
@@ -1261,9 +1294,24 @@ try {
          FROM wallets WHERE user_id = ANY($1)`,
         [players.map((p) => p.id)]);
 
+    // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+    // players hold the starting balances less the 10% fee, and
+    // the fee is recorded in platform_fees - money is conserved
+    // across players + platform, not across players alone.
+    const platformFee = await num(
+        `SELECT COALESCE(SUM(fee_units), 0)::bigint AS n
+         FROM platform_fees
+         WHERE source_kind = 'TOURNAMENT' AND source_id = $1`,
+        [cup.id]);
+
+    check("F16a the 10% platform fee is recorded",
+        platformFee === PLATFORM_FEE,
+        `${platformFee} vs ${PLATFORM_FEE}`);
+
     check("F16 total tournament money is conserved",
-        totalAvailable === START_BALANCE * SEATS,
-        `${totalAvailable} vs ${START_BALANCE * SEATS}`);
+        totalAvailable + platformFee === START_BALANCE * SEATS,
+        `${totalAvailable} + ${platformFee} vs ` +
+        `${START_BALANCE * SEATS}`);
 
     // ---- re-finalisation ----
     const refinal = await TournamentService.finalize(cup.id);
@@ -1272,22 +1320,27 @@ try {
         refinal.success === true &&
         refinal.alreadyFinalized === true);
 
+    // Re-baselined 2026-12-13 (winner takes all, decided
+    // 2026-12-06): one prize row exists, so re-finalising must
+    // create no second one.
     check("F18 and created NO second prize row",
         await num(
             `SELECT COUNT(*)::int AS n FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE' AND reference_id = $1`,
-            [cup.id]) === 2);
+            [cup.id]) === 1);
 
     check("F19 the champion still has exactly one",
         await ledgerRows(
             champion, "TOURNAMENT_PRIZE", cup.id) === 1);
 
+    // Re-baselined 2026-12-13 (fee + winner takes all, decided
+    // 2026-12-06): the total paid stays at the net pool.
     check("F20 and the total paid did not move",
         await num(
             `SELECT COALESCE(SUM(amount), 0)::bigint AS n
              FROM wallet_transactions
              WHERE type = 'TOURNAMENT_PRIZE' AND reference_id = $1`,
-            [cup.id]) === POOL);
+            [cup.id]) === NET_POOL);
 
     check("F21 no bracket match ever held an escrow",
         await num(

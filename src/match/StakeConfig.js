@@ -34,28 +34,23 @@ import { UNITS_PER_USDT } from "../shared/money.js";
 /**
  * Platform fee in basis points.
  *
- * ---- CURRENTLY ZERO, AND THAT IS NOT A PLACEHOLDER ----
+ * ---- 1000 (10%), DECIDED 2026-12-06 (Javed) ----
  *
- * This was 1000 (10%), which made the lobby advertise 3.60 USDT
- * for a 2 USDT room. The server does not do that: settlement
- * credits the winner `winnerAvailableBefore + totalPot` - the
- * FULL pot, 4.00 - and there is no house wallet anywhere in the
- * schema for a rake to be paid into.
+ * The platform keeps 10% of the pot in 1v1 and in tournaments.
+ * The fee is taken server-side (MatchSettlementService /
+ * TournamentService via shared/constants/PlatformFee.js) and
+ * recorded in the `platform_fees` table (migration 037); the
+ * winner of a 1v1 at 2 USDT each therefore receives 3.60 USDT,
+ * and the lobby advertises exactly that.
  *
- * So the display was wrong, not the settlement. A player who won
- * was quietly paid 11% more than the lobby promised, which is
- * the harmless direction for that bug to point but is still a
- * lie on the screen.
- *
- * Corrected by making the DISPLAY match the backend, per the
- * rule that the UI reflects actual behaviour. No ledger, no fee
- * recipient and no settlement change was introduced to justify
- * the old number.
- *
- * If a rake is ever introduced it must be built server-side
- * first - a fee needs somewhere to go - and this constant then
- * follows it. StakeConfigTest asserts the displayed prize equals
- * the pot for every tier, so the two cannot drift apart again.
+ * NOTE (corrected 2026-12-13): this comment previously claimed
+ * the fee was ZERO, that settlement paid the FULL pot and that
+ * no house wallet existed. That was stale — the fee was decided
+ * on 2026-12-06 and the constant stayed 1000 throughout. The
+ * stale comment misled the settlement test pins into asserting
+ * whole-pot payouts; do not "fix" this constant back to zero
+ * without a new product decision and a matching change to the
+ * server settlement code, the fee ledger and StakeConfigTest.
  */
 export const PLATFORM_FEE_BPS = 1000;
 

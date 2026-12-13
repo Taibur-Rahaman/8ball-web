@@ -1100,8 +1100,11 @@ try {
             (await typeCount(matchId, "MATCH_LOSS")) === 1,
             JSON.stringify(await ledger(matchId)));
 
-        check("I10 the winner was paid the pot",
-            (await wallet(pb.id)).a === beforeB.a + POT);
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+        // winner was paid the pot less the 10% fee - the same
+        // winnerPayout I12b pins on the payload.
+        check("I10 the winner was paid the pot less the fee",
+            (await wallet(pb.id)).a === beforeB.a + over.winnerPayout);
 
         check("I11 the live state was torn down",
             !internals.poolGames.has(matchId) &&
@@ -1134,10 +1137,13 @@ try {
         await internals.playerGrace._fire(matchId, pa.id);
         await quiet();
 
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+        // repeat settles nothing, so the balance stays at
+        // before + the fee-aware payout, not before + the pot.
         check("I13 a repeated expiry settles nothing again",
             spb.seen["pool:gameOver"].length === 1 &&
             (await typeCount(matchId, "MATCH_WIN")) === 1 &&
-            (await wallet(pb.id)).a === beforeB.a + POT);
+            (await wallet(pb.id)).a === beforeB.a + over.winnerPayout);
 
         await closed(spb);
     }

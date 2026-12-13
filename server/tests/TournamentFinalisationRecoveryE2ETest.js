@@ -109,6 +109,15 @@ const START_BALANCE = 50_000_000;
 const SEATS = 4;
 const POOL = ENTRY_FEE * SEATS;
 
+// ---- 2026-12-13 re-baseline (decided 2026-12-06, Javed) ----
+// The platform keeps 10% of every settled pool and the champion
+// takes the WHOLE net pool - winner takes all
+// (src/tournament/TournamentPrizes.js: PRIZE_SHARES_BPS =
+// [10000]). The old pins below asserted the pre-Dec-6 split:
+// 70/20/5/5 of the FULL pool, no fee.
+const PLATFORM_FEE = 800000;
+const NET_POOL = POOL - PLATFORM_FEE;
+
 console.log("\nTOURNAMENT FINALISATION RECOVERY\n");
 
 // ============================================================
@@ -992,24 +1001,40 @@ try {
                      GROUP BY user_id HAVING COUNT(*) > 1
                  ) d`, [t.id]);
 
+            // Re-baselined 2026-12-13 (fee + winner takes all,
+            // decided 2026-12-06): the prizes total the NET pool,
+            // one row for the one placing paid, no refund.
             check("CD3 the pool was paid out EXACTLY once - as prizes " +
-                "totalling the pool, one row per winner, and no refund " +
+                "totalling the net pool, one row per winner, and no refund " +
                 "on top or beside them",
                 recovered.refunds === 0 &&
-                prizeTotal === POOL &&
+                prizeTotal === NET_POOL &&
                 doubledPrizes === 0,
                 `refunds=${recovered.refunds} prizes=${prizeTotal} ` +
-                `of ${POOL} doubled=${doubledPrizes}`);
+                `of ${NET_POOL} doubled=${doubledPrizes}`);
 
             check("CD4 every escrow was released",
                 recovered.outstanding === 0,
                 `${recovered.outstanding} outstanding`);
 
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+            // the roster holds the starting balances less the
+            // 10% fee, which sits in platform_fees (migration
+            // 037) - money is conserved across players +
+            // platform, not across players alone.
+            const cdFee = await num(
+                `SELECT COALESCE(SUM(fee_units), 0)::bigint AS n
+                 FROM platform_fees
+                 WHERE source_kind = 'TOURNAMENT' AND source_id = $1`,
+                [t.id]);
+
             check("CD5 no money was created or destroyed across the " +
                 "roster",
-                totalOf(recovered.balances) === totalOf(before.balances),
+                totalOf(recovered.balances) + cdFee ===
+                    totalOf(before.balances) &&
+                cdFee === PLATFORM_FEE,
                 `${totalOf(before.balances)} -> ` +
-                `${totalOf(recovered.balances)}`);
+                `${totalOf(recovered.balances)} + ${cdFee}`);
 
         } catch (error) {
 
@@ -1084,13 +1109,15 @@ try {
                 roster.map((p) => wallet(p.id)))) ===
             JSON.stringify(afterFirst.balances));
 
-        check("CE6 total paid equals the pool exactly",
+        // Re-baselined 2026-12-13 (fee + winner takes all,
+        // decided 2026-12-06): the total paid is the net pool.
+        check("CE6 total paid equals the net pool exactly",
             (await num(
                 `SELECT COALESCE(SUM(amount), 0)::bigint AS n
                  FROM wallet_transactions
                  WHERE type = 'TOURNAMENT_PRIZE'
-                 AND reference_id = $1`, [t.id])) === POOL,
-            `paid vs pool ${POOL}`);
+                 AND reference_id = $1`, [t.id])) === NET_POOL,
+            `paid vs net pool ${NET_POOL}`);
 
         check("CE7 all escrow is released",
             (await escrowOutstanding(t.id)) === 0);
@@ -1170,30 +1197,41 @@ try {
                      GROUP BY user_id HAVING COUNT(*) > 1
                  ) d`, [t.id])) === 0);
 
-        check("CF4 total paid equals the pool exactly",
+        // Re-baselined 2026-12-13 (fee + winner takes all,
+        // decided 2026-12-06): the total paid is the net pool.
+        check("CF4 total paid equals the net pool exactly",
             (await num(
                 `SELECT COALESCE(SUM(amount), 0)::bigint AS n
                  FROM wallet_transactions
                  WHERE type = 'TOURNAMENT_PRIZE'
-                 AND reference_id = $1`, [t.id])) === POOL);
+                 AND reference_id = $1`, [t.id])) === NET_POOL);
 
         check("CF5 all escrow is released",
             (await escrowOutstanding(t.id)) === 0,
             `${await escrowOutstanding(t.id)} outstanding`);
 
         // The conservation check: entry fees left these wallets
-        // and the pool came back. Nothing was created or lost.
+        // and the net pool came back. Nothing was created or lost.
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+        // 10% fee sits in platform_fees, so it counts too.
+        const cfFee = await num(
+            `SELECT COALESCE(SUM(fee_units), 0)::bigint AS n
+             FROM platform_fees
+             WHERE source_kind = 'TOURNAMENT' AND source_id = $1`,
+            [t.id]);
+
         check("CF6 no money was created or destroyed",
             (await num(
                 `SELECT COALESCE(SUM(available_balance +
                  locked_balance), 0)::bigint AS n FROM wallets
                  WHERE user_id = ANY($1)`,
-                [roster.map((p) => p.id)])) === totalBefore,
+                [roster.map((p) => p.id)])) + cfFee === totalBefore &&
+            cfFee === PLATFORM_FEE,
             `${totalBefore} -> ${await num(
                 `SELECT COALESCE(SUM(available_balance +
                  locked_balance), 0)::bigint AS n FROM wallets
                  WHERE user_id = ANY($1)`,
-                [roster.map((p) => p.id)])}`);
+                [roster.map((p) => p.id)])} + ${cfFee}`);
 
         check("CF7 no stranded escrow anywhere in this tournament",
             (await num(
@@ -1203,26 +1241,22 @@ try {
     }
 
     // ========================================================
-    section("CASE G. eight players, THREE placings, a tied 3rd");
+    section("CASE G. eight players, ONE placing - winner takes all");
     // ========================================================
     //
     // Every other tournament in this repository's E2E suites is
-    // four players, which pays TWO placings. Eight is the
-    // smallest ALLOWED_SIZES entry that pays three - and the
-    // third is shared.
+    // four players, which pays ONE placing. Eight is the largest
+    // bracket this suite drives, and it is the better test for
+    // the escrow-spanning loop: with eight escrows of 2,000,000
+    // the champion's 14,400,000 spans 7.2 of them - a
+    // segmentation the four-player tests never produce, and the
+    // Phase 6F ledger bug lived in exactly that loop.
     //
-    // payablePlacings(8) === 3, and standings() puts BOTH
-    // semi-final losers at placement 3 because there is no
-    // third-place play-off. distribute() then splits the 1000 bps
-    // between them. So three placings produce FOUR prize rows,
-    // and a test that asserted three would fail for entirely the
-    // wrong reason.
-    //
-    // The database shape is new too. With eight escrows of
-    // 2,000,000 the champion's 11,200,000 spans 5.6 of them while
-    // each third place sits inside a single one - a segmentation
-    // the four-player tests never produce, and the Phase 6F
-    // ledger bug lived in exactly that loop.
+    // Re-baselined 2026-12-13 (fee + winner takes all, decided
+    // 2026-12-06): the old case paid THREE placings (70/20/5/5
+    // of the full pool - four rows, the third tied between the
+    // two semi-final losers). The champion now takes the whole
+    // net pool and nobody else is paid.
     //
     // Amounts are hardcoded rather than recomputed from the
     // production splitter. Asking the module under test what it
@@ -1232,9 +1266,9 @@ try {
         const SEATS_8 = 8;
         const POOL_8 = ENTRY_FEE * SEATS_8;          // 16,000,000
 
-        const FIRST = 11_200_000;                    // 7000 bps
-        const SECOND = 3_200_000;                    // 2000 bps
-        const THIRD_EACH = 800_000;                  // 1000 bps / 2
+        const PLATFORM_FEE_8 = 1_600_000;            // 10% of POOL_8
+        const NET_POOL_8 = POOL_8 - PLATFORM_FEE_8;  // 14,400,000
+        const FIRST = 14_400_000;                    // winner takes all
 
         const { tournament: t, roster } =
             await makeStartedTournament("Case G Cup", SEATS_8);
@@ -1325,28 +1359,28 @@ try {
                 userId: r.user_id, amount: Number(r.amount)
             }));
 
-        check("CG7 there are EXACTLY FOUR prize rows",
-            prizes.length === 4,
-            `${prizes.length} - three placings, but third is TIED ` +
-            `between two semi-final losers: ` +
+        // Re-baselined 2026-12-13 (winner takes all, decided
+        // 2026-12-06): one placing is paid, so one prize row.
+        check("CG7 there is EXACTLY ONE prize row",
+            prizes.length === 1,
+            `${prizes.length} - winner takes all: ` +
             JSON.stringify(prizes.map((p) => p.amount)));
 
-        check("CG8 first place received 11,200,000",
+        check("CG8 first place received 14,400,000",
             prizes[0] && prizes[0].amount === FIRST,
             String(prizes[0] && prizes[0].amount));
 
-        check("CG9 second place received 3,200,000",
-            prizes[1] && prizes[1].amount === SECOND,
-            String(prizes[1] && prizes[1].amount));
+        // Re-baselined 2026-12-13 (winner takes all, decided
+        // 2026-12-06): there is no second placing to pay.
+        check("CG9 there is no second-place row",
+            prizes.length === 1,
+            JSON.stringify(prizes.map((p) => p.amount)));
 
-        check("CG10 the two tied thirds each received 800,000",
-            prizes[2] && prizes[3] &&
-            prizes[2].amount === THIRD_EACH &&
-            prizes[3].amount === THIRD_EACH,
-            JSON.stringify([
-                prizes[2] && prizes[2].amount,
-                prizes[3] && prizes[3].amount
-            ]));
+        // Re-baselined 2026-12-13 (winner takes all, decided
+        // 2026-12-06): there are no third-place rows either.
+        check("CG10 there are no third-place rows",
+            prizes.length === 1,
+            JSON.stringify(prizes.map((p) => p.amount)));
 
         check("CG11 the champion is the one paid first place",
             prizes[0] && prizes[0].userId === bracket.championId,
@@ -1354,10 +1388,12 @@ try {
             String(bracket.championId));
 
         // ---- conservation ----
-        check("CG12 total paid equals the pool EXACTLY",
-            prizes.reduce((n, p) => n + p.amount, 0) === POOL_8,
+        // Re-baselined 2026-12-13 (fee + winner takes all,
+        // decided 2026-12-06): the prizes total the net pool.
+        check("CG12 total paid equals the net pool EXACTLY",
+            prizes.reduce((n, p) => n + p.amount, 0) === NET_POOL_8,
             `${prizes.reduce((n, p) => n + p.amount, 0)} vs ` +
-            `${POOL_8}`);
+            `${NET_POOL_8}`);
 
         check("CG13 no single payout exceeds the pool",
             prizes.every((p) => p.amount <= POOL_8) &&
@@ -1369,8 +1405,10 @@ try {
             prizes.length,
             JSON.stringify(prizes.map((p) => p.userId)));
 
-        check("CG15 four DISTINCT players were paid",
-            new Set(prizes.map((p) => p.userId)).size === 4);
+        // Re-baselined 2026-12-13 (winner takes all, decided
+        // 2026-12-06): one player was paid.
+        check("CG15 one player was paid",
+            new Set(prizes.map((p) => p.userId)).size === 1);
 
         // ---- escrow and ledger ----
         check("CG16 every escrow row is fully released",
@@ -1407,19 +1445,27 @@ try {
             "every entry fee left escrow at finalisation");
 
         // Conservation across the whole roster: the eight stakes
-        // went out and the pool came back. A rounding unit lost in
-        // the three-way split would show up here.
+        // went out and the net pool came back. Re-baselined
+        // 2026-12-13 (fee decided 2026-12-06): the 10% fee sits
+        // in platform_fees, so it counts toward conservation.
+        const cgFee = await num(
+            `SELECT COALESCE(SUM(fee_units), 0)::bigint AS n
+             FROM platform_fees
+             WHERE source_kind = 'TOURNAMENT' AND source_id = $1`,
+            [t.id]);
+
         check("CG21 no money was created or destroyed",
             (await num(
                 `SELECT COALESCE(SUM(available_balance +
                  locked_balance), 0)::bigint AS n FROM wallets
                  WHERE user_id = ANY($1)`,
-                [roster.map((p) => p.id)])) === totalBefore,
+                [roster.map((p) => p.id)])) + cgFee === totalBefore &&
+            cgFee === PLATFORM_FEE_8,
             `${totalBefore} -> ${await num(
                 `SELECT COALESCE(SUM(available_balance +
                  locked_balance), 0)::bigint AS n FROM wallets
                  WHERE user_id = ANY($1)`,
-                [roster.map((p) => p.id)])}`);
+                [roster.map((p) => p.id)])} + ${cgFee}`);
 
         check("CG22 the champion's balance rose by their prize",
             (await wallet(bracket.championId)).available ===

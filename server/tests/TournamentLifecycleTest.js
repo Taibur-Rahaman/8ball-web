@@ -1505,13 +1505,19 @@ try {
         //
         // Money is compared EXACTLY: PostgreSQL BIGINT values are kept
         // as strings and arithmetic is done in BigInt. Prize amounts
-        // are hard-coded (4 players, 2,000,000 each: 7778 / 2222 bps of
-        // 8,000,000), never recomputed with the module under test.
+        // are hard-coded (4 players, 2,000,000 each: the platform
+        // keeps 10% of the 8,000,000 pool and the champion takes
+        // the whole 7,200,000 net pool - winner takes all, decided
+        // 2026-12-06, Javed; re-baselined 2026-12-13 from the old
+        // 7778/2222 bps split of the full pool), never recomputed
+        // with the module under test.
 
         const C2_FEE = String(FIXTURE_ENTRY_FEE);
         const C2_POOL = "8000000";
-        const C2_CHAMPION_PRIZE = "6222400";
-        const C2_RUNNER_UP_PRIZE = "1777600";
+        const C2_PLATFORM_FEE = "800000";
+        const C2_NET_POOL = "7200000";
+        const C2_CHAMPION_PRIZE = "7200000";
+        const C2_RUNNER_UP_PRIZE = "0";
 
         const c2Finish = async (tournamentId, matchId, winnerId) => {
             const written = await db.query(
@@ -1723,12 +1729,17 @@ try {
             const first = await TournamentService.finalize(
                 tournament.id, { db });
 
+            // Re-baselined 2026-12-13 (fee + winner takes all,
+            // decided 2026-12-06): the outcome carries the 10%
+            // fee and the net pool the champion takes.
             check("H12.1 finalize() succeeds for the first time, over the " +
                 "whole 8,000,000 pool, naming the bracket champion",
                 Boolean(first) &&
                 first.success === true &&
                 first.alreadyFinalized === false &&
                 String(first.poolUnits) === C2_POOL &&
+                String(first.platformFee) === C2_PLATFORM_FEE &&
+                String(first.netPoolUnits) === C2_NET_POOL &&
                 String(first.championId) === places.championId,
                 JSON.stringify(first));
 
@@ -1738,15 +1749,16 @@ try {
             const prizeOf = (userId) => prizes
                 .filter((r) => r.userId === String(userId));
 
-            check("H12.2 exactly two prize rows: champion 6222400, " +
-                "runner-up 1777600",
-                prizes.length === 2 &&
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): exactly ONE prize row - the champion's
+            // 7,200,000. The runner-up is paid nothing by design.
+            check("H12.2 exactly one prize row: champion 7200000, " +
+                "runner-up nothing",
+                prizes.length === 1 &&
                 prizeOf(places.championId).length === 1 &&
                 prizeOf(places.championId)[0].amount ===
                     C2_CHAMPION_PRIZE &&
-                prizeOf(places.runnerUpId).length === 1 &&
-                prizeOf(places.runnerUpId)[0].amount ===
-                    C2_RUNNER_UP_PRIZE,
+                prizeOf(places.runnerUpId).length === 0,
                 JSON.stringify({ places, prizes }));
 
             const prizeSum = prizes.reduce(
@@ -1755,9 +1767,12 @@ try {
             const escrowSum = before.escrows.reduce(
                 (s, e) => s + BigInt(e.amount), 0n);
 
-            check("H12.3 the prizes total exactly the pool, which is " +
-                "exactly the escrowed entry fees",
-                prizeSum.toString() === C2_POOL &&
+            // Re-baselined 2026-12-13 (fee + winner takes all,
+            // decided 2026-12-06): the prizes total the NET pool;
+            // the escrows total the pool.
+            check("H12.3 the prizes total exactly the net pool, which is " +
+                "the escrowed entry fees less the platform fee",
+                prizeSum.toString() === C2_NET_POOL &&
                 escrowSum.toString() === C2_POOL,
                 `prizes=${prizeSum} escrows=${escrowSum}`);
 
@@ -1776,8 +1791,11 @@ try {
             const runnerBefore = c2WalletOf(before, places.runnerUpId);
             const runnerAfter = c2WalletOf(after, places.runnerUpId);
 
-            check("H12.6 the champion gained exactly 6222400 and the " +
-                "runner-up exactly 1777600 in available balance",
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): the champion gained the whole net pool,
+            // the runner-up nothing.
+            check("H12.6 the champion gained exactly 7200000 and the " +
+                "runner-up nothing in available balance",
                 (BigInt(championBefore.available) +
                     BigInt(C2_CHAMPION_PRIZE)).toString() ===
                     championAfter.available &&
@@ -1796,9 +1814,13 @@ try {
                         c2WalletOf(after, id).available),
                 JSON.stringify(places.semiLoserIds));
 
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+            // the wallets hold the starting balances less the
+            // 10% fee, which sits in platform_fees.
             check("H12.8 available + locked across all four wallets is " +
-                "conserved",
-                c2Total(before.wallets) === c2Total(after.wallets),
+                "conserved once the platform fee is counted",
+                c2Total(before.wallets) ===
+                    c2Total(after.wallets) + BigInt(first.platformFee),
                 `${c2Total(before.wallets)} -> ${c2Total(after.wallets)}`);
 
             const championStatus = after.playerStatuses.find(
@@ -1812,12 +1834,14 @@ try {
                 JSON.stringify({ status: after.status,
                     playerStatuses: after.playerStatuses }));
 
-            check("H12.10 the ledger holds exactly four entry rows and two " +
-                "prize rows, and no refund row",
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): four entry rows and ONE prize row.
+            check("H12.10 the ledger holds exactly four entry rows and one " +
+                "prize row, and no refund row",
                 c2OfType(after, "TOURNAMENT_ENTRY").length === 4 &&
-                prizes.length === 2 &&
+                prizes.length === 1 &&
                 c2OfType(after, "TOURNAMENT_REFUND").length === 0 &&
-                after.ledger.length === 6,
+                after.ledger.length === 5,
                 JSON.stringify(after.ledger));
 
             // ---- H13: a second finalize pays nobody ----
@@ -2371,17 +2395,19 @@ try {
                         const prizeOf = (id) =>
                             prizes.filter((r) => r.userId === String(id));
 
-                        check(`${label}.7 exactly two prize rows (champion ` +
-                            "6222400, runner-up 1777600), one per player, " +
+                        // Re-baselined 2026-12-13 (winner takes
+                        // all, decided 2026-12-06): one prize row -
+                        // the champion's. The runner-up is paid
+                        // nothing by design.
+                        check(`${label}.7 exactly one prize row (champion ` +
+                            "7200000), one player, " +
                             "and no refund row",
-                            prizes.length === 2 &&
-                            distinctUsers(prizes) === 2 &&
+                            prizes.length === 1 &&
+                            distinctUsers(prizes) === 1 &&
                             prizeOf(places.championId).length === 1 &&
                             prizeOf(places.championId)[0].amount ===
                                 C2_CHAMPION_PRIZE &&
-                            prizeOf(places.runnerUpId).length === 1 &&
-                            prizeOf(places.runnerUpId)[0].amount ===
-                                C2_RUNNER_UP_PRIZE &&
+                            prizeOf(places.runnerUpId).length === 0 &&
                             refunds.length === 0,
                             JSON.stringify(after.ledger));
 
@@ -2398,8 +2424,11 @@ try {
                         const rb = c2WalletOf(before, places.runnerUpId);
                         const ra = c2WalletOf(after, places.runnerUpId);
 
-                        check(`${label}.9 wallets exact: champion +6222400, ` +
-                            "runner-up +1777600, both semi-final losers " +
+                        // Re-baselined 2026-12-13 (winner takes
+                        // all, decided 2026-12-06): champion +7200000,
+                        // runner-up +0.
+                        check(`${label}.9 wallets exact: champion +7200000, ` +
+                            "runner-up +0, both semi-final losers " +
                             "unchanged",
                             (BigInt(cb.available) +
                                 BigInt(C2_CHAMPION_PRIZE)).toString() ===
@@ -2426,10 +2455,13 @@ try {
                                 p.status !== "WITHDRAWN"),
                             JSON.stringify(after.playerStatuses));
 
+                        // Re-baselined 2026-12-13 (winner takes
+                        // all, decided 2026-12-06): five ledger rows
+                        // (four entry + one prize).
                         check(`${label}.13 the final state is finalize's ` +
-                            "alone: six ledger rows, the four entry rows " +
+                            "alone: five ledger rows, the four entry rows " +
                             "untouched",
-                            after.ledger.length === 6 &&
+                            after.ledger.length === 5 &&
                             c2SameRows(entriesBefore, entriesAfter,
                                 ["id", "userId", "type", "amount",
                                     "referenceId", "balanceBefore",
@@ -2486,17 +2518,19 @@ try {
                         const prizeOf = (id) =>
                             prizes.filter((r) => r.userId === String(id));
 
-                        check(`${label}.7 exactly two prize rows (champion ` +
-                            "6222400, runner-up 1777600), one per player, " +
+                        // Re-baselined 2026-12-13 (winner takes
+                        // all, decided 2026-12-06): one prize row -
+                        // the champion's. The runner-up is paid
+                        // nothing by design.
+                        check(`${label}.7 exactly one prize row (champion ` +
+                            "7200000), one player, " +
                             "and no refund row",
-                            prizes.length === 2 &&
-                            distinctUsers(prizes) === 2 &&
+                            prizes.length === 1 &&
+                            distinctUsers(prizes) === 1 &&
                             prizeOf(places.championId).length === 1 &&
                             prizeOf(places.championId)[0].amount ===
                                 C2_CHAMPION_PRIZE &&
-                            prizeOf(places.runnerUpId).length === 1 &&
-                            prizeOf(places.runnerUpId)[0].amount ===
-                                C2_RUNNER_UP_PRIZE &&
+                            prizeOf(places.runnerUpId).length === 0 &&
                             refunds.length === 0,
                             JSON.stringify(after.ledger));
 
@@ -2513,8 +2547,11 @@ try {
                         const rb = c2WalletOf(before, places.runnerUpId);
                         const ra = c2WalletOf(after, places.runnerUpId);
 
-                        check(`${label}.9 wallets exact: champion +6222400, ` +
-                            "runner-up +1777600, both semi-final losers " +
+                        // Re-baselined 2026-12-13 (winner takes
+                        // all, decided 2026-12-06): champion +7200000,
+                        // runner-up +0.
+                        check(`${label}.9 wallets exact: champion +7200000, ` +
+                            "runner-up +0, both semi-final losers " +
                             "unchanged",
                             (BigInt(cb.available) +
                                 BigInt(C2_CHAMPION_PRIZE)).toString() ===
@@ -2540,10 +2577,13 @@ try {
                                 p.status !== "WITHDRAWN"),
                             JSON.stringify(after.playerStatuses));
 
+                        // Re-baselined 2026-12-13 (winner takes
+                        // all, decided 2026-12-06): five ledger rows
+                        // (four entry + one prize).
                         check(`${label}.13 the final state is finalize()'s ` +
-                            "alone: six ledger rows, the four entry rows " +
+                            "alone: five ledger rows, the four entry rows " +
                             "untouched",
-                            after.ledger.length === 6 &&
+                            after.ledger.length === 5 &&
                             c2SameRows(entriesBefore, entriesAfter,
                                 ["id", "userId", "type", "amount",
                                     "referenceId", "balanceBefore",
@@ -2557,9 +2597,16 @@ try {
                         after.wallets.every((w) => w.locked === "0"),
                         JSON.stringify(after.wallets));
 
+                    // Re-baselined 2026-12-13 (fee decided
+                    // 2026-12-06): the wallets hold the starting
+                    // balances less the 10% fee, which sits in
+                    // platform_fees.
                     check(`${label}.11 available + locked across all four ` +
-                        "wallets is conserved",
-                        c2Total(before.wallets) === c2Total(after.wallets),
+                        "wallets is conserved once the platform fee " +
+                        "is counted",
+                        c2Total(before.wallets) ===
+                            c2Total(after.wallets) +
+                            BigInt(fin.platformFee),
                         `${c2Total(before.wallets)} -> ` +
                         `${c2Total(after.wallets)}`);
 

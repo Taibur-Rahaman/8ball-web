@@ -752,13 +752,23 @@ section("D. against real PostgreSQL");
                 finalized.poolUnits === 8_000_000,
                 String(finalized.poolUnits));
 
+            // Re-baselined 2026-12-13 (winner takes all + 10%
+            // fee, decided 2026-12-06): the prizes total the
+            // 7,200,000 net pool, and the 800,000 fee sits in
+            // platform_fees - prizes + fee = the 8,000,000 pool.
             check("D10 conservation still holds after all of it",
                 Number((await db.query(
                     `SELECT COALESCE(SUM(amount),0)::bigint AS n
                      FROM wallet_transactions
                      WHERE type='TOURNAMENT_PRIZE'
                      AND reference_id = $1`,
-                    [cup.id])).rows[0].n) === 8_000_000);
+                    [cup.id])).rows[0].n) === 7_200_000 &&
+                Number((await db.query(
+                    `SELECT COALESCE(SUM(fee_units),0)::bigint AS n
+                     FROM platform_fees
+                     WHERE source_kind = 'TOURNAMENT'
+                     AND source_id = $1`,
+                    [cup.id])).rows[0].n) === 800_000);
 
             check("D11 no bracket match ever charged a fee",
                 Number((await db.query(

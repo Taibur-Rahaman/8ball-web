@@ -77,6 +77,17 @@ const STAKE = 2000000;
 const START_AVAILABLE = 10000000;
 const GRACE = PLAYING_DISCONNECT_GRACE_MS;
 
+// ---- 2026-12-13 re-baseline (fee decided 2026-12-06, Javed) ----
+// The platform keeps 10% of every settled pot, so a settled
+// forfeit pays the winner POT - PLATFORM_FEE, not the whole pot.
+// Check 14 used to look "flaky" - it passed when the race
+// resolved to VOID and failed when it resolved to SETTLED -
+// because its isSettled arm asserted the whole pot. It was the
+// fee, not the race.
+const PLATFORM_FEE = 400000;
+const POT = STAKE * 2;
+const PAYOUT = POT - PLATFORM_FEE;
+
 const created = { users: [], matches: [] };
 
 // ============================================================
@@ -791,7 +802,7 @@ try {
             rows.some((r) => r.type === "MATCH_LOSS") &&
             esc.every((e) => e.status === "SETTLED") &&
             (await wallet(b)).available ===
-                beforeB.available + STAKE * 2;
+                beforeB.available + PAYOUT;
 
         check("14 settlement vs void -> exactly one clean outcome",
             (isVoid || isSettled) && !(isVoid && isSettled),

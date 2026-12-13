@@ -539,18 +539,24 @@ try {
         // escrow release) with the ledger deferred, then ONE
         // TOURNAMENT_PRIZE insert per placing, then the FINISHED and
         // CHAMPION updates, then COMMIT. In a 4-player 2,000,000 cup
-        // the champion's 6,222,400 spans three escrows and part of a
-        // fourth; the runner-up's 1,777,600 takes the rest.
+        // the champion's 7,200,000 (the whole net pool, winner takes
+        // all, decided 2026-12-06) spans three escrows and part of a
+        // fourth; the 800,000 platform fee is swept after the prizes.
         //
         // The failure is injected through the service's existing
         // { db } seam - a Proxy over a REAL pooled client - at the
-        // SECOND prize-ledger insert: the champion is fully paid and
-        // recorded, the runner-up credited but not yet recorded, every
-        // escrow SETTLED. The uncommitted state is read on that same
+        // (only) prize-ledger insert: the champion is fully credited
+        // through the escrow releases but not yet recorded, three
+        // escrows SETTLED and the fourth part-released, no prize row
+        // exists yet. The uncommitted state is read on that same
         // client, then a sentinel with no SQLSTATE is thrown, so
         // finalize() forwards ROLLBACK and rethrows it. Every
         // post-condition is a FRESH read through the plain scratch
         // pool. Money is compared as BIGINT strings / BigInt.
+        //
+        // Re-baselined 2026-12-13 (winner takes all, decided
+        // 2026-12-06): the old case injected at the SECOND prize
+        // insert - the runner-up's - which no longer exists.
         //
         // The bracket is completed the C1/C2 way: the scratch match row
         // is written FINISHED with its winner_id and the real
@@ -558,8 +564,10 @@ try {
 
         const I20_FEE = String(FIXTURE_ENTRY_FEE);
         const I20_POOL = "8000000";
-        const I20_CHAMPION_PRIZE = "6222400";
-        const I20_RUNNER_UP_PRIZE = "1777600";
+        const I20_PLATFORM_FEE = "800000";
+        const I20_NET_POOL = "7200000";
+        const I20_CHAMPION_PRIZE = "7200000";
+        const I20_RUNNER_UP_PRIZE = "0";
 
         const i20BracketOf = async (tournamentId) => {
             const r = (await db.query(
@@ -790,7 +798,7 @@ try {
             const PRIZE_INSERT = /^\s*INSERT\s+INTO\s+wallet_transactions\b/i;
 
             const SENTINEL = new Error(
-                "P1F-66 I20 injected failure at the second " +
+                "P1F-66 I20 injected failure at the " +
                 "TOURNAMENT_PRIZE ledger insert");
 
             let prizeInserts = 0;
@@ -834,7 +842,13 @@ try {
 
                             prizeInserts += 1;
 
-                            if (prizeInserts === 2) {
+                            // Re-baselined 2026-12-13 (winner takes
+                            // all, decided 2026-12-06): there is
+                            // only ONE prize insert now - the
+                            // champion's - so the failure is
+                            // injected there, not at a second insert
+                            // that no longer exists.
+                            if (prizeInserts === 1) {
 
                                 hits += 1;
 
@@ -877,10 +891,12 @@ try {
                 thrown = error;
             }
 
-            check("I20.1 the second prize insert was intercepted exactly " +
-                "once, and exactly one prize insert (the champion's) was " +
-                "forwarded",
-                hits === 1 && prizeInserts === 2 && prizeForwarded === 1,
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): the only prize insert was intercepted,
+            // and none was forwarded.
+            check("I20.1 the only prize insert was intercepted exactly " +
+                "once, and no prize insert was forwarded",
+                hits === 1 && prizeInserts === 1 && prizeForwarded === 0,
                 `hits=${hits} inserts=${prizeInserts} ` +
                 `forwarded=${prizeForwarded}`);
 
@@ -889,8 +905,14 @@ try {
             const ct = inTxn ? i20WalletOf(inTxn, places.championId) : null;
             const rt = inTxn ? i20WalletOf(inTxn, places.runnerUpId) : null;
 
-            check("I20.2 inside the transaction both prizes had been " +
-                "credited: champion +6222400, runner-up +1777600",
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): inside the transaction the champion had
+            // been credited the whole net pool through the escrow
+            // releases (the ledger insert is what was intercepted,
+            // so no prize ROW exists yet), and the runner-up -
+            // paid nothing by design - had not moved.
+            check("I20.2 inside the transaction the champion had been " +
+                "credited +7200000 and the runner-up had not moved",
                 Boolean(ct) && Boolean(rt) &&
                 (BigInt(cb.available) +
                     BigInt(I20_CHAMPION_PRIZE)).toString() ===
@@ -906,16 +928,24 @@ try {
                     (s, e) => s + BigInt(e.released), 0n).toString()
                 : null;
 
-            check("I20.3 inside the transaction: exactly one prize row, " +
-                "all four escrows SETTLED with 8000000 released, the " +
-                "tournament still IN_PROGRESS",
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): inside the transaction there is NO
+            // prize row yet (the insert was intercepted), three
+            // escrows are SETTLED and the fourth is part-released
+            // (1,200,000 of 2,000,000), 7,200,000 released in
+            // total - the 800,000 fee is swept only after the
+            // prizes - and the tournament is still IN_PROGRESS.
+            check("I20.3 inside the transaction: no prize row yet, " +
+                "three escrows SETTLED and one part-released with " +
+                "7200000 released, the tournament still IN_PROGRESS",
                 inTxn !== null &&
-                i20OfType(inTxn, "TOURNAMENT_PRIZE").length === 1 &&
-                i20OfType(inTxn, "TOURNAMENT_PRIZE")[0].userId ===
-                    places.championId &&
+                i20OfType(inTxn, "TOURNAMENT_PRIZE").length === 0 &&
                 inTxn.escrows.length === 4 &&
-                inTxn.escrows.every((e) => e.status === "SETTLED") &&
-                released === I20_POOL &&
+                inTxn.escrows.filter((e) => e.status === "SETTLED")
+                    .length === 3 &&
+                inTxn.escrows.filter((e) => e.status === "LOCKED")
+                    .length === 1 &&
+                released === I20_NET_POOL &&
                 inTxn.status === "IN_PROGRESS",
                 JSON.stringify({ released, inTxn }));
 
@@ -1000,23 +1030,31 @@ try {
             const prizeOf = (id) =>
                 prizes.filter((r) => r.userId === String(id));
 
+            // Re-baselined 2026-12-13 (winner takes all + 10%
+            // fee, decided 2026-12-06): one prize row - the
+            // champion's 7,200,000 - the runner-up paid nothing,
+            // and the wallets hold the starting balances less the
+            // 800,000 fee, which sits in platform_fees.
             check("I20.14 a normal finalize() then succeeds over the " +
-                "8000000 pool with exactly the two correct prize rows",
+                "8000000 pool with exactly the one correct prize row",
                 Boolean(normal) &&
                 normal.success === true &&
                 normal.alreadyFinalized === false &&
                 String(normal.poolUnits) === I20_POOL &&
-                prizes.length === 2 &&
+                String(normal.platformFee) === I20_PLATFORM_FEE &&
+                String(normal.netPoolUnits) === I20_NET_POOL &&
+                prizes.length === 1 &&
                 prizeOf(places.championId).length === 1 &&
                 prizeOf(places.championId)[0].amount ===
                     I20_CHAMPION_PRIZE &&
-                prizeOf(places.runnerUpId).length === 1 &&
-                prizeOf(places.runnerUpId)[0].amount ===
-                    I20_RUNNER_UP_PRIZE &&
+                prizeOf(places.runnerUpId).length === 0 &&
                 paid.status === "FINISHED" &&
-                i20Total(paid.wallets) === i20Total(before.wallets) &&
+                i20Total(paid.wallets) +
+                    BigInt(normal.platformFee) ===
+                    i20Total(before.wallets) &&
                 (BigInt(FIXTURE_START_BALANCE) * 4n).toString() ===
-                    i20Total(paid.wallets).toString(),
+                    (i20Total(paid.wallets) +
+                        BigInt(normal.platformFee)).toString(),
                 JSON.stringify({ normal, prizes, status: paid.status }));
 
         } catch (error) {
@@ -2047,16 +2085,17 @@ try {
                     JSON.stringify({ a: a.payouts, b: b.payouts,
                         ledgerPrizes }));
 
-                check("I12.7 exactly two prize rows, one per prize winner: " +
-                    "champion 6222400, runner-up 1777600 - no duplicate",
-                    prizes.length === 2 &&
-                    new Set(prizes.map((r) => r.userId)).size === 2 &&
+                // Re-baselined 2026-12-13 (winner takes all, decided
+                // 2026-12-06): exactly one prize row, the champion's
+                // 7,200,000 - no duplicate, and no runner-up row.
+                check("I12.7 exactly one prize row, the champion's " +
+                    "7200000 - no duplicate, no runner-up row",
+                    prizes.length === 1 &&
+                    new Set(prizes.map((r) => r.userId)).size === 1 &&
                     prizeOf(places.championId).length === 1 &&
                     prizeOf(places.championId)[0].amount ===
                         I20_CHAMPION_PRIZE &&
-                    prizeOf(places.runnerUpId).length === 1 &&
-                    prizeOf(places.runnerUpId)[0].amount ===
-                        I20_RUNNER_UP_PRIZE,
+                    prizeOf(places.runnerUpId).length === 0,
                     JSON.stringify(prizes));
 
                 check("I12.8 all four escrows SETTLED and fully released",
@@ -2070,9 +2109,14 @@ try {
                     after.wallets.every((w) => w.locked === "0"),
                     JSON.stringify(after.wallets));
 
+                // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+                // the wallets hold the starting balances less the
+                // 800,000 fee, which sits in platform_fees.
                 check("I12.10 available + locked across all four wallets " +
-                    "is conserved",
-                    i20Total(before.wallets) === i20Total(after.wallets),
+                    "is conserved once the platform fee is counted",
+                    i20Total(before.wallets) ===
+                        i20Total(after.wallets) +
+                        BigInt(a.platformFee),
                     `${i20Total(before.wallets)} -> ` +
                     `${i20Total(after.wallets)}`);
 
@@ -2099,10 +2143,13 @@ try {
                         ? "CHAMPION" : p.status
                 }));
 
+                // Re-baselined 2026-12-13 (winner takes all, decided
+                // 2026-12-06): five ledger rows (four entry + one
+                // prize).
                 check("I12.11 the post-race snapshot is exactly one " +
                     "finalisation's: FINISHED, champion unchanged, wallets " +
                     "+prize / locked 0, escrows SETTLED, entry rows " +
-                    "untouched, six ledger rows, no refund row",
+                    "untouched, five ledger rows, no refund row",
                     after.status === "FINISHED" &&
                     after.championId === before.championId &&
                     i20SameRows(expectedWallets, after.wallets,
@@ -2116,7 +2163,7 @@ try {
                         i20OfType(after, "TOURNAMENT_ENTRY"),
                         I20_LEDGER_KEYS) &&
                     i20OfType(after, "TOURNAMENT_REFUND").length === 0 &&
-                    after.ledger.length === 6,
+                    after.ledger.length === 5,
                     JSON.stringify({ before, after }));
 
             }
@@ -3033,14 +3080,19 @@ try {
         // the real recordMatchResult; no settlement function is called).
         //
         // Expected prizes are HARD-CODED, not recomputed with the module
-        // under test: a 32,000,000 pool, 3 payable placings at
-        // 7000/2000/1000 bps, the two semi-final losers sharing third:
-        // 22,400,000 / 6,400,000 / 1,600,000 + 1,600,000.
+        // under test: a 32,000,000 pool, a 10% platform fee of
+        // 3,200,000 (decided 2026-12-06), and the winner taking the
+        // whole 28,800,000 net pool (decided 2026-12-06). Re-baselined
+        // 2026-12-13: the old 70/20/5/5 split (22,400,000 / 6,400,000 /
+        // 1,600,000 + 1,600,000) predates that decision.
         const I3_POOL = "32000000";
-        const I3_CHAMPION = "22400000";
-        const I3_RUNNER_UP = "6400000";
-        const I3_THIRD_EACH = "1600000";
+        const I3_PLATFORM_FEE = "3200000";
+        const I3_NET_POOL = "28800000";
+        const I3_CHAMPION = "28800000";
+        const I3_RUNNER_UP = "0";
+        const I3_THIRD_EACH = "0";
         const I3_TOTAL = "160000000";
+        const I3_PAID_TOTAL = "156800000";
         const I3_ROUND_SIZES = [8, 4, 2, 1];
 
         try {
@@ -3287,18 +3339,16 @@ try {
             const runnerUp = losers[4][0];
             const thirds = [...losers[3]].sort();
 
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): only the champion is paid, the whole
+            // 28,800,000 net pool; the runner-up and the two
+            // semi-final losers receive nothing.
             const expectedPrize = new Map([
-                [champion, I3_CHAMPION],
-                [runnerUp, I3_RUNNER_UP],
-                [thirds[0], I3_THIRD_EACH],
-                [thirds[1], I3_THIRD_EACH]
+                [champion, I3_CHAMPION]
             ]);
 
             const expectedAvailable = new Map([
-                [champion, "30400000"],
-                [runnerUp, "14400000"],
-                [thirds[0], "9600000"],
-                [thirds[1], "9600000"]
+                [champion, "36800000"]
             ]);
 
             // ---- first finalize ----
@@ -3309,17 +3359,22 @@ try {
                 Boolean(first) && first.success === true &&
                 first.alreadyFinalized === false &&
                 String(first.poolUnits) === I3_POOL &&
+                String(first.platformFee) === I3_PLATFORM_FEE &&
+                String(first.netPoolUnits) === I3_NET_POOL &&
                 String(first.championId) === champion,
                 JSON.stringify(first));
 
             const paid = await i20Snapshot(db, tid, players);
             const prizes = i20OfType(paid, "TOURNAMENT_PRIZE");
 
-            check("I3.8 exactly four prize rows with the exact amounts to " +
-                "the champion, runner-up and both semi-final losers",
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): exactly one prize row, the champion's.
+            check("I3.8 exactly one prize row with the exact amount to " +
+                "the champion, and no prize row for the runner-up or " +
+                "either semi-final loser",
                 losers[4].length === 1 && losers[3].length === 2 &&
-                prizes.length === 4 &&
-                new Set(prizes.map((r) => r.userId)).size === 4 &&
+                prizes.length === 1 &&
+                new Set(prizes.map((r) => r.userId)).size === 1 &&
                 prizes.every((r) =>
                     expectedPrize.get(r.userId) === r.amount),
                 JSON.stringify({ prizes, champion, runnerUp, thirds }));
@@ -3327,7 +3382,7 @@ try {
             check("I3.9 each prize row's balance_before is the recipient's " +
                 "available before finalize and balance_after adds exactly " +
                 "the prize",
-                prizes.length === 4 &&
+                prizes.length === 1 &&
                 prizes.every((r) => {
                     const w = i20WalletOf(postPlay, r.userId);
                     return Boolean(w) &&
@@ -3343,24 +3398,32 @@ try {
                     e.status === "SETTLED" && e.released === e.amount),
                 JSON.stringify(paid.escrows));
 
-            check("I3.11 wallets exact: champion 30400000, runner-up " +
-                "14400000, each semi-final loser 9600000, the other 12 " +
-                "8000000; nothing locked",
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): champion 36,800,000 (8,000,000 +
+            // 28,800,000); the other 15 players stay at 8,000,000.
+            check("I3.11 wallets exact: champion 36800000, the other 15 " +
+                "players 8000000; nothing locked",
                 paid.wallets.length === 16 &&
                 paid.wallets.every((w) =>
                     w.locked === "0" &&
                     w.available ===
                         (expectedAvailable.get(w.userId) || "8000000")) &&
                 paid.wallets.filter((w) =>
-                    !expectedAvailable.has(w.userId)).length === 12,
+                    !expectedAvailable.has(w.userId)).length === 15,
                 JSON.stringify(paid.wallets));
 
-            check("I3.12 available + locked is 160000000 before and after; " +
-                "20 ledger rows (16 entry, 4 prize, 0 refund); entry rows " +
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+            // the wallets hold 3,200,000 less than the 160,000,000
+            // they started with - the fee, which sits in
+            // platform_fees - and there are 17 ledger rows (16
+            // entry + 1 prize).
+            check("I3.12 available + locked is 160000000 before and " +
+                "156800000 after (the 3200000 fee); " +
+                "17 ledger rows (16 entry, 1 prize, 0 refund); entry rows " +
                 "identical field for field",
                 i20Total(seeded.wallets).toString() === I3_TOTAL &&
-                i20Total(paid.wallets).toString() === I3_TOTAL &&
-                paid.ledger.length === 20 &&
+                i20Total(paid.wallets).toString() === I3_PAID_TOTAL &&
+                paid.ledger.length === 17 &&
                 i20OfType(paid, "TOURNAMENT_ENTRY").length === 16 &&
                 i20OfType(paid, "TOURNAMENT_REFUND").length === 0 &&
                 i20SameRows(i20OfType(postStart, "TOURNAMENT_ENTRY"),
@@ -3428,24 +3491,27 @@ try {
         // Every tournament is built fresh by seedTournament(): distinct
         // users, each funded 10,000,000, each paying the 2,000,000 fee
         // through the real register(). Expected prizes are HARD-CODED
-        // from the documented split (PRIZE_SHARES_BPS 7000/2000/1000;
-        // a field of 4 pays two placings, renormalised to 7778/2222 bps;
-        // tied semi-final losers share third) - never recomputed with
-        // the module under test:
-        //   4 players, pool  8,000,000: 6,222,400 / 1,777,600
-        //   8 players, pool 16,000,000: 11,200,000 / 3,200,000 /
-        //                               800,000 + 800,000
+        // from the decided settlement (10% platform fee + winner
+        // takes the whole net pool, decided 2026-12-06) - never
+        // recomputed with the module under test:
+        //   4 players, pool  8,000,000: fee 800,000, champion 7,200,000
+        //   8 players, pool 16,000,000: fee 1,600,000, champion 14,400,000
+        // Re-baselined 2026-12-13: the old 70/20/10 split (a field of
+        // 4 paying two placings, renormalised to 7778/2222 bps) predates
+        // that decision.
 
         const P132_AFTER_FEE = "8000000";
         const P132_REFUNDED = "10000000";
         const P132_FOUR_TOTAL = "40000000";
+        const P132_FOUR_PAID_TOTAL = "39200000";
         const P132_THREE_TOTAL = "30000000";
         const P132_THREE_POOL = "6000000";
         const P132_EIGHT_POOL = "16000000";
-        const P132_EIGHT_CHAMPION = "11200000";
-        const P132_EIGHT_RUNNER_UP = "3200000";
-        const P132_EIGHT_THIRD_EACH = "800000";
+        const P132_EIGHT_CHAMPION = "14400000";
+        const P132_EIGHT_RUNNER_UP = "0";
+        const P132_EIGHT_THIRD_EACH = "0";
         const P132_EIGHT_TOTAL = "80000000";
+        const P132_EIGHT_PAID_TOTAL = "78400000";
 
         const p132Record = async (tournamentId, matchId, winnerId) => {
             await i10WriteFinished(tournamentId, matchId, winnerId);
@@ -3865,45 +3931,55 @@ try {
                     .every((p) => p.status === "ELIMINATED"),
                 JSON.stringify(paid.playerStatuses));
 
-            check("I8a.1 exact prizes: the champion 6222400 and the runner-up " +
-                "1777600, nobody else; the prize rows sum to the 8000000 " +
-                "pool (BigInt)",
-                prizes.length === 2 &&
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): the champion takes the whole 7,200,000
+            // net pool; the runner-up and the semi-final losers
+            // receive nothing.
+            check("I8a.1 exact prizes: the champion 7200000, nobody " +
+                "else; the prize rows sum to the 7200000 net pool " +
+                "(BigInt)",
+                prizes.length === 1 &&
                 Boolean(prizeOf(champion)) &&
                 prizeOf(champion).amount === I20_CHAMPION_PRIZE &&
-                Boolean(prizeOf(runnerUp)) &&
-                prizeOf(runnerUp).amount === I20_RUNNER_UP_PRIZE &&
-                p132Sum(prizes).toString() === I20_POOL &&
-                p132Sum(prizes).toString() === String(c0.prize_pool),
+                !prizeOf(runnerUp) &&
+                p132Sum(prizes).toString() === I20_NET_POOL &&
+                String(first.netPoolUnits) === I20_NET_POOL,
                 JSON.stringify(prizes));
 
+            // Re-baselined 2026-12-13 (winner takes all + 10% fee,
+            // decided 2026-12-06): champion 15,200,000 (8,000,000 +
+            // 7,200,000), everyone else 8,000,000; 39,200,000 in
+            // total after the 800,000 fee; 5 ledger rows.
             check("I8a.2 every escrow SETTLED and fully released; wallets " +
-                "exact (champion 14222400, runner-up 9777600, both semi-" +
+                "exact (champion 15200000, runner-up 8000000, both semi-" +
                 "final losers 8000000), nothing locked; 40000000 in total " +
-                "before and after; 6 ledger rows (4 entry, 2 prize, 0 " +
-                "refund), the entry rows unchanged",
+                "before, 39200000 after (the 800000 fee); 5 ledger rows " +
+                "(4 entry, 1 prize, 0 refund), the entry rows unchanged",
                 paid.escrows.length === 4 &&
                 paid.escrows.every((e) => e.status === "SETTLED" &&
                     e.released === e.amount) &&
                 paid.wallets.every((w) => w.locked === "0") &&
-                i20WalletOf(paid, champion).available === "14222400" &&
-                i20WalletOf(paid, runnerUp).available === "9777600" &&
+                i20WalletOf(paid, champion).available === "15200000" &&
+                i20WalletOf(paid, runnerUp).available === "8000000" &&
                 paid.wallets.filter((w) =>
                     w.userId !== champion && w.userId !== runnerUp)
                     .every((w) => w.available === P132_AFTER_FEE) &&
                 i20Total(postPlay.wallets).toString() === P132_FOUR_TOTAL &&
-                i20Total(paid.wallets).toString() === P132_FOUR_TOTAL &&
-                paid.ledger.length === 6 &&
+                i20Total(paid.wallets).toString() ===
+                    P132_FOUR_PAID_TOTAL &&
+                paid.ledger.length === 5 &&
                 i20OfType(paid, "TOURNAMENT_REFUND").length === 0 &&
                 i20SameRows(i20OfType(postStart, "TOURNAMENT_ENTRY"),
                     i20OfType(paid, "TOURNAMENT_ENTRY"), I20_LEDGER_KEYS),
                 JSON.stringify({ wallets: paid.wallets,
                     escrows: paid.escrows }));
 
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): one prize row.
             check("I8a.3 each prize row's balance_before is the recipient's " +
                 "available before finalize and balance_after adds exactly " +
                 "the prize",
-                prizes.length === 2 &&
+                prizes.length === 1 &&
                 prizes.every((r) => {
                     const w = i20WalletOf(postPlay, r.userId);
                     return Boolean(w) && r.balanceBefore === w.available &&
@@ -3924,11 +4000,13 @@ try {
                     JSON.stringify(p132LedgerPayouts(prizes)),
                 JSON.stringify(second));
 
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): still exactly 1 prize row.
             check("I11.2 ...and pays nobody: wallets, escrows, every ledger " +
-                "row and every player status identical; still exactly 2 " +
-                "prize rows",
+                "row and every player status identical; still exactly 1 " +
+                "prize row",
                 i20SameSnapshot(paid, paidAgain) &&
-                i20OfType(paidAgain, "TOURNAMENT_PRIZE").length === 2,
+                i20OfType(paidAgain, "TOURNAMENT_PRIZE").length === 1,
                 JSON.stringify({ paid, paidAgain }));
 
         } catch (error) {
@@ -4049,18 +4127,16 @@ try {
             const runnerUp = losers[3][0];
             const thirds = [...losers[2]].sort();
 
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): only the champion is paid, the whole
+            // 14,400,000 net pool; the runner-up and the semi-final
+            // losers receive nothing.
             const expectedPrize = new Map([
-                [champion, P132_EIGHT_CHAMPION],
-                [runnerUp, P132_EIGHT_RUNNER_UP],
-                [thirds[0], P132_EIGHT_THIRD_EACH],
-                [thirds[1], P132_EIGHT_THIRD_EACH]
+                [champion, P132_EIGHT_CHAMPION]
             ]);
 
             const expectedAvailable = new Map([
-                [champion, "19200000"],
-                [runnerUp, "11200000"],
-                [thirds[0], "8800000"],
-                [thirds[1], "8800000"]
+                [champion, "22400000"]
             ]);
 
             const first = await TournamentService.finalize(tid, { db });
@@ -4081,24 +4157,31 @@ try {
                     .length === 1,
                 JSON.stringify({ c0, first }));
 
-            check("I8b.1 exactly four prize rows: 11200000 to the champion, " +
-                "3200000 to the runner-up, 800000 to each semi-final loser, " +
-                "nothing to the quarter-final losers; the rows sum to the " +
-                "16000000 pool (BigInt)",
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): exactly one prize row, the champion's
+            // 14,400,000; the rows sum to the 14,400,000 net pool.
+            check("I8b.1 exactly one prize row: 14400000 to the champion, " +
+                "nothing to the runner-up, the semi-final losers or the " +
+                "quarter-final losers; the rows sum to the " +
+                "14400000 net pool (BigInt)",
                 losers[3].length === 1 && losers[2].length === 2 &&
                 losers[1].length === 4 &&
-                prizes.length === 4 &&
-                new Set(prizes.map((r) => r.userId)).size === 4 &&
+                prizes.length === 1 &&
+                new Set(prizes.map((r) => r.userId)).size === 1 &&
                 prizes.every((r) => expectedPrize.get(r.userId) === r.amount) &&
                 !prizes.some((r) => losers[1].includes(r.userId)) &&
-                p132Sum(prizes).toString() === P132_EIGHT_POOL,
+                p132Sum(prizes).toString() === P132_EIGHT_CHAMPION,
                 JSON.stringify({ prizes, champion, runnerUp, thirds }));
 
+            // Re-baselined 2026-12-13 (winner takes all + 10% fee,
+            // decided 2026-12-06): champion 22,400,000 (8,000,000 +
+            // 14,400,000), everyone else 8,000,000; 78,400,000 in
+            // total after the 1,600,000 fee; 9 ledger rows.
             check("I8b.2 every escrow SETTLED and fully released; wallets " +
-                "exact (champion 19200000, runner-up 11200000, semi-final " +
-                "losers 8800000, quarter-final losers 8000000), nothing " +
-                "locked; 80000000 in total before and after; 12 ledger rows " +
-                "(8 entry, 4 prize, 0 refund), the entry rows unchanged",
+                "exact (champion 22400000, everyone else 8000000), " +
+                "nothing locked; 80000000 in total before, 78400000 " +
+                "after (the 1600000 fee); 9 ledger rows " +
+                "(8 entry, 1 prize, 0 refund), the entry rows unchanged",
                 paid.escrows.length === 8 &&
                 paid.escrows.every((e) => e.status === "SETTLED" &&
                     e.released === e.amount) &&
@@ -4107,10 +4190,11 @@ try {
                     w.available ===
                         (expectedAvailable.get(w.userId) || P132_AFTER_FEE)) &&
                 paid.wallets.filter((w) =>
-                    !expectedAvailable.has(w.userId)).length === 4 &&
+                    !expectedAvailable.has(w.userId)).length === 7 &&
                 i20Total(seeded.wallets).toString() === P132_EIGHT_TOTAL &&
-                i20Total(paid.wallets).toString() === P132_EIGHT_TOTAL &&
-                paid.ledger.length === 12 &&
+                i20Total(paid.wallets).toString() ===
+                    P132_EIGHT_PAID_TOTAL &&
+                paid.ledger.length === 9 &&
                 i20OfType(paid, "TOURNAMENT_ENTRY").length === 8 &&
                 i20OfType(paid, "TOURNAMENT_REFUND").length === 0 &&
                 i20SameRows(i20OfType(postStart, "TOURNAMENT_ENTRY"),
@@ -4118,10 +4202,12 @@ try {
                 JSON.stringify({ wallets: paid.wallets,
                     escrows: paid.escrows }));
 
+            // Re-baselined 2026-12-13 (winner takes all, decided
+            // 2026-12-06): one prize row.
             check("I8b.3 each prize row's balance_before is the recipient's " +
                 "available before finalize and balance_after adds exactly " +
                 "the prize",
-                prizes.length === 4 &&
+                prizes.length === 1 &&
                 prizes.every((r) => {
                     const w = i20WalletOf(postPlay, r.userId);
                     return Boolean(w) && r.balanceBefore === w.available &&

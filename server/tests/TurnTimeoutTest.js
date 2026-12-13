@@ -77,6 +77,14 @@ function section(t) {
 
 const STAKE = 2_000_000;
 const START_AVAILABLE = 10_000_000;
+
+// ---- 2026-12-13 re-baseline (fee decided 2026-12-06, Javed) ----
+// The platform keeps 10% of every settled pot, so a timeout
+// forfeit pays the winner STAKE * 2 - PLATFORM_FEE, not both
+// stakes in full, and the fee is recorded in platform_fees
+// (migration 037).
+const PLATFORM_FEE = 400000;
+const PAYOUT = STAKE * 2 - PLATFORM_FEE;
 const TIMEOUT_MS = 30_000;
 
 console.log("\nTURN TIMEOUT (CP52)\n");
@@ -388,9 +396,10 @@ try {
             (await escrows(matchId))
                 .every((e) => e.status === "SETTLED"));
 
-        check("1.7 the winner received both stakes",
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
+        check("1.7 the winner received both stakes less the fee",
             (await wallet(b)).available ===
-                beforeB.available + STAKE * 2);
+                beforeB.available + PAYOUT);
 
         check("1.8 and nothing is left locked for the winner",
             (await wallet(b)).locked === 0);
@@ -581,9 +590,10 @@ try {
             rows.filter((r) => r.type === "MATCH_LOSS").length === 1,
             JSON.stringify(rows.map((r) => r.type)));
 
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
         check("6.6 the winner was paid exactly once",
             (await wallet(b)).available ===
-                beforeB.available + STAKE * 2);
+                beforeB.available + PAYOUT);
     }
 
     // ========================================================
@@ -671,9 +681,10 @@ try {
             check("8.4 the winner is the player who stayed",
                 m.winner_id === b, `winner=${m.winner_id}`);
 
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06).
             check("8.5 paid exactly once",
                 (await wallet(b)).available ===
-                    beforeB.available + STAKE * 2);
+                    beforeB.available + PAYOUT);
 
         } else {
 
@@ -806,10 +817,18 @@ try {
                  WHERE available_balance < 0
                  OR locked_balance < 0`)).rows[0].n === 0);
 
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+        // every unit is accounted for once the platform's 10%
+        // shares are counted - they leave the player ledger
+        // into platform_fees (migration 037), they do not vanish.
+        const fees = Number((await db.query(
+            `SELECT COALESCE(SUM(fee_units), 0)::bigint AS n
+             FROM platform_fees`)).rows[0].n);
+
         check("12.2 every unit is accounted for",
-            Number(row.avail) + Number(row.locked) ===
+            Number(row.avail) + Number(row.locked) + fees ===
                 users * START_AVAILABLE,
-            `${row.avail} + ${row.locked} vs ` +
+            `${row.avail} + ${row.locked} + ${fees} vs ` +
             `${users * START_AVAILABLE}`);
 
         check("12.3 no escrow is in an impossible state",

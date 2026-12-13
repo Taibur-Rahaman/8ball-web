@@ -22,19 +22,26 @@
 // - because money that rounds away is money destroyed, and an
 // escrow that cannot be fully released stays locked forever.
 //
-// ---- WHY THERE IS NO PLATFORM FEE ----
-// Inspected before writing this: 1v1 settlement credits the
-// winner `winnerAvailableBefore + totalPot` - the FULL pot. The
-// live product takes no rake, and there is no house wallet for a
-// rake to be paid into. Introducing a tournament-only fee would
-// therefore either invent a second money destination or strand
-// the fee in escrow with nobody able to release it, which is
-// exactly the "money locked with no recovery path" failure this
-// step exists to prevent.
+// ---- THE PLATFORM FEE IS TAKEN BEFORE THIS MODULE SEES THE POOL ----
+// Decided 2026-12-06 (Javed): the platform keeps 10% of the pot in
+// 1v1 and in tournaments. The SERVER takes the fee first —
+// TournamentService.finalize() subtracts platformFeeUnits(pool)
+// and records it in `platform_fees` (migration 037) — and passes
+// only the NET pool to distribute() here. So this module's
+// conservation invariant is sum(payouts) === the net pool it was
+// handed, and the full-pool equation is wallets + platform_fees +
+// escrows === deposits. PLATFORM_FEE_BPS is therefore deliberately
+// not imported here: this module splits whatever net pool it is
+// given.
 //
-// So the pool is distributed in full. PLATFORM_FEE_BPS in
-// src/match/StakeConfig.js is a LOBBY DISPLAY value only and is
-// deliberately not imported here - see the note in the report.
+// NOTE (corrected 2026-12-13): this comment previously claimed
+// there was no platform fee, that settlement paid the FULL pot and
+// that no house wallet existed. That was stale — the fee was decided
+// on 2026-12-06 and the tournament tests that asserted full-pool
+// prizes were re-baselined to the fee + winner-takes-all spec on
+// 2026-12-13. Do not revive the "no fee" reading without a new
+// product decision and a matching change to TournamentService,
+// the fee ledger and the settlement tests.
 
 /**
  * Placement shares in basis points. 10,000 bps = 100%.

@@ -85,6 +85,17 @@ const STAKE = 2_000_000;
 const POT = STAKE * 2;
 const START_BALANCE = 10_000_000;
 
+// ---- 2026-12-13 re-baseline (decided 2026-12-06, Javed) ----
+// The platform keeps 10% of every settled pot
+// (shared/constants/PlatformFee.js: PLATFORM_FEE_BPS = 1000) and
+// the winner is paid the pot LESS that fee. The old pins below
+// asserted the whole pot (beforeB.a + POT); the service never
+// paid that after the Dec 6 decision - the settlement outcome
+// itself carries platformFee 400,000 / winnerPayout 3,600,000
+// (see PlaySocketIntegrationTest I12b, dated 2026-12-07).
+const PLATFORM_FEE = 400_000;
+const PAYOUT = POT - PLATFORM_FEE;
+
 console.log("\nREAL SOCKET.IO ABANDONMENT INTEGRATION\n");
 
 // ============================================================
@@ -631,8 +642,14 @@ try {
             !(await ledgerTypes(m1.matchId))
                 .includes("MATCH_REFUND"));
 
-        check("11f the winner was paid the whole pot",
-            (await wallet(m1.b.id)).a === beforeB.a + POT,
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+        // winner is paid the pot less the 10% platform fee, and
+        // the gameOver payload says so - winnerPayout is what
+        // reached the wallet, not the pot.
+        check("11f the winner was paid the pot less the 10% fee",
+            over.winnerPayout === PAYOUT &&
+            over.platformFee === PLATFORM_FEE &&
+            (await wallet(m1.b.id)).a === beforeB.a + PAYOUT,
             `${beforeB.a} -> ${(await wallet(m1.b.id)).a}`);
 
         check("11g the live game was torn down",
@@ -975,8 +992,12 @@ try {
                 JSON.stringify(["MATCH_LOSS", "MATCH_WIN"]),
             JSON.stringify(await ledgerTypes(m3.matchId)));
 
-        check("20p B was paid the whole pot",
-            (await wallet(m3.b.id)).a === beforeB.a + POT,
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+        // winner is paid the pot less the 10% platform fee.
+        check("20p B was paid the pot less the 10% fee",
+            over.winnerPayout === PAYOUT &&
+            over.platformFee === PLATFORM_FEE &&
+            (await wallet(m3.b.id)).a === beforeB.a + PAYOUT,
             `${beforeB.a} -> ${(await wallet(m3.b.id)).a}`);
 
         check("20q A's available is unchanged, stake released",

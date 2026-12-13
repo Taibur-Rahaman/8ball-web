@@ -88,6 +88,17 @@ const STAKE = 2000000;
 const START_AVAILABLE = 10000000;
 const POT = STAKE * 2;
 
+// ---- 2026-12-13 re-baseline (fee decided 2026-12-06, Javed) ----
+// The platform keeps 10% of every settled pot
+// (shared/constants/PlatformFee.js: PLATFORM_FEE_BPS = 1000), so
+// a forfeit pays the winner POT - PLATFORM_FEE, not the whole
+// pot, and the fee is recorded in platform_fees (migration 037:
+// player balances + platform_fees + escrows still equals every
+// deposit). The old pins below asserted the whole pot and
+// player-only conservation; both predate the fee.
+const PLATFORM_FEE = 400000;
+const PAYOUT = POT - PLATFORM_FEE;
+
 const created = { users: [], matches: [] };
 
 // ============================================================
@@ -380,6 +391,18 @@ async function ledger(matchId) {
     return r.rows;
 }
 
+// The platform's share of one settled match, from the audit
+// table the settlement writes (MatchSettlementService, migration
+// 037). 0 when the match was voided/refunded rather than settled.
+async function platformFeeFor(matchId) {
+    const r = await pool.query(
+        `SELECT COALESCE(SUM(fee_units), 0)::bigint AS n
+         FROM platform_fees
+         WHERE source_kind = 'MATCH' AND source_id = $1`,
+        [matchId]);
+    return BigInt(r.rows[0].n);
+}
+
 async function leftAt(matchId, userId) {
     const r = await pool.query(
         `SELECT left_at FROM match_players
@@ -561,8 +584,10 @@ try {
         const afterA = await wallet(a);
         const afterB = await wallet(b);
 
-        check("2  the PRESENT player receives the full pot",
-            afterB.available === beforeB.available + POT &&
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+        // present player receives the pot less the 10% fee.
+        check("2  the PRESENT player receives the pot less the fee",
+            afterB.available === beforeB.available + PAYOUT &&
             afterB.locked === beforeB.locked - STAKE,
             `${beforeB.available}/${beforeB.locked} -> ` +
             `${afterB.available}/${afterB.locked}`);
@@ -587,10 +612,12 @@ try {
 
         const rows = await ledger(matchId);
 
-        check("8  exactly one MATCH_WIN, full pot, to the winner",
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06): the
+        // MATCH_WIN is the pot less the 10% fee.
+        check("8  exactly one MATCH_WIN, pot less the fee, to the winner",
             rows.filter((r) =>
                 r.type === "MATCH_WIN" && r.user_id === b &&
-                Number(r.amount) === POT).length === 1,
+                Number(r.amount) === PAYOUT).length === 1,
             JSON.stringify(rows));
 
         check("9  exactly one MATCH_LOSS, amount 0, to the loser",
@@ -825,8 +852,9 @@ try {
 
         const afterB = await wallet(b);
 
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
         check("19 exactly one payout despite four attempts",
-            afterB.available === beforeB.available + POT,
+            afterB.available === beforeB.available + PAYOUT,
             `${beforeB.available} -> ${afterB.available}`);
 
         check("20a exactly one MATCH_WIN",
@@ -899,11 +927,12 @@ try {
         // A failure must not poison the match.
         const clean = await reap(service(), [matchId]);
 
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
         check("22 the next clean sweep recovers it",
             clean.settled === 1 &&
             (await matchRow(matchId)).status === "FINISHED" &&
             (await wallet(b)).available ===
-                beforeB.available + POT,
+                beforeB.available + PAYOUT,
             JSON.stringify(clean));
     }
 
@@ -983,9 +1012,13 @@ try {
             `${beforeB.available}/${beforeB.locked} -> ` +
             `${afterB.available}/${afterB.locked}`);
 
+        // Strengthened 2026-12-13 with the fee: a void pays no
+        // winner, so neither player may gain the payout either.
         check("24c neither player gained the pot",
             afterA.available !== beforeA.available + POT &&
-            afterB.available !== beforeB.available + POT,
+            afterB.available !== beforeB.available + POT &&
+            afterA.available !== beforeA.available + PAYOUT &&
+            afterB.available !== beforeB.available + PAYOUT,
             "a void returns stakes; it does not pay a winner");
 
         // ---- C. escrows ----
@@ -1234,9 +1267,10 @@ try {
         const afterB = await wallet(b);
         const m = await matchRow(matchId);
 
-        check("26Q the present player wins and is paid the pot",
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
+        check("26Q the present player wins and is paid the pot less the fee",
             m.winner_id === b &&
-            afterB.available === beforeB.available + POT,
+            afterB.available === beforeB.available + PAYOUT,
             JSON.stringify({ beforeB, afterB, winner: m.winner_id }));
 
         check("26Q2 the departed player is paid nothing",
@@ -1379,8 +1413,9 @@ try {
         const afterA = await wallet(a);
         const afterB = await wallet(b);
 
-        check("26Y2 b is paid the pot exactly once",
-            afterB.available === beforeB.available + POT &&
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
+        check("26Y2 b is paid the pot less the fee exactly once",
+            afterB.available === beforeB.available + PAYOUT &&
             (await ledger(matchId))
                 .filter((r) => r.type === "MATCH_WIN").length === 1,
             JSON.stringify({ beforeB, afterB }));
@@ -1499,9 +1534,10 @@ try {
             (await matchRow(matchId)).winner_id === b,
             JSON.stringify(summary));
 
-        check("35b the surviving player is paid the pot",
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
+        check("35b the surviving player is paid the pot less the fee",
             (await wallet(b)).available ===
-                beforeB.available + POT);
+                beforeB.available + PAYOUT);
     }
 
     // ========================================================
@@ -2023,10 +2059,12 @@ try {
                 row.winner_id === w && row.finished_at !== null,
                 JSON.stringify(row));
 
-            check(`${id}.2 the winner receives the full pot and releases ` +
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+            // the winner receives the pot less the 10% fee.
+            check(`${id}.2 the winner receives the pot less the fee and releases ` +
                 "their stake; the loser's stake is released to the pot",
                 BigInt(aw.available) ===
-                    BigInt(bw.available) + BigInt(POT) &&
+                    BigInt(bw.available) + BigInt(PAYOUT) &&
                 BigInt(aw.locked) === BigInt(bw.locked) - BigInt(STAKE) &&
                 BigInt(al.available) === BigInt(bl.available) &&
                 BigInt(al.locked) === BigInt(bl.locked) - BigInt(STAKE),
@@ -2038,20 +2076,31 @@ try {
                 after.escrows.every((e) => e.status === "SETTLED"),
                 JSON.stringify(after.escrows));
 
-            check(`${id}.4 exactly one MATCH_WIN of the pot and one ` +
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+            // the MATCH_WIN is the pot less the 10% fee.
+            check(`${id}.4 exactly one MATCH_WIN of the pot less the fee and one ` +
                 "MATCH_LOSS of 0, and nothing else for the match",
                 rows.length === 2 &&
                 rows.filter((r) => r.type === "MATCH_WIN" &&
                     r.user_id === w &&
-                    String(r.amount) === String(POT)).length === 1 &&
+                    String(r.amount) === String(PAYOUT)).length === 1 &&
                 rows.filter((r) => r.type === "MATCH_LOSS" &&
                     r.user_id === l &&
                     String(r.amount) === "0").length === 1,
                 JSON.stringify(rows));
 
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06):
+            // wealth is conserved once the platform's 10% share
+            // is counted - it leaves the player ledger into
+            // platform_fees (migration 037), it does not vanish.
+            // The fee row is asserted to be exactly the 400,000
+            // the decision fixes, so this is stronger than the
+            // old player-only equality, not weaker.
+            const fee = await platformFeeFor(matchId);
             check(`${id}.5 total wealth conserved exactly (BigInt) and ` +
                 "no negative locked balance anywhere",
-                p82Total(before) === p82Total(after) &&
+                p82Total(before) === p82Total(after) + fee &&
+                fee === BigInt(PLATFORM_FEE) &&
                 (await negativeLocked()) === 0,
                 `${p82Total(before)} -> ${p82Total(after)}`);
 
@@ -3446,7 +3495,7 @@ try {
                         ok = row.winner_id === b &&
                             wins.length === 1 && losses.length === 1 &&
                             refunds.length === 0 && rows.length === 2 &&
-                            String(wins[0].amount) === String(POT) &&
+                            String(wins[0].amount) === String(PAYOUT) &&
                             after.escrows.every(
                                 (e) => e.status === "SETTLED") &&
                             outs[0].status === "fulfilled" &&
@@ -3474,8 +3523,19 @@ try {
 
                     }
 
+                    // Re-baselined 2026-12-13 (fee decided
+                    // 2026-12-06): a FINISHED round paid the
+                    // winner POT - fee, so the 10% fee recorded
+                    // in platform_fees counts toward conservation;
+                    // a VOIDED round refunded both stakes, so its
+                    // fee is zero.
+                    const dlFee = row && row.status === "FINISHED"
+                        ? await platformFeeFor(matchId)
+                        : 0n;
+
                     const conserved =
-                        p82Total(before) === p82Total(after) &&
+                        p82Total(before) ===
+                            p82Total(after) + dlFee &&
                         (await negativeLocked()) === 0;
 
                     // Presence writes may report 0 or 1; anything

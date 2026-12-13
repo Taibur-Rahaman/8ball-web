@@ -470,8 +470,18 @@ try {
             result.totalPot === STAKE * 2,
             JSON.stringify(result));
 
-        check("2  winner credited the whole pot",
-            afterA.available === beforeA.available + STAKE * 2,
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06, Javed):
+        // the platform keeps 10% of the pot; the winner is paid
+        // the pot less the fee. Pinned here on the outcome itself
+        // so checks 2 and 8a below can trust winnerPayout.
+        check("1b the 10% platform fee is taken and recorded",
+            result.platformFee === 400000 &&
+            result.winnerPayout === result.totalPot - 400000 &&
+            result.winnerPayout === 3600000,
+            JSON.stringify(result));
+
+        check("2  winner credited the pot less the 10% fee",
+            afterA.available === beforeA.available + result.winnerPayout,
             `${beforeA.available} -> ${afterA.available}`);
 
         check("3  winner locked released",
@@ -498,11 +508,12 @@ try {
 
         const rows = await ledger(matchId);
 
-        check("8a one MATCH_WIN for the winner, full pot",
+        // Re-baselined 2026-12-13 (fee decided 2026-12-06).
+        check("8a one MATCH_WIN for the winner, pot less the fee",
             rows.filter((r) =>
                 r.type === "MATCH_WIN" &&
                 r.user_id === a &&
-                Number(r.amount) === STAKE * 2).length === 1,
+                Number(r.amount) === result.winnerPayout).length === 1,
             JSON.stringify(rows));
 
         check("8b one MATCH_LOSS for the loser, amount 0",
