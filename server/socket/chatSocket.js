@@ -15,6 +15,7 @@ import { CHAT_ROOM, announceChatMessage } from "../net/chatNotifier.js";
 //   server -> client
 //     chat:history {messages, slowMode}
 //     chat:message {id, username, body, kind, createdAt}
+//     chat:messageHidden {id}   a message was auto-hidden
 //     chat:error {error, retryAfterMs?}
 //     chat:slowMode {slowMode}
 //
@@ -22,7 +23,10 @@ import { CHAT_ROOM, announceChatMessage } from "../net/chatNotifier.js";
 // the sender hears its own message back through the room
 // announcement, like everyone else. A refused message is
 // never broadcast - a muted player's text dies here, on the
-// server, and costs nobody a render.
+// server, and costs nobody a render. History is fetched for
+// the joining viewer, so a blocked author's messages never
+// reach them; a live message is filtered per socket by the
+// notifier, for the same reason.
 
 export function registerChatSocket(socket, { chatService }) {
     if (!chatService) {
@@ -33,7 +37,9 @@ export function registerChatSocket(socket, { chatService }) {
 
     socket.on("chat:join", async () => {
         try {
-            const { messages, slowMode } = await chatService.listRecent();
+            const { messages, slowMode } = await chatService.listRecent({
+                viewerId: socket.data.userId
+            });
             socket.emit("chat:history", { messages, slowMode });
         } catch (error) {
             console.error(
@@ -57,8 +63,13 @@ export function registerChatSocket(socket, { chatService }) {
                 });
                 return;
             }
-            // Announced to the whole room, sender included.
-            announceChatMessage(result.message);
+            // Announced to the whole room, sender included -
+            // except a viewer who blocked this author (the
+            // notifier filters per socket; the author id is
+            // internal and never part of the payload).
+            announceChatMessage(result.message, {
+                authorUserId: socket.data.userId
+            });
         } catch (error) {
             console.error(
                 "[chat] send failed for user=" +

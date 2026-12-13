@@ -25,10 +25,51 @@ export function makeNode(tag) {
         style: {},
         disabled: false,
         type: "",
-        appendChild(c) { el.children.push(c); return c; },
-        append(...c) { el.children.push(...c); },
-        replaceChildren(...c) { el.children = [...c]; },
-        remove() {},
+        parentNode: null,
+        get firstChild() { return el.children[0] || null; },
+        appendChild(c) {
+            if (c && typeof c === "object") {
+                c.parentNode = el;
+            }
+            el.children.push(c);
+            return c;
+        },
+        append(...c) {
+            for (const child of c) {
+                if (child && typeof child === "object") {
+                    child.parentNode = el;
+                }
+            }
+            el.children.push(...c);
+        },
+        replaceChildren(...c) {
+            for (const child of el.children) {
+                if (child && typeof child === "object") {
+                    child.parentNode = null;
+                }
+            }
+            el.children = [...c];
+            for (const child of c) {
+                if (child && typeof child === "object") {
+                    child.parentNode = el;
+                }
+            }
+        },
+        removeChild(c) {
+            const at = el.children.indexOf(c);
+            if (at !== -1) {
+                el.children.splice(at, 1);
+            }
+            if (c && typeof c === "object") {
+                c.parentNode = null;
+            }
+            return c;
+        },
+        remove() {
+            if (el.parentNode) {
+                el.parentNode.removeChild(el);
+            }
+        },
         addEventListener(ev, fn) {
             (el.listeners[ev] ||= []).push(fn);
         },

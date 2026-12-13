@@ -1236,7 +1236,14 @@ const EXPECTED_MIGRATIONS = [
     // kind, title, body, challenge/match ids, dedupe key,
     // read_at). No money table touched, no column added to
     // an existing table.
-    "054_notifications.sql"
+    "054_notifications.sql",
+    // RE-BASELINED 2026-12-13 (chat moderation, plan P5):
+    // 055 chat reporting / blocking / admin mute - two tables
+    // (chat_reports: one report per reporter per message,
+    // auto-hide at 3 distinct reporters; chat_blocks: one row
+    // per blocker + blocked pair) and a hidden_at marker on
+    // chat_messages. No money table touched.
+    "055_chat_moderation.sql"
 ];
 
 const actualMigrations =

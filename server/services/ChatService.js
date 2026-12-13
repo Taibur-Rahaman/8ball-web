@@ -10,12 +10,13 @@
 //
 // ---- THE STORE ----
 // The service never touches SQL itself. It talks to a store
-// with six methods (getAccount, insertMessage, listRecent,
-// pruneOlderThan, countSince, getMute, setMute) - seven
-// counting postSystemMessage's insert. PostgresChatStore below
-// is the production one; tests use an in-memory store with the
-// same shape, so the rate-limit and mute logic is tested
-// without a database.
+// with the methods PostgresChatStore implements below:
+// getAccount, getAccountByUsername, getMessage, insertMessage,
+// listRecent, pruneOlderThan, countSince, getMute, setMute,
+// insertReport, hideMessage, isBlocked, blockUser, unblockUser,
+// listBlocks, getBlockedAuthorIds. Tests use an in-memory store
+// with the same shape, so the rate-limit, mute, report and
+// block logic is tested without a database.
 //
 // ---- RATE LIMITS (all server-side) ----
 //   1 message / 3 sec per player, max 5 / minute.
@@ -33,7 +34,37 @@
 //   the per-minute timestamps live in process memory only, and
 //   a restart is allowed to forget those.
 //
-// ---- SERVER-GENERATED CHALLENGE CARDS (Worker D, 2026-12-12) ----
+// ---- REPORT / BLOCK / ADMIN MUTE (2026-12-13, plan P5) ----
+// The last moderation piece (professional-features plan §5 P5).
+//   REPORT: one per reporter per message; a message is
+//   auto-hidden after CHAT_REPORT_AUTO_HIDE distinct reporters
+//   (N = 3, PM default 2026-12-13 - the plan fixes no N; 3 is
+//   the smallest count that is not one angry player and not a
+//   committee). Reporting your own message is refused, and
+//   system / challenge cards cannot be reported at all: a
+//   system line is server speech, and a challenge card is a
+//   server-verified announcement about a public board - there
+//   is no player speech in either to report.
+//   BLOCK: a player blocks another by username (usernames are
+//   unique case-insensitively, users_username_lower_key, so no
+//   id ever has to cross the wire). A blocked author's
+//   messages are hidden from the blocker ONLY, filtered
+//   server-side per viewer: listRecent takes the viewer, and
+//   the socket announce filters per socket (chatNotifier).
+//   The public shape never carries a user id, so the client
+//   cannot filter - and must not be able to: a client-side
+//   filter would need the author id, which is exactly the leak
+//   the shape exists to prevent. The block list returns
+//   usernames only.
+//   ADMIN MUTE: reuses chat_mutes (051). postMessage already
+//   checks getMute, so an admin mute is enforced on BOTH the
+//   REST and the socket post path with no second code path.
+//   The count climbs by one per admin mute, like a violation.
+//   Challenge cards are NOT hidden by a block: they are server
+//   speech about a public board (the blocked player can see
+//   the challenge on the board anyway), and their row carries
+//   user_id null, so there is no author to filter on. Only
+//   kind 'message' rows are ever blocked or hidden.
 // postChallengeMessage() is how a posted challenge reaches
 // Global Chat: the challenge route calls it after a successful
 // create / fill / rematch, and the card is announced to the
@@ -76,6 +107,10 @@ export const CHAT_NEW_ACCOUNT_MAX_PER_HOUR = 10;
 export const CHAT_MUTE_FIRST_MS = 60_000;
 export const CHAT_MUTE_MAX_MS = 30 * 60_000;
 export const CHAT_DUPLICATE_LIMIT = 3;
+export const CHAT_REPORT_AUTO_HIDE = 3;
+export const CHAT_REPORT_REASON_MAX = 200;
+export const CHAT_ADMIN_MUTE_MIN_MINUTES = 1;
+export const CHAT_ADMIN_MUTE_MAX_MINUTES = 24 * 60;
 
 // Starter profanity list, free and local - no paid moderation
 // API. It is a floor, not a promise: a determined player can
@@ -240,15 +275,30 @@ export class ChatService {
      * The last 50 messages of the last 24 hours, oldest first
      * (newest at the bottom, as the client renders them).
      * Prunes older rows first, so the retention rule is kept
-     * even if nobody posts for a day.
+     * even if nobody posts for a day. Hidden messages (reported
+     * past the auto-hide threshold) never appear, for anyone.
+     * When a viewerId is given, messages from authors that
+     * viewer blocked are filtered out too - server-side, per
+     * viewer, because the public shape carries no user id and
+     * the client cannot filter what it cannot identify. The
+     * limit is applied by the store before the block filter, so
+     * a viewer with many blocked authors can see fewer than 50
+     * - the cap is a maximum, not a promise.
      */
-    async listRecent({ limit = CHAT_HISTORY_LIMIT } = {}) {
+    async listRecent({ viewerId, limit = CHAT_HISTORY_LIMIT } = {}) {
         await this.store.pruneOlderThan(
             new Date(Date.now() - CHAT_RETENTION_HOURS * 60 * 60 * 1000)
         );
         const rows = await this.store.listRecent(limit);
+        let visible = rows;
+        if (viewerId) {
+            const blocked = new Set(
+                await this.store.getBlockedAuthorIds(viewerId));
+            visible = rows.filter((row) =>
+                !row.user_id || !blocked.has(row.user_id));
+        }
         return {
-            messages: rows.map(publicMessage),
+            messages: visible.map(publicMessage),
             slowMode: this.slowMode
         };
     }
@@ -360,7 +410,14 @@ export class ChatService {
             new Date(nowMs - CHAT_RETENTION_HOURS * 60 * 60 * 1000)
         );
 
-        return { ok: true, message: publicMessage(row) };
+        // authorUserId is INTERNAL: the announce layer needs
+        // it to skip viewers who blocked this author, and it
+        // must never be part of the public message shape.
+        return {
+            ok: true,
+            message: publicMessage(row),
+            authorUserId: userId
+        };
     }
 
     /**
@@ -429,6 +486,182 @@ export class ChatService {
         return { ok: true, message: publicMessage(row) };
     }
 
+    /**
+     * Report one chat message (2026-12-13, plan P5).
+     *
+     * One report per reporter per message: a repeat is refused
+     * with ALREADY_REPORTED, not counted twice. Your own
+     * message cannot be reported (CANNOT_REPORT_OWN - a player
+     * must not be able to hide their own message by reporting
+     * it, nor pad a count), and system / challenge cards cannot
+     * be reported (CANNOT_REPORT - neither is player speech).
+     * A report on an already-hidden message is still recorded
+     * (the reporter spoke; the count is the count) but changes
+     * nothing: hidden stays true, newlyHidden stays false.
+     *
+     * @returns {Promise<{ok:true,reportCount,hidden,newlyHidden}|
+     *   {ok:false,error}>}
+     */
+    async reportMessage({ reporterId, messageId, reason, nowMs = Date.now() }) {
+        if (typeof reason !== "undefined" && reason !== null &&
+            (typeof reason !== "string" ||
+                reason.length > CHAT_REPORT_REASON_MAX)) {
+            return { ok: false, error: "INVALID_REASON" };
+        }
+        const row = await this.store.getMessage(messageId);
+        if (!row) {
+            return { ok: false, error: "MESSAGE_NOT_FOUND" };
+        }
+        if (row.kind !== "message") {
+            return { ok: false, error: "CANNOT_REPORT" };
+        }
+        if (row.user_id === reporterId) {
+            return { ok: false, error: "CANNOT_REPORT_OWN" };
+        }
+        const result = await this.store.insertReport({
+            messageId,
+            reporterId,
+            reason: reason || null
+        });
+        if (!result.created) {
+            return { ok: false, error: "ALREADY_REPORTED" };
+        }
+        // The store counts distinct reporters and hides the row
+        // at the threshold; newlyHidden is true only on the
+        // report that crossed it, so the route announces the
+        // hide exactly once.
+        const newlyHidden = result.reportCount >=
+            CHAT_REPORT_AUTO_HIDE && !row.hidden_at;
+        if (newlyHidden) {
+            await this.store.hideMessage(messageId);
+        }
+        return {
+            ok: true,
+            reportCount: result.reportCount,
+            hidden: result.reportCount >= CHAT_REPORT_AUTO_HIDE,
+            newlyHidden
+        };
+    }
+
+    /**
+     * Block another player by username (2026-12-13, plan P5).
+     * The lookup is case-insensitive (usernames are unique
+     * that way); the caller never sends an id and the response
+     * never returns one. Blocking yourself is refused; blocking
+     * a player already blocked is a no-op success.
+     */
+    async blockUser({ blockerId, username }) {
+        const target = await this.store.getAccountByUsername(username);
+        if (!target) {
+            return { ok: false, error: "PLAYER_NOT_FOUND" };
+        }
+        if (target.id === blockerId) {
+            return { ok: false, error: "CANNOT_BLOCK_SELF" };
+        }
+        const created = await this.store.blockUser(blockerId, target.id);
+        return {
+            ok: true,
+            blocked: true,
+            alreadyBlocked: !created,
+            username: target.username
+        };
+    }
+
+    /** Unblock by username. Unblocking a player who is not
+     *  blocked is a no-op success, like blocking twice. */
+    async unblockUser({ blockerId, username }) {
+        const target = await this.store.getAccountByUsername(username);
+        if (!target) {
+            return { ok: false, error: "PLAYER_NOT_FOUND" };
+        }
+        if (target.id === blockerId) {
+            return { ok: false, error: "CANNOT_BLOCK_SELF" };
+        }
+        await this.store.unblockUser(blockerId, target.id);
+        return {
+            ok: true,
+            blocked: false,
+            username: target.username
+        };
+    }
+
+    /** The blocker's list: usernames only, newest first. No
+     *  user id ever leaves the server in a block payload. */
+    async listBlocks(blockerId) {
+        const rows = await this.store.listBlocks(blockerId);
+        return {
+            blocks: rows.map((row) => ({
+                username: row.username,
+                blockedAt: row.created_at instanceof Date
+                    ? row.created_at.toISOString()
+                    : row.created_at
+            }))
+        };
+    }
+
+    /** Has viewerId blocked authorId? The socket announce
+     *  asks this per viewer, per message. */
+    async isBlocked(viewerId, authorId) {
+        if (!viewerId || !authorId || viewerId === authorId) {
+            return false;
+        }
+        return this.store.isBlocked(viewerId, authorId);
+    }
+
+    /**
+     * Admin mute (2026-12-13, plan P5). PLATFORM_ADMIN only -
+     * the route guards it; this method trusts its caller.
+     * Writes the same chat_mutes row a rate-limit violation
+     * writes, so postMessage enforces it on the REST and the
+     * socket path alike with no second code path. The count
+     * climbs by one, like a violation: a repeat offender's next
+     * mute is longer too. Minutes are 1..1440 (a day); an admin
+     * who needs longer re-mutes.
+     */
+    async adminMute({ userId, minutes, nowMs = Date.now() }) {
+        const account = await this.store.getAccount(userId);
+        if (!account) {
+            return { ok: false, error: "PLAYER_NOT_FOUND" };
+        }
+        if (!Number.isInteger(minutes) ||
+            minutes < CHAT_ADMIN_MUTE_MIN_MINUTES ||
+            minutes > CHAT_ADMIN_MUTE_MAX_MINUTES) {
+            return { ok: false, error: "INVALID_MUTE" };
+        }
+        const existing = await this.store.getMute(userId);
+        const count = Number(existing?.mute_count || 0) + 1;
+        const until = new Date(nowMs + minutes * 60_000);
+        await this.store.setMute(userId, until, count);
+        return {
+            ok: true,
+            mutedUntil: until.toISOString(),
+            muteCount: count
+        };
+    }
+
+    /**
+     * Admin unmute. Expires the row in place (muted_until =
+     * now) and keeps the count, so the history is not erased.
+     * Unmuting a player who is not muted is a no-op success.
+     */
+    async adminUnmute({ userId, nowMs = Date.now() }) {
+        const account = await this.store.getAccount(userId);
+        if (!account) {
+            return { ok: false, error: "PLAYER_NOT_FOUND" };
+        }
+        const existing = await this.store.getMute(userId);
+        if (!existing) {
+            return { ok: true, muted: false, muteCount: 0 };
+        }
+        await this.store.setMute(
+            userId, new Date(nowMs), Number(existing.mute_count || 0));
+        return {
+            ok: true,
+            muted: false,
+            muteCount: Number(existing.mute_count || 0)
+        };
+    }
+
     /** First violation 1 minute, then doubling, capped at 30. */
     async _escalateMute(userId, existingMute, nowMs) {
         const count = Number(existingMute?.mute_count || 0) + 1;
@@ -487,11 +720,116 @@ export class PostgresChatStore {
                FROM chat_messages
               WHERE channel = 'global'
                 AND created_at > NOW() - INTERVAL '24 hours'
+                AND hidden_at IS NULL
               ORDER BY created_at DESC, id DESC
               LIMIT $1`,
             [limit]
         );
         return rows.reverse();
+    }
+
+    async getMessage(messageId) {
+        const { rows } = await this.db.query(
+            `SELECT id, user_id, username, body, kind, created_at,
+                    hidden_at
+               FROM chat_messages WHERE id = $1`,
+            [messageId]
+        );
+        return rows[0] || null;
+    }
+
+    async getAccountByUsername(username) {
+        if (typeof username !== "string" || username.trim() === "") {
+            return null;
+        }
+        const { rows } = await this.db.query(
+            `SELECT id, username FROM users
+              WHERE LOWER(username) = LOWER($1)`,
+            [username.trim()]
+        );
+        return rows[0] || null;
+    }
+
+    /**
+     * One report per reporter per message: the unique index
+     * makes a repeat a no-op, and the count is distinct
+     * reporters by construction. Returns whether this call
+     * created the row and the current distinct count.
+     */
+    async insertReport({ messageId, reporterId, reason }) {
+        const inserted = await this.db.query(
+            `INSERT INTO chat_reports (message_id, reporter_id, reason)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (message_id, reporter_id) DO NOTHING
+             RETURNING id`,
+            [messageId, reporterId, reason]
+        );
+        const { rows } = await this.db.query(
+            `SELECT COUNT(*)::int AS n FROM chat_reports
+              WHERE message_id = $1`,
+            [messageId]
+        );
+        return {
+            created: inserted.rows.length > 0,
+            reportCount: rows[0]?.n || 0
+        };
+    }
+
+    async hideMessage(messageId) {
+        await this.db.query(
+            `UPDATE chat_messages SET hidden_at = NOW()
+              WHERE id = $1 AND hidden_at IS NULL`,
+            [messageId]
+        );
+    }
+
+    async isBlocked(blockerId, blockedId) {
+        const { rows } = await this.db.query(
+            `SELECT 1 FROM chat_blocks
+              WHERE blocker_id = $1 AND blocked_id = $2`,
+            [blockerId, blockedId]
+        );
+        return rows.length > 0;
+    }
+
+    async blockUser(blockerId, blockedId) {
+        const { rows } = await this.db.query(
+            `INSERT INTO chat_blocks (blocker_id, blocked_id)
+             VALUES ($1, $2)
+             ON CONFLICT (blocker_id, blocked_id) DO NOTHING
+             RETURNING blocker_id`,
+            [blockerId, blockedId]
+        );
+        return rows.length > 0;
+    }
+
+    async unblockUser(blockerId, blockedId) {
+        await this.db.query(
+            `DELETE FROM chat_blocks
+              WHERE blocker_id = $1 AND blocked_id = $2`,
+            [blockerId, blockedId]
+        );
+    }
+
+    async listBlocks(blockerId) {
+        const { rows } = await this.db.query(
+            `SELECT u.username, b.created_at
+               FROM chat_blocks b
+               JOIN users u ON u.id = b.blocked_id
+              WHERE b.blocker_id = $1
+              ORDER BY b.created_at DESC, u.username ASC`,
+            [blockerId]
+        );
+        return rows;
+    }
+
+    async getBlockedAuthorIds(viewerId) {
+        const { rows } = await this.db.query(
+            `SELECT blocked_id FROM chat_blocks
+              WHERE blocker_id = $1`,
+            [viewerId]
+        );
+        return rows.map((row) => row.blocked_id);
     }
 
     async pruneOlderThan(cutoff) {

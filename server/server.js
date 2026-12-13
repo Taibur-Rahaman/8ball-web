@@ -60,7 +60,7 @@ import {
     announceNotification
 } from "./net/notificationNotifier.js";
 import ChatService, { PostgresChatStore } from "./services/ChatService.js";
-import { bind as bindChatNotifier } from "./net/chatNotifier.js";
+import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck } from "./net/chatNotifier.js";
 import { registerChatSocket } from "./socket/chatSocket.js";
 import { createFairPlayRouter } from "./routes/fairplay.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
@@ -2445,8 +2445,13 @@ bindTournamentNotifier(io);
 
 // Same seam for chat: the REST route announces accepted
 // messages to the room through this, and the socket handler
-// below does too. Unbound it is a silent no-op.
+// below does too. Unbound it is a silent no-op. The block
+// check is wired here as well: a viewer who blocked the
+// author never hears that author's message live (history is
+// filtered the same way, in the service - see listRecent).
 bindChatNotifier(io);
+setChatBlockCheck((viewerId, authorId) =>
+    chatService.isBlocked(viewerId, authorId));
 
 // Same seam for notifications: a stored notification is
 // announced live to its recipient's room (user:<id>) through

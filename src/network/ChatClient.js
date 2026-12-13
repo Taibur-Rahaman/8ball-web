@@ -98,6 +98,39 @@ const ChatClient = {
             method: "POST",
             body: { enabled: Boolean(enabled) }
         });
+    },
+
+    /** Report one message. One report per reporter per
+     *  message; a message auto-hides after 3 distinct
+     *  reporters. `reason` is optional, max 200 characters. */
+    reportMessage(messageId, reason) {
+        return request(
+            `/api/chat/global/${encodeURIComponent(messageId)}/report`,
+            {
+                method: "POST",
+                body: reason ? { reason } : {}
+            });
+    },
+
+    /** Block a player by username (the name the chat shows).
+     *  No user id ever crosses the wire for a block. */
+    blockUser(username) {
+        return request("/api/chat/blocks", {
+            method: "POST",
+            body: { username }
+        });
+    },
+
+    /** Unblock a player by username. */
+    unblockUser(username) {
+        return request(
+            `/api/chat/blocks/${encodeURIComponent(username)}`,
+            { method: "DELETE" });
+    },
+
+    /** My block list: usernames only, newest first. */
+    listBlocks() {
+        return request("/api/chat/blocks");
     }
 
 };

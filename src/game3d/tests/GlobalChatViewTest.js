@@ -24,7 +24,7 @@ import GlobalChatView, {
     shouldAutoScroll,
     escapeHtml
 } from "../ui/GlobalChatView.js";
-import { makeDocument } from "../ui/tests/ProgressionUiTestSupport.js";
+import { makeDocument, findByClass } from "../ui/tests/ProgressionUiTestSupport.js";
 
 let passed = 0;
 let failed = 0;
@@ -170,6 +170,160 @@ section("D pinned strip");
     view._appendMessage(challenge);
     check("D5 a live challenge arrival updates the strip",
         view.stripEl.textContent === challenge.body);
+}
+
+// ---- E: report / block / hidden (2026-12-13, plan P5) ----
+
+section("E report / block / hidden");
+
+{
+    const calls = [];
+    const fakeClient = {
+        async getHistory() {
+            return { ok: true, messages: [], slowMode: false };
+        },
+        async reportMessage(messageId) {
+            calls.push({ method: "reportMessage", messageId });
+            return { ok: true, reportCount: 3, hidden: true };
+        },
+        async blockUser(username) {
+            calls.push({ method: "blockUser", username });
+            return { ok: true, blocked: true, username };
+        },
+        async unblockUser(username) {
+            calls.push({ method: "unblockUser", username });
+            return { ok: true, blocked: false, username };
+        },
+        async listBlocks() {
+            calls.push({ method: "listBlocks" });
+            return {
+                ok: true,
+                blocks: [{ username: "Alice",
+                    blockedAt: new Date().toISOString() }]
+            };
+        }
+    };
+
+    const message = {
+        id: "m1",
+        username: "Alice",
+        body: "hello there",
+        kind: "message",
+        createdAt: new Date().toISOString()
+    };
+    const system = {
+        id: "m0",
+        username: null,
+        body: "Slow mode is on.",
+        kind: "system",
+        createdAt: new Date().toISOString()
+    };
+    const challenge = {
+        id: "m2",
+        username: "Bob",
+        body: "Bob threw a 1 USDT 1v1 Duel challenge — join it from the CHALLENGES board.",
+        kind: "challenge",
+        createdAt: new Date().toISOString()
+    };
+
+    const view = new GlobalChatView({
+        document: makeDocument(),
+        chatClient: fakeClient
+    });
+
+    const msgNode = view._messageNode(message);
+    const msgButtons = findByClass(msgNode, "p3d-chat__mini")
+        .map((n) => n.textContent);
+    check("E1 a player message carries Report + Block",
+        msgButtons.includes("Report") && msgButtons.includes("Block"),
+        JSON.stringify(msgButtons));
+    check("E2 a system line carries neither action",
+        findByClass(view._messageNode(system), "p3d-chat__mini")
+            .length === 0);
+    check("E3 a challenge card carries neither action",
+        findByClass(view._messageNode(challenge), "p3d-chat__mini")
+            .length === 0);
+
+    view._renderMessages([system, message, challenge]);
+    check("E4 three messages render",
+        view.messages.length === 3 &&
+        view.listEl.children.length === 3);
+
+    const reported = await view.report("m1");
+    check("E5 reporting calls the client with the message id",
+        calls.some((c) => c.method === "reportMessage" &&
+            c.messageId === "m1"),
+        JSON.stringify(calls));
+    check("E6 a hidden report removes the message at once",
+        reported.ok === true &&
+        !view.messages.some((m) => m.id === "m1") &&
+        view.listEl.children.length === 2,
+        `messages=${view.messages.length} ` +
+        `children=${view.listEl.children.length}`);
+
+    view._removeMessage("m-nope");
+    check("E7 removing an unknown id is a no-op",
+        view.messages.length === 2 &&
+        view.listEl.children.length === 2);
+
+    const blocked = await view.block("Bob");
+    check("E8 blocking calls the client with the username",
+        calls.some((c) => c.method === "blockUser" &&
+            c.username === "Bob"),
+        JSON.stringify(calls));
+    check("E9 blocking removes the author's messages",
+        blocked.ok === true &&
+        !view.messages.some((m) => m.username === "Bob") &&
+        view.listEl.children.length === 1,
+        `messages=${view.messages.length} ` +
+        `children=${view.listEl.children.length}`);
+
+    const opened = view.toggleBlocks();
+    await view._loadBlocks();
+    check("E10 the BLOCKED button opens the panel",
+        opened === true &&
+        view.blocksEl.style.display === "");
+    const rows = findByClass(view.blocksEl, "p3d-chat__blockrow");
+    check("E11 the panel lists the blocked username",
+        rows.length === 1 &&
+        rows[0].children[0].textContent === "Alice",
+        `rows=${rows.length}`);
+    const unblockBtn = findByClass(view.blocksEl, "p3d-chat__mini")
+        .find((n) => n.textContent === "UNBLOCK");
+    check("E12 the panel offers UNBLOCK per row",
+        Boolean(unblockBtn));
+    await view.unblock("Alice");
+    check("E13 unblocking calls the client with the username",
+        calls.some((c) => c.method === "unblockUser" &&
+            c.username === "Alice"),
+        JSON.stringify(calls));
+
+    const closed = view.toggleBlocks();
+    check("E14 the BLOCKED button closes the panel",
+        closed === false &&
+        view.blocksEl.style.display === "none");
+
+    // The live hide: a chat:messageHidden arrival removes the
+    // message without touching the reader's scroll position.
+    const handlers = {};
+    const fakeSocket = {
+        connected: true,
+        on(event, fn) { handlers[event] = fn; },
+        emit() {}
+    };
+    const liveView = new GlobalChatView({
+        document: makeDocument(),
+        chatClient: fakeClient,
+        getSocket: () => fakeSocket
+    });
+    liveView._renderMessages([message]);
+    liveView._bindSocket();
+    check("E15 the view binds the messageHidden handler",
+        typeof handlers["chat:messageHidden"] === "function");
+    handlers["chat:messageHidden"]({ id: "m1" });
+    check("E16 a live hide removes the message",
+        liveView.messages.length === 0 &&
+        liveView.listEl.children.length === 0);
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

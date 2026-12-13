@@ -81,10 +81,16 @@ const EXPECTED_TABLES = [
     "challenge_players",
     // RE-BASELINED 2026-12-13 (Step 2): WS1 challenges.
     "challenges",
+    // RE-BASELINED 2026-12-13 (chat moderation, plan P5):
+    // 055 chat blocks - one row per blocker + blocked pair.
+    "chat_blocks",
     // RE-BASELINED 2026-12-13 (Step 2): WS3 global chat messages.
     "chat_messages",
     // RE-BASELINED 2026-12-13 (Step 2): WS3 global chat mutes.
     "chat_mutes",
+    // RE-BASELINED 2026-12-13 (chat moderation, plan P5):
+    // 055 chat reports - one row per reporter per message.
+    "chat_reports",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 coin balances.
     "coin_balances",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 coin transactions.
@@ -565,7 +571,12 @@ const MIGRATIONS = [
     // kind, title, body, challenge/match ids, dedupe key,
     // read_at). No money table touched, no column added to
     // an existing table.
-    "054_notifications.sql"
+    "054_notifications.sql",
+    // RE-BASELINED 2026-12-13 (chat moderation, plan P5):
+    // 055 chat reporting / blocking / admin mute - two tables
+    // (chat_reports, chat_blocks) and a hidden_at marker on
+    // chat_messages. No money table touched.
+    "055_chat_moderation.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1170,6 +1181,15 @@ try {
         "idx_matches_challenge",
         "idx_skill_points_band_point",
         "idx_chat_messages_global_recent",
+        // RE-BASELINED 2026-12-13 (chat moderation, plan P5):
+        // 055 - the visible-recent partial index (hidden rows
+        // excluded), the per-message report index, and the
+        // per-blocker block index. Verified against the live
+        // migrated schema: these three are exactly the idx_%
+        // indexes 055 creates.
+        "idx_chat_messages_visible_recent",
+        "idx_chat_reports_message",
+        "idx_chat_blocks_blocker",
         "idx_coin_transactions_user",
         "idx_temporary_skins_expiry",
         // RE-BASELINED 2026-12-13 (notifications, plan P5): 054

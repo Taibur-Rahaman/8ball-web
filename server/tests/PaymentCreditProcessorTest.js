@@ -1152,10 +1152,23 @@ try {
             // that move money remain forbidden outright; this one
             // entry is the only reviewed exception, and any further
             // /admin or /payout path still fails this check.
+            //
+            // RE-BASELINED 2026-12-13 (chat moderation, plan P5):
+            // /admin/mute and /admin/unmute join the reviewed set
+            // on the same terms: chat admin mutes (POST
+            // /api/chat/admin/mute and /api/chat/admin/unmute in
+            // server/routes/chat.routes.js), guarded by the same
+            // requirePlatformAdmin + authenticate, writing only
+            // the chat_mutes row a rate-limit violation writes.
+            // No wallet, escrow, settlement, withdrawal or deposit
+            // state is touched. Any further /admin or /payout path
+            // still fails this check.
             const reviewed = new Set([
                 "/withdrawals",
                 "/withdrawals/:id/cancel",
-                "/admin/slow-mode"
+                "/admin/slow-mode",
+                "/admin/mute",
+                "/admin/unmute"
             ]);
 
             return declared.length > 10 &&

@@ -23,10 +23,27 @@ import { CHAT_CHANNEL_GLOBAL } from "../services/ChatService.js";
 // ---- WHAT LEAVES HERE ----
 // The public message shape only: id, username, body, kind,
 // createdAt. No user id, no balance, nothing from the wallet.
+// chat:messageHidden carries a message id only - the id is
+// already public (it is in the message shape), so removing a
+// hidden message leaks nothing new.
 
 export const CHAT_ROOM = "global-chat";
 
 let io = null;
+
+// Optional per-viewer block check, set once by server.js:
+// (viewerUserId, authorUserId) => Promise<boolean>. Without
+// it, an announcement is a plain room broadcast (the
+// pre-2026-12-13 behaviour); with it, a viewer who blocked
+// the author never hears that author's message live. The
+// check lives here and not in the route because the route has
+// no `io` - and the filter has to happen at emit time, per
+// socket, since the public message shape carries no user id
+// for a client to filter on. Single-node assumption: with no
+// adapter, fetchSockets() sees every socket in the room; if
+// the fetch fails, the announce falls back to a room
+// broadcast rather than dropping the message.
+let viewerBlockCheck = null;
 
 /** Called once by server.js. */
 export function bind(server) {
@@ -34,9 +51,15 @@ export function bind(server) {
     return Boolean(io);
 }
 
+/** Called once by server.js: the block predicate. */
+export function setViewerBlockCheck(check) {
+    viewerBlockCheck = typeof check === "function" ? check : null;
+}
+
 /** Test seam: forget the bound server. */
 export function reset() {
     io = null;
+    viewerBlockCheck = null;
 }
 
 export function isBound() {
@@ -47,16 +70,70 @@ export function isBound() {
  * A chat message was accepted. Every socket in the global
  * room hears it, including the sender (the sender's own
  * client does not render optimistically - what it shows is
- * what the server accepted).
+ * what the server accepted) - EXCEPT a viewer who blocked
+ * the author, when a block check is registered and the author
+ * is known. System lines and challenge cards carry no author
+ * (authorUserId null), so they always reach the whole room:
+ * a challenge card is server speech about a public board, not
+ * the blocked player's speech.
+ *
+ * The per-socket fan-out is fire-and-forget: the return stays
+ * a plain boolean (true when an emit was attempted), so a
+ * missed announcement can never fail a post - the database
+ * is the source of truth and every client refetches on entry.
  *
  * @param {object} message - the public message shape
+ * @param {object} [options]
+ * @param {string} [options.authorUserId] - internal only,
+ *   never part of the payload
  * @returns {boolean} whether anything was emitted
  */
-export function announceChatMessage(message) {
+export function announceChatMessage(message, { authorUserId } = {}) {
     if (!io) {
         return false;
     }
-    io.to(CHAT_ROOM).emit("chat:message", message);
+    if (!authorUserId || !viewerBlockCheck) {
+        io.to(CHAT_ROOM).emit("chat:message", message);
+        return true;
+    }
+    // Per-socket emit, skipping viewers who blocked the
+    // author. Any failure falls back to a room broadcast:
+    // showing a message to one extra viewer is better than
+    // dropping it for the whole room.
+    (async () => {
+        try {
+            const sockets = await io.in(CHAT_ROOM).fetchSockets();
+            for (const socket of sockets) {
+                const viewerId = socket.data && socket.data.userId;
+                if (viewerId &&
+                    await viewerBlockCheck(viewerId, authorUserId)) {
+                    continue;
+                }
+                socket.emit("chat:message", message);
+            }
+        } catch (error) {
+            console.error(
+                "[chat] per-viewer announce failed, broadcasting: " +
+                (error && error.message));
+            io.to(CHAT_ROOM).emit("chat:message", message);
+        }
+    })();
+    return true;
+}
+
+/**
+ * A message was auto-hidden by reports. Every socket in the
+ * room hears it so a client that already rendered the message
+ * removes it; a client that never saw it ignores the id.
+ *
+ * @param {string} messageId
+ * @returns {boolean} whether anything was emitted
+ */
+export function announceMessageHidden(messageId) {
+    if (!io) {
+        return false;
+    }
+    io.to(CHAT_ROOM).emit("chat:messageHidden", { id: messageId });
     return true;
 }
 

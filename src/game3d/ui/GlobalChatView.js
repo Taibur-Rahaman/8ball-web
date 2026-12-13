@@ -127,6 +127,39 @@ const CSS = `
     font-size: 11px;
     margin-left: 6px;
 }
+.p3d-chat__actions {
+    display: inline;
+    margin-left: 8px;
+}
+.p3d-chat__mini {
+    background: none;
+    border: none;
+    padding: 0 4px;
+    font-family: var(--ch-body);
+    font-size: 11px;
+    color: var(--ch-dim);
+    cursor: pointer;
+    text-decoration: underline;
+}
+.p3d-chat__blocks {
+    border: 1px solid var(--ch-line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-family: var(--ch-body);
+    font-size: 13px;
+    color: var(--ch-text);
+}
+.p3d-chat__blocks--empty {
+    color: var(--ch-dim);
+}
+.p3d-chat__blockrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+}
 .p3d-chat__new {
     align-self: center;
     margin: 8px 0 0;
@@ -196,7 +229,15 @@ export const MESSAGES = Object.freeze({
     MUTED: "You're muted for a while. Wait before sending again.",
     NEW_ACCOUNT: "Play a few matches first.",
     NEW_ACCOUNT_LIMIT: "New accounts can send 10 messages an hour.",
-    INVALID_MESSAGE: "That message isn't allowed."
+    INVALID_MESSAGE: "That message isn't allowed.",
+    MESSAGE_NOT_FOUND: "That message is gone.",
+    CANNOT_REPORT_OWN: "You can't report your own message.",
+    CANNOT_REPORT: "That message can't be reported.",
+    ALREADY_REPORTED: "You already reported that message.",
+    CANNOT_BLOCK_SELF: "You can't block yourself.",
+    PLAYER_NOT_FOUND: "Couldn't find that player.",
+    INVALID_REASON: "Keep the report reason to 200 characters.",
+    INVALID_MUTE: "That mute length isn't allowed."
 });
 
 const say = (reason) => MESSAGES[reason] || "Couldn't reach the server. Try again.";
@@ -261,6 +302,12 @@ export default class GlobalChatView {
         this._pending = null;
         this._boundSocket = null;
         this._unseen = 0;
+        // message id -> rendered node, so a hidden message can
+        // be removed without re-rendering (and re-scrolling)
+        // the whole list.
+        this._nodes = new Map();
+        this._blocksOpen = false;
+        this._blocksPending = null;
 
         this.element = null;
 
@@ -303,7 +350,15 @@ export default class GlobalChatView {
             }
         });
 
-        head.append(titles, this.backButton);
+        this.blockedButton = el("button", "p3d-btn", "BLOCKED");
+        this.blockedButton.type = "button";
+        this.blockedButton.addEventListener("click", () => {
+            this.toggleBlocks();
+        });
+
+        const headButtons = el("div");
+        headButtons.append(this.blockedButton, this.backButton);
+        head.append(titles, headButtons);
 
         // Pinned strip: the latest live challenge line from
         // the server, else the latest system line, else a
@@ -314,6 +369,14 @@ export default class GlobalChatView {
         // "coming soon" any more: the cards it shows are real,
         // posted challenges.
         this.stripEl = el("div", "p3d-chat__strip", NO_CHALLENGE_LINE);
+
+        // Blocked-players panel, hidden until the BLOCKED
+        // button opens it. Usernames only - the client never
+        // sees a user id, so there is nothing here to leak.
+        this.blocksEl = el("div", "p3d-chat__blocks");
+        this.blocksEl.style.display = "none";
+        this.blocksListEl = el("div");
+        this.blocksEl.appendChild(this.blocksListEl);
 
         this.listEl = el("div", "p3d-chat__list");
         this.listEl.setAttribute?.("aria-live", "off");
@@ -355,7 +418,7 @@ export default class GlobalChatView {
         compose.append(this.input, this.sendButton);
 
         this.card.append(
-            head, this.stripEl, this.listEl, this.newButton,
+            head, this.stripEl, this.blocksEl, this.listEl, this.newButton,
             this.statusEl, compose);
         this.element.appendChild(this.card);
     }
@@ -422,6 +485,11 @@ export default class GlobalChatView {
         socket.on("chat:message", (message) => {
             if (message) {
                 this._appendMessage(message);
+            }
+        });
+        socket.on("chat:messageHidden", ({ id } = {}) => {
+            if (id) {
+                this._removeMessage(id);
             }
         });
         socket.on("chat:slowMode", ({ slowMode } = {}) => {
@@ -501,6 +569,148 @@ export default class GlobalChatView {
         return result;
     }
 
+    /** Report one message. The server decides: your own
+     *  message and server cards are refused, a repeat is
+     *  refused, and the third distinct report hides the
+     *  message for everyone. A hidden message is removed here
+     *  at once, not on the next refresh. */
+    async report(messageId) {
+        if (!this.client || typeof this.client.reportMessage !== "function") {
+            this._status("Couldn't reach the server. Try again.", "bad");
+            return { ok: false, reason: "NETWORK" };
+        }
+        const result = await this.client.reportMessage(messageId);
+        if (!result || !result.ok) {
+            this._status(say(result && result.reason), "bad");
+            return result || { ok: false, reason: "NETWORK" };
+        }
+        if (result.hidden) {
+            this._removeMessage(messageId);
+            this._status("Reported — that message is now hidden.", "good");
+        } else {
+            this._status(
+                `Reported (${result.reportCount || 1} of 3).`, "good");
+        }
+        return result;
+    }
+
+    /** Block the author of a message, by the username the chat
+     *  shows. The server is the authority: on success the
+     *  author's messages are removed here at once (a refetch
+     *  would do the same), and the live announce already skips
+     *  this viewer for that author. */
+    async block(username) {
+        if (!this.client || typeof this.client.blockUser !== "function") {
+            this._status("Couldn't reach the server. Try again.", "bad");
+            return { ok: false, reason: "NETWORK" };
+        }
+        const result = await this.client.blockUser(username);
+        if (!result || !result.ok) {
+            this._status(say(result && result.reason), "bad");
+            return result || { ok: false, reason: "NETWORK" };
+        }
+        const name = result.username || username;
+        this.messages = this.messages.filter((m) => m.username !== name);
+        // Drop the author's rendered rows without a full
+        // re-render (which would yank the reader to the
+        // bottom): any tracked node whose message is gone.
+        const kept = new Set(this.messages.map((m) => m.id));
+        for (const [id, node] of [...this._nodes.entries()]) {
+            if (!kept.has(id) && node.parentNode === this.listEl) {
+                this.listEl.removeChild(node);
+                this._nodes.delete(id);
+            }
+        }
+        this._status(`Blocked ${name}. Their messages are hidden from you.`,
+            "good");
+        if (this._blocksOpen) {
+            this._loadBlocks();
+        }
+        return result;
+    }
+
+    /** Unblock by username, from the blocked panel. */
+    async unblock(username) {
+        if (!this.client || typeof this.client.unblockUser !== "function") {
+            this._status("Couldn't reach the server. Try again.", "bad");
+            return { ok: false, reason: "NETWORK" };
+        }
+        const result = await this.client.unblockUser(username);
+        if (!result || !result.ok) {
+            this._status(say(result && result.reason), "bad");
+            return result || { ok: false, reason: "NETWORK" };
+        }
+        this._status(`Unblocked ${result.username || username}.`, "good");
+        if (this._blocksOpen) {
+            this._loadBlocks();
+        }
+        return result;
+    }
+
+    /** Open or close the blocked-players panel. */
+    toggleBlocks() {
+        this._blocksOpen = !this._blocksOpen;
+        if (!this.blocksEl) {
+            return this._blocksOpen;
+        }
+        this.blocksEl.style.display = this._blocksOpen ? "" : "none";
+        if (this._blocksOpen) {
+            this._loadBlocks();
+        }
+        return this._blocksOpen;
+    }
+
+    /** Fetches the block list again. One request at a time. */
+    _loadBlocks() {
+        if (this._blocksPending) {
+            return this._blocksPending;
+        }
+        if (!this.client || typeof this.client.listBlocks !== "function") {
+            this._renderBlocks([]);
+            return Promise.resolve({ ok: false });
+        }
+        this._blocksPending = (async () => {
+            const result = await this.client.listBlocks();
+            if (!result || !result.ok) {
+                this._status(say(result && result.reason), "bad");
+                return result;
+            }
+            this._renderBlocks(result.blocks || []);
+            return result;
+        })().finally(() => {
+            this._blocksPending = null;
+        });
+        return this._blocksPending;
+    }
+
+    _renderBlocks(blocks) {
+        if (!this.blocksListEl) {
+            return;
+        }
+        while (this.blocksListEl.firstChild) {
+            this.blocksListEl.removeChild(this.blocksListEl.firstChild);
+        }
+        if (!blocks.length) {
+            this.blocksEl.className =
+                "p3d-chat__blocks p3d-chat__blocks--empty";
+            this.blocksListEl.textContent =
+                "Nobody blocked — players you block won't show up in your chat.";
+            return;
+        }
+        this.blocksEl.className = "p3d-chat__blocks";
+        for (const entry of blocks) {
+            const row = this._el("div", "p3d-chat__blockrow");
+            row.append(this._el("span", null, entry.username || "Player"));
+            const unblock = this._el("button", "p3d-chat__mini", "UNBLOCK");
+            unblock.type = "button";
+            unblock.addEventListener("click", () => {
+                this.unblock(entry.username);
+            });
+            row.append(unblock);
+            this.blocksListEl.appendChild(row);
+        }
+    }
+
     _renderMessages(messages) {
         this.messages = Array.isArray(messages) ? messages.slice(-50) : [];
         this._renderStrip();
@@ -512,8 +722,13 @@ export default class GlobalChatView {
         while (this.listEl.firstChild) {
             this.listEl.removeChild(this.listEl.firstChild);
         }
+        this._nodes.clear();
         for (const message of this.messages) {
-            this.listEl.appendChild(this._messageNode(message));
+            const node = this._messageNode(message);
+            this.listEl.appendChild(node);
+            if (message.id) {
+                this._nodes.set(message.id, node);
+            }
         }
         this._setUnseen(0);
         this._scrollToBottom();
@@ -553,12 +768,29 @@ export default class GlobalChatView {
             return;
         }
         const nearBottom = this._isNearBottom();
-        this.listEl.appendChild(this._messageNode(message));
+        const node = this._messageNode(message);
+        this.listEl.appendChild(node);
+        if (message.id) {
+            this._nodes.set(message.id, node);
+        }
         if (nearBottom) {
             this._scrollToBottom();
         } else {
             this._setUnseen(this._unseen + 1);
         }
+    }
+
+    /** A message was auto-hidden by reports: drop it from the
+     *  list and from the strip's source, without touching the
+     *  reader's scroll position. Unknown ids are ignored. */
+    _removeMessage(messageId) {
+        this.messages = this.messages.filter((m) => m.id !== messageId);
+        const node = this._nodes.get(messageId);
+        this._nodes.delete(messageId);
+        if (node && node.parentNode === this.listEl) {
+            this.listEl.removeChild(node);
+        }
+        this._renderStrip();
     }
 
     _messageNode(message) {
@@ -582,6 +814,27 @@ export default class GlobalChatView {
                         hour: "2-digit", minute: "2-digit"
                     })));
             }
+        }
+        // Player speech only: system lines and challenge cards
+        // are server speech and cannot be reported or blocked.
+        // The view does not know who the signed-in player is,
+        // so it offers the actions on every player message and
+        // lets the server refuse your own - the status line
+        // says why.
+        if (message.kind === "message") {
+            const actions = this._el("span", "p3d-chat__actions");
+            const report = this._el("button", "p3d-chat__mini", "Report");
+            report.type = "button";
+            report.addEventListener("click", () => {
+                this.report(message.id);
+            });
+            const block = this._el("button", "p3d-chat__mini", "Block");
+            block.type = "button";
+            block.addEventListener("click", () => {
+                this.block(message.username);
+            });
+            actions.append(report, block);
+            node.append(actions);
         }
         return node;
     }
