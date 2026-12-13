@@ -46,6 +46,84 @@
 // from the match engine (MatchSettlementService) naming the
 // challenge winner - listed NOT DONE in ws1-challenges-summary.
 //
+// ---- RATING MOVEMENT AFTER RANKED CHALLENGES (plan P4,
+// 13 Dec 2026) ----
+// A decided RANKED challenge (entry fee > 0, any category
+// except PRACTICE) moves both players' visible rating through
+// RankingService.applyMatchResult(), the single mutating
+// entry point for rating / XP / wins / losses / streaks -
+// the same call the paid-match settlement makes, so a
+// challenge win and a 1v1 win are the same kind of event in
+// the ladder. The hook lives ONLY in the challenge
+// result/settle paths below; MatchSettlementService never
+// settles a challenge_id match and never calls it.
+//
+// Which outcomes count as "decided":
+//   * recordResult() - DUEL / KING / PRACTICE, and every
+//     BRACKET node it resolves (each node is one match; a
+//     semi-final win moves rating even though the money only
+//     settles when the cup completes).
+//   * resolveNoShow() - a one-sided forfeit: the player who
+//     entered wins, and a forfeit win moves rating like a
+//     played win. A bracket node decided by a one-sided
+//     forfeit moves rating the same way.
+// Which outcomes do NOT move rating:
+//   * PRACTICE (0 USDT) - unranked by design. It moves
+//     neither the visible rating nor the hidden point: the
+//     hook is gated on entry_fee > 0, so applyMatchResult()
+//     is never called for a practice table at all.
+//   * Cancel / expiry / void (nobody entered) - no match was
+//     decided, so there is nothing to rate.
+//   * A bracket node where BOTH players no-showed: the higher
+//     seed advances administratively, no match was played and
+//     no forfeit win was earned. The match row is still
+//     finished (see below) but no rating moves.
+//
+// Exactly once per match, not once per report:
+//   * The settlement's own guards are the first boundary - a
+//     DUEL/KING re-report fails because the challenge is
+//     already COMPLETED (or re-OPENED for the next King
+//     defence, which is a NEW match row), and a BRACKET
+//     re-report fails because the node is already resolved.
+//   * Defence in depth lives in the store: the Postgres
+//     store refuses to apply rating for a match whose
+//     match_players rows already carry rating_after, and the
+//     memory store keeps an applied-match set. A rematch is a
+//     fresh challenge with a fresh match row, so it moves
+//     rating again - correctly, because it IS another match.
+//
+// A rating failure must NEVER roll back a prize:
+//   * The hook is best-effort, the same way the hidden-point
+//     hook inside applyMatchResult() is: the service wraps
+//     the call in try/catch, logs loudly, and the settlement
+//     still commits. On Postgres the store runs the rating
+//     write behind a SAVEPOINT, so a database error inside
+//     the hook rolls back only the rating writes - without
+//     the savepoint, a Postgres error would abort the whole
+//     settlement transaction and the prize with it.
+//   * The price of that guarantee is that a failed rating
+//     move is LOST, not retried: there is no outbox, so a
+//     challenge whose rating hook failed keeps its prize and
+//     its old rating. That is the deliberate trade-off, and
+//     the log line is the audit trail.
+//
+// The hidden point (WS2) moves with the rating, because
+// applyMatchResult() is also its only writer - a ranked
+// challenge is a real match, so the matchmaking number
+// learns from it exactly as it learns from a 1v1. The
+// hidden point is never returned by this service: the
+// rating hook's return value is dropped, and the challenge
+// history / stats below are computed from challenge rows
+// and users counters only.
+//
+// The decided match row is finished: every decided table
+// gets status FINISHED + winner_id + finished_at, so it
+// appears in RankingService.getMatchHistory() with its
+// rating delta instead of lingering WAITING forever (where
+// the matchmaking stale-match sweep would eventually cancel
+// it). Finishing is a guarded UPDATE, not a rating write,
+// so it is authoritative, not best-effort.
+//
 // ---- ANTI-COLLUSION (v1 HEURISTIC, READ THIS) ----
 // Paid joins are refused when the joiner shares a last-known
 // IP or user-agent with an already-seated player. There is no
@@ -77,7 +155,10 @@ import {
     noShowOutcome,
     seedBracket
 } from "../../src/challenges/ChallengeRules.js";
+import EloSystem from "../../src/ranking/EloSystem.js";
+import XpSystem from "../../src/ranking/XpSystem.js";
 import MatchService from "./MatchService.js";
+import RankingService from "./RankingService.js";
 
 export const LEDGER_CHALLENGE_ENTRY = "CHALLENGE_ENTRY";
 export const LEDGER_CHALLENGE_REFUND = "CHALLENGE_REFUND";
@@ -122,17 +203,48 @@ export class MemoryChallengeStore {
         this.escrows = []; // {id, challengeId, userId, amount, status}
         this.ledger = []; // {userId, type, amount, balanceBefore, balanceAfter, referenceId}
         this.matches = new Map();
+        // Rating already applied, by match id - the memory
+        // side of the exactly-once guard (the Postgres side
+        // reads match_players.rating_after instead). A rematch
+        // is a new match row, so it gets its own entry.
+        this.appliedRatings = new Set();
         this._seq = 0;
+        // Monotonic stamp clock (see _stamp): the database
+        // stamps now() per statement at microsecond
+        // resolution, so two creates never share a stamp.
+        // Date.now() has millisecond resolution and a fast
+        // test double creates several challenges inside one
+        // millisecond - without this, the newest-first sort
+        // cannot tell them apart and silently returns
+        // insertion order.
+        this._lastStampMs = 0;
+    }
+
+    _stamp() {
+        let ms = Date.now();
+        if (ms <= this._lastStampMs) ms = this._lastStampMs + 1;
+        this._lastStampMs = ms;
+        return new Date(ms).toISOString();
     }
 
     seedPlayer(userId, {
         available = 0,
         rating = 1000,
         lastIp = null,
-        lastUserAgent = null
+        lastUserAgent = null,
+        wins = 0,
+        losses = 0,
+        matchesPlayed = 0,
+        currentStreak = 0,
+        bestStreak = 0,
+        totalWinnings = 0,
+        highestStake = 0,
+        exp = 0
     } = {}) {
         this.wallets.set(userId, {
-            available, locked: 0, rating, lastIp, lastUserAgent
+            available, locked: 0, rating, lastIp, lastUserAgent,
+            wins, losses, matchesPlayed, currentStreak, bestStreak,
+            totalWinnings, highestStake, exp
         });
     }
 
@@ -151,7 +263,12 @@ export class MemoryChallengeStore {
             wallets: [...this.wallets],
             escrows: this.escrows,
             ledger: this.ledger,
-            matches: [...this.matches]
+            matches: [...this.matches],
+            // A Set does not survive JSON - it serialises as
+            // {} - so the guard set travels as an array and is
+            // rebuilt on restore, or a rolled-back transaction
+            // would silently lose the exactly-once record.
+            appliedRatings: [...this.appliedRatings]
         });
         try {
             return await fn(this);
@@ -163,6 +280,7 @@ export class MemoryChallengeStore {
             this.escrows = s.escrows;
             this.ledger = s.ledger;
             this.matches = new Map(s.matches);
+            this.appliedRatings = new Set(s.appliedRatings || []);
             throw error;
         }
     }
@@ -190,7 +308,15 @@ export class MemoryChallengeStore {
     }
 
     async insertChallenge(_tx, data) {
-        const row = { id: this._id("ch"), ...data };
+        // The database defaults created_at / updated_at to
+        // now(); the double must stamp them too, or the
+        // newest-first history sort compares undefined and
+        // silently returns insertion order. The stamp is
+        // monotonic (see _stamp), because several creates can
+        // fall inside one wall-clock millisecond.
+        const stamp = this._stamp();
+        const row = { id: this._id("ch"), created_at: stamp,
+            updated_at: stamp, ...data };
         this.challenges.set(row.id, row);
         this.players.set(row.id, []);
         return row;
@@ -199,7 +325,8 @@ export class MemoryChallengeStore {
     async updateChallenge(_tx, id, patch) {
         const row = this.challenges.get(id);
         if (!row) return null;
-        Object.assign(row, patch);
+        Object.assign(row, patch,
+            { updated_at: this._stamp() });
         return row;
     }
 
@@ -314,10 +441,112 @@ export class MemoryChallengeStore {
         return null;
     }
 
+    // ---- rating movement (plan P4) ----
+    //
+    // The memory twin of RankingService.applyMatchResult():
+    // the same Elo exchange, the same XP award, the same
+    // counters - but computed here, because there is no pg
+    // client and no match_players table to delegate to. The
+    // hidden point is deliberately NOT moved here: the memory
+    // store has no skill table, and the hidden point is a
+    // Postgres-side concern; the Postgres store moves it
+    // through the real applyMatchResult() call.
+    async applyChallengeRating(_tx, {
+        matchId, winnerId, loserId, entryFeeUnits = 0,
+        winnerPayoutUnits: payout = 0
+    } = {}) {
+        if (!matchId || !winnerId || !loserId) {
+            throw new Error(
+                "applyChallengeRating requires a matchId and " +
+                "both player ids.");
+        }
+        if (winnerId === loserId) {
+            throw new Error(
+                "A match cannot be won and lost by the same player.");
+        }
+        if (this.appliedRatings.has(matchId)) {
+            return { applied: false, reason: "ALREADY_APPLIED",
+                matchId };
+        }
+        const winner = this.wallets.get(winnerId);
+        const loser = this.wallets.get(loserId);
+        if (!winner || !loser) {
+            throw new Error(
+                `applyChallengeRating: match ${matchId} references ` +
+                "a user that does not exist.");
+        }
+        const swing = EloSystem.exchange(winner.rating, loser.rating);
+        const stake = Number(entryFeeUnits) || 0;
+        const winnerXp = XpSystem.awardFor({
+            won: true, entryFeeUnits: stake });
+        const loserXp = XpSystem.awardFor({
+            won: false, entryFeeUnits: stake });
+        const apply = (w, won, after, xpAward, winnings) => {
+            w.rating = after;
+            w.exp = Number(w.exp || 0) + xpAward;
+            if (won) { w.wins += 1; } else { w.losses += 1; }
+            w.matchesPlayed += 1;
+            w.currentStreak = won ? w.currentStreak + 1 : 0;
+            w.bestStreak = Math.max(w.bestStreak, w.currentStreak);
+            w.totalWinnings += Math.max(0, Math.trunc(winnings));
+            w.highestStake = Math.max(w.highestStake,
+                Math.max(0, Math.trunc(stake)));
+        };
+        apply(winner, true, swing.winner.after, winnerXp, payout);
+        apply(loser, false, swing.loser.after, loserXp, 0);
+        this.appliedRatings.add(matchId);
+        return { applied: true, matchId,
+            winner: { userId: winnerId,
+                ratingBefore: swing.winner.before,
+                ratingAfter: swing.winner.after,
+                ratingDelta: swing.winner.delta },
+            loser: { userId: loserId,
+                ratingBefore: swing.loser.before,
+                ratingAfter: swing.loser.after,
+                ratingDelta: swing.loser.delta } };
+    }
+
+    // A decided table stops being a playable table. The
+    // memory match is a plain object, so this is a field
+    // write; the Postgres side is a guarded UPDATE.
+    async finishChallengeMatch(_tx, matchId, winnerId) {
+        const m = this.matches.get(matchId);
+        if (!m) return;
+        m.status = "FINISHED";
+        m.winnerId = winnerId || null;
+        m.finishedAt = new Date().toISOString();
+    }
+
+    // Completed challenges one player sat at, oldest first -
+    // the rows getChallengeStats() counts from. A King reign
+    // or a bracket cup is ONE row here: its intermediate
+    // defences / round wins are matches, not challenges, and
+    // they are counted in the users counters instead (see the
+    // service header).
+    async listCompletedForUser(_tx, userId) {
+        const rows = [];
+        for (const [cid, list] of this.players) {
+            if (!list.some((p) => p.userId === userId)) continue;
+            const c = this.challenges.get(cid);
+            if (!c || c.status !== "COMPLETED") continue;
+            rows.push({ id: c.id, winnerId: c.winner_id || null,
+                completedAt: c.completed_at || null,
+                createdAt: c.created_at || null });
+        }
+        rows.sort((a, b) =>
+            new Date(a.completedAt || a.createdAt || 0) -
+            new Date(b.completedAt || b.createdAt || 0));
+        return rows;
+    }
+
     async listOpen(_tx) {
         return [...this.challenges.values()]
             .filter((c) => c.status === "OPEN")
-            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            // Rows carry created_at (snake_case, like the
+            // table); createdAt is undefined on them, and a
+            // sort over undefined is a silent no-op - the
+            // board used to come back in insertion order.
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     }
 
     async listForUser(_tx, userId) {
@@ -328,7 +557,7 @@ export class MemoryChallengeStore {
             }
         }
         return mine.filter(Boolean)
-            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     }
 
     async countOpenForUser(_tx, userId) {
@@ -404,7 +633,7 @@ export class PostgresChallengeStore {
         // with (see the service header).
         const seen = await tx.query(
             `SELECT ip_address, user_agent FROM refresh_tokens
-             WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
+             WHERE user_id = $1 ORDER BY issued_at DESC LIMIT 1`,
             [userId]);
         return {
             id: user.rows[0].id,
@@ -663,6 +892,103 @@ export class PostgresChallengeStore {
         return r.rows.length ? { id: r.rows[0].id } : null;
     }
 
+    // ---- rating movement (plan P4) ----
+    //
+    // Delegates to RankingService.applyMatchResult() - the
+    // single mutating entry point for rating / XP / wins /
+    // losses / streaks, and the hidden point with it - so a
+    // challenge result and a 1v1 settlement cannot disagree
+    // about what a win is worth. The caller passes the
+    // challenge match id (mode CHALLENGE, entry 0): the
+    // match_players rows it seats are the ones that carry
+    // rating_before / rating_after, which is also what makes
+    // the history read show the delta.
+    //
+    // Exactly once: a match whose match_players rows already
+    // carry rating_after has had its rating applied, and is
+    // refused here - defence in depth behind the service's
+    // status / node guards.
+    //
+    // Failure isolation: the rating write runs behind a
+    // SAVEPOINT. A Postgres error inside applyMatchResult()
+    // would otherwise abort the caller's whole transaction -
+    // and with it the prize settlement that called this. The
+    // savepoint rolls back only the rating writes; the error
+    // still propagates to the service, which logs it and lets
+    // the settlement commit. A rating move lost this way is
+    // lost, not retried - see the service header.
+    async applyChallengeRating(tx, {
+        matchId, winnerId, loserId, entryFeeUnits = 0,
+        winnerPayoutUnits: payout = 0
+    } = {}) {
+        if (!matchId || !winnerId || !loserId) {
+            throw new Error(
+                "applyChallengeRating requires a matchId and " +
+                "both player ids.");
+        }
+        const already = await tx.query(
+            `SELECT 1 FROM match_players
+             WHERE match_id = $1
+             AND user_id = ANY($2::uuid[])
+             AND rating_after IS NOT NULL
+             LIMIT 1`,
+            [matchId, [winnerId, loserId]]);
+        if (already.rows.length > 0) {
+            return { applied: false, reason: "ALREADY_APPLIED",
+                matchId };
+        }
+        await tx.query("SAVEPOINT challenge_rating");
+        try {
+            const result = await RankingService.applyMatchResult(tx, {
+                matchId,
+                winnerUserId: winnerId,
+                loserUserId: loserId,
+                entryFeeUnits,
+                winnerPayoutUnits: payout
+            });
+            await tx.query("RELEASE SAVEPOINT challenge_rating");
+            return { applied: true, ...result };
+        } catch (error) {
+            await tx.query("ROLLBACK TO SAVEPOINT challenge_rating");
+            await tx.query("RELEASE SAVEPOINT challenge_rating");
+            throw error;
+        }
+    }
+
+    // A decided table stops being a playable table: FINISHED
+    // with its winner, so it shows in match history and the
+    // stale-WAITING sweep can never cancel it. Guarded to
+    // WAITING rows only - a row something else already
+    // finished is left exactly as it is, and a missing row
+    // updates nothing instead of throwing.
+    async finishChallengeMatch(tx, matchId, winnerId) {
+        await tx.query(
+            `UPDATE matches SET status = 'FINISHED',
+                winner_id = $2, finished_at = NOW()
+             WHERE id = $1 AND status = 'WAITING'`,
+            [matchId, winnerId || null]);
+    }
+
+    // Completed challenges one player sat at, oldest first -
+    // the rows getChallengeStats() counts from. Same shape as
+    // the memory store's, so the service computes once.
+    async listCompletedForUser(tx, userId) {
+        const r = await tx.query(
+            `SELECT c.id, c.winner_id, c.completed_at, c.created_at
+             FROM challenges c
+             JOIN challenge_players p ON p.challenge_id = c.id
+             WHERE p.user_id = $1 AND c.status = 'COMPLETED'
+             ORDER BY c.completed_at ASC NULLS LAST,
+                c.created_at ASC`,
+            [userId]);
+        return r.rows.map((row) => ({
+            id: row.id,
+            winnerId: row.winner_id || null,
+            completedAt: row.completed_at || null,
+            createdAt: row.created_at || null
+        }));
+    }
+
     async listOpen(tx) {
         const r = await tx.query(
             `SELECT * FROM challenges WHERE status = 'OPEN'
@@ -739,6 +1065,94 @@ export default class ChallengeService {
         for (const escrow of escrows) {
             await this.store.refundEscrow(tx, escrow);
         }
+    }
+
+    // ---- internal: record one decided challenge match ----
+    //
+    // Called from every path that decides a match (recordResult
+    // and resolveNoShow, all categories). Two halves, kept
+    // separate on purpose:
+    //   1. Finish the match row - authoritative, guarded
+    //      UPDATE, runs for PRACTICE too: a decided table is
+    //      finished whatever it was worth.
+    //   2. Move the rating - RANKED challenges only
+    //      (entry_fee > 0), best-effort, NEVER fatal: a
+    //      failure here is logged loudly and the settlement
+    //      that called this still commits. The store's
+    //      savepoint (Postgres) is what makes that promise
+    //      hold against a database error; this catch is what
+    //      makes it hold against anything else.
+    // A missing match id or a missing loser is not an error
+    // here either - it means the table was never created or
+    // never filled, and the money already settled without it.
+    // The rating move is skipped and the gap is logged.
+    async _recordDecidedMatch(tx, challenge, {
+        matchId, winnerId, loserId, winnerPayoutUnits: payout = 0
+    } = {}) {
+        if (matchId && winnerId) {
+            await this.store.finishChallengeMatch(tx, matchId, winnerId);
+        }
+        if (challenge.entry_fee > 0 && matchId && winnerId && loserId) {
+            try {
+                await this.store.applyChallengeRating(tx, {
+                    matchId,
+                    winnerId,
+                    loserId,
+                    entryFeeUnits: challenge.entry_fee,
+                    winnerPayoutUnits: payout
+                });
+            } catch (error) {
+                console.error(
+                    "[challenges] rating move failed for challenge " +
+                    `${challenge.id} match ${matchId} - prize ` +
+                    "settlement stands: " + error.message);
+            }
+        } else if (challenge.entry_fee > 0) {
+            console.error(
+                "[challenges] rating move skipped for challenge " +
+                `${challenge.id}: match ${matchId || "none"}, ` +
+                `winner ${winnerId || "none"}, ` +
+                `loser ${loserId || "none"}`);
+        }
+    }
+
+    // ---- challenge win-rate / streak for one player ----
+    //
+    // Computed from completed challenge ROWS, oldest first:
+    // wins are the rows the player won, losses the rows they
+    // sat at and did not win. A King reign or a bracket cup
+    // is ONE row - its intermediate defences / round wins are
+    // matches, and those are counted in the users counters
+    // (wins / losses / current_streak), which is what the
+    // leaderboard and the profile show. No new table: the
+    // data already exists in challenges + challenge_players.
+    // The return carries no hidden point and no wallet figure
+    // - it is safe to put in a history response as-is.
+    async getChallengeStats(userId) {
+        const rows = await this.store.withTransaction(async (tx) =>
+            this.store.listCompletedForUser(tx, userId));
+        const played = rows.length;
+        const wins = rows.filter((r) => r.winnerId === userId).length;
+        const losses = played - wins;
+        let currentStreak = 0;
+        for (let i = rows.length - 1; i >= 0; i -= 1) {
+            if (rows[i].winnerId !== userId) break;
+            currentStreak += 1;
+        }
+        let bestStreak = 0;
+        let run = 0;
+        for (const row of rows) {
+            run = row.winnerId === userId ? run + 1 : 0;
+            bestStreak = Math.max(bestStreak, run);
+        }
+        return {
+            played,
+            wins,
+            losses,
+            winRate: played > 0 ? Math.round((wins / played) * 100) : 0,
+            currentStreak,
+            bestStreak
+        };
     }
 
     // ---- internal: start a full challenge (caller holds the lock) ----
@@ -945,8 +1359,23 @@ export default class ChallengeService {
                     throw error;
                 }
             }
+            // Seat = one past the highest seat taken, NOT
+            // players.length + 1. King of the Table removes the
+            // loser after each defence, so the table is no
+            // longer dense: the champion keeps seat 2 while the
+            // table holds one player, and length + 1 would hand
+            // the next challenger the same seat 2 and die on
+            // challenge_players_unique_seat. The memory store
+            // has no such constraint, so the WS1 memory tests
+            // never saw it; the first Postgres-backed second
+            // defence did (13 Dec 2026, rating movement P4).
+            // DUEL / BRACKET never remove a seat before start,
+            // so their seats stay dense and this changes nothing
+            // for them.
+            const seat = players.reduce(
+                (m, p) => Math.max(m, p.seat || 0), 0) + 1;
             await this.store.insertPlayer(tx, challengeId, userId,
-                players.length + 1);
+                seat);
             const after = await this.store.getPlayers(tx, challengeId);
             // Auto-start the moment slots fill.
             if (after.length >= challenge.size) {
@@ -1096,6 +1525,32 @@ export default class ChallengeService {
                     else winner = node.seedA < node.seedB
                         ? node.playerA : node.playerB;
                     bracket = advance(bracket, node.id, winner);
+                    const nodeMatch = await this.store.getMatchForNode(tx,
+                        challenge.id, node.id);
+                    if (aForfeit !== bForfeit) {
+                        // One-sided forfeit: the player who
+                        // entered wins the match, and a forfeit
+                        // win moves rating like a played win.
+                        // No money settles per round - the
+                        // champion is paid only if the cup
+                        // completes - so the payout here is 0.
+                        const forfeiter = aForfeit
+                            ? node.playerA : node.playerB;
+                        await this._recordDecidedMatch(tx, challenge, {
+                            matchId: nodeMatch ? nodeMatch.id : null,
+                            winnerId: winner,
+                            loserId: forfeiter,
+                            winnerPayoutUnits: 0
+                        });
+                    } else if (nodeMatch) {
+                        // Both absent: nobody earned a win. The
+                        // higher seed advances administratively
+                        // and NO rating moves - but the table is
+                        // still finished, so it never lingers
+                        // WAITING for the stale-match sweep.
+                        await this.store.finishChallengeMatch(tx,
+                            nodeMatch.id, winner);
+                    }
                 }
                 // Open the next-round tables whose pairings are now known.
                 let currentMatchId = challenge.current_match_id;
@@ -1144,6 +1599,15 @@ export default class ChallengeService {
                     await this.store.settleToWinner(tx, challenge.id, winner,
                         winnerPayoutUnits(challenge.entry_fee, 2), 0);
                 }
+                // A forfeit win moves rating like a played win -
+                // the loser is the player who never entered.
+                await this._recordDecidedMatch(tx, challenge, {
+                    matchId: challenge.current_match_id,
+                    winnerId: winner,
+                    loserId: forfeiters[0] || null,
+                    winnerPayoutUnits:
+                        winnerPayoutUnits(challenge.entry_fee, 2)
+                });
                 await this.store.setPlayerStatus(tx, challengeId, winner, "WINNER");
                 const updated = await this.store.updateChallenge(tx, challengeId, {
                     status: "COMPLETED",
@@ -1173,14 +1637,27 @@ export default class ChallengeService {
         const streak = winner === prevChampion
             ? (challenge.champion_streak || 0) + 1 : 1;
         const bonus = kingStreakBonusUnits(challenge.entry_fee, streak);
-        if (challenge.entry_fee > 0) {
-            await this.store.settleToWinner(tx, challenge.id, winner,
-                winnerPayoutUnits(challenge.entry_fee, 2), bonus);
-        }
+        // The loser is read BEFORE the settlement, because the
+        // settlement removes them from the table below - and
+        // the rating hook needs both seats of this match.
         const players = await this.store.getPlayers(tx, challenge.id);
         const loser = players
             .map((p) => p.userId || p.user_id)
             .find((id) => id !== winner);
+        if (challenge.entry_fee > 0) {
+            await this.store.settleToWinner(tx, challenge.id, winner,
+                winnerPayoutUnits(challenge.entry_fee, 2), bonus);
+        }
+        // The match is decided: finish the table and move the
+        // rating (ranked only; a forfeit win counts like a
+        // played win). Best-effort on the rating half - the
+        // prize above already stands.
+        await this._recordDecidedMatch(tx, challenge, {
+            matchId: challenge.current_match_id,
+            winnerId: winner,
+            loserId: loser || null,
+            winnerPayoutUnits: kingPayoutUnits(challenge.entry_fee, streak)
+        });
         if (loser) {
             await this.store.setPlayerStatus(tx, challenge.id, loser, "ELIMINATED");
             await this.store.removePlayer(tx, challenge.id, loser);
@@ -1298,6 +1775,21 @@ export default class ChallengeService {
                         winnerPayoutUnits(challenge.entry_fee, challenge.size), 0);
                     await this.store.setPlayerStatus(tx, challengeId, champion, "WINNER");
                 }
+                // Every decided bracket match moves rating - a
+                // semi-final win as well as the final. Only the
+                // champion is paid, so a non-final win carries a
+                // 0 payout; the final carries the cup payout.
+                const nodeMatch = await this.store.getMatchForNode(tx,
+                    challenge.id, bracketMatchId);
+                await this._recordDecidedMatch(tx, challenge, {
+                    matchId: nodeMatch ? nodeMatch.id : null,
+                    winnerId,
+                    loserId: loser,
+                    winnerPayoutUnits: complete
+                        ? winnerPayoutUnits(challenge.entry_fee,
+                            challenge.size)
+                        : 0
+                });
                 const updated = await this.store.updateChallenge(tx, challengeId, {
                     bracket,
                     current_match_id: currentMatchId,
@@ -1311,12 +1803,23 @@ export default class ChallengeService {
             }
 
             // DUEL / PRACTICE, one table.
+            const loser = ids.find((id) => id !== winnerId);
             if (challenge.entry_fee > 0) {
                 await this.store.settleToWinner(tx, challenge.id, winnerId,
                     winnerPayoutUnits(challenge.entry_fee, 2), 0);
             }
+            // The match is decided: finish the table and move the
+            // rating (ranked only - a Practice table finishes
+            // with no rating movement). Best-effort on the
+            // rating half - the prize above already stands.
+            await this._recordDecidedMatch(tx, challenge, {
+                matchId: challenge.current_match_id,
+                winnerId,
+                loserId: loser || null,
+                winnerPayoutUnits:
+                    winnerPayoutUnits(challenge.entry_fee, 2)
+            });
             await this.store.setPlayerStatus(tx, challengeId, winnerId, "WINNER");
-            const loser = ids.find((id) => id !== winnerId);
             if (loser) {
                 await this.store.setPlayerStatus(tx, challengeId, loser, "ELIMINATED");
             }
@@ -1402,15 +1905,28 @@ export default class ChallengeService {
         return { ok: true, challenge: publicChallenge(row, players) };
     }
 
+    // The player's own challenge history: every challenge
+    // they sat at, newest first, each row marked WON / LOST
+    // once it completed, plus their challenge win-rate and
+    // streaks (plan P4). The stats count completed challenge
+    // ROWS - a King reign or a bracket cup is one row; the
+    // per-match wins inside it are in the users counters and
+    // the match history instead. No hidden point, no wallet
+    // figure anywhere in this response.
     async getMine(userId) {
         const rows = await this.store.withTransaction(async (tx) =>
             this.store.listForUser(tx, userId));
+        const stats = await this.getChallengeStats(userId);
         const out = [];
         for (const row of rows) {
             const players = await this.store.withTransaction(async (tx) =>
                 this.store.getPlayers(tx, row.id));
-            out.push(publicChallenge(row, players));
+            const challenge = publicChallenge(row, players);
+            challenge.result = row.status === "COMPLETED"
+                ? (row.winner_id === userId ? "WON" : "LOST")
+                : null;
+            out.push(challenge);
         }
-        return { ok: true, challenges: out };
+        return { ok: true, challenges: out, stats };
     }
 }

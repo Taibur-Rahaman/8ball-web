@@ -548,7 +548,13 @@ const MIGRATIONS = [
     // and two idx_ indexes. Coin balances and transactions are a
     // free-currency ledger (Coins, never USDT); no money table is
     // altered and no column is added to an existing table.
-    "052_rewards_economy.sql"
+    "052_rewards_economy.sql",
+    // RE-BASELINED 2026-12-13 (rating movement, plan P4):
+    // 053 challenge escrow re-lock - a King second defence
+    // re-locks the champion fee, so the 049 unique index on
+    // escrows (challenge_id, user_id) becomes LOCKED-only.
+    // One file; no money table touched.
+    "053_challenge_escrow_relock.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");

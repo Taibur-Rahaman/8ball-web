@@ -65,7 +65,19 @@ export default class MatchService {
             "1V4",
             "1V8",
             "FRIENDS",
-            "TOURNAMENT"
+            "TOURNAMENT",
+            // 13 Dec 2026, rating movement (plan P4): the
+            // Postgres challenge store creates its tables
+            // through here, and migration 049 already added
+            // 'CHALLENGE' to the matches_mode_check - but this
+            // allowlist was never widened with it, so every
+            // Postgres challenge start threw "Invalid match
+            // mode: CHALLENGE" and the challenge stayed OPEN
+            // and full (the join path catches the start
+            // failure). The memory store never calls this, so
+            // the WS1 memory tests never saw it - the first
+            // Postgres-backed challenge run did.
+            "CHALLENGE"
         ];
 
         if (!validModes.includes(mode)) {

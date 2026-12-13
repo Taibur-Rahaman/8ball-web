@@ -140,7 +140,8 @@ export function createChallengeRouter({ service, chatService } = {}) {
     router.get("/mine", authenticate, async (req, res) => {
         try {
             const mine = await challengeService.getMine(req.userId);
-            return res.json({ success: true, challenges: mine.challenges });
+            return res.json({ success: true,
+                challenges: mine.challenges, stats: mine.stats });
         } catch (error) {
             console.error("[challenges] mine failed:", error);
             return res.status(500)

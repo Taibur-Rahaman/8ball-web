@@ -1605,7 +1605,13 @@ try {
     "049_challenges.sql",
     "050_skill_point.sql",
     "051_global_chat.sql",
-    "052_rewards_economy.sql"
+    "052_rewards_economy.sql",
+    // RE-BASELINED 2026-12-13 (rating movement, plan P4):
+    // 053 challenge escrow re-lock - a King second defence
+    // re-locks the champion fee, so the 049 unique index on
+    // escrows (challenge_id, user_id) becomes LOCKED-only.
+    // One file; no money table touched.
+    "053_challenge_escrow_relock.sql"
         ]),
         JSON.stringify(migrationFiles));
 
