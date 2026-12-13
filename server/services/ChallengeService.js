@@ -74,10 +74,13 @@
 //     is never called for a practice table at all.
 //   * Cancel / expiry / void (nobody entered) - no match was
 //     decided, so there is nothing to rate.
-//   * A bracket node where BOTH players no-showed: the higher
-//     seed advances administratively, no match was played and
-//     no forfeit win was earned. The match row is still
-//     finished (see below) but no rating moves.
+//   * A bracket node where BOTH players no-showed: both
+//     forfeit and nobody advances (PM default 17c, 13 Dec
+//     2026 - the higher seed used to advance; it no longer
+//     does). Both entries are refunded, the next-round
+//     opponent gets a bye, no match was played and no
+//     forfeit win was earned. The match row is still
+//     finished (see below, with NO winner) but no rating moves.
 //
 // Exactly once per match, not once per report:
 //   * The settlement's own guards are the first boundary - a
@@ -1182,6 +1185,38 @@ export default class ChallengeService {
         }
     }
 
+    // ---- internal: refund one player's locked challenge fee ----
+    //
+    // Used by a voided bracket match (PM default 17c): both
+    // players of the voided match get their entry back, and
+    // nobody else's escrow is touched. A player who has no
+    // LOCKED escrow (already refunded, or a free Practice
+    // seat) refunds nothing instead of throwing.
+    async _refundPlayer(tx, challengeId, userId) {
+        const escrows = await this.store.getEscrows(tx, challengeId);
+        for (const escrow of escrows) {
+            if (escrow.userId === userId && escrow.status === "LOCKED") {
+                await this.store.refundEscrow(tx, escrow);
+            }
+        }
+    }
+
+    // ---- internal: players whose entry fee is still escrowed ----
+    //
+    // A bracket cup's pot is the fees still locked, NOT the
+    // fee times the original size: a voided match refunds
+    // both entries (PM default 17c), so the champion is paid
+    // from what remains - otherwise the settlement would pay
+    // out money that was already refunded. Each seated
+    // player locked exactly one fee when they joined, so the
+    // LOCKED escrow count is the survivor count. Read before
+    // settleToWinner runs: settling marks every escrow
+    // SETTLED, after which the count is 0.
+    async _bracketSurvivors(tx, challengeId) {
+        const escrows = await this.store.getEscrows(tx, challengeId);
+        return escrows.filter((e) => e.status === "LOCKED").length;
+    }
+
     // ---- internal: record one decided challenge match ----
     //
     // Called from every path that decides a match (recordResult
@@ -1637,25 +1672,28 @@ export default class ChallengeService {
 
             // BRACKET: each forfeiter loses their round-1 match;
             // the entered opponent advances. Both absent in a
-            // pairing: the higher seed (smaller seed number)
-            // advances - deterministic, documented, never a void
-            // that strands seven other players' fees.
+            // pairing: BOTH forfeit and nobody advances (PM
+            // default 17c, 13 Dec 2026 - the higher seed used
+            // to advance administratively; it no longer does).
+            // The voided match refunds both entries - no winner
+            // takes that match's pot - and the next-round
+            // opponent gets a bye instead. resolveDeadBranches()
+            // settles the knock-on effects below: a sole
+            // survivor whose feeder was voided advances by bye,
+            // and a match whose both feeders were voided is
+            // voided too. A bye moves no rating and pays nothing
+            // per round; the champion is paid only if the cup
+            // completes, from the fees still escrowed.
             if (challenge.category === CATEGORIES.BRACKET) {
-                const { advance, playableMatches, isComplete } =
+                const { advance, playableMatches, isComplete,
+                    voidMatch, resolveDeadBranches } =
                     await import("../../src/tournament/TournamentBracket.js");
                 let bracket = challenge.bracket;
+                const voidedNodes = [];
                 for (const node of bracket.matches.filter((m) => m.round === 1)) {
                     const aForfeit = forfeiters.includes(node.playerA);
                     const bForfeit = forfeiters.includes(node.playerB);
                     if (!aForfeit && !bForfeit) continue;
-                    let winner = null;
-                    if (aForfeit && !bForfeit) winner = node.playerB;
-                    else if (bForfeit && !aForfeit) winner = node.playerA;
-                    else winner = node.seedA < node.seedB
-                        ? node.playerA : node.playerB;
-                    bracket = advance(bracket, node.id, winner);
-                    const nodeMatch = await this.store.getMatchForNode(tx,
-                        challenge.id, node.id);
                     if (aForfeit !== bForfeit) {
                         // One-sided forfeit: the player who
                         // entered wins the match, and a forfeit
@@ -1663,6 +1701,11 @@ export default class ChallengeService {
                         // No money settles per round - the
                         // champion is paid only if the cup
                         // completes - so the payout here is 0.
+                        const winner = aForfeit
+                            ? node.playerB : node.playerA;
+                        bracket = advance(bracket, node.id, winner);
+                        const nodeMatch = await this.store.getMatchForNode(tx,
+                            challenge.id, node.id);
                         const forfeiter = aForfeit
                             ? node.playerA : node.playerB;
                         await this._recordDecidedMatch(tx, challenge, {
@@ -1671,16 +1714,35 @@ export default class ChallengeService {
                             loserId: forfeiter,
                             winnerPayoutUnits: 0
                         });
-                    } else if (nodeMatch) {
+                    } else {
                         // Both absent: nobody earned a win. The
-                        // higher seed advances administratively
-                        // and NO rating moves - but the table is
+                        // match is void - both entries refunded,
+                        // the table finished with NO winner, and
+                        // NO rating moves - but the table is
                         // still finished, so it never lingers
                         // WAITING for the stale-match sweep.
-                        await this.store.finishChallengeMatch(tx,
-                            nodeMatch.id, winner);
+                        bracket = voidMatch(bracket, node.id);
+                        voidedNodes.push(node.id);
+                        await this._refundPlayer(tx, challenge.id,
+                            node.playerA);
+                        await this._refundPlayer(tx, challenge.id,
+                            node.playerB);
+                        const nodeMatch = await this.store.getMatchForNode(tx,
+                            challenge.id, node.id);
+                        if (nodeMatch) {
+                            await this.store.finishChallengeMatch(tx,
+                                nodeMatch.id, null);
+                        }
                     }
                 }
+                // Settle the dead branches the voids created
+                // BEFORE opening any next-round table: a bye
+                // never becomes a table, and a voided
+                // later-round match never does either.
+                bracket = resolveDeadBranches(bracket);
+                const byePlayers = bracket.matches
+                    .filter((m) => m.bye)
+                    .map((m) => m.winner);
                 // Open the next-round tables whose pairings are now known.
                 let currentMatchId = challenge.current_match_id;
                 for (const next of playableMatches(bracket)) {
@@ -1695,6 +1757,25 @@ export default class ChallengeService {
                     });
                     if (!currentMatchId) currentMatchId = match.id;
                 }
+                if (!isComplete(bracket) &&
+                    playableMatches(bracket).length === 0) {
+                    // No champion can emerge and no table is
+                    // left to play: every remaining branch is
+                    // dead. Void the cup and refund whatever
+                    // is still locked.
+                    await this._refundAll(tx, challenge);
+                    const updated = await this.store.updateChallenge(tx,
+                        challengeId, {
+                            bracket,
+                            current_match_id: currentMatchId,
+                            status: "CANCELLED",
+                            completed_at: new Date(now).toISOString()
+                        });
+                    const after = await this.store.getPlayers(tx, challengeId);
+                    return { ok: true, forfeiters, voidedNodes,
+                        byePlayers, voided: true,
+                        challenge: publicChallenge(updated, after) };
+                }
                 const updated = await this.store.updateChallenge(tx, challengeId, {
                     bracket,
                     current_match_id: currentMatchId,
@@ -1708,13 +1789,19 @@ export default class ChallengeService {
                 if (isComplete(bracket)) {
                     const champion = updated.winner_id;
                     if (champion) {
+                        // The champion is paid from the fees
+                        // still escrowed, not the original
+                        // size: voided matches already refunded
+                        // their entries (PM default 17c).
+                        const survivors = await this._bracketSurvivors(tx,
+                            challenge.id);
                         await this.store.settleToWinner(tx, challenge.id,
                             champion,
-                            winnerPayoutUnits(challenge.entry_fee, challenge.size), 0);
+                            winnerPayoutUnits(challenge.entry_fee, survivors), 0);
                     }
                 }
                 const after = await this.store.getPlayers(tx, challengeId);
-                return { ok: true, forfeiters,
+                return { ok: true, forfeiters, voidedNodes, byePlayers,
                     challenge: publicChallenge(updated, after) };
             }
 
@@ -1866,7 +1953,8 @@ export default class ChallengeService {
                     return fail(CHALLENGE_REASONS.NOT_STARTED,
                         { detail: "bracketMatchId is required" });
                 }
-                const { advance, playableMatches, isComplete } =
+                const { advance, playableMatches, isComplete,
+                    resolveDeadBranches } =
                     await import("../../src/tournament/TournamentBracket.js");
                 let bracket = challenge.bracket;
                 const node = bracket.matches.find((m) => m.id === bracketMatchId);
@@ -1881,6 +1969,12 @@ export default class ChallengeService {
                 const loser = node.playerA === winnerId
                     ? node.playerB : node.playerA;
                 bracket = advance(bracket, bracketMatchId, winnerId);
+                // A voided feeder can leave the next round with a
+                // lone player: they take a bye, never a table (PM
+                // default 17c). The cascade runs here as well as
+                // in resolveNoShow, because the result that
+                // completes a feeder is what strands them.
+                bracket = resolveDeadBranches(bracket);
                 await this.store.setPlayerStatus(tx, challengeId, loser, "ELIMINATED");
                 let currentMatchId = challenge.current_match_id;
                 for (const next of playableMatches(bracket)) {
@@ -1897,11 +1991,21 @@ export default class ChallengeService {
                 }
                 const complete = isComplete(bracket);
                 let champion = null;
+                let survivorPayout = 0;
                 if (complete) {
                     champion = bracket.matches
                         .find((m) => m.nextMatchId === null)?.winner || winnerId;
+                    // Paid from the fees still escrowed, not the
+                    // original size: voided matches already
+                    // refunded their entries (PM default 17c).
+                    // Read BEFORE settling: settling marks every
+                    // escrow SETTLED, after which the count is 0.
+                    const survivors = await this._bracketSurvivors(tx,
+                        challenge.id);
+                    survivorPayout = winnerPayoutUnits(challenge.entry_fee,
+                        survivors);
                     await this.store.settleToWinner(tx, challenge.id, champion,
-                        winnerPayoutUnits(challenge.entry_fee, challenge.size), 0);
+                        survivorPayout, 0);
                     await this.store.setPlayerStatus(tx, challengeId, champion, "WINNER");
                 }
                 // Every decided bracket match moves rating - a
@@ -1914,10 +2018,7 @@ export default class ChallengeService {
                     matchId: nodeMatch ? nodeMatch.id : null,
                     winnerId,
                     loserId: loser,
-                    winnerPayoutUnits: complete
-                        ? winnerPayoutUnits(challenge.entry_fee,
-                            challenge.size)
-                        : 0
+                    winnerPayoutUnits: complete ? survivorPayout : 0
                 });
                 const updated = await this.store.updateChallenge(tx, challengeId, {
                     bracket,

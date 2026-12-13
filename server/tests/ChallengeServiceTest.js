@@ -20,7 +20,9 @@
 import "./support/severApplicationDatabase.js";
 
 import ChallengeService, {
-    MemoryChallengeStore
+    MemoryChallengeStore,
+    LEDGER_CHALLENGE_WIN,
+    LEDGER_CHALLENGE_REFUND
 } from "../services/ChallengeService.js";
 import {
     CATEGORIES,
@@ -447,6 +449,318 @@ section("service: bracket cup seeding and settlement");
         !(await service.recordResult({
             challengeId: created.challenge.id, winnerId: "p1",
             reporterId: "p1", bracketMatchId: "r1m0", now: NOW })).ok);
+}
+
+section("service: bracket both-absent is a double forfeit + bye");
+
+// PM default 17c (13 Dec 2026): when BOTH players in a
+// bracket match no-show, both forfeit and nobody advances.
+// The voided match refunds both entries, the next-round
+// opponent gets a bye, and no winner is paid for that match.
+
+{
+    const { store, service } = setup();
+    const ids = ["p1", "p2", "p3", "p4"];
+    for (const [i, id] of ids.entries()) {
+        seed(store, id, { ip: `10.0.1.${i + 1}`, ua: `ua-${id}` });
+    }
+    const created = await service.create({
+        creatorId: "p1", category: CATEGORIES.BRACKET,
+        entryFeeUnits: 2 * U, size: 4, now: NOW
+    });
+    for (const id of ["p2", "p3", "p4"]) {
+        await service.join({
+            challengeId: created.challenge.id, userId: id,
+            ipAddress: `10.0.1.${ids.indexOf(id) + 1}`,
+            userAgent: `ua-${id}`, now: NOW
+        });
+    }
+    // Only p2 and p3 enter their table; p1 and p4 no-show.
+    await service.enterTable({
+        challengeId: created.challenge.id, userId: "p2", now: NOW });
+    await service.enterTable({
+        challengeId: created.challenge.id, userId: "p3", now: NOW });
+
+    const resolved = await service.resolveNoShow({
+        challengeId: created.challenge.id, now: NOW + 61_000 });
+    check("V1 both-absent no-show resolves", resolved.ok,
+        resolved.reason || "");
+    check("V2 both no-show players are named as forfeiters",
+        resolved.forfeiters.includes("p1") &&
+        resolved.forfeiters.includes("p4") &&
+        resolved.forfeiters.length === 2,
+        JSON.stringify(resolved.forfeiters));
+    check("V3 the voided node is named",
+        (resolved.voidedNodes || []).includes("r1m0"),
+        JSON.stringify(resolved.voidedNodes));
+    const node0 = resolved.challenge.bracket.matches
+        .find((m) => m.id === "r1m0");
+    check("V4 the voided node has NO winner and is voided",
+        node0.resolved === true && node0.winner === null &&
+        node0.voided === true,
+        JSON.stringify(node0));
+    check("V5 both forfeiters are refunded in full (10 USDT, nothing locked)",
+        store.wallets.get("p1").available === 10 * U &&
+        store.wallets.get("p1").locked === 0 &&
+        store.wallets.get("p4").available === 10 * U &&
+        store.wallets.get("p4").locked === 0,
+        `p1 ${store.wallets.get("p1").available} ` +
+        `p4 ${store.wallets.get("p4").available}`);
+    check("V6 the cup is still PLAYING - the final waits for the other semi",
+        resolved.challenge.status === "PLAYING");
+    const fin0 = resolved.challenge.bracket.matches
+        .find((m) => m.id === "r2m0");
+    check("V7 the final is not resolved yet and has no players",
+        fin0.resolved === false && !fin0.playerA && !fin0.playerB,
+        JSON.stringify(fin0));
+    check("V8 no table exists for the final yet",
+        (await store.getMatchForNode(null, created.challenge.id,
+            "r2m0")) === null);
+    check("V9 a void moves NO rating for either forfeiter",
+        store.wallets.get("p1").rating === 1000 &&
+        store.wallets.get("p4").rating === 1000);
+
+    // The other semi plays out; the winner takes a bye to champion.
+    const s2 = await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p2",
+        reporterId: "p2", bracketMatchId: "r1m1", now: NOW });
+    check("V10 the other semi settles", s2.ok, s2.reason || "");
+    const fin = s2.challenge.bracket.matches
+        .find((m) => m.id === "r2m0");
+    check("V11 the final is resolved by a bye, winner p2, no table played",
+        fin.resolved === true && fin.winner === "p2" &&
+        fin.bye === true,
+        JSON.stringify(fin));
+    check("V12 the cup completes with p2 as champion",
+        s2.challenge.status === "COMPLETED" &&
+        s2.champion === "p2");
+    check("V13 still no table row for the byed final",
+        (await store.getMatchForNode(null, created.challenge.id,
+            "r2m0")) === null);
+    check("V14 champion holds 11.6 USDT (10 - 2 + 3.6, payout from the surviving 2-player pot)",
+        store.wallets.get("p2").available === 11600000,
+        `got ${store.wallets.get("p2").available}`);
+    check("V15 loser holds 8 USDT, forfeiters hold their refunded 10 USDT",
+        store.wallets.get("p3").available === 8 * U &&
+        store.wallets.get("p1").available === 10 * U &&
+        store.wallets.get("p4").available === 10 * U);
+    const wins = store.ledger.filter((e) => e.type === LEDGER_CHALLENGE_WIN);
+    const refunds = store.ledger.filter((e) => e.type === LEDGER_CHALLENGE_REFUND);
+    check("V16 exactly one winner payout (the champion, 3.6 USDT) - none for the voided match",
+        wins.length === 1 && wins[0].userId === "p2" &&
+        wins[0].amount === 3600000,
+        JSON.stringify(wins));
+    check("V17 exactly two refunds (p1 and p4, 2 USDT each)",
+        refunds.length === 2 &&
+        refunds.every((e) => e.amount === 2 * U),
+        JSON.stringify(refunds));
+    check("V18 money is conserved: wallets sum to 39.6 USDT, fee kept 0.4 USDT",
+        ["p1", "p2", "p3", "p4"].reduce((s, id) =>
+            s + store.wallets.get(id).available, 0) === 39600000);
+    check("V19 the played semi moved rating; the void moved none",
+        store.wallets.get("p2").rating > 1000 &&
+        store.wallets.get("p3").rating < 1000 &&
+        store.wallets.get("p1").rating === 1000 &&
+        store.wallets.get("p4").rating === 1000);
+}
+
+{
+    // Both round-1 matches voided: the whole cup is void.
+    const { store, service } = setup();
+    const ids = ["p1", "p2", "p3", "p4"];
+    for (const [i, id] of ids.entries()) {
+        seed(store, id, { ip: `10.0.1.${i + 1}`, ua: `ua-${id}` });
+    }
+    const created = await service.create({
+        creatorId: "p1", category: CATEGORIES.BRACKET,
+        entryFeeUnits: 2 * U, size: 4, now: NOW
+    });
+    for (const id of ["p2", "p3", "p4"]) {
+        await service.join({
+            challengeId: created.challenge.id, userId: id,
+            ipAddress: `10.0.1.${ids.indexOf(id) + 1}`,
+            userAgent: `ua-${id}`, now: NOW
+        });
+    }
+    // Nobody enters any table.
+    const resolved = await service.resolveNoShow({
+        challengeId: created.challenge.id, now: NOW + 61_000 });
+    check("W1 all-absent no-show resolves as a void",
+        resolved.ok && resolved.voided === true,
+        resolved.reason || "");
+    check("W2 the cup is CANCELLED with no winner",
+        resolved.challenge.status === "CANCELLED" &&
+        resolved.challenge.winnerId === null);
+    check("W3 everybody is refunded in full (10 USDT, nothing locked)",
+        ids.every((id) => store.wallets.get(id).available === 10 * U &&
+            store.wallets.get(id).locked === 0));
+    check("W4 no winner payout at all",
+        store.ledger.filter((e) => e.type === LEDGER_CHALLENGE_WIN)
+            .length === 0);
+    const fin = resolved.challenge.bracket.matches
+        .find((m) => m.id === "r2m0");
+    check("W5 the final itself is voided - resolved, no winner",
+        fin.resolved === true && fin.winner === null &&
+        fin.voided === true,
+        JSON.stringify(fin));
+    check("W6 both round-1 nodes are voided",
+        resolved.challenge.bracket.matches
+            .filter((m) => m.round === 1)
+            .every((m) => m.resolved && m.winner === null && m.voided));
+    check("W7 a void moves NO rating for anyone",
+        ids.every((id) => store.wallets.get(id).rating === 1000));
+}
+
+{
+    // One-sided bracket forfeit is UNCHANGED: the entered
+    // player advances, keeps the forfeiter's fee in the pot,
+    // and the cup still pays out on the full size.
+    const { store, service } = setup();
+    const ids = ["p1", "p2", "p3", "p4"];
+    for (const [i, id] of ids.entries()) {
+        seed(store, id, { ip: `10.0.1.${i + 1}`, ua: `ua-${id}` });
+    }
+    const created = await service.create({
+        creatorId: "p1", category: CATEGORIES.BRACKET,
+        entryFeeUnits: 2 * U, size: 4, now: NOW
+    });
+    for (const id of ["p2", "p3", "p4"]) {
+        await service.join({
+            challengeId: created.challenge.id, userId: id,
+            ipAddress: `10.0.1.${ids.indexOf(id) + 1}`,
+            userAgent: `ua-${id}`, now: NOW
+        });
+    }
+    // p1 enters, p4 does not; p2 and p3 enter.
+    for (const id of ["p1", "p2", "p3"]) {
+        await service.enterTable({
+            challengeId: created.challenge.id, userId: id, now: NOW });
+    }
+    const resolved = await service.resolveNoShow({
+        challengeId: created.challenge.id, now: NOW + 61_000 });
+    check("X1 one-sided bracket forfeit resolves",
+        resolved.ok && resolved.forfeiters.length === 1 &&
+        resolved.forfeiters[0] === "p4",
+        JSON.stringify(resolved.forfeiters));
+    const node0 = resolved.challenge.bracket.matches
+        .find((m) => m.id === "r1m0");
+    check("X2 the entered player advances - NOT a void",
+        node0.resolved === true && node0.winner === "p1" &&
+        !node0.voided,
+        JSON.stringify(node0));
+    check("X3 the forfeiter keeps 8 USDT available - the fee stays locked in the pot until the cup settles, it is NOT refunded",
+        store.wallets.get("p4").available === 8 * U &&
+        store.wallets.get("p4").locked === 2 * U,
+        `available ${store.wallets.get("p4").available} ` +
+        `locked ${store.wallets.get("p4").locked}`);
+    check("X4 a forfeit win moves rating like a played win",
+        store.wallets.get("p1").rating > 1000 &&
+        store.wallets.get("p4").rating < 1000);
+    // Play it out: p2 beats p3, p1 beats p2 in the final.
+    await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p2",
+        reporterId: "p2", bracketMatchId: "r1m1", now: NOW });
+    const fin = await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p1",
+        reporterId: "p1", bracketMatchId: "r2m0", now: NOW });
+    check("X5 champion p1 holds 15.2 USDT - full-size payout, no void happened",
+        fin.ok && fin.champion === "p1" &&
+        store.wallets.get("p1").available === 15200000,
+        `got ${store.wallets.get("p1").available}`);
+    check("X6 money is conserved: wallets sum to 39.2 USDT, fee kept 0.8 USDT",
+        ["p1", "p2", "p3", "p4"].reduce((s, id) =>
+            s + store.wallets.get(id).available, 0) === 39200000);
+}
+
+{
+    // 8-player cup: a voided quarter-final byes its
+    // neighbour through the semi, and the cup still pays
+    // out on the surviving 6-player pot.
+    const { store, service } = setup();
+    const ids = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
+    for (const [i, id] of ids.entries()) {
+        seed(store, id, { ip: `10.0.1.${i + 1}`, ua: `ua-${id}` });
+    }
+    const created = await service.create({
+        creatorId: "p1", category: CATEGORIES.BRACKET,
+        entryFeeUnits: 2 * U, size: 8, now: NOW
+    });
+    let last = created;
+    for (const id of ids.slice(1)) {
+        last = await service.join({
+            challengeId: created.challenge.id, userId: id,
+            ipAddress: `10.0.1.${ids.indexOf(id) + 1}`,
+            userAgent: `ua-${id}`, now: NOW
+        });
+    }
+    // Seeding for 8 is 1v8, 4v5, 2v7, 3v6: r1m0 is p1 vs p8.
+    check("Y0 bracket is seeded 1v8 in r1m0",
+        last.challenge.bracket.matches[0].playerA === "p1" &&
+        last.challenge.bracket.matches[0].playerB === "p8");
+    // Everybody enters except p1 and p8.
+    for (const id of ["p2", "p3", "p4", "p5", "p6", "p7"]) {
+        await service.enterTable({
+            challengeId: created.challenge.id, userId: id, now: NOW });
+    }
+    const resolved = await service.resolveNoShow({
+        challengeId: created.challenge.id, now: NOW + 61_000 });
+    check("Y1 only p1 and p8 forfeit; r1m0 is the voided node",
+        resolved.ok && resolved.forfeiters.length === 2 &&
+        resolved.forfeiters.includes("p1") &&
+        resolved.forfeiters.includes("p8") &&
+        (resolved.voidedNodes || []).includes("r1m0"),
+        JSON.stringify(resolved.forfeiters));
+    check("Y2 p1 and p8 are refunded in full",
+        store.wallets.get("p1").available === 10 * U &&
+        store.wallets.get("p8").available === 10 * U);
+    const semi0 = resolved.challenge.bracket.matches
+        .find((m) => m.id === "r2m0");
+    check("Y3 the semi waits - its other feeder has not played yet",
+        semi0.resolved === false && !semi0.playerA && !semi0.playerB);
+    // p4 beats p5: p4 byes through the semi into the final.
+    const s1 = await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p4",
+        reporterId: "p4", bracketMatchId: "r1m1", now: NOW });
+    const semi = s1.challenge.bracket.matches
+        .find((m) => m.id === "r2m0");
+    check("Y4 the semi is resolved by a bye, winner p4",
+        s1.ok && semi.resolved === true && semi.winner === "p4" &&
+        semi.bye === true,
+        JSON.stringify(semi));
+    check("Y5 no table row for the byed semi",
+        (await store.getMatchForNode(null, created.challenge.id,
+            "r2m0")) === null);
+    const fin0 = s1.challenge.bracket.matches
+        .find((m) => m.id === "r3m0");
+    check("Y6 the final has p4 in slot A and waits for slot B",
+        fin0.playerA === "p4" && !fin0.playerB && !fin0.resolved);
+    // The other half plays out: p2 beats p7, p3 beats p6,
+    // then p2 beats p3 in the semi.
+    await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p2",
+        reporterId: "p2", bracketMatchId: "r1m2", now: NOW });
+    await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p3",
+        reporterId: "p3", bracketMatchId: "r1m3", now: NOW });
+    const sSemi = await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p2",
+        reporterId: "p2", bracketMatchId: "r2m1", now: NOW });
+    check("Y7 the other semi is played, p2 reaches the final",
+        sSemi.ok && sSemi.challenge.bracket.matches
+            .find((m) => m.id === "r3m0").playerB === "p2");
+    const fin = await service.recordResult({
+        challengeId: created.challenge.id, winnerId: "p4",
+        reporterId: "p4", bracketMatchId: "r3m0", now: NOW });
+    check("Y8 champion p4 holds 18.8 USDT (10 - 2 + 10.8, payout from the surviving 6-player pot)",
+        fin.ok && fin.champion === "p4" &&
+        store.wallets.get("p4").available === 18800000,
+        `got ${store.wallets.get("p4").available}`);
+    check("Y9 money is conserved: wallets sum to 78.8 USDT, fee kept 1.2 USDT",
+        ids.reduce((s, id) =>
+            s + store.wallets.get(id).available, 0) === 78800000);
+    check("Y10 the void moved NO rating for p1 and p8",
+        store.wallets.get("p1").rating === 1000 &&
+        store.wallets.get("p8").rating === 1000);
 }
 
 section("service: king of the table");

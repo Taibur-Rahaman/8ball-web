@@ -369,6 +369,209 @@ export function advance(bracket, id, winnerId) {
 }
 
 /**
+ * Resolves a match with NO winner - both players forfeited
+ * (or, deeper in the bracket, both feeders were voided and
+ * the match can never be played). The match is finished,
+ * nobody advances from it, and the downstream slot is left
+ * empty on purpose: the opponent on the other side of the
+ * next round takes a bye through resolveDeadBranches()
+ * instead of inheriting a player who never earned the slot.
+ *
+ * @param {object} bracket
+ * @param {string} id - match id
+ * @returns {object} a NEW bracket
+ */
+export function voidMatch(bracket, id) {
+
+    const match = bracket.matches.find((m) => m.id === id);
+
+    if (!match) {
+        throw new Error(`No such bracket match: ${id}`);
+    }
+
+    if (match.resolved) {
+
+        throw new Error(
+            `Match ${id} is already resolved; it cannot be ` +
+            "resolved twice."
+        );
+
+    }
+
+    const matches = bracket.matches.map((m) =>
+        m.id === id
+            ? { ...m, winner: null, resolved: true, voided: true }
+            : { ...m });
+
+    return freeze({ ...bracket, matches });
+
+}
+
+/**
+ * The match feeding one slot of a later match, or null for
+ * a round-1 match (which has no feeder - it is seeded).
+ */
+function feederFor(bracket, matchId, slot) {
+
+    return bracket.matches.find((m) =>
+        m.nextMatchId === matchId && m.nextSlot === slot) || null;
+
+}
+
+/**
+ * Advances the sole known player of a match whose other
+ * slot can never be filled - its feeder match was voided.
+ * The player takes a bye: no table is played, no win is
+ * earned, and no rating moves for it (the caller never
+ * records a decided match for a bye). The winner lands in
+ * the next match exactly as advance() would carry them.
+ *
+ * @param {object} bracket
+ * @param {string} id - match id
+ * @returns {object} a NEW bracket
+ */
+export function advanceBye(bracket, id) {
+
+    const match = bracket.matches.find((m) => m.id === id);
+
+    if (!match) {
+        throw new Error(`No such bracket match: ${id}`);
+    }
+
+    if (match.resolved) {
+
+        throw new Error(
+            `Match ${id} is already resolved; it cannot be ` +
+            "resolved twice."
+        );
+
+    }
+
+    const known = match.playerA || match.playerB;
+    const missingSlot = match.playerA ? SLOT.B : SLOT.A;
+
+    if (!known || (match.playerA && match.playerB)) {
+
+        throw new Error(
+            `Match ${id} is not a bye - it needs exactly one ` +
+            "known player."
+        );
+
+    }
+
+    const feeder = feederFor(bracket, id, missingSlot);
+
+    if (!feeder || !feeder.resolved || !feeder.voided) {
+
+        throw new Error(
+            `Match ${id} cannot be a bye - the missing slot's ` +
+            "feeder match is not voided."
+        );
+
+    }
+
+    const matches = bracket.matches.map((m) => {
+
+        if (m.id === id) {
+            return { ...m, winner: known, resolved: true, bye: true };
+        }
+
+        // The bye winner lands in exactly one downstream slot.
+        if (m.id === match.nextMatchId) {
+
+            return match.nextSlot === SLOT.A
+                ? { ...m, playerA: known }
+                : { ...m, playerB: known };
+
+        }
+
+        return { ...m };
+
+    });
+
+    const championId = match.nextMatchId === null
+        ? known
+        : bracket.championId;
+
+    return freeze({
+        ...bracket,
+        matches,
+        championId
+    });
+
+}
+
+/**
+ * Resolves every dead branch a void leaves behind, to a
+ * fixpoint. Two rules, applied until nothing changes:
+ *
+ *   * one known player, other slot's feeder voided -> the
+ *     player takes a bye (advanceBye);
+ *   * no known player, BOTH feeders voided -> the match
+ *     itself is void (voidMatch).
+ *
+ * A match with one known player whose other feeder is
+ * still unresolved is left alone - the other player may
+ * still arrive, and only then is the bye (or the table)
+ * decided. A match with no known player and only one
+ * voided feeder waits the same way.
+ *
+ * @param {object} bracket
+ * @returns {object} a NEW bracket
+ */
+export function resolveDeadBranches(bracket) {
+
+    let current = bracket;
+
+    for (;;) {
+
+        let changed = false;
+
+        for (const m of current.matches) {
+
+            if (m.resolved) continue;
+
+            const known = (m.playerA ? 1 : 0) + (m.playerB ? 1 : 0);
+
+            if (known === 2) continue;
+
+            if (known === 1) {
+
+                const missingSlot = m.playerA ? SLOT.B : SLOT.A;
+                const feeder = feederFor(current, m.id, missingSlot);
+
+                if (feeder && feeder.resolved && feeder.voided) {
+                    current = advanceBye(current, m.id);
+                    changed = true;
+                    break;
+                }
+
+                continue;
+
+            }
+
+            // No player is known yet: the match is dead only
+            // when BOTH feeders are voided.
+            const feederA = feederFor(current, m.id, SLOT.A);
+            const feederB = feederFor(current, m.id, SLOT.B);
+
+            if (feederA && feederB &&
+                feederA.resolved && feederA.voided &&
+                feederB.resolved && feederB.voided) {
+                current = voidMatch(current, m.id);
+                changed = true;
+                break;
+            }
+
+        }
+
+        if (!changed) return current;
+
+    }
+
+}
+
+/**
  * Final standings, best first.
  *
  * Placement is derived from how far a player got: the champion
