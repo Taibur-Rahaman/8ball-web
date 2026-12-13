@@ -1,0 +1,420 @@
+ M .env.example
+ M DEPLOYMENT.md
+ M database/fund-dev-users.js
+ M e2e/gameplay-shot.spec.js
+ M e2e/support/testEnvironment.js
+ M package-lock.json
+ M scripts/run-tests.mjs
+ M server/config/auth.js
+ M server/config/environment.js
+ M server/config/payments.js
+ M server/net/PlayerDisconnectGrace.js
+ M server/payments/PaymentCreditProcessor.js
+ M server/payments/PaymentEventIngestion.js
+ M server/payments/PaymentEventRecovery.js
+ M server/payments/WithdrawalService.js
+ M server/routes/health.routes.js
+ M server/routes/paymentIntents.routes.js
+ M server/routes/payments.routes.js
+ M server/routes/tournament.routes.js
+ M server/routes/withdrawals.routes.js
+ M server/server.js
+ M server/services/MatchAbandonmentService.js
+ M server/services/MatchSettlementService.js
+ M server/services/MatchmakingService.js
+ M server/services/TournamentService.js
+ M server/services/WalletService.js
+ M server/start-development.js
+ M server/start-production.js
+ M server/tests/AbandonmentSocketIntegrationTest.js
+ M server/tests/AuthCookieSecurityTest.js
+ M server/tests/CancelWaitingMatchTest.js
+ M server/tests/ConcurrentJoinTest.js
+ M server/tests/DeploymentConfigTest.js
+ M server/tests/DeploymentReadinessTest.js
+ M server/tests/DevMoneyEndpointAuthTest.js
+ M server/tests/DoubleAbandonmentTest.js
+ M server/tests/EntryFeeTest.js
+ M server/tests/LaunchEnvironmentPolicyTest.js
+ M server/tests/MatchAbandonmentReaperTest.js
+ M server/tests/MatchAbandonmentServiceTest.js
+ M server/tests/MatchActivityTimestampTest.js
+ M server/tests/MatchApiSecurityTest.js
+ M server/tests/PaymentConcurrencyTest.js
+ M server/tests/PaymentCreditProcessorTest.js
+ M server/tests/PaymentEventFlowTest.js
+ M server/tests/PaymentEventIngestionTest.js
+ M server/tests/PaymentEventRecoveryTest.js
+ M server/tests/PaymentIntentTest.js
+ M server/tests/PaymentSecurityScannerTest.js
+ M server/tests/PlayAuthorityTest.js
+ M server/tests/PlaySocketIntegrationTest.js
+ M server/tests/PlayerDisconnectGraceTest.js
+ M server/tests/PlayerPresenceTest.js
+ M server/tests/PlayingRehydrationTest.js
+ M server/tests/PoolLifecycleTest.js
+ M server/tests/ProductionGateTest.js
+ M server/tests/ProductionSecurityGateTest.js
+ M server/tests/ProfileApiSecurityTest.js
+ M server/tests/ReconciliationWiringTest.js
+ M server/tests/RematchAuthorityTest.js
+ M server/tests/ScratchDatabaseTest.js
+ M server/tests/SecurityHardeningTest.js
+ M server/tests/SettlementStatusGuardTest.js
+ M server/tests/ShutdownPresenceBarrierTest.js
+ M server/tests/StrandedMatchTest.js
+ M server/tests/TournamentApiSecurityTest.js
+ M server/tests/TournamentAutoStartTest.js
+ M server/tests/TournamentE2ESmokeTest.js
+ M server/tests/TournamentEscrowSecurityTest.js
+ M server/tests/TournamentFinalisationRecoveryE2ETest.js
+ M server/tests/TournamentLifecycleTest.js
+ M server/tests/TournamentLiveLifecycleTest.js
+ M server/tests/TournamentMatchE2ETest.js
+ M server/tests/TournamentPlayabilityTest.js
+ M server/tests/TournamentPostgresIntegrationTest.js
+ M server/tests/TournamentReconnectE2ETest.js
+ M server/tests/TournamentRestartRecoveryE2ETest.js
+ M server/tests/TurnTimeoutTest.js
+ M server/tests/WaitingMatchReaperTest.js
+ M server/tests/WalletApiSecurityTest.js
+ M server/tests/WalletCreditTransactionTest.js
+ M server/tests/WalletLedgerHardeningTest.js
+ M server/tests/WebhookSignatureTest.js
+ M server/tests/WithdrawalCancelTest.js
+ M server/tests/WithdrawalReleaseTest.js
+ M server/tests/WithdrawalRouteTest.js
+ M server/tests/WithdrawalSchemaTest.js
+ M server/tests/WithdrawalServiceTest.js
+ M server/tests/support/scratchDatabase.js
+ M server/wallet/LedgerReconciliation.js
+ M src/game3d/gameplay/InputController3D.js
+ M src/game3d/main3d.js
+ M src/game3d/network/PoolNetworkAdapter.js
+ M src/game3d/network/tests/ClientShotDedupTest.js
+ M src/game3d/network/tests/ReconnectTest.js
+ M src/game3d/ui/AimPowerUI.js
+ M src/game3d/ui/AppShell.js
+ M src/game3d/ui/CueBallEnglishUI.js
+ M src/game3d/ui/GameplayHUD.js
+ M src/game3d/ui/LeaderboardView.js
+ M src/game3d/ui/LobbyView.js
+ M src/game3d/ui/MatchResultView.js
+ M src/game3d/ui/ProfileView.js
+ M src/game3d/ui/TournamentDetailView.js
+ M src/game3d/ui/TournamentJoinDialog.js
+ M src/game3d/ui/TournamentLobbyView.js
+ M src/game3d/ui/TournamentOverlay.js
+ M src/game3d/ui/TournamentResultView.js
+ M src/game3d/ui/ViewState.js
+ M src/game3d/ui/tests/LeaderboardViewTest.js
+ M src/game3d/ui/tests/LobbyRoomsTest.js
+ M src/game3d/ui/tests/LobbyViewTest.js
+ M src/game3d/ui/tests/Main3DTournamentWiringTest.js
+ M src/game3d/ui/tests/MatchResultViewTest.js
+ M src/game3d/ui/tests/MatchmakingFlowTest.js
+ M src/game3d/ui/tests/ProgressionUiTestSupport.js
+ M src/game3d/ui/tests/TournamentJoinDialogTest.js
+ M src/game3d/ui/tests/TournamentOverlayTest.js
+ M src/game3d/ui/tests/TournamentResultViewTest.js
+ M src/style.css
+ D src/wallet/RewardManager.js
+ D src/wallet/Transaction.js
+ D src/wallet/TransactionManager.js
+ D src/wallet/WalletManager.js
+?? .cp44s-backup/
+?? .cp502-backup/
+?? CP269-gameplay-qa.md
+?? CP269-table-visual-phase2.md
+?? CP269-table-visual.md
+?? CP269-wallet-diagnostic.md
+?? CP327-Claude.md
+?? CP434-20261006-123816.txt
+?? CP434-20261006-123828.txt
+?? CP435-20261006-162503.txt
+?? CP630-FULL-REVIEW.txt
+?? "Design Source/"
+?? cp309c-d3d11-playwright.config.js
+?? cp530f-report.md
+?? cp631-run.ps1
+?? cp632-run.ps1
+?? cp633-run.ps1
+?? cp633b-run.ps1
+?? database/migrations/012_withdrawal_payout.sql
+?? database/migrations/013_withdrawal_destinations.sql
+?? database/migrations/014_cancelled_withdrawal_destination.sql
+?? database/migrations/015_user_authorities.sql
+?? database/migrations/016_reconciliation_discrepancies.sql
+?? database/migrations/017_reconciliation_runs.sql
+?? database/migrations/018_reconciliation_review_audit.sql
+?? database/migrations/019_payment_event_observation.sql
+?? database/migrations/020_paid_withdrawal_needs_evidence.sql
+?? database/migrations/021_immutable_withdrawal_destinations.sql
+?? database/migrations/022_production_approval_audit.sql
+?? database/migrations/023_approval_drift_findings.sql
+?? database/migrations/024_resolution_reason.sql
+?? database/migrations/025_production_approval_authorities.sql
+?? database/migrations/026_production_approval_provisioning.sql
+?? database/migrations/027_production_approval_decisions.sql
+?? database/migrations/028_production_activation_handoff.sql
+?? database/migrations/029_production_activation_execution.sql
+?? database/migrations/030_provisioning_audit_authority_link.sql
+?? database/migrations/031_activation_authority_revocation_parity.sql
+?? database/migrations/032_control_plane_discrepancies.sql
+?? database/migrations/033_deposit_disposition_subject.sql
+?? database/migrations/034_deposit_incidents.sql
+?? database/migrations/035_deposit_incident_user_fk_relax.sql
+?? docs/
+?? e2e/cp286-browser-process.spec.js
+?? e2e/cp287-active-gameplay-scheduling.spec.js
+?? e2e/cp288-active-gameplay-scheduling.spec.js
+?? e2e/cp289-raf-scheduling.spec.js
+?? e2e/cp291-render-loop-isolation-micro.spec.js
+?? e2e/cp292-physics-vs-renderer.spec.js
+?? e2e/cp293-render-call-duration.spec.js
+?? e2e/cp294-webgl-forensics.spec.js
+?? e2e/cp295-graphics-path-ab.spec.js
+?? e2e/cp298-playwright-launch-audit.spec.js
+?? e2e/cp301-baseline-config.js
+?? e2e/cp301-d3d11-config.js
+?? e2e/cp301-webserver-minimal.spec.js
+?? e2e/cp309-mobile-visual.spec.js
+?? e2e/cp311-mobile-interaction.spec.js
+?? e2e/cp3131-game-over-render.spec.js
+?? e2e/cp344-active-match-reconnect.spec.js
+?? e2e/cp345-ball-in-hand-reconnect.spec.js
+?? e2e/cp346-disconnect-abandonment.spec.js
+?? e2e/cp346c-post-terminal-reconnect.spec.js
+?? e2e/cp349-terminal-client-sync.spec.js
+?? e2e/cp350-terminal-lifecycle-matrix.spec.js
+?? e2e/cp631-evaluation-transport.spec.js
+?? e2e/cp632-renderer-heartbeat.spec.js
+?? e2e/cp633-game-loop-phase-attribution.spec.js
+?? e2e/cp633-game-loop-phase-attribution.spec.js.cp633b-pre-fix.bak
+?? e2e/cp633-main-thread-attribution.spec.js
+?? e2e/cp636-game-loop-phase-attribution.spec.js
+?? e2e/cp636-single-page-experiment.spec.js
+?? e2e/cp637-aba-experiment.spec.js
+?? scripts/backup-database.mjs
+?? scripts/browser-gameplay-qa.mjs
+?? scripts/cp201-windows-gates.ps1
+?? scripts/cp212-windows-closure.ps1
+?? scripts/cp327-screenshot-analysis.mjs
+?? scripts/cp330-gradient-analysis.mjs
+?? scripts/cp364-windows-evidence.ps1
+?? scripts/cp392-windows-verification.ps1
+?? scripts/cp398-windows-verification.ps1
+?? scripts/cp402-host-check.mjs
+?? scripts/grant-operator-authority.mjs
+?? scripts/preflight-production.mjs
+?? scripts/report-backup-retention.mjs
+?? scripts/restore-database.mjs
+?? scripts/run-tests.mjs.cp469-backup
+?? scripts/run-tests.mjs.cp470-backup
+?? scripts/run-tests.mjs.cp471-backup
+?? scripts/run-tests.mjs.cp477-backup
+?? scripts/run-tests.mjs.cp478-backup
+?? scripts/run-tests.mjs.cp479-backup
+?? scripts/run-tests.mjs.cp482-backup
+?? scripts/run-tests.mjs.cp483-backup
+?? scripts/run-tests.mjs.cp484-backup
+?? scripts/run-tests.mjs.cp485-backup
+?? scripts/run-tests.mjs.cp487-backup
+?? scripts/run-tests.mjs.cp488-backup
+?? scripts/run-tests.mjs.cp491-pre-restore
+?? scripts/sweep-scratch-databases.mjs
+?? scripts/verify-database-backup.mjs
+?? server/audit/
+?? server/auth/
+?? server/compliance/
+?? server/config/deposits.js
+?? server/lifecycle/
+?? server/network/
+?? server/operations/
+?? server/payments/CommercialProviderEvidenceContract.js
+?? server/payments/DepositActivationReadiness.js
+?? server/payments/DepositEventOperationalState.js
+?? server/payments/DepositProviderContract.js
+?? server/payments/DepositStateMachine.js
+?? server/payments/DestinationOwnershipContract.js
+?? server/payments/ExecutionIntegrationContract.js
+?? server/payments/MoneyRailReadiness.js
+?? server/payments/NetworkActivationContract.js
+?? server/payments/NetworkRegistry.js
+?? server/payments/PayoutObservability.js
+?? server/payments/PayoutProviderContract.js
+?? server/payments/PayoutRecoveryWorker.js
+?? server/payments/ProductionActivationContract.js
+?? server/payments/ProductionActivationExecutionContract.js
+?? server/payments/ProductionActivationExecutionService.js
+?? server/payments/ProductionActivationService.js
+?? server/payments/ProductionApprovalContract.js
+?? server/payments/ProductionApprovalDecisionContract.js
+?? server/payments/ProductionApprovalDecisionService.js
+?? server/payments/ProviderCompatibilityContract.js
+?? server/payments/RefusalDisposition.js
+?? server/payments/ValidatorAttestation.js
+?? server/payments/WithdrawalDestinationService.js
+?? server/payments/WithdrawalStateMachine.js
+?? server/payments/payoutProvider.js
+?? server/providers/
+?? server/reconciliation/
+?? server/routes/reconciliation.routes.js
+?? server/tests/AddressValidatorBoundaryTest.js
+?? server/tests/ApplicationPoolSeveranceTest.js
+?? server/tests/ApprovalDriftOperatorReviewTest.js
+?? server/tests/BackupDestinationEncryptionTest.js
+?? server/tests/BackupOperationalReadinessTest.js
+?? server/tests/BackupOperationsTest.js
+?? server/tests/BackupRetentionPolicyTest.js
+?? server/tests/BackupVerificationRecordTest.js
+?? server/tests/BrowserGameplayQaLauncherTest.js
+?? server/tests/BrowserQaMatchmakingReachabilityTest.js
+?? server/tests/ChildNetworkEvidenceTest.js
+?? server/tests/ChildShutdownLifecycleTest.js
+?? server/tests/ClusterRestartGateTest.js
+?? server/tests/CommercialComplianceMonitoringTest.js
+?? server/tests/CommercialMoneyRailReadinessTest.js
+?? server/tests/CommercialProviderComplianceContractTest.js
+?? server/tests/ComplianceEligibilityTest.js
+?? server/tests/ControlPlaneRecoveryLongRunTest.js
+?? server/tests/ControlPlaneRecoveryReconciliationTest.js
+?? server/tests/DepositAccountingTest.js
+?? server/tests/DepositActivationReadinessTest.js
+?? server/tests/DepositDetectorBoundedTest.js
+?? server/tests/DepositDispositionBoundaryTest.js
+?? server/tests/DepositDispositionClosureTest.js
+?? server/tests/DepositEventLifecycleTest.js
+?? server/tests/DepositExecutionGateIntegrationTest.js
+?? server/tests/DepositExhaustionOperationsTest.js
+?? server/tests/DepositIdempotencyTest.js
+?? server/tests/DepositIncidentContractTest.js
+?? server/tests/DepositIncidentSchemaTest.js
+?? server/tests/DepositIncidentStoreTest.js
+?? server/tests/DepositIncidentSweepIntegrationTest.js
+?? server/tests/DepositIncidentSweepTest.js
+?? server/tests/DepositObservationWiringTest.js
+?? server/tests/DepositReconciliationTruthTest.js
+?? server/tests/DepositRecoveryOperationalTest.js
+?? server/tests/DepositSafetyGateTest.js
+?? server/tests/DisconnectGraceOverrideTest.js
+?? server/tests/DisposableDatabaseIsolationTest.js
+?? server/tests/DuplicatePathPoolSafetyTest.js
+?? server/tests/EnvironmentGatingTest.js
+?? server/tests/ExecutionComplianceGateTest.js
+?? server/tests/ExecutionIntegrationReadinessTest.js
+?? server/tests/FinancialEvidenceBoundaryTest.js
+?? server/tests/IngestionIdempotencyBoundaryTest.js
+?? server/tests/MatchmakingErrorPayloadTest.js
+?? server/tests/MoneyIngressProviderDispatchTest.js
+?? server/tests/MoneyRailReadinessTest.js
+?? server/tests/NetworkActivationReadinessTest.js
+?? server/tests/NetworkDestinationSafetyTest.js
+?? server/tests/NetworkDirectionBoundaryTest.js
+?? server/tests/NowPaymentsAdapterTest.js
+?? server/tests/NowPaymentsSignatureTest.js
+?? server/tests/OperationalAlertContractTest.js
+?? server/tests/OperationalAlertWiringTest.js
+?? server/tests/OperationalMetricsLiveTest.js
+?? server/tests/OperationalMetricsRuntimeTest.js
+?? server/tests/OperationalMetricsTest.js
+?? server/tests/OperatorAuthorityServiceTest.js
+?? server/tests/PaymentEventStateMachineTest.js
+?? server/tests/PaymentEventStateMachineTest.js.cp429.20261005-172724.bak
+?? server/tests/PayoutExecutionSafetyTest.js
+?? server/tests/PayoutFoundationTest.js
+?? server/tests/PayoutObservabilityTest.js
+?? server/tests/PayoutProviderContractTest.js
+?? server/tests/PayoutRecoveryWiringTest.js
+?? server/tests/PayoutRecoveryWorkerTest.js
+?? server/tests/ProductionActivationChainIntegrityTest.js
+?? server/tests/ProductionActivationExecutionTest.js
+?? server/tests/ProductionActivationExecutionTest.js.cp411.20261004-032752.bak
+?? server/tests/ProductionActivationExecutionTest.js.cp412.20261004-032939.bak
+?? server/tests/ProductionActivationExecutionTest.js.cp416.20261004-040221.bak
+?? server/tests/ProductionActivationExecutionTest.js.cp416r3.20261004-040932.bak
+?? server/tests/ProductionActivationHandoffTest.js
+?? server/tests/ProductionActivationHandoffTest.js.cp419.20261004-042306.bak
+?? server/tests/ProductionApprovalAuditTest.js
+?? server/tests/ProductionApprovalAuthorityPersistenceTest.js
+?? server/tests/ProductionApprovalAuthorityTest.js
+?? server/tests/ProductionApprovalDecisionTest.js
+?? server/tests/ProductionApprovalDriftReconciliationTest.js
+?? server/tests/ProductionApprovalProvisioningAuthorityTest.js
+?? server/tests/ProductionApprovalVerificationTest.js
+?? server/tests/ProductionControlPlaneRecoveryTest.js
+?? server/tests/ProductionIntegrationApprovalTest.js
+?? server/tests/ProductionOperationsTest.js
+?? server/tests/ProductionSecurityGateTest.js.cp429.20261005-172724.bak
+?? server/tests/ProductionValidatorRegistrationTest.js
+?? server/tests/ProviderDomainEvidenceTest.js
+?? server/tests/ProviderNetworkCompatibilityTest.js
+?? server/tests/ReconciliationAuditTest.js
+?? server/tests/ReconciliationDiscrepancyStoreTest.js
+?? server/tests/ReconciliationHttpTest.js
+?? server/tests/ReconciliationReviewServiceTest.js
+?? server/tests/ReconciliationRunHistoryTest.js
+?? server/tests/ReconciliationSignalTest.js
+?? server/tests/RecoveryFailurePathLivenessTest.js
+?? server/tests/ReleaseEngineeringTest.js
+?? server/tests/RestoreGuardTest.js
+?? server/tests/RunnerArgumentValidationTest.js
+?? server/tests/ScratchCleanupAndSweepTest.js
+?? server/tests/ScratchIdentityGateTest.js
+?? server/tests/ShotReplayGuardTest.js
+?? server/tests/TestDatabaseBoundaryTest.js
+?? server/tests/TestHarnessDatabaseAccessTest.js
+?? server/tests/TestOverrideProductionGateTest.js
+?? server/tests/TestRackProductionSafetyTest.js
+?? server/tests/TestRunnerParserTest.js
+?? server/tests/WalletLockOrderTest.js
+?? server/tests/WalletLockSiteGuardTest.js
+?? server/tests/WebhookAuthenticityBoundaryTest.js
+?? server/tests/WebhookAuthenticityBoundaryTest.js.cp422-r9-r4.20261004-153145.bak
+?? server/tests/WebhookAuthenticityBoundaryTest.js.cp422.20261004-044822.bak
+?? server/tests/WebhookConnectionLifecycleTest.js
+?? server/tests/WebhookReplayDeliverySafetyTest.js
+?? server/tests/WithdrawalAccountingTest.js
+?? server/tests/WithdrawalReviewServiceTest.js
+?? server/tests/WithdrawalSafetyGateTest.js
+?? server/tests/WorkerLifecycleTest.js
+?? server/tests/support/MockPayoutProvider.js
+?? server/tests/support/RecordingAlertTransport.js
+?? server/tests/support/RecordingPayoutSinks.js
+?? server/tests/support/childScript.js
+?? server/tests/support/childServer.js
+?? server/tests/support/compliancePolicy.js
+?? server/tests/support/controlPlaneFailure.js
+?? server/tests/support/controlPlaneFixtures.js
+?? server/tests/support/depositObservation.js
+?? server/tests/support/disposableCluster.js
+?? server/tests/support/disposableDatabase.js
+?? server/tests/support/gracefulShutdownPreload.js
+?? server/tests/support/injectRejectingDatabase.js
+?? server/tests/support/liveScratch.js
+?? server/tests/support/networkEvidence.js
+?? server/tests/support/networkEvidencePreload.js
+?? server/tests/support/orphanSweep.js
+?? server/tests/support/rejectingApplicationDatabase.js
+?? server/tests/support/scratchLifecycleAudit.js
+?? server/tests/support/seamAudit.js
+?? server/tests/support/severApplicationDatabase.js
+?? server/tests/support/suiteTeardown.js
+?? server/tests/support/tournamentFixtures.js
+?? server/wallet/WithdrawalCancellationAdapter.js
+?? server/wallet/WithdrawalReviewService.js
+?? server/wallet/WithdrawalSettlementService.js
+?? server/wallet/walletLocks.js
+?? src/game3d/network/tests/StalePendingShotTest.js
+?? src/game3d/ui/WalletPanel.js
+?? src/game3d/ui/arenaTokens.js
+?? src/game3d/ui/tests/ArenaTokensTest.js
+?? src/game3d/ui/tests/FeedbackSafetyGuardTest.js
+?? src/game3d/ui/tests/LobbyViewFeedbackTest.js
+?? src/game3d/ui/tests/LocalSeatIdentityTest.js
+?? src/game3d/ui/tests/MobileControlSafetyTest.js
+?? src/game3d/ui/tests/MobileSafetyTest.js
+?? src/game3d/ui/tests/WaitingHudTest.js
+?? src/game3d/ui/tests/WalletPanelTest.js
+?? test-results-backup-20260928-014827/
+?? tools/

@@ -1,0 +1,1056 @@
+{
+  "checkpoint": "CP670",
+  "classification": "READY FOR OWNER REVIEW (D1-D9 OWNER APPROVED; D10 OPEN)",
+  "readOnly": true,
+  "statusVocabulary": [
+    "OPEN",
+    "OWNER APPROVED",
+    "OWNER REJECTED",
+    "DEFERRED"
+  ],
+  "updatedBy": "CP671, CP672, CP674 (evidence paths only)",
+  "notice": "D1-D9 are OWNER APPROVED (recorded in CP672 on the owner's statement; original approval texts and dates not in this record; no dates invented). D10 remains OPEN. Approvals are not implementation approval. Nothing is implemented or authorized.",
+  "reconciliation": "CP672 corrected the earlier CP670 register, which wrongly recorded D1-D10 as OPEN.",
+  "evidence": [
+    {
+      "id": "E1",
+      "file": "docs/deposit-incident-evidence/CP667-REPORT.md",
+      "use": "Read (headings, sections 10.2, 15, selected lines)",
+      "content": "Full-run AMM/LWE 36-cell results, equivalence, poison and periodic simulations, limitations",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\CP667-REPORT.md",
+      "sizeBytes": 41099,
+      "sha256": "322b12bdd664e23ca1d3ff17f8c7f19a34329cbecd28fd411da321e50da79c7a",
+      "archived": true
+    },
+    {
+      "id": "E2",
+      "file": "docs/deposit-incident-evidence/CP668-REPORT.md",
+      "use": "Read (sections 1-9 in full)",
+      "content": "Fairness definitions, policy comparison, performance-rule ambiguity, original D1-D10 register, implementation contract R1-R12",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\CP668-REPORT.md",
+      "sizeBytes": 31233,
+      "sha256": "318273c7b427949f64571ef738f8eea215c2bd474977e8e25c12c415688c86bf",
+      "archived": true
+    },
+    {
+      "id": "E3",
+      "file": "docs/deposit-incident-evidence/CP669-REPORT.md",
+      "use": "Read at generation (written earlier in this session; sections cited from its generator output and verified)",
+      "content": "AMM F1-F3, latency by split, crossover, four interpretations",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\CP669-REPORT.md",
+      "sizeBytes": 30595,
+      "sha256": "9b8544b1d0944e22f289fd25d1377d55c60d5bf9ed99f197178a192f534f4982",
+      "archived": true
+    },
+    {
+      "id": "E4",
+      "file": "docs/deposit-incident-evidence/cp667-results.json",
+      "use": "Read programmatically (keys, LWE/AMM ratios, simPeriodic)",
+      "content": "Raw CP667 results. `observationIndexWriteCost` is null in this file",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\cp667-results.json",
+      "sizeBytes": 1080461,
+      "sha256": "4435a69ef08f7c9439e31de71f9406236ce89521ba65699546447af62e4f174c",
+      "archived": true
+    },
+    {
+      "id": "E5",
+      "file": "docs/deposit-incident-evidence/cp669-results.json",
+      "use": "Read programmatically (latencySims, crossover, ammSizes)",
+      "content": "Raw CP669 results",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\cp669-results.json",
+      "sizeBytes": 564423,
+      "sha256": "992b9be96b03d082f2a10c7624f4268fd616284660370f035765231f6fadbf01",
+      "archived": true
+    },
+    {
+      "id": "E6",
+      "file": "docs/deposit-incident-evidence/cp669-results-summary.json",
+      "use": "Read programmatically",
+      "content": "Derived tallies and the four-interpretation arithmetic",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\cp669-results-summary.json",
+      "sizeBytes": 127840,
+      "sha256": "3d7a3162fac39d715e3af30d2cf38fe3d776a5cab725c8a3fafbf28fb1e3872f",
+      "archived": true
+    },
+    {
+      "id": "E7",
+      "file": "docs/deposit-incident-evidence/cp669-plans.json",
+      "use": "Opened only to confirm it parses (object with 368 top-level keys); individual plans NOT re-read in CP670",
+      "content": "Plan observations are cited through E3/E5 (`planNoIndex`/`planIndex`, per-variant `nodeTypes`, `parallel`, `diskSort`)",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\cp669-plans.json",
+      "sizeBytes": 2467297,
+      "sha256": "935ee26b86b7a2c687c6350b47f1945af1a578ded4b2536b9c2a1df5a3ea3d3e",
+      "archived": true
+    },
+    {
+      "id": "E8",
+      "file": "docs/deposit-incident-evidence/CP666-REPORT.md",
+      "use": "Read (section 6, line 285 and grep)",
+      "content": "Observation-index write cost, about +11% on the observation UPDATE, 3 runs, noisy",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\CP666-REPORT.md",
+      "sizeBytes": 40133,
+      "sha256": "5b77722d30d0164ae80483ad41f74b34f4f0f5767911fa50d8aadbb2016550b5",
+      "archived": true
+    },
+    {
+      "id": "E9",
+      "file": "docs/deposit-incident-evidence/cp661-git-status-before.txt",
+      "use": "Read (line count and comparison)",
+      "content": "420-line Git baseline",
+      "originalSource": "C:\\Users\\Mr Brown\\AppData\\Local\\Temp\\claude\\f0c536cbdbdc6700\\c8ea370d-ca23-4331-87e0-e29663673349\\scratchpad\\cp661-git-status-before.txt",
+      "sizeBytes": 18305,
+      "sha256": "021112c93fe81ff53b439b7f2d18454efe19d0b543b7f5a86d10b8c45c0918c4",
+      "archived": true
+    }
+  ],
+  "missingEvidence": [
+    "No CP658, CP659 or CP660 report file exists in the scratchpad (searched by name). Their conclusions reach this checkpoint only through CP668 and CP667 text (\"deployment topology UNKNOWN\", \"coordination undecided\"). Decision D10 therefore rests on the absence of owner-supplied facts, not on a CP658 document, and stays OPEN.",
+    "`cp667-results.json` has `observationIndexWriteCost: null`. The only write-cost figure (+11%, 3 runs) is stated in CP666-REPORT.md line 285 (read) and was not re-derived from `cp666-results.json` in CP670. CP669 did not measure index write cost.",
+    "There is no `cp668-results.json`: CP668 was read-only and produced only a report.",
+    "No measurement exists for: hybrid/rotation timing for DOUBLE_CREDIT and RETRY_EXHAUSTED; the other five detectors under any fairness design; a persisted cursor; incident-store write cost under rotation; real sweep cadence, data volume or topology.",
+    "CP669 revisit intervals are null for every split at P=200 within 60 sweeps (not established)."
+  ],
+  "contradictions": [
+    "CP668 section 6.1 (30-sweep simulation) and CP669 (60-sweep simulation) report different coverage for the same split (for example 75/25, P=200: 430 of 1,300 observed at 30 sweeps; 850 of 1,300 at 60). These are different horizons, not a conflict; coverage depends on the horizon and CP669 supersedes CP668 for first-observation latency.",
+    "CP668 section 4.1 reports LWE amortized ratios for selected cells (S2/S3) using the scratch-index rotation; CP669 section 7.3 reports worst case over all 36 cells (including S1, where the planner ignored the index). The two differ in scope; neither is wrong. Under the CP669 scope, LWE fails at every k tested (k=2, 5, 10).",
+    "CP669 materialized two-stage AMM result is 18/36 over 2x versus CP667's 16/36 (5.51x vs 5.50x): run-to-run variation in borderline cells, already disclosed in CP669."
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "title": "Maximum discovery delay",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "What is the longest a newly eligible finding may wait before a sweep records it, expressed first in sweeps and then (only once the real sweep cadence is known) in elapsed time?",
+      "options": [
+        {
+          "id": "D1-a",
+          "label": "No bound (current ordering)",
+          "evidenceRefs": [
+            "E2 s2A",
+            "E1 s10.2"
+          ],
+          "benefits": [
+            "No change"
+          ],
+          "disadvantages": [
+            "Measured: 0 of 300-520 arrivals ever recorded when backlog >= n; unbounded delay"
+          ]
+        },
+        {
+          "id": "D1-b",
+          "label": "Bound of K_d sweeps (owner supplies K_d)",
+          "evidenceRefs": [
+            "E1 s10.1",
+            "E2 s3.1",
+            "E5 latencySims"
+          ],
+          "benefits": [
+            "Testable in sweeps now"
+          ],
+          "disadvantages": [
+            "Needs a design that provably examines every candidate within K_d sweeps; poison can still delay it (D7)"
+          ]
+        },
+        {
+          "id": "D1-c",
+          "label": "Bound in elapsed time (owner supplies minutes/hours)",
+          "evidenceRefs": [
+            "E2 s3.1 (5-minute figure is an assumption only)"
+          ],
+          "benefits": [
+            "Meaningful to operators"
+          ],
+          "disadvantages": [
+            "Requires D10 sweep cadence; no conversion is valid until then"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED (simulation, real store, n=50, backlog 400): periodic discovery k=1,2,5,10 gave median first-observation latency 1, 2, 25.5, 75.5 sweeps; k=5 and k=10 include draining the initial backlog (E2 s3.1, E4 simPeriodic). MEASURED (CP669, n=100, backlog 1,500, no poison): all four window splits first-observe the whole backlog in 15-17 sweeps (E5). DERIVED/INFERENCE: bound k x ceil(older unseen / n_d) (E2 s2A). The 5-minute cadence in older reports is an assumption, not a fact.",
+      "consequences": "Operational: a bound requires a discovery mechanism that can prove all candidates were examined; a shorter bound means more discovery sweeps and more cost under D3. Security/financial: a discovery delay is a delay in surfacing a possible double credit or missing ledger row; it moves no money but delays operator awareness.",
+      "unknown": [
+        "Real sweep cadence (D10)",
+        "Real backlog size and arrival rate",
+        "Discovery delay under a persisted cursor (unmeasured)",
+        "Delay at production data volumes (simulations are small: backlog 400-1,500)"
+      ],
+      "recommendedDefault": "No numeric value; define in sweeps first",
+      "recommendationDetail": "Express the bound in sweeps first. Evidence supports only the statement that an unbounded delay (current ordering) is unacceptable; it does NOT support a numeric value. No number is recommended.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Per-finding first-observation latency measured on the chosen design (p50/p95/max in sweeps) with P=0, below and above the window, single and concurrent sweeps",
+        "Maximum observed delay does not exceed the approved K_d at the stated backlog and arrival rate; right-censored values reported as such",
+        "A sweep that cannot prove discovery inside K_d is reported incomplete, never CLEAN"
+      ],
+      "ownerDecision": "APPROVED: Discovery delay is measured in completed sweeps. The numeric maximum is deferred until measurements and the deployment cadence are known. Skipped or incomplete discovery must be explicit.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Numeric maximum (in completed sweeps): DEFERRED until measurements and deployment cadence are known (D10).",
+        "Skipped or incomplete discovery must be reported explicitly; never CLEAN."
+      ],
+      "decisionConsequences": "Discovery delay is stated in completed sweeps, not elapsed time. No elapsed-time limit is set or inferred.",
+      "cp670Recommendation": "Express the bound in sweeps first. Evidence supports only the statement that an unbounded delay (current ordering) is unacceptable; it does NOT support a numeric value. No number is recommended."
+    },
+    {
+      "id": "D2",
+      "title": "Maximum old-backlog revisit delay",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "How long may a previously observed, still-unresolved finding go without another observation, in sweeps and then elapsed time?",
+      "options": [
+        {
+          "id": "D2-a",
+          "label": "No bound (current ordering; only the first n are re-observed)",
+          "evidenceRefs": [
+            "E2 s2B"
+          ],
+          "benefits": [
+            "No change"
+          ],
+          "disadvantages": [
+            "Findings beyond n are never revisited"
+          ]
+        },
+        {
+          "id": "D2-b",
+          "label": "Bound of K_r sweeps via least-recently-observed rotation",
+          "evidenceRefs": [
+            "E2 s2B",
+            "E5 latencySims"
+          ],
+          "benefits": [
+            "Rotation passes the per-query rule for AMM (0/36, 1.04x)"
+          ],
+          "disadvantages": [
+            "Rotation is not discovery; LWE rotation fails (9/36 no index, 3/36 scratch index, E4)",
+            "Bound ceil(L/n_r) is INFERENCE; slots lost to discovery or poison weaken it"
+          ]
+        },
+        {
+          "id": "D2-c",
+          "label": "Bound in elapsed time",
+          "evidenceRefs": [
+            "D10"
+          ],
+          "benefits": [
+            "Operator meaningful"
+          ],
+          "disadvantages": [
+            "Needs cadence (D10)"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED (CP669, n=100, backlog 1,500, no poison, 60 sweeps): revisit interval p50/p95/max 19/21/21 sweeps for every split, with the 25/75 split slightly faster under P=50 (31/39/40 vs 38/41/41). MEASURED: under P=200 revisit intervals are null for EVERY split within 60 sweeps (no finding was observed twice): **not established**. INFERENCE: rotation bound ceil(L/n_r).",
+      "consequences": "Operational: revisit refreshes `last_observed_at` and `observation_count` only; it does not change review status (existing contract). Under high poison the revisit delay is unbounded within the measured horizon. Security: a stale observation timestamp may let an operator believe a finding resolved itself; auto-resolution is forbidden.",
+      "unknown": [
+        "Revisit delay under P=200 (needs a longer horizon or a larger window)",
+        "Revisit delay at production L",
+        "Interaction of revisit with a discovery budget in a single design (D4/F)"
+      ],
+      "recommendedDefault": "No numeric value; measure P=200 revisit first",
+      "recommendationDetail": "No numeric value is recommended. Evidence shows a revisit bound is only established for no-poison and P=50 within 60 sweeps; the high-poison case must be measured before any value is approved.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Revisit interval p50/p95/max measured on the chosen design with a horizon long enough that revisit intervals are non-null at P=0, below and above the window",
+        "No resolved finding is silently resolved or deleted by revisit",
+        "Observation does not alter review status"
+      ],
+      "ownerDecision": "APPROVED: Old unresolved finding revisit delay is measured in completed sweeps. The numeric maximum is deferred until high-poison behavior is measured. Unobserved findings are never treated as resolved. Unestablished revisit guarantees must be reported incomplete.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Numeric maximum (in completed sweeps): DEFERRED until high-poison behavior is measured (CP669 revisit intervals under P=200 were not established).",
+        "Unobserved findings are never treated as resolved.",
+        "Unestablished revisit guarantees must be reported incomplete."
+      ],
+      "decisionConsequences": "A revisit guarantee that is not established must surface as incomplete, not as success.",
+      "cp670Recommendation": "No numeric value is recommended. Evidence shows a revisit bound is only established for no-poison and P=50 within 60 sweeps; the high-poison case must be measured before any value is approved."
+    },
+    {
+      "id": "D3",
+      "title": "Performance rule",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "Which interpretation of the 2x gate governs implementation: (1) per-query, (2) per-sweep median, (3) amortized mean, (4) worst discovery sweep?",
+      "options": [
+        {
+          "id": "D3-1",
+          "label": "Per-query, per-cell 2x (the rule as applied since CP665; default)",
+          "evidenceRefs": [
+            "E3 s7.1",
+            "E1 s11"
+          ],
+          "benefits": [
+            "Strictest; no hidden cost; no averaging across cells"
+          ],
+          "disadvantages": [
+            "Measured: no discovery-capable design passes both detectors"
+          ]
+        },
+        {
+          "id": "D3-2",
+          "label": "Per-sweep median 2x",
+          "evidenceRefs": [
+            "E3 s7.2"
+          ],
+          "benefits": [
+            "AMM rotation passes (0/36)"
+          ],
+          "disadvantages": [
+            "Excludes discovery sweeps by construction; LWE rotation still fails; needs an owner-set cadence"
+          ]
+        },
+        {
+          "id": "D3-3",
+          "label": "Amortized mean over a discovery period of k sweeps",
+          "evidenceRefs": [
+            "E3 s7.3",
+            "E2 s4.1"
+          ],
+          "benefits": [
+            "AMM materialized two-stage + rotation passes at k=5 and 10 (0/36)"
+          ],
+          "disadvantages": [
+            "LWE fails at every k tested; larger k lengthens discovery delay (D1/D4)"
+          ]
+        },
+        {
+          "id": "D3-4",
+          "label": "Worst discovery sweep 2x",
+          "evidenceRefs": [
+            "E3 s7.4"
+          ],
+          "benefits": [
+            "Bounds the most expensive sweep"
+          ],
+          "disadvantages": [
+            "Every measured discovery formulation fails for both detectors"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED + DERIVED (E3 s7, E6): per-query: AMM F2 14/36 over 2x, worst 5.03x; AMM materialized hybrid 14/36 over 2x, worst 5.25x; F1 21/36 over 2x, worst 19.74x; F3 21/36 over 2x, worst 19.84x; AMM rotation 0/36 over 2x, worst 1.04x; LWE rotation (no index) 9/36 over 2x, worst 7.68x; LWE rotation (scratch index) 3/36 over 2x, worst 4.14x. Amortized (derived): AMM materialized two-stage + rotation k=2 6/36 over 2x, worst 2.94x, k=5 0/36 over 2x, worst 1.56x, k=10 0/36 over 2x, worst 1.22x; LWE plain two-stage + rotation k=10 11/36 over 2x, worst 25.47x. Whole-sweep (seven detectors plus store writes) is NOT ESTABLISHED under any interpretation.",
+      "consequences": "Operational: this decision gates all implementation. A looser interpretation shifts cost into discovery sweeps (large spikes on the database) and lengthens delay. Security: none directly; a performance regression could delay settlement-adjacent reads if sweeps share the pool (topology unknown).",
+      "unknown": [
+        "Whole-sweep cost across all seven detectors",
+        "Store write cost",
+        "Production data distribution",
+        "Whether averaging across detectors would be acceptable (CP668 s8.3 forbids averaging across cells/detectors to hide a failure)"
+      ],
+      "recommendedDefault": "Keep per-query, per-cell 2x",
+      "recommendationDetail": "Keep D3-1 (per-query, per-cell 2x) as the default until the owner changes it in writing. This is the existing rule, not a new choice. Under it, nothing is implementable today.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "The approved interpretation is recorded in writing with its exact method before measurement",
+        "A measurement checkpoint applies the approved interpretation to every applicable cell, with plans, parallelism, spill and spread reported",
+        "No averaging across cells or detectors to convert a failure to a pass"
+      ],
+      "ownerDecision": "APPROVED: Binding per-query, per-cell performance limit of <=2x the reference query. No averaging away failures.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Every measured query cell (size x incident state x limit) must be <=2x the reference query; no averaging across cells, detectors or sweeps.",
+        "Measured status: no design passes both detectors (CP667/CP669)."
+      ],
+      "decisionConsequences": "The per-query, per-cell rule is the binding performance requirement. Per-sweep-median, amortized-mean and worst-discovery-sweep interpretations cannot be used to pass a failing cell.",
+      "cp670Recommendation": "Keep D3-1 (per-query, per-cell 2x) as the default until the owner changes it in writing. This is the existing rule, not a new choice. Under it, nothing is implementable today."
+    },
+    {
+      "id": "D4",
+      "title": "Periodic discovery",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "Is a schedule of rotation-only sweeps with a full discovery pass every k-th sweep acceptable, and what maximum discovery interval (in sweeps, then elapsed time) is required?",
+      "options": [
+        {
+          "id": "D4-a",
+          "label": "Reject periodic discovery",
+          "evidenceRefs": [
+            "E3 s7.1"
+          ],
+          "benefits": [
+            "Avoids spiky sweeps and the counter/schedule state"
+          ],
+          "disadvantages": [
+            "Leaves the discovery requirement (D1) to another design"
+          ]
+        },
+        {
+          "id": "D4-b",
+          "label": "Accept with maximum discovery interval k (owner supplies k)",
+          "evidenceRefs": [
+            "E1 s10.1",
+            "E2 s3.1",
+            "E3 s7.3"
+          ],
+          "benefits": [
+            "Only measured family with a bounded discovery guarantee and cheap ordinary sweeps (AMM)"
+          ],
+          "disadvantages": [
+            "Discovery sweeps fail the per-query gate; LWE amortized fails at tested k; needs the new 'discovery not performed' status; schedule state and coordination (D10)"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED simulation (E4 simPeriodic, n=50, backlog 400, 5 arrivals/sweep): k=1,2,5,10 median latency 1, 2, 25.5, 75.5 sweeps. MEASURED/DERIVED (E3 s7.3): AMM amortized pass at k=5,10 only for materialized two-stage; LWE amortized FAIL at k=2,5,10. Elapsed time is NOT derivable: no cadence known.",
+      "consequences": "Operational: ordinary sweeps become rotation-only and must report 'discovery not performed' and incomplete (CP668 s2E). Restart: a lost counter resets the schedule unless durable or derived (INFERENCE). Concurrency: two instances may each run a discovery pass (duplicate work, no duplicate keys, measured).",
+      "unknown": [
+        "Real cadence (elapsed time)",
+        "How the schedule survives restarts",
+        "LWE discovery cost redesign",
+        "Discovery cost for DOUBLE_CREDIT and RETRY_EXHAUSTED"
+      ],
+      "recommendedDefault": "Conditional only after D1/D3/D10; no k",
+      "recommendationDetail": "Conditional only: periodic discovery is the family the evidence best supports, but only after D1, D3 and D10 are decided and with an LWE solution. No k is recommended.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Run summary exposes discoveryPerformed per detector; rotation-only sweep is never CLEAN",
+        "Schedule behavior across restart and concurrent instances tested",
+        "Discovery delay measured in sweeps on the real store at the approved k",
+        "Discovery-pass cost measured per the D3 interpretation"
+      ],
+      "ownerDecision": "APPROVED: Periodic discovery is conditionally acceptable if D1 and D3 are satisfied. Frequency is deferred. A sweep without discovery cannot report CLEAN.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Condition: D1 and D3 must be satisfied. Measured today: discovery passes fail D3 (AMM two-stage 18/36, LWE two-stage 22-26/36 over 2x), so the condition is NOT yet met.",
+        "Frequency (k): DEFERRED.",
+        "A sweep without discovery cannot report CLEAN (rotation-only sweeps report discovery not performed and incomplete)."
+      ],
+      "decisionConsequences": "Periodic discovery is not usable until a discovery formulation meets D3. This is conditional acceptance of the approach, not approval of any frequency or implementation.",
+      "cp670Recommendation": "Conditional only: periodic discovery is the family the evidence best supports, but only after D1, D3 and D10 are decided and with an LWE solution. No k is recommended."
+    },
+    {
+      "id": "D5",
+      "title": "Persisted cursor",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "Is a durable discovery position (cursor table, migration, serialized advance) acceptable?",
+      "options": [
+        {
+          "id": "D5-a",
+          "label": "Reject persisted cursor",
+          "evidenceRefs": [
+            "E1 s10.2"
+          ],
+          "benefits": [
+            "No migration; stateless sweeps"
+          ],
+          "disadvantages": [
+            "Gives up cheap incremental discovery"
+          ]
+        },
+        {
+          "id": "D5-b",
+          "label": "Cursor with gap-repair pass",
+          "evidenceRefs": [
+            "E2 s3 design 3"
+          ],
+          "benefits": [
+            "Survives restart; cheap discovery cost proportional to new rows"
+          ],
+          "disadvantages": [
+            "Needs migration, serialized advance (CP658 unknown), gap repair; entirely unmeasured as a whole"
+          ]
+        },
+        {
+          "id": "D5-c",
+          "label": "Cursor that refuses to advance past a failed/poison finding",
+          "evidenceRefs": [
+            "E2 s3 design 3 (design choice, unmeasured)"
+          ],
+          "benefits": [
+            "Cursor cannot skip unrecorded findings"
+          ],
+          "disadvantages": [
+            "A poison finding would block the cursor indefinitely"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED: watermark query cost about 0-1.5x of current, but it missed 100% of scattered unseen findings in the 80%-observed and resolved states (8,000 of 8,000 at S3) (E1 s10.2). The persisted cursor itself is UNMEASURED. All other properties (restart, concurrency, poison, advancement safety) are design analysis only.",
+      "consequences": "Migration: new table, rollback and compatibility review; write per advance. Restart: recovers position if the advance commits atomically with the recorded findings (design requirement, untested). Concurrency: needs a lease or lock with fencing, which depends on D10. Poison: cursor policy decides between skip-past (hides findings) and block (stalls). Financial: cursor passing an unrecorded finding hides a discrepancy.",
+      "unknown": [
+        "Everything except watermark query cost",
+        "Cursor behaviour on wraparound, interrupted sweeps, late events, recurrence",
+        "Fencing behaviour under the deployed pooler"
+      ],
+      "recommendedDefault": "DEFERRED (do not approve now)",
+      "recommendationDetail": "Do not approve now. Evidence shows a watermark alone is unsound; a cursor would need gap repair and measurements that do not exist. Recommended default: DEFERRED.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Cursor advance and recording are atomic or provably safe on crash",
+        "Restart test: kill mid-sweep, no finding skipped",
+        "Concurrent advance test with fencing",
+        "Poison test: cursor policy documented and tested",
+        "Migration with tested rollback, separately approved",
+        "Scattered-unseen counterexample passes (the 8,000/8,000 case)"
+      ],
+      "ownerDecision": "APPROVED: Defer the persisted discovery cursor and migration until correctness is demonstrated under concurrent sweeps, restarts, poison records, and failed or incomplete batches.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Correctness under concurrent sweeps, restarts, poison records, and failed/incomplete batches: NOT demonstrated.",
+        "No cursor migration is authorized now."
+      ],
+      "decisionConsequences": "Architecture family E (persisted cursor) is deferred. The watermark counterexample (8,000 of 8,000 scattered unseen findings missed) stands.",
+      "cp670Recommendation": "Do not approve now. Evidence shows a watermark alone is unsound; a cursor would need gap repair and measurements that do not exist. Recommended default: DEFERRED."
+    },
+    {
+      "id": "D6",
+      "title": "Observation index",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "Is a partial index on (incident_type, last_observed_at) WHERE status <> 'RESOLVED' (and its migration) acceptable?",
+      "options": [
+        {
+          "id": "D6-a",
+          "label": "Reject index",
+          "evidenceRefs": [
+            "E3 s6"
+          ],
+          "benefits": [
+            "No migration, no write overhead, no planner dependence"
+          ],
+          "disadvantages": [
+            "LWE rotation fails 9/36 cells (worst 7.68x, E4)"
+          ]
+        },
+        {
+          "id": "D6-b",
+          "label": "Approve index",
+          "evidenceRefs": [
+            "E3 s6",
+            "E4",
+            "E8"
+          ],
+          "benefits": [
+            "Rotation about 1 ms when the planner uses it (0.12x at n=100)"
+          ],
+          "disadvantages": [
+            "Planner uses it only above a size that depends on limit and observed share; write overhead; migration"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED (CP669, LWE, n=100): index ignored at 20,000-50,000 clean deposits; used at 60,000 and 70,000 only in the all-observed state; used in both states from 80,000. n=1,000: never used through 120,000. Plan stable across 3 ANALYZE rounds in every cell. Non-monotonic across states. One unexplained 16.45x timing at 70,000/partial80/n=100 with identical plans. MEASURED (CP666, noisy, 3 runs): about +11% on the observation UPDATE at S2. CP669 did not measure write cost; CP667 json field is null.",
+      "consequences": "Operational: planner choice is data-distribution dependent and could flip after data growth or ANALYZE. Index maintenance cost applies to every observation write. Rollback: DROP INDEX is possible in principle (not tested). Deployment: building an index on a live `deposit_incidents` table has lock implications (topology unknown, not evaluated).",
+      "unknown": [
+        "Write overhead at production scale",
+        "Planner behaviour on production data distribution and statistics",
+        "Index build/rollback procedure on the real database",
+        "Benefit at n=1,000 (none observed)"
+      ],
+      "recommendedDefault": "DEFERRED",
+      "recommendationDetail": "Defer. The evidence does not show a clear net benefit: it helps only n=100 above roughly 50,000-80,000 rows, never at n=1,000 in the grid, with unmeasured write cost. No approval is implied.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Plan-use matrix at production-like volumes and state mixes, repeated across ANALYZE rounds",
+        "Write overhead measured with enough runs to report spread",
+        "Migration and DROP INDEX rollback tested and approved separately",
+        "Gate (D3) re-measured with the index present"
+      ],
+      "ownerDecision": "APPROVED: Defer the observation index and migration until representative-volume planner behavior, read-performance benefits, insert/update overhead, and migration/rollback costs are understood. No migration authorized now.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Representative-volume planner behavior: UNMEASURED (CP669 grid reached 120,000 clean deposits on synthetic data only).",
+        "Read-performance benefit: measured only on synthetic data; no benefit observed at n=1,000.",
+        "Insert/update overhead: only CP666's noisy 3-run figure (about +11% on the observation UPDATE); CP669 did not measure it.",
+        "Migration and rollback cost: not evaluated (live index build, DROP INDEX, locks; topology unknown, D10)."
+      ],
+      "decisionConsequences": "No observation-index migration is authorized. LEDGER_WITHOUT_EVENT rotation must be assessed without the index until the conditions are met; without it rotation failed 9/36 cells (worst 7.68x, CP667), so under D3/D9 that detector needs a redesign that does not depend on the index.",
+      "cp670Recommendation": "Defer. The evidence does not show a clear net benefit: it helps only n=100 above roughly 50,000-80,000 rows, never at n=1,000 in the grid, with unmeasured write cost. No approval is implied."
+    },
+    {
+      "id": "D7",
+      "title": "Poison-resistant window split",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "What share of each detector window goes to oldest-first versus newest-first findings: 100/0, 75/25, 50/50 or 25/75?",
+      "options": [
+        {
+          "id": "D7-100",
+          "label": "100% oldest / 0% newest",
+          "evidenceRefs": [
+            "E5 latencySims"
+          ],
+          "benefits": [
+            "Fastest drain with no poison (8/15/15)"
+          ],
+          "disadvantages": [
+            "Stalls completely at P >= window: 0 of 1,300 backlog and 0 of 600 arrivals observed"
+          ]
+        },
+        {
+          "id": "D7-75",
+          "label": "75% oldest / 25% newest",
+          "evidenceRefs": [
+            "E5"
+          ],
+          "benefits": [
+            "Progresses at P=200"
+          ],
+          "disadvantages": [
+            "450 of 1,300 valid findings still unobserved after 60 sweeps at P=200 (right-censored max 60)"
+          ]
+        },
+        {
+          "id": "D7-50",
+          "label": "50% oldest / 50% newest",
+          "evidenceRefs": [
+            "E5"
+          ],
+          "benefits": [
+            "All 1,300 observed at P=200 (max 34)"
+          ],
+          "disadvantages": [
+            "Slower than 25/75 under poison"
+          ]
+        },
+        {
+          "id": "D7-25",
+          "label": "25% oldest / 75% newest",
+          "evidenceRefs": [
+            "E5"
+          ],
+          "benefits": [
+            "Best measured under poison (P=200: p50/p95/max 10/20/21; fewest skips)"
+          ],
+          "disadvantages": [
+            "Slightly slower with no poison (9/16/17 vs 8/15/15)",
+            "Dual-window query itself failed the 2x rule for LWE (30/36 cells, CP667)"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED SIMULATION (CP669, real store, scratch-only poison trigger, n=100, 60 sweeps, backlog 1,500, 10 arrivals per sweep; single sweep rows below). Concurrent sweeps gave identical latencies, doubled skips and zero duplicate live keys. The simulation measures coverage and latency in sweeps; it does NOT measure the SQL cost of each split.",
+      "consequences": "Operational: the split decides which findings wait when poison exists. Poison is a latent class today (the unique ledger index prevents duplicate ledger pairs in production), so this decision protects against a future data-shape fault. Skips are counted every sweep and never hide the finding; the run must not become CLEAN.",
+      "unknown": [
+        "Revisit intervals at P=200 (null)",
+        "SQL cost per split at scale (dual query failed 2x for LWE)",
+        "Durable attempt memory (would remove repeated skips; needs a migration)",
+        "Behaviour at P values between 50 and 200 and at production backlog sizes",
+        "Whether the split should apply to discovery windows only or also rotation windows"
+      ],
+      "recommendedDefault": "Candidate 25/75 (fallback 50/50)",
+      "recommendationDetail": "Candidate default, not an approval: 25/75, because it was the only split that first-observed every valid finding within 21 sweeps at P=200 with the fewest skips, at a small no-poison penalty (max 17 vs 15). 50/50 is the fallback if old-backlog latency matters more. Neither split's query cost was shown to meet the 2x rule.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Per-finding first-observation and revisit p50/p95/max on the real store at the approved split for P=0, below and at/above the window, single and concurrent",
+        "Revisit intervals non-null at P=200 (longer horizon)",
+        "Query cost of the split measured per the D3 interpretation",
+        "Poison is counted, visible, never dropped; run never CLEAN while poison skipped"
+      ],
+      "ownerDecision": "APPROVED: Preferred poison-resistant window candidate is 25% oldest / 75% newest; fallback 50%/50%. Further validation required. This is not implementation approval.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Further validation required (revisit intervals at P=200 non-null; per-split query cost against D3; behaviour at production backlog sizes).",
+        "Not implementation approval.",
+        "Measured so far (CP669 simulation): 25/75 first-observed all valid backlog findings within 21 sweeps at P=200 with the fewest skips; the dual-window LWE query itself failed D3 (30/36 cells)."
+      ],
+      "decisionConsequences": "25/75 is the preferred candidate and 50/50 the fallback; neither split's query cost has been shown to meet D3.",
+      "cp670Recommendation": "Candidate default, not an approval: 25/75, because it was the only split that first-observed every valid finding within 21 sweeps at P=200 with the fewest skips, at a small no-poison penalty (max 17 vs 15). 50/50 is the fallback if old-backlog latency matters more. Neither split's query cost was shown to meet the 2x rule."
+    },
+    {
+      "id": "D8",
+      "title": "Poison alert threshold",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "What persistent skipped/failed level should raise an alert, and over what period? (No numeric threshold is proposed.)",
+      "options": [
+        {
+          "id": "D8-a",
+          "label": "Method-first: baseline in a non-production environment, then owner approves numbers",
+          "evidenceRefs": [
+            "E2 s6.2"
+          ],
+          "benefits": [
+            "Threshold is evidence-based"
+          ],
+          "disadvantages": [
+            "Requires a measurement phase"
+          ]
+        },
+        {
+          "id": "D8-b",
+          "label": "No alerting until staging data exists",
+          "evidenceRefs": [
+            "E2 s6.2"
+          ],
+          "benefits": [
+            "No invented numbers"
+          ],
+          "disadvantages": [
+            "Poison is visible only by reading run summaries"
+          ]
+        }
+      ],
+      "evidenceSummary": "Measured inputs available: per-sweep skipped counts per scenario (CP669: P=50 gave 3,000 skips over 60 sweeps for 100/0; 25/75 gave 2,472), blocked valid findings (100/0 at P=200: 1,300 of 1,300), incomplete discovery (every sweep overflowed). No baseline of a healthy system on representative data exists; no threshold is derivable.",
+      "consequences": "Operational: alerting on 'skipped' (store refused: data-shaped) versus 'failed' (store error: infrastructure-shaped) needs different responses. Without durable attempt memory the sweep cannot know whether the same findings repeat. Alert delivery is out of scope and not wired.",
+      "unknown": [
+        "Healthy-baseline distribution",
+        "False-alarm tolerance",
+        "Detection delay tolerance",
+        "Whether attempt memory (migration) is wanted"
+      ],
+      "recommendedDefault": "Method only; no number",
+      "recommendationDetail": "No numeric threshold. Recommended method (from CP668 s6.2): record skipped, failed, n and (skipped+failed)/n per sweep per detector, plus valid findings not observed and incomplete-discovery flags; characterize a baseline over an owner-chosen number of sweeps; then propose candidates with false-alarm and delay trade-offs for owner approval.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Measurement procedure approved before the baseline is taken",
+        "Signals separated: skipped, failed, blocked valid findings, discovery incomplete",
+        "Owner-approved numbers recorded with their false-alarm/delay trade-off",
+        "No alert delivery wired without separate approval"
+      ],
+      "ownerDecision": "APPROVED: No invented numeric poison-alert threshold. Base a future threshold on repeated poison skips, valid findings blocked, and incomplete discovery. Alert when approved discovery/revisit guarantees are threatened. Numeric threshold deferred.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Numeric threshold: DEFERRED; none may be invented.",
+        "Basis: repeated poison skips, valid findings blocked, incomplete discovery.",
+        "Alert condition: when approved discovery/revisit guarantees are threatened.",
+        "Baseline measurement method (CP668 s6.2) still to be approved; no alert delivery is wired."
+      ],
+      "decisionConsequences": "A future threshold must be derived from measured signals, not invented.",
+      "cp670Recommendation": "No numeric threshold. Recommended method (from CP668 s6.2): record skipped, failed, n and (skipped+failed)/n per sweep per detector, plus valid findings not observed and incomplete-discovery flags; characterize a baseline over an owner-chosen number of sweeps; then propose candidates with false-alarm and delay trade-offs for owner approval."
+    },
+    {
+      "id": "D9",
+      "title": "Performance exceptions",
+      "status": "OWNER APPROVED",
+      "ownerApproved": true,
+      "question": "Is any exception to the 2x gate permitted? If so, for which exact scope, with what evidence, limits, monitoring, expiry and revalidation?",
+      "options": [
+        {
+          "id": "D9-a",
+          "label": "No exception (default)",
+          "evidenceRefs": [
+            "E2 s8.3"
+          ],
+          "benefits": [
+            "Gate stays intact"
+          ],
+          "disadvantages": [
+            "Nothing is implementable now"
+          ]
+        },
+        {
+          "id": "D9-b",
+          "label": "Scoped exception (detector, sweep class, absolute ceiling, expiry)",
+          "evidenceRefs": [
+            "E1 s10.2 option 4",
+            "E3"
+          ],
+          "benefits": [
+            "Could allow the CP664-style hybrid fairness"
+          ],
+          "disadvantages": [
+            "Measured costs are large: AMM CP664 hybrid 21/36 over 2x, worst 20.00x, LWE hybrid worst 47.71x (16/36)"
+          ]
+        }
+      ],
+      "evidenceSummary": "MEASURED: absolute costs at the largest size: LWE discovery pass about 0.76-2.2 s versus about 11 ms current at n=100; AMM materialized hybrid about 1.1-1.3 s at S3 (E2 s3.0). No exception has been requested or granted.",
+      "consequences": "Operational: an exception moves load onto the database shared with live play and payments (topology unknown). It must carry an expiry so it cannot become permanent silently.",
+      "unknown": [
+        "Absolute ceiling the production database can tolerate",
+        "Interaction with live traffic"
+      ],
+      "recommendedDefault": "No exception",
+      "recommendationDetail": "Do not grant any exception. Recommended default D9-a. If the owner considers one, the requirements are: explicit scope (detector, sweep class), measured evidence, absolute and relative limits, monitoring, an expiry date, and mandatory revalidation.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Written exception naming scope, limits, monitoring, expiry and revalidation test",
+        "Re-measurement before expiry",
+        "No exception inherited by other detectors"
+      ],
+      "ownerDecision": "APPROVED: Strict no-exceptions enforcement of D3. Every failing query cell requires redesign and revalidation. Changing this policy requires a new owner decision.",
+      "ownerDecisionRecorded": "CP672 (approval date not recorded)",
+      "decisionRationale": "As stated by the owner in CP672: approved in the ChatGPT project decision process. The original approval text and date are not in this record and were not independently verified; no approval date is recorded here.",
+      "outstandingEvidence": [
+        "Every failing query cell requires redesign and revalidation against D3. Measured status today: AMM F1 21/36, F2 14/36, F3 21/36, materialized hybrid 14/36, materialized two-stage 18/36 over 2x; AMM rotation 0/36; LWE (CP667) hybrid 16/36, discovery two-stage 22-26/36, rotation 9/36 (no index) or 3/36 (scratch index). No design passes both detectors.",
+        "D3 and D9 are recorded separately: D3 is the binding limit; D9 forbids any exception to it.",
+        "Consequence for the section-5 proposal: its discovery passes and LWE rotation fail D3, so it cannot be implemented as it stands.",
+        "Changing this policy requires a new explicit owner decision (no exception mechanism is created by this register)."
+      ],
+      "decisionConsequences": "No performance exception may be granted by any checkpoint. The CP670 option D9-b (scoped exception) is closed. Every failing detector needs a redesign and a measurement checkpoint on a disposable cluster before implementation can be authorized.",
+      "cp670Recommendation": "Do not grant any exception. Recommended default D9-a. If the owner considers one, the requirements are: explicit scope (detector, sweep class), measured evidence, absolute and relative limits, monitoring, an expiry date, and mandatory revalidation."
+    },
+    {
+      "id": "D10",
+      "title": "Deployment topology",
+      "status": "OPEN",
+      "ownerApproved": false,
+      "question": "What is the actual deployment (provider, connection path, instance count, cadence, connection budget, lifetimes, shutdown behavior)?",
+      "options": [
+        {
+          "id": "D10-a",
+          "label": "Direct PostgreSQL or session pooler: session advisory lock is viable",
+          "evidenceRefs": [
+            "Design analysis only"
+          ],
+          "benefits": [
+            "Simple mutual exclusion"
+          ],
+          "disadvantages": [
+            "Lock lost on connection drop; holds a connection per sweep"
+          ]
+        },
+        {
+          "id": "D10-b",
+          "label": "Transaction pooler: session advisory locks unsafe; use a lease row with fencing token",
+          "evidenceRefs": [
+            "Design analysis only"
+          ],
+          "benefits": [
+            "Works across pooled connections"
+          ],
+          "disadvantages": [
+            "Needs a migration (lease table), clock/expiry design, fencing on every write"
+          ]
+        },
+        {
+          "id": "D10-c",
+          "label": "Single instance, no coordination",
+          "evidenceRefs": [
+            "Design analysis only"
+          ],
+          "benefits": [
+            "No coordination code"
+          ],
+          "disadvantages": [
+            "Cannot be assumed; a restart/overlap still produces duplicate work"
+          ]
+        }
+      ],
+      "evidenceSummary": "No topology evidence exists. CP658 concluded topology UNKNOWN; no CP658 file is in the scratchpad. MEASURED: concurrent sweeps create no duplicate live keys but double the work (E5). Coordination choices are design analysis, not measured.",
+      "consequences": "Coordination: session advisory locks need a stable session (direct/session pooler); a transaction pooler returns connections between statements, so the lock may not persist and a lease with fencing is needed. Lease rows need expiry plus a fencing token checked on each write so a stale holder cannot write. Cursor advance (D5) and the discovery counter (D4) also need this. Connection budget decides whether a sweep may hold a dedicated connection.",
+      "unknown": [
+        "All of the owner information listed"
+      ],
+      "ownerInformationRequired": [
+        "Actual database provider and destination",
+        "Direct PostgreSQL, session pooler or transaction pooler",
+        "Number of application instances",
+        "Sweep cadence",
+        "Database max_connections and available connection budget",
+        "Connection lifetime, keepalive and timeout settings",
+        "Shutdown and restart behavior (graceful drain, kill)"
+      ],
+      "recommendedDefault": "No recommendation; owner supplies facts",
+      "recommendationDetail": "No recommendation. This is owner information that cannot be derived from the repository or measurements. Keep OPEN.",
+      "ownerApprovalRequired": true,
+      "acceptanceTests": [
+        "Owner-supplied topology recorded",
+        "Coordination test on the real pooler type (lock or lease with fencing), including connection drop and restart",
+        "Connection budget verified before any sweep wiring"
+      ],
+      "ownerDecision": "",
+      "ownerDecisionRecorded": null,
+      "cp670Recommendation": "No recommendation. This is owner information that cannot be derived from the repository or measurements. Keep OPEN.",
+      "d10": {
+        "foundInRepository": [
+          "Reference topology in DEPLOYMENT.md (section Topology; the file has uncommitted modifications per git status): browser -> reverse proxy (nginx, Caddy or ALB, TLS terminates) -> one Node process (Express + Socket.IO on 127.0.0.1:3000) -> PostgreSQL. This is a documented reference, not evidence of the real deployment; PostgreSQL appears as a box with no provider. deploy/nginx.conf.example is an example (upstream 127.0.0.1:3000).",
+          "Database configuration is through env variable NAMES DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME and DB_SSL (DEPLOYMENT.md: DB_SSL 'true for a managed/remote database'). Values were not read.",
+          "Pool construction (server/config/database.js): new Pool({host, port, user, password, database, ssl}) only. No pool max, idle timeout, connection timeout or keepalive is set in code; library defaults of pg ^8.22.0 apply (defaults not verified here). DB_SSL is validated and an unrecognised value fails boot.",
+          "Multiple instances are anticipated by the docs but no number is stated: migrations are an explicit separate step 'because N instances would race the same DDL'; rate limiting is per-instance and 'N instances allow roughly N times' the rate.",
+          "Existing in-process schedulers: stale-match reaper and playing-abandonment sweep, each a setInterval timer (unref'd) in server/server.js, so each instance would run its own copy. Their interval constants exist; their configured values were not read as deployment facts.",
+          "Shutdown (DEPLOYMENT.md, section Shutdown): SIGTERM starts a graceful drain: sweeps and reapers stop first, the listener stops, in-flight settlements are awaited up to SHUTDOWN_DRAIN_MS (documented default 10 s; a 30 s orchestrator grace is called comfortable), then sockets close and the PostgreSQL pool ends. Health endpoints return 503 as soon as SIGTERM arrives.",
+          "No pg_advisory_lock or lease implementation exists in non-test server or database code. The deposit incident sweep is not wired to any scheduler, route or alert. Withdrawals are refused in production and the deposit rail is disabled.",
+          "A local .env file exists in the repository directory. It was NOT opened and is not treated as production evidence."
+        ],
+        "unknown": [
+          "PostgreSQL hosting provider and destination (managed service, self-hosted, region).",
+          "Whether connections are direct, via PgBouncer session pooling, or via transaction pooling (or a provider's pooler).",
+          "Number of application instances and whether it can change (autoscaling).",
+          "How many processes/workers/schedulers could run the sweep at once.",
+          "Real sweep cadence and per-sweep timeout.",
+          "PostgreSQL max_connections, connections reserved for other clients, and the application pool limit (not set in code).",
+          "Connection timeout, idle timeout, keepalive and statement timeout in effect at the provider or pooler.",
+          "Orchestrator termination grace period, restart policy and failover behavior (primary failover, connection drops)."
+        ],
+        "questionnaire": [
+          {
+            "id": "Q1",
+            "question": "PostgreSQL hosting provider and deployment destination (provider, plan, region, self-hosted or managed)?",
+            "ownerAnswer": ""
+          },
+          {
+            "id": "Q2",
+            "question": "How does the application connect: direct to PostgreSQL, PgBouncer session pooling, or transaction pooling (provider pooler or your own)? What is the pooler's pool mode and its limits?",
+            "ownerAnswer": ""
+          },
+          {
+            "id": "Q3",
+            "question": "How many application instances run in production, and can that number change (autoscaling, rolling deploys with overlap)?",
+            "ownerAnswer": ""
+          },
+          {
+            "id": "Q4",
+            "question": "How many workers, processes or schedulers could run the incident sweep at the same time (per instance and in total)? Should only one run at a time?",
+            "ownerAnswer": ""
+          },
+          {
+            "id": "Q5",
+            "question": "What sweep cadence (interval) and per-sweep timeout do you want?",
+            "ownerAnswer": ""
+          },
+          {
+            "id": "Q6",
+            "question": "What are PostgreSQL max_connections, the connections reserved for other clients/admin, and the application pool size you will allow for the sweep?",
+            "ownerAnswer": ""
+          },
+          {
+            "id": "Q7",
+            "question": "What connection timeout, idle timeout, keepalive and statement-timeout settings apply (application, pooler and database)?",
+            "ownerAnswer": ""
+          },
+          {
+            "id": "Q8",
+            "question": "What happens on restart, shutdown and failover: orchestrator termination grace, restart policy, and database failover behavior (connection drops, replica promotion)?",
+            "ownerAnswer": ""
+          }
+        ]
+      }
+    }
+  ],
+  "architectures": [
+    {
+      "id": "A",
+      "name": "Fixed oldest-first bounded detection (current)",
+      "discovery": "None beyond the first n anomalies in source order.",
+      "delay": "Unbounded; measured 0 of 300-520 arrivals recorded while backlog >= n.",
+      "revisit": "Only the first n are re-observed every sweep; others never.",
+      "poison": "Stalls completely at P >= window (measured).",
+      "perf": "Baseline (current query).",
+      "conc": "No duplicate keys (measured); duplicate work.",
+      "restart": "Stateless.",
+      "schema": "None.",
+      "overflow": "DETECTION_CAP reported; sweep INCOMPLETE (existing).",
+      "obs": "Existing run summary.",
+      "complexity": "Lowest.",
+      "verdict": "Starves backlog; not acceptable for fairness (E2, E1).",
+      "productionReady": false
+    },
+    {
+      "id": "B",
+      "name": "Rotation-only observation",
+      "discovery": "None. Rotation is not discovery.",
+      "delay": "Not applicable (no discovery).",
+      "revisit": "Least-recently-observed rotation; bound ceil(L/n_r) is INFERENCE.",
+      "poison": "Not applicable to unseen findings; observed poison not an issue because observed rows are valid.",
+      "perf": "AMM rotation 0/36 over 2x, worst 1.04x; LWE rotation 9/36 over 2x, worst 7.68x (no index), 3/36 over 2x, worst 4.14x (scratch index).",
+      "conc": "Duplicate work, no duplicate keys.",
+      "restart": "Stateless.",
+      "schema": "Optional observation index (D6).",
+      "overflow": "Must report 'discovery not performed' and incomplete; never CLEAN (new status requirement).",
+      "obs": "discoveryPerformed flag; rotation window counts.",
+      "complexity": "Low.",
+      "verdict": "Cannot stand alone.",
+      "productionReady": false
+    },
+    {
+      "id": "C",
+      "name": "Watermark-based discovery",
+      "discovery": "Examines rows newer than a position; unsound for findings older than the position.",
+      "delay": "At most 1 sweep ONLY under the unproven append-only assumption; measured counterexample misses 100% of scattered unseen findings (8,000 of 8,000 at S3).",
+      "revisit": "None.",
+      "poison": "Unmeasured; skipping past hides, refusing to advance stalls.",
+      "perf": "Query about 0-1.5x of current (measured); persisted form unmeasured.",
+      "conc": "Needs serialized advance (D10).",
+      "restart": "Survives restart only if persisted (needs schema).",
+      "schema": "Cursor table (migration) if persisted.",
+      "overflow": "CLEAN only for the proven range.",
+      "obs": "Cursor position, lag, gap count.",
+      "complexity": "Medium-high.",
+      "verdict": "Not exhaustive; not acceptable alone.",
+      "productionReady": false
+    },
+    {
+      "id": "D",
+      "name": "Periodic full discovery plus rotation",
+      "discovery": "Full two-stage discovery every k-th sweep; rotation otherwise.",
+      "delay": "<= k x ceil(older unseen / n_d) sweeps (INFERENCE); simulation medians 1, 2, 25.5, 75.5 sweeps for k=1,2,5,10 (n=50, backlog 400).",
+      "revisit": "Rotation bound ceil(L/n_r) on rotation sweeps (INFERENCE).",
+      "poison": "Poison stays in discovery windows; stalls them at P >= n_d.",
+      "perf": "Discovery pass fails per-query for both detectors (AMM 18/36 over 2x, worst 5.51x; LWE materialized 26/36 over 2x, worst 68.42x); amortized AMM mat. passes at k>=5, LWE fails at k=2,5,10 (measured scope).",
+      "conc": "Duplicate discovery passes possible; no duplicate keys.",
+      "restart": "Counter lost on restart unless durable or derived (INFERENCE).",
+      "schema": "None required; index optional.",
+      "overflow": "Rotation sweeps incomplete; discovery sweeps report overflow normally.",
+      "obs": "discoveryPerformed, discovery age, k.",
+      "complexity": "Medium.",
+      "verdict": "Best-supported discovery guarantee; fails per-query gate and LWE amortized.",
+      "productionReady": false
+    },
+    {
+      "id": "E",
+      "name": "Persisted cursor discovery plus rotation",
+      "discovery": "Durable position plus gap repair; rotation for revisit.",
+      "delay": "Unmeasured.",
+      "revisit": "Rotation bound (INFERENCE).",
+      "poison": "Cursor policy decides: skip-past hides findings, refuse-to-advance stalls.",
+      "perf": "Cursor query cheap (watermark, measured 0-1.5x); whole design unmeasured.",
+      "conc": "Lease with fencing required (D10).",
+      "restart": "Recovers if advance is atomic with recording (untested).",
+      "schema": "Cursor table; optional lease table; migration approval.",
+      "overflow": "Per-range CLEAN; full CLEAN only after completed pass.",
+      "obs": "Cursor lag, gap count, pass age.",
+      "complexity": "Highest.",
+      "verdict": "Unproven; blocked on D5 and D10.",
+      "productionReady": false
+    },
+    {
+      "id": "F",
+      "name": "Separate discovery and revisit budgets with poison-resistant windows",
+      "discovery": "Discovery window split oldest/newest (D7); a discovery budget separate from the revisit budget.",
+      "delay": "Newest-first share gives arrivals about 1 sweep (CP668 measured median 1); old backlog bounded by the oldest share (CP669: 25/75 first-observes 1,500 backlog in 17 sweeps with no poison; 21 at P=200).",
+      "revisit": "Separate rotation budget; CP669 revisit p50/p95/max 19/21/21 (no poison, 60 sweeps); null at P=200.",
+      "poison": "Progresses at P>=window for splits with >=50% newest (measured).",
+      "perf": "Dual-window LWE query failed 2x (30/36, worst 756x, CP667); AMM windows not measured as a split query.",
+      "conc": "No duplicate keys (measured); duplicate work.",
+      "restart": "Stateless if no cursor.",
+      "schema": "None by itself.",
+      "overflow": "Each budget reports its own overflow; discovery-not-performed flagged.",
+      "obs": "Per-budget counts; poison skipped; blocked-valid estimate.",
+      "complexity": "Medium-high.",
+      "verdict": "Best poison behaviour measured; query cost unproven.",
+      "productionReady": false
+    }
+  ],
+  "proposal": {
+    "status": "PROPOSED - NOT APPROVED",
+    "conflictsWithApprovedDecisions": [
+      "D3",
+      "D5",
+      "D6",
+      "D9"
+    ],
+    "name": "D+F periodic discovery with split poison-resistant windows",
+    "implemented": false,
+    "requiresDecisions": [
+      "D1",
+      "D3",
+      "D4",
+      "D7",
+      "D10"
+    ],
+    "migrationIntroduced": false
+  },
+  "git": {
+    "statusLines": 420,
+    "baselineLines": 420,
+    "sameCount": true
+  },
+  "safety": {
+    "repositoryFilesModified": false,
+    "databaseConnection": false,
+    "migrations": false,
+    "productionWiring": false,
+    "realMoney": false
+  },
+  "evidenceArchive": {
+    "directory": "docs/deposit-incident-evidence/",
+    "manifest": "docs/deposit-incident-evidence/MANIFEST.md",
+    "archivedBy": "CP674",
+    "allReferencedEvidenceArchived": true,
+    "filesArchived": 9
+  }
+}
