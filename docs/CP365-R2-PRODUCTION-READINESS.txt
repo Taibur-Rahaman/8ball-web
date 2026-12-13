@@ -1,0 +1,118 @@
+CP365-R2 PRODUCTION READINESS GAP AUDIT
+Date: 2026-10-01 13:50:23 UTC
+Project: D:\Projects\8ball-web
+Mode: AUDIT ONLY
+Executing platform: Linux container (Windows-only sections recorded as NOT RUN)
+
+== 18. BLOCKER MARKERS (headline) ==
+server/compliance/ComplianceDecisionAggregator.js:133:// PAYOUT_PROVIDER_NOT_IMPLEMENTED. No credit can arrive and no
+server/payments/payoutProvider.js:41:    NOT_IMPLEMENTED: "PAYOUT_PROVIDER_NOT_IMPLEMENTED"
+server/payments/PayoutRecoveryWorker.js:135:    NO_PROVIDER: "PAYOUT_PROVIDER_NOT_IMPLEMENTED",
+  (total incl. tests: 15)
+server/audit/ApprovalVerificationService.js:77:    COMPLIANCE_POLICY_CONFIGURED
+server/audit/ApprovalVerificationService.js:128:        complianceConfigured: COMPLIANCE_POLICY_CONFIGURED,
+server/compliance/ComplianceModel.js:202:export const COMPLIANCE_POLICY_CONFIGURED = false;
+server/compliance/EligibilityService.js:34:    COMPLIANCE_POLICY_CONFIGURED,
+server/compliance/EligibilityService.js:92:    configured = COMPLIANCE_POLICY_CONFIGURED,
+server/compliance/EligibilityService.js:262: * resolves COMPLIANCE_POLICY_CONFIGURED false, ALLOWED_
+server/operations/BackupJobContract.js:138: * The counterpart of COMPLIANCE_POLICY_CONFIGURED and
+server/payments/ProductionActivationService.js:88:    COMPLIANCE_POLICY_CONFIGURED
+server/payments/ProductionActivationService.js:135: *   CP222 `COMPLIANCE_POLICY_CONFIGURED`
+server/payments/ProductionActivationService.js:184:        complianceConfigured: COMPLIANCE_POLICY_CONFIGURED === true,
+  test-credit : 7 hits in non-test server source
+  test-debit : 4 hits in non-test server source
+  test-lock : 4 hits in non-test server source
+  test-settle : 5 hits in non-test server source
+  test-refund : 6 hits in non-test server source
+  /api/match/test- : 3 hits in non-test server source
+  devOnly : 28 hits in non-test server source
+
+== 2. PAYMENT / DEPOSIT READINESS ==
+-- deposit rail posture --
+server/config/deposits.js:73:export const DEPOSIT_RAIL_IMPLEMENTED = false;
+server/config/deposits.js:96:export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([]);
+server/config/deposits.js:150: * With SUPPORTED_DEPOSIT_NETWORKS empty this returns null for
+server/config/deposits.js:167:    return SUPPORTED_DEPOSIT_NETWORKS.includes(normalised)
+server/config/deposits.js:185:    networks = SUPPORTED_DEPOSIT_NETWORKS
+server/config/deposits.js:254: * @returns {{railImplemented: boolean, provider: (string|null),
+server/config/deposits.js:272:    if (!DEPOSIT_RAIL_IMPLEMENTED) {
+server/config/deposits.js:300:        railImplemented: DEPOSIT_RAIL_IMPLEMENTED,
+server/payments/DepositActivationReadiness.js:909:            "SUPPORTED_DEPOSIT_NETWORKS is empty, so a perfect " +
+server/payments/DepositActivationReadiness.js:912:        evidence: "SUPPORTED_DEPOSIT_NETWORKS.length === 0"
+server/payments/DepositActivationReadiness.js:1136:export const DEPOSIT_RAIL_STATUS = "NOT_ENABLED";
+server/payments/DepositActivationReadiness.js:1157:        depositRailStatus: DEPOSIT_RAIL_STATUS,
+
+-- deposit provider contract --
+
+== 5. USDT NETWORK / ASSET ACTIVATION ==
+18:// ---- KNOWN IS NOT SUPPORTED ----
+24://   SUPPORTED  a network money may actually move on. That lives
+25://              in SUPPORTED_DEPOSIT_NETWORKS and
+26://              SUPPORTED_PAYOUT_NETWORKS, and BOTH ARE EMPTY.
+49:import { SUPPORTED_DEPOSIT_NETWORKS } from "../config/deposits.js";
+61:    SUPPORTED_PAYOUT_NETWORKS
+90: * Every identifier below is KNOWN and NOT SUPPORTED. The
+93:export const KNOWN_NETWORKS = Object.freeze([
+119:    UNSUPPORTED: "NETWORK_UNSUPPORTED",
+232:            ? SUPPORTED_DEPOSIT_NETWORKS
+
+== 8. LOBBY + REAL GAME MODES ==
+  1V1 : 10 non-test hits
+  TOURNAMENT : 14 non-test hits
+  1V4 : 2 non-test hits
+  1V8 : 2 non-test hits
+  1V16 : 0 non-test hits
+src/game3d/ui/LobbyView.js
+src/match/StakeConfig.js
+
+== 3. PAYOUT / WITHDRAWAL READINESS ==
+server/config/payments.js:151:export const WITHDRAWALS_UNAVAILABLE = "WITHDRAWALS_UNAVAILABLE";
+server/config/payments.js:203:        reason: creationAllowed ? null : WITHDRAWALS_UNAVAILABLE
+
+== 4. COMPLIANCE READINESS ==
+202:export const COMPLIANCE_POLICY_CONFIGURED = false;
+220:export const ALLOWED_JURISDICTIONS = Object.freeze([]);
+291:    allowlist = ALLOWED_JURISDICTIONS
+
+== 10. SECURITY / DEPLOYMENT TESTS ==
+  AuthCookieSecurityTest       exit=0   88 passed, 0 failed
+  DeploymentConfigTest         exit=0   116 passed, 0 failed
+  DeploymentReadinessTest      exit=0   82 passed, 0 failed
+  SecurityHardeningTest        exit=0   108 passed, 0 failed
+  ReleaseEngineeringTest       exit=0   54 passed, 0 failed
+  RestoreGuardTest             exit=0   26 passed, 0 failed
+
+== 12. NPM AUDIT ==
+found 0 vulnerabilities
+NPM AUDIT EXIT=0
+
+== 13. PRODUCTION BUILD ==
+Error: [lightningcss minify] Cannot find module '../lightningcss.linux-x64-gnu.node'
+BUILD EXIT=1  (platform: Windows-provisioned node_modules; see CP356/357/362/363)
+
+== 14. PHYSICS INTEGRITY ==
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+PHYSICS DIGEST EXIT=0
+
+== 15. DATABASE ==
+POSTGRESQL_PORT_5432=NOT_LISTENING (ECONNREFUSED); no postgres binaries installed
+Windows service query: NOT RUN (not Windows)
+
+== 16. PLAYWRIGHT + CHROMIUM ==
+playwright: Version 1.62.1
+CHROME_EXE=<none>  (~/.cache/ms-playwright contains only an empty .links stub, 12K)
+
+== 17. PROTECTED CONTENT BASELINE ==
+6f41def62050190c1e43c23805ea5121ad44f964312955e2c58b0f1373cd11aa  server/server.js
+6d9affedca4190c54f7594c8660005cd05d3e736a60a64d19695a73a832adb7d  server/net/PlayerDisconnectGrace.js
+ce70f94b5f865717c1ff5ef08946916732eacb3146aa028a19ae7e9cd2a13ce7  server/services/MatchAbandonmentService.js
+d420e08971227dd5932953438e34b2682a67c97470244141414617b8cd8ec4f7  server/services/MatchSettlementService.js
+400391a7cebd8d08022b02dc039e09d88d8aaa8a754ac370bad8ef8cc549b5a7  src/game3d/gameplay/GameplayScene.js
+add149d0317e05dfe7a4d4494069d7dbaeb228ae8288d1cb31aadf8f793e464a  src/game3d/physics/PhysicsConstants.js
+
+== 19. GIT STATE ==
+branch: master
+modified: 132   untracked: 215

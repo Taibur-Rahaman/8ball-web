@@ -1,0 +1,106 @@
+CP387 - NOWPAYMENTS PAYMENT PROVIDER MIGRATION
+Timestamp: 2026-10-02T16:32:49Z
+RESULT: STOPPED BEFORE IMPLEMENTATION - premise false + two technical premises contradicted
+No adapter written. No provider activated. No source modified.
+
+=== 1. PROTECTED BASELINE (before, and unchanged after - nothing was written) ===
+PASS server/server.js 6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA
+PASS server/net/PlayerDisconnectGrace.js 6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D
+PASS server/services/MatchAbandonmentService.js CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7
+PASS server/services/MatchSettlementService.js D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7
+PASS src/game3d/gameplay/GameplayScene.js 400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7
+PASS src/game3d/physics/PhysicsConstants.js ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A
+PROTECTED: 6/6 VERIFIED
+
+=== 3/14. CRYPTOMUS IS NOT PRESENT - THE PREMISE IS FALSE ===
+CRYPTOMUS_FILE_COUNT in server/src/e2e/scripts/database/package.json/.env.example = 0
+Only occurrences repository-wide:
+./docs/CP183_PROVIDER_COMPLIANCE_GATE.md
+./docs/CP184_COMPLIANCE_EVIDENCE_INTAKE.md
+./docs/CP387-NOWPAYMENTS-MIGRATION-20261002-163249.txt
+Both are provider EVALUATION documents. Cryptomus was a candidate, never integrated.
+Per CP387 section 14: reporting absence rather than inventing a removal.
+
+=== CONTRADICTION 1: section 7 signature method ===
+CP387 section 7 instructs: read the RAW request body and HMAC-SHA512 it.
+Repository research, docs/CP184_COMPLIANCE_EVIDENCE_INTAKE.md:252 (Q11, 'all published'):
+**Q11 — API/webhook authentication (all published).** Cryptomus MD5 (not HMAC);
+NOWPayments HMAC-SHA512 over key-sorted JSON; OxaPay HMAC-SHA512 over raw body;
+CoinsPaid HMAC-SHA512 hex; CoinPayments HMAC-SHA256 Base64 over a composite
+  -> NOWPayments signs KEY-SORTED JSON. OxaPay is the provider that signs raw body.
+  -> A raw-body HMAC would reject every valid IPN.
+
+=== CONTRADICTION 2: section 13 idempotency ===
+CP387 section 13: 'Prefer the provider's immutable payment/transaction identifiers'.
+Repository research, CP183:269 and CP184:241:
+| NOWPayments | `unique_external_id` exists but is **not documented as an idempotency key** and not documented as preventing duplicates | `GET /v1/payout/{payout_id}` — provider id only. Create→verify two-step compounds a timeout | Both `I` |
+  CP184 legend: I = INSUFFICIENT_EVIDENCE. NOWPayments idempotency is rated I.
+
+=== COMPLIANCE CONFLICT NOT MENTIONED BY THE BRIEF ===
+| **NOWPayments** | **PRIVATE COMPLIANCE ANSWER NEEDED** | ToS (31 Aug 2026) is **silent** on gambling; sole-discretion catch-all. A *market
+ing* page claims *"150+ iGaming partners"* — not a policy instrument. **ToS §15.1 excludes EU, UK, US, UAE and Russian residents/citizens
+** | Whether the marketing claim reflects an actual accepted vertical, in writing | **TECHNICAL GAP** — `unique_external_id` not documente
+d as an idempotency key; no lookup by our id; create→verify two-step compounds a timeout |
+
+  ToS (31 Aug 2026) SILENT on gambling; 'iGaming' support is a MARKETING page,
+  not a policy instrument; ToS section 15.1 excludes EU, UK, US, UAE, Russia.
+  CP183 marks this PRIVATE COMPLIANCE ANSWER NEEDED.
+  ALLOWED_JURISDICTIONS is currently Object.freeze([]) - no jurisdiction chosen.
+
+=== 11. SUPPORTED NETWORKS CANNOT BE READ FROM DOCUMENTATION ===
+**Fireblocks, BitGo and NOWPayments are `I`** — asset tables are JavaScript-rendered
+
+=== 17. NOWPAYMENTS IN SOURCE: NEGATIVE CONTROL ONLY ===
+2623:    /(stripe|coinbase|circle|binance|trongrid|fireblocks|bitgo|moonpay|nowpayments|paypal|plaid)/i;
+  This is the vendor-absence assertion identified in CP373. Not an integration.
+
+=== API VERIFICATION IMPOSSIBLE IN THIS ENVIRONMENT ===
+api.nowpayments.io: NOT REACHABLE (EAI_AGAIN). Official API semantics cannot be verified.
+CP387 header rule: 'If an API capability cannot be verified from current official
+documentation, leave it explicitly UNVERIFIED rather than guessing.' -> ALL UNVERIFIED.
+
+=== 4. ACTIVATION CONTRACTS INTACT (none deleted) ===
+PASS server/payments/DepositProviderContract.js
+PASS server/payments/PayoutProviderContract.js
+PASS server/payments/NetworkActivationContract.js
+PASS server/payments/ProviderCompatibilityContract.js
+PASS server/payments/DestinationOwnershipContract.js
+PASS server/payments/ProductionApprovalContract.js
+
+=== EXISTING PROVIDER-SELECTION SEAM (name only, by design) ===
+/**
+ * The configured deposit provider, or null.
+ *
+ * Reads a name only. There is deliberately no credential accessor
+ * here and no place to put one: this file decides whether a rail
+ * is CONFIGURED, never how to talk to it.
+ *
+ * @param {object} [env] injectable, like webhookSecret
+ */
+export function depositProvider(env = process.env) {
+
+    const value = env.DEPOSIT_PROVIDER;
+
+    if (typeof value !== "string" || value.trim() === "") {
+        return null;
+    }
+
+=== 19/20. TESTS / BUILD ===
+Not run as implementation verification: there is no implementation to verify.
+Also: npm test cannot complete under the ~175s tool-call ceiling here, and
+npm run build fails on Windows-provisioned node_modules in this Linux container.
+Last full verified run (Windows 2026-10-01): 227 suites, 24,444 assertions, 0 failures.
+
+=== 23. FINAL STATE ===
+NOWPayments integration : NOT IMPLEMENTED (stopped before speculative code)
+Credentials             : none written
+Production activation   : NOT ACTIVATED
+Supported networks      : [] unchanged
+Payout                  : unchanged
+Physics                 : unchanged
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+CP387 STATUS: STOPPED - INPUTS REQUIRED

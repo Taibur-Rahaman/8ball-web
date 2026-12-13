@@ -1,0 +1,1071 @@
+CP366 — COMMERCIAL ACTIVATION DEPENDENCY AUDIT
+================================================
+Timestamp: 2026-10-01 14:22:03 UTC
+Repository: D:\Projects\8ball-web
+Executing platform: Linux container (Windows-only sections NOT RUN)
+Mode: AUDIT ONLY - nothing activated, configured or changed
+
+================================================================
+01 - REPOSITORY / ENVIRONMENT
+================================================================
+v22.23.2
+10.9.8
+branch: master
+modified: 132  untracked: 215
+
+================================================================
+02 - DEPOSIT RAIL
+================================================================
+server/compliance/ComplianceModel.js:191: * DEPOSIT_RAIL_IMPLEMENTED. Turning it true is not a switch that
+server/compliance/ExecutionComplianceGate.js:586:        // SUPPORTED_DEPOSIT_NETWORKS is empty (a perfect
+server/config/deposits.js:73:export const DEPOSIT_RAIL_IMPLEMENTED = false;
+server/config/deposits.js:96:export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([]);
+server/config/deposits.js:150: * With SUPPORTED_DEPOSIT_NETWORKS empty this returns null for
+server/config/deposits.js:167:    return SUPPORTED_DEPOSIT_NETWORKS.includes(normalised)
+server/config/deposits.js:185:    networks = SUPPORTED_DEPOSIT_NETWORKS
+server/config/deposits.js:272:    if (!DEPOSIT_RAIL_IMPLEMENTED) {
+server/config/deposits.js:300:        railImplemented: DEPOSIT_RAIL_IMPLEMENTED,
+server/operations/BackupJobContract.js:139: * DEPOSIT_RAIL_IMPLEMENTED. Naming a mechanism here is an
+server/payments/DepositActivationReadiness.js:909:            "SUPPORTED_DEPOSIT_NETWORKS is empty, so a perfect " +
+server/payments/DepositActivationReadiness.js:912:        evidence: "SUPPORTED_DEPOSIT_NETWORKS.length === 0"
+server/payments/DepositActivationReadiness.js:1136:export const DEPOSIT_RAIL_STATUS = "NOT_ENABLED";
+server/payments/DepositActivationReadiness.js:1157:        depositRailStatus: DEPOSIT_RAIL_STATUS,
+server/payments/DepositProviderContract.js:48:    SUPPORTED_DEPOSIT_NETWORKS,
+server/payments/DepositProviderContract.js:290:    networks = SUPPORTED_DEPOSIT_NETWORKS
+server/payments/ExecutionIntegrationContract.js:40://   2. SUPPORTED_DEPOSIT_NETWORKS is empty, so
+server/payments/ExecutionIntegrationContract.js:564:            "SUPPORTED_DEPOSIT_NETWORKS is empty, so " +
+server/payments/MoneyRailReadiness.js:11:// closed: DEPOSIT_RAIL_IMPLEMENTED, WITHDRAWAL_SEND_IMPLEMENTED,
+server/payments/MoneyRailReadiness.js:39:    DEPOSIT_RAIL_IMPLEMENTED,
+server/payments/MoneyRailReadiness.js:40:    SUPPORTED_DEPOSIT_NETWORKS,
+server/payments/MoneyRailReadiness.js:236:    depositNetworks = SUPPORTED_DEPOSIT_NETWORKS,
+server/payments/MoneyRailReadiness.js:473:    depositRailImplemented = DEPOSIT_RAIL_IMPLEMENTED,
+server/payments/MoneyRailReadiness.js:475:    depositNetworks = SUPPORTED_DEPOSIT_NETWORKS,
+server/payments/NetworkActivationContract.js:63:    SUPPORTED_DEPOSIT_NETWORKS,
+server/payments/NetworkActivationContract.js:64:    DEPOSIT_RAIL_IMPLEMENTED,
+server/payments/NetworkActivationContract.js:751:            ? SUPPORTED_DEPOSIT_NETWORKS
+server/payments/NetworkActivationContract.js:833:            ? DEPOSIT_RAIL_IMPLEMENTED
+server/payments/NetworkActivationContract.js:907:        supportedDepositNetworks: SUPPORTED_DEPOSIT_NETWORKS.length,
+server/payments/NetworkRegistry.js:25://              in SUPPORTED_DEPOSIT_NETWORKS and
+server/payments/NetworkRegistry.js:49:import { SUPPORTED_DEPOSIT_NETWORKS } from "../config/deposits.js";
+server/payments/NetworkRegistry.js:232:            ? SUPPORTED_DEPOSIT_NETWORKS
+server/payments/NetworkRegistry.js:546: * Registering therefore leaves SUPPORTED_DEPOSIT_NETWORKS,
+server/payments/NetworkRegistry.js:547: * SUPPORTED_PAYOUT_NETWORKS, DEPOSIT_RAIL_IMPLEMENTED and
+server/payments/PaymentCreditProcessor.js:84:// the webhook answers 404, and SUPPORTED_DEPOSIT_NETWORKS is
+server/payments/PaymentCreditProcessor.js:273:    // SUPPORTED_DEPOSIT_NETWORKS, which is empty. Every production
+server/payments/PayoutProviderContract.js:73: * The exact counterpart of SUPPORTED_DEPOSIT_NETWORKS in
+server/payments/ProductionActivationExecutionService.js:78:    DEPOSIT_RAIL_IMPLEMENTED
+server/payments/ProductionActivationExecutionService.js:843:        depositRail: DEPOSIT_RAIL_IMPLEMENTED,
+server/payments/ProductionActivationService.js:92:    DEPOSIT_RAIL_IMPLEMENTED
+server/payments/ProductionActivationService.js:136: *   CP217 `DEPOSIT_RAIL_IMPLEMENTED`
+server/payments/ProductionActivationService.js:187:            ? DEPOSIT_RAIL_IMPLEMENTED === true
+server/payments/ProductionActivationService.js:929:        depositRail: DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ApprovalDriftOperatorReviewTest.js:260:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ApprovalDriftOperatorReviewTest.js:263:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ApprovalDriftOperatorReviewTest.js:1696:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ApprovalDriftOperatorReviewTest.js:1698:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/ApprovalDriftOperatorReviewTest.js:1706:        deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ApprovalDriftOperatorReviewTest.js:1710:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/CommercialComplianceMonitoringTest.js:1892:        .DEPOSIT_RAIL_IMPLEMENTED === false);
+server/tests/CommercialMoneyRailReadinessTest.js:313:        depositNetworks: deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/CommercialMoneyRailReadinessTest.js:315:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/CommercialMoneyRailReadinessTest.js:349:        Array.isArray(deposits.SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/CommercialMoneyRailReadinessTest.js:350:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/CommercialMoneyRailReadinessTest.js:351:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false);
+server/tests/CommercialMoneyRailReadinessTest.js:980:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/CommercialMoneyRailReadinessTest.js:1677:        depositAllowed: deposits.SUPPORTED_DEPOSIT_NETWORKS
+server/tests/CommercialMoneyRailReadinessTest.js:2381:                deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/CommercialMoneyRailReadinessTest.js:2583:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/CommercialMoneyRailReadinessTest.js:2587:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/CommercialMoneyRailReadinessTest.js:3392:            !deposits.SUPPORTED_DEPOSIT_NETWORKS
+server/tests/CommercialMoneyRailReadinessTest.js:4355:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/CommercialMoneyRailReadinessTest.js:4370:        ["enable a deposit rail", /DEPOSIT_RAIL_IMPLEMENTED\s*=/],
+server/tests/ControlPlaneRecoveryLongRunTest.js:279:        depositAllowlist: deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ControlPlaneRecoveryLongRunTest.js:281:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ControlPlaneRecoveryLongRunTest.js:506:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ControlPlaneRecoveryLongRunTest.js:4610:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/ControlPlaneRecoveryLongRunTest.js:4614:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ControlPlaneRecoveryReconciliationTest.js:493:        depositAllowlist: deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ControlPlaneRecoveryReconciliationTest.js:495:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ControlPlaneRecoveryReconciliationTest.js:4053:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/DepositActivationReadinessTest.js:302:        depositsCfg.DEPOSIT_RAIL_IMPLEMENTED &&
+server/tests/DepositActivationReadinessTest.js:313:        depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length &&
+server/tests/DepositActivationReadinessTest.js:988:    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositActivationReadinessTest.js:2155:check("W1 DEPOSIT_RAIL_STATUS is NOT_ENABLED",
+server/tests/DepositActivationReadinessTest.js:2156:    ready.DEPOSIT_RAIL_STATUS === "NOT_ENABLED" &&
+server/tests/DepositActivationReadinessTest.js:2201:    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositActivationReadinessTest.js:2204:    depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/DepositDispositionBoundaryTest.js:1729:        return /SUPPORTED_DEPOSIT_NETWORKS\s*=\s*Object\.freeze\(\[\]\)/
+server/tests/DepositDispositionBoundaryTest.js:2821:    /SUPPORTED_DEPOSIT_NETWORKS\s*=\s*Object\.freeze\(\[\]\)/
+server/tests/DepositDispositionBoundaryTest.js:2858:        .DEPOSIT_RAIL_STATUS === "NOT_ENABLED");
+server/tests/DepositDispositionClosureTest.js:381:    readiness.DEPOSIT_RAIL_STATUS === "NOT_ENABLED");
+server/tests/DepositDispositionClosureTest.js:2617:    readiness.DEPOSIT_RAIL_STATUS === "NOT_ENABLED");
+server/tests/DepositDispositionClosureTest.js:2652:        .SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositEventLifecycleTest.js:1543:    depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === false);
+server/tests/DepositEventLifecycleTest.js:1549:    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositEventLifecycleTest.js:1658:    readiness.DEPOSIT_RAIL_STATUS === "NOT_ENABLED" &&
+server/tests/DepositExecutionGateIntegrationTest.js:168:const { SUPPORTED_DEPOSIT_NETWORKS } =
+server/tests/DepositExecutionGateIntegrationTest.js:2325:    SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositExecutionGateIntegrationTest.js:2337:        .DEPOSIT_RAIL_IMPLEMENTED === false);
+server/tests/DepositExhaustionOperationsTest.js:292:    depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/DepositExhaustionOperationsTest.js:294:    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositExhaustionOperationsTest.js:1716:    depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === false);
+server/tests/DepositExhaustionOperationsTest.js:1722:    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositObservationWiringTest.js:28:// SUPPORTED_DEPOSIT_NETWORKS is empty, so the contract refuses
+server/tests/DepositObservationWiringTest.js:144:    const { SUPPORTED_DEPOSIT_NETWORKS, describeDepositPosture } =
+server/tests/DepositObservationWiringTest.js:411:            SUPPORTED_DEPOSIT_NETWORKS.length === 0,
+server/tests/DepositObservationWiringTest.js:412:            JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS));
+server/tests/DepositObservationWiringTest.js:821:            /networks\s*=\s*SUPPORTED_DEPOSIT_NETWORKS/.test(
+server/tests/DepositReconciliationTruthTest.js:445:    readiness.DEPOSIT_RAIL_STATUS === "NOT_ENABLED");
+server/tests/DepositReconciliationTruthTest.js:2639:    readiness.DEPOSIT_RAIL_STATUS === "NOT_ENABLED");
+server/tests/DepositReconciliationTruthTest.js:2703:        .SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/DepositRecoveryOperationalTest.js:421:    depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/DepositRecoveryOperationalTest.js:423:    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositRecoveryOperationalTest.js:1631:    depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === false);
+server/tests/DepositRecoveryOperationalTest.js:1637:    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/DepositSafetyGateTest.js:35:    DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/DepositSafetyGateTest.js:36:    SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/DepositSafetyGateTest.js:149:    DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/DepositSafetyGateTest.js:192:    Array.isArray(SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/DepositSafetyGateTest.js:193:    SUPPORTED_DEPOSIT_NETWORKS.length === 0,
+server/tests/DepositSafetyGateTest.js:878:// DEPOSIT_RAIL_IMPLEMENTED is false - but it is a LATENT one. The
+server/tests/DepositSafetyGateTest.js:923:        contractOnPath || DEPOSIT_RAIL_IMPLEMENTED === false,
+server/tests/DepositSafetyGateTest.js:945:        DEPOSIT_RAIL_IMPLEMENTED === false,
+server/tests/ExecutionIntegrationReadinessTest.js:157:const { SUPPORTED_DEPOSIT_NETWORKS } =
+server/tests/ExecutionIntegrationReadinessTest.js:521:    SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/ExecutionIntegrationReadinessTest.js:1684:    SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/MoneyRailReadinessTest.js:46:    DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/MoneyRailReadinessTest.js:47:    SUPPORTED_DEPOSIT_NETWORKS
+server/tests/MoneyRailReadinessTest.js:185:    DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/MoneyRailReadinessTest.js:189:    Array.isArray(SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/MoneyRailReadinessTest.js:190:    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/MoneyRailReadinessTest.js:191:    Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/MoneyRailReadinessTest.js:257:    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/MoneyRailReadinessTest.js:961:            depositNetworks: SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/MoneyRailReadinessTest.js:986:                depositNetworks: SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/NetworkActivationReadinessTest.js:58:    SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/NetworkActivationReadinessTest.js:59:    DEPOSIT_RAIL_IMPLEMENTED
+server/tests/NetworkActivationReadinessTest.js:198:    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:200:    Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/NetworkActivationReadinessTest.js:226:    DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/NetworkActivationReadinessTest.js:697:        return /SUPPORTED_DEPOSIT_NETWORKS/.test(src) &&
+server/tests/NetworkActivationReadinessTest.js:699:            /DEPOSIT_RAIL_IMPLEMENTED/.test(src) &&
+server/tests/NetworkActivationReadinessTest.js:882:    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:897:        return SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:1088:    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:1091:    DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/NetworkDestinationSafetyTest.js:143:    const { SUPPORTED_DEPOSIT_NETWORKS } =
+server/tests/NetworkDestinationSafetyTest.js:185:            Array.isArray(SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/NetworkDestinationSafetyTest.js:186:            SUPPORTED_DEPOSIT_NETWORKS.length === 0,
+server/tests/NetworkDestinationSafetyTest.js:187:            JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS));
+server/tests/NetworkDestinationSafetyTest.js:195:            Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/NetworkDestinationSafetyTest.js:315:            SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/PaymentSecurityScannerTest.js:902:// money may move on is SUPPORTED_DEPOSIT_NETWORKS and
+server/tests/PaymentSecurityScannerTest.js:971:    /SUPPORTED_DEPOSIT_NETWORKS = Object\.freeze\(\[\]\)/
+server/tests/ProductionActivationChainIntegrityTest.js:228:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionActivationChainIntegrityTest.js:231:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionActivationChainIntegrityTest.js:254:        depositAllowlist: deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ProductionActivationChainIntegrityTest.js:256:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionActivationChainIntegrityTest.js:4018:     * includes lines like `DEPOSIT_RAIL_IMPLEMENTED = true
+server/tests/ProductionActivationChainIntegrityTest.js:4087:        /\b(SUPPORTED_DEPOSIT_NETWORKS|SUPPORTED_PAYOUT_NETWORKS|KNOWN_NETWORKS|ALLOWED_JURISDICTIONS)\s*(\.(push|pop|splice|shift|unshift)\s*\(|\[[^\]]*\]\s*=|=[^=])/;
+server/tests/ProductionActivationChainIntegrityTest.js:4103:        /\b(DEPOSIT_RAIL_IMPLEMENTED|WITHDRAWAL_SEND_IMPLEMENTED|COMPLIANCE_POLICY_CONFIGURED)\s*=[^=]/;
+server/tests/ProductionActivationChainIntegrityTest.js:4110:        RAIL_WRITE.test("DEPOSIT_RAIL_IMPLEMENTED = true;") &&
+server/tests/ProductionActivationChainIntegrityTest.js:4111:        !RAIL_WRITE.test("if (DEPOSIT_RAIL_IMPLEMENTED === true)")
+server/tests/ProductionActivationChainIntegrityTest.js:4113:            "x = DEPOSIT_RAIL_IMPLEMENTED && y;"));
+server/tests/ProductionActivationChainIntegrityTest.js:4721:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionActivationChainIntegrityTest.js:4723:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionActivationChainIntegrityTest.js:4729:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionActivationExecutionTest.js:250:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionActivationExecutionTest.js:253:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionActivationExecutionTest.js:268:        deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ProductionActivationExecutionTest.js:270:        deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionActivationExecutionTest.js:3205:                () => deposits.SUPPORTED_DEPOSIT_NETWORKS
+server/tests/ProductionActivationExecutionTest.js:3210:                    deposits.SUPPORTED_DEPOSIT_NETWORKS[0] = "X";
+server/tests/ProductionActivationExecutionTest.js:3213:                    deposits.SUPPORTED_DEPOSIT_NETWORKS, 0,
+server/tests/ProductionActivationExecutionTest.js:3215:                () => deposits.SUPPORTED_DEPOSIT_NETWORKS
+server/tests/ProductionActivationExecutionTest.js:3217:                () => { deposits.DEPOSIT_RAIL_IMPLEMENTED = true; },
+server/tests/ProductionActivationExecutionTest.js:3513:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionActivationExecutionTest.js:4026:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionActivationExecutionTest.js:4028:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionActivationExecutionTest.js:4034:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionActivationExecutionTest.js:4036:        deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionActivationHandoffTest.js:33://   SUPPORTED_DEPOSIT_NETWORKS.push    not extensible
+server/tests/ProductionActivationHandoffTest.js:37://   DEPOSIT_RAIL_IMPLEMENTED = true    read only
+server/tests/ProductionActivationHandoffTest.js:245:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionActivationHandoffTest.js:248:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionActivationHandoffTest.js:1642:                    deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:2940:                    deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:2945:                deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionActivationHandoffTest.js:2959:                () => deposits.SUPPORTED_DEPOSIT_NETWORKS
+server/tests/ProductionActivationHandoffTest.js:2964:                    deposits.SUPPORTED_DEPOSIT_NETWORKS[0] = "X";
+server/tests/ProductionActivationHandoffTest.js:2967:                    deposits.SUPPORTED_DEPOSIT_NETWORKS, 0,
+server/tests/ProductionActivationHandoffTest.js:2969:                () => { deposits.DEPOSIT_RAIL_IMPLEMENTED = true; },
+server/tests/ProductionActivationHandoffTest.js:2997:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:3092:                deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ProductionActivationHandoffTest.js:3094:                deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionActivationHandoffTest.js:3782:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:3784:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionActivationHandoffTest.js:3790:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionActivationHandoffTest.js:3792:        deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionApprovalAuditTest.js:230:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionApprovalAuditTest.js:233:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionApprovalAuditTest.js:1813:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalAuditTest.js:1817:        deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionApprovalAuditTest.js:1842:                deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalAuditTest.js:1846:                deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalAuditTest.js:1861:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalAuditTest.js:1930:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalAuditTest.js:1932:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:222:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:225:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2484:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2486:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2499:        deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2503:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalAuthorityTest.js:226:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionApprovalAuthorityTest.js:229:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionApprovalAuthorityTest.js:1788:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalAuthorityTest.js:1790:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/ProductionApprovalAuthorityTest.js:1798:        deposits.DEPOSIT_RAIL_IMPLEMENTED === BASELINE.depositRail &&
+server/tests/ProductionApprovalAuthorityTest.js:1801:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalDecisionTest.js:219:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionApprovalDecisionTest.js:222:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionApprovalDecisionTest.js:2527:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalDecisionTest.js:2533:        deposits.DEPOSIT_RAIL_IMPLEMENTED === BASELINE.depositRail
+server/tests/ProductionApprovalDecisionTest.js:2534:        && deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalDecisionTest.js:2957:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalDecisionTest.js:2959:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalDecisionTest.js:2965:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalDecisionTest.js:2967:        deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionApprovalDriftReconciliationTest.js:192:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionApprovalDriftReconciliationTest.js:195:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionApprovalDriftReconciliationTest.js:1176:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalDriftReconciliationTest.js:1178:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalDriftReconciliationTest.js:2067:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalDriftReconciliationTest.js:2069:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:218:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:221:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2415:        JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2417:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2429:        deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2433:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionApprovalVerificationTest.js:186:            deposits.SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionApprovalVerificationTest.js:189:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionApprovalVerificationTest.js:496:        "SUPPORTED_DEPOSIT_NETWORKS", "SUPPORTED_PAYOUT_NETWORKS",
+server/tests/ProductionApprovalVerificationTest.js:497:        "DEPOSIT_RAIL_IMPLEMENTED", "WITHDRAWAL_SEND_IMPLEMENTED",
+server/tests/ProductionApprovalVerificationTest.js:2045:                deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionApprovalVerificationTest.js:2049:                deposits.DEPOSIT_RAIL_IMPLEMENTED ===
+server/tests/ProductionApprovalVerificationTest.js:2127:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalVerificationTest.js:2129:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionControlPlaneRecoveryTest.js:239:        depositAllowlist: deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ProductionControlPlaneRecoveryTest.js:241:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionControlPlaneRecoveryTest.js:2815:    // `isSupportedNetwork`, `DEPOSIT_RAIL_IMPLEMENTED` and
+server/tests/ProductionControlPlaneRecoveryTest.js:2832:                /\b(isSupportedNetwork|DEPOSIT_RAIL_IMPLEMENTED|WITHDRAWAL_SEND_IMPLEMENTED)\b/g)]
+server/tests/ProductionControlPlaneRecoveryTest.js:2854:                !/isSupportedNetwork|DEPOSIT_RAIL_IMPLEMENTED|WITHDRAWAL_SEND_IMPLEMENTED|COMPLIANCE_POLICY_CONFIGURED/
+server/tests/ProductionControlPlaneRecoveryTest.js:3021:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionControlPlaneRecoveryTest.js:4532:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionControlPlaneRecoveryTest.js:4536:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionIntegrationApprovalTest.js:119:    SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ProductionIntegrationApprovalTest.js:120:    DEPOSIT_RAIL_IMPLEMENTED
+server/tests/ProductionIntegrationApprovalTest.js:163:    depositAllowlist: JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProductionIntegrationApprovalTest.js:165:    depositRail: DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionIntegrationApprovalTest.js:284: * The real `SUPPORTED_DEPOSIT_NETWORKS` and
+server/tests/ProductionIntegrationApprovalTest.js:1718:            JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionIntegrationApprovalTest.js:1737:    JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProductionIntegrationApprovalTest.js:1741:    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionIntegrationApprovalTest.js:1743:    DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionValidatorRegistrationTest.js:267:        depositNetworks: deposits.SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ProductionValidatorRegistrationTest.js:269:        depositRail: deposits.DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProductionValidatorRegistrationTest.js:285:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProductionValidatorRegistrationTest.js:291:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProductionValidatorRegistrationTest.js:1098:        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProviderNetworkCompatibilityTest.js:77:    SUPPORTED_DEPOSIT_NETWORKS,
+server/tests/ProviderNetworkCompatibilityTest.js:78:    DEPOSIT_RAIL_IMPLEMENTED
+server/tests/ProviderNetworkCompatibilityTest.js:124:    depositAllowlist: JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS),
+server/tests/ProviderNetworkCompatibilityTest.js:126:    depositRail: DEPOSIT_RAIL_IMPLEMENTED,
+server/tests/ProviderNetworkCompatibilityTest.js:1293:    JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS) ===
+server/tests/ProviderNetworkCompatibilityTest.js:1297:    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
+server/tests/ProviderNetworkCompatibilityTest.js:1299:    DEPOSIT_RAIL_IMPLEMENTED === PRODUCTION_BASELINE.depositRail &&
+server/tests/ProviderNetworkCompatibilityTest.js:1301:    DEPOSIT_RAIL_IMPLEMENTED === false &&
+server/tests/ProviderNetworkCompatibilityTest.js:1312:    Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
+server/tests/support/depositObservation.js:7:// because SUPPORTED_DEPOSIT_NETWORKS is empty and no chain has
+server/tests/WebhookAuthenticityBoundaryTest.js:3031:        deposits.DEPOSIT_RAIL_IMPLEMENTED === false &&
+
+================================================================
+03 - WITHDRAWAL / PAYOUT
+================================================================
+server/compliance/ComplianceDecisionAggregator.js:133:// PAYOUT_PROVIDER_NOT_IMPLEMENTED. No credit can arrive and no
+server/config/payments.js:151:export const WITHDRAWALS_UNAVAILABLE = "WITHDRAWALS_UNAVAILABLE";
+server/config/payments.js:203:        reason: creationAllowed ? null : WITHDRAWALS_UNAVAILABLE
+server/payments/MoneyRailReadiness.js:50:    SUPPORTED_PAYOUT_NETWORKS
+server/payments/MoneyRailReadiness.js:237:    payoutNetworks = SUPPORTED_PAYOUT_NETWORKS
+server/payments/MoneyRailReadiness.js:410:    payoutNetworks = SUPPORTED_PAYOUT_NETWORKS,
+server/payments/MoneyRailReadiness.js:476:    payoutNetworks = SUPPORTED_PAYOUT_NETWORKS,
+server/payments/NetworkActivationContract.js:69:    SUPPORTED_PAYOUT_NETWORKS
+server/payments/NetworkActivationContract.js:752:            : SUPPORTED_PAYOUT_NETWORKS;
+server/payments/NetworkActivationContract.js:908:        supportedPayoutNetworks: SUPPORTED_PAYOUT_NETWORKS.length,
+server/payments/NetworkRegistry.js:26://              SUPPORTED_PAYOUT_NETWORKS, and BOTH ARE EMPTY.
+server/payments/NetworkRegistry.js:61:    SUPPORTED_PAYOUT_NETWORKS
+server/payments/NetworkRegistry.js:233:            : SUPPORTED_PAYOUT_NETWORKS;
+server/payments/NetworkRegistry.js:547: * SUPPORTED_PAYOUT_NETWORKS, DEPOSIT_RAIL_IMPLEMENTED and
+server/payments/payoutProvider.js:41:    NOT_IMPLEMENTED: "PAYOUT_PROVIDER_NOT_IMPLEMENTED"
+server/payments/PayoutProviderContract.js:87:export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
+server/payments/PayoutProviderContract.js:452:    networks = SUPPORTED_PAYOUT_NETWORKS
+server/payments/PayoutRecoveryWorker.js:11:    SUPPORTED_PAYOUT_NETWORKS
+server/payments/PayoutRecoveryWorker.js:135:    NO_PROVIDER: "PAYOUT_PROVIDER_NOT_IMPLEMENTED",
+server/payments/PayoutRecoveryWorker.js:141:    // SUPPORTED_PAYOUT_NETWORKS for exactly this question and left
+server/payments/PayoutRecoveryWorker.js:215:    networks = SUPPORTED_PAYOUT_NETWORKS
+server/payments/WithdrawalService.js:5:    WITHDRAWALS_UNAVAILABLE
+server/payments/WithdrawalService.js:190:    WITHDRAWALS_UNAVAILABLE
+server/payments/WithdrawalService.js:434:            reason: WITHDRAWAL_ERROR.WITHDRAWALS_UNAVAILABLE
+server/routes/withdrawals.routes.js:67:        error: WITHDRAWAL_ERROR.WITHDRAWALS_UNAVAILABLE
+server/server.js:4103:        // SUPPORTED_PAYOUT_NETWORKS, the constants in that file -
+server/tests/AddressValidatorBoundaryTest.js:104: * SUPPORTED_PAYOUT_NETWORKS, and A23/A27 assert that after every
+server/tests/AddressValidatorBoundaryTest.js:203:    const SUPPORTED_PAYOUT_NETWORKS =
+server/tests/AddressValidatorBoundaryTest.js:204:        payoutContract.SUPPORTED_PAYOUT_NETWORKS;
+server/tests/AddressValidatorBoundaryTest.js:231:        SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/AddressValidatorBoundaryTest.js:811:        SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/AddressValidatorBoundaryTest.js:812:        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/AddressValidatorBoundaryTest.js:813:        Object.isFrozen(payoutContract.SUPPORTED_PAYOUT_NETWORKS));
+server/tests/AddressValidatorBoundaryTest.js:955:        SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ApprovalDriftOperatorReviewTest.js:262:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ApprovalDriftOperatorReviewTest.js:1701:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ApprovalDriftOperatorReviewTest.js:1703:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/CommercialComplianceMonitoringTest.js:1918:        "PAYOUT_PROVIDER_NOT_IMPLEMENTED");
+server/tests/CommercialMoneyRailReadinessTest.js:316:        payoutNetworks: payoutContract.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/CommercialMoneyRailReadinessTest.js:355:        Array.isArray(payoutContract.SUPPORTED_PAYOUT_NETWORKS) &&
+server/tests/CommercialMoneyRailReadinessTest.js:356:        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/CommercialMoneyRailReadinessTest.js:1679:        payoutAllowed: payoutContract.SUPPORTED_PAYOUT_NETWORKS
+server/tests/CommercialMoneyRailReadinessTest.js:1749:        Array.isArray(payoutContract.SUPPORTED_PAYOUT_NETWORKS) &&
+server/tests/CommercialMoneyRailReadinessTest.js:2582:        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/CommercialMoneyRailReadinessTest.js:3394:            !payoutContract.SUPPORTED_PAYOUT_NETWORKS
+server/tests/CommercialProviderComplianceContractTest.js:2497:    payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ControlPlaneRecoveryLongRunTest.js:280:        payoutAllowlist: payouts.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/ControlPlaneRecoveryLongRunTest.js:4609:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ControlPlaneRecoveryReconciliationTest.js:494:        payoutAllowlist: payouts.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/DepositDispositionBoundaryTest.js:2825:    /SUPPORTED_PAYOUT_NETWORKS\s*=\s*Object\.freeze\(\[\]\)/
+server/tests/DepositDispositionClosureTest.js:2648:        .SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/DepositDispositionClosureTest.js:2677:        .SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/DepositDispositionClosureTest.js:3038:            .SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/DepositReconciliationTruthTest.js:2705:        .SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/MoneyRailReadinessTest.js:57:    SUPPORTED_PAYOUT_NETWORKS
+server/tests/MoneyRailReadinessTest.js:192:    Array.isArray(SUPPORTED_PAYOUT_NETWORKS) &&
+server/tests/MoneyRailReadinessTest.js:193:    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/MoneyRailReadinessTest.js:194:    Object.isFrozen(SUPPORTED_PAYOUT_NETWORKS));
+server/tests/MoneyRailReadinessTest.js:258:    SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/MoneyRailReadinessTest.js:393:// return a refusal - it raises PAYOUT_PROVIDER_NOT_IMPLEMENTED.
+server/tests/MoneyRailReadinessTest.js:407:                error.code === "PAYOUT_PROVIDER_NOT_IMPLEMENTED" &&
+server/tests/MoneyRailReadinessTest.js:962:            payoutNetworks: SUPPORTED_PAYOUT_NETWORKS,
+server/tests/MoneyRailReadinessTest.js:987:                payoutNetworks: SUPPORTED_PAYOUT_NETWORKS,
+server/tests/NetworkActivationReadinessTest.js:63:    SUPPORTED_PAYOUT_NETWORKS
+server/tests/NetworkActivationReadinessTest.js:199:    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:201:    Object.isFrozen(SUPPORTED_PAYOUT_NETWORKS));
+server/tests/NetworkActivationReadinessTest.js:396:    SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/NetworkActivationReadinessTest.js:698:            /SUPPORTED_PAYOUT_NETWORKS/.test(src) &&
+server/tests/NetworkActivationReadinessTest.js:883:    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:898:            SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:908:            SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/NetworkActivationReadinessTest.js:910:            SUPPORTED_PAYOUT_NETWORKS.length === 0;
+server/tests/NetworkActivationReadinessTest.js:1089:    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/NetworkDestinationSafetyTest.js:146:    const { SUPPORTED_PAYOUT_NETWORKS } =
+server/tests/NetworkDestinationSafetyTest.js:190:            Array.isArray(SUPPORTED_PAYOUT_NETWORKS) &&
+server/tests/NetworkDestinationSafetyTest.js:191:            SUPPORTED_PAYOUT_NETWORKS.length === 0,
+server/tests/NetworkDestinationSafetyTest.js:192:            JSON.stringify(SUPPORTED_PAYOUT_NETWORKS));
+server/tests/NetworkDestinationSafetyTest.js:196:            Object.isFrozen(SUPPORTED_PAYOUT_NETWORKS));
+server/tests/NetworkDestinationSafetyTest.js:201:                    SUPPORTED_PAYOUT_NETWORKS.push("USDT_TRON");
+server/tests/NetworkDestinationSafetyTest.js:204:                    return SUPPORTED_PAYOUT_NETWORKS.length === 0;
+server/tests/NetworkDestinationSafetyTest.js:316:            SUPPORTED_PAYOUT_NETWORKS.length === 0,
+server/tests/PaymentConcurrencyTest.js:1165:    //     method throws PAYOUT_PROVIDER_NOT_IMPLEMENTED and
+server/tests/PaymentSecurityScannerTest.js:903:// SUPPORTED_PAYOUT_NETWORKS, and both are empty. Writing the names
+server/tests/PaymentSecurityScannerTest.js:973:    /SUPPORTED_PAYOUT_NETWORKS = Object\.freeze\(\[\]\)/
+server/tests/PaymentSecurityScannerTest.js:1025:            /PAYOUT_PROVIDER_NOT_IMPLEMENTED/.test(source) &&
+server/tests/PayoutFoundationTest.js:583:        /WITHDRAWALS_UNAVAILABLE/.test(
+server/tests/PayoutProviderContractTest.js:72:    SUPPORTED_PAYOUT_NETWORKS,
+server/tests/PayoutProviderContractTest.js:277:// SUPPORTED_PAYOUT_NETWORKS with the usual explanation of why the
+server/tests/PayoutProviderContractTest.js:300:    Array.isArray(SUPPORTED_PAYOUT_NETWORKS) &&
+server/tests/PayoutProviderContractTest.js:301:    SUPPORTED_PAYOUT_NETWORKS.length === 0,
+server/tests/PayoutProviderContractTest.js:302:    JSON.stringify(SUPPORTED_PAYOUT_NETWORKS));
+server/tests/PayoutProviderContractTest.js:605:        "PAYOUT_PROVIDER_NOT_IMPLEMENTED",
+server/tests/PayoutProviderContractTest.js:632:        "PAYOUT_PROVIDER_NOT_IMPLEMENTED" &&
+server/tests/PayoutProviderContractTest.js:762:// SUPPORTED_PAYOUT_NETWORKS, so the sweep can refuse before
+server/tests/PayoutProviderContractTest.js:782:    /SUPPORTED_PAYOUT_NETWORKS/.test(RECOVERY_SRC) &&
+server/tests/PayoutRecoveryWiringTest.js:139:    const { SUPPORTED_PAYOUT_NETWORKS } =
+server/tests/PayoutRecoveryWiringTest.js:485:            SUPPORTED_PAYOUT_NETWORKS.length === 0,
+server/tests/PayoutRecoveryWiringTest.js:486:            JSON.stringify(SUPPORTED_PAYOUT_NETWORKS));
+server/tests/PayoutRecoveryWiringTest.js:489:            SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/PayoutRecoveryWorkerTest.js:54:// provider was. CP220's SUPPORTED_PAYOUT_NETWORKS is empty, so
+server/tests/ProductionActivationChainIntegrityTest.js:230:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionActivationChainIntegrityTest.js:255:        payoutAllowlist: payouts.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/ProductionActivationChainIntegrityTest.js:4087:        /\b(SUPPORTED_DEPOSIT_NETWORKS|SUPPORTED_PAYOUT_NETWORKS|KNOWN_NETWORKS|ALLOWED_JURISDICTIONS)\s*(\.(push|pop|splice|shift|unshift)\s*\(|\[[^\]]*\]\s*=|=[^=])/;
+server/tests/ProductionActivationChainIntegrityTest.js:4722:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProductionActivationChainIntegrityTest.js:4725:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionActivationExecutionTest.js:252:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionActivationExecutionTest.js:269:        payouts.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/ProductionActivationExecutionTest.js:3207:                () => payouts.SUPPORTED_PAYOUT_NETWORKS
+server/tests/ProductionActivationExecutionTest.js:3515:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionActivationExecutionTest.js:4029:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionActivationExecutionTest.js:4031:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionActivationHandoffTest.js:34://   SUPPORTED_PAYOUT_NETWORKS.push     not extensible
+server/tests/ProductionActivationHandoffTest.js:247:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionActivationHandoffTest.js:2943:                    payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:2961:                () => payouts.SUPPORTED_PAYOUT_NETWORKS
+server/tests/ProductionActivationHandoffTest.js:2999:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:3093:                payouts.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/ProductionActivationHandoffTest.js:3785:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:3787:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionApprovalAuditTest.js:232:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionApprovalAuditTest.js:1815:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionApprovalAuditTest.js:1844:                JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS)
+server/tests/ProductionApprovalAuditTest.js:1862:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionApprovalAuditTest.js:1931:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:224:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2489:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2491:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionApprovalAuthorityTest.js:228:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionApprovalAuthorityTest.js:1793:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionApprovalAuthorityTest.js:1795:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionApprovalDecisionTest.js:221:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionApprovalDecisionTest.js:2529:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionApprovalDecisionTest.js:2960:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionApprovalDecisionTest.js:2962:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionApprovalDriftReconciliationTest.js:194:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionApprovalDriftReconciliationTest.js:1177:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalDriftReconciliationTest.js:2068:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:220:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2420:        JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2422:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionApprovalVerificationTest.js:188:            payouts.SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionApprovalVerificationTest.js:496:        "SUPPORTED_DEPOSIT_NETWORKS", "SUPPORTED_PAYOUT_NETWORKS",
+server/tests/ProductionApprovalVerificationTest.js:2047:                JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS)
+server/tests/ProductionApprovalVerificationTest.js:2128:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProductionControlPlaneRecoveryTest.js:240:        payoutAllowlist: payouts.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/ProductionControlPlaneRecoveryTest.js:4533:        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
+server/tests/ProductionIntegrationApprovalTest.js:124:    SUPPORTED_PAYOUT_NETWORKS
+server/tests/ProductionIntegrationApprovalTest.js:164:    payoutAllowlist: JSON.stringify(SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProductionIntegrationApprovalTest.js:285: * `SUPPORTED_PAYOUT_NETWORKS` are untouched and still empty -
+server/tests/ProductionIntegrationApprovalTest.js:1720:            JSON.stringify(SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionIntegrationApprovalTest.js:1739:    JSON.stringify(SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProductionIntegrationApprovalTest.js:1742:    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProductionValidatorRegistrationTest.js:268:        payoutNetworks: payoutContract.SUPPORTED_PAYOUT_NETWORKS,
+server/tests/ProductionValidatorRegistrationTest.js:286:        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProductionValidatorRegistrationTest.js:1097:        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProviderNetworkCompatibilityTest.js:82:    SUPPORTED_PAYOUT_NETWORKS
+server/tests/ProviderNetworkCompatibilityTest.js:125:    payoutAllowlist: JSON.stringify(SUPPORTED_PAYOUT_NETWORKS),
+server/tests/ProviderNetworkCompatibilityTest.js:1295:    JSON.stringify(SUPPORTED_PAYOUT_NETWORKS) ===
+server/tests/ProviderNetworkCompatibilityTest.js:1298:    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+server/tests/ProviderNetworkCompatibilityTest.js:1313:    Object.isFrozen(SUPPORTED_PAYOUT_NETWORKS));
+server/tests/ReconciliationAuditTest.js:1215:                    "PAYOUT_PROVIDER_NOT_IMPLEMENTED";
+server/tests/ReconciliationDiscrepancyStoreTest.js:1381:                    "PAYOUT_PROVIDER_NOT_IMPLEMENTED";
+server/tests/ReconciliationHttpTest.js:1106:                    "PAYOUT_PROVIDER_NOT_IMPLEMENTED";
+server/tests/ReconciliationRunHistoryTest.js:1231:                    "PAYOUT_PROVIDER_NOT_IMPLEMENTED";
+server/tests/WebhookSignatureTest.js:708:    // throws PAYOUT_PROVIDER_NOT_IMPLEMENTED on every method, and
+server/tests/WithdrawalCancelTest.js:189:        /WITHDRAWALS_UNAVAILABLE/.test(source),
+server/tests/WithdrawalSafetyGateTest.js:253:    WITHDRAWALS_UNAVAILABLE,
+server/tests/WithdrawalSafetyGateTest.js:270:    WITHDRAWALS_UNAVAILABLE === "WITHDRAWALS_UNAVAILABLE");
+server/tests/WithdrawalSafetyGateTest.js:279:        prod.reason === "WITHDRAWALS_UNAVAILABLE",
+server/tests/WithdrawalSafetyGateTest.js:324:    WITHDRAWAL_ERROR.WITHDRAWALS_UNAVAILABLE ===
+server/tests/WithdrawalSafetyGateTest.js:325:        "WITHDRAWALS_UNAVAILABLE");
+server/tests/WithdrawalSafetyGateTest.js:337:        outcome.reason === "WITHDRAWALS_UNAVAILABLE",
+server/tests/WithdrawalSafetyGateTest.js:408:        outcome.reason === "WITHDRAWALS_UNAVAILABLE" &&
+server/tests/WithdrawalSafetyGateTest.js:806:            response.json.error === "WITHDRAWALS_UNAVAILABLE" &&
+server/tests/WithdrawalSafetyGateTest.js:947:            cancelled.json.error !== "WITHDRAWALS_UNAVAILABLE",
+server/tests/WithdrawalSafetyGateTest.js:1011:            armed.json.error === "WITHDRAWALS_UNAVAILABLE" &&
+
+================================================================
+04 - COMPLIANCE
+================================================================
+server/audit/ApprovalVerificationService.js:77:    COMPLIANCE_POLICY_CONFIGURED
+server/audit/ApprovalVerificationService.js:128:        complianceConfigured: COMPLIANCE_POLICY_CONFIGURED,
+server/compliance/CommercialComplianceEvidenceContract.js:353:        codeSurface: "ComplianceModel ALLOWED_JURISDICTIONS is [] " +
+server/compliance/ComplianceModel.js:202:export const COMPLIANCE_POLICY_CONFIGURED = false;
+server/compliance/ComplianceModel.js:220:export const ALLOWED_JURISDICTIONS = Object.freeze([]);
+server/compliance/ComplianceModel.js:291:    allowlist = ALLOWED_JURISDICTIONS
+server/compliance/EligibilityService.js:34:    COMPLIANCE_POLICY_CONFIGURED,
+server/compliance/EligibilityService.js:92:    configured = COMPLIANCE_POLICY_CONFIGURED,
+server/compliance/EligibilityService.js:262: * resolves COMPLIANCE_POLICY_CONFIGURED false, ALLOWED_
+server/operations/BackupJobContract.js:138: * The counterpart of COMPLIANCE_POLICY_CONFIGURED and
+server/payments/ProductionActivationService.js:88:    COMPLIANCE_POLICY_CONFIGURED
+server/payments/ProductionActivationService.js:135: *   CP222 `COMPLIANCE_POLICY_CONFIGURED`
+server/payments/ProductionActivationService.js:184:        complianceConfigured: COMPLIANCE_POLICY_CONFIGURED === true,
+server/tests/ApprovalDriftOperatorReviewTest.js:265:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ApprovalDriftOperatorReviewTest.js:267:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ApprovalDriftOperatorReviewTest.js:1714:        compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ApprovalDriftOperatorReviewTest.js:1716:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/BackupDestinationEncryptionTest.js:1536:        return /COMPLIANCE_POLICY_CONFIGURED = false/.test(src) &&
+server/tests/BackupDestinationEncryptionTest.js:1537:            /ALLOWED_JURISDICTIONS = Object\.freeze\(\[\]\)/.test(src);
+server/tests/BackupOperationalReadinessTest.js:1247:        return /COMPLIANCE_POLICY_CONFIGURED = false/.test(src) &&
+server/tests/BackupOperationalReadinessTest.js:1248:            /ALLOWED_JURISDICTIONS = Object\.freeze\(\[\]\)/.test(src);
+server/tests/BrowserGameplayQaLauncherTest.js:235:    check("D1 COMPLIANCE_POLICY_CONFIGURED is still false",
+server/tests/BrowserGameplayQaLauncherTest.js:237:            "export const COMPLIANCE_POLICY_CONFIGURED = false;"));
+server/tests/BrowserGameplayQaLauncherTest.js:240:        !source.includes("COMPLIANCE_POLICY_CONFIGURED ="));
+server/tests/BrowserQaMatchmakingReachabilityTest.js:547:        const { COMPLIANCE_POLICY_CONFIGURED } =
+server/tests/BrowserQaMatchmakingReachabilityTest.js:550:        check("3c COMPLIANCE_POLICY_CONFIGURED is still false",
+server/tests/BrowserQaMatchmakingReachabilityTest.js:551:            COMPLIANCE_POLICY_CONFIGURED === false,
+server/tests/BrowserQaMatchmakingReachabilityTest.js:552:            String(COMPLIANCE_POLICY_CONFIGURED));
+server/tests/CommercialComplianceMonitoringTest.js:258:    model.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/CommercialComplianceMonitoringTest.js:261:    model.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/CommercialComplianceMonitoringTest.js:1808:        (f) => !/(allowedJurisdictions|ALLOWED_JURISDICTIONS)\s*[:=]\s*\[\s*["']/
+server/tests/CommercialComplianceMonitoringTest.js:1817:    model.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/CommercialMoneyRailReadinessTest.js:318:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/CommercialMoneyRailReadinessTest.js:319:        jurisdictions: compliance.ALLOWED_JURISDICTIONS
+server/tests/CommercialMoneyRailReadinessTest.js:365:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/CommercialMoneyRailReadinessTest.js:366:        Array.isArray(compliance.ALLOWED_JURISDICTIONS) &&
+server/tests/CommercialMoneyRailReadinessTest.js:367:        compliance.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/CommercialMoneyRailReadinessTest.js:2120:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/CommercialMoneyRailReadinessTest.js:2121:        compliance.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/CommercialMoneyRailReadinessTest.js:2208:        compliance.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/CommercialMoneyRailReadinessTest.js:2591:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/CommercialMoneyRailReadinessTest.js:2592:        compliance.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/CommercialMoneyRailReadinessTest.js:3907:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/CommercialProviderComplianceContractTest.js:1718:    complianceModel.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/CommercialProviderComplianceContractTest.js:1721:    complianceModel.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/ComplianceEligibilityTest.js:40:    COMPLIANCE_POLICY_CONFIGURED, ALLOWED_JURISDICTIONS,
+server/tests/ComplianceEligibilityTest.js:109:        COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ComplianceEligibilityTest.js:112:        Array.isArray(ALLOWED_JURISDICTIONS) &&
+server/tests/ComplianceEligibilityTest.js:113:        ALLOWED_JURISDICTIONS.length === 0,
+server/tests/ComplianceEligibilityTest.js:114:        JSON.stringify(ALLOWED_JURISDICTIONS));
+server/tests/ComplianceEligibilityTest.js:117:        Object.isFrozen(ALLOWED_JURISDICTIONS) &&
+server/tests/ComplianceEligibilityTest.js:120:                ALLOWED_JURISDICTIONS.push("XX");
+server/tests/ComplianceEligibilityTest.js:123:                return ALLOWED_JURISDICTIONS.length === 0;
+server/tests/ComplianceEligibilityTest.js:297:        ALLOWED_JURISDICTIONS.length === 0);
+server/tests/ComplianceEligibilityTest.js:317:                .replace(/ALLOWED_JURISDICTIONS/g, "")),
+server/tests/ComplianceEligibilityTest.js:522:        /COMPLIANCE_POLICY_CONFIGURED/.test(exec),
+server/tests/ComplianceEligibilityTest.js:627:        COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ComplianceEligibilityTest.js:630:        ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/ControlPlaneRecoveryLongRunTest.js:283:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ControlPlaneRecoveryLongRunTest.js:284:        jurisdictions: compliance.ALLOWED_JURISDICTIONS,
+server/tests/ControlPlaneRecoveryLongRunTest.js:508:        compliance.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ControlPlaneRecoveryLongRunTest.js:4619:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ControlPlaneRecoveryLongRunTest.js:4620:        Array.isArray(compliance.ALLOWED_JURISDICTIONS) &&
+server/tests/ControlPlaneRecoveryLongRunTest.js:4621:        compliance.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/ControlPlaneRecoveryReconciliationTest.js:497:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ControlPlaneRecoveryReconciliationTest.js:498:        jurisdictions: compliance.ALLOWED_JURISDICTIONS,
+server/tests/ControlPlaneRecoveryReconciliationTest.js:4057:        compliance.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/DepositExecutionGateIntegrationTest.js:2609:    model.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/DepositExecutionGateIntegrationTest.js:2612:    model.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/ExecutionComplianceGateTest.js:1011:    model.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/ExecutionComplianceGateTest.js:1014:    !/ALLOWED_JURISDICTIONS\s*=\s*\[\s*["']/.test(gateSource) &&
+server/tests/ExecutionComplianceGateTest.js:1636:    model.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ExecutionComplianceGateTest.js:1639:    model.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/ExecutionIntegrationReadinessTest.js:1612:    model.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ExecutionIntegrationReadinessTest.js:1615:    model.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/MoneyRailReadinessTest.js:76:    COMPLIANCE_POLICY_CONFIGURED,
+server/tests/MoneyRailReadinessTest.js:77:    ALLOWED_JURISDICTIONS,
+server/tests/MoneyRailReadinessTest.js:755:            COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/MoneyRailReadinessTest.js:775:    COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/MoneyRailReadinessTest.js:776:    Array.isArray(ALLOWED_JURISDICTIONS) &&
+server/tests/MoneyRailReadinessTest.js:777:    ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/MoneyRailReadinessTest.js:778:    Object.isFrozen(ALLOWED_JURISDICTIONS));
+server/tests/MoneyRailReadinessTest.js:1105:    COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/NetworkActivationReadinessTest.js:71:    COMPLIANCE_POLICY_CONFIGURED,
+server/tests/NetworkActivationReadinessTest.js:229:    COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/NetworkActivationReadinessTest.js:854:    COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/NetworkActivationReadinessTest.js:1056:    COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/NetworkActivationReadinessTest.js:1074:    COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionActivationChainIntegrityTest.js:233:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionActivationChainIntegrityTest.js:235:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionActivationChainIntegrityTest.js:258:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionActivationChainIntegrityTest.js:259:        jurisdictions: compliance.ALLOWED_JURISDICTIONS,
+server/tests/ProductionActivationChainIntegrityTest.js:4087:        /\b(SUPPORTED_DEPOSIT_NETWORKS|SUPPORTED_PAYOUT_NETWORKS|KNOWN_NETWORKS|ALLOWED_JURISDICTIONS)\s*(\.(push|pop|splice|shift|unshift)\s*\(|\[[^\]]*\]\s*=|=[^=])/;
+server/tests/ProductionActivationChainIntegrityTest.js:4097:        ALLOWLIST_WRITE.test("ALLOWED_JURISDICTIONS = [];") &&
+server/tests/ProductionActivationChainIntegrityTest.js:4103:        /\b(DEPOSIT_RAIL_IMPLEMENTED|WITHDRAWAL_SEND_IMPLEMENTED|COMPLIANCE_POLICY_CONFIGURED)\s*=[^=]/;
+server/tests/ProductionActivationChainIntegrityTest.js:4733:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionActivationChainIntegrityTest.js:4734:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionActivationExecutionTest.js:255:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionActivationExecutionTest.js:257:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionActivationExecutionTest.js:272:        compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionActivationExecutionTest.js:273:        compliance.ALLOWED_JURISDICTIONS,
+server/tests/ProductionActivationExecutionTest.js:3222:                    compliance.COMPLIANCE_POLICY_CONFIGURED = true;
+server/tests/ProductionActivationExecutionTest.js:3224:                () => compliance.ALLOWED_JURISDICTIONS.push("XX"),
+server/tests/ProductionActivationExecutionTest.js:4042:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionActivationExecutionTest.js:4043:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionActivationHandoffTest.js:39://   COMPLIANCE_POLICY_CONFIGURED       read only
+server/tests/ProductionActivationHandoffTest.js:40://   ALLOWED_JURISDICTIONS.push         not extensible
+server/tests/ProductionActivationHandoffTest.js:250:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionActivationHandoffTest.js:252:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionActivationHandoffTest.js:2949:                compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionActivationHandoffTest.js:2974:                    compliance.COMPLIANCE_POLICY_CONFIGURED = true;
+server/tests/ProductionActivationHandoffTest.js:2976:                () => compliance.ALLOWED_JURISDICTIONS.push("XX"),
+server/tests/ProductionActivationHandoffTest.js:3003:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionActivationHandoffTest.js:3096:                compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionActivationHandoffTest.js:3097:                compliance.ALLOWED_JURISDICTIONS,
+server/tests/ProductionActivationHandoffTest.js:3798:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionActivationHandoffTest.js:3799:        compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionActivationHandoffTest.js:3801:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionApprovalAuditTest.js:235:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionApprovalAuditTest.js:237:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionApprovalAuditTest.js:1821:        compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionApprovalAuditTest.js:1823:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionApprovalAuditTest.js:1934:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionApprovalAuditTest.js:1935:        compliance.ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:227:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:229:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2507:        compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2509:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionApprovalAuthorityTest.js:231:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionApprovalAuthorityTest.js:233:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionApprovalAuthorityTest.js:1805:        compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionApprovalAuthorityTest.js:1807:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionApprovalDecisionTest.js:224:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionApprovalDecisionTest.js:226:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionApprovalDecisionTest.js:2973:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionApprovalDecisionTest.js:2974:        compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionApprovalDecisionTest.js:2976:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionApprovalDriftReconciliationTest.js:197:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionApprovalDriftReconciliationTest.js:199:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionApprovalDriftReconciliationTest.js:2071:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionApprovalDriftReconciliationTest.js:2072:        compliance.ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:223:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:225:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2437:        compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2439:        JSON.stringify(compliance.ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionApprovalVerificationTest.js:191:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionApprovalVerificationTest.js:193:            compliance.ALLOWED_JURISDICTIONS),
+server/tests/ProductionApprovalVerificationTest.js:1167:        compliance.ALLOWED_JURISDICTIONS.length === 0);
+server/tests/ProductionApprovalVerificationTest.js:1845:                    compliance.COMPLIANCE_POLICY_CONFIGURED &&
+server/tests/ProductionApprovalVerificationTest.js:2053:                compliance.COMPLIANCE_POLICY_CONFIGURED ===
+server/tests/ProductionApprovalVerificationTest.js:2055:                JSON.stringify(compliance.ALLOWED_JURISDICTIONS)
+server/tests/ProductionApprovalVerificationTest.js:2131:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionApprovalVerificationTest.js:2132:        compliance.ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/ProductionControlPlaneRecoveryTest.js:243:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionControlPlaneRecoveryTest.js:244:        jurisdictions: compliance.ALLOWED_JURISDICTIONS,
+server/tests/ProductionControlPlaneRecoveryTest.js:2854:                !/isSupportedNetwork|DEPOSIT_RAIL_IMPLEMENTED|WITHDRAWAL_SEND_IMPLEMENTED|COMPLIANCE_POLICY_CONFIGURED/
+server/tests/ProductionControlPlaneRecoveryTest.js:3023:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionControlPlaneRecoveryTest.js:4540:        compliance.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ProductionIntegrationApprovalTest.js:109:    COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionIntegrationApprovalTest.js:110:    ALLOWED_JURISDICTIONS,
+server/tests/ProductionIntegrationApprovalTest.js:167:    compliance: COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionIntegrationApprovalTest.js:168:    jurisdictions: JSON.stringify(ALLOWED_JURISDICTIONS),
+server/tests/ProductionIntegrationApprovalTest.js:453:    "ALLOWED_JURISDICTIONS",
+server/tests/ProductionIntegrationApprovalTest.js:614:        complianceConfigured: COMPLIANCE_POLICY_CONFIGURED
+server/tests/ProductionIntegrationApprovalTest.js:616:    COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ProductionIntegrationApprovalTest.js:920:    ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/ProductionIntegrationApprovalTest.js:1722:            COMPLIANCE_POLICY_CONFIGURED === BASELINE.compliance &&
+server/tests/ProductionIntegrationApprovalTest.js:1723:            JSON.stringify(ALLOWED_JURISDICTIONS) ===
+server/tests/ProductionIntegrationApprovalTest.js:1745:    COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionIntegrationApprovalTest.js:1746:    ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/ProductionIntegrationApprovalTest.js:1771:            complianceConfigured: COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionValidatorRegistrationTest.js:271:        compliance: compliance.COMPLIANCE_POLICY_CONFIGURED,
+server/tests/ProductionValidatorRegistrationTest.js:272:        allowedJurisdictions: compliance.ALLOWED_JURISDICTIONS
+server/tests/ProductionValidatorRegistrationTest.js:293:        compliance.COMPLIANCE_POLICY_CONFIGURED === false);
+server/tests/ProductionValidatorRegistrationTest.js:1020:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionValidatorRegistrationTest.js:1062:        compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
+server/tests/ProductionValidatorRegistrationTest.js:1063:        compliance.ALLOWED_JURISDICTIONS.length === 0 &&
+server/tests/ProductionValidatorRegistrationTest.js:1064:        Object.isFrozen(compliance.ALLOWED_JURISDICTIONS));
+
+================================================================
+05 - USDT NETWORK ACTIVATION
+================================================================
+server/payments/CommercialProviderEvidenceContract.js:1187:// CP229 owns ACTIVATION_STATE, whose last value is
+server/payments/MoneyRailReadiness.js:60:    KNOWN_NETWORKS,
+server/payments/MoneyRailReadiness.js:623:        knownNetworks: KNOWN_NETWORKS.length,
+server/payments/NetworkActivationContract.js:50:    KNOWN_NETWORKS,
+server/payments/NetworkActivationContract.js:105:export const ACTIVATION_STATE = Object.freeze([
+server/payments/NetworkActivationContract.js:137:export const ACTIVATION_BLOCKER = Object.freeze({
+server/payments/NetworkActivationContract.js:263:        return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_A_STRING);
+server/payments/NetworkActivationContract.js:269:        return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL);
+server/payments/NetworkActivationContract.js:273:        return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_KNOWN);
+server/payments/NetworkActivationContract.js:282:        return refuse(ACTIVATION_BLOCKER.ASSET_MISMATCH);
+server/payments/NetworkActivationContract.js:292:        return refuse(ACTIVATION_BLOCKER.TOKEN_STANDARD_MISSING);
+server/payments/NetworkActivationContract.js:321:        return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_A_STRING);
+server/payments/NetworkActivationContract.js:327:        return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_ON_ALLOWLIST);
+server/payments/NetworkActivationContract.js:337:            return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL);
+server/payments/NetworkActivationContract.js:341:            return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_KNOWN);
+server/payments/NetworkActivationContract.js:345:            return refuse(ACTIVATION_BLOCKER.NETWORK_DUPLICATED);
+server/payments/NetworkActivationContract.js:389:        return refuse(ACTIVATION_BLOCKER.VALIDATOR_NOT_REGISTERED);
+server/payments/NetworkActivationContract.js:394:            return refuse(ACTIVATION_BLOCKER.VALIDATOR_INCOMPLETE);
+server/payments/NetworkActivationContract.js:404:        return refuse(ACTIVATION_BLOCKER.VALIDATOR_IS_TEST_ONLY);
+server/payments/NetworkActivationContract.js:411:            blocker: ACTIVATION_BLOCKER.VALIDATOR_NOT_VERIFIED
+server/payments/NetworkActivationContract.js:476:        return refuse(ACTIVATION_BLOCKER.PROVIDER_ABSENT);
+server/payments/NetworkActivationContract.js:480:        return refuse(ACTIVATION_BLOCKER.PROVIDER_IS_TEST_DOUBLE);
+server/payments/NetworkActivationContract.js:484:        return refuse(ACTIVATION_BLOCKER.PROVIDER_ABSENT);
+server/payments/NetworkActivationContract.js:492:            ACTIVATION_BLOCKER.PROVIDER_NETWORK_UNSUPPORTED);
+server/payments/NetworkActivationContract.js:498:        return refuse(ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL);
+server/payments/NetworkActivationContract.js:505:        return refuse(ACTIVATION_BLOCKER.PROVIDER_ASSET_UNSUPPORTED);
+server/payments/NetworkActivationContract.js:514:            ACTIVATION_BLOCKER.PROVIDER_NETWORK_UNSUPPORTED);
+server/payments/NetworkActivationContract.js:530:                ACTIVATION_BLOCKER.PROVIDER_MISSING_OBSERVATION);
+server/payments/NetworkActivationContract.js:534:            ? ACTIVATION_BLOCKER.PROVIDER_MISSING_SUBMISSION
+server/payments/NetworkActivationContract.js:536:                ? ACTIVATION_BLOCKER.PROVIDER_MISSING_LOOKUP
+server/payments/NetworkActivationContract.js:537:                : ACTIVATION_BLOCKER.PROVIDER_MISSING_IDEMPOTENCY);
+server/payments/NetworkActivationContract.js:544:            ACTIVATION_BLOCKER.PROVIDER_MISSING_IDEMPOTENCY);
+server/payments/NetworkActivationContract.js:554:        return refuse(ACTIVATION_BLOCKER.PROVIDER_MISSING_RECOVERY);
+server/payments/NetworkActivationContract.js:567:            blocker: ACTIVATION_BLOCKER.CREDENTIAL_NOT_CONFIGURED
+server/payments/NetworkActivationContract.js:576:            blocker: ACTIVATION_BLOCKER.CREDENTIAL_NOT_VERIFIED
+server/payments/NetworkActivationContract.js:645:        blockers.push(ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL);
+server/payments/NetworkActivationContract.js:650:        blockers.push(ACTIVATION_BLOCKER.NETWORK_NOT_KNOWN);
+server/payments/NetworkActivationContract.js:665:            blockers.push(ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL);
+server/payments/NetworkActivationContract.js:762:        blockers.push(ACTIVATION_BLOCKER.NETWORK_NOT_ON_ALLOWLIST);
+server/payments/NetworkActivationContract.js:770:        blockers.push(ACTIVATION_BLOCKER.NETWORK_NOT_ON_ALLOWLIST);
+server/payments/NetworkActivationContract.js:818:            blockers.push(ACTIVATION_BLOCKER.WEBHOOK_SECRET_ABSENT);
+server/payments/NetworkActivationContract.js:837:        blockers.push(ACTIVATION_BLOCKER.RAIL_NOT_IMPLEMENTED);
+server/payments/NetworkActivationContract.js:849:        blockers.push(ACTIVATION_BLOCKER.COMPLIANCE_NOT_CONFIGURED);
+server/payments/NetworkActivationContract.js:868:    const index = ACTIVATION_STATE.indexOf(state);
+server/payments/NetworkActivationContract.js:883:    const perNetwork = KNOWN_NETWORKS.map((network) => {
+server/payments/NetworkActivationContract.js:906:        knownNetworks: KNOWN_NETWORKS.length,
+server/payments/NetworkRegistry.js:93:export const KNOWN_NETWORKS = Object.freeze([
+server/payments/NetworkRegistry.js:190:    return KNOWN_NETWORKS.includes(upper) ? upper : null;
+server/payments/NetworkRegistry.js:578:    // KNOWN_NETWORKS, so this single check carries both
+server/payments/ProductionActivationContract.js:132:export const PRODUCTION_ACTIVATION_STATE = "NOT_PROVISIONED";
+server/payments/ProductionActivationContract.js:146:export const AUTHORIZING_ACTIVATION_STATES =
+server/payments/ProductionActivationContract.js:997:        capabilityState: PRODUCTION_ACTIVATION_STATE,
+server/payments/ProductionActivationExecutionService.js:840:        supportedNetworks: registry.KNOWN_NETWORKS
+server/payments/ProductionActivationService.js:918:        .KNOWN_NETWORKS.filter((n) => isSupportedNetwork(n));
+server/tests/AddressValidatorBoundaryTest.js:175:        KNOWN_NETWORKS,
+server/tests/AddressValidatorBoundaryTest.js:816:        KNOWN_NETWORKS.length === 6 &&
+server/tests/AddressValidatorBoundaryTest.js:817:        KNOWN_NETWORKS.every((n) =>
+server/tests/AddressValidatorBoundaryTest.js:896:                !/KNOWN_NETWORKS\s*=|SUPPORTED_\w+_NETWORKS\s*=/
+server/tests/AddressValidatorBoundaryTest.js:905:    check("A28b and the whole tree holds one KNOWN_NETWORKS "
+server/tests/AddressValidatorBoundaryTest.js:923:                /export\s+const\s+KNOWN_NETWORKS\s*=/
+server/tests/ApprovalDriftOperatorReviewTest.js:246:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ApprovalDriftOperatorReviewTest.js:268:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ApprovalDriftOperatorReviewTest.js:282:    const NET = KNOWN_NETWORKS[0];
+server/tests/ApprovalDriftOperatorReviewTest.js:1727:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks);
+server/tests/CommercialComplianceMonitoringTest.js:2198:    registry.KNOWN_NETWORKS.length === 6);
+server/tests/CommercialComplianceMonitoringTest.js:2201:    registry.KNOWN_NETWORKS.filter(
+server/tests/CommercialMoneyRailReadinessTest.js:308:        knownNetworks: registry.KNOWN_NETWORKS,
+server/tests/CommercialMoneyRailReadinessTest.js:309:        supported: registry.KNOWN_NETWORKS
+server/tests/CommercialMoneyRailReadinessTest.js:333:        registry.KNOWN_NETWORKS.length === 6 &&
+server/tests/CommercialMoneyRailReadinessTest.js:334:        registry.KNOWN_NETWORKS
+server/tests/CommercialMoneyRailReadinessTest.js:336:        JSON.stringify(registry.KNOWN_NETWORKS));
+server/tests/CommercialMoneyRailReadinessTest.js:341:            .every((n) => registry.KNOWN_NETWORKS.includes(n)));
+server/tests/CommercialMoneyRailReadinessTest.js:1535:                registry.KNOWN_NETWORKS.includes("USDT_TRON");
+server/tests/CommercialMoneyRailReadinessTest.js:1546:        registry.KNOWN_NETWORKS.every((network) => {
+server/tests/CommercialMoneyRailReadinessTest.js:1658:        Array.isArray(activation.ACTIVATION_STATE) &&
+server/tests/CommercialMoneyRailReadinessTest.js:1659:        activation.ACTIVATION_STATE.length === 8 &&
+server/tests/CommercialMoneyRailReadinessTest.js:1660:        activation.ACTIVATION_STATE[0] === "KNOWN" &&
+server/tests/CommercialMoneyRailReadinessTest.js:1661:        activation.ACTIVATION_STATE[7] === "PRODUCTION_ENABLED",
+server/tests/CommercialMoneyRailReadinessTest.js:1662:        JSON.stringify(activation.ACTIVATION_STATE));
+server/tests/CommercialMoneyRailReadinessTest.js:1667:        activation.ACTIVATION_STATE.every((state, i) =>
+server/tests/CommercialMoneyRailReadinessTest.js:1671:                    activation.ACTIVATION_STATE[i - 1])));
+server/tests/CommercialMoneyRailReadinessTest.js:1673:    const LADDER = registry.KNOWN_NETWORKS.map((network) => ({
+server/tests/CommercialMoneyRailReadinessTest.js:1771:        registry.KNOWN_NETWORKS.every((network) => {
+server/tests/CommercialMoneyRailReadinessTest.js:2576:        registry.KNOWN_NETWORKS.length === 6 &&
+server/tests/CommercialMoneyRailReadinessTest.js:2577:        registry.KNOWN_NETWORKS
+server/tests/CommercialMoneyRailReadinessTest.js:3142:            for (const network of registry.KNOWN_NETWORKS) {
+server/tests/CommercialMoneyRailReadinessTest.js:3300:        registry.KNOWN_NETWORKS.every((network) => {
+server/tests/CommercialMoneyRailReadinessTest.js:3325:        [...registry.KNOWN_NETWORKS, "USDT_DOGECOIN", "", null]
+server/tests/CommercialMoneyRailReadinessTest.js:3363:    for (const network of registry.KNOWN_NETWORKS) {
+server/tests/CommercialMoneyRailReadinessTest.js:3368:            registry.KNOWN_NETWORKS.includes(network) &&
+server/tests/CommercialMoneyRailReadinessTest.js:3369:            registry.KNOWN_NETWORKS
+server/tests/CommercialMoneyRailReadinessTest.js:3385:                    !registry.KNOWN_NETWORKS.includes(alias));
+server/tests/CommercialMoneyRailReadinessTest.js:3390:            registry.KNOWN_NETWORKS.includes(network) &&
+server/tests/CommercialMoneyRailReadinessTest.js:3443:                registry.KNOWN_NETWORKS.map((network) =>
+server/tests/CommercialMoneyRailReadinessTest.js:4378:        ["mutate the registry", /KNOWN_NETWORKS\s*\.\s*push|SUPPORTED_\w+\s*\.\s*push/],
+server/tests/CommercialMoneyRailReadinessTest.js:4926:        registry.KNOWN_NETWORKS
+server/tests/CommercialProviderComplianceContractTest.js:353:    Array.isArray(registry.KNOWN_NETWORKS) &&
+server/tests/CommercialProviderComplianceContractTest.js:354:    registry.KNOWN_NETWORKS.length === 6
+server/tests/CommercialProviderComplianceContractTest.js:794:    registry.KNOWN_NETWORKS.every(
+server/tests/CommercialProviderComplianceContractTest.js:1938:            .ACTIVATION_STATE) &&
+server/tests/CommercialProviderComplianceContractTest.js:1940:        .ACTIVATION_STATE.includes("PRODUCTION_ENABLED"));
+server/tests/CommercialProviderComplianceContractTest.js:2553:    registry.KNOWN_NETWORKS.length === 6);
+server/tests/CommercialProviderComplianceContractTest.js:2556:    registry.KNOWN_NETWORKS.filter(
+server/tests/ControlPlaneRecoveryLongRunTest.js:233:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ControlPlaneRecoveryLongRunTest.js:275:        knownNetworks: KNOWN_NETWORKS,
+server/tests/ControlPlaneRecoveryLongRunTest.js:276:        supported: KNOWN_NETWORKS.filter(isSupportedNetwork),
+server/tests/ControlPlaneRecoveryLongRunTest.js:502:        KNOWN_NETWORKS.length === 6 &&
+server/tests/ControlPlaneRecoveryLongRunTest.js:503:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0 &&
+server/tests/ControlPlaneRecoveryLongRunTest.js:4599:        KNOWN_NETWORKS.length === 6 &&
+server/tests/ControlPlaneRecoveryLongRunTest.js:4600:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0);
+server/tests/ControlPlaneRecoveryReconciliationTest.js:213:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ControlPlaneRecoveryReconciliationTest.js:489:        knownNetworks: KNOWN_NETWORKS,
+server/tests/ControlPlaneRecoveryReconciliationTest.js:490:        supported: KNOWN_NETWORKS.filter(isSupportedNetwork),
+server/tests/ControlPlaneRecoveryReconciliationTest.js:4044:        KNOWN_NETWORKS.length === 6 &&
+server/tests/ControlPlaneRecoveryReconciliationTest.js:4045:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0);
+server/tests/DepositActivationReadinessTest.js:1803:    activation.ACTIVATION_STATE.join(",") ===
+server/tests/DepositActivationReadinessTest.js:1830:    activation.ACTIVATION_BLOCKER.VALIDATOR_NOT_REGISTERED ===
+server/tests/DepositActivationReadinessTest.js:1836:    Object.entries(activation.ACTIVATION_BLOCKER)
+server/tests/DepositExecutionGateIntegrationTest.js:2344:    registry.KNOWN_NETWORKS.filter(
+server/tests/DepositExecutionGateIntegrationTest.js:2618:    registry.KNOWN_NETWORKS.length === 6 &&
+server/tests/DepositExecutionGateIntegrationTest.js:2619:    registry.KNOWN_NETWORKS.filter(
+server/tests/ExecutionComplianceGateTest.js:1626:    registry.KNOWN_NETWORKS.length === 6);
+server/tests/ExecutionComplianceGateTest.js:1629:    registry.KNOWN_NETWORKS.filter(
+server/tests/ExecutionIntegrationReadinessTest.js:1361:    registry.KNOWN_NETWORKS.length === 6 &&
+server/tests/ExecutionIntegrationReadinessTest.js:1362:    registry.KNOWN_NETWORKS.filter(
+server/tests/ExecutionIntegrationReadinessTest.js:1366:    registry.KNOWN_NETWORKS.every(
+server/tests/MoneyRailReadinessTest.js:68:    KNOWN_NETWORKS,
+server/tests/MoneyRailReadinessTest.js:247:    KNOWN_NETWORKS.every((n) =>
+server/tests/MoneyRailReadinessTest.js:255:    KNOWN_NETWORKS.length === 6 &&
+server/tests/MoneyRailReadinessTest.js:256:    KNOWN_NETWORKS.every((n) => isKnownNetwork(n) === true) &&
+server/tests/MoneyRailReadinessTest.js:367:            !/KNOWN_NETWORKS\s*=/.test(src) &&
+server/tests/MoneyRailReadinessTest.js:963:            known: KNOWN_NETWORKS,
+server/tests/MoneyRailReadinessTest.js:988:                known: KNOWN_NETWORKS,
+server/tests/NetworkActivationReadinessTest.js:32:    ACTIVATION_STATE,
+server/tests/NetworkActivationReadinessTest.js:33:    ACTIVATION_BLOCKER,
+server/tests/NetworkActivationReadinessTest.js:51:    KNOWN_NETWORKS,
+server/tests/NetworkActivationReadinessTest.js:197:    KNOWN_NETWORKS.length === 6 &&
+server/tests/NetworkActivationReadinessTest.js:205:    KNOWN_NETWORKS.every((network) => {
+server/tests/NetworkActivationReadinessTest.js:212:                ACTIVATION_BLOCKER.VALIDATOR_NOT_REGISTERED);
+server/tests/NetworkActivationReadinessTest.js:233:    ACTIVATION_STATE.length === 8 &&
+server/tests/NetworkActivationReadinessTest.js:237:    ACTIVATION_STATE.every((state, i) =>
+server/tests/NetworkActivationReadinessTest.js:269:                    ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL);
+server/tests/NetworkActivationReadinessTest.js:293:                    ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL);
+server/tests/NetworkActivationReadinessTest.js:314:        ACTIVATION_BLOCKER.NETWORK_DUPLICATED &&
+server/tests/NetworkActivationReadinessTest.js:329:        ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL &&
+server/tests/NetworkActivationReadinessTest.js:331:        ACTIVATION_BLOCKER.NETWORK_NOT_CANONICAL &&
+server/tests/NetworkActivationReadinessTest.js:337:        ACTIVATION_BLOCKER.NETWORK_NOT_ON_ALLOWLIST &&
+server/tests/NetworkActivationReadinessTest.js:339:    KNOWN_NETWORKS.every((network) =>
+server/tests/NetworkActivationReadinessTest.js:353:                ACTIVATION_BLOCKER.NETWORK_NOT_ON_ALLOWLIST);
+server/tests/NetworkActivationReadinessTest.js:378:    }).blocker === ACTIVATION_BLOCKER.TOKEN_STANDARD_MISSING);
+server/tests/NetworkActivationReadinessTest.js:383:        .blocker === ACTIVATION_BLOCKER.TOKEN_STANDARD_MISSING &&
+server/tests/NetworkActivationReadinessTest.js:386:    }).blocker === ACTIVATION_BLOCKER.ASSET_MISMATCH &&
+server/tests/NetworkActivationReadinessTest.js:389:    }).blocker === ACTIVATION_BLOCKER.ASSET_MISMATCH);
+server/tests/NetworkActivationReadinessTest.js:393:    KNOWN_NETWORKS.every((network) =>
+server/tests/NetworkActivationReadinessTest.js:395:    Object.keys(TOKEN_STANDARD).length === KNOWN_NETWORKS.length &&
+server/tests/NetworkActivationReadinessTest.js:417:                ACTIVATION_BLOCKER.VALIDATOR_NOT_REGISTERED);
+server/tests/NetworkActivationReadinessTest.js:424:        ACTIVATION_BLOCKER.VALIDATOR_IS_TEST_ONLY) &&
+server/tests/NetworkActivationReadinessTest.js:428:        ACTIVATION_BLOCKER.VALIDATOR_IS_TEST_ONLY));
+server/tests/NetworkActivationReadinessTest.js:485:                ACTIVATION_BLOCKER.VALIDATOR_NOT_VERIFIED);
+server/tests/NetworkActivationReadinessTest.js:494:            .includes(ACTIVATION_BLOCKER.VALIDATOR_INCOMPLETE);
+server/tests/NetworkActivationReadinessTest.js:504:        ACTIVATION_BLOCKER.VALIDATOR_NOT_REGISTERED &&
+server/tests/NetworkActivationReadinessTest.js:523:                ACTIVATION_BLOCKER.PROVIDER_ABSENT);
+server/tests/NetworkActivationReadinessTest.js:536:                ACTIVATION_BLOCKER.PROVIDER_NETWORK_UNSUPPORTED);
+server/tests/NetworkActivationReadinessTest.js:547:        ACTIVATION_BLOCKER.PROVIDER_ASSET_UNSUPPORTED));
+server/tests/NetworkActivationReadinessTest.js:559:        ACTIVATION_BLOCKER.PROVIDER_IS_TEST_DOUBLE));
+server/tests/NetworkActivationReadinessTest.js:567:                ACTIVATION_BLOCKER.CREDENTIAL_NOT_CONFIGURED);
+server/tests/NetworkActivationReadinessTest.js:576:                ACTIVATION_BLOCKER.CREDENTIAL_NOT_VERIFIED);
+server/tests/NetworkActivationReadinessTest.js:610:                ACTIVATION_BLOCKER.WEBHOOK_SECRET_ABSENT);
+server/tests/NetworkActivationReadinessTest.js:625:                ACTIVATION_BLOCKER.PROVIDER_MISSING_OBSERVATION);
+server/tests/NetworkActivationReadinessTest.js:634:                ACTIVATION_BLOCKER.PROVIDER_MISSING_SUBMISSION);
+server/tests/NetworkActivationReadinessTest.js:643:            .includes(ACTIVATION_BLOCKER.PROVIDER_MISSING_LOOKUP);
+server/tests/NetworkActivationReadinessTest.js:651:        ACTIVATION_BLOCKER.PROVIDER_MISSING_IDEMPOTENCY));
+server/tests/NetworkActivationReadinessTest.js:657:        ACTIVATION_BLOCKER.PROVIDER_MISSING_RECOVERY));
+server/tests/NetworkActivationReadinessTest.js:847:                ACTIVATION_BLOCKER.COMPLIANCE_NOT_CONFIGURED);
+server/tests/NetworkActivationReadinessTest.js:993:            !/KNOWN_NETWORKS\s*=/.test(body) &&
+server/tests/NetworkActivationReadinessTest.js:997:check("N28b and the tree still holds one KNOWN_NETWORKS "
+server/tests/NetworkActivationReadinessTest.js:1015:            /export\s+const\s+KNOWN_NETWORKS\s*=/.test(read(f)));
+server/tests/NetworkActivationReadinessTest.js:1031:    KNOWN_NETWORKS.every((n) =>
+server/tests/NetworkDestinationSafetyTest.js:29:// KNOWN_NETWORKS names six chains. Naming one enables nothing:
+server/tests/NetworkDestinationSafetyTest.js:88:// A synthetic chain. Not in KNOWN_NETWORKS, so no injection can
+server/tests/NetworkDestinationSafetyTest.js:135:        ASSET, KNOWN_NETWORKS, NETWORK_UNRESOLVED, NETWORK_ERROR,
+server/tests/NetworkDestinationSafetyTest.js:209:            KNOWN_NETWORKS.every((n) =>
+server/tests/NetworkDestinationSafetyTest.js:238:            KNOWN_NETWORKS.length >= 6 &&
+server/tests/NetworkDestinationSafetyTest.js:239:            Object.isFrozen(KNOWN_NETWORKS));
+server/tests/NetworkDestinationSafetyTest.js:690:            [KNOWN_NETWORKS]);
+server/tests/PaymentSecurityScannerTest.js:895:// NetworkRegistry.js declares KNOWN_NETWORKS - "USDT_TRON",
+server/tests/PaymentSecurityScannerTest.js:910:// anywhere outside KNOWN_NETWORKS still fails. The companion
+server/tests/PaymentSecurityScannerTest.js:919:            /export const KNOWN_NETWORKS = Object\.freeze\(\[[\s\S]*?\]\);/,
+server/tests/PaymentSecurityScannerTest.js:920:            "export const KNOWN_NETWORKS = Object.freeze([]);");
+server/tests/PaymentSecurityScannerTest.js:929:    // much of a selection as KNOWN_NETWORKS naming the chains:
+server/tests/PaymentSecurityScannerTest.js:966:        'export const KNOWN_NETWORKS = Object.freeze(["USDT_TRON"]);')),
+server/tests/PayoutRecoveryWiringTest.js:89:// A canonical identifier from KNOWN_NETWORKS, injected per call.
+server/tests/PayoutRecoveryWorkerTest.js:58:// USDT_TRON is a canonical identifier from KNOWN_NETWORKS and is
+server/tests/ProductionActivationChainIntegrityTest.js:215:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ProductionActivationChainIntegrityTest.js:236:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionActivationChainIntegrityTest.js:250:        knownNetworks: KNOWN_NETWORKS,
+server/tests/ProductionActivationChainIntegrityTest.js:251:        supportedNetworks: KNOWN_NETWORKS.filter(isSupportedNetwork),
+server/tests/ProductionActivationChainIntegrityTest.js:1585:            const known = [...KNOWN_NETWORKS].sort();
+server/tests/ProductionActivationChainIntegrityTest.js:4087:        /\b(SUPPORTED_DEPOSIT_NETWORKS|SUPPORTED_PAYOUT_NETWORKS|KNOWN_NETWORKS|ALLOWED_JURISDICTIONS)\s*(\.(push|pop|splice|shift|unshift)\s*\(|\[[^\]]*\]\s*=|=[^=])/;
+server/tests/ProductionActivationChainIntegrityTest.js:4095:        ALLOWLIST_WRITE.test("KNOWN_NETWORKS.push('X');") &&
+server/tests/ProductionActivationChainIntegrityTest.js:4096:        ALLOWLIST_WRITE.test("KNOWN_NETWORKS[0] = 'X';") &&
+server/tests/ProductionActivationChainIntegrityTest.js:4098:        !ALLOWLIST_WRITE.test("if (KNOWN_NETWORKS.includes(n))") &&
+server/tests/ProductionActivationChainIntegrityTest.js:4099:        !ALLOWLIST_WRITE.test("KNOWN_NETWORKS.length === 6") &&
+server/tests/ProductionActivationChainIntegrityTest.js:4100:        !ALLOWLIST_WRITE.test("a === KNOWN_NETWORKS"));
+server/tests/ProductionActivationChainIntegrityTest.js:4711:        KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionActivationChainIntegrityTest.js:4712:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0 &&
+server/tests/ProductionActivationChainIntegrityTest.js:4713:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks);
+server/tests/ProductionActivationExecutionTest.js:236:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ProductionActivationExecutionTest.js:258:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionActivationExecutionTest.js:274:        KNOWN_NETWORKS,
+server/tests/ProductionActivationExecutionTest.js:277:        KNOWN_NETWORKS.filter(isSupportedNetwork)
+server/tests/ProductionActivationExecutionTest.js:3225:                () => KNOWN_NETWORKS.push("USDT_MADE_UP")
+server/tests/ProductionActivationExecutionTest.js:3517:        JSON.stringify(KNOWN_NETWORKS) ===
+server/tests/ProductionActivationExecutionTest.js:4020:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks
+server/tests/ProductionActivationExecutionTest.js:4021:        && KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionActivationExecutionTest.js:4022:        KNOWN_NETWORKS.every((n) =>
+server/tests/ProductionActivationHandoffTest.js:41://   KNOWN_NETWORKS.push                not extensible
+server/tests/ProductionActivationHandoffTest.js:203:        PRODUCTION_ACTIVATION_STATE, ACTIVATION_LIFECYCLE,
+server/tests/ProductionActivationHandoffTest.js:204:        AUTHORIZING_ACTIVATION_STATES,
+server/tests/ProductionActivationHandoffTest.js:231:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ProductionActivationHandoffTest.js:253:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionActivationHandoffTest.js:496:        PRODUCTION_ACTIVATION_STATE === "NOT_PROVISIONED");
+server/tests/ProductionActivationHandoffTest.js:524:        JSON.stringify(AUTHORIZING_ACTIVATION_STATES) ===
+server/tests/ProductionActivationHandoffTest.js:2977:                () => KNOWN_NETWORKS.push("USDT_MADE_UP")
+server/tests/ProductionActivationHandoffTest.js:3001:        JSON.stringify(KNOWN_NETWORKS) ===
+server/tests/ProductionActivationHandoffTest.js:3100:                KNOWN_NETWORKS.filter(isSupportedNetwork)
+server/tests/ProductionActivationHandoffTest.js:3777:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks
+server/tests/ProductionActivationHandoffTest.js:3778:        && KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionActivationHandoffTest.js:3779:        KNOWN_NETWORKS.every((n) => isSupportedNetwork(n) === false));
+server/tests/ProductionApprovalAuditTest.js:208:        KNOWN_NETWORKS,
+server/tests/ProductionApprovalAuditTest.js:238:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionApprovalAuditTest.js:252:    const NET = KNOWN_NETWORKS[0];
+server/tests/ProductionApprovalAuditTest.js:253:    const OTHER_NET = KNOWN_NETWORKS[1];
+server/tests/ProductionApprovalAuditTest.js:1848:                JSON.stringify(KNOWN_NETWORKS) ===
+server/tests/ProductionApprovalAuditTest.js:1856:        KNOWN_NETWORKS.every((network) =>
+server/tests/ProductionApprovalAuditTest.js:1915:        KNOWN_NETWORKS.every((network) =>
+server/tests/ProductionApprovalAuditTest.js:1920:        JSON.stringify(KNOWN_NETWORKS.filter((n) =>
+server/tests/ProductionApprovalAuditTest.js:1938:        KNOWN_NETWORKS.length === 6);
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:207:    const { KNOWN_NETWORKS, isSupportedNetwork,
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:230:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:577:                KNOWN_NETWORKS.every(
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:579:                KNOWN_NETWORKS.filter(isSupportedNetwork)
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:1056:        !KNOWN_NETWORKS.every(
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2495:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks &&
+server/tests/ProductionApprovalAuthorityPersistenceTest.js:2496:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0);
+server/tests/ProductionApprovalAuthorityTest.js:214:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ProductionApprovalAuthorityTest.js:234:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionApprovalAuthorityTest.js:1817:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks &&
+server/tests/ProductionApprovalAuthorityTest.js:1818:        KNOWN_NETWORKS.length === 6);
+server/tests/ProductionApprovalDecisionTest.js:206:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ProductionApprovalDecisionTest.js:227:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionApprovalDecisionTest.js:2951:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks
+server/tests/ProductionApprovalDecisionTest.js:2952:        && KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionApprovalDecisionTest.js:2953:        KNOWN_NETWORKS.every((network) =>
+server/tests/ProductionApprovalDriftReconciliationTest.js:176:    const { KNOWN_NETWORKS, isSupportedNetwork,
+server/tests/ProductionApprovalDriftReconciliationTest.js:200:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionApprovalDriftReconciliationTest.js:214:    const NET = KNOWN_NETWORKS[0];
+server/tests/ProductionApprovalDriftReconciliationTest.js:2075:        KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionApprovalDriftReconciliationTest.js:2076:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks);
+server/tests/ProductionApprovalDriftReconciliationTest.js:2080:        KNOWN_NETWORKS.every((network) =>
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:203:    const { KNOWN_NETWORKS, isSupportedNetwork,
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:226:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2425:        JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks &&
+server/tests/ProductionApprovalProvisioningAuthorityTest.js:2426:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0);
+server/tests/ProductionApprovalVerificationTest.js:170:        KNOWN_NETWORKS, canonicalNetwork, isSupportedNetwork,
+server/tests/ProductionApprovalVerificationTest.js:194:        knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionApprovalVerificationTest.js:208:    const NET = KNOWN_NETWORKS[0];
+server/tests/ProductionApprovalVerificationTest.js:209:    const OTHER_NET = KNOWN_NETWORKS[1];
+server/tests/ProductionApprovalVerificationTest.js:2061:                JSON.stringify(KNOWN_NETWORKS) ===
+server/tests/ProductionApprovalVerificationTest.js:2135:        KNOWN_NETWORKS.length === 6);
+server/tests/ProductionApprovalVerificationTest.js:2140:        KNOWN_NETWORKS.every((network) =>
+server/tests/ProductionControlPlaneRecoveryTest.js:217:    const { KNOWN_NETWORKS, registeredValidatorCount,
+server/tests/ProductionControlPlaneRecoveryTest.js:235:        knownNetworks: KNOWN_NETWORKS,
+server/tests/ProductionControlPlaneRecoveryTest.js:236:        supportedNetworks: KNOWN_NETWORKS.filter(isSupportedNetwork),
+server/tests/ProductionControlPlaneRecoveryTest.js:3025:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0);
+server/tests/ProductionControlPlaneRecoveryTest.js:4524:        KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionControlPlaneRecoveryTest.js:4525:        KNOWN_NETWORKS.filter(isSupportedNetwork).length === 0);
+server/tests/ProductionIntegrationApprovalTest.js:96:    KNOWN_NETWORKS,
+server/tests/ProductionIntegrationApprovalTest.js:171:    knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProductionIntegrationApprovalTest.js:186:const NET = KNOWN_NETWORKS[0];
+server/tests/ProductionIntegrationApprovalTest.js:187:const OTHER_NET = KNOWN_NETWORKS[1];
+server/tests/ProductionIntegrationApprovalTest.js:1472:            KNOWN_NETWORKS.every((n) => !EXECUTABLE.includes(n));
+server/tests/ProductionIntegrationApprovalTest.js:1474:    JSON.stringify(KNOWN_NETWORKS.filter((n) =>
+server/tests/ProductionIntegrationApprovalTest.js:1752:    JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks &&
+server/tests/ProductionIntegrationApprovalTest.js:1753:    KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionIntegrationApprovalTest.js:1754:    Object.isFrozen(KNOWN_NETWORKS) &&
+server/tests/ProductionIntegrationApprovalTest.js:1755:    KNOWN_NETWORKS.every((n) =>
+server/tests/ProductionValidatorRegistrationTest.js:160:        KNOWN_NETWORKS,
+server/tests/ProductionValidatorRegistrationTest.js:284:        KNOWN_NETWORKS.length === 6 &&
+server/tests/ProductionValidatorRegistrationTest.js:559:        KNOWN_NETWORKS.every((network) =>
+server/tests/ProductionValidatorRegistrationTest.js:803:        KNOWN_NETWORKS.filter((n) => n !== N).every((network) =>
+server/tests/ProductionValidatorRegistrationTest.js:1119:        KNOWN_NETWORKS.every((network) =>
+server/tests/ProviderNetworkCompatibilityTest.js:70:    KNOWN_NETWORKS,
+server/tests/ProviderNetworkCompatibilityTest.js:130:    knownNetworks: JSON.stringify(KNOWN_NETWORKS),
+server/tests/ProviderNetworkCompatibilityTest.js:144:const NET = KNOWN_NETWORKS[0];
+server/tests/ProviderNetworkCompatibilityTest.js:145:const OTHER_NET = KNOWN_NETWORKS[1];
+server/tests/ProviderNetworkCompatibilityTest.js:1075:    KNOWN_NETWORKS.every((network) =>
+server/tests/ProviderNetworkCompatibilityTest.js:1077:    JSON.stringify(KNOWN_NETWORKS.filter((n) =>
+server/tests/ProviderNetworkCompatibilityTest.js:1309:    JSON.stringify(KNOWN_NETWORKS) ===
+server/tests/ProviderNetworkCompatibilityTest.js:1311:    Object.isFrozen(KNOWN_NETWORKS) &&
+server/tests/WebhookSignatureTest.js:922:    // NetworkRegistry.js declares KNOWN_NETWORKS - "USDT_TRON" and
+server/tests/WebhookSignatureTest.js:943:                /export const KNOWN_NETWORKS = Object\.freeze\(\[[\s\S]*?\]\);/,
+
+================================================================
+06 - DESTINATION OWNERSHIP
+================================================================
+server/payments/DestinationOwnershipContract.js:115: * `existsImpliesOwnership()` and `validatedImpliesOwnership()`
+server/payments/DestinationOwnershipContract.js:119:export const existsImpliesOwnership = () => false;
+server/payments/DestinationOwnershipContract.js:120:export const validatedImpliesOwnership = () => false;
+server/payments/DestinationOwnershipContract.js:132:export const OWNERSHIP_MECHANISM = Object.freeze({
+server/payments/DestinationOwnershipContract.js:191:    Object.keys(OWNERSHIP_MECHANISM)
+server/payments/DestinationOwnershipContract.js:195:export const PROVING_MECHANISMS = Object.freeze(
+server/payments/DestinationOwnershipContract.js:196:    ALL_MECHANISMS.filter((m) => m !== OWNERSHIP_MECHANISM.NONE)
+server/payments/DestinationOwnershipContract.js:267:    return PROVING_MECHANISMS.some(
+server/payments/DestinationOwnershipContract.js:458:        if (own(OWNERSHIP_MECHANISM, mechanism) !== mechanism) {
+server/payments/DestinationOwnershipContract.js:464:        } else if (mechanism === OWNERSHIP_MECHANISM.NONE) {
+server/payments/DestinationOwnershipContract.js:600:        provingMechanisms: PROVING_MECHANISMS.length,
+server/payments/DestinationOwnershipContract.js:604:        existsImpliesOwnership: existsImpliesOwnership(),
+server/payments/DestinationOwnershipContract.js:605:        validatedImpliesOwnership: validatedImpliesOwnership(),
+server/payments/DestinationOwnershipContract.js:618:    OWNERSHIP_MECHANISM,
+server/payments/DestinationOwnershipContract.js:620:    PROVING_MECHANISMS,
+server/payments/DestinationOwnershipContract.js:626:    existsImpliesOwnership,
+server/payments/DestinationOwnershipContract.js:627:    validatedImpliesOwnership,
+server/tests/CommercialComplianceMonitoringTest.js:2041:    dest.existsImpliesOwnership() === false);
+server/tests/CommercialComplianceMonitoringTest.js:2044:    dest.validatedImpliesOwnership() === false);
+server/tests/CommercialComplianceMonitoringTest.js:2056:    dest.PROVING_MECHANISMS.every(
+server/tests/CommercialProviderComplianceContractTest.js:1341:    dest.existsImpliesOwnership() === false);
+server/tests/CommercialProviderComplianceContractTest.js:1344:    dest.validatedImpliesOwnership() === false);
+server/tests/CommercialProviderComplianceContractTest.js:1351:    !dest.PROVING_MECHANISMS.includes("NONE"));
+server/tests/CommercialProviderComplianceContractTest.js:1354:    dest.PROVING_MECHANISMS.length === 5);
+server/tests/CommercialProviderComplianceContractTest.js:1360:    dest.PROVING_MECHANISMS.every(
+server/tests/CommercialProviderComplianceContractTest.js:1365:    dest.PROVING_MECHANISMS.every(
+server/tests/CommercialProviderComplianceContractTest.js:1379:    dest.PROVING_MECHANISMS.every(
+server/tests/ExecutionComplianceGateTest.js:981:    dest.PROVING_MECHANISMS.every(
+server/tests/ExecutionComplianceGateTest.js:990:    dest.existsImpliesOwnership() === false &&
+server/tests/ExecutionComplianceGateTest.js:991:    dest.validatedImpliesOwnership() === false);
+server/tests/ExecutionIntegrationReadinessTest.js:1382:    dest.validatedImpliesOwnership() === false);
+server/tests/ExecutionIntegrationReadinessTest.js:1385:    dest.existsImpliesOwnership() === false);
+
+================================================================
+08 - PROVIDER BOUNDARY (contract files present)
+================================================================
+server/audit/ApprovalAuditContract.js
+server/audit/ApprovalVerificationContract.js
+server/compliance/CommercialComplianceEvidenceContract.js
+server/compliance/ComplianceDecisionContract.js
+server/compliance/TransactionMonitoringContract.js
+server/payments/CommercialProviderEvidenceContract.js
+server/payments/DepositProviderContract.js
+server/payments/DestinationOwnershipContract.js
+server/payments/ExecutionIntegrationContract.js
+server/payments/NetworkActivationContract.js
+server/payments/PayoutProviderContract.js
+server/payments/ProductionActivationContract.js
+server/payments/ProductionActivationExecutionContract.js
+server/payments/ProductionApprovalContract.js
+server/payments/ProductionApprovalDecisionContract.js
+server/payments/ProviderCompatibilityContract.js
+
+================================================================
+09 - PRODUCTION GATES
+================================================================
+server/routes/wallet.routes.js:39:function devOnly(req, res, next) {
+server/routes/wallet.routes.js-40-
+server/routes/wallet.routes.js-41-    if (IS_PRODUCTION) {
+server/routes/wallet.routes.js-42-
+server/routes/wallet.routes.js-43-        return res.status(404).json({
+server/routes/wallet.routes.js-44-            success: false,
+server/routes/wallet.routes.js-45-            message: "Not found."
+server/routes/wallet.routes.js-46-        });
+server/routes/wallet.routes.js-47-
+server/routes/wallet.routes.js-48-    }
+server/routes/wallet.routes.js-49-
+--
+server/routes/match.routes.js:51:function devOnly(req, res, next) {
+server/routes/match.routes.js-52-
+server/routes/match.routes.js-53-    if (IS_PRODUCTION) {
+server/routes/match.routes.js-54-
+server/routes/match.routes.js-55-        return res.status(404).json({
+server/routes/match.routes.js-56-            success: false,
+server/routes/match.routes.js-57-            message: "Not found."
+server/routes/match.routes.js-58-        });
+server/routes/match.routes.js-59-
+server/routes/match.routes.js-60-    }
+server/routes/match.routes.js-61-
+
+================================================================
+13 - PHYSICS INTEGRITY
+================================================================
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+
+================================================================
+14 - PROTECTED FILE HASHES
+================================================================
+6f41def62050190c1e43c23805ea5121ad44f964312955e2c58b0f1373cd11aa  server/server.js
+6d9affedca4190c54f7594c8660005cd05d3e736a60a64d19695a73a832adb7d  server/net/PlayerDisconnectGrace.js
+ce70f94b5f865717c1ff5ef08946916732eacb3146aa028a19ae7e9cd2a13ce7  server/services/MatchAbandonmentService.js
+d420e08971227dd5932953438e34b2682a67c97470244141414617b8cd8ec4f7  server/services/MatchSettlementService.js
+400391a7cebd8d08022b02dc039e09d88d8aaa8a754ac370bad8ef8cc549b5a7  src/game3d/gameplay/GameplayScene.js
+add149d0317e05dfe7a4d4494069d7dbaeb228ae8288d1cb31aadf8f793e464a  src/game3d/physics/PhysicsConstants.js
+
+================================================================
+15 - DATABASE / BROWSER AVAILABILITY
+================================================================
+POSTGRESQL_PORT_5432=NOT_LISTENING (ECONNREFUSED)
+CHROMIUM_DIRECTORY_NOT_FOUND (only an empty .links stub)

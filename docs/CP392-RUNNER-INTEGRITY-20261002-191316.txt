@@ -1,0 +1,131 @@
+CP392 - DB-BACKED MONEY-INGRESS VERIFICATION
+generated (UTC): 2026-10-02 19:13:16
+
+== 0. WHY THIS IS NOT THE CP392 EVIDENCE FILE ==
+  This container CANNOT perform sections 2-21.
+  process.platform : linux
+  process.arch     : x64
+  node version     : v22.23.2
+  PowerShell       : NOT PRESENT
+  PostgreSQL 5432  : CLOSED (ECONNREFUSED)
+  psql client      : NOT INSTALLED
+  node_modules     : Windows-provisioned (see below)
+    node_modules/@rolldown/binding-wasm32-wasi
+    node_modules/@rolldown/binding-win32-x64-msvc
+    node_modules/lightningcss-win32-x64-msvc
+  => sections 2,3,4,6-17 and 18 require the Windows host.
+  => scripts/cp392-windows-verification.ps1 performs them there.
+
+== 1. RUNNER INTEGRITY - DONE AND VERIFIED HERE ==
+  file changed: scripts/run-tests.mjs
+
+  THE DEFECT (CP391 reported it, this is the exact line):
+    } else if (code === 0) {
+        status = STATUS.PASS;          <- unconditional
+    }
+  A suite that self-skips and exits 0 prints no summary, so
+  parseSuiteSummary returns ran=false - yet it was PASS.
+
+  THE FIX: classification extracted into an exported pure
+  function and gated on EXECUTION before the exit code:
+    if (timedOut || failed > 0) return FAIL;
+    if (!ran)                  return SKIP;   <- new
+    if (code === 0 || code === 2) return PASS;
+    return FAIL;
+
+  Required mapping, all four cases asserted:
+    executed + exit 0      => PASS   (TestRunnerParserTest C2)
+    executed + failure     => FAIL   (C5, C6, C7)
+    intentional self-skip  => SKIP   (C1, C3)
+    runner/database skip   => SKIP   (C3, C8)
+
+== 1b. THE RUNNER PROVED AGAINST ITSELF (section 1 requirement) ==
+    PASS  P4 EXECUTION SEMANTICS: PASS/SKIP still turns on whether assertions RAN, and a nonzero failed count is still judged ahead of the exit code
+    PASS  P4b and the fail-first guard is still WRITTEN that way - a suite that fails assertions and then exits 2 must not be read as a skip
+    PASS  P4c the NOTHING-RAN guard is present, and the old unconditional pass-on-exit-0 is gone
+    PASS  C1 THE DEFECT: exit 0 with NO assertions run is SKIP, never PASS
+    PASS  C2 exit 0 WITH assertions run is PASS
+    PASS  C3 exit 2 with no assertions run is SKIP - unchanged
+    PASS  C4 exit 2 WITH assertions run is PASS - a suite that ran 95 assertions and gated one section has not 'skipped'
+    PASS  C5 a reported failure is FAIL whatever the exit code - failed > 0 is judged BEFORE the code
+    PASS  C6 a timeout is FAIL even with a clean exit code and assertions run
+    PASS  C7 an unexpected exit code with assertions run is FAIL
+    PASS  C8 NOTHING-RAN beats every exit code - no code can turn zero assertions into a pass
+    PASS  D1 the real runner reports the passing fixture as PASS
+    PASS  D2 THE FIX, END TO END: the real runner reports the exit-0 self-skipping fixture as SKIP, not PASS
+    PASS  D3 and it says WHY rather than printing a bare exit code
+    PASS  D4 the skip is listed as explicitly NOT passing
+    PASS  D5 the fixtures were cleaned up
+
+  TestRunnerParserTest:   35 passed, 0 failed
+
+  D1/D2 are end-to-end: two fixture suites are written to
+  disk, executed by the REAL runner via --filter, and its
+  printed classification is read back. The skipping fixture
+  exits 0 with no summary - the exact false-green shape.
+
+== 1c. EFFECT ON THE REAL SUITE - EXACTLY TWO SUITES MOVED ==
+  before (CP391 run)            after (CP392 run)
+  PASS ... exit 0            -> SKIP ... skipped - no assertions ran (exit 0)
+
+    SKIP  RecoveryFailurePathLivenessTest.js         skipped - no assertions ran (exit 0)           0.7s
+    1 suite(s) RAN NO ASSERTIONS - these are NOT passing:
+    SKIP  PaymentEventStateMachineTest.js            skipped - no assertions ran (exit 0)           0.6s
+    1 suite(s) RAN NO ASSERTIONS - these are NOT passing:
+
+  Full-tree diff of suite status, CP391 run vs CP392 run:
+    PaymentEventStateMachineTest.js      PASS -> SKIP
+    RecoveryFailurePathLivenessTest.js   PASS -> SKIP
+    (no other suite changed status; 0 FAIL in both runs)
+
+  NOTE: no assertion was modified to produce a skip, and no
+  suite was made to stop skipping. This is reporting only.
+
+== 1d. NO OTHER SUITE PINS THE RUNNER'S CLASSIFICATION ==
+  suites referencing run-tests.mjs: 21
+  suites ASSERTING on its source  : 1 (TestRunnerParserTest) - passes 35/0
+
+== 5. THE S1 HASH - EXACT, UNABBREVIATED ==
+  CP391 old baseline : D324A6F95ED26E9ED73B7D059BE2B1AFFCB8240121F8C699E7CDBF3844EC5FBD
+  CP391 new baseline : 7F1F028F9D7CDB3EBA2EDA679AA4FC6B292C3475DBC3E008F0AA7944D9F9215E
+  actual now         : 7F1F028F9D7CDB3EBA2EDA679AA4FC6B292C3475DBC3E008F0AA7944D9F9215E
+  S1 runtime execution: NOT RUN - RecoveryFailurePathLivenessTest
+                        self-skips without PostgreSQL. CP392
+                        section 5 forbids calling it passed on
+                        a manual calculation, so it is NOT RUN.
+
+== 17. PARTIAL RUNNER RUN (timed out at the ~175s tool ceiling) ==
+  classified=118  PASS=58  SKIP=60  FAIL=0
+  NOT a full run. 60 of 118 classified suites SKIPPED for want
+  of PostgreSQL - which is the CP391 gap, still open.
+
+== 16. BUILD ==
+  FAIL - Cannot find module '../lightningcss.linux-x64-gnu.node'
+  Cause: node_modules provisioned on Windows; this is a Linux
+  container. Section 2 forbids copying Linux binaries in, and
+  npm ci here would destroy the host's Windows install.
+  => NOT attempted. Must be run on Windows per section 2.
+
+== 18/19/20/21. WHAT IS STILL VERIFIABLE HERE ==
+  npm audit: found 0 vulnerabilities
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+  HASH PASS | server/server.js
+  HASH PASS | server/net/PlayerDisconnectGrace.js
+  HASH PASS | server/services/MatchAbandonmentService.js
+  HASH PASS | server/services/MatchSettlementService.js
+  HASH PASS | src/game3d/gameplay/GameplayScene.js
+  HASH PASS | src/game3d/physics/PhysicsConstants.js
+  HASH PASS | server/payments/signature.js
+  PROTECTED: 7/7 VERIFIED  (server.js unchanged => CP391 did not touch it)
+  server/payments entries : 32  (rail-named: 0)
+  payments.routes routes  : 1
+  raw-body mounts         : 1
+  NOWPayments files       : 7 under server/providers/nowpayments/
+
+== FILES CHANGED BY CP392 ==
+  MODIFIED  scripts/run-tests.mjs                 (section 1 - the only production-side change)
+  MODIFIED  server/tests/TestRunnerParserTest.js   (C1-C8, D1-D5, P4 rewritten on behaviour)
+  ADDED     scripts/cp392-windows-verification.ps1 (performs sections 2-21 on Windows)

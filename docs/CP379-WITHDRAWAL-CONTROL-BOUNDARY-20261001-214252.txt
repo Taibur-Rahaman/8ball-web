@@ -1,0 +1,106 @@
+CP379 WITHDRAWAL CONTROL BOUNDARY
+Timestamp: 2026-10-01T21:42:52Z
+MODE: AUDIT ONLY - no provider/network/compliance/secret/money activation
+
+=== 8. CONCURRENCY: CLASSIFICATION = A / PROTECTED ===
+WithdrawalService.js transaction structure:
+360: * "SELECT wallet FOR UPDATE  <- serialises this USER" - and
+452:        await client.query("BEGIN");
+460:            FOR UPDATE
+470:            await client.query("ROLLBACK");
+512:            await client.query("ROLLBACK");
+530:            await client.query("ROLLBACK");
+592:                await client.query("ROLLBACK");
+613:                await client.query("ROLLBACK");
+671:        await client.query("COMMIT");
+681:        await client.query("ROLLBACK").catch(() => {});
+771: * ---- PLAIN FOR UPDATE, NEVER SKIP LOCKED ----
+779: * The row is already held FOR UPDATE, so `AND status =
+The locked balance read is the FIRST statement after BEGIN:
+        const wallet = await client.query(
+            `
+            SELECT available_balance
+            FROM wallets
+            WHERE user_id = $1
+            FOR UPDATE
+            `,
+Design comments:
+360: * "SELECT wallet FOR UPDATE  <- serialises this USER" - and
+552:        // validating after COMMIT would be an apology.
+771: * ---- PLAIN FOR UPDATE, NEVER SKIP LOCKED ----
+=> two concurrent withdrawals cannot both observe the same available balance;
+   the second blocks on the row lock until the first commits.
+
+=== 7. DUPLICATE WITHDRAWAL: CLASSIFICATION = A / PROTECTED (three layers) ===
+L1 DB unique idempotency index:
+202--- withdrawals_user_id_idempotency_key_key, fall outside that
+203--- pattern, and escape the drift check that exists to catch it.
+204:CREATE UNIQUE INDEX IF NOT EXISTS idx_withdrawals_idempotency
+232:    'Caller-supplied and required. Unique per user - the INSERT '
+L2 unique provider-transaction pair index:
+282:CREATE UNIQUE INDEX IF NOT EXISTS idx_withdrawals_provider_tx
+L3 in-transaction active-count guard (after the FOR UPDATE lock):
+91:export const MAX_ACTIVE_WITHDRAWALS = 3;
+510:        if (active.rows[0].n >= MAX_ACTIVE_WITHDRAWALS) {
+
+=== CORRECTION TO CP378: WITHDRAWAL VOLUME IS CONFIGURED ===
+server/payments/WithdrawalService.js:91  export const MAX_ACTIVE_WITHDRAWALS = 3;
+Enforced at :510 against statuses RESERVED/SUBMITTING/SUBMITTED/REVIEW_REQUIRED.
+Referenced by server/compliance/TransactionMonitoringContract.js:26.
+CP378 reported 'withdrawal volume: none found'. That was MY error:
+  pattern 'MAX_WITHDRAW'   matches MAX_ACTIVE_WITHDRAWALS? False
+  pattern 'MAX_WITHDRAWAL' matches MAX_ACTIVE_WITHDRAWALS? False
+  pattern 'daily'          matches MAX_ACTIVE_WITHDRAWALS? False
+  pattern 'velocity'       matches MAX_ACTIVE_WITHDRAWALS? False
+  pattern 'frequency'      matches MAX_ACTIVE_WITHDRAWALS? False
+  pattern 'per.?user'      matches MAX_ACTIVE_WITHDRAWALS? False
+  The word ACTIVE sits between MAX_ and WITHDRAWALS, so substring patterns miss it.
+
+=== EXHAUSTIVE MAX_/MIN_ SWEEP (the correct method) ===
+MAX_ACTIVE_INTENTS
+MAX_ACTIVE_WITHDRAWALS
+MAX_ADDRESS_LENGTH
+MAX_CORRELATION_ID
+MAX_CREATIONS_PER_WINDOW
+MAX_ID_LENGTH
+MAX_KEYS
+MAX_KEY_LENGTH
+MAX_LABEL
+MAX_NOTE
+MAX_SAFE_INTEGER
+MAX_SUBJECT
+MAX_VALUE_LENGTH
+MAX_VERSION
+MIN_ADDRESS_LENGTH
+No MAX_*AMOUNT or MIN_*AMOUNT constant exists -> the AMOUNT-limit finding stands.
+
+=== 13. CORRECTED WITHDRAWAL CONTROL STATE ===
+  Withdrawal AMOUNT min/max          E / NOT CONFIGURED
+  Withdrawal daily/cumulative AMOUNT E / NOT CONFIGURED
+  Withdrawal concurrent VOLUME       A / CONFIGURED - MAX_ACTIVE_WITHDRAWALS = 3
+  Duplicate withdrawal protection    A / PROTECTED - unique idempotency index
+  Concurrent over-authorization      A / PROTECTED - FOR UPDATE first after BEGIN
+  Provider tx duplicate mapping      A / PROTECTED - unique pair index (012)
+  Ownership gate                     A / EXISTING CONTRACT
+  Review / hold machinery            A / EXISTING, not amount-triggered
+  Provider limits                    E / PROVIDER NOT SELECTED
+  Compliance thresholds              E / POLICY NOT CONFIGURED
+
+=== 12. PROVIDER SUBMISSION ===
+HTTP clients in server/payments + server/wallet + server/reconciliation: 0
+No provider call executed by CP379.
+
+=== 15. PROTECTED HASH BASELINE ===
+PASS | server/server.js
+PASS | server/net/PlayerDisconnectGrace.js
+PASS | server/services/MatchAbandonmentService.js
+PASS | server/services/MatchSettlementService.js
+PASS | src/game3d/gameplay/GameplayScene.js
+PASS | src/game3d/physics/PhysicsConstants.js
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+NO NUMERICAL WITHDRAWAL LIMITS WERE INVENTED. CP379 STATUS: COMPLETE

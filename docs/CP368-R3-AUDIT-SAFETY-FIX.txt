@@ -1,0 +1,57 @@
+CP368-R3 - AUDIT SAFETY FIX
+============================
+Timestamp: 2026-10-01 15:54:49 UTC
+Executing platform: Linux container
+
+== 01 PRODUCTION MODULE EXCLUSION ==
+PRODUCTION_MODULES_EXCLUDED	54
+
+== 02 TEST INVENTORY ==
+ALL_TEST_FILES	259
+PLAYWRIGHT_OR_E2E_CANDIDATES	31
+MONEY_TEST_CANDIDATES	52
+
+== 03 SUPPORT MODULE EXCLUSION ==
+SUPPORT_EXCLUDED	MockPayoutProvider (not in test inventory)
+SUPPORT_EXCLUDED	RecordingPayoutSinks (not in test inventory)
+SUPPORT_EXCLUDED	moneyKeys (not in test inventory)
+
+== 04 SAFE SQL WRITE DETECTION ==
+DEPOSIT_RECONCILIATION_ACTUAL_WRITE_STATEMENTS	0
+DEPOSIT_RECONCILIATION_TOP_LEVEL_SELECT_STATEMENTS	10
+DEPOSIT_RECONCILIATION_WRITE_CHECK	PASS - 0 actual write statements
+CONTROL (detector discriminates, not vacuous):
+  MatchSettlementService.js anchored writes	7
+  EscrowService.js anchored writes	13
+
+== 05 REPOSITORY RUNNER COVERAGE ==
+RUNNER_PRESENT	TRUE
+45:const TEST_DIRS = [
+46-    "server/tests",
+47-    "src/game3d/tests",
+48-    "src/game3d/network/tests",
+49-    "src/game3d/ui/tests",
+50-    "src/network/tests",
+51-    "src/match/tests",
+52-    "src/game3d/table/tests",
+53-    "src/ranking/tests",
+54-    "src/tournament/tests"
+55-];
+56-
+--
+NOT_SUITES:
+82:const NOT_SUITES = new Set(["databaseTest.js"]);
+NOTE: .spec.js files live in e2e/ which is NOT a runner TEST_DIR; npm test does not execute them.
+
+== 07 HASH CHECK ==
+6f41def62050190c1e43c23805ea5121ad44f964312955e2c58b0f1373cd11aa  server/server.js
+6d9affedca4190c54f7594c8660005cd05d3e736a60a64d19695a73a832adb7d  server/net/PlayerDisconnectGrace.js
+ce70f94b5f865717c1ff5ef08946916732eacb3146aa028a19ae7e9cd2a13ce7  server/services/MatchAbandonmentService.js
+d420e08971227dd5932953438e34b2682a67c97470244141414617b8cd8ec4f7  server/services/MatchSettlementService.js
+400391a7cebd8d08022b02dc039e09d88d8aaa8a754ac370bad8ef8cc549b5a7  src/game3d/gameplay/GameplayScene.js
+add149d0317e05dfe7a4d4494069d7dbaeb228ae8288d1cb31aadf8f793e464a  src/game3d/physics/PhysicsConstants.js
+
+== 08 FINAL ==
+No tests executed. No production module imported. No database contacted.
+Expected deposit reconciliation write count: 0. Actual: 0.
+PostgreSQL verification remains UNVERIFIED.

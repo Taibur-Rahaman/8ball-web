@@ -1,0 +1,107 @@
+CP391 - CONTROLLED MONEY-INGRESS PROVIDER SEAM
+generated (UTC): 2026-10-02 18:19:28
+host: linux container - NO PostgreSQL, NO Chromium, Windows-provisioned node_modules
+
+== 1. CANONICAL INGRESS: UNCHANGED SHAPE ==
+  routes declared in payments.routes.js : 1
+  app.use(RAW_BODY_PATH ... in server.js : 1
+  RAW_BODY_PATH                          : "/api/payments/webhook"
+  other routers referencing that path    : 0
+  ingestPaymentEvent( call sites         : 1
+  JSON.parse( call sites (legacy only)   : 1
+
+== 2. FILES CHANGED BY CP391 ==
+  MODIFIED  server/routes/payments.routes.js
+            pre  sha256 D324A6F95ED26E9ED73B7D059BE2B1AFFCB8240121F8C699E7CDBF3844EC5FBD
+            post sha256 7F1F028F9D7CDB3EBA2EDA679AA4FC6B292C3475DBC3E008F0AA7944D9F9215E
+            diff: 304 changed lines
+  MODIFIED  server/providers/nowpayments/adapter.js   (added toEnvelope)
+  MODIFIED  server/tests/WebhookSignatureTest.js      (added L6-L16)
+  MODIFIED  server/tests/RecoveryFailurePathLivenessTest.js (S1 route hash re-baselined)
+  ADDED     server/tests/MoneyIngressProviderDispatchTest.js
+
+  NOT MODIFIED  server/server.js            (no mount change was required)
+  NOT MODIFIED  server/payments/signature.js
+  NOT MODIFIED  server/payments/PaymentEventIngestion.js
+  NOT MODIFIED  server/middleware/rawBody.js
+  NOT MODIFIED  server/services/MatchSettlementService.js
+  NOT MODIFIED  server/services/MatchAbandonmentService.js
+
+== 3. ROUTE PINS - STATICALLY SIMULATED (owning suites are DB-gated) ==
+  ok    WebhookAuthenticity B1/B2 measured order
+  ok    WebhookAuthenticity B3 verify<parse
+  ok    WebhookAuthenticity B4 401 between verify+ingest
+  ok    WebhookAuthenticity B5 verdict is an argument
+  ok    WebhookAuthenticity B7 six functions present
+  ok    WebhookAuthenticity B8 no money SQL
+  ok    WebhookAuthenticity D2/D3 no secret map
+  ok    WebhookAuthenticity Q3 no json({ error.message
+  ok    IngestionIdempotency A11 verify(raw < parse(raw
+  ok    IngestionIdempotency A11b secret<getRawBody
+  ok    IngestionIdempotency R1b 400 near result.reason
+  ok    IngestionIdempotency codes 200/201/dup
+  ok    ReplaySafety verifySignature<JSON.parse
+  ok    ReplaySafety no EXPIRED/STALE/TOO_OLD
+  ok    ConnectionLifecycle verify<ingest
+  ok    ConnectionLifecycle if (raw === null)
+  ok    ConnectionLifecycle no AbortSignal/signal:
+  ok    DuplicatePath L11b NOT signatureVerified: true
+  ok    PaymentEventStateMachine E10 !authentic<ingest
+  ok    PaymentEventIngestion J9 no brand names
+  ---- 20/20 route pins satisfied statically
+
+== 4. SUITES EXECUTED HERE ==
+  MoneyIngressProviderDispatchTest       46 passed, 0 failed, 3 skipped
+  WebhookSignatureTest                   104 passed, 0 failed
+  NowPaymentsAdapterTest                 102 passed, 0 failed
+  NowPaymentsSignatureTest               33 passed, 0 failed
+  PaymentSecurityScannerTest             87 passed, 0 failed
+  DepositSafetyGateTest                  97 passed, 0 failed
+  MoneyRailReadinessTest                 86 passed, 0 failed
+  ReleaseEngineeringTest                 54 passed, 0 failed
+  ProviderNetworkCompatibilityTest       82 passed, 0 failed
+
+== 5. NOT RUN - DB-GATED, AND THEY OWN THE ROUTE PINS ==
+  NOT RUN  WebhookAuthenticityBoundaryTest
+  NOT RUN  WebhookReplayDeliverySafetyTest
+  NOT RUN  IngestionIdempotencyBoundaryTest
+  NOT RUN  WebhookConnectionLifecycleTest
+  NOT RUN  DuplicatePathPoolSafetyTest
+  NOT RUN  PaymentEventStateMachineTest
+  NOT RUN  RecoveryFailurePathLivenessTest
+  NOT RUN  PaymentEventIngestionTest
+  NOT RUN  PaymentEventFlowTest
+  NOT RUN  PaymentConcurrencyTest
+  NOTE: the runner prints PASS 'exit 0' for PaymentEventStateMachineTest and
+        RecoveryFailurePathLivenessTest. Both SELF-SKIPPED. Their route
+        assertions (E10, S1) did NOT execute and are not evidence.
+
+== 6. BUILD / AUDIT / SYNTAX ==
+  npm audit        : found 0 vulnerabilities
+  npm run build    : FAIL - Cannot find module '../lightningcss.linux-x64-gnu.node'
+                     (Windows-provisioned node_modules; unrelated to CP391)
+  node --check     : OK on all 5 changed/added JS files
+  real runner      : TIMED OUT at the ~175s tool ceiling after 117 classified
+                     suites - 59 PASS, 58 SKIP, 0 FAIL. NOT a full run.
+
+== 7. ACTIVATION / APPROVAL STATE ==
+  SUPPORTED_DEPOSIT_NETWORKS   = []
+  DEPOSIT_RAIL_IMPLEMENTED     = false
+  COMPLIANCE_POLICY_CONFIGURED = false
+  ALLOWED_JURISDICTIONS        = []
+
+== 8. INTEGRITY ==
+  HASH PASS | server/server.js
+  HASH PASS | server/net/PlayerDisconnectGrace.js
+  HASH PASS | server/services/MatchAbandonmentService.js
+  HASH PASS | server/services/MatchSettlementService.js
+  HASH PASS | src/game3d/gameplay/GameplayScene.js
+  HASH PASS | src/game3d/physics/PhysicsConstants.js
+  HASH PASS | server/payments/signature.js
+  PROTECTED: 7/7 VERIFIED
+  server/payments entries: 32  (rail-named: 0)
+
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb

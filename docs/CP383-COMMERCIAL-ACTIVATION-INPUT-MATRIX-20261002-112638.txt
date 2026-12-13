@@ -1,0 +1,94 @@
+CP383 COMMERCIAL ACTIVATION INPUT MATRIX
+Timestamp: 2026-10-02T11:26:38Z
+MODE: AUDIT / DECISION INPUT MAPPING ONLY - nothing selected or activated
+
+=== SCRIPT DEFECT: section 22 verifies nothing ===
+Section 22 iterates $protected.Keys, but $protected is never defined in CP383
+(it was defined in CP382). PowerShell yields $null -> foreach runs 0 times ->
+$hashFailures stays 0 -> section 24 prints 'PROTECTED BASELINE: PASS'.
+A PASS from ZERO files checked. The check below was performed properly instead.
+
+=== PROTECTED BASELINE (6 files actually verified) ===
+PASS | server/server.js | 6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA
+PASS | server/net/PlayerDisconnectGrace.js | 6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D
+PASS | server/services/MatchAbandonmentService.js | CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7
+PASS | server/services/MatchSettlementService.js | D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7
+PASS | src/game3d/gameplay/GameplayScene.js | 400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7
+PASS | src/game3d/physics/PhysicsConstants.js | ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A
+PROTECTED BASELINE: PASS  (6 files checked)
+
+=== 2. REPOSITORY SEAMS CONFIRMED PRESENT ===
+  DepositProviderContract.js         510 lines
+  PayoutProviderContract.js          684 lines
+  NetworkActivationContract.js       925 lines
+  ProviderCompatibilityContract.js   1113 lines
+  DestinationOwnershipContract.js    635 lines
+
+=== 3. CURRENT ACTIVATION FLAGS ===
+server/compliance/ComplianceModel.js:202:export const COMPLIANCE_POLICY_CONFIGURED = false;
+server/compliance/ComplianceModel.js:220:export const ALLOWED_JURISDICTIONS = Object.freeze([]);
+server/config/deposits.js:73:export const DEPOSIT_RAIL_IMPLEMENTED = false;
+server/config/deposits.js:96:export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([]);
+server/payments/DepositActivationReadiness.js:1136:export const DEPOSIT_RAIL_STATUS = "NOT_ENABLED";
+server/payments/PayoutProviderContract.js:87:export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
+server/config/payments.js:151:export const WITHDRAWALS_UNAVAILABLE = "WITHDRAWALS_UNAVAILABLE";
+server/payments/payoutProvider.js:41:    NOT_IMPLEMENTED: "PAYOUT_PROVIDER_NOT_IMPLEMENTED"
+
+=== 4. NETWORK MATRIX ===
+  KNOWN  "USDT_ARBITRUM"
+  KNOWN  "USDT_BSC"
+  KNOWN  "USDT_ETHEREUM"
+  KNOWN  "USDT_POLYGON"
+  KNOWN  "USDT_SOLANA"
+  KNOWN  "USDT_TRON"
+  SUPPORTED (deposit): [] ; SUPPORTED (payout): []  -> ACTIVATED: 0
+
+=== 5/6. WITHDRAWAL POLICY SEAMS + SAFETY (re-verified) ===
+91:export const MAX_ACTIVE_WITHDRAWALS = 3;
+225:export function validateWithdrawalRequest(request) {
+452:        await client.query("BEGIN");
+460:            FOR UPDATE
+636:            INSERT INTO withdrawals (
+671:        await client.query("COMMIT");
+859:        await client.query("BEGIN");
+database/migrations/011_withdrawals.sql:204:CREATE UNIQUE INDEX IF NOT EXISTS idx_withdrawals_idempotency
+database/migrations/012_withdrawal_payout.sql:282:CREATE UNIQUE INDEX IF NOT EXISTS idx_withdrawals_provider_tx
+
+=== 7/8. NO COMMERCIAL INTEGRATION ===
+  dependencies (11): @dimforge/rapier3d-compat, bcryptjs, cors, dotenv, express, jsonwebtoken, pg, pixi.js, socket.io, socket.io-client, three
+  vendor/crypto packages: NONE
+  HTTP clients in server/payments: 0
+
+=== 9/10. PRODUCTION GUARDS ===
+165:export const PRODUCTION_DATABASE_NAMES = ["pool_platform"];
+59:export const FORBIDDEN_DATABASE_NAMES = ["pool_platform"];
+  devOnly in server/routes/wallet.routes.js:1
+  devOnly in server/routes/match.routes.js:1
+
+=== 14. TRAVEL RULE (word-boundary terms only, 'beneficiary' correctly excluded) ===
+  hits for \bTravel Rule\b|\bVASP\b|\bIVMS\b|\bTRISA\b|\boriginator\b : 0
+  => NO dedicated seam. Requirement undetermined until jurisdiction/provider known.
+
+=== 15. MONEY UNIT SAFETY ===
+27:export const UNITS_PER_USDT = 1_000_000;
+  parseFloat/toFixed/Math.round/Math.ceil code hits in money paths: 0
+
+=== 13. CONTENTION TESTS EXIST ===
+server/tests/WithdrawalAccountingTest.js:536:        const results = await Promise.allSettled([
+server/tests/WithdrawalAccountingTest.js:618:        const results = await Promise.allSettled([
+server/tests/WithdrawalCancelTest.js:1227:    const racers = await Promise.all([
+server/tests/WithdrawalCancelTest.js:1593:        const racers = await Promise.all([
+
+=== 20. CLASSIFICATION ===
+  A: chokepoint, concurrency, duplicates, MAX_ACTIVE_WITHDRAWALS=3, contention tests,
+     reconciliation, money-unit validation, production DB guard, devOnly guard,
+     provider HTTP absent, protected physics/gameplay baseline
+  C: withdrawal static amount values, withdrawal aggregate amount values
+  EXTERNAL: deposit provider, payout provider, provider limits
+  EXTERNAL/CONFIG: network activation, compliance, ownership mechanism
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+CP383 STATUS: COMPLETE - decision input mapping only.

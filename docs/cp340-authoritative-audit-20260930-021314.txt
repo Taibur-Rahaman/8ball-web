@@ -1,0 +1,1274 @@
+﻿========== CP340 AUTHORITATIVE SHOT AUDIT ==========
+D:\Projects\8ball-web\e2e\cp3131-game-over-render.spec.js:16: //   pool:shotResult -> GameplayScene._reconcileRules (:1156)
+D:\Projects\8ball-web\e2e\cp3131-game-over-render.spec.js:48: //     -> shot.executeShot() -> rules.beginShot()
+D:\Projects\8ball-web\e2e\cp3131-game-over-render.spec.js:925: // shot.executeShot() and rules.beginShot().
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:25: //   pool:shotResult      the server's terminal result
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:26: //   pool:gameOver        the production terminal event(s)
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:41: // `result.winner = opponent.id`. PoolMatchState:987 then maps
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:159: // pool:gameOver handler runs backToLobby() and swaps the view,
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:193: if (event === "pool:shotResult") {
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:196: } else if (event === "pool:gameOver") {
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:731: // ---- A) the terminal pool:shotResult ----
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:765: // ---- B) the bare pool:gameOver ----
+D:\Projects\8ball-web\e2e\cp3134-networked-game-over.spec.js:785: // ---- C) settled / pending pool:gameOver ----
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:28: //     -> pool:shotResult + pool:turnChanged to BOTH clients
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:210: // (PoolMatchState.resolveShot :699-724), NOT from the
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:231: // local controller flag. PoolMatchState:729.
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:2457: *             pool:shotResult arrives - i.e. THE SERVER ANSWERED
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:3326: // only that a mouse moved. pool:shotResult is
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:3655: // pool:shotResult, while the local turn machine
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:3684: //             instant pool:shotResult arrives.
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:3738: //                  when pool:shotResult lands, and
+D:\Projects\8ball-web\e2e\gameplay-shot.spec.js:4290: // a SEPARATE event from pool:shotResult. The two
+D:\Projects\8ball-web\e2e\gameplay-sync.spec.js:239: // serverShotId IS the shot sequence: PoolMatchState
+D:\Projects\8ball-web\e2e\gameplay-sync.spec.js:241: // pool:shotResult payload. There is no separate
+D:\Projects\8ball-web\e2e\gameplay-timeout.spec.js:53: // counting pool:gameOver events: GameplayScene._onGameOver
+D:\Projects\8ball-web\e2e\gameplay-timeout.spec.js:448: // clear(). clear() is called from pool:gameOver
+D:\Projects\8ball-web\e2e\gameplay-timeout.spec.js:478: // pool:gameOver carrying settled !== true clears the
+D:\Projects\8ball-web\e2e\gameplay-timeout.spec.js:725: * pool:gameOver (GameplayScene.js:1692) - it carries `won` for
+D:\Projects\8ball-web\e2e\gameplay-timeout.spec.js:1693: // CP53 clears the clock on pool:gameOver
+D:\Projects\8ball-web\e2e\gameplay-timeout.spec.js:1749: // The authoritative evidence. Client pool:gameOver
+D:\Projects\8ball-web\server\game\PoolMatchState.js:252: export default class PoolMatchState {
+D:\Projects\8ball-web\server\game\PoolMatchState.js:266: // PoolMatchState.create() because Rapier's WASM must
+D:\Projects\8ball-web\server\game\PoolMatchState.js:347: const state = new PoolMatchState(matchId, userIds);
+D:\Projects\8ball-web\server\game\PoolMatchState.js:820: // line AFTER executeShot() returned, so a throw skipped it
+D:\Projects\8ball-web\server\game\PoolMatchState.js:845: outcome = this.simulation.executeShot(
+D:\Projects\8ball-web\server\game\PoolMatchState.js:929: // Rides the existing pool:shotResult. No new event.
+D:\Projects\8ball-web\server\game\PoolMatchState.js:993: // Rides the EXISTING pool:shotResult; no new event.
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:144: executeShot(
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:261: // A second rest check with no callers. executeShot() exits on
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:340: * which PoolMatchState alone could not check, because it does
+D:\Projects\8ball-web\server\net\handleDisconnect.js:39: // drives THIS function - the real one - with real PoolMatchState
+D:\Projects\8ball-web\server\net\handleDisconnect.js:55: *   PoolMatchState.
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:102: *   PoolMatchState. The authoritative view of what is live.
+D:\Projects\8ball-web\server\net\playerPresence.js:6: // PoolMatchState.disconnected is an in-memory Set. It dies with
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:439: // settlePaidMatch, which emits pool:gameOver, but this
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:712: * PoolMatchState. It is not a column, and deliberately does
+D:\Projects\8ball-web\server\services\MatchSettlementService.js:50: //   own simulation (PoolMatchState). Never from a client.
+D:\Projects\8ball-web\server\services\MatchSettlementService.js:352: // It lives in memory in PoolMatchState, which this
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:44: // pool:playerDisconnected, pool:syncState, pool:gameOver,
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:591: const gameOver = waitFor(m1.sb, "pool:gameOver");
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:603: check("12a the OPPONENT received pool:gameOver",
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:643: "a forfeit reuses pool:gameOver by design");
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:653: const outcome = waitFor(sa3, "pool:gameOver");
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:689: const silence = expectSilence(so, "pool:gameOver", 900);
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:866: // settlePaidMatch, which emits pool:gameOver; the durable
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:885: m3.sb.on("pool:gameOver", (p) => gameOvers.push(p));
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:933: check("20f B received EXACTLY ONE pool:gameOver",
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:1008: check("20u NO second pool:gameOver",
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:15: // end to end: a real PoolMatchState holding a real
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:35: import PoolMatchState, {
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:37: } from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:141: return hush(() => PoolMatchState.create(id, [A, B]));
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:506: path.join(SERVER_DIR, "game", "PoolMatchState.js"), "utf8"));
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:516: ["M3 PoolMatchState.js", stateCode]
+D:\Projects\8ball-web\server\tests\DepositSafetyGateTest.js:884: // `unplayable` flag in PoolMatchState: a flag that implies a
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:6: // PoolMatchState instances. No replica of the logic, no Postgres,
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:9: // PoolMatchState is constructed directly rather than through
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:10: // PoolMatchState.create(), which would initialise Rapier's WASM.
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:25: import PoolMatchState from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:178: * PoolMatchState objects, and a recording emitter.
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:187: new PoolMatchState(matchId, userIds)
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:280: "A3 player marked disconnected in PoolMatchState",
+D:\Projects\8ball-web\server\tests\DisconnectOwnershipTest.js:344: "B3 player remains CONNECTED in PoolMatchState",
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:763: // nobody: settlePaidMatch emits pool:gameOver, but this service
+D:\Projects\8ball-web\server\tests\MatchActivityTimestampTest.js:218: const stateSrc = executable(await read("../game/PoolMatchState.js"));
+D:\Projects\8ball-web\server\tests\MatchActivityTimestampTest.js:420: check("E3 PoolMatchState remains database-free",
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:9: // Sections B-H and K-L drive a REAL PoolMatchState containing a
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:51: import PoolMatchState, {
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:53: } from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:220: return hush(() => PoolMatchState.create(id, [A, B]));
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:406: path.join(SERVER_DIR, "game", "PoolMatchState.js"),
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:938: "result.winnerId is derived by PoolMatchState");
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:943: "PoolMatchState.js"), "utf8")));
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:1492: "pool:gameOver", "pool:matchVoided"
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:6: // PoolMatchState instances, a fake scheduler and a recording
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:11: // PoolMatchState is constructed directly rather than through
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:22: import PoolMatchState from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:106: const game = new PoolMatchState(matchId, userIds);
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:382: check("12 a missing PoolMatchState prevents settlement",
+D:\Projects\8ball-web\server\tests\PlayerPresenceTest.js:43: import PoolMatchState from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\PlayerPresenceTest.js:331: poolGames.set(matchId, new PoolMatchState(matchId, userIds));
+D:\Projects\8ball-web\server\tests\PlayerPresenceTest.js:663: const game = new PoolMatchState(matchId, [a, b]);
+D:\Projects\8ball-web\server\tests\PlayerPresenceTest.js:667: check("16a left_at is absent from PoolMatchState",
+D:\Projects\8ball-web\server\tests\PlayingRehydrationTest.js:243: "pool:gameOver",
+D:\Projects\8ball-web\server\tests\PlayingRehydrationTest.js:806: const over = await seen(back, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:248: "pool:gameOver": [],
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:857: await seen(spb, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:861: spb.seen["pool:gameOver"].length === 1,
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:862: `received ${spb.seen["pool:gameOver"].length}`);
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:864: const over = spb.seen["pool:gameOver"][0];
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:918: spb.seen["pool:gameOver"].length === 1 &&
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:25: // The security decision is PoolMatchState.canRematch(), a pure
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:27: // PoolMatchState with a REAL Rapier simulation - the same object
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:33: // PoolMatchState.rematch() still performs the reset mechanics
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:50: import PoolMatchState, {
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:52: } from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:216: return hush(() => PoolMatchState.create(id, [A, B]));
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:694: "pool:gameOver", "pool:matchVoided"
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:16: // deliberately end-to-end: a real PoolMatchState, holding a real
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:19: // calling executeShot() would pass while every link in the chain
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:44: import PoolMatchState, {
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:46: } from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:174: return hush(() => PoolMatchState.create(id, [A, B]));
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:583: ["PoolMatchState.js",
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:584: path.join(SERVER_DIR, "game", "PoolMatchState.js")],
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:10: // PoolMatchState.resolveShot() cleared shotInProgress on the line
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:11: // AFTER executeShot() returned. A throw skipped that line, and the
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:22: // PoolMatchState against a real Rapier simulation and make it
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:39: import PoolMatchState, {
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:41: } from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:92: return hush(() => PoolMatchState.create(id, [A, B]));
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:350: "PoolMatchState.js"), "utf8");
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:352: // PoolMatchState cannot emit ANYTHING. It holds no socket,
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:358: "E1 PoolMatchState has no way to emit at all - no io, " +
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:545: !catchBody.includes("pool:shotResult") &&
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:547: !catchBody.includes("pool:gameOver") &&
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:41: import PoolMatchState, {
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:43: } from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:91: return hush(() => PoolMatchState.create(id, [A, B]));
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:387: "Set belongs to the PoolMatchState",
+D:\Projects\8ball-web\server\tests\ShotReplayGuardTest.js:37: // PoolMatchState is the authoritative boundary and is driven
+D:\Projects\8ball-web\server\tests\ShotReplayGuardTest.js:43: import PoolMatchState, {
+D:\Projects\8ball-web\server\tests\ShotReplayGuardTest.js:45: } from "../game/PoolMatchState.js";
+D:\Projects\8ball-web\server\tests\ShotReplayGuardTest.js:94: hush(() => PoolMatchState.create(id, [A, B]));
+D:\Projects\8ball-web\server\tests\ShotReplayGuardTest.js:481: // The ledger lives on PoolMatchState, which lives in the
+D:\Projects\8ball-web\server\tests\ShotReplayGuardTest.js:748: new URL("../game/PoolMatchState.js", import.meta.url),
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:26: //      no winner, no gameOver, no winnerId, no pool:gameOver,
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:27: //      no pool:shotResult, no settlement call, and no write to
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:285: ["never emits pool:gameOver", /pool:gameOver/],
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:286: ["never emits pool:shotResult", /pool:shotResult/],
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:357: "PoolMatchState.js"), "utf8");
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:363: check("E2 PoolMatchState has no test-rack code",
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:374: /GAME_STATE\s*\n?\s*\} from "\.\/game\/PoolMatchState\.js"/
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:321: "pool:gameOver": [],
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:847: await seen(sa, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:848: await seen(sb, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:850: const over = sa.seen["pool:gameOver"][0];
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:852: check("D1 both players received pool:gameOver",
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:853: sa.seen["pool:gameOver"].length >= 1 &&
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:854: sb.seen["pool:gameOver"].length >= 1);
+D:\Projects\8ball-web\server\tests\TournamentLifecycleTest.js:475: !/PoolMatchState\s*=|class .*PoolState/.test(all));
+D:\Projects\8ball-web\server\tests\TournamentReconnectE2ETest.js:286: "pool:gameOver": [],
+D:\Projects\8ball-web\server\tests\TournamentReconnectE2ETest.js:493: bGameOver: sb.seen["pool:gameOver"].length
+D:\Projects\8ball-web\server\tests\TournamentReconnectE2ETest.js:699: sb.seen["pool:gameOver"].length === before.bGameOver,
+D:\Projects\8ball-web\server\tests\TournamentRestartRecoveryE2ETest.js:321: "pool:gameOver": [],
+D:\Projects\8ball-web\server\server.js:159: import PoolMatchState, {
+D:\Projects\8ball-web\server\server.js:163: // precondition. Already exported by PoolMatchState
+D:\Projects\8ball-web\server\server.js:166: } from "./game/PoolMatchState.js";
+D:\Projects\8ball-web\server\server.js:815: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:835: // Second pool:gameOver, same event name on purpose.
+D:\Projects\8ball-web\server\server.js:841: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:907: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:1517: // emits pool:gameOver and clears the live state. The durable
+D:\Projects\8ball-web\server\server.js:1554: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:1588: // with no winner, so the normal pool:gameOver protocol does
+D:\Projects\8ball-web\server\server.js:1733: socket.emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:2048: // be tested against real PoolMatchState instances - this
+D:\Projects\8ball-web\server\server.js:2549: "pool:shotResult",
+D:\Projects\8ball-web\server\server.js:2664: // This boundary owns the protocol; PoolMatchState owns
+D:\Projects\8ball-web\server\server.js:2772: "pool:shotResult",
+D:\Projects\8ball-web\server\server.js:2827: "pool:gameOver",
+D:\Projects\8ball-web\server\server.js:2833: // pool:gameOver is emitted FIRST, unchanged, so
+D:\Projects\8ball-web\server\server.js:2839: // PoolMatchState from the server's own Rapier
+D:\Projects\8ball-web\server\server.js:2877: // emit pool:gameOver, emit pool:shotResult, call settlement,
+D:\Projects\8ball-web\server\server.js:3238: // PoolMatchState.
+D:\Projects\8ball-web\server\server.js:3290: // The decision now lives in PoolMatchState.canRematch(),
+D:\Projects\8ball-web\server\server.js:3587: await PoolMatchState.create(
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:334: // counts shots within one PoolMatchState and restarts from
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:529: * Payload (server/game/PoolMatchState.js beginShot()):
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:808: * BOTH pool:shotResult and pool:syncState.
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:878: * shotSequence counts shots in a PoolMatchState, and every match
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1093: * @param {object} payload - pool:shotResult or pool:syncState
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1333: * real pool:shotResult always carries both.
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1470: // Reached by BOTH pool:shotResult and pool:syncState -
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1507: // state, reached by BOTH pool:shotResult and
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1525: // pool:shotResult names the player who is next;
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1683: * The adapter already clears on pool:gameOver, and the server
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1778: // main3d.js:305-388 drives from the pool:gameOver payload
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1972: // pool:shotResult (terminal) and then pool:gameOver in
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1977: // later the settled pool:gameOver lands here, and the
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:2069: // both run backToLobby() in main3d's pool:gameOver
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:2324: // that verdict arrives on pool:shotResult. Judging it
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:2939: const record = this.shot.executeShot();
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:3126: const record = this.shot.executeShot();
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:27: // Contract: executeShot() applies force at most once per stroke.
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:206: executeShot() {
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:211: "ShotController: executeShot() called twice " +
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:28: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:609: //     -> PoolMatchState.resolveShot()
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:625: () => PoolMatchState.create("m1", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:805: /** A complete, realistic pool:shotResult payload. */
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:1161: () => PoolMatchState.create("m2", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:1300: // PoolMatchState.rematch() clears seenShotIds, which
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:1350: () => PoolMatchState.create("m3", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:1466: () => PoolMatchState.create("m4", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\AuthoritativeRulesTest.js:1521: () => PoolMatchState.create("m5", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\ClientShotDedupTest.js:21: // seenShotIds lives on the PoolMatchState and dies with it.
+D:\Projects\8ball-web\src\game3d\network\tests\ClientShotDedupTest.js:388: net.socket.handlers["pool:shotResult"]({ serverShotId: 7 });
+D:\Projects\8ball-web\src\game3d\network\tests\ClientShotDedupTest.js:412: net.socket.handlers["pool:shotResult"]({});
+D:\Projects\8ball-web\src\game3d\network\tests\ClientShotDedupTest.js:420: net.socket.handlers["pool:shotResult"]({
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:18: // still held rules.ballInHand === true, and PoolMatchState
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:52: import PoolMatchState, {
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:54: } from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:353: () => PoolMatchState.create("cp64", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:402: () => PoolMatchState.create("cp64b", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:437: () => PoolMatchState.create("cp64c", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:568: // Driven through the real PoolMatchState, so the refusal
+D:\Projects\8ball-web\src\game3d\network\tests\CueBallPlacementNetworkTest.js:571: () => PoolMatchState.create("cp64d", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:5: // The client receives pool:gameOver TWICE - once when the server
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:773: // Cause: pool:shotResult (terminal) arrives while the visual
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:775: // in _pendingServerResult. The settled pool:gameOver then
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:785: /** A terminal pool:shotResult, in the server's real shape. */
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:14: // But shotSequence counts shots inside ONE PoolMatchState and
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:41: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:133: () => PoolMatchState.create(matchId, ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\MatchVoidedClientTest.js:19: // pool:gameOver {settled:true} that a played win uses - see
+D:\Projects\8ball-web\src\game3d\network\tests\MatchVoidedClientTest.js:277: // pool:gameOver the client already handled. Nothing about that
+D:\Projects\8ball-web\src\game3d\network\tests\MatchVoidedClientTest.js:536: "a one-player forfeit reuses pool:gameOver {settled:true}");
+D:\Projects\8ball-web\src\game3d\network\tests\MidShotReconciliationTest.js:35: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\MidShotReconciliationTest.js:147: () => PoolMatchState.create("m", ["a", "b"])
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:46: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:156: () => PoolMatchState.create("cp38", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:48: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:159: () => PoolMatchState.create(id, ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:804: () => PoolMatchState.create("cp37-i", ["userA", "userB"]));
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:7: // Real PoolMatchState + real ServerPoolSimulation (real Rapier,
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:19: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:274: this.broadcast("pool:shotResult", {
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:292: this.broadcast("pool:gameOver", {
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:506: () => PoolMatchState.create("m1", ["userA", "userB"])
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:657: "D1 client missed pool:shotResult entirely",
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:760: const before = sockA.listenerCount("pool:shotResult");
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:770: last.listenerCount("pool:shotResult") === 1,
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:771: `count=${last.listenerCount("pool:shotResult")}`
+D:\Projects\8ball-web\src\game3d\network\tests\ReconnectTest.js:795: () => PoolMatchState.create("m2", ["userC", "userD"])
+D:\Projects\8ball-web\src\game3d\network\tests\TwoClientSyncTest.js:7: // Nothing about the outcome is mocked. A real PoolMatchState
+D:\Projects\8ball-web\src\game3d\network\tests\TwoClientSyncTest.js:24: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\TwoClientSyncTest.js:233: this.broadcast("pool:shotResult", {
+D:\Projects\8ball-web\src\game3d\network\tests\TwoClientSyncTest.js:255: this.broadcast("pool:gameOver", {
+D:\Projects\8ball-web\src\game3d\network\tests\TwoClientSyncTest.js:448: () => PoolMatchState.create("m1", ["userA", "userB"])
+D:\Projects\8ball-web\src\game3d\network\tests\VisualShotTest.js:8: // PoolMatchState runs the real authoritative simulation, and its
+D:\Projects\8ball-web\src\game3d\network\tests\VisualShotTest.js:25: import PoolMatchState from "../../../../server/game/PoolMatchState.js";
+D:\Projects\8ball-web\src\game3d\network\tests\VisualShotTest.js:191: () => PoolMatchState.create("match-1", ["userA", "userB"])
+D:\Projects\8ball-web\src\game3d\network\tests\VisualShotTest.js:348: localNet.socket.deliver("pool:shotResult",
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:31: SHOT_RESULT: "pool:shotResult",
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:35: GAME_OVER: "pool:gameOver",
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:232: // having sent a null deadline. pool:gameOver is the
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:326: // own seenShotIds lives on the PoolMatchState and dies with
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:349: // match's PoolMatchState and means nothing in the next one:
+D:\Projects\8ball-web\src\game3d\tests\PhysicsBoundaryTest.js:31: // Traced from PoolMatchState, ServerPoolSimulation and
+D:\Projects\8ball-web\src\game3d\tests\RenderCadenceIndependenceTest.js:192: g.shot.executeShot();
+D:\Projects\8ball-web\src\game3d\ui\tests\MatchResultViewTest.js:84: /** The real settled pool:gameOver shape. */
+D:\Projects\8ball-web\src\game3d\ui\tests\MatchResultViewTest.js:683: main.indexOf('network.socket.on("pool:gameOver"'),
+D:\Projects\8ball-web\src\game3d\ui\tests\TournamentOverlayTest.js:547: // pool:gameOver - requirement L.
+D:\Projects\8ball-web\src\game3d\ui\tests\TournamentResultViewTest.js:1333: // pool:gameOver and the tournament refetch are separate round
+D:\Projects\8ball-web\src\game3d\ui\MatchResultView.js:10: // On a pool:gameOver that is TERMINAL, in one of exactly two
+D:\Projects\8ball-web\src\game3d\ui\MatchResultView.js:58: // settled pool:gameOver arrives later for the same match, show()
+D:\Projects\8ball-web\src\game3d\ui\MatchResultView.js:207: * @param {object} payload - a pool:gameOver payload
+D:\Projects\8ball-web\src\game3d\ui\MatchResultView.js:247: * @param {object} payload - an accepted pool:gameOver payload
+D:\Projects\8ball-web\src\game3d\ui\MatchResultView.js:363: * @param {object} payload - the pool:gameOver payload
+D:\Projects\8ball-web\src\game3d\ui\MatchResultView.js:439: //   the match is over,       it is a pool:gameOver and it
+D:\Projects\8ball-web\src\game3d\ui\PocketCallUI.js:25: // would be wrong on the server, which is why PoolMatchState
+D:\Projects\8ball-web\src\game3d\ui\TournamentResultView.js:324: * @param {object} payload - a pool:gameOver payload
+D:\Projects\8ball-web\src\game3d\ui\TournamentResultView.js:490: * @param {object} payload - the settled pool:gameOver payload
+D:\Projects\8ball-web\src\game3d\main3d.js:126: // pool:gameOver and pool:matchVoided are already handled by
+D:\Projects\8ball-web\src\game3d\main3d.js:322: network.socket.on("pool:gameOver", (payload) => {
+D:\Projects\8ball-web\server\game\PoolMatchState.js:140: // englishX/englishY are NORMALISED tip offsets: a point in the
+D:\Projects\8ball-web\server\game\PoolMatchState.js:397: if (this.rules.gameOver) {
+D:\Projects\8ball-web\server\game\PoolMatchState.js:592: const englishX =
+D:\Projects\8ball-web\server\game\PoolMatchState.js:593: shot.englishX === undefined ? 0 : shot.englishX;
+D:\Projects\8ball-web\server\game\PoolMatchState.js:595: const englishY =
+D:\Projects\8ball-web\server\game\PoolMatchState.js:596: shot.englishY === undefined ? 0 : shot.englishY;
+D:\Projects\8ball-web\server\game\PoolMatchState.js:599: typeof englishX !== "number" ||
+D:\Projects\8ball-web\server\game\PoolMatchState.js:600: typeof englishY !== "number" ||
+D:\Projects\8ball-web\server\game\PoolMatchState.js:601: !Number.isFinite(englishX) ||
+D:\Projects\8ball-web\server\game\PoolMatchState.js:602: !Number.isFinite(englishY)
+D:\Projects\8ball-web\server\game\PoolMatchState.js:621: Math.hypot(englishX, englishY) >
+D:\Projects\8ball-web\server\game\PoolMatchState.js:693: english: { x: englishX, y: englishY },
+D:\Projects\8ball-web\server\game\PoolMatchState.js:703: * `shot.englishX/englishY` must be the values validateShot
+D:\Projects\8ball-web\server\game\PoolMatchState.js:760: englishX: shot.englishX ?? 0,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:761: englishY: shot.englishY ?? 0,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:792: * englishX/englishY must be the values validateShot returned.
+D:\Projects\8ball-web\server\game\PoolMatchState.js:811: englishX = 0,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:812: englishY = 0,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:820: // line AFTER executeShot() returned, so a throw skipped it
+D:\Projects\8ball-web\server\game\PoolMatchState.js:845: outcome = this.simulation.executeShot(
+D:\Projects\8ball-web\server\game\PoolMatchState.js:848: englishX,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:849: englishY,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:929: // Rides the existing pool:shotResult. No new event.
+D:\Projects\8ball-web\server\game\PoolMatchState.js:986: gameOver: result.gameOver,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:987: winnerId: result.winner
+D:\Projects\8ball-web\server\game\PoolMatchState.js:993: // Rides the EXISTING pool:shotResult; no new event.
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1005: // Deliberately alongside gameOver rather than folded
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1006: // into it. A re-rack is the outcome where gameOver is
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1007: // false and winnerId is null, and the settlement path
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1008: // in server.js keys on gameOver alone - so a re-rack
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1178: matchStatus: this.rules.gameOver
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1206: gameOver: this.rules.gameOver,
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1207: winnerId: this.rules.winner
+D:\Projects\8ball-web\server\game\PoolMatchState.js:1270: if (!this.rules.gameOver) {
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:121: * englishX/englishY say WHERE THE TIP LANDS on the ball, in
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:137: * @param {number} englishX - lateral tip offset, -1..1
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:138: * @param {number} englishY - vertical tip offset, -1..1
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:144: executeShot(
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:147: englishX = 0,
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:148: englishY = 0,
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:170: gameplay.shot.englishX = englishX;
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:171: gameplay.shot.englishY = englishY;
+D:\Projects\8ball-web\server\game\ServerPoolSimulation.js:261: // A second rest check with no callers. executeShot() exits on
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:103: * @param {Function} deps.settleMatch - (matchId, winnerId)
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:208: // ---- GAMEOVER INTERLOCK (arming half) ----
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:213: if (game.rules && game.rules.gameOver === true) {
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:345: // ---- GAMEOVER INTERLOCK (expiry half) ----
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:351: if (game.rules && game.rules.gameOver === true) {
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:395: const winnerId = opponents[0];
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:412: matchId, winnerId
+D:\Projects\8ball-web\server\net\PlayerDisconnectGrace.js:417: return { settled: true, matchId, winnerId, outcome };
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:372: * @param {Function} [deps.settleMatch] - (matchId, winnerId,
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:375: *   gameOver interlock. Legitimately EMPTY after a restart,
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:388: ((matchId, winnerId, options) =>
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:390: matchId, winnerId, options
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:439: // settlePaidMatch, which emits pool:gameOver, but this
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:755: if (game.rules.gameOver === true) {
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:868: if (live.rules.gameOver === true) {
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:959: winnerId: winner.user_id,
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:1121: // ---- GAMEOVER INTERLOCK ----
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:1129: // again under its own lock. No database gameOver flag is
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:1133: if (live && live.rules && live.rules.gameOver === true) {
+D:\Projects\8ball-web\server\services\MatchAbandonmentService.js:1211: winnerId: winner.user_id,
+D:\Projects\8ball-web\server\services\MatchSettlementService.js:123: // server.js and GameOverSettlementTest.
+D:\Projects\8ball-web\server\services\TournamentService.js:965: winnerId: match.winner_id,
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:44: // pool:playerDisconnected, pool:syncState, pool:gameOver,
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:503: state.gameOver === false);
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:591: const gameOver = waitFor(m1.sb, "pool:gameOver");
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:597: const over = await gameOver;
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:603: check("12a the OPPONENT received pool:gameOver",
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:609: over.winnerId === m1.b.id, over.winnerId);
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:643: "a forfeit reuses pool:gameOver by design");
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:653: const outcome = waitFor(sa3, "pool:gameOver");
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:666: seen.winnerId === m1.b.id);
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:689: const silence = expectSilence(so, "pool:gameOver", 900);
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:776: !summary.outcomes[0].winnerId,
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:866: // settlePaidMatch, which emits pool:gameOver; the durable
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:882: // Collect EVERY gameOver B receives, so "exactly one" is
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:884: const gameOvers = [];
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:885: m3.sb.on("pool:gameOver", (p) => gameOvers.push(p));
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:898: gameOvers.length === 0);
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:933: check("20f B received EXACTLY ONE pool:gameOver",
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:934: gameOvers.length === 1,
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:935: `received ${gameOvers.length}: ` +
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:936: JSON.stringify(gameOvers));
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:938: const over = gameOvers[0] || {};
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:943: check("20h winnerId is B, the player who stayed",
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:944: over.winnerId === m3.b.id && over.winnerId !== m3.a.id,
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:945: over.winnerId);
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:1008: check("20u NO second pool:gameOver",
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:1009: gameOvers.length === 1,
+D:\Projects\8ball-web\server\tests\AbandonmentSocketIntegrationTest.js:1010: `received ${gameOvers.length}`);
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:84: function shotInput(calledPocket, englishY = 0) {
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:91: englishY,
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:109: const original = shot.executeShot.bind(shot);
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:113: shot.executeShot = function instrumented() {
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:116: const heldX = shot.englishX;
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:117: const heldY = shot.englishY;
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:164: englishX: verdict.english.x,
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:165: englishY: verdict.english.y,
+D:\Projects\8ball-web\server\tests\CalledPocketAuthorityTest.js:385: played.accepted.englishX === 0 &&
+D:\Projects\8ball-web\server\tests\DeploymentConfigTest.js:408: /inFlightSettlements \+= 1;[\s\S]{0,200}settleMatch\(matchId, winnerId\)[\s\S]{0,120}inFlightSettlements -= 1/
+D:\Projects\8ball-web\server\tests\DepositDispositionBoundaryTest.js:2886: const winnerId = winner === 0 ? a.op : b.op;
+D:\Projects\8ball-web\server\tests\DepositDispositionBoundaryTest.js:2892: [row.id])).acknowledged_by) === winnerId);
+D:\Projects\8ball-web\server\tests\DepositDispositionBoundaryTest.js:2898: winnerId);
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:148: const fn = async (matchId, winnerId, options) => {
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:149: calls.push({ matchId, winnerId, options });
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:150: if (impl) return impl(matchId, winnerId, options);
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:197: onMatchSettled: (matchId, winnerId, outcome) =>
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:198: settledEvents.push({ matchId, winnerId, outcome }),
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:266: t.settler.calls[0].winnerId === BOB,
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:279: summary.outcomes[0].winnerId === BOB);
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:357: !("winnerId" in t.voider.calls[0].options) &&
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:367: !summary.outcomes[0].winnerId,
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:480: t.settler.calls[0].winnerId === BOB,
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:511: [M1, { matchId: M1, rules: { gameOver: true } }]
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:525: check("18 gameOver interlock blocks the forfeit",
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:608: t.settler.calls[0].winnerId === BOB,
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:763: // nobody: settlePaidMatch emits pool:gameOver, but this service
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:789: t.settledEvents[0].winnerId === BOB &&
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:790: t.settledEvents[0].winnerId !== ALICE,
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:791: t.settledEvents[0].winnerId);
+D:\Projects\8ball-web\server\tests\MatchAbandonmentServiceTest.js:943: settler.calls[0].winnerId === BOB,
+D:\Projects\8ball-web\server\tests\MatchActivityTimestampTest.js:555: /gameOver === true/.test(reader),
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:28: // power, englishX, englishY, clientShotId - plus x/z for a
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:33: // englishX/englishY are a normalised CUE-TIP OFFSET, not an
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:227: over: match.rules.gameOver,
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:496: ["D19 englishX NaN", { englishX: NaN }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:497: ["D20 englishY NaN", { englishY: NaN }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:498: ["D21 englishX Infinity", { englishX: Infinity }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:499: ["D22 englishY -Infinity", { englishY: -Infinity }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:500: ["D23 englishX as a string", { englishX: "0.5" }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:501: ["D24 englishY as a string", { englishY: "0.5" }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:502: ["D25 englishX enormous", { englishX: 1e308 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:503: ["D26 englishY enormous negative", { englishY: -1e308 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:504: ["D27 englishX far outside the disc",
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:505: { englishX: 50, englishY: 0 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:511: { englishX: 0.8, englishY: 0.8 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:513: ["D29 englishX null", { englishX: null }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:515: { englishX: { x: 0.5 }, englishY: 0 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:516: ["D31 english as an array", { englishX: [0.5], englishY: 0 }]
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:535: ["D32 english (1, 0)", { englishX: 1, englishY: 0 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:536: ["D33 english (0, 1)", { englishX: 0, englishY: 1 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:537: ["D34 english (-1, 0)", { englishX: -1, englishY: 0 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:538: ["D35 english (0, -1)", { englishX: 0, englishY: -1 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:541: ["D36 english (0.6, 0.8)", { englishX: 0.6, englishY: 0.8 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:544: { englishX: 0.3, englishY: -0.4 }],
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:546: { englishX: 0, englishY: 0 }]
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:570: GOOD_SHOT().englishX === undefined &&
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:571: GOOD_SHOT().englishY === undefined);
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:576: englishX: undefined,
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:577: englishY: undefined
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:596: /englishX/.test(serverCode) && /englishY/.test(serverCode),
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:597: "englishX/englishY must be destructured, not dropped");
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:600: /validateShot\([^)]*englishX[^)]*englishY/s.test(serverCode),
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:936: /settlePaidMatch\(\s*matchId\s*,\s*result\.winnerId\s*\)/
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:938: "result.winnerId is derived by PoolMatchState");
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:941: /winnerId:\s*result\.winner[\s\S]{0,80}userIdForSeat/
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:965: blockAt(settleFn, settleFn.indexOf("!matchId || !winnerId"))
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:987: match.rules.gameOver = true;
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:998: check("H12 the gameOver check runs FIRST, before identity",
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:1017: // validateShot() checks rules.gameOver explicitly.
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:1068: "needs an explicit gameOver check");
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:1093: match.rules.gameOver = true;
+D:\Projects\8ball-web\server\tests\PlayAuthorityTest.js:1492: "pool:gameOver", "pool:matchVoided"
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:14: // on the instance for the gameOver interlock; everything else -
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:104: function makeGame(matchId, userIds, { gameOver = false } = {}) {
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:111: value: { gameOver },
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:135: const fn = async (matchId, winnerId, ...rest) => {
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:136: calls.push({ matchId, winnerId, rest });
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:137: if (impl) return impl(matchId, winnerId);
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:147: gameOver = false
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:153: poolGames.set(id, makeGame(id, users, { gameOver }));
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:239: const t = build({ gameOver: true });
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:243: check("16 gameOver=true does NOT arm",
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:316: t.settler.calls[0].winnerId === BOB,
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:320: t.settler.calls[0].winnerId !== ALICE);
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:337: t.settler.calls[0].winnerId === ALICE);
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:396: t.poolGames.get(M1).rules.gameOver = true;
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:400: check("17 gameOver before expiry -> NO forfeit settlement",
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:535: t.settler.calls[0].winnerId === CAROL,
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:557: t.settler.calls[0].winnerId === BOB);
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:648: winnerId: ALICE,
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:653: if (prop === "winnerId" || prop === "winner" ||
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:678: t.settler.calls[0].winnerId === BOB,
+D:\Projects\8ball-web\server\tests\PlayerDisconnectGraceTest.js:760: /settleMatch:\s*\(matchId, winnerId\) =>\s*\n?\s*settlePaidMatch\(matchId, winnerId\)/
+D:\Projects\8ball-web\server\tests\PlayingRehydrationTest.js:243: "pool:gameOver",
+D:\Projects\8ball-web\server\tests\PlayingRehydrationTest.js:806: const over = await seen(back, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\PlayingRehydrationTest.js:809: over?.settled === true && over?.winnerId === k.ub.id,
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:225: * one paidGame:started" and "no second gameOver" assertable
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:248: "pool:gameOver": [],
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:857: await seen(spb, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:860: check("I2 the remaining player got EXACTLY ONE gameOver",
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:861: spb.seen["pool:gameOver"].length === 1,
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:862: `received ${spb.seen["pool:gameOver"].length}`);
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:864: const over = spb.seen["pool:gameOver"][0];
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:870: over.winnerId === pb.id && over.winnerId !== pa.id,
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:871: over.winnerId);
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:902: // MatchVoidedClientTest and GameOverSettlementTest; what
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:907: typeof over.winnerId === "string" &&
+D:\Projects\8ball-web\server\tests\PlaySocketIntegrationTest.js:918: spb.seen["pool:gameOver"].length === 1 &&
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:11: //   3. the board re-racks - gameOver false, winner null,
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:223: gameOver: match.rules.gameOver,
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:269: match.rules.gameOver === false);
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:282: check("R1d gameOver is still false - nothing was reset",
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:283: match.rules.gameOver === false);
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:393: match.rules.gameOver = true;
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:406: check("R4a gameOver is still true - not resurrected",
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:407: match.rules.gameOver === true);
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:442: match.rules.gameOver = true;
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:444: match.rules.gameOver = false;
+D:\Projects\8ball-web\server\tests\RematchAuthorityTest.js:694: "pool:gameOver", "pool:matchVoided"
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:10: // adapter has put englishX/englishY on the wire since it was
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:18: // browser renders with. Setting englishX on a test controller and
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:19: // calling executeShot() would pass while every link in the chain
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:102: function shotInput(englishX, englishY) {
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:112: if (englishX !== undefined) {
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:113: input.englishX = englishX;
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:116: if (englishY !== undefined) {
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:117: input.englishY = englishY;
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:129: * ShotController3D.executeShot and snapshots immediately after
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:139: const original = shot.executeShot.bind(shot);
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:143: shot.executeShot = function instrumented() {
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:147: const heldX = shot.englishX;
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:148: const heldY = shot.englishY;
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:156: recordX: record.englishX,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:157: recordY: record.englishY,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:207: englishX: verdict.english.x,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:208: englishY: verdict.english.y,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:377: launches[0].heldX === input.englishX &&
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:378: launches[0].heldY === input.englishY,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:386: played.accepted.englishX === 0.6 &&
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:387: played.accepted.englishY === 0.8,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:388: `broadcast=(${played.accepted.englishX}, ` +
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:389: `${played.accepted.englishY})`);
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:392: played.accepted.englishX !== 0 ||
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:393: played.accepted.englishY !== 0);
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:403: played.accepted.englishX === launches[0].heldX &&
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:404: played.accepted.englishY === launches[0].heldY);
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:452: // and ShotController3D used to keep englishX/englishY across
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:516: shot.englishX === 0 && shot.englishY === 0,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:517: `(${shot.englishX}, ${shot.englishY})`);
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:543: englishX: 0.6,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:544: englishY: -0.8,
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:641: /englishX:\s*this\.shot\.englishX/.test(m[0]) &&
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:642: /englishY:\s*this\.shot\.englishY/.test(m[0])),
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:687: client.shot.englishX = broadcast.englishX;
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:688: client.shot.englishY = broadcast.englishY;
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:703: c.heldX === broadcast.englishX &&
+D:\Projects\8ball-web\server\tests\ServerEnglishAuthorityTest.js:704: c.heldY === broadcast.englishY);
+D:\Projects\8ball-web\server\tests\ServerParseTest.js:26: //      GameOverSettlementTest - read it with readFile and match it
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:11: // AFTER executeShot() returned. A throw skipped that line, and the
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:96: * Replaces the authoritative simulation's executeShot with one
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:105: const original = match.simulation.executeShot;
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:107: match.simulation.executeShot = () => {
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:112: match.simulation.executeShot = original;
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:180: over: match.rules.gameOver,
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:216: match.rules.gameOver === false &&
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:329: "gameOver" in result &&
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:330: "winnerId" in result &&
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:545: !catchBody.includes("pool:shotResult") &&
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:547: !catchBody.includes("pool:gameOver") &&
+D:\Projects\8ball-web\server\tests\ShotFailureContainmentTest.js:589: ...SHOT(), englishX: 5, englishY: 5
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:255: const restore = match.simulation.executeShot;
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:256: match.simulation.executeShot = () => {
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:268: match.simulation.executeShot = restore;
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:405: over: match.rules.gameOver,
+D:\Projects\8ball-web\server\tests\ShotIdentityTest.js:429: match.rules.gameOver === before.over &&
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:26: //      no winner, no gameOver, no winnerId, no pool:gameOver,
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:27: //      no pool:shotResult, no settlement call, and no write to
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:285: ["never emits pool:gameOver", /pool:gameOver/],
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:286: ["never emits pool:shotResult", /pool:shotResult/],
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:288: ["never sets gameOver", /\.gameOver\s*=[^=]/],
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:290: ["never sets winnerId", /winnerId\s*=[^=]/],
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:295: ["never calls executeShot", /executeShot\(/],
+D:\Projects\8ball-web\server\tests\TestRackProductionSafetyTest.js:335: /game\.rules\.gameOver[\s\S]{0,120}ALREADY_OVER/.test(seam));
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:321: "pool:gameOver": [],
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:847: await seen(sa, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:848: await seen(sb, "pool:gameOver", 1);
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:850: const over = sa.seen["pool:gameOver"][0];
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:852: check("D1 both players received pool:gameOver",
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:853: sa.seen["pool:gameOver"].length >= 1 &&
+D:\Projects\8ball-web\server\tests\TournamentE2ESmokeTest.js:854: sb.seen["pool:gameOver"].length >= 1);
+D:\Projects\8ball-web\server\tests\TournamentFinalisationRecoveryE2ETest.js:306: async function resolveMatch(matchId, winnerId) {
+D:\Projects\8ball-web\server\tests\TournamentFinalisationRecoveryE2ETest.js:311: [matchId, winnerId]);
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:471: const winnerId = seatsOfA[0];
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:477: [matchA.id, winnerId]
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:551: [tournament.id, [winnerId, loserId]]
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:564: statusOf(winnerId) !== "ELIMINATED",
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:565: String(statusOf(winnerId)));
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:579: matchA.id, winnerId);
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:671: s.user_id === winnerId ||
+D:\Projects\8ball-web\server\tests\TournamentMatchE2ETest.js:684: finalAfter.rows[0].id, winnerId);
+D:\Projects\8ball-web\server\tests\TournamentPostgresIntegrationTest.js:225: async function playMatch(matchId, winnerId) {
+D:\Projects\8ball-web\server\tests\TournamentPostgresIntegrationTest.js:230: .settleMatch(matchId, winnerId);
+D:\Projects\8ball-web\server\tests\TournamentReconnectE2ETest.js:286: "pool:gameOver": [],
+D:\Projects\8ball-web\server\tests\TournamentReconnectE2ETest.js:493: bGameOver: sb.seen["pool:gameOver"].length
+D:\Projects\8ball-web\server\tests\TournamentReconnectE2ETest.js:699: sb.seen["pool:gameOver"].length === before.bGameOver,
+D:\Projects\8ball-web\server\tests\TournamentRestartRecoveryE2ETest.js:321: "pool:gameOver": [],
+D:\Projects\8ball-web\server\tests\TurnTimeoutTest.js:21: // board - rules.gameOver, shotInProgress and currentUserId - and
+D:\Projects\8ball-web\server\tests\TurnTimeoutTest.js:254: rules: { gameOver: extra.gameOver === true },
+D:\Projects\8ball-web\server\tests\TurnTimeoutTest.js:264: settleMatch: (matchId, winnerId, options) =>
+D:\Projects\8ball-web\server\tests\TurnTimeoutTest.js:266: matchId, winnerId, options
+D:\Projects\8ball-web\server\tests\TurnTimeoutTest.js:765: [over, liveBoard(a, { gameOver: true })],
+D:\Projects\8ball-web\server\server.js:421: if (game.rules && game.rules.gameOver === true) {
+D:\Projects\8ball-web\server\server.js:730: function settlePaidMatch(matchId, winnerId) {
+D:\Projects\8ball-web\server\server.js:732: if (!matchId || !winnerId) {
+D:\Projects\8ball-web\server\server.js:737: `winner=${winnerId})`
+D:\Projects\8ball-web\server\server.js:780: .settleMatch(matchId, winnerId)
+D:\Projects\8ball-web\server\server.js:789: `[settle] match=${matchId} winner=${winnerId} ` +
+D:\Projects\8ball-web\server\server.js:815: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:817: winnerId,
+D:\Projects\8ball-web\server\server.js:835: // Second pool:gameOver, same event name on purpose.
+D:\Projects\8ball-web\server\server.js:840: // understands {matchId, winnerId} still works.
+D:\Projects\8ball-web\server\server.js:841: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:843: winnerId,
+D:\Projects\8ball-web\server\server.js:898: `winner=${winnerId}: ${error.message}`,
+D:\Projects\8ball-web\server\server.js:907: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:909: winnerId,
+D:\Projects\8ball-web\server\server.js:1420: settleMatch: (matchId, winnerId) =>
+D:\Projects\8ball-web\server\server.js:1421: settlePaidMatch(matchId, winnerId)
+D:\Projects\8ball-web\server\server.js:1430: // poolGames is handed over for the gameOver interlock only. After
+D:\Projects\8ball-web\server\server.js:1517: // emits pool:gameOver and clears the live state. The durable
+D:\Projects\8ball-web\server\server.js:1525: onMatchSettled: (matchId, winnerId, outcome) => {
+D:\Projects\8ball-web\server\server.js:1554: io.to(`match:${matchId}`).emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:1556: winnerId,
+D:\Projects\8ball-web\server\server.js:1588: // with no winner, so the normal pool:gameOver protocol does
+D:\Projects\8ball-web\server\server.js:1714: const { status, winner_id: winnerId } = result.rows[0];
+D:\Projects\8ball-web\server\server.js:1718: if (status === "CANCELLED" && winnerId === null) {
+D:\Projects\8ball-web\server\server.js:1733: socket.emit("pool:gameOver", {
+D:\Projects\8ball-web\server\server.js:1735: winnerId,
+D:\Projects\8ball-web\server\server.js:2430: // englishX/englishY are read, validated, and then used - by
+D:\Projects\8ball-web\server\server.js:2438: // Reading `data.englishX` here again would re-derive it, and
+D:\Projects\8ball-web\server\server.js:2478: englishX,
+D:\Projects\8ball-web\server\server.js:2479: englishY,
+D:\Projects\8ball-web\server\server.js:2511: englishX,
+D:\Projects\8ball-web\server\server.js:2512: englishY,
+D:\Projects\8ball-web\server\server.js:2549: "pool:shotResult",
+D:\Projects\8ball-web\server\server.js:2584: englishX: english.x,
+D:\Projects\8ball-web\server\server.js:2585: englishY: english.y,
+D:\Projects\8ball-web\server\server.js:2772: "pool:shotResult",
+D:\Projects\8ball-web\server\server.js:2806: turnDeadline: result.gameOver === true
+D:\Projects\8ball-web\server\server.js:2809: turnPhase: result.gameOver === true
+D:\Projects\8ball-web\server\server.js:2824: if (result.gameOver) {
+D:\Projects\8ball-web\server\server.js:2827: "pool:gameOver",
+D:\Projects\8ball-web\server\server.js:2828: { matchId, winnerId: result.winnerId }
+D:\Projects\8ball-web\server\server.js:2833: // pool:gameOver is emitted FIRST, unchanged, so
+D:\Projects\8ball-web\server\server.js:2838: // The winner is result.winnerId, derived by
+D:\Projects\8ball-web\server\server.js:2844: settlePaidMatch(matchId, result.winnerId);
+D:\Projects\8ball-web\server\server.js:2876: // It does not declare a winner, set gameOver, set winnerId,
+D:\Projects\8ball-web\server\server.js:2877: // emit pool:gameOver, emit pool:shotResult, call settlement,
+D:\Projects\8ball-web\server\server.js:2956: if (game.rules.gameOver) {
+D:\Projects\8ball-web\server\server.js:2990: // expectedWinnerId is its opponent, by the SAME seat
+D:\Projects\8ball-web\server\server.js:2993: // winnerId against a value computed BEFORE the shot,
+D:\Projects\8ball-web\server\server.js:2997: const expectedWinnerId =
+D:\Projects\8ball-web\server\server.js:3011: expectedWinnerId,
+D:\Projects\8ball-web\server\server.js:3025: gameOver: game.rules.gameOver,
+D:\Projects\8ball-web\server\server.js:3209: // shotResult, no turnChanged - because every one of those
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:316: // see _onServerShotResult().
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:499: net.onShotResult((p) => this._onServerShotResult(p));
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:531: *     direction: {x, z}, power, englishX, englishY }
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:598: this.lastShotEnglish = {
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:599: x: Number.isFinite(payload.englishX) ? payload.englishX : 0,
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:600: y: Number.isFinite(payload.englishY) ? payload.englishY : 0
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:767: _onServerShotResult(payload) {
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:775: this._receiveAuthoritativeState(payload);
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:814: _receiveAuthoritativeState(state) {
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:990: * The server has already answered. _receiveAuthoritativeState
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1431: * applyAuthoritativeState() - there is no second
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1444: const diff = this.applyAuthoritativeState(payload);
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1513: // applyAuthoritativeState, so begin() previews from the
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1665: return this._receiveAuthoritativeState(payload);
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:1975: // _receiveAuthoritativeState HOLDS it in
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:2617: englishX: this.shot.englishX,
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:2618: englishY: this.shot.englishY,
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:2672: * englishX/englishY on the controller and a widget still
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:3304: englishX: this.shot.englishX,
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:3305: englishY: this.shot.englishY,
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:3549: // applyAuthoritativeState does when it resurrects a
+D:\Projects\8ball-web\src\game3d\gameplay\GameplayScene.js:3706: applyAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\gameplay\PocketController.js:371: * and applyAuthoritativeState has already decided them.
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:67: this.englishX = 0;
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:68: this.englishY = 0;
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:130: this.englishX = tip.x;
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:131: this.englishY = tip.y;
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:250: // With englishX/englishY at 0 this returns exactly zero on
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:259: englishX: this.englishX,
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:260: englishY: this.englishY,
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:273: englishX: this.englishX,
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:274: englishY: this.englishY,
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:317: this.englishX = 0;
+D:\Projects\8ball-web\src\game3d\gameplay\ShotController3D.js:318: this.englishY = 0;
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:774: // replay is running, so _receiveAuthoritativeState HOLDS it
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:851: // _receiveAuthoritativeState takes the HOLD branch.
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:854: const held = scene._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\GameOverSettlementTest.js:949: scene._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:25: // _receiveAuthoritativeState returned undefined.
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:194: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:215: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:238: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:244: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:249: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:257: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:266: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:285: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:291: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:297: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:311: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:326: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:331: hush(() => s._receiveAuthoritativeState(at(A, {
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:343: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:360: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:363: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:375: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:391: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:433: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:446: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:454: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:468: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:484: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:506: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\MatchBoundaryFreshnessTest.js:512: hush(() => s._receiveAuthoritativeState(
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:12: // neither: applyAuthoritativeState() would resurrect a ball the
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:182: hush(() => s.applyAuthoritativeState(SNAPSHOT));
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:206: hush(() => s.applyAuthoritativeState(SNAPSHOT));
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:241: hush(() => s.applyAuthoritativeState(SNAPSHOT));
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:270: hush(() => s.applyAuthoritativeState(SNAPSHOT));
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:314: hush(() => s.applyAuthoritativeState(potted));
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:358: hush(() => s.applyAuthoritativeState(SNAPSHOT));
+D:\Projects\8ball-web\src\game3d\network\tests\PocketAnimationRecoveryTest.js:359: hush(() => s.applyAuthoritativeState(SNAPSHOT));
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:365: hush(() => s._receiveAuthoritativeState(stale));
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:498: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:508: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:517: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:529: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:543: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:558: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:568: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:582: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:601: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:608: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:622: hush(() => s._receiveAuthoritativeState({
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:875: s.shot.englishX === 0 && s.shot.englishY === 0);
+D:\Projects\8ball-web\src\game3d\network\tests\PostAcceptRecoveryTest.js:881: hush(() => s._receiveAuthoritativeState(newer));
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:242: "englishX", "englishY", "matchId", "power"
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:249: payload.englishX === 0 && payload.englishY === 0,
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:250: `(${payload.englishX}, ${payload.englishY})`
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:277: second.payload.englishX === 0.6 &&
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:278: second.payload.englishY === -0.8,
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:280: ? `(${second.payload.englishX}, ` +
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:281: `${second.payload.englishY})`
+D:\Projects\8ball-web\src\game3d\network\tests\ShotRoutingTest.js:292: "englishX", "englishY", "matchId", "power"
+D:\Projects\8ball-web\src\game3d\network\tests\StalledReplayFallbackTest.js:449: // _onServerShotResult records lastServerResult and then
+D:\Projects\8ball-web\src\game3d\network\tests\StalledReplayFallbackTest.js:455: hush(() => s._onServerShotResult(result));
+D:\Projects\8ball-web\src\game3d\network\tests\VisualShotTest.js:374: "I1 applyAuthoritativeState ran on the held result",
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:405: englishX = 0,
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:406: englishY = 0,
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:428: englishX,
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:429: englishY,
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:439: englishX,
+D:\Projects\8ball-web\src\game3d\network\PoolNetworkAdapter.js:440: englishY,
+D:\Projects\8ball-web\src\game3d\physics\CueStrike.js:159: * @param {number} args.englishX - lateral tip offset, -1..1
+D:\Projects\8ball-web\src\game3d\physics\CueStrike.js:160: * @param {number} args.englishY - vertical tip offset, -1..1
+D:\Projects\8ball-web\src\game3d\physics\CueStrike.js:168: englishX,
+D:\Projects\8ball-web\src\game3d\physics\CueStrike.js:169: englishY,
+D:\Projects\8ball-web\src\game3d\physics\CueStrike.js:174: const tip = normaliseTipOffset(englishX, englishY);
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:103: function expectedRatio(englishX, englishY) {
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:105: const tip = normaliseTipOffset(englishX, englishY);
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:128: englishX: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:129: englishY: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:149: englishX: ex,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:150: englishY: ey,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:195: englishX: ex,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:196: englishY: ey,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:286: englishX: 50,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:287: englishY: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:310: englishX: ex,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:311: englishY: ey,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:349: englishX: ex,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:350: englishY: ey,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:380: direction: ALONG_Z, speed: 8, englishX: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:381: englishY: 0.7, mass: M, radius: R
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:385: direction: ALONG_Z, speed: 32, englishX: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:386: englishY: 0.7, mass: M, radius: R
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:406: direction: ALONG_Z, speed: 20, englishX: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:407: englishY: 0.25, mass: M, radius: R
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:411: direction: ALONG_Z, speed: 20, englishX: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:412: englishY: 0.5, mass: M, radius: R
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:431: async function shoot(englishX, englishY, power = 0.3) {
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:454: gameplay.shot.englishX = englishX;
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:455: gameplay.shot.englishY = englishY;
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:631: direction: ALONG_Z, speed: 20, englishX: ex,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:632: englishY: ey, mass: M, radius: R
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:665: direction: ALONG_Z, speed: 20, englishX: 0,
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:666: englishY: 0, mass: M, radius: R
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:685: gameplay.shot.englishX = 0.6;
+D:\Projects\8ball-web\src\game3d\tests\CueStrikeTest.js:686: gameplay.shot.englishY = -0.8;
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:9: // Screen y grows DOWNWARD. englishY grows UPWARD, toward follow.
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:11: // the top of the widget sends englishY = -1: the player asks for
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:428: shot.englishX === 0 && shot.englishY === 0);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:433: near(shot.englishX, 0.3) && near(shot.englishY, -0.4),
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:434: `(${shot.englishX}, ${shot.englishY})`);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:439: near(shot.englishX, 0.6) && near(shot.englishY, 0.8),
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:440: `(${shot.englishX}, ${shot.englishY})`);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:454: shot.englishX === 0 && shot.englishY === 0 &&
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:455: Number.isFinite(shot.englishX) &&
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:456: Number.isFinite(shot.englishY),
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:457: `(${shot.englishX}, ${shot.englishY})`);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:471: shot.englishX === tip.x && shot.englishY === tip.y;
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:497: h.ui.y === -1 && shot.englishY === -1,
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:498: `ui ${h.ui.y}, shot ${shot.englishY}`);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:504: shot.englishX === 0 && shot.englishY === 0);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:510: shot.englishX === h.ui.x && shot.englishY === h.ui.y);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:743: gameplay.englishUI.x === gameplay.shot.englishX &&
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:744: gameplay.englishUI.y === gameplay.shot.englishY,
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:746: `shot (${gameplay.shot.englishX}, ` +
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:747: `${gameplay.shot.englishY})`);
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:753: gameplay.englishUI.x === gameplay.shot.englishX &&
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:754: gameplay.englishUI.y === gameplay.shot.englishY &&
+D:\Projects\8ball-web\src\game3d\tests\EnglishInputTest.js:755: gameplay.shot.englishX === 0);
+D:\Projects\8ball-web\src\game3d\tests\RenderCadenceIndependenceTest.js:147: // (englishX/englishY are hard-coded 0), including a
+D:\Projects\8ball-web\src\game3d\ui\CueBallEnglishUI.js:15: // englishX is measured along `s = up x d` (see CueStrike), so the
+D:\Projects\8ball-web\src\game3d\ui\CueBallEnglishUI.js:376: * Screen y grows DOWNWARD; englishY grows UPWARD, toward
+D:\Projects\8ball-web\src\game3d\ui\CueBallEnglishUI.js:378: * send englishY = -1 and the player would get draw where they
+D:\Projects\8ball-web\src\game3d\ui\CueBallEnglishUI.js:455: // emitted englishX / englishY and the server payload are
+
+ENGLISH INPUT
+
+  widget centre (76, 824)  radius 48px
+
+  -- A. centre --
+  PASS  A1 the widget starts at centre-ball
+  PASS  A2 a press on the centre emits exactly (0, 0)
+
+  -- B. cardinal mapping - the Y-inversion regression --
+  PASS  B1 the harness agrees that screen y grows downward
+  PASS  B2 TOP of the widget is follow -> (0, 1)
+  PASS  B3 BOTTOM of the widget is draw -> (0, -1)
+  PASS  B4 RIGHT of the widget -> (1, 0)
+  PASS  B5 LEFT of the widget -> (-1, 0)
+
+  -- C. diagonal --
+  PASS  C1 a 45-degree drag lands on (0.7071, 0.7071)
+  PASS  C2 and its magnitude is 1
+  PASS  C3 an interior diagonal is not clamped
+
+  -- D. outside the disc --
+  PASS  D1 (3, 4) is brought back to (0.6, 0.8)
+  PASS  D2 which is on the boundary
+  PASS  D3 and the direction is unchanged
+  PASS  D4 a wild drag cannot escape the disc
+  PASS  D5 the widget never stores an out-of-disc value
+
+  -- F. the controller setter --
+  PASS  F1 a fresh controller is centre-ball
+  PASS  F2 an in-disc value is stored unchanged
+  PASS  F3 an out-of-disc value is normalised, not rejected
+  PASS  F4 NaN becomes centre-ball, never NaN
+  PASS  F5 Infinity becomes centre-ball, never NaN
+  PASS  F6 -Infinity becomes centre-ball, never NaN
+  PASS  F7 a string becomes centre-ball, never NaN
+  PASS  F8 null becomes centre-ball, never NaN
+  PASS  F9 setEnglish is normaliseTipOffset, not a copy of it
+
+  -- G. reset --
+  PASS  G1 a drag put english on both widget and controller
+  PASS  G2 the controller is back to centre
+  PASS  G3 and the widget indicator is back to centre
+  PASS  G4 the invariant holds: widget === controller
+  PASS  G5 the tip dot is drawn at the centre
+  PASS  G6 reset() does not emit
+
+  -- J/K. pointer behaviour, mouse and touch --
+  PASS  J1 a mouse drag emitted on down and on every move
+  PASS  J2 and settled on the last position
+  PASS  J3 the drag is over after pointerup
+  PASS  J4 a move with no drag in progress is ignored
+  PASS  K1 a touch drag steers the selector
+  PASS  K2 pointerType touch is not treated differently
+  PASS  K3 a second pointer cannot steer the drag
+  PASS  K4 pointercancel ends the drag
+
+  -- L. ball in hand --
+  PASS  L1 a disabled widget ignores a press
+  PASS  L2 and is marked disabled for styling
+  PASS  L3 and is not interactive
+  PASS  L4 re-enabling restores interaction
+  PASS  L5 and the disabled marker is gone
+  PASS  L6 disabling mid-drag abandons the drag
+
+  -- E/M. through the real strike, and the real scene --
+  PASS  E0 the scene built an english widget and wired it
+
+    follow w=(95.10, 0.00)
+    draw   w=(-95.10, 0.00)
+    centre w=(0.00, 0.00)
+  PASS  E1 dragging to the TOP produces FOLLOW - omega.x > 0
+  PASS  E2 dragging to the BOTTOM produces DRAW - omega.x < 0
+  PASS  E3 and they are exact opposites
+  PASS  M1 a centre drag still launches with exactly zero spin
+  PASS  E4 dragging RIGHT spins about -y
+  PASS  E5 widget and controller never disagree
+  PASS  E6 and still agree after a reset
+
+  52 passed, 0 failed
+
+
+SHOT ROUTING
+
+  PASS  A1 offline scene is not a network match
+  PASS  A2 offline release moves the cue ball
+  PASS  A3 offline applied exactly one impulse
+  PASS  B1 scene reports a network match
+  PASS  B2 canPlayerShoot true when connected and my turn
+  PASS  B3 release emitted pool:shot
+  PASS  B4 payload carries input only
+  PASS  B5 a centre-ball shot sends exactly zero english
+  PASS  B6 the SELECTED english reaches the payload
+  PASS  B7 and the payload keys are still input-only
+  PASS  B8 no raw angular velocity rode along with it
+  PASS  C1 no local impulse was applied
+  PASS  C2 cue ball never moved locally
+  PASS  D1 adapter is not authoritative while disconnected
+  PASS  D2 canPlayerShoot false while disconnected
+  PASS  D3 NO shot was sent
+  PASS  E1 NO local impulse
+  PASS  E2 NO physics outcome - cue ball at rest
+  PASS  E3 did not silently fall back to local authority
+  PASS  F1 repeated releases emit only one shot
+  PASS  F2 still no local impulse
+  PASS  G1 canPlayerShoot false when not my turn
+  PASS  G2 no shot sent out of turn
+  PASS  G3 no local impulse out of turn
+
+24 passed, 0 failed
+
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+
+========== CP309-C CONFIG ==========
+configDir (=> webServer cwd)  = D:\Projects\8ball-web
+webServer.command             = npx vite --port 5173 --strictPort --host 127.0.0.1
+webServer.url                 = http://127.0.0.1:5173
+webServer.reuseExistingServer = true
+launchOptions.args (IN EFFECT)= ["--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows","--use-angle=d3d11"]
+baseline args (NOT used)      = ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+  --use-angle=d3d11 present   = true
+  --use-gl=swiftshader absent = true
+  --use-gl=angle absent       = true
+====================================
+
+[WebServer] 
+[WebServer]   VITE v8.2.0  ready in 1429 ms
+[WebServer] 
+[WebServer]   Γ₧£  Local:   http://127.0.0.1:5173/
+[api] Γùç injected env (0) from .env // tip: Γùê encrypted .env [www.dotenvx.com]
+[api] 
+[api] ================================================
+BROWSER GAMEPLAY QA MODE
+NON-PRODUCTION ONLY
+DB=8ball_integration_22936_1790712852370
+[api] REAL DEPOSIT=DISABLED
+[api] REAL PAYOUT=DISABLED
+[api] DEV MONEY ENDPOINTS=LIVE (NODE_ENV is not production)
+[api]   /test-credit, /test-settle, /test-refund and the
+  /api/match/test-* routes will respond to an
+  authenticated caller, for their own user only.
+[api]   Same exposure as `npm run server`. Loopback only.
+ABANDONMENT SWEEPS=ON (production default)
+COMPLIANCE POLICY=TEST OVERRIDE, THIS PROCESS ONLY
+  COMPLIANCE_POLICY_CONFIGURED is still false in
+  reviewed source. Nothing here changes it.
+================================================
+
+[api] Γùç injected env (0) from .env // tip: Γîÿ override existing { override: true }
+[api] Γùç injected env (0) from .env // tip: Γîÿ suppress logs { quiet: true }
+[api] Server running on port 3000
+node.exe : [api] ==============================================================
+At line:1 char:1
++ & "D:\Node/node.exe" "D:\Node/node_modules/npm/bin/npx-cli.js" playwr ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([api] =========...===============:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[api]   !! NODE_ENV IS NOT SET !!
+
+  Development-only endpoints that MOVE REAL MONEY are
+  reachable by any authenticated user:
+
+    POST /api/wallet/:userId/test-credit
+    POST /api/wallet/:userId/test-debit
+    POST /api/wallet/:userId/test-lock
+    POST /api/wallet/test-settle
+    POST /api/wallet/test-refund
+    POST /api/match/test-*
+
+  This is correct for local development and UNSAFE for
+  a deployment. Use:  npm start
+==============================================================
+[api] [abandon] durable PLAYING reconciliation scheduled in 120000ms (post-restart reconnect window).
+[api] [schema] up to date.
+[api] [qa] application pool verified on 8ball_integration_22936_1790712852370
+[qa] listening on http://127.0.0.1:3000
+[api] [qa] vite: npm run dev   then open http://localhost:5173
+[qa] sign in as playerA and playerB (npm run seed)
+
+[api] [payouts] recovery inert: PAYOUT_PROVIDER_NOT_IMPLEMENTED. No payout was submitted and no attempt was consumed.
+
+[e2e] backend on http://127.0.0.1:3000  database 8ball_integration_22936_1790712852370
+
+
+Running 1 test using 1 worker
+
+
+========== CP309-C CONFIG ==========
+configDir (=> webServer cwd)  = D:\Projects\8ball-web
+webServer.command             = npx vite --port 5173 --strictPort --host 127.0.0.1
+webServer.url                 = http://127.0.0.1:5173
+webServer.reuseExistingServer = true
+launchOptions.args (IN EFFECT)= ["--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows","--use-angle=d3d11"]
+baseline args (NOT used)      = ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+  --use-angle=d3d11 present   = true
+  --use-gl=swiftshader absent = true
+  --use-gl=angle absent       = true
+====================================
+
+[api] [socket] connected: Q-LLkiC0Uwev06h7AAAC user: e2e_shot_a (d4a238cd-45bf-44cf-992e-49b7ff50520e)
+[api] [socket] connected: 43uoC2DcXbtvM2GdAAAD user: e2e_shot_b (394557b4-e7e1-4667-b695-14b7f2aecb93)
+
+[CP68 ENV]
+  browser  = chromium
+  flags    = --use-gl=swiftshader, --disable-renderer-backgrounding, --disable-backgrounding-occluded-windows
+  (flags as CONFIGURED; the GL line below is what is ACTUALLY active)
+  WEBGL_VENDOR   = "Google Inc. (Intel)"
+  WEBGL_RENDERER = "ANGLE (Intel, Intel(R) Arc(TM) A380 Graphics (0x000056A5) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  WEBGL_VERSION  = "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  unmaskedInfo   = true
+
+[api] [matchmaking] request user=d4a238cd-45bf-44cf-992e-49b7ff50520e mode=1V1 entryFee=10000000
+[api] [matchmaking] no eligible waiting match for entryFee=10000000 - creating
+[api] [matchmaking] CREATED user=d4a238cd-45bf-44cf-992e-49b7ff50520e match=bd26186b-0ae5-4e1e-9876-560eda8af707 seat=1
+[api] Matchmaking: d4a238cd-45bf-44cf-992e-49b7ff50520e ΓåÆ bd26186b-0ae5-4e1e-9876-560eda8af707
+[api] [matchmaking] request user=394557b4-e7e1-4667-b695-14b7f2aecb93 mode=1V1 entryFee=10000000
+[api] [matchmaking] candidate match=bd26186b-0ae5-4e1e-9876-560eda8af707 players=1 seat=2
+[api] [matchmaking] JOINED user=394557b4-e7e1-4667-b695-14b7f2aecb93 match=bd26186b-0ae5-4e1e-9876-560eda8af707 seat=2
+Matchmaking: 394557b4-e7e1-4667-b695-14b7f2aecb93 ΓåÆ bd26186b-0ae5-4e1e-9876-560eda8af707
+[api] PAID GAME STARTED: bd26186b-0ae5-4e1e-9876-560eda8af707
+[e2e][CP67 TIMING] end of the english block:
+    +     0ms  (     0ms)  B clicked PLAY - started_at is written here
+    +   808ms  (   808ms)  A completed the gameplay handoff
+    +   828ms  (    20ms)  B completed the gameplay handoff
+    +   924ms  (    96ms)  preA/preB snapshots
+    +   940ms  (    16ms)  section 11 input-safety assertions
+    +   958ms  (    18ms)  canvasGeometry(pageA)
+    +  1057ms  (    99ms)  selectEnglish(pageA) - real mouse
+    +  1077ms  (    20ms)  afterPick englishSnapshot(pageA)
+
+[e2e][CP64 TIMING] phase budget against the 90s FIRST_TURN_TIMEOUT_MS measured from started_at:
+    +     0ms  (     0ms)  B clicked PLAY - started_at is written here
+    +   808ms  (   808ms)  A completed the gameplay handoff
+    +   828ms  (    20ms)  B completed the gameplay handoff
+    +   924ms  (    96ms)  preA/preB snapshots
+    +   940ms  (    16ms)  section 11 input-safety assertions
+    +   958ms  (    18ms)  canvasGeometry(pageA)
+    +  1057ms  (    99ms)  selectEnglish(pageA) - real mouse
+    +  1077ms  (    20ms)  afterPick englishSnapshot(pageA)
+    +  1166ms  (    89ms)  A's break gesture complete (mouse.up)
+
+
+[CP67 SHOT1] A real-mouse break
+  aim={"x":350.7482783009712,"y":360} dragY=410 expectedPower~0.227
+  pendingShot captured in flight: true
+  A console errors: []
+  A page errors   : []
+
+[api] [pool] shot resolved match=bd26186b-0ae5-4e1e-9876-560eda8af707 first=1 potted=[] foul=true (192 steps, 708ms)
+
+[CP66 AUTH] shot #1 captured into Node
+  A broadcast = {"shotId":"efc1b9ae-138f-415b-870a-72841b2851d0","serverShotId":1,"englishX":0,"englishY":-0.900000254313151,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  B broadcast = {"shotId":"efc1b9ae-138f-415b-870a-72841b2851d0","serverShotId":1,"englishX":0,"englishY":-0.900000254313151,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  A serverShotId=1 next=394557b4-e7e1-4667-b695-14b7f2aecb93 ballInHand=true
+  B serverShotId=1 next=394557b4-e7e1-4667-b695-14b7f2aecb93
+
+
+[CP64 foul diagnostic]
+  foul          = true
+  foulReason    = "OTHER"
+  scratch       = false
+  railContact   = false
+  offTableBalls = []
+  pocketed      = []
+  firstContact  = 1
+  legal         = false
+  B agrees      = foul true, reason "OTHER"
+
+
+[CP87 SECOND TURN START] B
+  {"adapterMatchId":"bd26186b-0ae5-4e1e-9876-560eda8af707","localPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","currentPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":true,"shotInProgress":false,"pendingShot":null,"lastShotId":"efc1b9ae-138f-415b-870a-72841b2851d0","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":true,"isNetworkMatch":true,"canPlayerShoot":false,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":0,"y":0},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--disabled","elementAtAim":null,"aimHitsCanvas":null}
+
+[CP75 PLACE] B: ball-in-hand active; placing
+[CP82 PLACE SEARCH] B candidates=25 examined=25 validCandidates=11 selected=(656,360) searchEvaluateMs=12
+[CP82 PLACEMENT] B selected=(656,360) world={"x":0,"z":0.1624937653541565} appVerdict="VALID"
+[CP77 CANDIDATE 1] B point=(656,360) hoverValid=true reason="VALID" preview={"x":0,"z":0.1642521240234369} active=true
+[CP78 MID-PRESS] B isPowering=true inputEnabled=true touchAiming=false isOrbiting=false elementAtAim="CANVAS" aimHitsCanvas=true ballInHandActive=true turnState="BALLS_MOVING"
+[api] [CP84 SERVER PLACEMENT] match=bd26186b-0ae5-4e1e-9876-560eda8af707 player=394557b4-e7e1-4667-b695-14b7f2aecb93 result=ACCEPTED
+[CP77 AFTER PRESS] B active=false rulesBallInHand=false hoverValid=true reason="VALID" preview={"x":0,"z":0.1642521172761917}
+[CP75 PLACE] B: cue ball placed
+
+[CP280 PLACEMENT] B  (searchEvaluateMs=12, candidatesTried=1)
+        0ms  +     0ms  START
+        8ms  +     8ms  BALL_IN_HAND_READ
+        8ms  +     0ms  SEARCH_START
+       20ms  +    12ms  SEARCH_DONE
+       23ms  +     3ms  C1_HOVER_START
+       48ms  +    24ms  C1_HOVER_DONE
+       59ms  +    12ms  C1_VALIDATE_DONE
+       69ms  +    10ms  C1_MOUSEDOWN
+       81ms  +    12ms  C1_MIDPRESS_READ
+       91ms  +    10ms  C1_MOUSEUP
+      101ms  +    10ms  C1_AFTERPRESS_READ
+      109ms  +     8ms  C1_CLEAR_POLL_DONE
+
+
+[CP68 TURN READY] B immediately before the stroke:
+  {"adapterMatchId":"bd26186b-0ae5-4e1e-9876-560eda8af707","localPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","currentPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":true,"shotInProgress":false,"pendingShot":null,"lastShotId":"efc1b9ae-138f-415b-870a-72841b2851d0","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":false,"isNetworkMatch":true,"canPlayerShoot":true,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":656.1031494140625,"y":360},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--interactive","elementAtAim":null,"aimHitsCanvas":null}
+
+[CP74 BUDGET] timeline to this point:
+    +     0ms  (     0ms)  B clicked PLAY - started_at is written here
+    +   808ms  (   808ms)  A completed the gameplay handoff
+    +   828ms  (    20ms)  B completed the gameplay handoff
+    +   924ms  (    96ms)  preA/preB snapshots
+    +   940ms  (    16ms)  section 11 input-safety assertions
+    +   958ms  (    18ms)  canvasGeometry(pageA)
+    +  1057ms  (    99ms)  selectEnglish(pageA) - real mouse
+    +  1077ms  (    20ms)  afterPick englishSnapshot(pageA)
+    +  1166ms  (    89ms)  A's break gesture complete (mouse.up)
+    +  2036ms  (   870ms)  A: shot #1 authoritative result observed
+    +  2061ms  (    25ms)  B TURN CLOCK STARTS (30s) - echo captured
+    +  2112ms  (    51ms)  cosmetic barrier not required before B's turn
+    +  2151ms  (    39ms)  drawA/drawB reset reads DONE
+    +  2161ms  (    10ms)  B placement START (ball-in-hand)
+    +  2271ms  (   110ms)  B placement DONE
+    +  2280ms  (     9ms)  bPreShot DONE - B about to stroke
+
+
+[CP83 BEFORE B SHOT]
+  {"adapterMatchId":"bd26186b-0ae5-4e1e-9876-560eda8af707","localPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","currentPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":true,"shotInProgress":false,"pendingShot":null,"lastShotId":"efc1b9ae-138f-415b-870a-72841b2851d0","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":false,"isNetworkMatch":true,"canPlayerShoot":true,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":656.1031494140625,"y":360},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--interactive","elementAtAim":null,"aimHitsCanvas":null}
+
+
+[CP83 AFTER B SHOT GESTURE]
+  {"adapterMatchId":"bd26186b-0ae5-4e1e-9876-560eda8af707","localPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","currentPlayerId":"394557b4-e7e1-4667-b695-14b7f2aecb93","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":false,"shotInProgress":true,"pendingShot":{"clientShotId":"9e12ffae-8cb1-404d-b6d5-dc92dfabefa1","direction":{"x":0,"z":-1},"power":0.22727272727272727,"englishX":0,"englishY":0,"calledPocket":null},"lastShotId":"9e12ffae-8cb1-404d-b6d5-dc92dfabefa1","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":false,"isNetworkMatch":true,"canPlayerShoot":false,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":350.748291015625,"y":360},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--interactive","elementAtAim":"CANVAS","aimHitsCanvas":true}
+  aim={"x":350.7482783009712,"y":360}
+  expectedPower~0.227
+
+[api] [pool] shot resolved match=bd26186b-0ae5-4e1e-9876-560eda8af707 first=1 potted=[] foul=false (187 steps, 140ms)
+
+[CP66 SHOT2] shot #2 captured into Node
+  B broadcast = {"shotId":"9e12ffae-8cb1-404d-b6d5-dc92dfabefa1","serverShotId":2,"englishX":0,"englishY":0,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  A broadcast = {"shotId":"9e12ffae-8cb1-404d-b6d5-dc92dfabefa1","serverShotId":2,"englishX":0,"englishY":0,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  B serverShotId=2 foul=false reason=null first=1 potted=[] rail=true
+  A serverShotId=2 next=d4a238cd-45bf-44cf-992e-49b7ff50520e
+  shot#1 serverShotId=1 -> shot#2 serverShotId=2
+
+
+[CP90 TURN AGREEMENT] server nextPlayerId=d4a238cd-45bf-44cf-992e-49b7ff50520e - both clients adopted it
+
+
+[CP88 RESET CHECK] A after both shots
+  controller={"x":0,"y":0} widget={"x":0,"y":0} tip="translate(0px, 0px)"
+
+[e2e] english: widget 96x96px at (76, 644)  authoritative englishY: draw(break)=-0.900000254313151 untouched=0  pendingShot captured in flight: true
+[e2e] english leakage: drawer A controller back to (0, 0)  next shooter B pre-shot (0, 0)  authoritative broadcast (0, 0)
+
+[CP285 ARGS] second process will launch with ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+[CP285 PROCESS]
+  distinct Browser instances = true
+  shared browser version     = 151.0.7922.34
+  isolated browser version   = 151.0.7922.34
+  shared browser pid         = not exposed
+  isolated browser pid       = not exposed
+
+[CP285 CONTROL]  A, B and SHARED are all in ONE Chromium process
+round=1
+  A       (gameplay) wall=15ms pageWork=0.5ms pageNow=10199 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=22ms pageWork=0.4ms pageNow=10213 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=1026ms pageWork=0.4ms pageNow=2952 hidden=false visibility=visible focus=true
+round=2
+  A       (gameplay) wall=25ms pageWork=0.1ms pageNow=11272 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=11ms pageWork=0.1ms pageNow=11282 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=13ms pageWork=0.2ms pageNow=3030 hidden=false visibility=visible focus=true
+round=3
+  A       (gameplay) wall=19ms pageWork=0ms pageNow=11313 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=16ms pageWork=0ms pageNow=11328 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=17ms pageWork=0ms pageNow=3081 hidden=false visibility=visible focus=true
+round=4
+  A       (gameplay) wall=12ms pageWork=0ms pageNow=11362 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=604ms pageWork=0.1ms pageNow=11959 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=26ms pageWork=0ms pageNow=3721 hidden=false visibility=visible focus=true
+
+[CP285 ISOLATED]  a SECOND Chromium process, same flags, same URL, same idle state as SHARED
+round=1
+  ISOLATED(idle)     wall=5922ms pageWork=0.4ms pageNow=8049 hidden=false visibility=visible focus=true
+round=2
+  ISOLATED(idle)     wall=43ms pageWork=0.1ms pageNow=8073 hidden=false visibility=visible focus=true
+round=3
+  ISOLATED(idle)     wall=77ms pageWork=0ms pageNow=8120 hidden=false visibility=visible focus=true
+round=4
+  ISOLATED(idle)     wall=56ms pageWork=0ms pageNow=8192 hidden=false visibility=visible focus=true
+
+[CP284 PROBE]
+round=1
+  B wall=16ms pageWork=0.1ms loopWall=9ms loopWork=0ms pageNow=20290 hidden=false visibility=visible focus=true active=BODY
+  A wall=9ms pageWork=0.1ms loopWall=8ms loopWork=0ms pageNow=20314 hidden=false visibility=visible focus=true active=BODY
+round=2
+  B wall=16ms pageWork=0ms loopWall=13ms loopWork=0ms pageNow=20334 hidden=false visibility=visible focus=true active=BODY
+  A wall=15ms pageWork=0ms loopWall=13ms loopWork=0ms pageNow=20363 hidden=false visibility=visible focus=true active=BODY
+round=3
+  B wall=29ms pageWork=0ms loopWall=17ms loopWork=0ms pageNow=20393 hidden=false visibility=visible focus=true active=BODY
+  A wall=23ms pageWork=0ms loopWall=45ms loopWork=0ms pageNow=20446 hidden=false visibility=visible focus=true active=BODY
+round=4
+  B wall=21ms pageWork=0ms loopWall=13ms loopWork=0ms pageNow=20507 hidden=false visibility=visible focus=true active=BODY
+  A wall=17ms pageWork=0.1ms loopWall=15ms loopWork=0ms pageNow=20541 hidden=false visibility=visible focus=true active=BODY
+
+[CP284 PROBE REVERSE]
+round=1
+  A wall=15ms pageWork=0ms loopWall=16ms loopWork=0ms pageNow=20571 hidden=false visibility=visible focus=true active=BODY
+  B wall=18ms pageWork=0.1ms loopWall=14ms loopWork=0ms pageNow=20603 hidden=false visibility=visible focus=true active=BODY
+round=2
+  A wall=11ms pageWork=0ms loopWall=12ms loopWork=0ms pageNow=20632 hidden=false visibility=visible focus=true active=BODY
+  B wall=16ms pageWork=0ms loopWall=13ms loopWork=0.1ms pageNow=20657 hidden=false visibility=visible focus=true active=BODY
+round=3
+  A wall=18ms pageWork=0.1ms loopWall=10ms loopWork=0.1ms pageNow=20692 hidden=false visibility=visible focus=true active=BODY
+  B wall=12ms pageWork=0ms loopWall=13ms loopWork=0ms pageNow=20711 hidden=false visibility=visible focus=true active=BODY
+round=4
+  A wall=18ms pageWork=0.1ms loopWall=16ms loopWork=0ms pageNow=20745 hidden=false visibility=visible focus=true active=BODY
+  B wall=14ms pageWork=0.1ms loopWall=13ms loopWork=0ms pageNow=20772 hidden=false visibility=visible focus=true active=BODY
+
+[CP64 PERF] A (gameplay, settled)
+  evaluate #1 = 14 ms
+  evaluate #2 = 28 ms
+  evaluate #3 = 6 ms
+  page-clock advance between calls = [33,7] ms
+
+[CP64 PERF] A (gameplay, settled) RAF samples
+  elapsed              = 2006 ms
+  frames               = 121
+  averageFrameInterval = 17 ms
+  maxFrameGap          = 19 ms
+
+[CP64 PERF] B (gameplay, settled)
+  evaluate #1 = 14 ms
+  evaluate #2 = 10 ms
+  evaluate #3 = 15 ms
+  page-clock advance between calls = [13,14] ms
+
+[CP64 PERF] B (gameplay, settled) RAF samples
+  elapsed              = 2002 ms
+  frames               = 121
+  averageFrameInterval = 17 ms
+  maxFrameGap          = 19 ms
+[CP64 latency] A (gameplay, settled)
+  point={"x":640,"y":360} element="CANVAS" sceneLive=true canvasPresent=true
+  A (gameplay, settled) mouse.move = 17 ms
+  A (gameplay, settled) mouse.down = 9 ms
+  A (gameplay, settled) mouse.up   = 9 ms
+  A (gameplay, settled) evaluate   = 8 ms
+[CP64 latency] B (gameplay, settled)
+  point={"x":640,"y":360} element="CANVAS" sceneLive=true canvasPresent=true
+  B (gameplay, settled) mouse.move = 14 ms
+  B (gameplay, settled) mouse.down = 5 ms
+  B (gameplay, settled) mouse.up   = 7 ms
+  B (gameplay, settled) evaluate   = 10 ms
+[e2e] shot resolved: serverShotId=1 foul=true legal=false potted=[] power~0.227
+[api] [socket] disconnected: Q-LLkiC0Uwev06h7AAAC reason: transport close (current socket; marked away in 1 match(es), 1 persisted, 1 grace timer(s) live)
+[api] [socket] disconnected: 43uoC2DcXbtvM2GdAAAD reason: transport close (current socket; marked away in 1 match(es), 1 persisted, 2 grace timer(s) live)
+  ok 1 [chromium] ΓÇ║ e2e\gameplay-shot.spec.js:2570:5 ΓÇ║ gameplay shot ΓÇ║ a real mouse shot reaches the server and both clients (27.5s)
+[e2e] dropped 8ball_integration_22936_1790712852370
+
+  1 passed (50.4s)
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+

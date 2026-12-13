@@ -1,0 +1,138 @@
+﻿========== CP341-R CORRECTED REAL MULTI-TURN ==========
+
+
+FullName      : D:\Projects\8ball-web\e2e\gameplay-shot.spec.js
+Length        : 195438
+LastWriteTime : 26-Sep-26 10:14:48 PM
+
+
+
+
+========== CP309-C CONFIG ==========
+configDir (=> webServer cwd)  = D:\Projects\8ball-web
+webServer.command             = npx vite --port 5173 --strictPort --host 127.0.0.1
+webServer.url                 = http://127.0.0.1:5173
+webServer.reuseExistingServer = true
+launchOptions.args (IN EFFECT)= ["--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows","--use-angle=d3d11"]
+baseline args (NOT used)      = ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+  --use-angle=d3d11 present   = true
+  --use-gl=swiftshader absent = true
+  --use-gl=angle absent       = true
+====================================
+
+Listing tests:
+  [chromium] ΓÇ║ authenticated-lobby.spec.js:54:5 ΓÇ║ authenticated lobby ΓÇ║ signs in through the real UI and reaches the lobby
+  [chromium] ΓÇ║ cp286-browser-process.spec.js:201:5 ΓÇ║ CP286 browser process micro-experiment ΓÇ║ shared vs isolated Chromium process wall-clock latency
+  [chromium] ΓÇ║ cp287-active-gameplay-scheduling.spec.js:313:5 ΓÇ║ CP287 active gameplay scheduling ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp288-active-gameplay-scheduling.spec.js:342:5 ΓÇ║ CP288 active gameplay scheduling, sweeps off ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp289-raf-scheduling.spec.js:537:5 ΓÇ║ CP289 bounded RAF scheduling ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp290-render-isolation.spec.js:568:5 ΓÇ║ CP290 render-loop isolation ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp291-render-loop-isolation-micro.spec.js:357:5 ΓÇ║ CP291 minimal render-loop isolation ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp292-physics-vs-renderer.spec.js:565:5 ΓÇ║ CP292 physics vs renderer isolation ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp293-render-call-duration.spec.js:618:5 ΓÇ║ CP293 render call duration ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp294-webgl-forensics.spec.js:724:5 ΓÇ║ CP294 WebGL forensics ΓÇ║ wall-clock latency in active gameplay vs an idle page
+  [chromium] ΓÇ║ cp295-graphics-path-ab.spec.js:743:5 ΓÇ║ CP295 graphics-path A/B ΓÇ║ SwiftShader vs an alternative ANGLE backend, same workload
+  [chromium] ΓÇ║ cp298-playwright-launch-audit.spec.js:3:1 ΓÇ║ CP298 effective Playwright launch audit
+  [chromium] ΓÇ║ cp301-webserver-minimal.spec.js:13:1 ΓÇ║ CP301 minimal browser launch
+  [chromium] ΓÇ║ cp309-mobile-visual.spec.js:951:9 ΓÇ║ CP309-C mobile visual QA ΓÇ║ real gameplay visual audit at 375x667
+  [chromium] ΓÇ║ cp309-mobile-visual.spec.js:951:9 ΓÇ║ CP309-C mobile visual QA ΓÇ║ real gameplay visual audit at 390x844
+  [chromium] ΓÇ║ cp309-mobile-visual.spec.js:951:9 ΓÇ║ CP309-C mobile visual QA ΓÇ║ real gameplay visual audit at 430x932
+  [chromium] ΓÇ║ cp309-mobile-visual.spec.js:1085:5 ΓÇ║ CP309-C mobile visual QA ΓÇ║ venue sweep at 390x844
+  [chromium] ΓÇ║ cp309-mobile-visual.spec.js:1257:5 ΓÇ║ CP309-C mobile visual QA ΓÇ║ CP328 clean-geometry venue sweep at 390x844
+  [chromium] ΓÇ║ cp311-mobile-interaction.spec.js:518:9 ΓÇ║ CP311 mobile interaction QA ΓÇ║ mobile interaction at 375x667
+  [chromium] ΓÇ║ cp311-mobile-interaction.spec.js:518:9 ΓÇ║ CP311 mobile interaction QA ΓÇ║ mobile interaction at 390x844
+  [chromium] ΓÇ║ cp311-mobile-interaction.spec.js:518:9 ΓÇ║ CP311 mobile interaction QA ΓÇ║ mobile interaction at 430x932
+  [chromium] ΓÇ║ cp311-mobile-interaction.spec.js:1111:5 ΓÇ║ CP311 mobile interaction QA ΓÇ║ a real touch shot reaches the authoritative path
+  [chromium] ΓÇ║ cp3131-game-over-render.spec.js:305:9 ΓÇ║ CP313.1 game-over render path ΓÇ║ an early 8-ball ends the game and renders the card at 375x667
+  [chromium] ΓÇ║ cp3131-game-over-render.spec.js:305:9 ΓÇ║ CP313.1 game-over render path ΓÇ║ an early 8-ball ends the game and renders the card at 390x844
+  [chromium] ΓÇ║ cp3131-game-over-render.spec.js:305:9 ΓÇ║ CP313.1 game-over render path ΓÇ║ an early 8-ball ends the game and renders the card at 430x932
+  [chromium] ΓÇ║ cp3134-networked-game-over.spec.js:447:5 ΓÇ║ CP313.4B authoritative networked game-over ΓÇ║ two clients observe the same authoritative winner
+  [chromium] ΓÇ║ gameplay-shot.spec.js:2570:5 ΓÇ║ gameplay shot ΓÇ║ a real mouse shot reaches the server and both clients
+  [chromium] ΓÇ║ gameplay-sync.spec.js:1552:5 ΓÇ║ gameplay synchronisation ΓÇ║ two clients stay in authoritative sync across two shots
+  [chromium] ΓÇ║ gameplay-timeout.spec.js:889:5 ΓÇ║ authoritative turn deadline ΓÇ║ the authoritative turn deadline reaches both browsers
+  [chromium] ΓÇ║ gameplay-timeout.spec.js:1294:5 ΓÇ║ authoritative turn deadline ΓÇ║ an idle connected player forfeits and the opponent is told
+  [chromium] ΓÇ║ matchmaking.spec.js:66:5 ΓÇ║ funded matchmaking ΓÇ║ a funded player joins a STARTER match and the stake locks
+  [chromium] ΓÇ║ smoke.spec.js:60:5 ΓÇ║ application boot ΓÇ║ boots in a real browser and renders the shell
+  [chromium] ΓÇ║ two-player-match.spec.js:337:5 ΓÇ║ two-player match ΓÇ║ two funded players are matched and both enter gameplay
+Total: 33 tests in 23 files
+
+========== CP309-C CONFIG ==========
+configDir (=> webServer cwd)  = D:\Projects\8ball-web
+webServer.command             = npx vite --port 5173 --strictPort --host 127.0.0.1
+webServer.url                 = http://127.0.0.1:5173
+webServer.reuseExistingServer = true
+launchOptions.args (IN EFFECT)= ["--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows","--use-angle=d3d11"]
+baseline args (NOT used)      = ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+  --use-angle=d3d11 present   = true
+  --use-gl=swiftshader absent = true
+  --use-gl=angle absent       = true
+====================================
+
+[WebServer] 
+[WebServer]   VITE v8.2.0  ready in 335 ms
+[WebServer] 
+[WebServer]   Γ₧£  Local:   http://127.0.0.1:5173/
+[api] Γùç injected env (0) from .env // tip: Γùê secrets for agents [www.dotenvx.com]
+[api] 
+[api] ================================================
+BROWSER GAMEPLAY QA MODE
+NON-PRODUCTION ONLY
+DB=8ball_integration_8952_1790713203082
+[api] REAL DEPOSIT=DISABLED
+[api] REAL PAYOUT=DISABLED
+DEV MONEY ENDPOINTS=LIVE (NODE_ENV is not production)
+[api]   /test-credit, /test-settle, /test-refund and the
+[api]   /api/match/test-* routes will respond to an
+  authenticated caller, for their own user only.
+  Same exposure as `npm run server`. Loopback only.
+ABANDONMENT SWEEPS=ON (production default)
+COMPLIANCE POLICY=TEST OVERRIDE, THIS PROCESS ONLY
+  COMPLIANCE_POLICY_CONFIGURED is still false in
+  reviewed source. Nothing here changes it.
+[api] ================================================
+
+[api] Γùç injected env (0) from .env // tip: Γùê secrets for agents [www.dotenvx.com]
+[api] Γùç injected env (0) from .env // tip: Γîü auth for agents [www.vestauth.com]
+[api] Server running on port 3000
+node.exe : [api] ==============================================================
+At line:1 char:1
++ & "D:\Node/node.exe" "D:\Node/node_modules/npm/bin/npx-cli.js" playwr ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([api] =========...===============:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[api]   !! NODE_ENV IS NOT SET !!
+
+  Development-only endpoints that MOVE REAL MONEY are
+  reachable by any authenticated user:
+
+    POST /api/wallet/:userId/test-credit
+    POST /api/wallet/:userId/test-debit
+    POST /api/wallet/:userId/test-lock
+    POST /api/wallet/test-settle
+[api]     POST /api/wallet/test-refund
+    POST /api/match/test-*
+
+  This is correct for local development and UNSAFE for
+[api]   a deployment. Use:  npm start
+==============================================================
+[api] [abandon] durable PLAYING reconciliation scheduled in 120000ms (post-restart reconnect window).
+
+[e2e] backend on http://127.0.0.1:3000  database 8ball_integration_8952_1790713203082
+
+Error: No tests found.
+Make sure that arguments are regular expressions matching test files.
+You may need to escape symbols like "$" or "*" and quote the arguments.
+[e2e] dropped 8ball_integration_8952_1790713203082
+
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+

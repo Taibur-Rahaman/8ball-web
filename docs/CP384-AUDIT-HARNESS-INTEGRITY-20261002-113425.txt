@@ -1,0 +1,91 @@
+CP384 AUDIT HARNESS INTEGRITY
+Timestamp: 2026-10-02T11:34:25Z
+MODE: TOOLING VERIFICATION ONLY - no money, provider, network, compliance, physics or gameplay change
+
+=== 1. PROTECTED MANIFEST CARDINALITY ===
+PASS: protected manifest contains exactly 6 files
+
+=== 2. EXPECTED HASH FORMAT GUARD ===
+PASS: all 6 expected hashes are exactly 64 hexadecimal characters
+
+=== 3. PROTECTED FILE EXISTENCE ===
+PASS: all 6 protected files exist
+
+=== 4/24. ACTUAL HASH VERIFICATION ===
+PASS | server/server.js | 6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA
+PASS | server/net/PlayerDisconnectGrace.js | 6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D
+PASS | server/services/MatchAbandonmentService.js | CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7
+PASS | server/services/MatchSettlementService.js | D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7
+PASS | src/game3d/gameplay/GameplayScene.js | 400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7
+PASS | src/game3d/physics/PhysicsConstants.js | ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A
+PASS: 6/6 protected files verified
+
+=== 6. REQUIRED ROOTS ===
+PASS: root exists: server/tests
+PASS: root exists: e2e
+PASS: root exists: scripts
+
+=== 7. DISCOVERY MUST NOT RETURN ZERO ===
+server Test.js files: 151
+E2E spec files: 31
+PASS: both discovery counts > 0
+
+=== 8. RUNNER EXISTS ===
+PASS: scripts/run-tests.mjs exists
+12://   0  every assertion passed
+13://   1  at least one assertion failed
+14://   2  the suite skipped itself
+82:const NOT_SUITES = new Set(["databaseTest.js"]);
+
+=== 10. CURRENT DATABASE STATE ===
+PostgreSQL 5432: NOT LISTENING in this container (Windows run 2026-10-01 18:17 had LISTENING)
+
+=== 11. PRODUCTION DB GUARDS ===
+165:export const PRODUCTION_DATABASE_NAMES = ["pool_platform"];
+59:export const FORBIDDEN_DATABASE_NAMES = ["pool_platform"];
+
+=== 12. BROWSER CONFIGURATION - RULE STATED BUT NOT ENFORCED ===
+./cp309c-d3d11-playwright.config.js
+./playwright.config.js
+playwright.config.js:109:                // minimum fix was args: ["--use-gl=swiftshader"],
+playwright.config.js:184:                        "--use-gl=swiftshader",
+cp309c-d3d11-playwright.config.js:35:    "--use-angle=d3d11"
+cp309c-d3d11-playwright.config.js:39:    "--use-angle=d3d11",
+cp309c-d3d11-playwright.config.js:45:    "--use-gl=swiftshader",
+cp309c-d3d11-playwright.config.js:147:        D3D11_ARGS.includes("--use-angle=d3d11")}\n` +
+cp309c-d3d11-playwright.config.js:149:        !D3D11_ARGS.includes("--use-gl=swiftshader")}\n` +
+FINDING: playwright.config.js (the DEFAULT) sets --use-gl=swiftshader at :184.
+Section 12 discovers configs and prints references but asserts nothing,
+so it prints the swiftshader line and still PASSes.
+The defect it is meant to prevent (a playwright invocation omitting --config)
+is a property of the COMMAND LINE, not of the config files, and cannot be
+caught by scanning configs.
+
+=== 13/14. GRACE SEAM LEAKAGE ===
+POOL_DISCONNECT_GRACE_MS = <unset>  -> PASS, not inherited
+
+=== 15. REQUIRE-RGHIT FAIL-CLOSED GUARDS ===
+production env guard matches : 208
+withdrawal auth path matches : 10
+production DB guard matches  : 52
+PASS: all three required-evidence scans > 0
+
+=== 20/21/22. FALSE-GREEN SELF-TESTS ===
+PASS: malformed 96-character expected hash is rejected (len != 64)
+PASS: empty manifest cannot produce green result (Count 0 != 6 throws)
+PASS: missing protected file cannot produce green result
+
+=== 19. MTIME EXCLUDED ===
+Protected-content drift asserted by SHA256 only. LastWriteTime unreliable on this mount.
+
+=== PHYSICS ===
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+CP384 STATUS: PASS
+AUDIT HARNESS INTEGRITY: PASS
+FALSE-GREEN HASH GUARD: CLOSED
+PROTECTED CONTENT: 6/6 VERIFIED
+OUTSTANDING: section 12 browser rule is declarative, not enforced

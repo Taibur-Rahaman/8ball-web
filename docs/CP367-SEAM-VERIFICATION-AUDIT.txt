@@ -1,0 +1,184 @@
+CP367 - SEAM VERIFICATION & RECONCILIATION AUDIT
+==================================================
+Timestamp: 2026-10-01 14:29:08 UTC
+Executing platform: Linux container (Windows-only sections NOT RUN)
+Mode: AUDIT ONLY
+
+== 01 PATHS ==
+EXISTS  server
+EXISTS  server/config
+EXISTS  server/services
+EXISTS  server/routes
+MISSING server/contracts
+EXISTS  database
+EXISTS  database/migrations
+EXISTS  e2e
+EXISTS  scripts
+EXISTS  docs
+
+== 02 DEPOSIT RECONCILIATION SEAM ==
+server/reconciliation/AlertSink.js
+server/reconciliation/ApprovalDriftContract.js
+server/reconciliation/ApprovalDriftReconciliation.js
+server/reconciliation/ControlPlaneRecoveryContract.js
+server/reconciliation/ControlPlaneRecoveryReconciliation.js
+server/reconciliation/DepositDispositionContract.js
+server/reconciliation/DepositReconciliation.js
+server/reconciliation/OperationalAlertContract.js
+server/reconciliation/ReconciliationAuditStore.js
+server/reconciliation/ReconciliationAuthority.js
+server/reconciliation/ReconciliationDiscrepancyStore.js
+server/reconciliation/ReconciliationOperationalState.js
+server/reconciliation/ReconciliationReviewService.js
+server/reconciliation/ReconciliationRunStore.js
+server/reconciliation/ReviewIntegrityContract.js
+--- DepositReconciliation.js header (design stance) ---
+// ============================================================
+// DEPOSIT RECONCILIATION - CP217
+// ============================================================
+//
+// Read-only detection of disagreement between the four records a
+// deposit touches:
+//
+//   deposit_intents      what we promised one user
+//   payment_events       what a provider claimed
+//   wallet_transactions  the ledger row money moving wrote
+//   wallets              the balance itself
+//
+// ---- IT MOVES NO MONEY, AND CANNOT ----
+//
+// This module imports no wallet service. Every statement it issues
+// is a SELECT. There is no UPDATE, no INSERT against a money
+// table, no credit, no reversal and no repair path - deliberately,
+// and per CP217 Phase 11: reconciliation that can silently correct
+// a balance is a second, unaudited way to move money.
+//
+// What it produces is FINDINGS. A human decides what they mean.
+//
+// ---- WHY DEPOSITS NEED THEIR OWN CHECKS ----
+//
+// The existing reconciliation is about withdrawals: money leaving,
+// against a payout rail. Deposits fail in the opposite direction
+// and in ways the withdrawal checks cannot see - an event credited
+// with no ledger row behind it, an intent consumed by nothing, a
+// ceilinged event nobody will ever retry.
+//
+
+== 03 WITHDRAWAL/PAYOUT RECONCILIATION SEAM ==
+LedgerReconciliation.js withdrawal/payout mentions: 32
+39://      payout are both positive: MatchService MATCH_ENTRY,
+85://      so. Stage 3 added a second: a RESERVED withdrawal moves
+86://      available into locked and records itself in `withdrawals`,
+91://      correctly reserved withdrawal as a LOCKED_MISMATCH whose
+111://      Migration 012 gave withdrawals a payout lifecycle, and
+125://      in-flight payout as a LOCKED_MISMATCH: the exact false
+132://        PAID       locked was consumed when the payout landed
+137://      than two: a FUTURE withdrawal state that leaves money in
+152://                         - SUM(withdrawals.amount)
+153://                           over that user's withdrawals in
+160://                         + SUM(withdrawals.amount)
+161://                           over that user's withdrawals in
+180:// A CANCELLED, FAILED or PAID withdrawal contributes zero to BOTH
+323:    // ---- locked, from withdrawals still holding funds ----
+326:    // withdrawal holds wallet.locked from the moment it is
+335:    // to a user whose payout may already have landed would pay
+344:    // withdrawal has no partial state - it holds its whole amount
+356:        FROM withdrawals
+553:            // amount, and every wallet with an open withdrawal
+575:            //                        - SUM(withdrawals.amount)
+623:                        "balance_after minus withdrawals still " +
+633:        // withdrawals - the two things that put money there
+666:                    "withdrawals"
+
+== 05 DESTINATION OWNERSHIP (PROTECTED INVARIANT) ==
+115: * `existsImpliesOwnership()` and `validatedImpliesOwnership()`
+119:export const existsImpliesOwnership = () => false;
+120:export const validatedImpliesOwnership = () => false;
+604:        existsImpliesOwnership: existsImpliesOwnership(),
+605:        validatedImpliesOwnership: validatedImpliesOwnership(),
+626:    existsImpliesOwnership,
+627:    validatedImpliesOwnership,
+
+== 06 RECONCILIATION MIGRATIONS ==
+010_deposit_intents.sql
+011_withdrawals.sql
+012_withdrawal_payout.sql
+013_withdrawal_destinations.sql
+014_cancelled_withdrawal_destination.sql
+016_reconciliation_discrepancies.sql
+017_reconciliation_runs.sql
+018_reconciliation_review_audit.sql
+020_paid_withdrawal_needs_evidence.sql
+021_immutable_withdrawal_destinations.sql
+024_resolution_reason.sql
+033_deposit_disposition_subject.sql
+
+== 07 RUNBOOK ==
+1:# CP199 — Operations Runbook
+12:## 0. Standing state
+27:## 1. Environment variables
+56:## 2. CORS — `ALLOWED_ORIGINS`
+91:## 3. `TRUST_PROXY`
+111:## 4. Backup
+138:## 5. Restore — the dangerous one
+141:# safe: into a scratch database
+173:## 6. Restore rehearsal
+196:## 7. RPO / RTO
+211:## 8. Disaster recovery
+213:### Database failure
+225:### Application failure
+233:### Server loss
+243:### Post-restore checks
+254:## 9. Incident procedures
+256:### A. Database down
+261:### B. Reconciliation persistence failure
+268:### C. Reconciliation discrepancy
+275:### D. Stranded match
+280:### E. Withdrawal `REVIEW_REQUIRED`
+287:### F. Server crash
+292:### G. Shutdown drain timeout
+298:### H. Backup failure
+302:### I. Restore failure
+307:### J. Suspected money-conservation error
+326:## 10. Operator provisioning
+346:## 11. Health and status endpoints
+360:## 12. Shutdown sequence
+379:## 13. Monitoring — current state
+393:### On crash handlers
+404:## 14. Database operational settings
+
+== 10 TARGETED TEST CANDIDATES ==
+DepositReconciliationTest.js -> TEST_NOT_FOUND
+WithdrawalReconciliationTest.js -> TEST_NOT_FOUND
+PayoutReconciliationTest.js -> TEST_NOT_FOUND
+WalletAccountingTest.js -> TEST_NOT_FOUND
+EscrowTest.js -> TEST_NOT_FOUND
+DestinationOwnershipTest.js -> TEST_NOT_FOUND
+
+== 13 PHYSICS ==
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+== 14 PROTECTED HASHES ==
+6f41def62050190c1e43c23805ea5121ad44f964312955e2c58b0f1373cd11aa  server/server.js
+6d9affedca4190c54f7594c8660005cd05d3e736a60a64d19695a73a832adb7d  server/net/PlayerDisconnectGrace.js
+ce70f94b5f865717c1ff5ef08946916732eacb3146aa028a19ae7e9cd2a13ce7  server/services/MatchAbandonmentService.js
+d420e08971227dd5932953438e34b2682a67c97470244141414617b8cd8ec4f7  server/services/MatchSettlementService.js
+400391a7cebd8d08022b02dc039e09d88d8aaa8a754ac370bad8ef8cc549b5a7  src/game3d/gameplay/GameplayScene.js
+add149d0317e05dfe7a4d4494069d7dbaeb228ae8288d1cb31aadf8f793e464a  src/game3d/physics/PhysicsConstants.js
+
+== 09 DATABASE ==
+POSTGRESQL_PORT_5432=NOT_LISTENING (ECONNREFUSED)
+env var NAMES only (no values):
+VAR	DB_HOST
+VAR	DB_PORT
+VAR	DB_USER
+VAR	DB_PASSWORD
+VAR	DB_NAME
+VAR	ACCESS_TOKEN_SECRET
+VAR	REFRESH_TOKEN_SECRET
+VAR	ACCESS_TOKEN_TTL
+VAR	REFRESH_TOKEN_TTL_DAYS
+VAR	BCRYPT_ROUNDS

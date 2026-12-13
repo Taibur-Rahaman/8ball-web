@@ -1,0 +1,212 @@
+CP394 - DEPOSIT/PAYOUT DEPENDENCY BOUNDARY ANALYSIS
+generated (UTC): 2026-10-03 14:32:02
+ANALYSIS ONLY - FILES CHANGED: NONE
+
+== PHASE 2: THE EXACT IMPORT CHAIN (every binding referenced) ==
+  server/providers/nowpayments/adapter.js
+    -> ./signature.js            { verifyNowPaymentsIpn }        USED
+    -> ./config.js               { IPN_SIGNATURE_HEADER,
+                                   PROVIDER_ID, ipnSecret }      USED
+    -> ./networks.js             { networkForPayCurrency }       USED
+    -> ./status.js               { dispositionFor, isCreditable } USED
+    -> ./amount.js               { checkDepositMinimum,
+                                   decimalTokensToUnits,
+                                   readAmountLiteral }           USED
+    -> ../../payments/NetworkRegistry.js { NETWORK_UNRESOLVED }   USED
+
+  server/providers/nowpayments/networks.js
+    -> ../../payments/NetworkRegistry.js
+         { KNOWN_NETWORKS, NETWORK_UNRESOLVED, canonicalNetwork } USED
+         WHY: turns a provider currency code into a CHAIN, and
+              re-checks the hand-written table against the registry
+
+  server/providers/nowpayments/amount.js
+    -> ../../config/stakes.js    { UNITS_PER_USDT }              USED
+
+  *** THE BOUNDARY CROSSING ***
+  server/payments/NetworkRegistry.js
+    -> ../config/deposits.js     { SUPPORTED_DEPOSIT_NETWORKS }  USED
+    -> ./ValidatorAttestation.js { buildValidatorIdentity,
+                                   classifyProductionValidator }  USED
+    -> ./PayoutProviderContract.js { SUPPORTED_PAYOUT_NETWORKS }  USED
+         WHY: isSupportedNetwork(value, { direction }) answers the
+              allowlist question for EITHER direction
+
+  server/payments/PayoutProviderContract.js
+    -> ./WithdrawalStateMachine.js { WITHDRAWAL_STATE }           USED
+    -> ./payoutProvider.js         { PAYOUT_ERROR }               USED
+
+  server/payments/payoutProvider.js
+    -> ../config/payments.js     { WITHDRAWAL_SEND_IMPLEMENTED }  USED
+
+  No dead imports anywhere: every named binding is referenced in
+  the importing file's executable body.
+
+== PHASE 3: ROOT CAUSE = A + C (evidence-backed) ==
+  NetworkRegistry.js:218
+    export function isSupportedNetwork(value, {
+        direction = "PAYOUT",
+        allowlist = undefined
+    } = {}) {
+    
+        const canonical = canonicalNetwork(value);
+    
+        if (canonical === null) {
+            return false;
+        }
+    
+        const list = allowlist !== undefined
+            ? allowlist
+            : direction === "DEPOSIT"
+                ? SUPPORTED_DEPOSIT_NETWORKS
+                : SUPPORTED_PAYOUT_NETWORKS;
+    
+        if (!Array.isArray(list)) {
+            return false;
+
+  The registry is BIDIRECTIONAL. One exported function -
+  isSupportedNetwork - serves both deposit and payout, so the
+  module imports BOTH allowlists.
+
+  The deposit path calls ONLY canonicalNetwork, which contains
+  no payout reference at all:
+    payout refs inside canonicalNetwork: 0
+
+  => The coupling is at MODULE granularity, not call granularity.
+     ES modules load whole files, so importing canonicalNetwork
+     drags in the allowlist a SIBLING function needs.
+
+== PHASE 5: SECURITY BOUNDARY - RUNTIME REACHABILITY ==
+  PayoutProviderContract.js      load-side-effects=NONE  IO/DB/net=NONE  async-exports=NONE
+  ValidatorAttestation.js        load-side-effects=NONE  IO/DB/net=NONE  async-exports=NONE
+  WithdrawalStateMachine.js      load-side-effects=NONE  IO/DB/net=NONE  async-exports=NONE
+  payoutProvider.js              load-side-effects=NONE  IO/DB/net=NONE  async-exports=NONE
+
+  Bindings the deposit path holds from NetworkRegistry:
+    adapter.js  : NETWORK_UNRESOLVED                        (constant)
+    networks.js : KNOWN_NETWORKS, NETWORK_UNRESOLVED,
+                  canonicalNetwork                          (data + pure fn)
+    => NOT ONE payout binding is passed into the deposit path.
+
+  The only payout provider object reachable at all:
+    resolveProvider() = { name: "NONE" , implemented: false }
+file:///sessions/eager-keen-wozniak/mnt/8ball-web/server/payments/payoutProvider.js:46
+    const error = new Error(
+                  ^
+
+Error: Payout rail is not implemented; refused: submit
+    at refuse (file:///sessions/eager-keen-wozniak/mnt/8ball-web/server/payments/payoutProvider.js:46:19)
+    at Object.submit (file:///sessions/eager-keen-wozniak/mnt/8ball-web/server/payments/payoutProvider.js:87:16)
+    at [eval]:4:47 {
+  code: 'PAYOUT_PROVIDER_NOT_IMPLEMENTED',
+  operation: 'submit'
+}
+
+Node.js v22.23.2
+
+  Real payout EXECUTORS - none is in the 20-file closure:
+    OUTSIDE CLOSURE  server/payments/WithdrawalService.js
+    OUTSIDE CLOSURE  server/payments/PayoutRecoveryWorker.js
+    OUTSIDE CLOSURE  server/routes/withdrawals.routes.js
+    OUTSIDE CLOSURE  server/wallet/WithdrawalSettlementService.js
+    OUTSIDE CLOSURE  server/payments/WithdrawalDestinationService.js
+
+  ANSWER: Can an inbound NOWPayments deposit request invoke
+  payout functionality through ordinary application control
+  flow?   NO.
+  Reasons: (1) no payout function binding ever reaches the
+  deposit path; (2) the whole payout subtree in the closure is
+  frozen data and synchronous pure predicates - zero async
+  exports, so IO is not even expressible; (3) zero module-load
+  side effects; (4) the only provider object is
+  NullPayoutProvider, whose submit/lookup/status all refuse;
+  (5) every module that could actually move money outward is
+  outside the closure.
+
+== PHASE 4: MODULE CLASSIFICATION ==
+  server/payments/NetworkRegistry.js        4 SHARED MONEY INFRASTRUCTURE
+      Canonical chain vocabulary (PURE DATA) PLUS a bidirectional
+      allowlist predicate. The dual role is the root cause.
+  server/payments/PayoutProviderContract.js 3 PAYOUT INFRASTRUCTURE
+      Payout request/outcome vocabulary + validators. Deposit uses
+      exactly one constant from it: SUPPORTED_PAYOUT_NETWORKS, and
+      only indirectly.
+  server/payments/WithdrawalStateMachine.js 6 STATE MACHINE
+      Withdrawal lifecycle tables and transition predicates. Pure.
+  server/payments/ValidatorAttestation.js   7 VALIDATION/ATTESTATION
+      Address-validator identity and production classification.
+  server/payments/payoutProvider.js         5 PROVIDER EXECUTION (inert)
+      Would be execution, but resolveProvider() can only return
+      NullPayoutProvider while WITHDRAWAL_SEND_IMPLEMENTED is false
+      - "no argument, no environment read and no second branch".
+  server/config/deposits.js                 2 DEPOSIT INFRASTRUCTURE
+  server/config/stakes.js                   1 PURE DATA (UNITS_PER_USDT)
+  server/providers/nowpayments/*            2 DEPOSIT INFRASTRUCTURE
+
+== PHASE 7: ACTIVATION STATE (unchanged by CP394) ==
+  SUPPORTED_DEPOSIT_NETWORKS  = []
+  SUPPORTED_PAYOUT_NETWORKS   = []
+  DEPOSIT_RAIL_IMPLEMENTED    = false
+  WITHDRAWAL_SEND_IMPLEMENTED = false
+  payout provider             = NONE, implemented=false
+
+== PHASE 9: CLOSURE BREAKDOWN ==
+  20 files total:
+    10  DEPOSIT INGRESS (genuinely required)
+         route, ingestion, legacy verifier, raw-body middleware,
+         and the six NOWPayments modules
+     5  SHARED CONFIG/INFRA
+         database, deployment, deposits, payments, stakes
+     1  CANONICAL NETWORK (bidirectional today)
+         NetworkRegistry
+     4  PAYOUT-ONLY, present SOLELY via NetworkRegistry
+         PayoutProviderContract, ValidatorAttestation,
+         WithdrawalStateMachine, payoutProvider
+
+  A registry split would remove exactly those 4: 20 -> 16.
+  16 is already the DELIVERY_PATH that CP393 pinned, so the
+  replay-delivery scans are already limited to the real inbound
+  path and would need no change.
+
+== PHASE 8: TEST IMPACT OF A FUTURE SPLIT (NOT modified here) ==
+  suites referencing NetworkRegistry 36
+  SUPPORTED_DEPOSIT_NETWORKS         36
+  SUPPORTED_PAYOUT_NETWORKS          31
+  payoutProvider                     43
+  WithdrawalStateMachine             16
+  ValidatorAttestation               9
+  providers/nowpayments              8
+
+  The named high-attention suites, and what each would feel:
+    CommercialMoneyRailReadinessTest    scans whole server tree; a new
+                                        file changes DP0/DP2a sets
+    MoneyIngressProviderDispatchTest    closure/import assertions
+    NowPaymentsAdapterTest              imports NetworkRegistry directly
+    DepositSafetyGateTest               deposit allowlist assertions
+    DepositExecutionGateIntegrationTest DB-gated; activation gate
+    WebhookConnectionLifecycleTest      CLOSURE pinned at 20 -> would
+                                        become 16
+    WebhookReplayDeliverySafetyTest     CLOSURE pinned at 20 -> 16;
+                                        DELIVERY_PATH unchanged
+    NetworkActivationReadinessTest      registry/activation coupling
+    ProviderNetworkCompatibilityTest    registry vocabulary
+    WithdrawalSchemaTest / payout tests payout side of the split
+
+== PHASE 12: INTEGRITY (nothing was modified) ==
+  6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA  server/server.js
+  3810DADD467B356B1C386AD5187A07A552835E4C1074D8916865E4CFF77EE8D5  server/payments/signature.js
+  7F1F028F9D7CDB3EBA2EDA679AA4FC6B292C3475DBC3E008F0AA7944D9F9215E  server/routes/payments.routes.js
+  6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D  server/net/PlayerDisconnectGrace.js
+  CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7  server/services/MatchAbandonmentService.js
+  D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7  server/services/MatchSettlementService.js
+  400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7  src/game3d/gameplay/GameplayScene.js
+  ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A  src/game3d/physics/PhysicsConstants.js
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+== SCRIPT DEFECT NOTED ==
+  Phase 12 lists server/payments/payments.routes.js - that path
+  does not exist. The route is server/routes/payments.routes.js.
+  Hashed the real one.

@@ -1,0 +1,72 @@
+CP376 ADAPTER CONVERSION INVARIANT GATE
+Timestamp: 2026-10-01T21:01:42Z
+MODE: AUDIT ONLY - no provider/network/compliance/secret/money activation
+
+=== 1. INTERNAL MONEY BOUNDARY ===
+readAmountUnits: number -> Number.isSafeInteger | string -> /^-?\d+$/ then BigInt bounds then Number | bigint -> bounds then Number
+checkAmountUnits bounds:
+  amount === null  -> CONTRACT_ERROR.AMOUNT_NOT_INTEGER_UNITS
+  amount <= 0      -> CONTRACT_ERROR.AMOUNT_NOT_POSITIVE
+  otherwise        -> { valid: true, amount }
+NOTE: zero and negative are rejected. There is NO business maximum; the only
+upper bound is Number.MAX_SAFE_INTEGER inherited from readAmountUnits.
+
+=== 2. DECIMAL REJECTION INVARIANT - ALREADY ENFORCED ===
+195:        // this rounds.
+196-        if (!/^-?\d+$/.test(trimmed)) {
+197-            return null;
+198-        }
+Integer-only regex means a decimal string is REJECTED, not rounded or truncated.
+
+=== 3/4. SCALE CONSTANT SEARCH ===
+scaleFactor|SCALE_FACTOR|AMOUNT_SCALE|PROVIDER.*SCALE hits: 0
+No provider scale exists. STATUS = NOT IMPLEMENTED (intentional).
+
+=== CRITICAL FINDING: DECIMALS VARY BY NETWORK ===
+    // Integer minor units, matching wallets exactly. No float
+    // arithmetic crosses this boundary: a rail that quoted an
+    // amount as a decimal string is the adapter's problem to
+    // convert, at the adapter, where the rail's own precision is
+    // known. CP182b recorded that one researched network carries
+    // 18 decimals where the others carry 6.
+    if (typeof input.amount !== "number" ||
+
+Arithmetic consequence of Number.isSafeInteger at each precision:
+  MAX_SAFE_INTEGER = 9007199254740991
+   6 decimals: 1 token = 1e+6 minor units -> max representable = 9.00720e+9 tokens
+  18 decimals: 1 token = 1e+18 minor units -> max representable = 0.00900720 tokens
+
+=== 9. FLOATING-POINT INVARIANT (code lines only) ===
+  parseFloat     0 code hit(s)
+  toFixed        0 code hit(s)
+  Math\.round    0 code hit(s)
+  Math\.ceil     0 code hit(s)
+
+=== 12. ADAPTER STATUS - CLASSIFIED BY CONTENT, NOT FILENAME ===
+HTTP clients (fetch/axios/node-fetch/URL) anywhere in server/payments: 0
+  => category B (concrete provider adapter) is NOT IMPLEMENTED
+Provider-named files classified A (specification/validation), not B:
+  A | server/payments/payoutProvider.js
+  A | server/payments/DepositProviderContract.js
+  A | server/payments/PayoutProviderContract.js
+  A | server/payments/ProviderCompatibilityContract.js
+  A | server/payments/CommercialProviderEvidenceContract.js
+Credential-term-heavy files hold DENY-LISTS of key names, not secrets:
+  server/payments/CommercialProviderEvidenceContract.js:516:    "apiKey", "api_key", "apiSecret", "api_secret",
+  server/payments/ProviderCompatibilityContract.js:332:    "apiKey", "api_key", "apiSecret", "secret", "secretKey",
+
+=== 13. PROTECTED HASH BASELINE ===
+PASS | server/server.js
+PASS | server/net/PlayerDisconnectGrace.js
+PASS | server/services/MatchAbandonmentService.js
+PASS | server/services/MatchSettlementService.js
+PASS | src/game3d/gameplay/GameplayScene.js
+PASS | src/game3d/physics/PhysicsConstants.js
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+CP376 STATUS: COMPLETE - INVARIANT GATE ESTABLISHED
+No provider selected. No scale invented. No adapter/conversion implemented.

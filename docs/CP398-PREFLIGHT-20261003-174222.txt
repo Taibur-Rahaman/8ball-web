@@ -1,0 +1,139 @@
+CP398 - CP397 AUTHORITATIVE VERIFICATION
+generated (UTC): 2026-10-03 17:42:22
+RESULT: BLOCKED - this environment cannot produce the authoritative result
+
+== PHASE 1: ENVIRONMENT - WHY BLOCKED ==
+  node            : v22.23.2
+  npm             : 10.9.8
+  process.platform: linux   (CP398 requires win32)
+  NODE_ENV        : <unset>
+  PowerShell      : NOT PRESENT
+  PostgreSQL 5432 : CLOSED (ECONNREFUSED)
+  psql client     : NOT INSTALLED
+  => CP398's own stop condition applies:
+     'If PostgreSQL is unavailable: report BLOCKED rather than PASS.'
+
+== A FINDING WORTH ACTING ON BEFORE THE WINDOWS RUN ==
+  .env DB_NAME = pool_platform
+  That IS the production database name. The suites do NOT use
+  DB_NAME - each creates a disposable scratch database and
+  assertNotProduction() is the tripwire - but that guard is the
+  only thing between 'npm test' and production.
+    59:export const FORBIDDEN_DATABASE_NAMES = ["pool_platform"];
+    165:export const PRODUCTION_DATABASE_NAMES = ["pool_platform"];
+    ScratchDatabaseTest (the tripwire's own suite): 13 passed, 0 failed
+  The harness verifies this FIRST, before any DB-backed suite.
+
+== CP397 STATE ON DISK: INTACT ==
+  server/network               : CanonicalNetworkDefinitions.js DepositNetworkRegistry.js PayoutNetworkRegistry.js 
+  KNOWN_NETWORKS declarations  : 1
+    ["server/network/CanonicalNetworkDefinitions.js"]
+  direction default in EXECUTABLE source:
+    occurrences of direction = "PAYOUT" : 0 (raw source has 2, both in comments)
+    signature : export function isSupportedNetwork(value, { direction = undefined, allowlist = undefined } = {}) {
+
+== PHASE 4: V8b - CP397's STATED PREDICTION, EVALUATED ==
+  collection map over the inbound closure = {}
+  V8b expects {} -> MATCH
+  (CP393 had to name VALIDATORS, DISPOSITIONS, TRANSITIONS/ACTORS;
+   those modules are no longer reachable from the route.)
+
+== PHASE 5: DIRECTION CONTRACT, MEASURED ==
+  A. readWorld({direction:DEPOSIT}).networkSupported = false
+     readWorld({direction:PAYOUT }).networkSupported = false
+     each now asks its OWN list; both false because both are empty
+     wrapped(S,"DEPOSIT") = false   wrapped(S,"PAYOUT") = false
+       DEPOSIT + [TRON] = true
+       PAYOUT  + []     = false
+  C. unnamed direction = false  (false, never PAYOUT)
+  D. independence: deposit-activated !== payout-activated = true
+
+== PHASE 6: POSTURE CONTRACT, MEASURED ==
+  describeActivationPosture:
+    supportedNetworks present        : false  (must be false)
+    depositSupportedNetworks present : true
+    payoutSupportedNetworks present  : true
+    depositRail / payoutRail present : true
+  describeExecutionPosture:
+    supportedNetworks present        : false  (must be false)
+    depositSupportedNetworks present : true
+    payoutSupportedNetworks present  : true
+    depositRail / payoutRail present : true
+  counts independent: deposit=3 payout=0 -> true
+
+== SUITES EXECUTED HERE (no DB required) ==
+  NetworkDirectionBoundaryTest           37 passed, 0 failed
+  NetworkActivationReadinessTest         83 passed, 0 failed
+  WebhookSignatureTest                   108 passed, 0 failed
+  NowPaymentsSignatureTest               33 passed, 0 failed
+  NowPaymentsAdapterTest                 102 passed, 0 failed
+  MoneyIngressProviderDispatchTest       46 passed, 0 failed, 3 skipped
+  DepositSafetyGateTest                  97 passed, 0 failed
+  MoneyRailReadinessTest                 86 passed, 0 failed
+  ProviderNetworkCompatibilityTest       82 passed, 0 failed
+  PayoutProviderContractTest             104 passed, 0 failed
+  ProductionIntegrationApprovalTest      106 passed, 0 failed
+  ProductionOperationsTest               58 passed, 0 failed
+  PaymentSecurityScannerTest             87 passed, 0 failed
+  ReleaseEngineeringTest                 54 passed, 0 failed
+  TestRunnerParserTest                   35 passed, 0 failed
+  ProductionGateTest                     33 passed, 0 failed
+  ScratchDatabaseTest                    13 passed, 0 failed
+
+== NOT RUN - 17 DB-GATED SUITES, INCLUDING EVERY CP397-EDITED ASSERTION ==
+  NOT RUN  CommercialMoneyRailReadinessTest
+  NOT RUN  WebhookAuthenticityBoundaryTest
+  NOT RUN  WebhookConnectionLifecycleTest
+  NOT RUN  WebhookReplayDeliverySafetyTest
+  NOT RUN  ProductionActivationChainIntegrityTest
+  NOT RUN  ProductionActivationExecutionTest
+  NOT RUN  ProductionActivationHandoffTest
+  NOT RUN  ProductionControlPlaneRecoveryTest
+  NOT RUN  AddressValidatorBoundaryTest
+  NOT RUN  NetworkDestinationSafetyTest
+  NOT RUN  DepositExecutionGateIntegrationTest
+  NOT RUN  DepositIdempotencyTest
+  NOT RUN  IngestionIdempotencyBoundaryTest
+  NOT RUN  PaymentEventStateMachineTest
+  NOT RUN  PaymentEventIngestionTest
+  NOT RUN  PaymentCreditProcessorTest
+  NOT RUN  WithdrawalSafetyGateTest
+
+== INTEGRITY ==
+  HASH PASS | server/server.js
+  HASH PASS | server/payments/signature.js
+  HASH PASS | server/routes/payments.routes.js
+  HASH PASS | server/net/PlayerDisconnectGrace.js
+  HASH PASS | server/services/MatchAbandonmentService.js
+  HASH PASS | server/services/MatchSettlementService.js
+  HASH PASS | src/game3d/gameplay/GameplayScene.js
+  HASH PASS | src/game3d/physics/PhysicsConstants.js
+  HASH PASS | scripts/physics-digest.mjs
+  PROTECTED: 9/9 VERIFIED
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+== PHASE 13/14: ACTIVATION + SOURCE ==
+  SUPPORTED_DEPOSIT_NETWORKS  = []
+  SUPPORTED_PAYOUT_NETWORKS   = []
+  DEPOSIT_RAIL_IMPLEMENTED    = false
+  WITHDRAWAL_SEND_IMPLEMENTED = false
+  payout provider             = NONE, implemented=false
+  KNOWN_NETWORKS (6)        = ["USDT_TRON","USDT_ETHEREUM","USDT_BSC","USDT_POLYGON","USDT_SOLANA","USDT_ARBITRUM"]
+  server/payments entries     : 32
+  server/payments/network dir : ABSENT
+  inbound closure             : 16 files
+  adapter closure             : 8 files
+  cryptomus / KYC / sanctions : NONE in non-test source
+  package.json changed        : 0
+
+== BUILD / FULL RUNNER ==
+  npm ci        : NOT RUN - would replace Windows node_modules with Linux
+  npm run build : NOT ATTEMPTED - same reason
+  npm test full : NOT RUN - no PostgreSQL + ~175s tool ceiling
+  partial runner: 122 classified, 60 PASS, 62 SKIP, 0 FAIL
+
+== TO PRODUCE THE AUTHORITATIVE RESULT ==
+  powershell -ExecutionPolicy Bypass -File .\scripts\cp398-windows-verification.ps1

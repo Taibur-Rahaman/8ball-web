@@ -1,0 +1,130 @@
+CP380 WITHDRAWAL AMOUNT-POLICY ENFORCEMENT SEAM
+Timestamp: 2026-10-01T21:46:48Z
+MODE: AUDIT ONLY - no money movement, no provider calls, no config or physics change
+
+=== PATH CORRECTIONS ===
+  server/wallet/WithdrawalService.js   MISSING  (sections 4 and 10 reference it)
+  server/payments/WithdrawalService.js EXISTS   <- the real file
+  tests/                               MISSING  (section 16); suites are in server/tests/
+
+=== 2. ENUMERATED MAX_/MIN_ IDENTIFIERS (generic sweep, per CP379 lesson) ===
+MAX_ACTIVE_INTENTS
+MAX_ACTIVE_WITHDRAWALS
+MAX_ADDRESS_LENGTH
+MAX_AGE
+MAX_APPROVALS
+MAX_CONSECUTIVE_FAILURES
+MAX_CORRELATION_ID
+MAX_CREATIONS_PER_WINDOW
+MAX_DETAIL
+MAX_ENGLISH
+MAX_FINDINGS
+MAX_FINDINGS_PER_APPROVAL
+MAX_FINDINGS_PER_RUN
+MAX_FOUL_ATTEMPTS
+MAX_HOST_ID
+MAX_ID_LENGTH
+MAX_KEYS
+MAX_KEY_LENGTH
+MAX_LABEL
+MAX_LENGTH
+MAX_LEVEL
+MAX_MECHANISM
+MAX_NOTE
+MAX_PAGE_SIZE
+MAX_PATH
+MAX_POCKET
+MAX_POWER
+MAX_RECENT
+MAX_RUN_MS
+MAX_SAFE_INTEGER
+MAX_SCOPE
+MAX_SEEN_SHOT_IDS
+MAX_SETTLE_SECONDS
+MAX_SHOT_ID_LENGTH
+MAX_SHOT_POWER
+MAX_SHOT_TIME
+MAX_SIMULATION_STEPS
+MAX_SIM_PER_FRAME
+MAX_SPEED
+MAX_STEPS
+MAX_STEPS_PER_FRAME
+MAX_SUBJECT
+MAX_TEXTURE_SIZE
+MAX_VALUE
+MAX_VALUE_LENGTH
+MAX_VERSION
+MIN_ADDRESS_LENGTH
+MIN_LEVEL
+MIN_POCKET
+MIN_POWER
+MIN_SHOT_POWER
+MIN_SPEED
+No MAX_*AMOUNT / MIN_*AMOUNT identifier exists.
+
+=== 8/9. BYPASS CHECK: SINGLE CHOKEPOINT ===
+INSERT INTO withdrawals (non-test):
+server/payments/WithdrawalService.js:636:            INSERT INTO withdrawals (
+Exported entry point:
+403:export async function reserveWithdrawal(userId, request, {
+1125:export default reserveWithdrawal;
+Production callers of reserveWithdrawal:
+server/payments/WithdrawalService.js:403:export async function reserveWithdrawal(userId, request, {
+server/routes/withdrawals.routes.js:162:        const outcome = await reserveWithdrawal(
+=> exactly one INSERT, one exported entry, one route caller.
+=> a policy inside reserveWithdrawal cannot be bypassed; there is no socket or admin path.
+
+=== 10. ACTUAL TRANSACTION ORDERING (verified from source) ===
+  :439  validateWithdrawalRequest(request)      amount representation + >0 + currency
+                                                PRE-BEGIN, no DB connection taken
+  :452  BEGIN
+  :460  SELECT available_balance ... FOR UPDATE serialises this user; first statement
+  :470  ROLLBACK                                insufficient balance path
+  :510  MAX_ACTIVE_WITHDRAWALS count check      in-lock
+  :583  destination ownership resolution        in-lock (CP182c)
+  :636  INSERT INTO withdrawals
+  :662  UPDATE wallets                          the reservation
+  :671  COMMIT
+Rationale for pre-BEGIN validation (lines 414-420):
+    // FIRST, before validateWithdrawalRequest and before
+    // db.connect(). Refusing after a connection was taken would
+    // still be correct - no BEGIN, no lock, no write - but it
+    // would make the claim "a refused request touches no
+    // database" depend on reading the rest of this function.
+
+validateWithdrawalRequest checks:
+  typeof amount !== number || !Number.isSafeInteger(amount) || amount <= 0 -> INVALID_AMOUNT
+  currency !== SUPPORTED_CURRENCY ('USDT')                                 -> UNSUPPORTED_CURRENCY
+
+=== 7. CONTROL TAXONOMY - CURRENT STATE ===
+  MAX_ACTIVE_WITHDRAWALS = 3 (concurrency) A / CONFIGURED, in-lock at :510
+  per-request amount MIN                 C / SEAM EXISTS, value not configured
+  per-request amount MAX                 C / SEAM EXISTS, value not configured
+  daily / rolling aggregate amount       C / SEAM EXISTS (in-lock), not configured
+  provider maximum                       E / PROVIDER NOT SELECTED
+  technical integer ceiling              A / MAX_SAFE_INTEGER, representation only
+
+=== 11. REVIEW IS NOT AN AMOUNT LIMIT ===
+REVIEW_REQUIRED remains a compliance/operator decision state.
+No numeric amount threshold feeds review. Confirmed again.
+
+=== 12. SCALE SAFETY ===
+UNITS_PER_USDT = 1_000_000 (server/config/stakes.js:27)
+parseFloat / toFixed / Math.round / Math.ceil in money paths: 0 code hits
+
+=== 17. PROTECTED HASH BASELINE ===
+PASS | server/server.js
+PASS | server/net/PlayerDisconnectGrace.js
+PASS | server/services/MatchAbandonmentService.js
+PASS | server/services/MatchSettlementService.js
+PASS | src/game3d/gameplay/GameplayScene.js
+PASS | src/game3d/physics/PhysicsConstants.js
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+AMOUNT POLICY CLASSIFICATION: C
+NO withdrawal minimum, maximum, daily or rolling limit was invented.
+CP380 STATUS: COMPLETE

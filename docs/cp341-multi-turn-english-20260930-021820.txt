@@ -1,0 +1,435 @@
+﻿========== CP341 MULTI-TURN ENGLISH ISOLATION ==========
+30: import { createShotResult } from "../game/ShotResult.js";
+316: // see _onServerShotResult().
+499: net.onShotResult((p) => this._onServerShotResult(p));
+531: *     direction: {x, z}, power, englishX, englishY }
+598: this.lastShotEnglish = {
+599: x: Number.isFinite(payload.englishX) ? payload.englishX : 0,
+600: y: Number.isFinite(payload.englishY) ? payload.englishY : 0
+668: // turn.reset() then _applyServerResult(), in that order,
+670: // same reason: reset() leaves BALLS_MOVING by setting
+678: // room-scoped because pool:shotAccepted was, so BOTH
+680: // The opponent may be in a different turn state; reset() is
+696: // anyway once turn.reset() has taken the machine out of
+700: this.turn.reset();
+739: this.shot.reset();
+767: _onServerShotResult(payload) {
+808: * BOTH pool:shotResult and pool:syncState.
+1012: * turn.reset() is the whole trick. It leaves SHOOTING /
+1071: this.turn.reset();
+1093: * @param {object} payload - pool:shotResult or pool:syncState
+1214: // existed, and mutate it in place. Since createShotResult
+1224: // depends on: ServerPoolSimulation.executeShot detects that
+1234: // createShotResult's documented defaults rather than filled
+1239: const verdict = createShotResult({
+1298: this.lastShotResult = verdict;
+1333: * real pool:shotResult always carries both.
+1470: // Reached by BOTH pool:shotResult and pool:syncState -
+1497: // consumed by the placement preview, no pool:shot was
+1507: // state, reached by BOTH pool:shotResult and
+1525: // pool:shotResult names the player who is next;
+1570: this.shot.reset();
+1972: // pool:shotResult (terminal) and then pool:gameOver in
+1973: // the same dispatch. The shotResult arrives while the
+2008: // no preceding shotResult, and a replay that finished
+2034: this.shot.reset();
+2324: // that verdict arrives on pool:shotResult. Judging it
+2351: this.lastShotResult = this.rules.evaluate();
+2373: this.lastShotResult &&
+2374: this.lastShotResult.rerack
+2402: this.shot.reset();
+2472: // the scene owns nothing but this hand-off. setEnglish
+2482: this.shot.setEnglish(x, y);
+2617: englishX: this.shot.englishX,
+2618: englishY: this.shot.englishY,
+2671: * Called beside every shot.reset(), because reset() clears
+2672: * englishX/englishY on the controller and a widget still
+2686: this.englishUI.reset();
+2794: * Called beside every shot.reset(), for the same reason
+2795: * _rearmEnglishUI is: reset() clears the controller, and a
+2806: this.pocketCallUI.reset();
+2939: const record = this.shot.executeShot();
+2943: this.contacts.reset();
+3126: const record = this.shot.executeShot();
+3130: this.contacts.reset();
+3304: englishX: this.shot.englishX,
+3305: englishY: this.shot.englishY,
+3580: * resetGame() starts a new GAME. It calls turn.reset(), which
+3582: * completing around this call, and rules.reset(), which is the
+3588: * rack.reset() first: it calls rebuildBody on every ball,
+3591: * makes new colliders. pockets.reset() must follow, because it
+3602: this.rack.reset();
+3606: this.pockets.reset();
+3614: this.contacts.reset();
+3632: this.turn.reset();
+3646: this.rack.reset();
+3649: this.pockets.reset();
+3653: this.offTable.reset();
+3655: this.contacts.reset();
+3660: this.rules.reset();
+3663: this.shot.reset();
+3669: this.lastShotResult = null;
+3690: return this.debugReset();
+3943: debugReset() {
+27: // Contract: executeShot() applies force at most once per stroke.
+28: // A second call before reset() is ignored and reported, rather
+67: this.englishX = 0;
+68: this.englishY = 0;
+126: setEnglish(x, y) {
+130: this.englishX = tip.x;
+131: this.englishY = tip.y;
+147: * field starts and how reset() leaves it.
+206: executeShot() {
+211: "ShotController: executeShot() called twice " +
+250: // With englishX/englishY at 0 this returns exactly zero on
+259: englishX: this.englishX,
+260: englishY: this.englishY,
+273: englishX: this.englishX,
+274: englishY: this.englishY,
+298: reset() {
+317: this.englishX = 0;
+318: this.englishY = 0;
+28: SHOT: "pool:shot",
+29: SHOT_ACCEPTED: "pool:shotAccepted",
+30: SHOT_REJECTED: "pool:shotRejected",
+31: SHOT_RESULT: "pool:shotResult",
+113: onShotResult: null,
+184: on(EVENTS.SHOT_RESULT, "onShotResult", (p) => {
+323: // _startedShots stops a duplicated pool:shotAccepted from
+405: englishX = 0,
+406: englishY = 0,
+428: englishX,
+429: englishY,
+439: englishX,
+440: englishY,
+539: onShotResult(fn) { this.handlers.onShotResult = fn; }
+140: // englishX/englishY are NORMALISED tip offsets: a point in the
+592: const englishX =
+593: shot.englishX === undefined ? 0 : shot.englishX;
+595: const englishY =
+596: shot.englishY === undefined ? 0 : shot.englishY;
+599: typeof englishX !== "number" ||
+600: typeof englishY !== "number" ||
+601: !Number.isFinite(englishX) ||
+602: !Number.isFinite(englishY)
+621: Math.hypot(englishX, englishY) >
+693: english: { x: englishX, y: englishY },
+703: * `shot.englishX/englishY` must be the values validateShot
+760: englishX: shot.englishX ?? 0,
+761: englishY: shot.englishY ?? 0,
+788: * The old client-reported path (pool:shotObserved) is gone -
+792: * englishX/englishY must be the values validateShot returned.
+811: englishX = 0,
+812: englishY = 0,
+820: // line AFTER executeShot() returned, so a throw skipped it
+840: // way. See the pool:shot handler in server.js.
+845: outcome = this.simulation.executeShot(
+848: englishX,
+849: englishY,
+865: // caller sees `error` and emits pool:shotRejected
+876: // The real gap is that pool:shotRejected arrives AFTER
+877: // pool:shotAccepted has already started the visual shot
+929: // Rides the existing pool:shotResult. No new event.
+993: // Rides the EXISTING pool:shotResult; no new event.
+1307: this.simulation.reset();
+121: * englishX/englishY say WHERE THE TIP LANDS on the ball, in
+137: * @param {number} englishX - lateral tip offset, -1..1
+138: * @param {number} englishY - vertical tip offset, -1..1
+144: executeShot(
+147: englishX = 0,
+148: englishY = 0,
+167: // own input; ShotController3D.reset() clears them too, and
+170: gameplay.shot.englishX = englishX;
+171: gameplay.shot.englishY = englishY;
+187: gameplay.contacts.reset();
+261: // A second rest check with no callers. executeShot() exits on
+349: reset() {
+
+ENGLISH INPUT
+
+  widget centre (76, 824)  radius 48px
+
+  -- A. centre --
+  PASS  A1 the widget starts at centre-ball
+  PASS  A2 a press on the centre emits exactly (0, 0)
+
+  -- B. cardinal mapping - the Y-inversion regression --
+  PASS  B1 the harness agrees that screen y grows downward
+  PASS  B2 TOP of the widget is follow -> (0, 1)
+  PASS  B3 BOTTOM of the widget is draw -> (0, -1)
+  PASS  B4 RIGHT of the widget -> (1, 0)
+  PASS  B5 LEFT of the widget -> (-1, 0)
+
+  -- C. diagonal --
+  PASS  C1 a 45-degree drag lands on (0.7071, 0.7071)
+  PASS  C2 and its magnitude is 1
+  PASS  C3 an interior diagonal is not clamped
+
+  -- D. outside the disc --
+  PASS  D1 (3, 4) is brought back to (0.6, 0.8)
+  PASS  D2 which is on the boundary
+  PASS  D3 and the direction is unchanged
+  PASS  D4 a wild drag cannot escape the disc
+  PASS  D5 the widget never stores an out-of-disc value
+
+  -- F. the controller setter --
+  PASS  F1 a fresh controller is centre-ball
+  PASS  F2 an in-disc value is stored unchanged
+  PASS  F3 an out-of-disc value is normalised, not rejected
+  PASS  F4 NaN becomes centre-ball, never NaN
+  PASS  F5 Infinity becomes centre-ball, never NaN
+  PASS  F6 -Infinity becomes centre-ball, never NaN
+  PASS  F7 a string becomes centre-ball, never NaN
+  PASS  F8 null becomes centre-ball, never NaN
+  PASS  F9 setEnglish is normaliseTipOffset, not a copy of it
+
+  -- G. reset --
+  PASS  G1 a drag put english on both widget and controller
+  PASS  G2 the controller is back to centre
+  PASS  G3 and the widget indicator is back to centre
+  PASS  G4 the invariant holds: widget === controller
+  PASS  G5 the tip dot is drawn at the centre
+  PASS  G6 reset() does not emit
+
+  -- J/K. pointer behaviour, mouse and touch --
+  PASS  J1 a mouse drag emitted on down and on every move
+  PASS  J2 and settled on the last position
+  PASS  J3 the drag is over after pointerup
+  PASS  J4 a move with no drag in progress is ignored
+  PASS  K1 a touch drag steers the selector
+  PASS  K2 pointerType touch is not treated differently
+  PASS  K3 a second pointer cannot steer the drag
+  PASS  K4 pointercancel ends the drag
+
+  -- L. ball in hand --
+  PASS  L1 a disabled widget ignores a press
+  PASS  L2 and is marked disabled for styling
+  PASS  L3 and is not interactive
+  PASS  L4 re-enabling restores interaction
+  PASS  L5 and the disabled marker is gone
+  PASS  L6 disabling mid-drag abandons the drag
+
+  -- E/M. through the real strike, and the real scene --
+  PASS  E0 the scene built an english widget and wired it
+
+    follow w=(95.10, 0.00)
+    draw   w=(-95.10, 0.00)
+    centre w=(0.00, 0.00)
+  PASS  E1 dragging to the TOP produces FOLLOW - omega.x > 0
+  PASS  E2 dragging to the BOTTOM produces DRAW - omega.x < 0
+  PASS  E3 and they are exact opposites
+  PASS  M1 a centre drag still launches with exactly zero spin
+  PASS  E4 dragging RIGHT spins about -y
+  PASS  E5 widget and controller never disagree
+  PASS  E6 and still agree after a reset
+
+  52 passed, 0 failed
+
+
+SHOT ROUTING
+
+  PASS  A1 offline scene is not a network match
+  PASS  A2 offline release moves the cue ball
+  PASS  A3 offline applied exactly one impulse
+  PASS  B1 scene reports a network match
+  PASS  B2 canPlayerShoot true when connected and my turn
+  PASS  B3 release emitted pool:shot
+  PASS  B4 payload carries input only
+  PASS  B5 a centre-ball shot sends exactly zero english
+  PASS  B6 the SELECTED english reaches the payload
+  PASS  B7 and the payload keys are still input-only
+  PASS  B8 no raw angular velocity rode along with it
+  PASS  C1 no local impulse was applied
+  PASS  C2 cue ball never moved locally
+  PASS  D1 adapter is not authoritative while disconnected
+  PASS  D2 canPlayerShoot false while disconnected
+  PASS  D3 NO shot was sent
+  PASS  E1 NO local impulse
+  PASS  E2 NO physics outcome - cue ball at rest
+  PASS  E3 did not silently fall back to local authority
+  PASS  F1 repeated releases emit only one shot
+  PASS  F2 still no local impulse
+  PASS  G1 canPlayerShoot false when not my turn
+  PASS  G2 no shot sent out of turn
+  PASS  G3 no local impulse out of turn
+
+24 passed, 0 failed
+
+
+SERVER ENGLISH AUTHORITY
+
+
+  -- A. centre shot - the behaviour that must not change --
+  PASS  A1 an explicit centre-ball shot is accepted
+  PASS  A2 a shot with no english fields is accepted
+  PASS  A3 both launch with exactly zero spin
+  PASS  A4 and both still launch with real speed
+  PASS  A5 absent english is resolved to centre, not passed on
+
+  -- B/C/D/E. the offset reaches the strike, with its sign --
+
+    draw    w=(-95.10, 0.00, 0.00)
+    follow  w=(95.10, 0.00, 0.00)
+    right   w=(0.00, -95.10, 0.00)
+    left    w=(0.00, 95.10, 0.00)
+  PASS  B1 DRAW reached the controller as it was validated
+  PASS  B2 DRAW launches with backspin - omega about -x
+  PASS  B3 DRAW puts no spin on the vertical axis
+  PASS  C1 FOLLOW reached the controller as it was validated
+  PASS  C2 FOLLOW launches with topspin - omega about +x
+  PASS  C3 draw and follow are OPPOSITE, not merely different
+  PASS  D1 SIDE reached the controller as it was validated
+  PASS  D2 a RIGHT tip spins about -y
+  PASS  D3 side english puts no spin on the rolling axis
+  PASS  E1 left and right are exactly mirrored
+  PASS  E2 and neither disturbs the other axes
+  PASS  E3 the tip offset changed no launch SPEED
+
+  -- F/G. end-to-end propagation and the broadcast --
+  PASS  F1 the shot was accepted and simulated
+  PASS  F2 the validated english reached the controller intact
+  PASS  F3 no re-normalisation happened on the way through
+  PASS  F4 and it produced real spin on both expected axes
+  PASS  G1 the BROADCAST carries the validated english
+  PASS  G2 the broadcast is no longer hard-coded to zero
+  PASS  G3 the broadcast still carries direction and power
+  PASS  G4 broadcast english === the english simulated
+
+  -- H. propagation created no bypass around validation --
+  PASS  H1 far outside the disc is still rejected
+  PASS  H1 far outside the disc carries no english to use
+  PASS  H2 diagonally outside the disc is still rejected
+  PASS  H2 diagonally outside the disc carries no english to use
+  PASS  H3 NaN is still rejected
+  PASS  H3 NaN carries no english to use
+  PASS  H4 Infinity is still rejected
+  PASS  H4 Infinity carries no english to use
+  PASS  H5 nothing hostile was ever simulated
+
+  -- I. english does not leak between shots --
+  PASS  I1 shot 1 drew
+  PASS  I2 shot 2 held NO english from shot 1
+  PASS  I3 shot 2 launched with exactly zero spin
+  PASS  I4 shot 1 was centre-ball
+  PASS  I5 shot 2 still received its follow
+  PASS  I6 the controller re-arms to centre-ball
+  PASS  I7 reset() also still clears the fire lock and power
+
+  -- J. deterministic replay --
+  PASS  J1 the same accepted shot replays identically
+  PASS  J2 and the replayed launch was not trivially zero
+
+  -- K. no raw angular velocity anywhere in the protocol --
+  PASS  K1 server.js accepts no raw angular velocity
+  PASS  K1 PoolMatchState.js accepts no raw angular velocity
+  PASS  K1 ServerPoolSimulation.js accepts no raw angular velocity
+  PASS  K1 PoolNetworkAdapter.js accepts no raw angular velocity
+  PASS  K2 the server does not import CueStrike directly
+  PASS  K3 nor does it compute a strike of its own
+  PASS  K4 both outgoing sendShot calls exist
+  PASS  K5 both send the CONTROLLER's english, not a literal
+  PASS  K6 neither hard-codes an english value any more
+  PASS  K7 no outgoing shot carries a raw angular velocity
+
+  -- L. client and server agree on the same broadcast --
+
+    server w=(-95.0955, 0.0000, 0.0000)
+    client w=(-95.0955, 0.0000, 0.0000)
+  PASS  L1 the client received the server's english
+  PASS  L2 both sides launch the same angular velocity
+  PASS  L3 and the same linear velocity
+  PASS  L4 on a shot that actually had spin to disagree about
+
+  57 passed, 0 failed
+
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+
+========== CP309-C CONFIG ==========
+configDir (=> webServer cwd)  = D:\Projects\8ball-web
+webServer.command             = npx vite --port 5173 --strictPort --host 127.0.0.1
+webServer.url                 = http://127.0.0.1:5173
+webServer.reuseExistingServer = true
+launchOptions.args (IN EFFECT)= ["--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows","--use-angle=d3d11"]
+baseline args (NOT used)      = ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+  --use-angle=d3d11 present   = true
+  --use-gl=swiftshader absent = true
+  --use-gl=angle absent       = true
+====================================
+
+[WebServer] 
+[WebServer]   VITE v8.2.0  ready in 284 ms
+[WebServer] 
+[WebServer]   Γ₧£  Local:   http://127.0.0.1:5173/
+[api] Γùç injected env (0) from .env // tip: Γîÿ multiple files { path: ['.env.local', '.env'] }
+[api] 
+[api] ================================================
+BROWSER GAMEPLAY QA MODE
+NON-PRODUCTION ONLY
+DB=8ball_integration_22412_1790713108103
+[api] REAL DEPOSIT=DISABLED
+[api] REAL PAYOUT=DISABLED
+[api] DEV MONEY ENDPOINTS=LIVE (NODE_ENV is not production)
+  /test-credit, /test-settle, /test-refund and the
+[api]   /api/match/test-* routes will respond to an
+  authenticated caller, for their own user only.
+[api]   Same exposure as `npm run server`. Loopback only.
+ABANDONMENT SWEEPS=ON (production default)
+COMPLIANCE POLICY=TEST OVERRIDE, THIS PROCESS ONLY
+  COMPLIANCE_POLICY_CONFIGURED is still false in
+  reviewed source. Nothing here changes it.
+================================================
+[api] 
+[api] Γùç injected env (0) from .env // tip: Γîÿ enable debugging { debug: true }
+[api] Γùç injected env (0) from .env // tip: Γîÿ override existing { override: true }
+[api] Server running on port 3000
+node.exe : [api] ==============================================================
+At line:1 char:1
++ & "D:\Node/node.exe" "D:\Node/node_modules/npm/bin/npx-cli.js" playwr ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([api] =========...===============:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[api]   !! NODE_ENV IS NOT SET !!
+
+  Development-only endpoints that MOVE REAL MONEY are
+  reachable by any authenticated user:
+
+    POST /api/wallet/:userId/test-credit
+    POST /api/wallet/:userId/test-debit
+    POST /api/wallet/:userId/test-lock
+    POST /api/wallet/test-settle
+    POST /api/wallet/test-refund
+    POST /api/match/test-*
+
+  This is correct for local development and UNSAFE for
+[api]   a deployment. Use:  npm start
+==============================================================
+[api] [abandon] durable PLAYING reconciliation scheduled in 120000ms (post-restart reconnect window).
+
+[e2e] backend on http://127.0.0.1:3000  database 8ball_integration_22412_1790713108103
+
+Error: No tests found.
+Make sure that arguments are regular expressions matching test files.
+You may need to escape symbols like "$" or "*" and quote the arguments.
+[api] [schema] up to date.
+[payouts] recovery inert: PAYOUT_PROVIDER_NOT_IMPLEMENTED. No payout was submitted and no attempt was consumed.
+[e2e] dropped 8ball_integration_22412_1790713108103
+
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+

@@ -1,0 +1,136 @@
+CP393 - MIGRATE STALE WEBHOOK/COMMERCIAL GUARDS
+generated (UTC): 2026-10-03 11:26:31
+host: linux container - no PostgreSQL. All four edited suites are DB-gated.
+
+== PHASE 1: THE SIX FAILING ASSERTIONS, LOCATED ==
+  CommercialMoneyRailReadinessTest.js
+    DP2  'THERE IS NO DEPOSIT ADAPTER'   - obsolete: adapter.js implements all three methods
+    PX2  'ADAPTER DOES NOT EXIST'        - obsolete: same cause, payout-readiness section
+  WebhookAuthenticityBoundaryTest.js
+    F5   req.get( count === 1            - obsolete: two signature headers, one per rail
+    Q4b  console.* count === 2           - obsolete: the second rail added a third error log
+  WebhookConnectionLifecycleTest.js
+    B10  closure seen.size === 8         - obsolete: closure is now 20 files
+  WebhookReplayDeliverySafetyTest.js
+    Q2   closure === CLOSURE.length (8)  - obsolete: SAME closure pin as B10
+
+== PHASE 1 VERDICT ON THE REPLAY FAILURE: STALE, NOT A REGRESSION ==
+  Q2's own text: 'if the route grew a new import, this search would be
+  scanning the wrong set and would say so'. It said so. Evidence that
+  replay safety is intact:
+    word `replay` in all 20 closure files : ABSENT
+    replay vocabulary on delivery path(16): ABSENT
+    only full-closure timestamp hits      : PayoutProviderContract.js=5  (payout FORMAT validator)
+    CP392 runtime proof: IngestionIdempotencyBoundaryTest 317/317,
+                         MoneyIngressProviderDispatchTest 49/49,
+                         DepositIdempotencyTest 74/74 - all green.
+  => no STOP condition. Migration proceeded.
+
+== PHASE 2: WHAT REPLACED EACH STALE ASSERTION ==
+  DP2  -> DP2a adapter exists and is the ONLY implementer
+          DP2b isolated under server/providers; server/payments rail-neutral
+          DP2c rail still DEPOSIT_RAIL_IMPLEMENTED = false
+          DP2d SUPPORTED_DEPOSIT_NETWORKS still Object.freeze([])
+          DP2e credentials read from env; no literal secret
+          DP2f adapter imports no wallet/ledger/escrow/settlement
+          DP2g approval + activation contracts still present
+          DP2h non-vacuity: three-method scan still bites
+  DP3  -> MIGRATED TOO (latent false negative found - see below)
+  PX2  -> PX2  one implementer, and it is a DEPOSIT not a PAYOUT adapter
+          PX2b SUPPORTED_PAYOUT_NETWORKS empty; WITHDRAWAL_SEND_IMPLEMENTED false
+          PX2c deposit adapter holds no payout/withdraw/transfer path
+  F5   -> F5  no client-supplied idempotency header exists at all
+          F5b both header reads are named constants; no free-text lookup
+          F5c separate explicit verifiers, legacy first
+          F5d no verifier-selection or secret-map mechanism
+          F5e selection never reads the body; header read precedes JSON.parse
+          F5f both headers => PROVIDER_AMBIGUOUS
+          F5g neither header => SIGNATURE_REQUIRED, no default rail
+  Q4b  -> Q4b  no log on the ingress path interpolates or names a secret
+          Q4b-i   both verifiers and the middleware log NOTHING
+          Q4b-ii  the route logs only via console.error
+          Q4b-iii no log names a credential, address or amount
+          Q4b-control the leak detector bites on planted leaks
+          SCOPE WIDENED: now covers the provider modules too (6 files, was 3)
+  B10  -> pinned at 20 files, exact set comparison retained
+          S1 lengths pinned 20 / 16 delivery / 4 payout
+          A8, S10 scoped to DELIVERY_PATH
+          V8 scoped to IDENTITY_PATH + V8b names the 3 static tables
+          V8c validator registry proven EMPTY in production
+  Q2   -> pinned at 20 files, exact set comparison retained
+          Q2b payout subtree named, not silently skipped
+          Q2c the excluded term is a payout FORMAT validator; replay absent in all 20
+          Q2d non-vacuity: the closure pin bites on a planted file
+          C3, E1, I1b, Q5, census scoped to DELIVERY_PATH
+          C5, L1, R6 (bare 'replay') kept at FULL 20-file scope - stronger
+
+== A LATENT FALSE NEGATIVE FOUND AND CLOSED (DP3) ==
+  DP3 claimed 'THERE IS NO OUTBOUND HTTP ANYWHERE in server production
+  code'. That became FALSE at CP390 when client.js was added - but DP3
+  PASSED in the CP392 Windows run, because it matches /\bfetch\s*\(/ and
+  the client calls fetchImpl(. The guard passed on an identifier spelling.
+  Replaced with: outbound HTTP is CONFINED to the provider boundary
+  (exactly one module, under server/providers), no provider-neutral module
+  can reach the network, and the client is inert behind the empty allowlist.
+
+== PHASE 2/3: ALL MIGRATED PREDICATES EVALUATED AGAINST THE LIVE TREE ==
+  (the suites are DB-gated; these are the predicates themselves)
+    F5/Q4b group                     11/11 ok
+    DP2/DP3/PX2 group                13/13 ok
+    closure + lifecycle group        17/17 ok
+    TOTAL                            41/41 ok
+
+== PHASE 5: SUITES EXECUTED HERE ==
+  NowPaymentsSignatureTest               33 passed, 0 failed
+  NowPaymentsAdapterTest                 102 passed, 0 failed
+  MoneyIngressProviderDispatchTest       46 passed, 0 failed, 3 skipped
+  WebhookSignatureTest                   104 passed, 0 failed
+  TestRunnerParserTest                   35 passed, 0 failed
+  PaymentSecurityScannerTest             87 passed, 0 failed
+  DepositSafetyGateTest                  97 passed, 0 failed
+  MoneyRailReadinessTest                 86 passed, 0 failed
+  ProviderNetworkCompatibilityTest       82 passed, 0 failed
+  NetworkActivationReadinessTest         83 passed, 0 failed
+  PayoutProviderContractTest             104 passed, 0 failed
+  ReleaseEngineeringTest                 54 passed, 0 failed
+
+== NOT RUN - DB-GATED (the four CP393 edited the assertions in) ==
+  NOT RUN  CommercialMoneyRailReadinessTest  (self-skips: no PostgreSQL)
+  NOT RUN  WebhookAuthenticityBoundaryTest  (self-skips: no PostgreSQL)
+  NOT RUN  WebhookConnectionLifecycleTest  (self-skips: no PostgreSQL)
+  NOT RUN  WebhookReplayDeliverySafetyTest  (self-skips: no PostgreSQL)
+
+== PHASE 6: INTEGRITY ==
+  HASH PASS | server/server.js
+  HASH PASS | server/net/PlayerDisconnectGrace.js
+  HASH PASS | server/services/MatchAbandonmentService.js
+  HASH PASS | server/services/MatchSettlementService.js
+  HASH PASS | src/game3d/gameplay/GameplayScene.js
+  HASH PASS | src/game3d/physics/PhysicsConstants.js
+  HASH PASS | scripts/physics-digest.mjs
+  HASH PASS | server/payments/signature.js
+  PROTECTED: 8/8 VERIFIED
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+  payments.routes.js  : 7F1F028F9D7CDB3EBA2EDA679AA4FC6B292C3475DBC3E008F0AA7944D9F9215E
+  (unchanged by CP393 - CP391 baseline 7F1F028F...D9F9215E)
+  server/payments     : 32 entries, 0 rail-named
+  NOWPayments files   : 7 under server/providers/nowpayments/
+  cryptomus impl      : NONE (3 hits, all exclusion-regex negative controls in tests)
+  KYC/sanctions added : NONE
+  new dependency      : NONE (package.json untouched)
+  activation state    : SUPPORTED_DEPOSIT_NETWORKS = [] ; DEPOSIT_RAIL_IMPLEMENTED = false
+
+== PHASE 7: FILES CHANGED BY CP393 ==
+  server/tests/CommercialMoneyRailReadinessTest.js   DP2, DP3, PX2 migrated
+  server/tests/WebhookAuthenticityBoundaryTest.js    F5, Q4b migrated; 3 path consts added
+  server/tests/WebhookConnectionLifecycleTest.js     closure widened; A8,S1,S10,B10,V8 migrated
+  server/tests/WebhookReplayDeliverySafetyTest.js    closure widened; C3,E1,I1b,Q5,Q2,census migrated
+  scripts/cp392-windows-verification.ps1             added the 4th suite to its must-run list
+
+  NO production file was modified by CP393.
+  (all four suites are UNTRACKED in git, so git diff --stat does not list
+   them; the repository carries a large pre-existing uncommitted tree.)

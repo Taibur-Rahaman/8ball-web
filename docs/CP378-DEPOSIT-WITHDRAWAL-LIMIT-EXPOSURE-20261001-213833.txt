@@ -1,0 +1,93 @@
+CP378 DEPOSIT / WITHDRAWAL LIMIT + EXPOSURE GATE
+Timestamp: 2026-10-01T21:38:33Z
+MODE: AUDIT ONLY - no provider/network/compliance/secret/money activation
+
+=== 8. MATCH ENTRY: IS THE SERVER AUTHORITATIVE AT THE ENTRY BOUNDARY? YES ===
+isAllowedEntryFee() enforced at FIVE independent server-side call sites:
+  server/config/stakes.js:39: * what a player is SHOWN; isAllowedEntryFee() below decides what
+  server/routes/match.routes.js:110:        if (!isAllowedEntryFee(entryFee)) {
+  server/routes/match.routes.js:422:        if (!isAllowedEntryFee(entryFee)) {
+  server/server.js:2312:                if (!isAllowedEntryFee(entryFee)) {
+  server/services/MatchmakingService.js:76:        if (!isAllowedEntryFee(entryFee)) {
+  server/services/TournamentService.js:1942:            !isAllowedEntryFee(entryFeeUnits)) {
+
+Ordering (MatchmakingService.js:75-77) - check precedes escrow creation:
+          // opens a transaction, never locks a wallet, never
+          // creates an escrow and never creates a match.
+          if (!isAllowedEntryFee(entryFee)) {
+              throw new Error(
+                  `Entry fee ${entryFee} is not a permitted stake.`
+
+Allowlist (server/config/stakes.js):
+  27:export const UNITS_PER_USDT = 1_000_000;
+  48:export const ALLOWED_ENTRY_FEES = new Set([
+  49:    2_000_000,
+  50:    5_000_000,
+  51:    10_000_000,
+  52:    25_000_000,
+
+=== 10. CUMULATIVE / VELOCITY - CORRECTION: COUNT CONTROLS EXIST ===
+Amount-based: daily=0 rolling=0 cumulative=0 aggregate=0 lifetime=0 velocity=0 frequency=0 code hits
+COUNT/RATE-based controls DO exist, in server/payments/DepositIntentService.js:
+  export const INTENT_TTL_MS = 30 * 60_000;
+  
+  /** Approved: at most three ACTIVE intents per user. */
+  export const MAX_ACTIVE_INTENTS = 3;
+  
+  /** Approved: at most five creations per user per 10 minutes. */
+  export const MAX_CREATIONS_PER_WINDOW = 5;
+  export const CREATION_WINDOW_MS = 10 * 60_000;
+Enforced, not merely documented:
+  53:    TOO_MANY_ACTIVE_INTENTS: "TOO_MANY_ACTIVE_INTENTS",
+  54:    RATE_LIMITED: "RATE_LIMITED"
+  253:        if (recent.rows[0].n >= MAX_CREATIONS_PER_WINDOW) {
+  258:                success: false, reason: INTENT_ERROR.RATE_LIMITED
+  287:                reason: INTENT_ERROR.TOO_MANY_ACTIVE_INTENTS
+Counted in the database (see the :179 rationale), not in process memory.
+=> deposit INTENT velocity: CONFIGURED.  deposit AMOUNT: still unbounded.
+
+=== 6. REVIEW vs LIMIT - NOT CONFLATED TODAY ===
+REVIEW_REQUIRED is a compliance/operator decision state, not amount-triggered:
+  server/audit/ApprovalVerificationContract.js:845: * PENDING, UNKNOWN, REVIEW_REQUIRED, FAIL and NOT_CONFIGURED all
+  server/auth/OperatorAuthorityService.js:64: * REVIEW_REQUIRED -> PAID or FAILED, which is a decision about
+  server/compliance/CommercialComplianceEvidenceContract.js:521:    REVIEW_REQUIRED: "REVIEW_REQUIRED"
+  server/compliance/CommercialComplianceEvidenceContract.js:651:        return answer(JURISDICTION_DECISION.REVIEW_REQUIRED);
+  server/compliance/ComplianceDecisionAggregator.js:35://     REVIEW_REQUIRED  a human owes an answer
+No numeric amount threshold feeds review anywhere today.
+
+=== 3/5. DEPOSIT + WITHDRAWAL BUSINESS LIMITS ===
+MAX_DEPOSIT|MIN_DEPOSIT|MAX_WITHDRAW*|MAX_AMOUNT|MIN_AMOUNT|DAILY_LIMIT|
+PER_USER_LIMIT|TRANSACTION_LIMIT|AMOUNT_TOO_LARGE: 0 hits
+Platform deposit min/max: NOT CONFIGURED
+Platform withdrawal min/max: NOT CONFIGURED
+Provider limits: NOT ASSESSED (no provider)
+Compliance thresholds: NOT ASSESSED (no policy)
+
+=== 14. CLASSIFICATION MATRIX (corrected) ===
+  Internal amount validity             A / CONFIGURED
+  Internal USDT scale (1e6)            A / CONFIGURED
+  Match entry fees                     A / CONFIGURED + SERVER ENFORCED (5 sites)
+  Deposit intent count/rate limits     A / CONFIGURED (was listed E)
+  Deposit business AMOUNT limits       E / NOT CONFIGURED
+  Withdrawal business AMOUNT limits    E / NOT CONFIGURED
+  Daily/cumulative AMOUNT limits       E / NOT CONFIGURED
+  Provider limits                      E / PROVIDER NOT SELECTED
+  Compliance thresholds                E / POLICY NOT CONFIGURED
+  Review machinery                     A / EXISTING, not amount-triggered
+  Withdrawal hold machinery            A / EXISTING
+  Reconciliation                       A / VERIFIED (CP369-R2)
+
+=== 15. PROTECTED HASH BASELINE ===
+PASS | server/server.js
+PASS | server/net/PlayerDisconnectGrace.js
+PASS | server/services/MatchAbandonmentService.js
+PASS | server/services/MatchSettlementService.js
+PASS | src/game3d/gameplay/GameplayScene.js
+PASS | src/game3d/physics/PhysicsConstants.js
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+NO NUMERICAL LIMITS WERE INVENTED. CP378 STATUS: COMPLETE

@@ -1,0 +1,67 @@
+CP390 - IMPLEMENT NOWPAYMENTS PROVIDER SEAM
+generated (UTC): 2026-10-02 17:55:28
+host: linux container (no PostgreSQL, no Chromium, Windows-provisioned node_modules)
+
+== 1. FILES CREATED ==
+  server/providers/nowpayments/adapter.js               16129 bytes  855b329a3d41d31f
+  server/providers/nowpayments/amount.js                11193 bytes  26dcb2032275be63
+  server/providers/nowpayments/client.js                13014 bytes  21f61063b8352961
+  server/providers/nowpayments/config.js                 6887 bytes  4313b41acab9a8c9
+  server/providers/nowpayments/networks.js               6818 bytes  489c4f8abe65c297
+  server/providers/nowpayments/signature.js              7017 bytes  8b774ea0abef9154
+  server/providers/nowpayments/status.js                 6565 bytes  dce117bf8798a143
+  server/tests/NowPaymentsAdapterTest.js                38217 bytes  2f84dce56ada98f7
+
+== 2. FILES NOT MODIFIED (architecture guards) ==
+  server/payments entry count: 32
+  rail-named entries in server/payments: 0
+  server/routes/payments.routes.js routes declared: 1
+  app.use(RAW_BODY_PATH occurrences in server.js: 1
+  git status server/payments/signature.js: 0 change(s)
+  git status server/routes/payments.routes.js vs HEAD this checkpoint: unchanged by CP390
+
+== 3. ACTIVATION POSTURE UNCHANGED ==
+◇ injected env (10) from .env // tip: ⌘ override existing { override: true }
+  SUPPORTED_DEPOSIT_NETWORKS       = []
+  DEPOSIT_RAIL_IMPLEMENTED         = false
+  KNOWN_NETWORKS                   = 6 known, 0 supported
+  adapter.capability()             = {"asset":"USDT","network":"UNRESOLVED"}
+  posture (no credentials)         = {"provider":"NOWPAYMENTS","hasIpnSecret":false,"hasApiKey":false,"credentialsConfigured":false,"missing":["NOWPAYMENTS_IPN_SECRET_MISSING","NOWPAYMENTS_API_KEY_MISSING"],"networkActivated":false,"depositRailImplemented":false}
+
+== 4. SUITES RUN ==
+  NowPaymentsAdapterTest               102 passed, 0 failed
+  NowPaymentsSignatureTest             33 passed, 0 failed
+  WebhookSignatureTest                 93 passed, 0 failed
+  PaymentSecurityScannerTest           87 passed, 0 failed
+  ReleaseEngineeringTest               54 passed, 0 failed
+  MoneyRailReadinessTest               86 passed, 0 failed
+  NetworkActivationReadinessTest       83 passed, 0 failed
+  PayoutProviderContractTest           104 passed, 0 failed
+  ProviderNetworkCompatibilityTest     82 passed, 0 failed
+  DepositSafetyGateTest                97 passed, 0 failed
+  ProductionOperationsTest             58 passed, 0 failed
+
+== 5. DB-GATED SUITES - NOT RUN (no PostgreSQL in this container) ==
+  NOT RUN  WebhookAuthenticityBoundaryTest
+  NOT RUN  WebhookReplayDeliverySafetyTest
+  NOT RUN  IngestionIdempotencyBoundaryTest
+  NOT RUN  WebhookConnectionLifecycleTest
+  NOT RUN  PaymentEventIngestionTest
+  NOT RUN  PaymentEventFlowTest
+  NOT RUN  PaymentConcurrencyTest
+  These four carry the route source-text pins and must be re-run on Windows.
+
+== 6. INTEGRITY ==
+  HASH PASS | server/server.js
+  HASH PASS | server/net/PlayerDisconnectGrace.js
+  HASH PASS | server/services/MatchAbandonmentService.js
+  HASH PASS | server/services/MatchSettlementService.js
+  HASH PASS | src/game3d/gameplay/GameplayScene.js
+  HASH PASS | src/game3d/physics/PhysicsConstants.js
+  HASH PASS | server/payments/signature.js
+  PROTECTED: 7/7 VERIFIED
+
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb

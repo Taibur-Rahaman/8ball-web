@@ -1,0 +1,216 @@
+CP372 PROVIDER / COMPLIANCE REQUIREMENT MATRIX
+Timestamp: 2026-10-01T20:15:37Z
+MODE: AUDIT ONLY - no provider/network/compliance/secret/money activation
+
+=== 1. REAL PAYMENT CONTRACT LOCATION (server/payments, NOT server/contracts) ===
+  PRESENT  server/payments/DepositProviderContract.js  (510 lines)
+  PRESENT  server/payments/PayoutProviderContract.js  (684 lines)
+  PRESENT  server/payments/NetworkActivationContract.js  (925 lines)
+  PRESENT  server/payments/ProviderCompatibilityContract.js  (1113 lines)
+  PRESENT  server/payments/DestinationOwnershipContract.js  (635 lines)
+  PRESENT  server/payments/ProductionApprovalContract.js  (1555 lines)
+
+=== 2/3/4/5/6. CONTRACT INTERFACES (exported symbols) ===
+--- server/payments/DepositProviderContract.js ---
+    63:export const INTERNAL_FIELDS = Object.freeze([
+    80:export const EXTERNAL_FIELDS = Object.freeze([
+    93:export const SECURITY_FIELDS = Object.freeze([
+    109:export const CLIENT_FORBIDDEN_FIELDS = Object.freeze([
+    129:export const CONTRACT_ERROR = Object.freeze({
+    178:export function readAmountUnits(value) {
+    246:export function checkAmountUnits(value) {
+    289:export function validateObservation(input, {
+    426:export function matchesIntent(observation, intent) {
+    487:export const DEPOSIT_ADAPTER_INTERFACE = Object.freeze({
+    510:export default validateObservation;
+--- server/payments/PayoutProviderContract.js ---
+    63:export const NETWORK_UNRESOLVED = "NETWORK_UNRESOLVED";
+    66:export const PAYOUT_ASSET = "USDT";
+    87:export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
+    107:export const PAYOUT_OUTCOME = Object.freeze({
+    125:export const OUTCOME_EVIDENCE_FOR = new Map([
+    141:export const PAYOUT_FAILURE = Object.freeze({
+    173:export const FAILURE_DISPOSITION = Object.freeze({
+    220:export function dispositionOf(code) {
+    240:export function outcomeForFailure(code) {
+    280:export const PAYOUT_REQUEST_FIELDS = Object.freeze([
+    305:export const TIMESTAMP_FORMAT = "ISO-8601 UTC, e.g. " +
+    312:export function isContractTimestamp(value) {
+    332:export function buildPayoutRequest(input) {
+    450:export function isLiveSubmittable(
+    542:export function validateSubmissionResult(result) {
+    589:export function validateLookupResult(result) {
+    635:export function validateStatusResult(result) {
+    666:export const PROVIDER_METHODS = Object.freeze([
+    673:export function implementsContract(candidate) {
+    684:export default buildPayoutRequest;
+--- server/payments/NetworkActivationContract.js ---
+    105:export const ACTIVATION_STATE = Object.freeze([
+    133:export const NOT_KNOWN = "NOT_KNOWN";
+    137:export const ACTIVATION_BLOCKER = Object.freeze({
+    184:export const CREDENTIAL_POSTURE = Object.freeze({
+    199:export function classifyCredential({
+    229:export const TOKEN_STANDARD = Object.freeze({
+    254:export function validateNetworkConfiguration(configuration) {
+    314:export function validateAllowlist(list) {
+    379:export function classifyValidator({
+    435:export const DEPOSIT_CAPABILITIES = Object.freeze([
+    441:export const PAYOUT_CAPABILITIES = Object.freeze([
+    459:export function classifyProviderForNetwork({
+    608:export function evaluateNetworkActivation({
+    867:export function activationRank(state) {
+    881:export function describeNetworkActivation(input = {}) {
+    925:export default evaluateNetworkActivation;
+--- server/payments/ProviderCompatibilityContract.js ---
+    69:export const COMPATIBILITY_ASSET = "USDT";
+    81:export const DIRECTION = Object.freeze({
+    99:export const CAPABILITY_STATE = Object.freeze({
+    115:export const PROVIDER_POSTURE = Object.freeze({
+    122:export const COMPATIBILITY_REFUSAL = Object.freeze({
+    184:export const DEPOSIT_CAPABILITY = Object.freeze([
+    200:export const PAYOUT_CAPABILITY = Object.freeze([
+    210:export function capabilitiesFor(direction) {
+    237:export const ACCEPTABLE_IDEMPOTENCY_KEY = Object.freeze({
+    271:export const REJECTED_IDEMPOTENCY_KEY = Object.freeze([
+    282:export function isAcceptableIdempotencyKey(direction, key) {
+    301:export const COMPATIBILITY_LIMITS = Object.freeze({
+    314:export function isCleanLabel(value, max = COMPATIBILITY_LIMITS.MAX_LABEL) {
+    331:export const FORBIDDEN_PROVIDER_FIELDS = Object.freeze([
+    341:export function carriesForbiddenField(record) {
+    362:export const PROVIDER_IDENTITY_FIELDS = Object.freeze([
+    381:export function buildProviderIdentity({
+    474:export function validateCapabilityDeclaration(declaration, {
+    563:export function declaredCapability(declaration, {
+    670:export function classifyCredentialPosture(descriptor, {
+    740:export const PROVIDER_VERIFICATION_RESULT = Object.freeze({
+    753:export const REQUIRED_EVIDENCE_CHECKS = Object.freeze({
+    773:export function verifyProviderEvidence(evidence, {
+    856:export function isIsoTimestamp(value) {
+    896:export function evaluateProviderCompatibility({
+    1084:export function describeProviderCompatibility(input = {}) {
+    1113:export default evaluateProviderCompatibility;
+--- server/payments/DestinationOwnershipContract.js ---
+    100:export const DESTINATION_FACT = Object.freeze({
+    106:export const DESTINATION_FACT_LADDER = Object.freeze([
+    119:export const existsImpliesOwnership = () => false;
+    120:export const validatedImpliesOwnership = () => false;
+    132:export const OWNERSHIP_MECHANISM = Object.freeze({
+    190:export const ALL_MECHANISMS = Object.freeze(
+    195:export const PROVING_MECHANISMS = Object.freeze(
+    205:export const MECHANISM_REQUIREMENT = Object.freeze({
+    266:export function anyMechanismImplemented() {
+    277:export const OWNERSHIP_STATE = Object.freeze({
+    285:export const OWNERSHIP_FIELDS = Object.freeze([
+    297:export const OWNERSHIP_REFUSAL = Object.freeze({
+    320:export const FORBIDDEN_OWNERSHIP_FIELDS = Object.freeze([
+    335:export function isIsoInstant(value) {
+    360:export function buildOwnershipIdentity(claim) {
+    392:export function classifyOwnership(claim, options = {}) {
+    571:export function payoutPermitted(ownershipResult) {
+    587:export function isIssuedResult(value) {
+    596:export function describeDestinationOwnershipPosture() {
+    615:export default {
+--- server/payments/ProductionApprovalContract.js ---
+    86:export const PROVENANCE = Object.freeze({
+    104:export const ALL_PROVENANCE = Object.freeze(
+    123:export const NON_QUALIFYING_PROVENANCE = Object.freeze([
+    131:export function isQualifyingProvenance(provenance) {
+    144:export const APPROVAL_ASSET = "USDT";
+    148:export const APPROVAL_DIRECTION = Object.freeze({
+    161:export const EVIDENCE_TYPE = Object.freeze({
+    214:export const ALL_EVIDENCE_TYPES = Object.freeze(
+    231:export const COMMERCIAL_LEGAL_EVIDENCE = Object.freeze([
+    250:export const OPERATIONAL_EVIDENCE = Object.freeze([
+    260:export const APPROVAL_EVIDENCE = Object.freeze([
+    296:export const REQUIRED_PROVENANCE = Object.freeze(
+    306:export function provenanceSatisfies(evidenceType, provenance) {
+    340:export const FRESHNESS = Object.freeze({
+    356:export const ACCEPTABLE_FRESHNESS = Object.freeze([
+    362:export const FRESHNESS_REFUSAL = Object.freeze({
+    380:export function isIsoInstant(value) {
+    412:export function classifyFreshness(record, now) {
+    502:export const APPROVAL_LIMITS = Object.freeze({
+    509:export function isCleanLabel(value, max = APPROVAL_LIMITS.MAX_LABEL) {
+    525:export const FORBIDDEN_EVIDENCE_FIELDS = Object.freeze([
+    536:export function carriesForbiddenField(record) {
+    557:export const IDENTITY_FIELDS = Object.freeze([
+    575:export const ENVIRONMENT = Object.freeze({
+    581:export const IDENTITY_REFUSAL = Object.freeze({
+    613:export function buildEvidenceIdentity({
+    700:export const EVIDENCE_REFUSAL = Object.freeze({
+    721:export const EVIDENCE_RESULT = Object.freeze({
+    734:export function isDeeplyFrozen(value, depth = 0) {
+    771:export function validateEvidence(record, {
+    933:export const APPROVAL_STATE = Object.freeze({
+    951:export const APPROVAL_RANK = Object.freeze([
+    960:export function approvalRank(state) {
+    977:export const APPROVAL_BLOCKER = Object.freeze({
+    1038:export const BLOCKER_FOR_EVIDENCE = Object.freeze({
+    1109:export const DEPOSIT_REQUIREMENTS = Object.freeze([
+    1118:export const PAYOUT_REQUIREMENTS = Object.freeze([
+    1126:export function requirementsFor(direction) {
+    1158:export const REQUIRED_APPROVAL_AUTHORITY =
+    1163:export const AUTHORITY_SOURCE_REFUSAL = Object.freeze({
+    1187:export function authorizeApproval(approval, {
+    1263:export function evaluateApproval({
+    1473:export function buildActivationHandoff(input = {}) {
+    1526:export function describeApprovalPosture(input = {}) {
+    1555:export default evaluateApproval;
+
+=== 5. NETWORK MATRIX ===
+NETWORK: USDT_TRON  KNOWN=YES  deposit=NOT ASSESSED  payout=NOT ASSESSED  compat=NOT ASSESSED  compliance=NOT ASSESSED  creds=NOT CONFIGURED  activation=NOT ACTIVATED
+NETWORK: USDT_ETHEREUM  KNOWN=YES  deposit=NOT ASSESSED  payout=NOT ASSESSED  compat=NOT ASSESSED  compliance=NOT ASSESSED  creds=NOT CONFIGURED  activation=NOT ACTIVATED
+NETWORK: USDT_BSC  KNOWN=YES  deposit=NOT ASSESSED  payout=NOT ASSESSED  compat=NOT ASSESSED  compliance=NOT ASSESSED  creds=NOT CONFIGURED  activation=NOT ACTIVATED
+NETWORK: USDT_POLYGON  KNOWN=YES  deposit=NOT ASSESSED  payout=NOT ASSESSED  compat=NOT ASSESSED  compliance=NOT ASSESSED  creds=NOT CONFIGURED  activation=NOT ACTIVATED
+NETWORK: USDT_SOLANA  KNOWN=YES  deposit=NOT ASSESSED  payout=NOT ASSESSED  compat=NOT ASSESSED  compliance=NOT ASSESSED  creds=NOT CONFIGURED  activation=NOT ACTIVATED
+NETWORK: USDT_ARBITRUM  KNOWN=YES  deposit=NOT ASSESSED  payout=NOT ASSESSED  compat=NOT ASSESSED  compliance=NOT ASSESSED  creds=NOT CONFIGURED  activation=NOT ACTIVATED
+
+=== 8. TRAVEL RULE GAP CHECK (corrected) ===
+  Travel Rule / VASP / IVMS / TRISA hits : 0
+  originator hits                        : 0
+  beneficiary hits                       : 175  <- UNRELATED: internal deposit-intent beneficiary
+  TRAVEL_RULE_SEAM: NO DEDICATED SEAM FOUND
+  STATUS: REQUIREMENT UNKNOWN UNTIL PROVIDER/JURISDICTION IS KNOWN
+  ACTION: DO NOT IMPLEMENT SPECULATIVELY
+
+=== 9. CURRENT ACTIVATION POSTURE ===
+  server/compliance/ComplianceModel.js:202:export const COMPLIANCE_POLICY_CONFIGURED = false;
+  server/compliance/ComplianceModel.js:220:export const ALLOWED_JURISDICTIONS = Object.freeze([]);
+  server/config/deposits.js:73:export const DEPOSIT_RAIL_IMPLEMENTED = false;
+  server/config/deposits.js:96:export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([]);
+  server/config/payments.js:151:export const WITHDRAWALS_UNAVAILABLE = "WITHDRAWALS_UNAVAILABLE";
+  server/payments/DepositActivationReadiness.js:1136:export const DEPOSIT_RAIL_STATUS = "NOT_ENABLED";
+  server/payments/PayoutProviderContract.js:87:export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
+
+=== 11. ENGINEERING BASELINE (corrected expected values) ===
+  server/server.js: OK
+  server/net/PlayerDisconnectGrace.js: OK
+  server/services/MatchAbandonmentService.js: OK
+  server/services/MatchSettlementService.js: OK
+  src/game3d/gameplay/GameplayScene.js: OK
+  src/game3d/physics/PhysicsConstants.js: OK
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+=== 12. PROVIDER/ADAPTER INVENTORY (inventory only, nothing executed) ===
+  server/payments/CommercialProviderEvidenceContract.js
+  server/payments/DepositActivationReadiness.js
+  server/payments/DepositEventOperationalState.js
+  server/payments/DepositIntentService.js
+  server/payments/DepositProviderContract.js
+  server/payments/DepositStateMachine.js
+  server/payments/PayoutObservability.js
+  server/payments/PayoutProviderContract.js
+  server/payments/PayoutRecoveryWorker.js
+  server/payments/ProviderCompatibilityContract.js
+  server/payments/payoutProvider.js
+  server/reconciliation/DepositDispositionContract.js
+  server/reconciliation/DepositReconciliation.js
+  server/wallet/WithdrawalCancellationAdapter.js
+
+=== 14. NON-ACTIONS ===
+  No provider/network/policy/secret activated. No money moved.
+  No production payment module imported or executed. No physics or gameplay change.
+CP372 STATUS: COMPLETE

@@ -1,0 +1,82 @@
+CP375 EXTERNAL UNIT CONVERSION PROOF GATE
+Timestamp: 2026-10-01T20:40:33Z
+MODE: AUDIT ONLY - no provider/network/compliance/secret/money activation
+
+=== 1/2. INTERNAL MONEY UNIT - BIGINT INTEGER MINOR UNITS ===
+database/schema.sql:65:    entry_fee BIGINT,
+database/schema.sql:83:    amount BIGINT,
+database/schema.sql:95:    entry_fee BIGINT,
+database/schema/wallet.sql:9:    available_balance BIGINT NOT NULL DEFAULT 0,
+database/schema/wallet.sql:11:    locked_balance BIGINT NOT NULL DEFAULT 0,
+database/schema/wallet.sql:27:    amount BIGINT NOT NULL,
+database/schema/wallet.sql:29:    balance_before BIGINT NOT NULL,
+database/schema/wallet.sql:31:    balance_after BIGINT NOT NULL,
+database/schema/wallet.sql:50:    amount BIGINT NOT NULL,
+server/payments/DepositIntentService.js:125:    // Integer minor units, matching wallets exactly. A string, a
+server/payments/PaymentEventIngestion.js:177:    // Integer minor units, matching wallets exactly. A string, a
+server/payments/PayoutProviderContract.js:371:    // Integer minor units, matching wallets exactly. No float
+server/payments/WithdrawalService.js:238:    // Integer minor units, matching wallets exactly. A string, a
+
+=== 4. PROVIDER-SPECIFIC SCALE SEARCH ===
+Patterns: PROVIDER.*SCALE|AMOUNT.*SCALE|scaleFactor|minorUnits.*provider
+RESULT: 0 hits. No provider-specific monetary scale is active. Classification: not applicable (none exists).
+
+=== 3. MONEY CONVERSION OPERATIONS - CODE AUDIT ===
+  parseFloat         0 code hit(s)
+  toFixed            0 code hit(s)
+  Math\.round        0 code hit(s)
+  Math\.ceil         0 code hit(s)
+  10 *\*\* *[0-9]    0 code hit(s)
+  1e[0-9]            0 code hit(s)
+  decimals           0 code hit(s)
+  Math.floor        2 code hit(s) - BOTH non-money:
+      server/payments/DepositEventOperationalState.js:177:    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+      server/reconciliation/OperationalAlertContract.js:449:    return `alert::${signal}::${Math.floor(at / windowMs)}`;
+
+=== 8. LARGE-VALUE SAFETY - readAmountUnits ordering verified ===
+String branch (DepositProviderContract.js ~196-210):
+  1. /^-?\d+$/ test  -> INTEGER-ONLY. A decimal string such as "10.000000" is REJECTED, not rounded.
+  2. BigInt(trimmed) compared against +/-Number.MAX_SAFE_INTEGER
+  3. only then Number(big)
+BigInt branch (~213-222): bounds-checked BEFORE Number(value).
+RESULT: no Number() is applied to an unvalidated provider value anywhere.
+
+Non-money Number() use: DepositEventOperationalState.js:176 readAttempts (retry counter)
+
+=== 10. WRONG-SCALE FAILURE MODEL - REFINED ===
+The boundary rejects decimal strings outright, so the silent-truncation class
+("10.000000" -> 10) cannot occur at this boundary; it would be rejected.
+The surviving hazard is an INTEGER scale error introduced in the future adapter:
+  provider minor units 10000000 mapped as 10, or vice versa.
+That remains internally undetectable - ledger, balances and reconciliation all stay self-consistent.
+
+=== 11. ASSET/NETWORK BINDING ===
+  server/payments/NetworkRegistry.js:93:export const KNOWN_NETWORKS = Object.freeze([
+  server/payments/PayoutProviderContract.js:87:export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
+
+=== 12. ADAPTER STATUS ===
+server/payments file count: 32
+provider-specific scale = NOT ASSESSED; adapter = NOT READY; conversion test = NOT READY
+
+=== 13. PROTECTED HASH BASELINE ===
+PASS | server/server.js | 6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA
+PASS | server/net/PlayerDisconnectGrace.js | 6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D
+PASS | server/services/MatchAbandonmentService.js | CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7
+PASS | server/services/MatchSettlementService.js | D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7
+PASS | src/game3d/gameplay/GameplayScene.js | 400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7
+PASS | src/game3d/physics/PhysicsConstants.js | ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+=== 15/16. CLASSIFICATION + NON-ACTIONS ===
+INTERNAL MONEY UNIT: BIGINT integer minor units - ESTABLISHED
+INTERNAL FLOAT/SCALING: none on money values
+PROVIDER SCALE/DECIMALS/DENOMINATION/EXAMPLE: NOT ASSESSED / NOT AVAILABLE
+PROVIDER ADAPTER + CONVERSION TEST: NOT READY (intentional)
+No provider selected. No scale invented. No conversion or adapter implemented.
+No network activated. No compliance enabled. No secrets changed. No money moved.
+No settlement, physics or gameplay change.
+CP375 STATUS: COMPLETE

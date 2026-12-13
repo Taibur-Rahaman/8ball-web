@@ -1,0 +1,93 @@
+CP388 - NOWPAYMENTS DEPOSIT ADAPTER
+Timestamp: 2026-10-02T16:50:10Z
+RESULT: STOPPED AT SECTION 5 - the documented NOWPayments IPN canonicalisation is
+        the exact thing the existing webhook verifier is test-enforced to REJECT.
+No code written. No contract weakened. Protected baseline intact.
+
+=== 1. PROTECTED BASELINE ===
+PASS server/server.js 6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA
+PASS server/net/PlayerDisconnectGrace.js 6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D
+PASS server/services/MatchAbandonmentService.js CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7
+PASS server/services/MatchSettlementService.js D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7
+PASS src/game3d/gameplay/GameplayScene.js 400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7
+PASS src/game3d/physics/PhysicsConstants.js ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A
+PROTECTED: 6/6 VERIFIED
+
+=== 2. EXISTING DEPOSIT CONTRACT - THE ADAPTER TARGET (fits well) ===
+DepositProviderContract field groups the adapter must map into:
+  INTERNAL_FIELDS        depositIntentId, userId, expectedAsset, expectedNetwork, expectedAmountUnits
+  EXTERNAL_FIELDS        providerEventId, externalTransactionId, observedAsset, observedNetwork,
+                         observedAmountUnits, confirmations, finalised, providerStatus
+  SECURITY_FIELDS        providerId, signatureVerified, signedAtMs, receivedAtMs, replayOfEventId
+  CLIENT_FORBIDDEN_FIELDS 15 names a client may never supply
+The contract anticipates this work explicitly:
+105: * Written down rather than merely unhandled. An adapter added
+106- * later will be tempted to pass a request body straight through,
+107- * and this list is what a test checks it against.
+
+validateObservation() order: signatureVerified -> client-supplied -> providerEventId ->
+  externalTransactionId -> asset -> network (vs SUPPORTED_DEPOSIT_NETWORKS) -> amount -> finalised
+NOTE: SUPPORTED_DEPOSIT_NETWORKS is Object.freeze([]), so every observation is refused
+      NETWORK_UNSUPPORTED until a network is activated. Correct fail-closed posture.
+
+=== 3. PROVIDER DIRECTORY ===
+server/payments/providers : does not exist (not created - no code was written)
+
+=== 5/11. THE BLOCKER: SIGNATURE CANONICALISATION CONFLICT ===
+CP388 section 5 requires (and the repo's own CP184:252 research agrees):
+  parse JSON -> sort top-level keys -> re-serialise -> HMAC-SHA512 -> constant-time compare
+
+The existing shared verifier server/payments/signature.js:118 requires RAW WIRE BYTES:
+    //
+    // A Buffer is required rather than accepted-if-convenient. A
+    // string would have to be encoded back to bytes to be hashed,
+    // and any encoding choice made here could differ from the one
+    // that produced the request - which is exactly the class of
+    // bug this whole phase exists to prevent. The caller must
+    // hand over what arrived on the wire.
+    if (!Buffer.isBuffer(rawBytes)) {
+
+        throw new TypeError(
+            "Raw body must be a Buffer of the exact bytes " +
+
+And the existing money-safety tests ASSERT that key-sorted re-serialisation must FAIL:
+    check("B4 reordering equivalent JSON fails - the BYTES are " +
+        "signed, not the meaning",
+        verifySignature(
+            Buffer.from('{"amount":"1000000","event":"test"}'),
+            good, SECRET) === false);
+    check("I5 and it does NOT verify - proving the capture is " +
+        "not a re-serialisation",
+        verifySignature(reserialised, trickySignature, SECRET)
+        === false);
+
+
+Three suites additionally pin the route source text to verifySignature(raw, signature, secret):
+server/tests/IngestionIdempotencyBoundaryTest.js:582:        /verifySignature\(raw, signature, secret\)/
+server/tests/WebhookAuthenticityBoundaryTest.js:505:    const verifyAt = at(/verifySignature\(raw, signature, secret\)/);
+server/tests/WebhookReplayDeliverySafetyTest.js:2231:        /verifySignature\(raw, signature, secret\)/
+
+WebhookSignatureTest passed on the Windows run with 93 assertions:
+  PASS  WebhookSignatureTest.js                    93 passed, 0 failed                            0.6s
+
+=== 13. CRYPTOMUS ===
+PASS: no active Cryptomus references (0 files in server/src/e2e/package.json/.env.example)
+
+=== 14. NOWPAYMENTS IN SOURCE ===
+2623:    /(stripe|coinbase|circle|binance|trongrid|fireblocks|bitgo|moonpay|nowpayments|paypal|plaid)/i;
+  Negative control only (vendor-absence assertion). No integration.
+
+=== 16/17. TESTS / BUILD ===
+Not run as implementation verification: nothing was implemented.
+Also cannot satisfy section 20 here: npm test exceeds the ~175s tool-call ceiling and
+npm run build fails on Windows-provisioned node_modules in this Linux container.
+Last verified full run (Windows 2026-10-01): 227 suites, 24,444 assertions, 0 failures.
+
+=== 18. PROTECTED FILES AFTER (unchanged - nothing written) ===
+6/6 identical to section 1.
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+CP388 STATUS: STOPPED AT SECTION 5 - ARCHITECTURE DECISION REQUIRED

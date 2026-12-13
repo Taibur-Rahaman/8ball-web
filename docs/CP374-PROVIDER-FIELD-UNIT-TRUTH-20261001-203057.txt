@@ -1,0 +1,83 @@
+CP374 PROVIDER FIELD / UNIT TRUTH GATE
+Timestamp: 2026-10-01T20:30:57Z
+MODE: AUDIT ONLY - no provider/network/compliance/secret/money activation
+
+=== 4. AUTHORITATIVE INTERNAL MONEY UNIT - ESTABLISHED ===
+Storage type: BIGINT (integer), in schema.sql and schema/wallet.sql:
+database/schema.sql:65:    entry_fee BIGINT,
+database/schema.sql:83:    amount BIGINT,
+database/schema.sql:95:    entry_fee BIGINT,
+database/schema/wallet.sql:9:    available_balance BIGINT NOT NULL DEFAULT 0,
+database/schema/wallet.sql:11:    locked_balance BIGINT NOT NULL DEFAULT 0,
+database/schema/wallet.sql:27:    amount BIGINT NOT NULL,
+database/schema/wallet.sql:29:    balance_before BIGINT NOT NULL,
+database/schema/wallet.sql:31:    balance_after BIGINT NOT NULL,
+database/schema/wallet.sql:50:    amount BIGINT NOT NULL,
+
+Documented convention (verbatim):
+  server/payments/DepositIntentService.js:125:    // Integer minor units, matching wallets exactly. A string, a
+  server/payments/PaymentEventIngestion.js:177:    // Integer minor units, matching wallets exactly. A string, a
+  server/payments/PayoutProviderContract.js:371:    // Integer minor units, matching wallets exactly. No float
+  server/payments/WithdrawalService.js:238:    // Integer minor units, matching wallets exactly. A string, a
+  55:    // @param {number} options.amount - smallest units, > 0
+Observed in the CP350 live run: entry_fee=10000000 pot=20000000 MATCH_WIN=20000000
+
+=== 1/2. AMOUNT VALIDATION BOUNDARY ===
+  server/payments/DepositActivationReadiness.js:217:        fn: "checkAmountUnits",
+  server/payments/DepositActivationReadiness.js:1046:        evidence: "readAmountUnits via BigInt; integer units only"
+  server/payments/DepositProviderContract.js:178:export function readAmountUnits(value) {
+  server/payments/DepositProviderContract.js:246:export function checkAmountUnits(value) {
+  server/payments/DepositProviderContract.js:248:    const amount = readAmountUnits(value);
+  server/payments/DepositProviderContract.js:377:    const money = checkAmountUnits(own(input, "observedAmountUnits"));
+  server/payments/DepositProviderContract.js:458:    const expected = readAmountUnits(own(intent, "amount"));
+readAmountUnits behaviour:
+  number  -> Number.isSafeInteger (rejects floats, NaN, Infinity)
+  string  -> BigInt compared FIRST, so a 30-digit string cannot pass through Number() before bounds-check
+  bigint  -> accepted, bounded identically
+
+=== 6. CONVERSION SAFETY AUDIT (code lines only, comments excluded) ===
+  parseFloat         0 code hit(s)
+  toFixed            0 code hit(s)
+  Math\.round        0 code hit(s)
+  Math\.ceil         0 code hit(s)
+  Math\.floor        2 code hit(s)
+  \* *1000000        0 code hit(s)
+  / *1000000         0 code hit(s)
+  10 *\*\* *[0-9]    0 code hit(s)
+  1e[0-9]            0 code hit(s)
+  decimals           0 code hit(s)
+The only two Math.floor hits are non-money:
+    server/payments/DepositEventOperationalState.js:177:    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    server/reconciliation/OperationalAlertContract.js:449:    return `alert::${signal}::${Math.floor(at / windowMs)}`;
+RESULT: ZERO floating-point or scaling operations on money values.
+RESULT: NO decimals conversion exists anywhere in the money path today.
+
+=== 5/7/8/11/12. PROVIDER-SIDE STATUS ===
+All provider field semantics, unit/decimal mapping, asset/network mapping and
+webhook semantics: NOT ASSESSED - no provider selected.
+
+=== 7. ASSET/NETWORK BINDING ===
+  server/config/deposits.js:96:export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([]);
+  server/payments/PayoutProviderContract.js:87:export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
+
+=== 13. PROTECTED ENGINEERING BASELINE ===
+PASS | server/server.js | 6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA
+PASS | server/net/PlayerDisconnectGrace.js | 6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D
+PASS | server/services/MatchAbandonmentService.js | CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7
+PASS | server/services/MatchSettlementService.js | D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7
+PASS | src/game3d/gameplay/GameplayScene.js | 400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7
+PASS | src/game3d/physics/PhysicsConstants.js | ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+=== 15/16. CLASSIFICATION + NON-ACTIONS ===
+INTERNAL MONEY VALIDATION: EXISTING and float-free.
+PROVIDER FIELD SEMANTICS / UNITS / ASSET-NETWORK / WEBHOOK: NOT ASSESSED.
+PROVIDER ADAPTER: NOT READY - waiting for provider selection.
+No provider selected/activated. No mapping invented. No adapter created.
+No network activated. No policy enabled. No credentials changed. No money moved.
+No settlement, physics or gameplay change.
+CP374 STATUS: COMPLETE

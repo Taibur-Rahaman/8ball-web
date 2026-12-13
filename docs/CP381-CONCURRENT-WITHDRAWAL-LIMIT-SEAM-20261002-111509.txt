@@ -1,0 +1,106 @@
+CP381 CONCURRENT WITHDRAWAL-LIMIT SEAM
+Timestamp: 2026-10-02T11:15:09Z
+MODE: AUDIT / PROOF DESIGN ONLY - no policy values, no money movement, no source change
+
+=== 1/2/3. CHOKEPOINT RE-VERIFIED ===
+Authoritative file: server/payments/WithdrawalService.js
+server/payments/WithdrawalService.js:636:            INSERT INTO withdrawals (
+225:export function validateWithdrawalRequest(request) {
+403:export async function reserveWithdrawal(userId, request, {
+1125:export default reserveWithdrawal;
+Production callers:
+server/payments/WithdrawalService.js:403:export async function reserveWithdrawal(userId, request, {
+server/routes/withdrawals.routes.js:162:        const outcome = await reserveWithdrawal(
+
+=== 4. CURRENT LINE NUMBERS RE-VERIFIED (not assumed from CP380) ===
+225:export function validateWithdrawalRequest(request) {
+439:    const validation = validateWithdrawalRequest(request);
+452:        await client.query("BEGIN");
+460:            FOR UPDATE
+510:        if (active.rows[0].n >= MAX_ACTIVE_WITHDRAWALS) {
+636:            INSERT INTO withdrawals (
+662:            UPDATE wallets
+671:        await client.query("COMMIT");
+Ordering unchanged from CP380: 439 -> 452 -> 460 -> 510 -> 636 -> 662 -> 671
+
+=== 5. STATIC SEAM ===
+validateWithdrawalRequest defined at :225, called at :439 (pre-BEGIN).
+Checks: Number.isSafeInteger(amount), amount > 0, currency === 'USDT'.
+Classification for static MIN/MAX: C - authoritative pre-BEGIN seam exists, no value configured.
+
+=== 6/7. AGGREGATE SEAM - AND THE EXISTING SUM IS *NOT* ONE ===
+A windowed SUM(amount) exists at WithdrawalService.js:1099, inside reapWithdrawals().
+It is NOT an aggregate control. Its own documentation:
+ * For the same reason it opens no transaction. A single statement
+ * is already atomic, and BEGIN/COMMIT around one SELECT buys
+ * nothing but the suggestion that a write might follow.
+ *
+ * ---- WHY IT DOES NOT EXPIRE ANYTHING ----
+ * Phase 011 has NO automatic expiry product decision, and an old
+ * reservation is not evidence of anything being wrong. Releasing
+ * one because it is old would be inventing a refund the user
+ * never asked for. Detection is the whole job; deciding belongs
+ * to a person.
+ *
+ * ---- WHAT IT RETURNS ----
+  -> opens NO transaction, read-only, mutates nothing, detection only.
+  -> therefore UNSUITABLE as the aggregate-policy location: being unlocked, it would
+     reintroduce the stale-read race that FOR UPDATE exists to prevent.
+Correct aggregate location remains in-lock, after :460, beside the :510 COUNT guard.
+Classification for aggregate daily/rolling: C - in-lock seam exists, no value configured.
+
+=== 8. ACTIVE COUNT vs AGGREGATE AMOUNT ===
+server/payments/WithdrawalService.js:91:export const MAX_ACTIVE_WITHDRAWALS = 3;
+server/payments/WithdrawalService.js:510:        if (active.rows[0].n >= MAX_ACTIVE_WITHDRAWALS) {
+server/compliance/TransactionMonitoringContract.js:26:// `MAX_ACTIVE_WITHDRAWALS = 3`, which bounds concurrent
+MAX_ACTIVE_WITHDRAWALS = max simultaneous money-holding records (concurrency).
+Aggregate amount policy = max monetary exposure per window. NOT the same control.
+
+=== 9. LOCKING SEMANTICS ===
+360: * "SELECT wallet FOR UPDATE  <- serialises this USER" - and
+460:            FOR UPDATE
+771: * ---- PLAIN FOR UPDATE, NEVER SKIP LOCKED ----
+779: * The row is already held FOR UPDATE, so `AND status =
+867:            FOR UPDATE
+924:            FOR UPDATE
+No SKIP LOCKED, no NOWAIT: a concurrent caller waits rather than proceeding on a stale read.
+
+=== 10/16/17. CONTENTION IS ALREADY TESTED (the pattern CP381 describes exists) ===
+server/tests/WithdrawalAccountingTest.js:536:        const results = await Promise.allSettled([
+server/tests/WithdrawalAccountingTest.js:618:        const results = await Promise.allSettled([
+server/tests/WithdrawalCancelTest.js:1227:    const racers = await Promise.all([
+server/tests/WithdrawalCancelTest.js:1259:    const fiveWay = await Promise.all(
+server/tests/WithdrawalCancelTest.js:1280:    const [cancelled2, newReservation] = await Promise.all([
+server/tests/WithdrawalCancelTest.js:1593:        const racers = await Promise.all([
+23:// database and runs them with Promise.all. What is asserted is
+Known suites present:
+server/tests/WalletLedgerHardeningTest.js
+server/tests/WithdrawalAccountingTest.js
+server/tests/WithdrawalReviewServiceTest.js
+server/tests/WithdrawalServiceTest.js
+
+=== 13. MONEY-HOLDING STATE COUPLING ===
+503:                'RESERVED', 'SUBMITTING', 'SUBMITTED',
+504-                'REVIEW_REQUIRED'
+505-            )
+Any aggregate query must use the SAME money-holding state set as this guard
+and as LedgerReconciliation. No state added by CP381.
+
+=== 14/15. AMOUNT REPRESENTATION + NO FLOAT ===
+UNITS_PER_USDT = 1_000_000.  parseFloat/toFixed/Math.round/Math.ceil in money paths: 0 code hits.
+
+=== 18. PROTECTED HASH BASELINE ===
+PASS | server/server.js
+PASS | server/net/PlayerDisconnectGrace.js
+PASS | server/services/MatchAbandonmentService.js
+PASS | server/services/MatchSettlementService.js
+PASS | src/game3d/gameplay/GameplayScene.js
+PASS | src/game3d/physics/PhysicsConstants.js
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+STATIC MIN/MAX: C   AGGREGATE DAILY/ROLLING: C   ACTIVE COUNT: A   CONCURRENCY: A   DUPLICATES: A
+No policy value invented. No source modified. CP381 STATUS: COMPLETE

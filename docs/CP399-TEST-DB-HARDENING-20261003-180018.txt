@@ -1,0 +1,155 @@
+CP399 - TEST DATABASE SAFETY HARDENING + CP398 VERIFICATION
+generated (UTC): 2026-10-03 18:00:18
+HARDENING: COMPLETE.  CP398 WINDOWS VERIFICATION: BLOCKED.
+
+== THE DEFECT CP399 FOUND (Phase 2) ==
+  server/config/database.js:23   const pool = new Pool({ ... database: process.env.DB_NAME })
+  .env                           DB_NAME=pool_platform
+  scripts/run-tests.mjs          spawned each suite with NO env option -> inherited
+
+  The pool is built AT MODULE LOAD. The established discipline handles
+  that: create a scratch DB, redirectProcessToScratch(), and only THEN
+  dynamically import the application. PaymentEventIngestionTest:22 and
+  PaymentEventFlowTest:28 both say so in a comment.
+
+  But it is a discipline, not a mechanism.
+
+  server/tests/MoneyIngressProviderDispatchTest.js (MINE, CP391)
+    line 40 (was):  import paymentsRoutes from "../routes/payments.routes.js";
+    - statically bound the shared pool to DB_NAME = pool_platform
+    - never called redirectProcessToScratch at all
+    - its route calls ingestPaymentEvent(envelope, { signatureVerified })
+      with NO db, so it uses that shared pool
+
+  CONSEQUENCE on a host with PostgreSQL running:
+    R1  (valid legacy request)     -> INSERT INTO payment_events in pool_platform
+    R3  (valid NOWPayments IPN)    -> same
+    R13 (duplicate delivery)       -> same
+
+  Why it was never seen: with no PostgreSQL the connection is simply
+  refused, and the suite reads a 500 INGESTION_FAILED as "reached
+  ingestion". It survived CP391 -> CP398 for that reason.
+
+== PHASE 2 STOP: the Windows run was NOT started ==
+  CP399 Phase 2: 'If the harness would ever intentionally connect
+  to pool_platform during tests: STOP immediately.'
+  npm test was NOT run on Windows before the fix. No destructive
+  command was issued. pool_platform was never contacted.
+
+== PHASE 3+4: TWO INDEPENDENT TRIPWIRES ==
+  TRIPWIRE A  scripts/run-tests.mjs
+    148:        DB_NAME: NO_DATABASE_SELECTED,
+    326:                env: testSuiteEnvironment()
+    inherited DB_NAME      = pool_platform
+    child DB_NAME          = 8ball_no_database_selected
+    child PRODUCTION_DB_NAME = pool_platform
+    other DB_* passed through = true
+
+  TRIPWIRE B  server/tests/support/scratchDatabase.js
+    FORBIDDEN_DATABASE_NAMES = ["pool_platform"]  (hard-coded, not env-derived)
+    ORIGINAL_DB_NAME now reads PRODUCTION_DB_NAME ?? DB_NAME, frozen at import
+    REFUSED   pool_platform
+    REFUSED   8ball_no_database_selected
+    REFUSED   pool_platform_copy
+    ACCEPTED  8ball_integration_1_2
+    REFUSED   renamed_prod  (renaming production does not defeat B)
+
+  INDEPENDENCE: scratchDatabase.js imports nothing from run-tests.mjs
+                run-tests.mjs imports nothing from scratchDatabase.js
+
+== PHASE 6: ENVIRONMENT PRECEDENCE, DETERMINED ==
+  DB_NAME            the database the shared app pool binds to at module load
+  PRODUCTION_DB_NAME CP399. Carries the real production name to Tripwire B
+  DATABASE_URL       not read anywhere in server/ - verified absent
+  PGDATABASE/PGHOST/PGPORT/PGUSER/PGPASSWORD
+                     not read by server/config/database.js; pg could pick
+                     PG* up as library defaults only if the explicit fields
+                     were absent, and they are not
+
+  RESOLUTION ORDER under `npm test`:
+    1. runner sets DB_NAME = 8ball_no_database_selected  (A)
+    2. runner sets PRODUCTION_DB_NAME = <the real one>
+    3. suite creates a scratch DB, assertNotProduction refuses
+       pool_platform / PRODUCTION_DB_NAME / the configured name  (B)
+    4. redirectProcessToScratch sets DB_NAME = the scratch name
+    5. suite dynamically imports the app; the pool binds to the scratch DB
+
+  Deterministic: the only database a suite can bind to is either the
+  sentinel (harmless, non-existent) or a scratch name that passed B.
+  server/audit/ApprovalAuditContract.js:400:    "walletKey", "keystore", "connectionString", "DATABASE_URL",
+  server/operations/BackupDestinationContract.js:236:    "password", "DB_PASSWORD", "DATABASE_URL", "connectionString",
+  server/operations/BackupVerificationRecord.js:153:    "password", "DB_PASSWORD", "DATABASE_URL", "connectionString",
+
+== PHASE 5: NEGATIVE TESTS (new suite, runs WITHOUT a database) ==
+    PASS  A1 a suite spawned with DB_NAME=pool_platform receives a DIFFERENT database name
+    PASS  A2 and the name it receives is not a real database - it is neither production nor a valid scratch name, so a suite that forgets to redirect fails harmlessly and loudly
+    PASS  A3 pool_platform CANNOT become the active test database however it is spelled
+    PASS  A4 the production name is PRESERVED for Tripwire B rather than deleted - deleting it would silently disarm half of B
+    PASS  A5 an already-separated environment is not overridden
+    PASS  A6 every OTHER connection variable is passed through untouched - A narrows the database, not the server
+    PASS  A7 the runner WIRES it - the spawn passes this environment rather than inheriting process.env
+    PASS  B1 assertNotProduction REFUSES pool_platform
+    PASS  B2 it refuses it even when the environment no longer mentions it - the hard-coded list is not env-derived
+    PASS  B3 it ACCEPTS a well-formed scratch name
+    PASS  B4 it refuses anything that is not scratch-SHAPED, so a production name can never be smuggled past the shape rule
+    PASS  B5 it refuses the CURRENTLY configured database too
+    PASS  B6 B IS NOT IMPLEMENTED IN TERMS OF A - scratchDatabase.js imports nothing from the runner
+    PASS  B7 and A IS NOT IMPLEMENTED IN TERMS OF B - the runner imports nothing from the scratch helper
+    PASS  B8 RENAMING production does not defeat B - the name declared in PRODUCTION_DB_NAME is refused as well
+    PASS  C1 the maintenance connection used to CREATE and DROP scratch databases targets `postgres`, never DB_NAME
+    PASS  C2 migration is run against the SCRATCH name explicitly, not against the inherited one
+    PASS  C3 every destructive helper asserts first - CREATE, DROP, migrate and redirect all call assertNotProduction
+    PASS  C4 NOT ONE pg Pool or Client in the test tree is constructed against the production database
+    PASS  C4b NON-VACUITY: the scan actually found client constructions to inspect
+    PASS  C4c and it BITES on a planted production connection
+    PASS  C4d the mentions that DO exist are guard arguments - at least one suite passes the production name into a validator to prove it is refused
+    PASS  D1 THE SUITE THAT CAUSED THIS no longer binds the shared pool before choosing a database
+    PASS  D2 and it imports the route DYNAMICALLY, after the redirect
+    PASS  D3 the remaining static binders are INVENTORIED, so the list cannot grow unnoticed
+    PASS  D4 NON-VACUITY: the detector finds the binders it should - it is not simply returning an empty set
+    PASS  D5 and it correctly identifies databaseTest.js, which imports the pool directly
+  TOTAL:   27 passed, 0 failed
+
+== PHASE 8: CP397 STILL INTACT ==
+  KNOWN_NETWORKS declarers : ["server/network/CanonicalNetworkDefinitions.js"]
+  canonical module exists  : true
+  deposit registry exists  : true
+  payout registry exists   : true
+  executable PAYOUT default: 0
+  inbound closure          : 16  payout modules: NONE
+  adapter closure          : 8  payout modules: NONE
+  V8b collection map       : {}
+  posture split (both)     : true
+  generic supportedNetworks: false
+
+== RUNNER SWEEP (partial - tool ceiling) ==
+  classified=150  PASS=86  SKIP=62  FAIL=2
+  no suite changed status vs the CP397 sweep => Tripwire A broke nothing
+
+== PHASE 14/16/17: INTEGRITY, ACTIVATION, SOURCE ==
+  HASH PASS | server/server.js
+  HASH PASS | server/payments/signature.js
+  HASH PASS | server/routes/payments.routes.js
+  HASH PASS | server/net/PlayerDisconnectGrace.js
+  HASH PASS | server/services/MatchAbandonmentService.js
+  HASH PASS | server/services/MatchSettlementService.js
+  HASH PASS | src/game3d/gameplay/GameplayScene.js
+  HASH PASS | src/game3d/physics/PhysicsConstants.js
+  HASH PASS | scripts/physics-digest.mjs
+  PROTECTED: 9/9 VERIFIED  (server/config/database.js NOT modified)
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+  SUPPORTED_DEPOSIT_NETWORKS = []
+  SUPPORTED_PAYOUT_NETWORKS  = []
+  DEPOSIT_RAIL_IMPLEMENTED   = false   WITHDRAWAL_SEND_IMPLEMENTED = false
+  payout provider            = NONE
+  KNOWN_NETWORKS (6)       = ["USDT_TRON","USDT_ETHEREUM","USDT_BSC","USDT_POLYGON","USDT_SOLANA","USDT_ARBITRUM"]
+  server/payments entries    : 32   subdirs: 0
+  cryptomus / KYC / sanctions: NONE in non-test source
+  package.json changed       : 0
+
+== PHASES 9-13: NOT RUN - require Windows + PostgreSQL ==
+  process.platform : linux   PowerShell: NOT_PRESENT   5432: CLOSED
+  npm ci / npm test / npm run build / cp398 harness : NOT RUN

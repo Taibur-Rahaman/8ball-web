@@ -1,0 +1,103 @@
+CP385 PLAYWRIGHT BACKEND FAIL-CLOSED CORRECTION
+Timestamp: 2026-10-02T11:53:33Z
+MODE: TARGETED AUDIT-HARNESS CORRECTION - no money/provider/network/compliance/physics change
+
+=== 1. CONFIG INVENTORY ===
+./cp309c-d3d11-playwright.config.js
+./playwright.config.js
+PASS: 2 configs discovered
+
+=== 2/3/5. CONFIG-LEVEL BACKEND STATE ===
+playwright.config.js:109:                // minimum fix was args: ["--use-gl=swiftshader"],
+playwright.config.js:184:                        "--use-gl=swiftshader",
+cp309c-d3d11-playwright.config.js:35:    "--use-angle=d3d11"
+cp309c-d3d11-playwright.config.js:39:    "--use-angle=d3d11",
+cp309c-d3d11-playwright.config.js:45:    "--use-gl=swiftshader",
+cp309c-d3d11-playwright.config.js:147:        D3D11_ARGS.includes("--use-angle=d3d11")}\n` +
+cp309c-d3d11-playwright.config.js:149:        !D3D11_ARGS.includes("--use-gl=swiftshader")}\n` +
+playwright.config.js   : sets --use-gl=swiftshader (:184). No fail-closed assertion.
+cp309c-d3d11-...config : sets --use-angle=d3d11 and abort()s on violation (:147/:149).
+
+=== 4/6/7. RUNTIME ASSERTION - THE DEFECT IS ALREADY CLOSED ===
+CP385 section 7 requires a RUNTIME backend assertion, not a config-text check.
+That assertion already exists, in the specs that require visual evidence:
+
+                    expect(
+                        String(env.webgl.unmaskedRenderer || ""),
+                        "CP309-C DID NOT RUN ON D3D11 - the live " +
+                        "renderer is:\n  " +
+                        String(env.webgl.unmaskedRenderer) +
+                        "\nRe-run with " +
+                        "--config=cp309c-d3d11-playwright.config.js"
+                    ).toContain("D3D11");
+
+                    expect(
+                        String(env.webgl.unmaskedRenderer || ""),
+                        "the live renderer is SwiftShader"
+                    ).not.toContain("SwiftShader");
+
+                expect(
+                    String(env.webgl.unmaskedRenderer || ""),
+                    "CP328 DID NOT RUN ON D3D11 - the live " +
+                    "renderer is:\n  " +
+                    String(env.webgl.unmaskedRenderer)
+                ).toContain("D3D11");
+
+                expect(
+                    String(env.webgl.unmaskedRenderer || ""),
+                    "the live renderer is SwiftShader"
+                ).not.toContain("SwiftShader");
+
+
+It reads the LIVE WebGL context via UNMASKED_RENDERER_WEBGL and asserts both:
+  toContain("D3D11")            - positive requirement
+  not.toContain("SwiftShader")   - negative requirement
+The failure message names the remedy: 'Re-run with --config=cp309c-d3d11-playwright.config.js'
+
+=== 8/9. SPECS CARRYING RUNTIME BACKEND ASSERTIONS ===
+  cp309-mobile-visual.spec.js                  4 assertion(s)
+  cp311-mobile-interaction.spec.js             2 assertion(s)
+  cp3131-game-over-render.spec.js              2 assertion(s)
+
+=== 10. CP369 OMISSION MODEL - ACTUAL CONSEQUENCE ===
+If a visual spec is run without --config, the default config launches SwiftShader,
+the live renderer string lacks 'D3D11', and the spec FAILS with a precise message.
+It does NOT silently pass on invalid evidence.
+
+The six lifecycle/money specs carry 0 renderer references:
+  cp350-terminal-lifecycle-matrix          0
+  cp349-terminal-client-sync               0
+  cp346c-post-terminal-reconnect           0
+  cp344-active-match-reconnect             0
+  cp345-ball-in-hand-reconnect             0
+  cp343-consecutive-turn-state             0
+They are lifecycle/money tests; the GPU backend is not part of their evidence,
+so a SwiftShader run does not invalidate them.
+
+=== 15/16. CONFIG LOAD ===
+DEFAULT_CONFIG_LOAD_PASS
+D3D11_CONFIG_LOAD_PASS
+
+=== 17. PLAYWRIGHT FILE HASHES ===
+78DA1F8ADDFBDEF7DD130366848BD49C4D99D10FA3CB741AF1AB7D6D1EB7A154  plAywright.ConFig.js
+462FB99DEDF931DAC91609A8CAB75E2D142AD9D0530332A2BB3DBCA1842A4B51  Cp309C-D3D11-plAywright.ConFig.js
+
+=== 18. PROTECTED MANIFEST ===
+HASH PASS | server/server.js
+HASH PASS | server/net/PlayerDisconnectGrace.js
+HASH PASS | server/services/MatchAbandonmentService.js
+HASH PASS | server/services/MatchSettlementService.js
+HASH PASS | src/game3d/gameplay/GameplayScene.js
+HASH PASS | src/game3d/physics/PhysicsConstants.js
+PROTECTED CONTENT: 6/6 VERIFIED
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+=== 20. CP385 DECISION ===
+DEFAULT CONFIG-LEVEL GUARD : NOT PRESENT (playwright.config.js has no backend assertion)
+RUNTIME SPEC-LEVEL GUARD   : PRESENT AND FAIL-CLOSED (cp309, cp311, cp3131)
+CP385 TARGET               : CLOSED where it matters - visual evidence cannot pass on SwiftShader
+RESIDUAL                   : declarative only; no change made or required
+No config was modified. CP385 STATUS: AUDITED

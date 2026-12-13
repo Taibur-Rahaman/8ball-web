@@ -1,0 +1,474 @@
+﻿========== CP338 RERUN ==========
+
+ENGLISH INPUT
+
+  widget centre (76, 824)  radius 48px
+
+  -- A. centre --
+  PASS  A1 the widget starts at centre-ball
+  PASS  A2 a press on the centre emits exactly (0, 0)
+
+  -- B. cardinal mapping - the Y-inversion regression --
+  PASS  B1 the harness agrees that screen y grows downward
+  PASS  B2 TOP of the widget is follow -> (0, 1)
+  PASS  B3 BOTTOM of the widget is draw -> (0, -1)
+  PASS  B4 RIGHT of the widget -> (1, 0)
+  PASS  B5 LEFT of the widget -> (-1, 0)
+
+  -- C. diagonal --
+  PASS  C1 a 45-degree drag lands on (0.7071, 0.7071)
+  PASS  C2 and its magnitude is 1
+  PASS  C3 an interior diagonal is not clamped
+
+  -- D. outside the disc --
+  PASS  D1 (3, 4) is brought back to (0.6, 0.8)
+  PASS  D2 which is on the boundary
+  PASS  D3 and the direction is unchanged
+  PASS  D4 a wild drag cannot escape the disc
+  PASS  D5 the widget never stores an out-of-disc value
+
+  -- F. the controller setter --
+  PASS  F1 a fresh controller is centre-ball
+  PASS  F2 an in-disc value is stored unchanged
+  PASS  F3 an out-of-disc value is normalised, not rejected
+  PASS  F4 NaN becomes centre-ball, never NaN
+  PASS  F5 Infinity becomes centre-ball, never NaN
+  PASS  F6 -Infinity becomes centre-ball, never NaN
+  PASS  F7 a string becomes centre-ball, never NaN
+  PASS  F8 null becomes centre-ball, never NaN
+  PASS  F9 setEnglish is normaliseTipOffset, not a copy of it
+
+  -- G. reset --
+  PASS  G1 a drag put english on both widget and controller
+  PASS  G2 the controller is back to centre
+  PASS  G3 and the widget indicator is back to centre
+  PASS  G4 the invariant holds: widget === controller
+  PASS  G5 the tip dot is drawn at the centre
+  PASS  G6 reset() does not emit
+
+  -- J/K. pointer behaviour, mouse and touch --
+  PASS  J1 a mouse drag emitted on down and on every move
+  PASS  J2 and settled on the last position
+  PASS  J3 the drag is over after pointerup
+  PASS  J4 a move with no drag in progress is ignored
+  PASS  K1 a touch drag steers the selector
+  PASS  K2 pointerType touch is not treated differently
+  PASS  K3 a second pointer cannot steer the drag
+  PASS  K4 pointercancel ends the drag
+
+  -- L. ball in hand --
+  PASS  L1 a disabled widget ignores a press
+  PASS  L2 and is marked disabled for styling
+  PASS  L3 and is not interactive
+  PASS  L4 re-enabling restores interaction
+  PASS  L5 and the disabled marker is gone
+  PASS  L6 disabling mid-drag abandons the drag
+
+  -- E/M. through the real strike, and the real scene --
+  PASS  E0 the scene built an english widget and wired it
+
+    follow w=(95.10, 0.00)
+    draw   w=(-95.10, 0.00)
+    centre w=(0.00, 0.00)
+  PASS  E1 dragging to the TOP produces FOLLOW - omega.x > 0
+  PASS  E2 dragging to the BOTTOM produces DRAW - omega.x < 0
+  PASS  E3 and they are exact opposites
+  PASS  M1 a centre drag still launches with exactly zero spin
+  PASS  E4 dragging RIGHT spins about -y
+  PASS  E5 widget and controller never disagree
+  PASS  E6 and still agree after a reset
+
+  52 passed, 0 failed
+
+
+SHOT ROUTING
+
+  PASS  A1 offline scene is not a network match
+  PASS  A2 offline release moves the cue ball
+  PASS  A3 offline applied exactly one impulse
+  PASS  B1 scene reports a network match
+  PASS  B2 canPlayerShoot true when connected and my turn
+  PASS  B3 release emitted pool:shot
+  PASS  B4 payload carries input only
+  PASS  B5 a centre-ball shot sends exactly zero english
+  PASS  B6 the SELECTED english reaches the payload
+  PASS  B7 and the payload keys are still input-only
+  PASS  B8 no raw angular velocity rode along with it
+  PASS  C1 no local impulse was applied
+  PASS  C2 cue ball never moved locally
+  PASS  D1 adapter is not authoritative while disconnected
+  PASS  D2 canPlayerShoot false while disconnected
+  PASS  D3 NO shot was sent
+  PASS  E1 NO local impulse
+  PASS  E2 NO physics outcome - cue ball at rest
+  PASS  E3 did not silently fall back to local authority
+  PASS  F1 repeated releases emit only one shot
+  PASS  F2 still no local impulse
+  PASS  G1 canPlayerShoot false when not my turn
+  PASS  G2 no shot sent out of turn
+  PASS  G3 no local impulse out of turn
+
+24 passed, 0 failed
+
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+
+========== CP309-C CONFIG ==========
+configDir (=> webServer cwd)  = D:\Projects\8ball-web
+webServer.command             = npx vite --port 5173 --strictPort --host 127.0.0.1
+webServer.url                 = http://127.0.0.1:5173
+webServer.reuseExistingServer = true
+launchOptions.args (IN EFFECT)= ["--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows","--use-angle=d3d11"]
+baseline args (NOT used)      = ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+  --use-angle=d3d11 present   = true
+  --use-gl=swiftshader absent = true
+  --use-gl=angle absent       = true
+====================================
+
+[WebServer] 
+[WebServer]   VITE v8.2.0  ready in 293 ms
+[WebServer] 
+[WebServer]   Γ₧£  Local:   http://127.0.0.1:5173/
+[api] Γùç injected env (0) from .env // tip: Γîÿ suppress logs { quiet: true }
+[api] 
+================================================
+[api] BROWSER GAMEPLAY QA MODE
+NON-PRODUCTION ONLY
+DB=8ball_integration_20032_1790711845780
+[api] REAL DEPOSIT=DISABLED
+REAL PAYOUT=DISABLED
+[api] DEV MONEY ENDPOINTS=LIVE (NODE_ENV is not production)
+[api]   /test-credit, /test-settle, /test-refund and the
+  /api/match/test-* routes will respond to an
+  authenticated caller, for their own user only.
+  Same exposure as `npm run server`. Loopback only.
+[api] ABANDONMENT SWEEPS=ON (production default)
+COMPLIANCE POLICY=TEST OVERRIDE, THIS PROCESS ONLY
+  COMPLIANCE_POLICY_CONFIGURED is still false in
+  reviewed source. Nothing here changes it.
+================================================
+
+[api] Γùç injected env (0) from .env // tip: Γîÿ override existing { override: true }
+[api] Γùç injected env (0) from .env // tip: Γîü auth for agents [www.vestauth.com]
+[api] Server running on port 3000
+node.exe : [api] ==============================================================
+At line:1 char:1
++ & "D:\Node/node.exe" "D:\Node/node_modules/npm/bin/npx-cli.js" playwr ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([api] =========...===============:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[api]   !! NODE_ENV IS NOT SET !!
+
+  Development-only endpoints that MOVE REAL MONEY are
+  reachable by any authenticated user:
+
+    POST /api/wallet/:userId/test-credit
+    POST /api/wallet/:userId/test-debit
+    POST /api/wallet/:userId/test-lock
+    POST /api/wallet/test-settle
+    POST /api/wallet/test-refund
+    POST /api/match/test-*
+
+[api]   This is correct for local development and UNSAFE for
+  a deployment. Use:  npm start
+==============================================================
+[api] [abandon] durable PLAYING reconciliation scheduled in 120000ms (post-restart reconnect window).
+[api] [schema] up to date.
+[api] [qa] application pool verified on 8ball_integration_20032_1790711845780
+[qa] listening on http://127.0.0.1:3000
+[api] [qa] vite: npm run dev   then open http://localhost:5173
+[qa] sign in as playerA and playerB (npm run seed)
+
+[api] [payouts] recovery inert: PAYOUT_PROVIDER_NOT_IMPLEMENTED. No payout was submitted and no attempt was consumed.
+
+[e2e] backend on http://127.0.0.1:3000  database 8ball_integration_20032_1790711845780
+
+
+Running 1 test using 1 worker
+
+
+========== CP309-C CONFIG ==========
+configDir (=> webServer cwd)  = D:\Projects\8ball-web
+webServer.command             = npx vite --port 5173 --strictPort --host 127.0.0.1
+webServer.url                 = http://127.0.0.1:5173
+webServer.reuseExistingServer = true
+launchOptions.args (IN EFFECT)= ["--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows","--use-angle=d3d11"]
+baseline args (NOT used)      = ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+  --use-angle=d3d11 present   = true
+  --use-gl=swiftshader absent = true
+  --use-gl=angle absent       = true
+====================================
+
+[api] [socket] connected: nqZjJzX3ABGMtm5bAAAB user: e2e_shot_a (228d6eff-43ef-4fb8-b0e8-2505ddcaefa1)
+[api] [socket] connected: 1tG6FzKMI2CD6CwZAAAD user: e2e_shot_b (4231ba75-41c9-45cf-93e5-c981ce6dda48)
+
+[CP68 ENV]
+  browser  = chromium
+  flags    = --use-gl=swiftshader, --disable-renderer-backgrounding, --disable-backgrounding-occluded-windows
+  (flags as CONFIGURED; the GL line below is what is ACTUALLY active)
+  WEBGL_VENDOR   = "Google Inc. (Intel)"
+  WEBGL_RENDERER = "ANGLE (Intel, Intel(R) Arc(TM) A380 Graphics (0x000056A5) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  WEBGL_VERSION  = "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  unmaskedInfo   = true
+
+[api] [matchmaking] request user=228d6eff-43ef-4fb8-b0e8-2505ddcaefa1 mode=1V1 entryFee=10000000
+[api] [matchmaking] no eligible waiting match for entryFee=10000000 - creating
+[api] [matchmaking] CREATED user=228d6eff-43ef-4fb8-b0e8-2505ddcaefa1 match=357e42ae-2327-4e4c-baec-6a615ea98c49 seat=1
+[api] Matchmaking: 228d6eff-43ef-4fb8-b0e8-2505ddcaefa1 ΓåÆ 357e42ae-2327-4e4c-baec-6a615ea98c49
+[api] [matchmaking] request user=4231ba75-41c9-45cf-93e5-c981ce6dda48 mode=1V1 entryFee=10000000
+[api] [matchmaking] candidate match=357e42ae-2327-4e4c-baec-6a615ea98c49 players=1 seat=2
+[api] [matchmaking] JOINED user=4231ba75-41c9-45cf-93e5-c981ce6dda48 match=357e42ae-2327-4e4c-baec-6a615ea98c49 seat=2
+[api] Matchmaking: 4231ba75-41c9-45cf-93e5-c981ce6dda48 ΓåÆ 357e42ae-2327-4e4c-baec-6a615ea98c49
+[api] PAID GAME STARTED: 357e42ae-2327-4e4c-baec-6a615ea98c49
+[e2e][CP67 TIMING] end of the english block:
+    +     0ms  (     0ms)  B clicked PLAY - started_at is written here
+    +   847ms  (   847ms)  A completed the gameplay handoff
+    +   863ms  (    16ms)  B completed the gameplay handoff
+    +   887ms  (    24ms)  preA/preB snapshots
+    +   903ms  (    16ms)  section 11 input-safety assertions
+    +   957ms  (    54ms)  canvasGeometry(pageA)
+    +  1047ms  (    90ms)  selectEnglish(pageA) - real mouse
+    +  1059ms  (    12ms)  afterPick englishSnapshot(pageA)
+
+[e2e][CP64 TIMING] phase budget against the 90s FIRST_TURN_TIMEOUT_MS measured from started_at:
+    +     0ms  (     0ms)  B clicked PLAY - started_at is written here
+    +   847ms  (   847ms)  A completed the gameplay handoff
+    +   863ms  (    16ms)  B completed the gameplay handoff
+    +   887ms  (    24ms)  preA/preB snapshots
+    +   903ms  (    16ms)  section 11 input-safety assertions
+    +   957ms  (    54ms)  canvasGeometry(pageA)
+    +  1047ms  (    90ms)  selectEnglish(pageA) - real mouse
+    +  1059ms  (    12ms)  afterPick englishSnapshot(pageA)
+    +  1153ms  (    94ms)  A's break gesture complete (mouse.up)
+
+
+[CP67 SHOT1] A real-mouse break
+  aim={"x":350.7482783009712,"y":360} dragY=410 expectedPower~0.227
+  pendingShot captured in flight: true
+  A console errors: []
+  A page errors   : []
+
+[api] [pool] shot resolved match=357e42ae-2327-4e4c-baec-6a615ea98c49 first=1 potted=[] foul=true (192 steps, 573ms)
+
+[CP66 AUTH] shot #1 captured into Node
+  A broadcast = {"shotId":"f6353739-f072-4e3b-b96c-0ed20e2c12b1","serverShotId":1,"englishX":0,"englishY":-0.900000254313151,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  B broadcast = {"shotId":"f6353739-f072-4e3b-b96c-0ed20e2c12b1","serverShotId":1,"englishX":0,"englishY":-0.900000254313151,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  A serverShotId=1 next=4231ba75-41c9-45cf-93e5-c981ce6dda48 ballInHand=true
+  B serverShotId=1 next=4231ba75-41c9-45cf-93e5-c981ce6dda48
+
+
+[CP64 foul diagnostic]
+  foul          = true
+  foulReason    = "OTHER"
+  scratch       = false
+  railContact   = false
+  offTableBalls = []
+  pocketed      = []
+  firstContact  = 1
+  legal         = false
+  B agrees      = foul true, reason "OTHER"
+
+
+[CP87 SECOND TURN START] B
+  {"adapterMatchId":"357e42ae-2327-4e4c-baec-6a615ea98c49","localPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","currentPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":true,"shotInProgress":false,"pendingShot":null,"lastShotId":"f6353739-f072-4e3b-b96c-0ed20e2c12b1","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":true,"isNetworkMatch":true,"canPlayerShoot":false,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":0,"y":0},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--disabled","elementAtAim":null,"aimHitsCanvas":null}
+
+[CP75 PLACE] B: ball-in-hand active; placing
+[CP82 PLACE SEARCH] B candidates=25 examined=25 validCandidates=11 selected=(610,360) searchEvaluateMs=23
+[CP82 PLACEMENT] B selected=(610,360) world={"x":0,"z":-0.3010610044002533} appVerdict="VALID"
+[CP77 CANDIDATE 1] B point=(610,360) hoverValid=true reason="VALID" preview={"x":0,"z":-0.3043184692382814} active=true
+[CP78 MID-PRESS] B isPowering=true inputEnabled=true touchAiming=false isOrbiting=false elementAtAim="CANVAS" aimHitsCanvas=true ballInHandActive=true turnState="BALLS_MOVING"
+[api] [CP84 SERVER PLACEMENT] match=357e42ae-2327-4e4c-baec-6a615ea98c49 player=4231ba75-41c9-45cf-93e5-c981ce6dda48 result=ACCEPTED
+[CP77 AFTER PRESS] B active=false rulesBallInHand=false hoverValid=true reason="VALID" preview={"x":0,"z":-0.30431845784187317}
+[CP75 PLACE] B: cue ball placed
+
+[CP280 PLACEMENT] B  (searchEvaluateMs=23, candidatesTried=1)
+        0ms  +     0ms  START
+       24ms  +    24ms  BALL_IN_HAND_READ
+       24ms  +     0ms  SEARCH_START
+       47ms  +    23ms  SEARCH_DONE
+       50ms  +     3ms  C1_HOVER_START
+       70ms  +    20ms  C1_HOVER_DONE
+       96ms  +    26ms  C1_VALIDATE_DONE
+      114ms  +    18ms  C1_MOUSEDOWN
+      130ms  +    16ms  C1_MIDPRESS_READ
+      145ms  +    15ms  C1_MOUSEUP
+      162ms  +    17ms  C1_AFTERPRESS_READ
+      177ms  +    15ms  C1_CLEAR_POLL_DONE
+
+
+[CP68 TURN READY] B immediately before the stroke:
+  {"adapterMatchId":"357e42ae-2327-4e4c-baec-6a615ea98c49","localPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","currentPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":true,"shotInProgress":false,"pendingShot":null,"lastShotId":"f6353739-f072-4e3b-b96c-0ed20e2c12b1","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":false,"isNetworkMatch":true,"canPlayerShoot":true,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":610.1648559570312,"y":360},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--interactive","elementAtAim":null,"aimHitsCanvas":null}
+
+[CP74 BUDGET] timeline to this point:
+    +     0ms  (     0ms)  B clicked PLAY - started_at is written here
+    +   847ms  (   847ms)  A completed the gameplay handoff
+    +   863ms  (    16ms)  B completed the gameplay handoff
+    +   887ms  (    24ms)  preA/preB snapshots
+    +   903ms  (    16ms)  section 11 input-safety assertions
+    +   957ms  (    54ms)  canvasGeometry(pageA)
+    +  1047ms  (    90ms)  selectEnglish(pageA) - real mouse
+    +  1059ms  (    12ms)  afterPick englishSnapshot(pageA)
+    +  1153ms  (    94ms)  A's break gesture complete (mouse.up)
+    +  2009ms  (   856ms)  A: shot #1 authoritative result observed
+    +  2042ms  (    33ms)  B TURN CLOCK STARTS (30s) - echo captured
+    +  2168ms  (   126ms)  cosmetic barrier not required before B's turn
+    +  2229ms  (    61ms)  drawA/drawB reset reads DONE
+    +  2245ms  (    16ms)  B placement START (ball-in-hand)
+    +  2423ms  (   178ms)  B placement DONE
+    +  2444ms  (    21ms)  bPreShot DONE - B about to stroke
+
+
+[CP83 BEFORE B SHOT]
+  {"adapterMatchId":"357e42ae-2327-4e4c-baec-6a615ea98c49","localPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","currentPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":true,"shotInProgress":false,"pendingShot":null,"lastShotId":"f6353739-f072-4e3b-b96c-0ed20e2c12b1","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":false,"isNetworkMatch":true,"canPlayerShoot":true,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":610.1648559570312,"y":360},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--interactive","elementAtAim":null,"aimHitsCanvas":null}
+
+
+[CP83 AFTER B SHOT GESTURE]
+  {"adapterMatchId":"357e42ae-2327-4e4c-baec-6a615ea98c49","localPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","currentPlayerId":"4231ba75-41c9-45cf-93e5-c981ce6dda48","isMyTurn":true,"connected":true,"isAuthoritative":true,"adapterCanShoot":false,"shotInProgress":true,"pendingShot":{"clientShotId":"5a1a097e-97ac-4ff1-8fb5-8141d5d3421d","direction":{"x":0,"z":-1},"power":0.22727272727272727,"englishX":0,"englishY":0,"calledPocket":null},"lastShotId":"5a1a097e-97ac-4ff1-8fb5-8141d5d3421d","serverShotId":1,"gameOver":false,"resultBallInHand":true,"ballInHandActive":false,"isNetworkMatch":true,"canPlayerShoot":false,"turnState":"BALLS_MOVING","turnCanAim":false,"aimDirection":{"x":0,"z":-1},"lastRejection":null,"englishX":0,"englishY":0,"calledPocket":null,"shotPower":0.22727272727272727,"inputEnabled":true,"isPowering":false,"inputPower":0,"powerOrigin":{"x":350.748291015625,"y":360},"touchAiming":false,"touchMode":false,"isOrbiting":false,"englishDragging":false,"englishPointerId":null,"englishClasses":"p3d-english p3d-english--interactive","elementAtAim":"CANVAS","aimHitsCanvas":true}
+  aim={"x":350.7482783009712,"y":360}
+  expectedPower~0.227
+
+[api] [pool] shot resolved match=357e42ae-2327-4e4c-baec-6a615ea98c49 first=1 potted=[] foul=false (177 steps, 250ms)
+
+[CP66 SHOT2] shot #2 captured into Node
+  B broadcast = {"shotId":"5a1a097e-97ac-4ff1-8fb5-8141d5d3421d","serverShotId":2,"englishX":0,"englishY":0,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  A broadcast = {"shotId":"5a1a097e-97ac-4ff1-8fb5-8141d5d3421d","serverShotId":2,"englishX":0,"englishY":0,"keys":["calledPocket","direction","englishX","englishY","matchId","player","power","serverShotId","shotId"]}
+  B serverShotId=2 foul=false reason=null first=1 potted=[] rail=true
+  A serverShotId=2 next=228d6eff-43ef-4fb8-b0e8-2505ddcaefa1
+  shot#1 serverShotId=1 -> shot#2 serverShotId=2
+
+
+[CP90 TURN AGREEMENT] server nextPlayerId=228d6eff-43ef-4fb8-b0e8-2505ddcaefa1 - both clients adopted it
+
+
+[CP88 RESET CHECK] A after both shots
+  controller={"x":0,"y":0} widget={"x":0,"y":0} tip="translate(0px, 0px)"
+
+[e2e] english: widget 96x96px at (76, 644)  authoritative englishY: draw(break)=-0.900000254313151 untouched=0  pendingShot captured in flight: true
+[e2e] english leakage: drawer A controller back to (0, 0)  next shooter B pre-shot (0, 0)  authoritative broadcast (0, 0)
+
+[CP285 ARGS] second process will launch with ["--use-gl=swiftshader","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]
+
+[CP285 PROCESS]
+  distinct Browser instances = true
+  shared browser version     = 151.0.7922.34
+  isolated browser version   = 151.0.7922.34
+  shared browser pid         = not exposed
+  isolated browser pid       = not exposed
+
+[CP285 CONTROL]  A, B and SHARED are all in ONE Chromium process
+round=1
+  A       (gameplay) wall=116ms pageWork=0.3ms pageNow=9486 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=32ms pageWork=0.5ms pageNow=9605 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=2492ms pageWork=0.3ms pageNow=4122 hidden=false visibility=visible focus=true
+round=2
+  A       (gameplay) wall=17ms pageWork=0.1ms pageNow=12114 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=15ms pageWork=0.1ms pageNow=12135 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=16ms pageWork=0.2ms pageNow=4169 hidden=false visibility=visible focus=true
+round=3
+  A       (gameplay) wall=19ms pageWork=0.1ms pageNow=12167 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=17ms pageWork=0ms pageNow=12181 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=15ms pageWork=0ms pageNow=4222 hidden=false visibility=visible focus=true
+round=4
+  A       (gameplay) wall=382ms pageWork=0ms pageNow=12300 hidden=false visibility=visible focus=true
+  B       (gameplay) wall=669ms pageWork=0ms pageNow=13246 hidden=false visibility=visible focus=true
+  SHARED  (idle)     wall=10ms pageWork=0ms pageNow=5286 hidden=false visibility=visible focus=true
+
+[CP285 ISOLATED]  a SECOND Chromium process, same flags, same URL, same idle state as SHARED
+round=1
+  ISOLATED(idle)     wall=4393ms pageWork=0.5ms pageNow=8634 hidden=false visibility=visible focus=true
+round=2
+  ISOLATED(idle)     wall=15ms pageWork=0.1ms pageNow=8673 hidden=false visibility=visible focus=true
+round=3
+  ISOLATED(idle)     wall=18ms pageWork=0ms pageNow=8690 hidden=false visibility=visible focus=true
+round=4
+  ISOLATED(idle)     wall=14ms pageWork=0ms pageNow=8707 hidden=false visibility=visible focus=true
+
+[CP284 PROBE]
+round=1
+  B wall=12ms pageWork=0.1ms loopWall=13ms loopWork=0ms pageNow=18229 hidden=false visibility=visible focus=true active=BODY
+  A wall=13ms pageWork=0ms loopWall=9ms loopWork=0ms pageNow=18251 hidden=false visibility=visible focus=true active=BODY
+round=2
+  B wall=9ms pageWork=0.1ms loopWall=26ms loopWork=0ms pageNow=18273 hidden=false visibility=visible focus=true active=BODY
+  A wall=17ms pageWork=0ms loopWall=14ms loopWork=0ms pageNow=18311 hidden=false visibility=visible focus=true active=BODY
+round=3
+  B wall=17ms pageWork=0ms loopWall=17ms loopWork=0ms pageNow=18345 hidden=false visibility=visible focus=true active=BODY
+  A wall=15ms pageWork=0ms loopWall=10ms loopWork=0ms pageNow=18375 hidden=false visibility=visible focus=true active=BODY
+round=4
+  B wall=26ms pageWork=0.1ms loopWall=14ms loopWork=0ms pageNow=18402 hidden=false visibility=visible focus=true active=BODY
+  A wall=18ms pageWork=0ms loopWall=20ms loopWork=0.1ms pageNow=18439 hidden=false visibility=visible focus=true active=BODY
+
+[CP284 PROBE REVERSE]
+round=1
+  A wall=19ms pageWork=0ms loopWall=13ms loopWork=0ms pageNow=18481 hidden=false visibility=visible focus=true active=BODY
+  B wall=15ms pageWork=0ms loopWall=11ms loopWork=0ms pageNow=18511 hidden=false visibility=visible focus=true active=BODY
+round=2
+  A wall=20ms pageWork=0ms loopWall=16ms loopWork=0.1ms pageNow=18536 hidden=false visibility=visible focus=true active=BODY
+  B wall=18ms pageWork=0ms loopWall=22ms loopWork=0ms pageNow=18576 hidden=false visibility=visible focus=true active=BODY
+round=3
+  A wall=23ms pageWork=0.1ms loopWall=19ms loopWork=0ms pageNow=18610 hidden=false visibility=visible focus=true active=BODY
+  B wall=18ms pageWork=0.1ms loopWall=21ms loopWork=0ms pageNow=18657 hidden=false visibility=visible focus=true active=BODY
+round=4
+  A wall=17ms pageWork=0ms loopWall=18ms loopWork=0ms pageNow=18693 hidden=false visibility=visible focus=true active=BODY
+  B wall=18ms pageWork=0.1ms loopWall=23ms loopWork=0ms pageNow=18734 hidden=false visibility=visible focus=true active=BODY
+
+[CP64 PERF] A (gameplay, settled)
+  evaluate #1 = 18 ms
+  evaluate #2 = 20 ms
+  evaluate #3 = 17 ms
+  page-clock advance between calls = [22,18] ms
+
+[CP64 PERF] A (gameplay, settled) RAF samples
+  elapsed              = 2013 ms
+  frames               = 121
+  averageFrameInterval = 17 ms
+  maxFrameGap          = 24 ms
+
+[CP64 PERF] B (gameplay, settled)
+  evaluate #1 = 8 ms
+  evaluate #2 = 11 ms
+  evaluate #3 = 14 ms
+  page-clock advance between calls = [9,12] ms
+
+[CP64 PERF] B (gameplay, settled) RAF samples
+  elapsed              = 2013 ms
+  frames               = 121
+  averageFrameInterval = 17 ms
+  maxFrameGap          = 20 ms
+[CP64 latency] A (gameplay, settled)
+  point={"x":640,"y":360} element="CANVAS" sceneLive=true canvasPresent=true
+  A (gameplay, settled) mouse.move = 20 ms
+  A (gameplay, settled) mouse.down = 8 ms
+  A (gameplay, settled) mouse.up   = 14 ms
+  A (gameplay, settled) evaluate   = 17 ms
+[CP64 latency] B (gameplay, settled)
+  point={"x":640,"y":360} element="CANVAS" sceneLive=true canvasPresent=true
+  B (gameplay, settled) mouse.move = 28 ms
+  B (gameplay, settled) mouse.down = 28 ms
+  B (gameplay, settled) mouse.up   = 16 ms
+  B (gameplay, settled) evaluate   = 17 ms
+[e2e] shot resolved: serverShotId=1 foul=true legal=false potted=[] power~0.227
+[api] [socket] disconnected: nqZjJzX3ABGMtm5bAAAB reason: transport close (current socket; marked away in 1 match(es), 1 persisted, 1 grace timer(s) live)
+[api] [socket] disconnected: 1tG6FzKMI2CD6CwZAAAD reason: transport close (current socket; marked away in 1 match(es), 1 persisted, 2 grace timer(s) live)
+  ok 1 [chromium] ΓÇ║ e2e\gameplay-shot.spec.js:2570:5 ΓÇ║ gameplay shot ΓÇ║ a real mouse shot reaches the server and both clients (26.5s)
+[e2e] dropped 8ball_integration_20032_1790711845780
+
+  1 passed (44.1s)
+
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  scope: 15 files across 3 directories, 2 documented exclusion
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  scope: every numeric physics constant, the shot speed range and both power thresholds, by VALUE
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  scope: 4 scripted shots through the authoritative simulation
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+

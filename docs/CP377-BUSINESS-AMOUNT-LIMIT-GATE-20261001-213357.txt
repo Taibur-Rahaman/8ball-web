@@ -1,0 +1,86 @@
+CP377 BUSINESS AMOUNT LIMIT GATE
+Timestamp: 2026-10-01T21:33:57Z
+MODE: AUDIT ONLY - no provider/network/compliance/secret/money activation
+
+=== 1. CURRENT AMOUNT VALIDATION (representation only) ===
+readAmountUnits : type + integer-string + BigInt bounds vs +/-MAX_SAFE_INTEGER
+checkAmountUnits: null -> AMOUNT_NOT_INTEGER_UNITS ; <= 0 -> AMOUNT_NOT_POSITIVE ; else valid
+No upper business bound in either function.
+
+=== 2. BUSINESS LIMIT SYMBOL SEARCH ===
+MAX_DEPOSIT|MIN_DEPOSIT|MAX_WITHDRAW*|MAX_AMOUNT|MIN_AMOUNT|AMOUNT_TOO_LARGE|
+AMOUNT_TOO_SMALL|DAILY_LIMIT|MONTHLY_LIMIT|PER_USER_LIMIT|TRANSACTION_LIMIT
+RESULT: 0 hits. No deposit or withdrawal business limit exists anywhere.
+
+=== CORRECTION TO SECTION 13: STAKE LIMITS ARE CONFIGURED AND ENFORCED ===
+server/config/stakes.js:
+27:export const UNITS_PER_USDT = 1_000_000;
+48:export const ALLOWED_ENTRY_FEES = new Set([
+49:    2_000_000,
+50:    5_000_000,
+51:    10_000_000,
+52:    25_000_000,
+69:export function isAllowedEntryFee(value) {
+
+src/match/StakeConfig.js tiers:
+60:export const PLATFORM_FEE_BPS = 0;
+71:export const PLAYERS_PER_MATCH = 2;
+84:        name: "STARTER",
+86:        entryFeeUnits: 2 * UNITS_PER_USDT,
+92:        name: "CLUB",
+94:        entryFeeUnits: 5 * UNITS_PER_USDT,
+100:        name: "PRO",
+102:        entryFeeUnits: 10 * UNITS_PER_USDT,
+108:        name: "ELITE",
+110:        entryFeeUnits: 25 * UNITS_PER_USDT,
+116:        name: "HIGH ROLLER",
+118:        entryFeeUnits: 50 * UNITS_PER_USDT,
+125:export const DEFAULT_STAKE_ID = "starter";
+164:    return findStake(DEFAULT_STAKE_ID);
+179:    return tier.entryFeeUnits * PLAYERS_PER_MATCH;
+197:    return Math.floor((pot * PLATFORM_FEE_BPS) / BPS_DIVISOR);
+274:            entryFeeUnits: tier.entryFeeUnits,
+
+Effective match-entry control: an ALLOWLIST of exact values, not a range:
+  {2000000, 5000000, 10000000, 25000000, 50000000} units = 2, 5, 10, 25, 50 USDT
+  authority: isAllowedEntryFee() server-side; the client list is display only
+
+=== 4. TECHNICAL CEILING vs BUSINESS LIMIT ===
+  MAX_SAFE_INTEGER = 9007199254740991
+  at UNITS_PER_USDT=1e6 that is 9.00720e+9 USDT
+  This is a representation boundary ONLY. It is not a deposit, withdrawal,
+  payout, stake, daily, per-user, provider or compliance limit.
+
+=== THE ASYMMETRY (principal CP377 finding) ===
+  MATCH ENTRY   : allowlisted, 2 - 50 USDT, server-enforced
+  DEPOSIT       : UNBOUNDED (no min, no max, no daily, no per-user)
+  WITHDRAWAL    : UNBOUNDED (no min, no max, no daily, no per-user)
+  Only ceiling on deposit/withdrawal is MAX_SAFE_INTEGER ~ 9.00720e9 USDT.
+
+=== 13. CLASSIFICATION MATRIX (corrected) ===
+  Technical safe-integer ceiling             A / ENGINEERING SAFETY
+  Internal scale UNITS_PER_USDT = 1e6        A / CONFIGURED (named constant)
+  Tournament/stake limits                    A / CONFIGURED AND ENFORCED (was listed E)
+  Platform deposit limits                    E / POLICY NOT PROVIDED
+  Platform withdrawal limits                 E / POLICY NOT PROVIDED
+  Provider deposit/payout limits             E / PROVIDER NOT SELECTED
+  Network limits                             E / NOT ASSESSED
+  Compliance thresholds                      E / POLICY NOT PROVIDED
+  Review thresholds                          E / POLICY/COMPLIANCE
+  Representation validity                    A / EXISTING CONTRACT
+
+=== 14. PROTECTED HASH BASELINE ===
+PASS | server/server.js
+PASS | server/net/PlayerDisconnectGrace.js
+PASS | server/services/MatchAbandonmentService.js
+PASS | server/services/MatchSettlementService.js
+PASS | src/game3d/gameplay/GameplayScene.js
+PASS | src/game3d/physics/PhysicsConstants.js
+PROTECTED HASH BASELINE: PASS
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+NO NUMERICAL BUSINESS LIMIT WAS INVENTED BY THIS CHECKPOINT.
+CP377 STATUS: COMPLETE

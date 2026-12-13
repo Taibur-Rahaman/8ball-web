@@ -1,0 +1,185 @@
+CP397 - DIRECTION-SAFE ACTIVATION CONTRACT + CANONICAL REGISTRY SPLIT
+generated (UTC): 2026-10-03 15:07:27
+MIGRATION COMPLETE. Authoritative validation PENDING (no PostgreSQL here).
+
+== FILES CHANGED ==
+  ADDED
+    server/network/CanonicalNetworkDefinitions.js   KNOWN_NETWORKS + vocabulary, zero imports
+    server/network/DepositNetworkRegistry.js        deposit allowlist + count
+    server/network/PayoutNetworkRegistry.js         payout allowlist + count
+    server/tests/NetworkDirectionBoundaryTest.js    37 assertions, runs without a DB
+
+  MODIFIED (production)
+    server/payments/NetworkRegistry.js                 re-exports canonical; PAYOUT default removed
+    server/payments/ProductionActivationService.js     readWorld direction fix + posture split
+    server/payments/ProductionActivationExecutionService.js  posture split
+    server/payments/ProductionActivationContract.js    posture field split
+    server/payments/ProductionActivationExecutionContract.js posture field split
+    server/payments/ProductionApprovalDecisionService.js     injected-contract wrapper fix
+    server/providers/nowpayments/networks.js           -> canonical module
+    server/providers/nowpayments/adapter.js            -> canonical module
+
+  MODIFIED (tests)
+    server/tests/NetworkActivationReadinessTest.js     declarer pin re-pointed
+    server/tests/WebhookSignatureTest.js               L5r extended + exact-path exemption
+    server/tests/WebhookConnectionLifecycleTest.js     closure 20 -> 16
+    server/tests/WebhookReplayDeliverySafetyTest.js    closure 20 -> 16
+    server/tests/ProductionActivationChainIntegrityTest.js   posture split
+    server/tests/ProductionControlPlaneRecoveryTest.js       posture split
+    server/tests/ProductionActivationExecutionTest.js        posture split
+    server/tests/ProductionActivationHandoffTest.js          posture split
+
+  NOT MODIFIED
+    server/server.js                 server/payments/signature.js
+    server/routes/payments.routes.js GameplayScene.js  PhysicsConstants.js
+    package.json / package-lock.json
+
+== THE TWO DIRECTION BUGS FIXED ==
+  SITE 1  ProductionActivationService.readWorld
+    was: isSupportedNetwork(network)                 -> PAYOUT by default
+    now: isSupportedNetwork(network, { direction })  -> the caller's direction
+    The parameter was in scope all along; moneyRailReady three lines
+    below already used it.
+
+  SITE 1b ProductionApprovalDecisionService.assessIntegration  (NEW IN CP397)
+    evaluateApproval calls the INJECTED predicate positionally as
+    isSupportedNetwork(canonical, direction). The raw registry function
+    was injected, whose signature is (value, { direction, allowlist }),
+    so the direction STRING was destructured as an options object:
+    direction came out undefined and the old default made it PAYOUT.
+    now: wrapped, exactly as ApprovalVerificationService.productionReaders
+    already did. The adapter existed in one place and not the other.
+
+  Neither was observable: both allowlists are empty, so the wrong
+  answer and the right answer were both false.
+
+== POSTURE CONTRACT: OLD -> NEW ==
+    supportedNetworks            ->  depositSupportedNetworks
+                                     payoutSupportedNetworks
+  No alias kept. Both contracts already reported depositRail and
+  payoutRail separately, so a single network count was the odd one out.
+
+== DEFAULT DIRECTION: REMOVED ==
+  192:    direction = undefined,
+  An omitted direction now answers FALSE, never PAYOUT. Not a new
+  refusal: every current caller already received false.
+
+== DEPENDENCY GRAPH: OLD -> NEW ==
+  OLD
+    adapter -> networks.js -> payments/NetworkRegistry
+                                -> PayoutProviderContract
+                                   -> WithdrawalStateMachine
+                                   -> payoutProvider
+                                -> ValidatorAttestation
+  NEW
+    CanonicalNetworkDefinitions   (imports NOTHING)
+         |
+         +-- DepositNetworkRegistry  (+ SUPPORTED_DEPOSIT_NETWORKS)
+         +-- PayoutNetworkRegistry   (+ SUPPORTED_PAYOUT_NETWORKS)
+
+    adapter -> networks.js -> CanonicalNetworkDefinitions      (no payout)
+
+== CLOSURE: MEASURED, NOT ASSUMED ==
+  route closure   : 20 -> 16
+      server/config/database.js
+      server/config/deployment.js
+      server/config/deposits.js
+      server/config/payments.js
+      server/config/stakes.js
+      server/middleware/rawBody.js
+      server/network/CanonicalNetworkDefinitions.js
+      server/payments/PaymentEventIngestion.js
+      server/payments/signature.js
+      server/providers/nowpayments/adapter.js
+      server/providers/nowpayments/amount.js
+      server/providers/nowpayments/config.js
+      server/providers/nowpayments/networks.js
+      server/providers/nowpayments/signature.js
+      server/providers/nowpayments/status.js
+      server/routes/payments.routes.js
+  adapter closure : 8
+  payout-only in route closure   : NONE
+  payout-only in adapter closure : NONE
+  NetworkRegistry in route closure: false
+
+== GUARD MIGRATION (narrow, exact-path) ==
+  NetworkActivationReadinessTest  declarers[0] === 
+      "server/network/CanonicalNetworkDefinitions.js"
+      still: exactly ONE declaration, ONE exact path
+  WebhookSignatureTest L5         server/payments still 32 entries, 0 new dirs
+  WebhookSignatureTest L5r        EXTENDED to scan the canonical file,
+      exempting only its KNOWN_NETWORKS declaration, by exact path.
+      L5r-c plants a rail name in that same file and proves it is caught.
+      Coverage WIDENED: without this the six names would sit in a file
+      nothing scanned.
+
+== KNOWN_NETWORKS DECLARATIONS ==
+  ["server/network/CanonicalNetworkDefinitions.js"]
+
+== SUITES EXECUTED HERE ==
+  NetworkDirectionBoundaryTest           37 passed, 0 failed
+  NetworkActivationReadinessTest         83 passed, 0 failed
+  WebhookSignatureTest                   108 passed, 0 failed
+  NowPaymentsSignatureTest               33 passed, 0 failed
+  NowPaymentsAdapterTest                 102 passed, 0 failed
+  MoneyIngressProviderDispatchTest       46 passed, 0 failed, 3 skipped
+  DepositSafetyGateTest                  97 passed, 0 failed
+  MoneyRailReadinessTest                 86 passed, 0 failed
+  ProviderNetworkCompatibilityTest       82 passed, 0 failed
+  PayoutProviderContractTest             104 passed, 0 failed
+  ProductionIntegrationApprovalTest      106 passed, 0 failed
+  ProductionOperationsTest               58 passed, 0 failed
+  PaymentSecurityScannerTest             87 passed, 0 failed
+  ReleaseEngineeringTest                 54 passed, 0 failed
+  TestRunnerParserTest                   35 passed, 0 failed
+  ProductionGateTest                     33 passed, 0 failed
+  ProductionSecurityGateTest             57 passed, 0 failed, 13 skipped
+
+  partial runner: 122 classified, 60 PASS, 62 SKIP, 0 FAIL (timed out at ceiling)
+
+== NOT RUN - DB-GATED ==
+  NOT RUN  CommercialMoneyRailReadinessTest
+  NOT RUN  WebhookAuthenticityBoundaryTest
+  NOT RUN  WebhookConnectionLifecycleTest
+  NOT RUN  WebhookReplayDeliverySafetyTest
+  NOT RUN  DepositExecutionGateIntegrationTest
+  NOT RUN  DepositIdempotencyTest
+  NOT RUN  IngestionIdempotencyBoundaryTest
+  NOT RUN  PaymentEventStateMachineTest
+  NOT RUN  PaymentEventIngestionTest
+  NOT RUN  PaymentCreditProcessorTest
+  NOT RUN  ProductionActivationChainIntegrityTest
+  NOT RUN  ProductionActivationExecutionTest
+  NOT RUN  ProductionActivationHandoffTest
+  NOT RUN  ProductionControlPlaneRecoveryTest
+  NOT RUN  AddressValidatorBoundaryTest
+  NOT RUN  NetworkDestinationSafetyTest
+  NOT RUN  WithdrawalSafetyGateTest
+
+== INTEGRITY ==
+  HASH PASS | server/server.js
+  HASH PASS | server/payments/signature.js
+  HASH PASS | server/routes/payments.routes.js
+  HASH PASS | server/net/PlayerDisconnectGrace.js
+  HASH PASS | server/services/MatchAbandonmentService.js
+  HASH PASS | server/services/MatchSettlementService.js
+  HASH PASS | src/game3d/gameplay/GameplayScene.js
+  HASH PASS | src/game3d/physics/PhysicsConstants.js
+  HASH PASS | scripts/physics-digest.mjs
+  PROTECTED: 9/9 VERIFIED
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+== ACTIVATION (unchanged) ==
+  SUPPORTED_DEPOSIT_NETWORKS = []   SUPPORTED_PAYOUT_NETWORKS = []
+  DEPOSIT_RAIL_IMPLEMENTED = false  WITHDRAWAL_SEND_IMPLEMENTED = false
+  payout provider = NONE, implemented = false
+  6 known networks, 0 supported in either direction
+  server/payments = 32 entries, 0 new directories
+  no dependency added, no HTTP client in server/network, no KYC/sanctions
+
+== BUILD / FULL RUNNER ==
+  npm run build : NOT ATTEMPTED - needs Windows node_modules
+  npm test full : NOT RUN - no PostgreSQL + ~175s tool ceiling

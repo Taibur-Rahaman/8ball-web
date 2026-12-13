@@ -1,0 +1,70 @@
+CP386 COMMERCIAL ACTIVATION INPUT GATE
+Timestamp: 2026-10-02T11:58:18Z
+Purpose: convert remaining commercial dependencies into explicit external/configuration inputs
+NO PROVIDER ACTIVATION / NO REAL MONEY / NO PHYSICS CHANGES / NO SPECULATIVE PROVIDER CODE
+
+=== 2. CONTRACT INVENTORY (6 required, all present, hashed) ===
+CONTRACT | server/payments/DepositProviderContract.js | SHA256=74CE23D3B4B076334545B1839B26306D25BD62C6B8A4D1F6560EB450955EB732 | 510 lines
+CONTRACT | server/payments/PayoutProviderContract.js | SHA256=FEE13EA8BF0C0CED1114337D3F2F39052E979CAB5718A759C6D63EE94F0DDE10 | 684 lines
+CONTRACT | server/payments/NetworkActivationContract.js | SHA256=006289904A4A31A01716D5E10A0513941F16890877116B285315E1CCBEFF0446 | 925 lines
+CONTRACT | server/payments/ProviderCompatibilityContract.js | SHA256=19940F322E9DE9267C9A6F14CB3C027AA4715EB00F0F9BE872E5B98950EEED3A | 1113 lines
+CONTRACT | server/payments/DestinationOwnershipContract.js | SHA256=E460A6C19B1014D3403604FF832F023C7FA944DA1B6C8565A972B764E6CFEFE8 | 635 lines
+CONTRACT | server/payments/ProductionApprovalContract.js | SHA256=0683E945A4E84C63CA472FA61BD46CBA682FCEDE75995B4F573BC3790D5FD9C7 | 1555 lines
+
+=== 6. NETWORK ACTIVATION STATE ===
+KNOWN     "USDT_ARBITRUM"
+KNOWN     "USDT_BSC"
+KNOWN     "USDT_ETHEREUM"
+KNOWN     "USDT_POLYGON"
+KNOWN     "USDT_SOLANA"
+KNOWN     "USDT_TRON"
+SUPPORTED_DEPOSIT_NETWORKS = []   SUPPORTED_PAYOUT_NETWORKS = []   ACTIVATED = 0
+
+=== 7. DESTINATION OWNERSHIP ===
+119:export const existsImpliesOwnership = () => false;
+120:export const validatedImpliesOwnership = () => false;
+
+=== 8. MONEY-UNIT BOUNDARY ===
+27:export const UNITS_PER_USDT = 1_000_000;
+parseFloat/toFixed/Math.round/Math.ceil in money paths: 0 code hits
+
+=== 9. WITHDRAWAL CONTROLS (engineering boundary) ===
+91:export const MAX_ACTIVE_WITHDRAWALS = 3;
+225:export function validateWithdrawalRequest(request) {
+403:export async function reserveWithdrawal(userId, request, {
+NOTE: section 9 lists 'server/contracts' as an rg path; that directory does not exist.
+      rg emits a path error there (native exit code, non-fatal). Real path: server/payments.
+
+=== 10. PRODUCTION GUARDS ===
+165:export const PRODUCTION_DATABASE_NAMES = ["pool_platform"];
+59:export const FORBIDDEN_DATABASE_NAMES = ["pool_platform"];
+
+=== 11. TRAVEL RULE ===
+TRAVEL RULE CODE TERMS: 0  (travel rule | VASP | IVMS | TRISA | originator)
+No dedicated implementation assumed. Decision input required.
+
+=== 15. SPECULATIVE PROVIDER CODE CHECK ===
+total deps: 13   vendor packages: NONE
+HTTP clients in server/payments: 0
+Vendor names in source appear ONLY inside negative control tests (CP373).
+
+=== 16. PROTECTED PHYSICS / MONEY FILES ===
+HASH PASS | server/server.js | 6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA
+HASH PASS | server/net/PlayerDisconnectGrace.js | 6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D
+HASH PASS | server/services/MatchAbandonmentService.js | CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7
+HASH PASS | server/services/MatchSettlementService.js | D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7
+HASH PASS | src/game3d/gameplay/GameplayScene.js | 400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7
+HASH PASS | src/game3d/physics/PhysicsConstants.js | ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A
+PROTECTED: 6/6 VERIFIED
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+=== 18. STOPPING RULE (adopted) ===
+No further generic commercial audit after CP386.
+Implementation resumes only on arrival of one of the eight named external inputs.
+
+CP386 STATUS: COMPLETE
+Engineering blocker introduced: NONE   Physics changes: NONE
+Money movement: NONE   Provider activation: NONE

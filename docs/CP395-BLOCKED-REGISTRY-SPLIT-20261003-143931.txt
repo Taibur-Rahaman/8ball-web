@@ -1,0 +1,131 @@
+CP395 - CANONICAL NETWORK / DEPOSIT-PAYOUT REGISTRY SEPARATION
+generated (UTC): 2026-10-03 14:39:31
+RESULT: BLOCKED - FILES CHANGED: NONE
+
+== PHASE 1: BASELINES (unchanged, nothing was edited) ==
+  6F41DEF62050190C1E43C23805EA5121AD44F964312955E2C58B0F1373CD11AA  server/server.js
+  3810DADD467B356B1C386AD5187A07A552835E4C1074D8916865E4CFF77EE8D5  server/payments/signature.js
+  7F1F028F9D7CDB3EBA2EDA679AA4FC6B292C3475DBC3E008F0AA7944D9F9215E  server/routes/payments.routes.js
+  6D9AFFEDCA4190C54F7594C8660005CD05D3E736A60A64D19695A73A832ADB7D  server/net/PlayerDisconnectGrace.js
+  CE70F94B5F865717C1FF5EF08946916732EACB3146AA028A19AE7E9CD2A13CE7  server/services/MatchAbandonmentService.js
+  D420E08971227DD5932953438E34B2682A67C97470244141414617B8CD8EC4F7  server/services/MatchSettlementService.js
+  400391A7CEBD8D08022B02DC039E09D88D8AAA8A754AC370BAD8EF8CC549B5A7  src/game3d/gameplay/GameplayScene.js
+  ADD149D0317E05DFE7A4D4494069D7DBAEB228AE8288D1CB31AADF8F793E464A  src/game3d/physics/PhysicsConstants.js
+  2041803567C88D1880A4826585DBD12F6CB6E8A33F92AEDC47CA06E576D06146  scripts/physics-digest.mjs
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+== THE BLOCKER: THREE GUARDS PIN THE ARCHITECTURE CP395 WANTS TO CHANGE ==
+
+  --- BLOCKER 1: the KNOWN_NETWORKS DECLARER pin ---
+  server/tests/NetworkActivationReadinessTest.js ~line 1014
+            const declarers = files.filter((f) =>
+                /export\s+const\s+KNOWN_NETWORKS\s*=/.test(read(f)));
+    
+            return declarers.length === 1 &&
+                declarers[0].endsWith("NetworkRegistry.js");
+        })());
+    declarers today : ["server/payments/NetworkRegistry.js"]
+    => ANY canonical extraction moves the declaration and FAILS this.
+    => This suite RUNS in this container (83 passed, 0 failed), so the
+       failure is certain, not speculative.
+
+  --- BLOCKER 2: WebhookSignatureTest L5 / L5r ---
+  L5 compares readdirSync(server/payments) against an EXACT 32-entry list.
+  readdirSync is NON-RECURSIVE, so a new SUBDIRECTORY is itself an entry.
+  (the same guard that forced CP389's verifier out to server/providers)
+    server/payments entries now : 32
+  L5r then scans each listed module for rail names, with a NARROW
+  exemption keyed to the FILENAME "NetworkRegistry.js":
+        const withoutVocabulary = (name, source) => {
+    
+            if (name === "NetworkRegistry.js") {
+                return source.replace(
+                    /export const KNOWN_NETWORKS = Object\.freeze\(\[[\s\S]*?\]\);/,
+                    "");
+            }
+    => a new flat file in server/payments holding USDT_TRON..USDT_ARBITRUM
+       gets NO exemption and trips the rail-name scanner.
+    => This suite RUNS here (104 passed, 0 failed).
+
+  --- BLOCKER 3: the minimal alternative is also blocked ---
+  Minimal alternative = stop NetworkRegistry importing the payout
+  allowlist, which is the single edge CP394 identified.
+  Measured: NetworkRegistry does NOT re-export SUPPORTED_PAYOUT_NETWORKS;
+  it consumes it only at line 233. So no external consumer breaks.
+    26://              SUPPORTED_PAYOUT_NETWORKS, and BOTH ARE EMPTY.
+    61:    SUPPORTED_PAYOUT_NETWORKS
+    233:            : SUPPORTED_PAYOUT_NETWORKS;
+    547: * SUPPORTED_PAYOUT_NETWORKS, DEPOSIT_RAIL_IMPLEMENTED and
+  But removing it requires ONE of:
+    (a) a local empty payout allowlist inside NetworkRegistry
+        -> a SECOND source of truth that would silently disagree with
+           PayoutProviderContract once payout activates.
+           CP395 Phase 15 rejects duplicate network-definition sources.
+           This is strictly WORSE than the coupling it removes.
+    (b) making direction:PAYOUT require an explicit allowlist
+        -> changes behaviour for the 3 callers that omit options:
+             server/payments/ProductionActivationService.js:179, :918
+             server/payments/ProductionActivationExecutionService.js:841
+        -> their suites SELF-SKIP here:
+             ProductionActivationExecutionTest          SELF-SKIPPED (no summary)
+             ProductionActivationChainIntegrityTest     SELF-SKIPPED (no summary)
+
+== WHY THIS IS A STOP AND NOT A JUDGEMENT CALL ==
+  The guards encode an invariant: network vocabulary is declared in
+  EXACTLY ONE named file, server/payments/NetworkRegistry.js, and
+  server/payments holds exactly 32 enumerated rail-neutral entries.
+  CP395's target architecture CONTRADICTS that invariant by design.
+  Resolving it means deliberately re-pointing two money-safety guards -
+  a decision, not an implementation detail.
+  CP395 Phase 15 rejects: weakening dependency guards, and changes
+  designed solely to make tests pass. Widening L5r's exemption from one
+  filename to two is a semantic loosening of a rail-name scanner.
+
+== VERIFICATION CAPACITY IN THIS ENVIRONMENT ==
+  suites referencing NetworkRegistry : 36
+  suites referencing payoutProvider  : 43
+  Of the NetworkRegistry source-text pins, these SELF-SKIP here:
+    NOT RUN  AddressValidatorBoundaryTest
+    NOT RUN  NetworkDestinationSafetyTest
+    NOT RUN  ProductionValidatorRegistrationTest
+    NOT RUN  ProductionActivationHandoffTest
+    NOT RUN  ProductionControlPlaneRecoveryTest
+  PostgreSQL :5432 = CLOSED. Phase 12 forbids calling this PASS.
+
+== PHASE 7: ACTIVATION STATE (verified, untouched) ==
+  SUPPORTED_DEPOSIT_NETWORKS  = []
+  SUPPORTED_PAYOUT_NETWORKS   = []
+  DEPOSIT_RAIL_IMPLEMENTED    = false
+  WITHDRAWAL_SEND_IMPLEMENTED = false
+  payout provider             = NONE
+  KNOWN_NETWORKS              = 6 known
+  known vs supported          = 6 known, 0 deposit-supported, 0 payout-supported
+
+== CP393 REGRESSION CHECK (nothing changed, so nothing to regress) ==
+  WebhookSignatureTest                   104 passed, 0 failed
+  NowPaymentsAdapterTest                 102 passed, 0 failed
+  NowPaymentsSignatureTest               33 passed, 0 failed
+  MoneyIngressProviderDispatchTest       46 passed, 0 failed, 3 skipped
+  NetworkActivationReadinessTest         83 passed, 0 failed
+  ProviderNetworkCompatibilityTest       82 passed, 0 failed
+  PayoutProviderContractTest             104 passed, 0 failed
+  DepositSafetyGateTest                  97 passed, 0 failed
+  MoneyRailReadinessTest                 86 passed, 0 failed
+  ProductionIntegrationApprovalTest      106 passed, 0 failed
+
+  DB-gated, NOT RUN: CommercialMoneyRailReadinessTest,
+  WebhookAuthenticityBoundaryTest, WebhookConnectionLifecycleTest,
+  WebhookReplayDeliverySafetyTest, DepositExecutionGateIntegrationTest,
+  DepositIdempotencyTest, IngestionIdempotencyBoundaryTest,
+  PaymentEventStateMachineTest, PaymentEventIngestionTest,
+  PaymentCreditProcessorTest
+
+== CLOSURE (unchanged - no refactor performed) ==
+  CLOSURE = 20 files ; DELIVERY_PATH = 16 files
+  CP394's projection of 20 -> 16 after a split still stands, unrealised.
+
+== GIT ==
+  CP395 changed NO file. Nothing to diff.

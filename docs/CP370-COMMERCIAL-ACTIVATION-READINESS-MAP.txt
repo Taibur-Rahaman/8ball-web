@@ -1,0 +1,68 @@
+CP370 - COMMERCIAL ACTIVATION READINESS MAP
+=============================================
+Timestamp: 2026-10-01 16:18:23 UTC
+Executing platform: Linux container (audit only)
+Engineering evidence source: docs/CP364-EVIDENCE.txt (Windows run 2026-10-01 18:17)
+
+== 01 ACTIVATION CONSTANTS (current, verbatim) ==
+server/compliance/ComplianceModel.js:202:export const COMPLIANCE_POLICY_CONFIGURED = false;
+server/compliance/ComplianceModel.js:220:export const ALLOWED_JURISDICTIONS = Object.freeze([]);
+server/config/deposits.js:73:export const DEPOSIT_RAIL_IMPLEMENTED = false;
+server/config/deposits.js:96:export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([]);
+server/config/payments.js:151:export const WITHDRAWALS_UNAVAILABLE = "WITHDRAWALS_UNAVAILABLE";
+server/payments/DepositActivationReadiness.js:1136:export const DEPOSIT_RAIL_STATUS = "NOT_ENABLED";
+server/payments/PayoutProviderContract.js:87:export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
+server/payments/payoutProvider.js:41:    NOT_IMPLEMENTED: "PAYOUT_PROVIDER_NOT_IMPLEMENTED"
+
+== 05 NETWORK ACTIVATION LADDER ==
+KNOWN_NETWORKS (NetworkRegistry.js):
+"UNRESOLVED"
+"USDT_ARBITRUM"
+"USDT_BSC"
+"USDT_ETHEREUM"
+"USDT_POLYGON"
+"USDT_SOLANA"
+"USDT_TRON"
+SUPPORTED allowlists: both Object.freeze([]) - deposit and payout
+NOTE: SUPPORTED_WITHDRAWAL_NETWORKS does not exist; the real name is SUPPORTED_PAYOUT_NETWORKS.
+
+== 06 DESTINATION OWNERSHIP INVARIANT ==
+119:export const existsImpliesOwnership = () => false;
+120:export const validatedImpliesOwnership = () => false;
+database/migrations/021_immutable_withdrawal_destinations.sql
+
+== 09 RECONCILIATION - NOW VERIFIED ON WINDOWS ==
+  PASS  DepositReconciliationTruthTest.js          356 passed, 0 failed                           3.4s
+  PASS  ReconciliationAuditTest.js                 62 passed, 0 failed                            2.9s
+  PASS  ReconciliationDiscrepancyStoreTest.js      87 passed, 0 failed                            2.7s
+  PASS  ReconciliationRunHistoryTest.js            89 passed, 0 failed                            2.5s
+  PASS  ReconciliationHttpTest.js                  74 passed, 0 failed                            2.9s
+  PASS  ReconciliationReviewServiceTest.js         67 passed, 0 failed                            0.1s
+  PASS  WithdrawalReviewServiceTest.js             58 passed, 0 failed                            1.7s
+  PASS  WalletLedgerHardeningTest.js               186 passed, 0 failed                           2.4s
+
+== 12 ACTIVATION MATRIX ==
+NETWORK          KNOWN   PROVIDER-COMPATIBLE  COMPLIANCE-APPROVED  ENABLED
+USDT_TRON        YES     NOT ASSESSED         NOT ASSESSED         NO
+USDT_ETHEREUM    YES     NOT ASSESSED         NOT ASSESSED         NO
+USDT_BSC         YES     NOT ASSESSED         NOT ASSESSED         NO
+USDT_POLYGON     YES     NOT ASSESSED         NOT ASSESSED         NO
+USDT_SOLANA      YES     NOT ASSESSED         NOT ASSESSED         NO
+USDT_ARBITRUM    YES     NOT ASSESSED         NOT ASSESSED         NO
+(no provider contracted, so compatibility cannot be assessed, not merely unknown)
+
+== 13 ENGINEERING BASELINE ==
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+6f41def62050190c1e43c23805ea5121ad44f964312955e2c58b0f1373cd11aa  server/server.js
+6d9affedca4190c54f7594c8660005cd05d3e736a60a64d19695a73a832adb7d  server/net/PlayerDisconnectGrace.js
+ce70f94b5f865717c1ff5ef08946916732eacb3146aa028a19ae7e9cd2a13ce7  server/services/MatchAbandonmentService.js
+d420e08971227dd5932953438e34b2682a67c97470244141414617b8cd8ec4f7  server/services/MatchSettlementService.js
+400391a7cebd8d08022b02dc039e09d88d8aaa8a754ac370bad8ef8cc549b5a7  src/game3d/gameplay/GameplayScene.js
+add149d0317e05dfe7a4d4494069d7dbaeb228ae8288d1cb31aadf8f793e464a  src/game3d/physics/PhysicsConstants.js
+
+== 15 NON-ACTIONS ==
+No provider activated. No network enabled. No compliance policy enabled.
+No secrets changed or written. No ownership rule relaxed. No physics changed.

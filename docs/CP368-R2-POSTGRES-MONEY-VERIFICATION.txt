@@ -1,0 +1,112 @@
+CP368-R2 - SAFE TEST-ONLY MONEY VERIFICATION
+===============================================
+Timestamp: 2026-10-01 15:50:45 UTC
+Executing platform: Linux container (Windows-only sections NOT RUN)
+
+== 01 SAFETY PRECHECK ==
+env var NAMES only:
+VAR	DB_HOST
+VAR	DB_PORT
+VAR	DB_USER
+VAR	DB_PASSWORD
+VAR	DB_NAME
+VAR	ACCESS_TOKEN_SECRET
+VAR	REFRESH_TOKEN_SECRET
+VAR	ACCESS_TOKEN_TTL
+VAR	REFRESH_TOKEN_TTL_DAYS
+VAR	BCRYPT_ROUNDS
+--- database config source ---
+23:const pool = new Pool({
+24:    host: process.env.DB_HOST,
+25:    port: Number(process.env.DB_PORT),
+26:    user: process.env.DB_USER,
+27:    password: process.env.DB_PASSWORD,
+28:    database: process.env.DB_NAME,
+
+== 02 POSTGRESQL AVAILABILITY ==
+POSTGRESQL_PORT_5432=NOT_LISTENING (ECONNREFUSED)
+
+== 03 TEST DISCOVERY (no production module execution) ==
+DISCOVERED_TEST_FILES  259
+PRODUCTION MODULES MATCHED BY THE NEW FILTER: 0
+CP368 section-9 production modules still matched: 0 of 41
+
+== 05 MONEY TEST INVENTORY ==
+DISCOVERED_MONEY_TEST_FILES  52
+TEST	./e2e/cp344-active-match-reconnect.spec.js
+TEST	./e2e/cp345-ball-in-hand-reconnect.spec.js
+TEST	./e2e/cp346c-post-terminal-reconnect.spec.js
+TEST	./server/tests/CommercialMoneyRailReadinessTest.js
+TEST	./server/tests/ControlPlaneRecoveryReconciliationTest.js
+TEST	./server/tests/DepositAccountingTest.js
+TEST	./server/tests/DepositActivationReadinessTest.js
+TEST	./server/tests/DepositDispositionBoundaryTest.js
+TEST	./server/tests/DepositDispositionClosureTest.js
+TEST	./server/tests/DepositEventLifecycleTest.js
+TEST	./server/tests/DepositExecutionGateIntegrationTest.js
+TEST	./server/tests/DepositExhaustionOperationsTest.js
+TEST	./server/tests/DepositIdempotencyTest.js
+TEST	./server/tests/DepositObservationWiringTest.js
+TEST	./server/tests/DepositReconciliationTruthTest.js
+TEST	./server/tests/DepositRecoveryOperationalTest.js
+TEST	./server/tests/DepositSafetyGateTest.js
+TEST	./server/tests/DevMoneyEndpointAuthTest.js
+TEST	./server/tests/MoneyRailReadinessTest.js
+TEST	./server/tests/PayoutExecutionSafetyTest.js
+TEST	./server/tests/PayoutFoundationTest.js
+TEST	./server/tests/PayoutObservabilityTest.js
+TEST	./server/tests/PayoutProviderContractTest.js
+TEST	./server/tests/PayoutRecoveryWiringTest.js
+TEST	./server/tests/PayoutRecoveryWorkerTest.js
+TEST	./server/tests/ProductionApprovalDriftReconciliationTest.js
+TEST	./server/tests/ReconciliationAuditTest.js
+TEST	./server/tests/ReconciliationDiscrepancyStoreTest.js
+TEST	./server/tests/ReconciliationHttpTest.js
+TEST	./server/tests/ReconciliationReviewServiceTest.js
+TEST	./server/tests/ReconciliationRunHistoryTest.js
+TEST	./server/tests/ReconciliationSignalTest.js
+TEST	./server/tests/ReconciliationWiringTest.js
+TEST	./server/tests/SettlementStatusGuardTest.js
+TEST	./server/tests/ShotFailureContainmentTest.js
+TEST	./server/tests/TournamentEscrowSecurityTest.js
+TEST	./server/tests/TournamentReconnectE2ETest.js
+TEST	./server/tests/WalletApiSecurityTest.js
+TEST	./server/tests/WalletCreditTransactionTest.js
+TEST	./server/tests/WalletLedgerHardeningTest.js
+TEST	./server/tests/WithdrawalAccountingTest.js
+TEST	./server/tests/WithdrawalCancelTest.js
+TEST	./server/tests/WithdrawalReleaseTest.js
+TEST	./server/tests/WithdrawalReviewServiceTest.js
+TEST	./server/tests/WithdrawalRouteTest.js
+TEST	./server/tests/WithdrawalSafetyGateTest.js
+TEST	./server/tests/WithdrawalSchemaTest.js
+TEST	./server/tests/WithdrawalServiceTest.js
+TEST	./src/game3d/network/tests/GameOverSettlementTest.js
+TEST	./src/game3d/network/tests/MidShotReconciliationTest.js
+TEST	./src/game3d/network/tests/ReconnectTest.js
+TEST	./src/game3d/ui/tests/WalletPanelTest.js
+
+== 09 RECONCILIATION SAFETY ==
+DepositReconciliation.js write statements (UPDATE/INSERT/DELETE against money tables):
+1
+
+== 10 DESTINATION OWNERSHIP INVARIANT ==
+119:export const existsImpliesOwnership = () => false;
+120:export const validatedImpliesOwnership = () => false;
+
+== 11 PHYSICS ==
+PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+
+== 12 PROTECTED HASHES ==
+6f41def62050190c1e43c23805ea5121ad44f964312955e2c58b0f1373cd11aa  server/server.js
+6d9affedca4190c54f7594c8660005cd05d3e736a60a64d19695a73a832adb7d  server/net/PlayerDisconnectGrace.js
+ce70f94b5f865717c1ff5ef08946916732eacb3146aa028a19ae7e9cd2a13ce7  server/services/MatchAbandonmentService.js
+d420e08971227dd5932953438e34b2682a67c97470244141414617b8cd8ec4f7  server/services/MatchSettlementService.js
+400391a7cebd8d08022b02dc039e09d88d8aaa8a754ac370bad8ef8cc549b5a7  src/game3d/gameplay/GameplayScene.js
+add149d0317e05dfe7a4d4494069d7dbaeb228ae8288d1cb31aadf8f793e464a  src/game3d/physics/PhysicsConstants.js
+
+== 13 CLASSIFICATION ==
+UNVERIFIED - PostgreSQL unavailable; persistence-dependent assertions did not execute.

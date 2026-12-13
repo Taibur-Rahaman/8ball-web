@@ -1,0 +1,97 @@
+CP400 - AUTHORITATIVE WINDOWS DATABASE-ISOLATION VERIFICATION
+generated (UTC): 2026-10-03 18:13:11
+RESULT: BLOCKED (Phase 1) - hardening re-verified, classification corrected
+
+== PHASE 1: NOT WINDOWS, NO POSTGRESQL ==
+  process.platform : linux   (Phase 1 requires Windows)
+  PowerShell       : NOT AVAILABLE
+  5432             : NOT LISTENING
+  Phase 1: 'If PostgreSQL is not listening: STOP. Do not report PASS.'
+
+== PHASE 2: ENVIRONMENT (presence only) ==
+  DB_NAME              pool_platform
+  PRODUCTION_DB_NAME   <unset>
+  DATABASE_URL         <unset>
+  PGDATABASE           <unset>
+  PGHOST               <unset>
+  PGPORT               <unset>
+  PGUSER               <unset>
+  PGPASSWORD               ABSENT
+  DB_PASSWORD              PRESENT (never printed)
+  NOWPAYMENTS_API_KEY      ABSENT
+  NOWPAYMENTS_IPN_SECRET   ABSENT
+  PAYMENT_WEBHOOK_SECRET   ABSENT
+
+== PHASE 3: TestDatabaseBoundaryTest FIRST, no database needed ==
+    36 passed, 0 failed
+
+== PHASE 8: ScratchDatabaseTest ==
+  13 passed, 0 failed
+
+== PHASE 4: IMPORT ORDER - THE REQUIRED SEQUENCE IS STRUCTURAL ==
+  scripts/run-tests.mjs
+      spawn(node, [suite], { env: testSuiteEnvironment() })
+                                   ^^^^^^^^^^^^^^^^^^^^^^
+      The safe environment is an ARGUMENT to spawn, so the child
+      process begins life with it. There is no instant at which
+      the child holds the inherited DB_NAME.
+
+  server/config/database.js:23
+      const pool = new Pool({ ... database: process.env.DB_NAME })
+      Built at module load - but by then the child's DB_NAME is
+      already the sentinel.
+
+  The forbidden sequence (pool created against production, THEN
+  redirect) is therefore not reachable through the runner: it
+  would require the module to load before process start.
+
+== PHASE 5: RE-DISCOVERED INDEPENDENTLY, AND IT CORRECTS CP399 ==
+  static pool binders now : 20   (CP399 said 21 - that count INCLUDED
+                            MoneyIngressProviderDispatchTest, which CP399 then fixed)
+
+  SUITES BUILDING THEIR OWN POOL FROM process.env.DB_NAME, UN-GATED:
+    CancelWaitingMatchTest.js          writes=YES  is a suite=YES
+    DoubleAbandonmentTest.js           writes=YES  is a suite=YES
+    InspectFullSchema.js               writes=no   is a suite=no (inspection script)
+    InspectSchemaKeys.js               writes=no   is a suite=no (inspection script)
+    MatchAbandonmentReaperTest.js      writes=YES  is a suite=YES
+    PlayerPresenceTest.js              writes=YES  is a suite=YES
+    SettlementStatusGuardTest.js       writes=YES  is a suite=YES
+    WaitingMatchReaperTest.js          writes=YES  is a suite=YES
+
+  CP399 characterised this class as mostly harmless because
+  'most of these use scratch pools for their own work'.
+  THAT WAS WRONG. Six of them build a pool directly against
+  process.env.DB_NAME - which .env sets to pool_platform - they
+  are not scratch-gated, and every one of them WRITES.
+
+== PHASE 6+7: TRIPWIRE INDEPENDENCE, BY MUTUAL BYPASS ==
+  A BYPASSED (env still holds production):
+    B refuses pool_platform                : true
+  B BYPASSED (assertNotProduction ignored):
+    DB_NAME="pool_platform"    -> 8ball_no_database_selected
+    DB_NAME="POOL_PLATFORM"    -> 8ball_no_database_selected
+    DB_NAME=" pool_platform "  -> 8ball_no_database_selected
+    DB_NAME=""                 -> 8ball_no_database_selected
+  Neither depends on the other; neither imports the other.
+
+== PHASES 17/18: PHYSICS, PROTECTED, ACTIVATION, SOURCE ==
+  PHYSICS-TEXT-DIGEST  bd782f9de535fb5a07f2439c6377f697b5e7fbc82ea09ffae153a67953a184c6
+  PHYSICS-CONST-DIGEST bcc6b451792055b85703dc206b6dd69a9435e86fe0484edbd92e91c0cd18d591
+  PHYSICS-SIM-DIGEST   71b6370aab4921cb3cae36794797620ad656563472625530f1a13c128a765194
+  COLLIDER-DIGEST      af922cdab2d44dffb308081bb9616a7e4c5f27db758ef980680ebab3c300d3fb
+  config/database.js   : UNMODIFIED (sha256 1bcec8dd6328d098)
+  signature.js         : UNMODIFIED
+  GameplayScene/PhysicsConstants: UNMODIFIED
+  server/payments      : 32 entries, 0 subdirs
+  DEPOSIT / PAYOUT networks: [] / []   known: 6
+  cryptomus / KYC / sanctions: NONE in non-test source
+
+== PHASES 9-16: NOT RUN ==
+  Money ingress regression, CP397/CP393 DB suites, NOWPayments DB
+  suites, payout/withdrawal DB suites, npm test, npm run build,
+  npm audit, and the Phase 15 post-condition all require
+  Windows + PostgreSQL.
+
+== PRODUCTION DATABASE CONTACTED: NO ==
+  No connection was opened. No destructive command was issued.
