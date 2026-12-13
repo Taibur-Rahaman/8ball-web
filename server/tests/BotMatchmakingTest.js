@@ -11,8 +11,8 @@
 //     platform-fee / ledger row anywhere in the flow.
 //   * fillWaitingMatchWithBot — the wait cap (TOO_SOON), the
 //     paid refusal (PAID_BOT_FILL_NOT_SUPPORTED), the toggle
-//     refusal (AUTO_MATCH_OFF), the peak deferral
-//     (SCHEDULER_DEFERS), and the off-peak fill: match PLAYING,
+//     refusal (AUTO_MATCH_OFF), the evening-hour fill (decision
+//     11: no peak deferral), and the fill: match PLAYING,
 //     bot seat READY, pot still 0, audit CREATED, registry entry.
 //   * finishBotMatch — human win / bot win, wrong reporter,
 //     non-player winner, idempotent re-finish, and the escrow
@@ -23,7 +23,7 @@
 //     rows at all (wallets + escrows + platform_fees = 0).
 //
 // The pure section (seat ids, the public opponent allowlist,
-// the fill decision, the disclosure literal) needs no database
+// the fill decision, the no-disclosure guard) needs no database
 // and always runs.
 //
 // Run: node server/tests/BotMatchmakingTest.js
@@ -54,7 +54,7 @@ import {
 } from "../bots/botMatchmaking.js";
 import { createBotAuditLog } from "../bots/botAuditLog.js";
 import { shouldFillWithBot } from "../bots/botScheduler.js";
-import { BOT_MATCH_DISCLOSURE } from "../../shared/constants/BotDisclosure.js";
+import fs from "node:fs";
 import {
     generateBotIdentity,
     BOT_PERSONAS
@@ -136,25 +136,27 @@ check("no player-visible string is labelled BOT",
 
 section("pure: the fill decision (botScheduler)");
 
-check("off-peak fills",
+check("night hour fills",
     shouldFillWithBot({ hourUtc: 3, livePlayers: 0, tierLivePlayers: 0 }).fillWithBot === true);
-check("peak with real players in-tier defers",
-    shouldFillWithBot({ hourUtc: 18, livePlayers: 5, tierLivePlayers: 3 }).fillWithBot === false);
-check("peak with a thin tier still fills",
+check("evening hour with real players in-tier STILL fills (decision 11: no peak hours)",
+    shouldFillWithBot({ hourUtc: 18, livePlayers: 5, tierLivePlayers: 3 }).fillWithBot === true);
+check("evening hour with a thin tier fills",
     shouldFillWithBot({ hourUtc: 18, livePlayers: 5, tierLivePlayers: 1 }).fillWithBot === true);
 check("one live player anywhere is enough to fill",
     shouldFillWithBot({ hourUtc: 18, livePlayers: 1, tierLivePlayers: 0 }).fillWithBot === true);
 check("auto-match OFF never fills",
     shouldFillWithBot({ hourUtc: 3, livePlayers: 0, autoMatchOn: false }).fillWithBot === false);
 
-section("pure: disclosure literal");
+section("pure: NO disclosure (decision 9)");
 
-check("disclosure names the AI player",
-    /AI player/.test(BOT_MATCH_DISCLOSURE));
-check("disclosure says the match is not a fair 50/50",
-    /not a fair 50\/50/.test(BOT_MATCH_DISCLOSURE));
-check("disclosure promises the AI level before joining",
-    /AI level for this match is shown before you join/.test(BOT_MATCH_DISCLOSURE));
+check("shared disclosure constant file is gone",
+    !fs.existsSync(new URL("../../shared/constants/BotDisclosure.js", import.meta.url)));
+check("server sends no disclosure field",
+    !/BOT_MATCH_DISCLOSURE|disclosure:/.test(
+        fs.readFileSync(new URL("../server.js", import.meta.url), "utf8")));
+check("botAssignment exports no disclosure",
+    !/BOT_MATCH_DISCLOSURE/.test(
+        fs.readFileSync(new URL("../bots/botAssignment.js", import.meta.url), "utf8")));
 
 section("pure: registry + audit log (fresh instances)");
 
@@ -448,7 +450,8 @@ if (!dbFailed) {
             (await matchRow(paidMatch.id)).status === "WAITING");
     }
 
-    // Peak deferral: aged practice match, busy tier, peak hour.
+    // Decision 11: aged practice match, busy tier, evening hour
+    // — NO peak deferral; the fill happens at any hour.
     const dave = await makeUser();
     const daveMatch = await makePracticeMatch(dave, { nowMs: PEAK_NOW });
     {
@@ -459,10 +462,10 @@ if (!dbFailed) {
             livePlayers: 5, tierLivePlayers: 3,
             auditLog, registry
         });
-        check("peak hour with real players in-tier defers the fill",
-            filled.ok === false && filled.reason === "SCHEDULER_DEFERS");
-        check("the deferred match is still WAITING",
-            (await matchRow(daveMatch)).status === "WAITING");
+        check("evening hour with real players in-tier fills (no peak hours)",
+            filled.ok === true);
+        check("the filled match is PLAYING",
+            (await matchRow(daveMatch)).status === "PLAYING");
     }
 
     // Auto-match OFF at fill time: the toggle was flipped after
@@ -482,9 +485,9 @@ if (!dbFailed) {
     }
     await setAutoMatch(erin, true);
 
-    // ---- 4. the off-peak fill ----
+    // ---- 4. the fill ----
 
-    section("db: the off-peak fill");
+    section("db: the fill");
 
     const frank = await makeUser();
     const frankMatch = await makePracticeMatch(frank, { nowMs: OFF_PEAK_NOW });
@@ -494,7 +497,7 @@ if (!dbFailed) {
         matchId: frankMatch, now: OFF_PEAK_NOW,
         auditLog: frankAudit, registry: frankRegistry
     });
-    check("off-peak fills the aged practice match",
+    check("fills the aged practice match",
         filled.ok === true && filled.match.id === frankMatch &&
         filled.humanUserId === frank &&
         UUID_RE.test(filled.botUserId));

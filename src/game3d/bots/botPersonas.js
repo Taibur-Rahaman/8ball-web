@@ -12,9 +12,8 @@
 // profile, trophy count, match history, rank/tier — and is NEVER
 // labelled "BOT" anywhere the player can see. The word "bot" does
 // not appear in any generated string this file produces (the test
-// enforces it); whether the identity is shown to a player at all
-// is a disclosure decision for Sir (§7), not something this file
-// settles.
+// enforces it). Co-founder decision 9: AI is totally hidden;
+// the identity is shown exactly like a human player's.
 //
 // Pure functions only: no network, no wallet, no DOM. Seeded RNG
 // (mulberry32) so an identity / delay sequence is reproducible in

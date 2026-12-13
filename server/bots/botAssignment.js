@@ -28,19 +28,13 @@
 //
 // Nothing here reaches a client: the returned assignment is for
 // the server / matchmaker only. The hidden point itself is never
-// included in any client-facing shape — the disclosure below is
-// the only player-facing text this file owns, and it is a
-// constant for the matchmaking notice to use, not a route.
+// included in any client-facing shape. Co-founder decision 9:
+// no player-facing AI disclosure exists.
 
 import { stakeBandFor, SKILL_FLOOR, SKILL_CAP } from "../services/SkillPointService.js";
 import { UNITS_PER_USDT } from "../config/stakes.js";
 import { aiLevelForHiddenPoint } from "../../src/game3d/bots/hiddenPoint.js";
 
-// The disclosure literal lives in shared/constants so the client
-// shows the same words the server sends (2026-12-13, bot
-// matchmaking wiring). Re-exported here so existing import sites
-// (tests, botMatchmaking) keep working unchanged.
-export { BOT_MATCH_DISCLOSURE } from "../../shared/constants/BotDisclosure.js";
 
 /**
  * Assign the bot AI for one player at one stake.

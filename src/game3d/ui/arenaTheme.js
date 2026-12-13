@@ -326,11 +326,9 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 }
 .p3d-lobby .p3d-lobby__practice-level:hover { border-color: ${LIME}; color: ${LIME}; }
 
-/* PRACTICE QUEUE (2026-12-13): the free online queue, bot-filled
-   after a wait. The row takes the full width under the local
-   practice row; the disclosure is small muted text, read before
-   the player taps PLAY — the same literal the searching screen
-   shows again. */
+/* PRACTICE QUEUE: the free online queue. The row takes the
+   full width under the local practice row. No disclosure text
+   (co-founder decision 9). */
 .p3d-lobby__practice-queue-row {
     flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px;
 }
@@ -340,9 +338,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     font: 800 13px/1 ${DISPLAY}; letter-spacing: 0.06em; box-shadow: none;
 }
 .p3d-lobby .p3d-lobby__practice-queue:hover { border-color: ${LIME}; color: ${LIME}; }
-.p3d-lobby__practice-disclosure {
-    color: rgba(237,239,232,0.6); font: 500 12px/1.45 ${BODY};
-}
 @media (max-width: 420px) {
     .p3d-lobby__practice { flex-direction: column; align-items: stretch; }
     .p3d-lobby__practice-levels > .p3d-lobby__practice-level { flex: 1 1 0; }
@@ -553,11 +548,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-search .p3d-search__room { margin-top: 2px; }
 .p3d-search__fee { color: rgba(237, 239, 232, 0.72); font: 600 13px/1.3 ${BODY}; opacity: 1; }
 
-/* BOT MATCH (2026-12-13): the disclosure on the searching screen,
-   and the AI level once the queue fills. Both lines are empty —
-   and take no space — for a paid search. */
-.p3d-search__disclosure { color: rgba(237, 239, 232, 0.6); font: 500 12px/1.45 ${BODY}; }
-.p3d-search__ai-level { color: ${LIME}; font: 800 13px/1.3 ${DISPLAY}; letter-spacing: 0.12em; }
 .p3d-search__clock {
     min-height: 16px; font: 700 14px/1 ${MONO};
     letter-spacing: 0.08em; color: rgba(237, 239, 232, 0.6);

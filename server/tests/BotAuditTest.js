@@ -4,14 +4,13 @@
 //
 // Server-side only: the audit log is never shown to players and
 // no route serves it; the scheduler decides when a bot may fill
-// a lobby (off-peak / low-liquidity first, peak prefers real
-// players).
+// a lobby (any hour — co-founder decision 11: no peak hours).
 //
 //   A  audit log records a full bot match entry
 //   B  bad entries are refused, never half-recorded
 //   C  rolling player win rate, overall and filtered
 //   D  summary totals for the internal dashboard
-//   E  scheduler: off-peak fills, peak prefers real players
+//   E  scheduler: NO peak hours (decision 11) — fills any hour
 //   F  assignment: hidden point -> band -> level (botAssignment)
 //   G  creation/result lifecycle (2026-12-13, bot matchmaking):
 //      recordCreation at the fill, recordResult at the finish,
@@ -21,8 +20,10 @@
 // Run: node server/tests/BotAuditTest.js
 
 import { createBotAuditLog, BOT_AUDIT_MAX_ENTRIES } from "../bots/botAuditLog.js";
-import { shouldFillWithBot, isPeakHour } from "../bots/botScheduler.js";
-import { assignBotForPlayer, BOT_MATCH_DISCLOSURE } from "../bots/botAssignment.js";
+import * as botScheduler from "../bots/botScheduler.js";
+import { shouldFillWithBot } from "../bots/botScheduler.js";
+import * as botAssignment from "../bots/botAssignment.js";
+import { assignBotForPlayer } from "../bots/botAssignment.js";
 import { stakeBandFor } from "../services/SkillPointService.js";
 
 let passed = 0, failed = 0;
@@ -147,24 +148,25 @@ console.log("  -- E. scheduler --");
 // ============================================================
 
 {
-    check("E1 peak hours are 16-22 UTC, off-peak the rest",
-        isPeakHour(18) === true && isPeakHour(22) === true &&
-        isPeakHour(10) === false && isPeakHour(23) === false);
+    check("E1 NO peak-hour API exists (decision 11)",
+        !("isPeakHour" in botScheduler) &&
+        !("BOT_PEAK_HOURS_UTC" in botScheduler) &&
+        !("BOT_PEAK_MIN_REAL_PLAYERS_IN_TIER" in botScheduler));
 
     check("E2 an empty lobby gets a bot at any hour (nobody waits)",
         shouldFillWithBot({ hourUtc: 18, livePlayers: 0, tierLivePlayers: 0 }).fillWithBot === true &&
         shouldFillWithBot({ hourUtc: 3, livePlayers: 1, tierLivePlayers: 0 }).fillWithBot === true);
 
-    check("E3 peak hours with real players in the tier prefer real players",
-        shouldFillWithBot({ hourUtc: 19, livePlayers: 20, tierLivePlayers: 5 }).fillWithBot === false);
+    check("E3 evening hour with real players in tier STILL fills (no peak deferral)",
+        shouldFillWithBot({ hourUtc: 19, livePlayers: 20, tierLivePlayers: 5 }).fillWithBot === true);
 
-    check("E4 peak hours but a thin tier still fills with a bot",
+    check("E4 evening hour, thin tier fills with a bot",
         shouldFillWithBot({ hourUtc: 19, livePlayers: 20, tierLivePlayers: 1 }).fillWithBot === true);
 
-    check("E5 off-peak hours fill with bots first, even with players online",
+    check("E5 night hour fills too, even with players online — hour never matters",
         shouldFillWithBot({ hourUtc: 4, livePlayers: 20, tierLivePlayers: 5 }).fillWithBot === true);
 
-    check("E6 no real players in the tier fills with a bot, even off-peak logic aside",
+    check("E6 no real players in the tier fills with a bot at any hour",
         shouldFillWithBot({ hourUtc: 19, livePlayers: 20, tierLivePlayers: 0 }).fillWithBot === true);
 
     check("E7 auto-match OFF means no bot fill, whatever the hour",
@@ -223,9 +225,8 @@ console.log("  -- F. bot assignment from the hidden point --");
     check("F6 the band and the USDT stake both derive from the entry fee (10 USDT -> silver)",
         byFeeOnly.skillBand === "silver" && byFeeOnly.level === "EASY" && byFeeOnly.stakeUsdt === 10);
 
-    check("F7 the disclosure names AI opponents, stake scaling and the house edge — never a 50/50",
-        /AI player/.test(BOT_MATCH_DISCLOSURE) && /not a fair 50\/50/.test(BOT_MATCH_DISCLOSURE) &&
-        /stake/.test(BOT_MATCH_DISCLOSURE));
+    check("F7 NO disclosure is exported anywhere (decision 9)",
+        !("BOT_MATCH_DISCLOSURE" in botAssignment));
 }
 
 // ============================================================

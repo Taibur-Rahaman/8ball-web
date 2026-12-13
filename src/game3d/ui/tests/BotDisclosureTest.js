@@ -1,30 +1,20 @@
 // ============================================================
-// BOT DISCLOSURE — THE PLAYER IS TOLD, BEFORE THEY JOIN
+// NO BOT DISCLOSURE — AI IS TOTALLY HIDDEN
 // ============================================================
 //
-// Plan §6/§7: before a player joins a queue that may fill with
-// a bot, the lobby shows the BOT_MATCH_DISCLOSURE text; before
-// a bot match starts, the searching screen shows the AI level
-// (EASY / MEDIUM / HARD / PRO only — never the hidden point,
-// never the band).
+// Co-founder decision 9 (13 Dec 2026, firm): NO AI disclosure
+// at all. No disclosure text, no AI level, no "PLAY VS AI"
+// wording anywhere player-facing; only "Practice mode" may
+// show on the pot. This suite guards that rule — every check
+// below asserts a disclosure surface does NOT exist.
 //
-//   A  the lobby: the disclosure is printed in the practice
-//      section before the join, word for word the shared
-//      literal; the queue button asks for the free queue
-//      (entryFee 0) and disables synchronously on the tap
-//   B  the searching screen: the server's disclosure is shown
-//      from matchmaking:joined, the AI level from BOT_FILLED,
-//      and a paid search shows neither; a practice search shows
-//      "Free practice · no stake, no prize" instead of an
-//      entry/winner line
-//   C  the leak guard: no client file that carries a payload
-//      names the hidden point, and the bot payload the client
-//      receives carries the level enum only
-//   D  no player-visible string is ever labelled BOT: the
-//      disclosure, the button, the fee line, the level line,
-//      the table tag and a generated bot's name and bio
-//   E  the theme: the queue button and the disclosure are
-//      styled, and the button is thumb-sized (44px)
+//   A  the lobby: NO disclosure printed, button says PLAY
+//      PRACTICE ONLINE, queue asks entryFee 0
+//   B  the searching screen: NO disclosure line, NO AI level
+//   C  the leak guard: no hidden point reaches the client
+//   D  no player-visible string is labelled BOT or AI; the
+//      table tag is exactly "Practice mode"
+//   E  the theme: queue styled, disclosure styles gone
 //
 // Run: node src/game3d/ui/tests/BotDisclosureTest.js
 
@@ -32,7 +22,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BOT_MATCH_DISCLOSURE } from "../../../../shared/constants/BotDisclosure.js";
 import { botMatchTag } from "../../bots/BotMatch.js";
 import { PRACTICE_TIER } from "../LobbyView.js";
 import { PRACTICE_LEVELS } from "../../practice/practiceLevels.js";
@@ -112,10 +101,10 @@ function descendants(root) {
     return out;
 }
 
-console.log("\nBOT DISCLOSURE\n");
+console.log("\nNO BOT DISCLOSURE (decision 9)\n");
 
 // ============================================================
-console.log("  -- A. the lobby: told before the join --");
+console.log("  -- A. the lobby: nothing disclosed --");
 // ============================================================
 
 {
@@ -135,22 +124,21 @@ console.log("  -- A. the lobby: told before the join --");
         .find((el) => String(el.className || "")
             .split(/\s+/).includes("p3d-lobby__practice-disclosure"));
 
-    check("A1 the practice section prints the disclosure before the join",
-        disclosureEl !== undefined &&
-        disclosureEl.textContent === BOT_MATCH_DISCLOSURE,
-        disclosureEl ? JSON.stringify(disclosureEl.textContent.slice(0, 60)) : "no disclosure element");
+    check("A1 the practice section prints NO disclosure element",
+        disclosureEl === undefined);
 
-    check("A2 the disclosure is the shared literal, not a second copy",
-        /BOT_MATCH_DISCLOSURE/.test(read("../LobbyView.js")) &&
-        /from "..\/..\/..\/shared\/constants\/BotDisclosure\.js"/.test(read("../LobbyView.js")));
+    check("A2 LobbyView imports no disclosure literal and names no AI",
+        !/BOT_MATCH_DISCLOSURE|BotDisclosure/.test(read("../LobbyView.js")) &&
+        !/PLAY VS AI|AI player|AI LEVEL/.test(read("../LobbyView.js")));
 
-    check("A3 the disclosure sits in the practice section, visible with the modes",
-        view.practiceEl.style.display !== "none");
+    check("A3 no practice-section text mentions AI or bots",
+        !descendants(view.practiceEl).some((el) =>
+            /\bAI\b|\bbot\b/i.test(String(el.textContent || ""))));
 
     const button = view.practiceQueueButton;
 
-    check("A4 the queue button reads PLAY VS AI ONLINE",
-        button && button.textContent === "PLAY VS AI ONLINE");
+    check("A4 the queue button reads PLAY PRACTICE ONLINE (no AI wording)",
+        button && button.textContent === "PLAY PRACTICE ONLINE");
 
     check("A5 the queue button starts disabled, armed by setPlayEnabled",
         button && button.disabled === true);
@@ -185,7 +173,7 @@ console.log("  -- A. the lobby: told before the join --");
     view.setPlayEnabled(true);
 
     check("A11 the button is handed back reading PLAY again",
-        button.disabled === false && button.textContent === "PLAY VS AI ONLINE");
+        button.disabled === false && button.textContent === "PLAY PRACTICE ONLINE");
 
     check("A12 the practice tier is not a paid room: no venue carries entryFee 0",
         [...view.rooms.values()].every((room) =>
@@ -195,40 +183,34 @@ console.log("  -- A. the lobby: told before the join --");
 }
 
 // ============================================================
-console.log("\n  -- B. the searching screen: disclosure, then the level --");
+console.log("\n  -- B. the searching screen: no disclosure, no level --");
 // ============================================================
 
 {
     const main = read("../../main3d.js");
     const shell = read("../AppShell.js");
 
-    check("B1 the searching screen has a disclosure line, set as text only",
-        /setDisclosure\(text\)/.test(main) &&
-        /searchingDisclosure\.textContent/.test(main));
+    check("B1 the searching screen has NO disclosure line or setter",
+        !/setDisclosure|searchingDisclosure|p3d-search__disclosure/.test(main));
 
-    check("B2 the searching screen has an AI-level line, set as text only",
-        /setAiLevel\(level\)/.test(main) &&
-        /searchingAiLevel\.textContent/.test(main) &&
-        /AI LEVEL: \$\{level\}/.test(main));
+    check("B2 the searching screen has NO AI-level line or setter",
+        !/setAiLevel|searchingAiLevel|AI LEVEL/.test(main));
 
-    check("B3 the level line only ever shows the level enum",
-        /\[\"EASY\", \"MEDIUM\", \"HARD\", \"PRO\"\]\s*\.includes\(level\)/.test(main));
+    check("B3 main3d never displays a level enum to the player",
+        !/AI LEVEL: /.test(main));
 
-    check("B4 a new search forgets the last disclosure and level, so a paid search " +
-        "never inherits a practice line",
-        /searchingAiLevel\.textContent = \"\"/.test(main) &&
-        /searchingDisclosure\.textContent = \"\"/.test(main));
+    check("B4 no disclosure constant exists in shared/constants",
+        !fs.existsSync(path.join(HERE, "../../../../shared/constants/BotDisclosure.js")));
 
     check("B5 a practice search shows no stake and no prize, not an entry/winner line",
         /Free practice · no stake, no prize/.test(main) &&
         /tier\.entryFeeUnits === 0/.test(main));
 
-    check("B6 AppShell shows the server's disclosure on matchmaking:joined",
-        /payload\.disclosure/.test(shell) &&
-        /setDisclosure\(payload\.disclosure\)/.test(shell));
+    check("B6 AppShell shows NO server disclosure on matchmaking:joined",
+        !/payload\.disclosure|setDisclosure/.test(shell));
 
-    check("B7 AppShell shows the AI level on BOT_FILLED, before the game starts",
-        /setAiLevel\(payload\.bot\.aiLevel\)/.test(shell));
+    check("B7 AppShell shows NO AI level on BOT_FILLED",
+        !/setAiLevel/.test(shell));
 
     check("B8 a bot match sends no ready: the BOT_FILLED branch never calls _sendReadyOnce",
         (() => {
@@ -277,7 +259,7 @@ console.log("\n  -- C. the leak guard: no hidden point reaches the client --");
         ["EASY", "MEDIUM", "HARD", "PRO"].includes(filled.bot.aiLevel) &&
         !/hiddenPoint|hidden_point|pointUsed/i.test(JSON.stringify(filled)));
 
-    check("C3 the searching screen's level comes from the payload's aiLevel, nothing else",
+    check("C3 main3d never names the hidden point",
         !/hiddenPoint|hidden_point/.test(read("../../main3d.js")));
 }
 
@@ -289,10 +271,8 @@ console.log("\n  -- D. no player-visible string is ever labelled BOT --");
     const identity = generateBotIdentity(BOT_PERSONAS[1], "SILVER", 11);
 
     const visible = [
-        ["the disclosure", BOT_MATCH_DISCLOSURE],
-        ["the queue button", "PLAY VS AI ONLINE"],
+        ["the queue button", "PLAY PRACTICE ONLINE"],
         ["the searching fee line", "Free practice · no stake, no prize"],
-        ["the AI level line", "AI LEVEL: MEDIUM"],
         ["the table tag", botMatchTag("MEDIUM")],
         ["the bot's username", identity.username],
         ["the bot's bio", identity.profile.bio],
@@ -302,7 +282,7 @@ console.log("\n  -- D. no player-visible string is ever labelled BOT --");
 
     let allClean = true;
     for (const [label, text] of visible) {
-        const clean = typeof text === "string" && !/bot/i.test(text);
+        const clean = typeof text === "string" && !/bot/i.test(text) && !/\bAI\b/.test(text);
         if (!clean) {
             console.log(`  FAIL  D1 ${label} is labelled BOT: ${JSON.stringify(text)}`);
             failed += 1;
@@ -326,15 +306,15 @@ console.log("\n  -- E. the theme --");
         return at < 0 ? "" : theme.slice(at, theme.indexOf("}", at));
     };
 
-    check("E1 the queue button and the disclosure are styled",
+    check("E1 queue row styled; NO disclosure/level styles remain",
         rule(".p3d-lobby__practice-queue-row").length > 0 &&
-        rule(".p3d-lobby__practice-disclosure").length > 0 &&
-        rule(".p3d-search__disclosure").length > 0 &&
-        rule(".p3d-search__ai-level").length > 0);
+        rule(".p3d-lobby__practice-disclosure").length === 0 &&
+        rule(".p3d-search__disclosure").length === 0 &&
+        rule(".p3d-search__ai-level").length === 0);
 
     check("E2 the queue button is thumb-sized (44px)",
         /min-height:\s*44px/.test(rule(".p3d-lobby .p3d-lobby__practice-queue")));
 }
 
-console.log(`\nBOT DISCLOSURE: ${passed} passed, ${failed} failed\n`);
+console.log(`\nNO BOT DISCLOSURE: ${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);

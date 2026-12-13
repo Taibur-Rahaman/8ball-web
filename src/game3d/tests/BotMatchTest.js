@@ -9,7 +9,8 @@
 //      level, and while a real match holds the table; the seats
 //      are the player's name and the BOT'S name (never
 //      "COMPUTER", never "BOT"), the line above the table reads
-//      "AI · <level>", and the exit leads out to the lobby
+//      only "Practice mode" (decision 9), and the exit leads
+//      out to the lobby
 //   B  the bot's turn: it waits for the balls, takes its time,
 //      swings the aim round, strikes through the game's own
 //      stroke — and only ever on its own turn; the person's
@@ -22,8 +23,8 @@
 //   E  stopping: everything handed back as an ordinary table, no
 //      timer left behind; refused while a real match holds it
 //   F  the wiring: main3d starts the bot game from the shell's
-//      BOT_FILLED slot, lazily, and the lobby carries the queue
-//      button and the disclosure
+//      BOT_FILLED slot, lazily, and the lobby queue button names
+//      no AI and carries no disclosure (decision 9)
 //
 // Run: node src/game3d/tests/BotMatchTest.js
 
@@ -207,10 +208,10 @@ console.log("  -- A. starting --");
         !/bot|computer/i.test(g.rules.players[1].name) &&
         g.rules.players[1].name.length <= 30);
 
-    check("A2b and the line above the table reads AI · MEDIUM",
-        botMatchTag("MEDIUM") === "AI · MEDIUM" &&
-        botMatchTag("PRO") === "AI · PRO" &&
-        botMatchTag(null) === "AI");
+    check("A2b and the line above the table reads only Practice mode (decision 9)",
+        botMatchTag("MEDIUM") === "Practice mode" &&
+        botMatchTag("PRO") === "Practice mode" &&
+        botMatchTag(null) === "Practice mode");
 
     check("A3 this screen is seat 1 and the person breaks",
         g.localSeat === PLAYER_SEAT && g.rules.currentPlayerId === PLAYER_SEAT &&
@@ -485,9 +486,9 @@ console.log("\n  -- F. the wiring --");
     check("F2 the bot driver is lazily imported, not in the first download",
         /await import\("\.\/bots\/BotMatch\.js"\)/.test(main));
 
-    check("F3 the lobby carries the queue button and the disclosure",
-        /PLAY VS AI ONLINE/.test(lobby) &&
-        /BOT_MATCH_DISCLOSURE/.test(lobby));
+    check("F3 the lobby queue button names no AI and carries no disclosure (decision 9)",
+        /PLAY PRACTICE ONLINE/.test(lobby) &&
+        !/PLAY VS AI|BOT_MATCH_DISCLOSURE|BotDisclosure/.test(lobby));
 
     check("F4 AppShell handles the BOT_FILLED update and never sends a ready for it",
         /BOT_FILLED/.test(shell) && /onBotMatchFound/.test(shell) &&

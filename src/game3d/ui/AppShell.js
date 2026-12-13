@@ -371,14 +371,6 @@ export default class AppShell {
 
         this.viewState.show(VIEW.SEARCHING);
 
-        // Practice queue: the server's own disclosure words, shown
-        // on the searching screen. The lobby already printed the
-        // same literal before the join; this is the same text from
-        // the authority, not a second copy.
-        if (payload.disclosure && this.searchingView &&
-            typeof this.searchingView.setDisclosure === "function") {
-            this.searchingView.setDisclosure(payload.disclosure);
-        }
 
         if (this.searchingView &&
             typeof this.searchingView.setStatus === "function") {
@@ -435,9 +427,9 @@ export default class AppShell {
         // ---- BOT FILLED (2026-12-13) ----
         //
         // The practice queue's bot arrived. The searching screen
-        // names the opponent (the bot's generated username, via
-        // _showOpponent) and shows the AI level — the level enum
-        // only, never a hidden point — BEFORE the game starts.
+        // names the opponent (the generated username, via
+        // _showOpponent) exactly like a human opponent.
+        // Co-founder decision 9: no AI disclosure, no level.
         // No ready handshake: the bot seat is READY by
         // construction and the match row is already PLAYING. The
         // local bot game starts from onBotMatchFound; the table
@@ -445,11 +437,6 @@ export default class AppShell {
         if (payload.action === "BOT_FILLED" && payload.bot) {
 
             this._showOpponent(payload.players);
-
-            if (this.searchingView &&
-                typeof this.searchingView.setAiLevel === "function") {
-                this.searchingView.setAiLevel(payload.bot.aiLevel);
-            }
 
             if (this.searchingView &&
                 typeof this.searchingView.setFound === "function") {

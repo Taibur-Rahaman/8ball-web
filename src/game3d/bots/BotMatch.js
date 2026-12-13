@@ -12,8 +12,10 @@
 //
 // Differences from a local PracticeMatch:
 //   * the opponent is a NAMED bot from the server (username,
-//     AI level, persona) — the seat shows the bot's name and the
-//     line above the table shows the AI level, never "COMPUTER";
+//     persona; the level enum rides along only so the client can
+//     play the match) — the seat shows the bot's human name and
+//     the line above the table shows only "Practice mode"
+//     (co-founder decision 9, 13 Dec 2026: AI totally hidden);
 //   * the bot adapts mid-match (adaptiveBot observes the
 //     player's shots) and thinks with human-like persona delays;
 //   * when the rack ends, the result is REPORTED to the server
@@ -61,9 +63,14 @@ function defaultCancel(handle) {
     clearTimeout(handle);
 }
 
-/** The line above the table: "AI · HARD". The level only — never a point. */
-export function botMatchTag(level) {
-    return level ? `AI · ${level}` : "AI";
+/**
+ * The line above the table. Co-founder decision 9 (13 Dec 2026):
+ * AI is totally hidden — only "Practice mode" may show on the
+ * pot, never a level. The level argument is accepted for call
+ * compatibility and deliberately not displayed.
+ */
+export function botMatchTag(_level) {
+    return "Practice mode";
 }
 
 export default class BotMatch {
@@ -192,8 +199,8 @@ export default class BotMatch {
         if (p2) {
             // The bot's generated name — never "BOT", never
             // "COMPUTER". The seat shows who the player is
-            // actually playing; the AI level is on the line
-            // above the table.
+            // actually playing; the line above the table shows
+            // only "Practice mode" (decision 9).
             p2.name = typeof this.botInfo.username === "string" &&
                 this.botInfo.username.trim() !== ""
                 ? this.botInfo.username.slice(0, 30)

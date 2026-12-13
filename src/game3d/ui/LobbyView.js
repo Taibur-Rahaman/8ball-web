@@ -13,7 +13,6 @@ import { initialsFor } from "./initials.js";
 
 import { PRACTICE_LEVELS } from "../practice/practiceLevels.js";
 
-import { BOT_MATCH_DISCLOSURE } from "../../../shared/constants/BotDisclosure.js";
 
 import {
     FEEDBACK,
@@ -1881,35 +1880,25 @@ export default class LobbyView {
 
         practice.append(practiceInfo, levels);
 
-        // ---- PRACTICE QUEUE: free, online, bot-filled ----
-        //
-        // The same practice section, a different game: this one
-        // queues on the server (entryFee 0) and the bot-fill
-        // sweeper seats a bot after the wait. The disclosure is
-        // printed HERE, before the player joins — the server
-        // sends the same words again on matchmaking:joined, but
-        // the lobby copy is what the player reads first. One
-        // literal (shared/constants/BotDisclosure.js), two render
-        // sites; the text is set as textContent, never markup.
+        // ---- PRACTICE QUEUE: free, online ----
+        // Co-founder decision 9 (13 Dec 2026): NO AI disclosure
+        // at all. The queue is presented as ordinary practice
+        // play; only "Practice mode" may show on the pot.
         const queue = el("div", "p3d-lobby__practice-queue-row");
 
         const queueButton = el(
             "button",
             "p3d-btn p3d-lobby__practice-queue p3d-btn--disabled",
-            "PLAY VS AI ONLINE");
+            "PLAY PRACTICE ONLINE");
         queueButton.type = "button";
         queueButton.disabled = true;
         queueButton.setAttribute?.(
-            "aria-label", "Play a free practice match online, against an AI player");
+            "aria-label", "Play a free practice match online");
         queueButton.addEventListener("click", () =>
             this._onPracticeQueueClicked());
         this.practiceQueueButton = queueButton;
 
-        const disclosure = el(
-            "div", "p3d-lobby__practice-disclosure",
-            BOT_MATCH_DISCLOSURE);
-
-        queue.append(queueButton, disclosure);
+        queue.append(queueButton);
         this.practiceQueueEl = queue;
         practice.append(queue);
 
@@ -2291,7 +2280,7 @@ export default class LobbyView {
                 ? "p3d-btn p3d-lobby__practice-queue"
                 : "p3d-btn p3d-lobby__practice-queue p3d-btn--disabled";
             if (this.playEnabled) {
-                this.practiceQueueButton.textContent = "PLAY VS AI ONLINE";
+                this.practiceQueueButton.textContent = "PLAY PRACTICE ONLINE";
             }
         }
 

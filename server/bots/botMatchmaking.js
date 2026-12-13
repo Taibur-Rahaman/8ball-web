@@ -24,11 +24,10 @@
 // join1v1's practice branch creates the WAITING match and seats
 // the human; it never fills on the first call. A sweeper
 // (server.js, next to the stale-match reaper) fills WAITING
-// practice matches that have aged past BOT_FILL_WAIT_MS and pass
-// botScheduler.shouldFillWithBot() (off-peak / low-liquidity
-// first; peak 16:00-22:00 UTC with >=3 real players in-tier
-// prefers real players, so the fill defers and the sweeper
-// retries). The 30s wait is deliberate: a real opponent who
+// practice matches that have aged past BOT_FILL_WAIT_MS
+// (co-founder decision 11, 13 Dec 2026: no peak hours — fills
+// at any hour; only auto-match OFF refuses, checked in the
+// fill itself). The 30s wait is deliberate: a real opponent who
 // queues in that window pairs instead — except practice never
 // pairs humans (see below), so the wait is really the "not
 // instantly a bot" guarantee.
@@ -78,7 +77,6 @@ import { createHash } from "node:crypto";
 
 import { assignBotForPlayer } from "./botAssignment.js";
 import { botAuditLog as sharedBotAuditLog } from "./botAuditLog.js";
-import { shouldFillWithBot } from "./botScheduler.js";
 import { isAutoMatchEnabled } from "../services/SkillPointService.js";
 import { generateBotIdentity, BOT_PERSONAS } from "../../src/game3d/bots/botPersonas.js";
 import { createWinRatioController } from "../../src/game3d/bots/winRatioController.js";
@@ -123,10 +121,10 @@ export function botSeatUserId(botId, matchId) {
 
 /**
  * The client-facing bot opponent: an allowlist, built by hand.
- * Only the AI LEVEL enum ever crosses the wire — never the
- * hidden point, never the point band, never the assignment
- * source. (BotDisclosureTest asserts the JSON carries none of
- * those keys.)
+ * The level enum crosses the wire only so the client can play
+ * the match locally; it is never displayed (co-founder
+ * decision 9). Never the hidden point, never the point band,
+ * never the assignment source.
  */
 export function publicBotOpponent(assignment, identity, { aiLevel } = {}) {
     return {
@@ -225,10 +223,10 @@ async function readPlayerRating(pool, userId) {
  *   pass a scratch pool). Only .query()/.connect() are used.
  * @param {object} opts
  * @param {string} opts.matchId
- * @param {number} [opts.now] - ms epoch (default Date.now());
- *   hourUtc derives from it.
- * @param {number} [opts.livePlayers] - real players online now.
- * @param {number} [opts.tierLivePlayers] - real players in-tier.
+ * @param {number} [opts.now] - ms epoch (default Date.now()).
+ *   livePlayers / tierLivePlayers are still accepted for call
+ *   compatibility and deliberately ignored (decision 11: fill
+ *   behaviour never depends on hour or lobby size).
  * @param {object} [opts.auditLog] - default the shared log.
  * @param {object} [opts.registry] - default the shared registry.
  * @returns {Promise<object>} { ok, match?, bot?, humanUserId?,
@@ -290,14 +288,6 @@ export async function fillWaitingMatchWithBot(pool, {
     // join1v1, same default-ON-when-unreadable rule.
     if (!(await isAutoMatchEnabled(pool, humanUserId))) {
         return { ok: false, reason: "AUTO_MATCH_OFF" };
-    }
-
-    const hourUtc = new Date(now).getUTCHours();
-    const decision = shouldFillWithBot({
-        hourUtc, livePlayers, tierLivePlayers, autoMatchOn: true
-    });
-    if (!decision.fillWithBot) {
-        return { ok: false, reason: "SCHEDULER_DEFERS", detail: decision.reason };
     }
 
     const skillRow = await readPracticeSkillRow(pool, humanUserId);
@@ -484,30 +474,6 @@ async function sweep(pool, onlyMatchIds, {
     const scoped = Array.isArray(onlyMatchIds);
     const agedBefore = new Date(now - BOT_FILL_WAIT_MS).toISOString();
 
-    // tierLivePlayers, when the caller does not supply it: the
-    // count of distinct real players currently queued at paid
-    // stakes — the closest live signal the server has for "real
-    // players in-tier looking now". It errs toward filling (a
-    // thin queue fills), which is the safe direction for a free
-    // practice match.
-    let tierCount = tierLivePlayers;
-    if (tierCount === null || tierCount === undefined) {
-        try {
-            const queued = await pool.query(
-                `
-                SELECT COUNT(DISTINCT mp.user_id)::INTEGER AS count
-                FROM match_players mp
-                JOIN matches m ON m.id = mp.match_id
-                WHERE m.mode = '1V1' AND m.status = 'WAITING'
-                AND m.entry_fee > 0 AND m.tournament_id IS NULL
-                `
-            );
-            tierCount = queued.rows[0].count;
-        } catch {
-            tierCount = 0;
-        }
-    }
-
     const summary = {
         examined: 0, filled: [], skipped: 0, failed: 0, scoped
     };
@@ -538,8 +504,7 @@ async function sweep(pool, onlyMatchIds, {
         summary.examined += 1;
         try {
             const filled = await fillWaitingMatchWithBot(pool, {
-                matchId: row.id, now, livePlayers,
-                tierLivePlayers: tierCount, auditLog, registry
+                matchId: row.id, now, auditLog, registry
             });
             if (filled.ok) {
                 summary.filled.push({

@@ -2018,15 +2018,6 @@ async function boot() {
 
         searchingFee.className = "p3d-search__fee";
 
-        // The disclosure (2026-12-13): the server's BOT_MATCH_
-        // DISCLOSURE words, shown while the practice queue waits.
-        // Set by setDisclosure from the matchmaking:joined payload;
-        // empty — and the line hidden — for a paid search. One
-        // literal (shared/constants/BotDisclosure.js), set as
-        // textContent, never markup.
-        const searchingDisclosure = document.createElement("div");
-
-        searchingDisclosure.className = "p3d-search__disclosure";
 
         // The OPPONENT FOUND panel. Hidden until both seats are
         // filled. Player identity is shown by SEAT, not by name:
@@ -2066,14 +2057,6 @@ async function boot() {
 
         searchingRatings.className = "p3d-search__ratings";
 
-        // The AI level (2026-12-13): EASY / MEDIUM / HARD / PRO,
-        // shown once the practice queue fills with a bot — BEFORE
-        // the game starts. Set by setAiLevel from the BOT_FILLED
-        // payload; empty for a paid match. The level enum only:
-        // the hidden point never reaches this screen.
-        const searchingAiLevel = document.createElement("div");
-
-        searchingAiLevel.className = "p3d-search__ai-level";
 
         const searchingFair = document.createElement("div");
 
@@ -2104,11 +2087,9 @@ async function boot() {
             searchingTitle,
             searchingRoom,
             searchingFee,
-            searchingDisclosure,
             searchingClock,
             searchingVs,
             searchingRatings,
-            searchingAiLevel,
             searchingFair,
             searchingStatus,
             cancelButton
@@ -2954,14 +2935,9 @@ async function boot() {
                     : "";
 
                 // A new search: the clock starts again from 0:00 and
-                // the opponent's seat forgets the last name — and
-                // the bot lines forget the last search, so a paid
-                // search never inherits a practice disclosure or a
-                // level from the search before it.
+                // the opponent's seat forgets the last name.
                 searchingThem.textContent = "OPPONENT";
                 searchingRatings.textContent = "";
-                searchingAiLevel.textContent = "";
-                searchingDisclosure.textContent = "";
 
                 if (tier) {
                     startSearchClock();
@@ -2994,31 +2970,6 @@ async function boot() {
                           ` · theirs ${theirs.toLocaleString("en-US")}`);
             },
 
-            /**
-             * The AI level for a bot match (2026-12-13), from the
-             * server's BOT_FILLED payload. The level enum only —
-             * EASY / MEDIUM / HARD / PRO — shown BEFORE the game
-             * starts; anything else leaves the line empty rather
-             * than display a value the server never sent.
-             */
-            setAiLevel(level) {
-                const shown = ["EASY", "MEDIUM", "HARD", "PRO"]
-                    .includes(level)
-                    ? `AI LEVEL: ${level}`
-                    : "";
-                searchingAiLevel.textContent = shown;
-            },
-
-            /**
-             * The disclosure (2026-12-13): the server's
-             * BOT_MATCH_DISCLOSURE words, from the
-             * matchmaking:joined payload. Shown as text, never as
-             * markup; an empty value clears the line.
-             */
-            setDisclosure(text) {
-                searchingDisclosure.textContent =
-                    typeof text === "string" ? text : "";
-            },
 
             /**
              * Both seats are filled. Informational only - the

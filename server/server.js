@@ -234,7 +234,6 @@ import {
     replayBotFillForResume,
     BOT_FILL_SWEEP_MS
 } from "./bots/botMatchmaking.js";
-import { BOT_MATCH_DISCLOSURE } from "../shared/constants/BotDisclosure.js";
 import MatchSettlementService
     from "./services/MatchSettlementService.js";
 import PoolMatchState, {
@@ -3669,18 +3668,10 @@ io.on("connection", (socket) => {
                         success: true,
                         action: result.action,
                         match: result.match,
-                        player: result.player,
-                        // Practice queue only: the disclosure is
-                        // the server's own text (shared constant),
-                        // so the searching screen shows it rather
-                        // than a client-side copy. Paid joins carry
-                        // no disclosure — no bot can fill them.
-                        ...(result.practice === true
-                            ? {
-                                practice: true,
-                                disclosure: BOT_MATCH_DISCLOSURE
-                            }
-                            : {})
+                        player: result.player
+                        // Practice queue only. Co-founder decision 9
+                        // (13 Dec 2026): no AI disclosure is sent to
+                        // the client.
                     }
                 );
 
@@ -6612,9 +6603,7 @@ async function runBotFillOnce(label) {
 
     try {
 
-        const summary = await sweepBotFills(pgPool, {
-            livePlayers: Object.keys(onlinePlayers).length
-        });
+        const summary = await sweepBotFills(pgPool);
 
         for (const filled of summary.filled || []) {
 
