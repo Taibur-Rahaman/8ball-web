@@ -165,8 +165,27 @@ section("rejection happens BEFORE any database work");
 // must throw before pool.connect(). If it ever reached the
 // database, this would hang or fail on connection instead of
 // throwing synchronously-ish with our message.
+//
+// ---- RE-BASELINED 2026-12-13 (bot matchmaking, 12:35 push) ----
+//
+// 0 is now the ONE deliberate exception to that gate, and the
+// exception is documented in MatchmakingService.join1v1():
+// entryFee 0 is the free practice queue - no wallet lock, no
+// escrow, bot-filled after a wait (joinPracticeQueue()). It is
+// NOT an allowed paid stake: isAllowedEntryFee(0) is still
+// false (check 8 above), and the gate still refuses every
+// other invalid stake before any database work. What changed
+// is only that 0 passes the gate and then DOES database work:
+// the auto-match toggle read (which defaults ON when
+// unreadable) and the practice queue's own pool.connect().
+// With the application database severed (see the header),
+// that work surfaces as a connection error - which is exactly
+// the proof that 0 reached the practice path instead of being
+// refused by the gate. Check 26 pins that shape, and check 25
+// keeps the guard that every NON-zero invalid stake still
+// throws from the gate before any DB work.
 {
-    const cases = [1, 2000001, 0, -1, 2000000.5, "2000000"];
+    const cases = [1, 2000001, -1, 2000000.5, "2000000"];
 
     let allRejected = true;
     let sawDbError = false;
@@ -194,13 +213,34 @@ section("rejection happens BEFORE any database work");
     }
 
     check(
-        "25 every invalid stake threw from the allowlist gate",
+        "25 every non-zero invalid stake threw from the allowlist gate",
         allRejected && !sawDbError
     );
 
+    // 0: past the gate, into the practice queue. The error must
+    // be a database connection error from that path - never a
+    // gate refusal, which would mean the practice exception had
+    // been lost.
+    let practiceError = null;
+
+    try {
+        await MatchmakingService.join1v1("u-test", 0);
+    } catch (error) {
+        practiceError = error;
+    }
+
+    if (practiceError) {
+        console.log(
+            `        practice error for 0: ` +
+            practiceError.message
+        );
+    }
+
     check(
-        "26 no database connection was attempted",
-        !sawDbError
+        "26 0 is the practice exception: past the gate, into the practice queue's DB work",
+        practiceError !== null &&
+        !/not a permitted stake/.test(practiceError.message) &&
+        /connect ECONNREFUSED/.test(practiceError.message)
     );
 }
 

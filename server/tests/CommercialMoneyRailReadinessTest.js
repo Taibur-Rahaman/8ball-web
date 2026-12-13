@@ -1971,13 +1971,26 @@ try {
                 /await reapPayouts\(\)/.test(body);
         })());
 
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper) ----
+    //
+    // The count was two; the deliberate bot-fill sweeper added
+    // 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING practice
+    // matches with a bot, never touches money) made it three.
+    // The guard is unchanged in substance: still NO timer is a
+    // payout scheduler, and the three timers are exactly the
+    // named reaper, bot-fill and abandonment timers.
     check("PR3b AND IT ADDED NO TIMER - the server still has "
-        + "exactly two setInterval calls, neither of them a "
+        + "exactly three setInterval calls, neither of them a "
         + "payout scheduler",
         (() => {
             const body = executable(read(CP247_FILES.server));
+            const named = withStrings(read(CP247_FILES.server));
             return (body.match(/setInterval\s*\(/g) || [])
-                .length === 2;
+                .length === 3 &&
+                /reaperTimer\s*=\s*setInterval/.test(named) &&
+                /botFillTimer\s*=\s*setInterval/.test(named) &&
+                /abandonmentTimer\s*=\s*setInterval/.test(named) &&
+                !/payoutTimer|reapPayoutsTimer/.test(named);
         })());
 
     check("PR4 ITS RECOVERABLE STATES ARE BOUNDED and its "

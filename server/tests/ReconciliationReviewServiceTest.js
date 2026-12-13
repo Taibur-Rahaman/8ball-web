@@ -700,8 +700,11 @@ check("Z4 the reconciliation operator surface is its own router; the "
     // the verified challenges / global-chat / rewards / league /
     // clubs / missions work. None is an operator or admin surface,
     // and the reconciliation router itself is unchanged.
+    // 29 -> 30 (2026-12-13): notifications.routes.js (plan P5,
+    // in-app notifications) - a player route behind
+    // authenticate, not an operator or admin surface.
     fs.readdirSync(path.join(REPO_ROOT, "server/routes"))
-        .filter((n) => n.endsWith(".js")).length === 29 &&
+        .filter((n) => n.endsWith(".js")).length === 30 &&
     fs.existsSync(path.join(REPO_ROOT,
         "server/routes/reconciliation.routes.js")) &&
     !/reconciliation/i.test(read("server/routes/admin.routes.js")));

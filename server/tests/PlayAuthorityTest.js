@@ -320,12 +320,28 @@ section("A. Play is still disabled");
     // always a proxy; the property it stood for is that only ONE
     // path can start a paid match. That is now asserted directly,
     // which is both stronger and stable against further UI.
-    check("A5b onPlay is invoked from exactly one place",
-        (lobbyCode.match(/this\.onPlay\(/g) || []).length === 1,
+    // ---- RE-BASELINED 2026-12-13 (bot matchmaking, 12:35 push) ----
+    //
+    // A second onPlay call site landed with the free practice
+    // queue: _onPracticeQueueClicked() hands PRACTICE_TIER
+    // (entryFeeUnits 0) to onPlay, which the server routes to
+    // the bot-filled practice queue - no wallet lock, no escrow.
+    // The count is now TWO, and both sites are guarded:
+    // _onRoomClicked refuses a disabled button, checks the
+    // balance and disables every Play surface before onPlay,
+    // and _onPracticeQueueClicked refuses a disabled button
+    // and disables every room and itself in the same tick
+    // before onPlay. A third call site anywhere in the lobby
+    // still fails A5b, and an onPlay that is not inside one of
+    // these two guarded handlers still fails A5c.
+    check("A5b onPlay is invoked from exactly two places",
+        (lobbyCode.match(/this\.onPlay\(/g) || []).length === 2,
         String((lobbyCode.match(/this\.onPlay\(/g) || []).length));
 
-    check("A5c and that place is the guarded room handler",
+    check("A5c and both places are the guarded handlers",
         /_onRoomClicked\(room\)\s*\{[\s\S]{0,1400}this\.onPlay\(/
+            .test(lobbyCode) &&
+        /_onPracticeQueueClicked\(\)\s*\{[\s\S]{0,1400}this\.onPlay\(/
             .test(lobbyCode));
 
     check("A5d navigation cannot start a match",
@@ -1687,12 +1703,29 @@ section("I/J. settlement race and reconnect (real sockets)");
                           FROM wallet_transactions
                           WHERE type='MATCH_LOSS'`)) === 1);
 
+            // Re-baselined 2026-12-13 (fee decided 2026-12-06, Javed):
+            // the winner receives the pot MINUS the 10% platform fee
+            // (MatchSettlementService, platform_fees migration 037),
+            // so the winner nets one stake minus the fee: pot 4,000,000
+            // - fee 400,000 = payout 3,600,000, balance START - STAKE
+            // + 3,600,000 = START + 1,600,000. The old pin (START +
+            // STAKE) encoded the pre-decision "whole pot" spec. This
+            // check never ran in the Step 2 baseline (section I was
+            // exit-2 skipped, 11 not run), so it surfaced only in the
+            // run-4 full run.
             check("I4 no duplicate payout - the pot is exact",
                 (await n(
                     `SELECT available_balance::int n FROM wallets
                      WHERE user_id=$1`, [ua.id])) ===
-                    START + STAKE,
-                "winner nets exactly one stake");
+                    START + STAKE - 400_000,
+                "winner nets one stake minus the 10% platform fee");
+
+            check("I4c the 10% platform fee is recorded, not lost",
+                (await n(
+                    `SELECT COALESCE(SUM(fee_units), 0)::int n
+                     FROM platform_fees
+                     WHERE source_kind = 'MATCH' AND source_id = $1`,
+                    [matchId])) === 400_000);
 
             check("I4b the loser paid exactly one stake",
                 (await n(

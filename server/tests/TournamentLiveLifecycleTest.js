@@ -373,12 +373,16 @@ section("F. expiration refunds unfilled tournaments");
     check("F10 it runs on the existing reaper timer",
         /reapExpiredTournaments\(\)/.test(server));
 
-    // Two intervals already existed before this step - the
-    // matchmaking reaper and the abandonment sweep. The property
-    // is that tournament expiry added NEITHER a third timer nor
-    // a scheduler of its own; it rides the matchmaking one.
+    // Three intervals already existed before this step - the
+    // matchmaking reaper, the bot-fill sweeper (deliberate,
+    // 13 Dec 2026, WORKER.BOT_FILL) and the abandonment sweep.
+    // The property is that tournament expiry added NEITHER a
+    // fourth timer nor a scheduler of its own; it rides the
+    // matchmaking one.
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper): the
+    // count was two; the bot-fill sweeper made it three. ----
     check("F11 no new interval was created",
-        (server.match(/setInterval\(/g) || []).length === 2,
+        (server.match(/setInterval\(/g) || []).length === 3,
         String((server.match(/setInterval\(/g) || []).length));
 
     check("F11b the two timers are the pre-existing ones",

@@ -564,10 +564,23 @@ const PAYMENT_MODULES = [
  * proves it), and the request is always FROM req.userId. C3 below
  * still holds - no credit caller reads a body selector.
  *
+ * chat.routes.js (2026-12-13, plan P5 reporting/blocking) reads
+ * req.body.username to name the player a block is FOR (POST
+ * /blocks, :165 - the blocker is always req.userId) and
+ * req.body.userId on the two PLATFORM_ADMIN-only mute routes
+ * (:228, :250 - an admin names the player to mute or unmute).
+ * It selects a person to block or mute, never a beneficiary:
+ * the route imports no wallet, escrow, settlement or payout
+ * code, ChatService imports only a money-formatting constant
+ * (UNITS_PER_USDT, to print a challenge fee in text) and
+ * credits nothing. C3 below still holds - no credit caller
+ * reads a body selector.
+ *
  * Pinned by name so a further such file is a failure, not a
  * silently widened exception.
  */
 const REVIEWED_BODY_SELECTOR_FILES = [
+    "server/routes/chat.routes.js",
     "server/routes/friends.routes.js",
     "server/routes/match.routes.js"
 ];

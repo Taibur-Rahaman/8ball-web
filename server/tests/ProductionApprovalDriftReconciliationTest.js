@@ -1953,10 +1953,18 @@ try {
     const SERVER_SOURCE = fs.readFileSync(
         path.join(ROOT, "server/server.js"), "utf8");
 
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper) ----
+    //
+    // The count was two; the deliberate bot-fill sweeper added
+    // 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING practice
+    // matches with a bot, never touches money) made it three.
+    // The sweep itself still adds NO timer of its own - it rides
+    // the existing reconciliation cadence (see D59b); the third
+    // timer is the bot-fill sweeper, not a drift timer.
     check("D59 server.js calls the sweep, and adds NO timer to "
         + "do it",
         /reconcileApprovalDrift/.test(SERVER_SOURCE) &&
-        (SERVER_SOURCE.match(/setInterval/g) || []).length === 2,
+        (SERVER_SOURCE.match(/setInterval/g) || []).length === 3,
         String((SERVER_SOURCE.match(/setInterval/g) || []).length));
 
     check("D59b it runs inside the EXISTING reconciliation "

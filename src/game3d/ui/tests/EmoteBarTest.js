@@ -112,7 +112,13 @@ console.log("E. the server's relay");
 console.log("F. wired into the table");
 check("F1 the button sends only the id, for the match on screen", /network\.socket\.emit\("pool:emote", \{\s*matchId: network\.matchId,\s*id\s*\}\);/.test(main));
 check("F2 a relayed phrase for another match is ignored", /payload\.matchId !== network\.matchId/.test(main));
-check("F3 on at the start of an online match; off at its end, in practice and while watching", /emoteBar\.setActive\(true\);/.test(main) && (main.match(/emoteBar\.setActive\(false\);/g) || []).length === 3);
+// Re-baselined 2026-12-13 (bot matchmaking, 12:35 push): a bot
+// table has nobody to talk to, so startBotMatch() in main3d.js
+// turns the bar off too - the fourth setActive(false), next to
+// startPractice, watching, and the end-of-match return to the
+// lobby. The count is now 4; the behaviour is unchanged: emotes
+// are on only at a live online table with another person at it.
+check("F3 on at the start of an online match; off at its end, in practice and while watching", /emoteBar\.setActive\(true\);/.test(main) && (main.match(/emoteBar\.setActive\(false\);/g) || []).length === 4);
 check("F4 hidden with the rest of the table off the table", /#app\.p3d-off-table \.p3d-emote,/.test(theme));
 check("F5 practice code never learns about chat", !/emote/i.test(read("../../practice/PracticeMatch.js")));
 

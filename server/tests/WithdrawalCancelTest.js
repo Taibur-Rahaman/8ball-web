@@ -296,9 +296,10 @@ function staticAssertions() {
         "expiry decision for an operator to act on",
         !/reapWithdrawals/.test(serverSource));
 
-    // Stage 6B mounts a router; it schedules nothing. The two
-    // timers are the pre-existing matchmaking reaper and
-    // abandonment sweep, and neither mentions withdrawals.
+    // Stage 6B mounts a router; it schedules nothing. The three
+    // timers are the pre-existing matchmaking reaper, the
+    // bot-fill sweeper (deliberate, 13 Dec 2026, WORKER.BOT_FILL)
+    // and the abandonment sweep, and none mentions withdrawals.
     // A fixed window after each setInterval( rather than an
     // attempt to balance parentheses - a lazy match to the first
     // ")" stops inside the arrow function and reads almost
@@ -309,8 +310,16 @@ function staticAssertions() {
 
     const timers = timerBodies(serverSource);
 
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper) ----
+    //
+    // The count was two; the deliberate bot-fill sweeper added
+    // 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING practice
+    // matches with a bot, never touches money) made it three.
+    // The guard is unchanged: NO timer was added for
+    // withdrawals - the third timer is the bot-fill sweeper,
+    // and no timer body mentions withdrawals.
     check("Z22 no scheduler or timer was added for withdrawals",
-        timers.length === 2 &&
+        timers.length === 3 &&
         timers.every((body) => !/[Ww]ithdraw/.test(body)),
         JSON.stringify(timers.map((t) =>
             t.replace(/\s+/g, " ").slice(0, 60))));

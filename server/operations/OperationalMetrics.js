@@ -246,14 +246,17 @@ const LABEL_VALUES = new Map([
     ])],
 
     // The REAL worker vocabulary, from WorkerTracker's WORKER
-    // constant. There are two workers, not three - a "settlement"
+    // constant. There are five workers, not three - a "settlement"
     // label would be a metric for something that does not exist.
-    // CP224 added BACKUP. The label vocabulary and
+    // CP224 added BACKUP. 2026-12-13 added SEASON_ROLLOVER
+    // (season-end rollover) and BOT_FILL (bot-fill sweep) - both
+    // real workers in WorkerTracker. The label vocabulary and
     // WorkerTracker's WORKER constant are asserted EQUAL by
     // OperationalMetricsRuntimeTest K5, so a worker that exists
     // and has no label here is a failing test rather than a
     // silently unobserved worker.
-    ["worker", new Set(["REAPER", "ABANDONMENT", "BACKUP"])],
+    ["worker", new Set(["REAPER", "ABANDONMENT", "BACKUP",
+        "SEASON_ROLLOVER", "BOT_FILL"])],
 
     ["outcome", new Set([
         "CLEAN", "FINDINGS_PRESENT", "PERSISTENCE_FAILURE"

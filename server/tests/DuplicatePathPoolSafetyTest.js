@@ -2715,10 +2715,19 @@ section("Q. CP262's contract, re-verified on the new code");
     check("Q2b and passing exactly true stores TRUE, while a "
         + "truthy non-true value stores FALSE",
         await (async () => {
+            // 13 Dec 2026: the three ids MUST be distinct even
+            // within one millisecond. `true` and `"true"`
+            // stringify identically, so `verd_${v}_${Date.now()}`
+            // collided when both ingests landed in the same ms:
+            // the second ingest then answered DUPLICATE naming
+            // the first row (TRUE) instead of storing FALSE.
+            // The per-ingest index below makes each id unique
+            // regardless of timing; the check's intent is
+            // unchanged (true -> TRUE, "true" -> FALSE, 1 -> FALSE).
             const out = [];
-            for (const v of [true, "true", 1]) {
+            for (const [i, v] of [true, "true", 1].entries()) {
                 const e = envelopeFor({
-                    externalId: `verd_${v}_${Date.now()}` });
+                    externalId: `verd_${i}_${typeof v}_${v}_${Date.now()}` });
                 const r = await ingest.ingestPaymentEvent(e,
                     { db, signatureVerified: v });
                 out.push((await eventRow(r.eventId))

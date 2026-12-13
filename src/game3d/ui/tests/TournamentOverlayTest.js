@@ -5,7 +5,7 @@ import TournamentBracket from "../TournamentBracket.js";
 
 import TournamentSession from "../../../tournament/TournamentSession.js";
 
-import { makeDocument, makeNode, allText }
+import { makeDocument, makeNode, allText, findByClass }
     from "./ProgressionUiTestSupport.js";
 
 // ============================================================
@@ -504,10 +504,16 @@ section("E. it is not a view, and does not become one");
     // 2026-12-12: CHAT (Global Chat, migration 051) and CHALLENGES
     // (the challenge board, migration 049) - legitimate views with
     // nothing to do with tournaments.
+    // 2026-12-13: SEASONS, CLUBS, REPLAYS (WS5 views) and
+    // NOTIFICATIONS (plan P5, the in-app list) - legitimate views
+    // with nothing to do with tournaments. None of the four is
+    // an overlay view: each is a lobby-reachable screen on the
+    // same running scene, like CHALLENGES (ViewState.js).
     const KNOWN_VIEWS = [
         "LOGIN", "LOBBY", "SEARCHING", "MATCH", "RESULT",
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
-        "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES"
+        "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
+        "SEASONS", "CLUBS", "REPLAYS", "NOTIFICATIONS"
     ];
 
     const unexpected = viewNames.filter(
@@ -840,13 +846,29 @@ section("J. the shared bracket renderer");
         text.includes("Me") && text.includes("Third") &&
         text.includes("#1"));
 
+    // ---- 2026-12-13: no JSON.stringify of the tree ----
+    //
+    // These checks used to stringify bracket.element.children
+    // and search the JSON for the class. That worked only while
+    // the DOM stub set no parentNode: now that it does - the
+    // 13 Dec reporting/blocking push made it faithful, and
+    // production code reads parentNode (TournamentBracket.js
+    // :568, GlobalChatView.js:619) - every child points back
+    // at its parent, the tree is circular, and stringify throws
+    // before J10 runs. A real DOM is circular the same way, so
+    // the stringify was the unfaithful layer, not the stub.
+    // findByClass walks the live tree and reads className
+    // directly, which is what these checks always meant: a
+    // node carries the class. Each slot row carries --won or
+    // --lost at most once (TournamentBracket.js:642-644), so
+    // the counts below are the counts the JSON split counted.
     check("J10 it marks the player's own node",
-        JSON.stringify(bracket.element.children)
-            .includes("p3d-tdet__node--mine"));
+        findByClass(bracket.element, "p3d-tdet__node--mine")
+            .length > 0);
 
     check("J11 a resolved node reads the server's winner",
-        JSON.stringify(bracket.element.children)
-            .includes("p3d-tdet__slot--won"));
+        findByClass(bracket.element, "p3d-tdet__slot--won")
+            .length > 0);
 
     // Re-rendering must replace, never append.
     bracket.render({
@@ -884,17 +906,18 @@ section("J. the shared bracket renderer");
             userId: ME
         });
 
-        const markup = JSON.stringify(live.element.children);
-
         check("J12a the server's `winner` field marks the winner",
-            markup.includes("p3d-tdet__slot--won"),
+            findByClass(live.element, "p3d-tdet__slot--won")
+                .length > 0,
             "this is what the winnerId-only comparison missed");
 
         check("J12b and the loser",
-            markup.includes("p3d-tdet__slot--lost"));
+            findByClass(live.element, "p3d-tdet__slot--lost")
+                .length > 0);
 
         check("J12c an unresolved node marks neither",
-            (markup.split("slot--won").length - 1) === 1,
+            findByClass(live.element, "p3d-tdet__slot--won")
+                .length === 1,
             "only the resolved match has a winner");
     }
 

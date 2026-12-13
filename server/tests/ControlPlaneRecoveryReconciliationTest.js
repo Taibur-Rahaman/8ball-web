@@ -698,13 +698,29 @@ try {
             return key !== undefined && rows === 0;
         })());
 
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper) ----
+    //
+    // The total count was two; the deliberate bot-fill sweeper
+    // added 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING
+    // practice matches with a bot, never touches money) made
+    // it three. The reconciliation claim is unchanged and
+    // still exact: there is still exactly ONE reconciliation
+    // timer - the reaper, which hosts the one reconciliation
+    // tick (see I7b) - and CP245 still added no scheduler of
+    // its own; the sweep and contract files schedule nothing.
     check("I7 there is still exactly ONE reconciliation timer - "
         + "CP245 added no scheduler",
         (() => {
             const text = executable(read(CP245_FILES.server));
             const timers = (text.match(/setInterval\s*\(/g) || [])
                 .length;
-            return timers === 2 &&
+            const named = withStrings(read(CP245_FILES.server));
+            return timers === 3 &&
+                /reaperTimer\s*=\s*setInterval/.test(named) &&
+                /botFillTimer\s*=\s*setInterval/.test(named) &&
+                /abandonmentTimer\s*=\s*setInterval/.test(named) &&
+                !/reconciliationTimer\s*=\s*setInterval/
+                    .test(named) &&
                 !/setInterval/.test(executable(
                     read(CP245_FILES.sweep))) &&
                 !/setInterval/.test(executable(

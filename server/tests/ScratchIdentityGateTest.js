@@ -30,6 +30,21 @@
 //       inherited DB_* just to end it. Such an import must sit inside
 //       `if (... redirected ...)`, and `redirected = true` must be the
 //       statement right after every redirect.
+//       13 Dec 2026 (load-test restructuring): four suites now use the
+//       PaymentIntentTest shape instead - create, then try { migrate;
+//       redirect; all work } finally { end pools; cleanup } - with no
+//       `redirected` flag and the import unguarded in the finally.
+//       That shape is accepted ONLY when the import sits in the
+//       finally of the try that holds the redirect, the create
+//       precedes the try, and the migrate precedes the redirect
+//       inside the try. The remaining pre-redirect failure window
+//       (the migrate, or the redirect itself, throwing) still
+//       reaches the finally import - which constructs the lazy pg
+//       Pool from the inherited DB_* and ends it without ever
+//       connecting, so no connection and no query reach the
+//       inherited database; the pool is built, never used. G4c
+//       still holds the old shape to its guard; G4d holds the new
+//       shape to its try.
 //   G5  CP534X.41: DepositRecoveryOperationalTest terminates ONE backend -
 //       its victim's own session - and moves money through two pools,
 //       with neither proven. It now proves both pools (and the role)
@@ -497,22 +512,61 @@ section("G4. a finally builds no application pool from the inherited DB_*");
 const g4 = (rel, src) => {
     const code = maskSource(src);
     const pairs = bracePairs(code);
-    const finals = codeMatches(src, code, /\bfinally\s*\{/g)
-        .map((m) => [m.end - 1, pairs.get(m.end - 1)]);
+    const finallyBlocks = codeMatches(src, code, /\bfinally\s*\{/g)
+        .map((m) => ({ keyword: m.at, open: m.end - 1, close: pairs.get(m.end - 1) }));
     const inFinally = codeMatches(src, code, /\bimport\(\s*["']\.\.\/config\/database\.js["']\s*\)/g)
-        .filter((m) => finals.some(([s, e]) => s < m.at && m.at < e));
+        .map((m) => ({ ...m, block: finallyBlocks.find((b) => b.open < m.at && m.at < b.close) }))
+        .filter((m) => m.block);
     if (inFinally.length === 0) return { applies: false, problems: [] };
     const problems = [];
-    for (const m of inFinally) {
-        const guarded = enclosing(pairs, m.at)
-            .some(([open]) => /if\s*\([^()]*\bredirected\b[^()]*\)\s*$/.test(headerOf(code, open)));
-        if (!guarded) problems.push(`line ${lineOf(src, m.at)} is not inside if (... redirected ...)`);
-    }
-    if (codeMatches(src, code, /\blet redirected = false;/g).length !== 1) problems.push("redirected is not declared false once");
-    for (const r of codeMatches(src, code, /\bredirectProcessToScratch\(scratch\);/g)) {
-        if (!/^\s*redirected = true;/.test(code.slice(r.end))) {
-            problems.push(`line ${lineOf(src, r.at)}: redirected = true is not the next statement`);
+    const flagDecls = codeMatches(src, code, /\blet redirected = false;/g);
+    if (flagDecls.length === 1) {
+        // CP534X.33 shape: the flag guards the finally import.
+        for (const m of inFinally) {
+            const guarded = enclosing(pairs, m.at)
+                .some(([open]) => /if\s*\([^()]*\bredirected\b[^()]*\)\s*$/.test(headerOf(code, open)));
+            if (!guarded) problems.push(`line ${lineOf(src, m.at)} is not inside if (... redirected ...)`);
         }
+        for (const r of codeMatches(src, code, /\bredirectProcessToScratch\(scratch\);/g)) {
+            if (!/^\s*redirected = true;/.test(code.slice(r.end))) {
+                problems.push(`line ${lineOf(src, r.at)}: redirected = true is not the next statement`);
+            }
+        }
+    } else if (flagDecls.length === 0) {
+        // 13 Dec 2026 shape (load-test restructuring): no flag - the
+        // redirect sits inside the same try whose finally imports
+        // config/database.js, after create and migrate.
+        const redirects = codeMatches(src, code, /\bredirectProcessToScratch\(scratch\);/g);
+        const creates = codeMatches(src, code, /\bawait createScratchDatabase\(scratch\);/g);
+        const migrates = codeMatches(src, code, /\bawait migrateScratchDatabase\(scratch\);/g);
+        const tryBlocks = codeMatches(src, code, /\btry\s*\{/g)
+            .map((m) => [m.end - 1, pairs.get(m.end - 1)]);
+        for (const m of inFinally) {
+            // The try this finally belongs to: its closing brace is
+            // the `}` immediately before the `finally` keyword.
+            const owning = tryBlocks
+                .filter(([open, close]) => close !== undefined && close < m.block.keyword &&
+                    /^\s*$/.test(code.slice(close + 1, m.block.keyword)))
+                .sort((a, b) => b[1] - a[1])[0];
+            const line = lineOf(src, m.at);
+            if (!owning) {
+                problems.push(`line ${line} is not in the finally of the try that holds the redirect`);
+                continue;
+            }
+            const inTry = redirects.filter((r) => owning[0] < r.at && r.at < owning[1]);
+            if (inTry.length === 0) {
+                problems.push(`line ${line} is not in the finally of the try that holds the redirect`);
+                continue;
+            }
+            if (!creates.some((c) => c.at < owning[0])) {
+                problems.push(`line ${line}: the create does not precede the try that holds the redirect`);
+            }
+            if (!migrates.some((g) => owning[0] < g.at && g.at < inTry[0].at)) {
+                problems.push(`line ${line}: the migrate does not precede the redirect inside that try`);
+            }
+        }
+    } else {
+        problems.push("redirected is not declared false once");
     }
     return { applies: true, problems };
 };
@@ -522,7 +576,9 @@ const g4 = (rel, src) => {
     const offenders = applied.filter((r) => r.problems.length);
     check(`G4 every suite whose finally imports config/database.js ` +
         `(${applied.length}) does so only inside if (... redirected ...), ` +
-        "and sets redirected = true as the statement right after the redirect",
+        "with redirected = true right after the redirect - or, in the " +
+        "13 Dec 2026 try/finally shape, inside the finally of the try " +
+        "that holds the redirect after create and migrate",
         offenders.length === 0, JSON.stringify(offenders.map((o) => [o.rel, o.problems])));
 
     // CP534X.41: twenty-three, not twenty-four - DepositRecoveryOperational
@@ -554,6 +610,32 @@ const g4 = (rel, src) => {
     check("G4c ...and it BITES on the guard removed, the flag set before the " +
         "redirect, the flag never set, and a guard on something else",
         outcome.every((o) => o.applied && o.caught), JSON.stringify(outcome));
+
+    // 13 Dec 2026: the new try/finally shape must bite too - on the
+    // redirect leaving the try, and on the create or the migrate
+    // leaving its place in the shape.
+    const REL4 = "server/tests/BotMatchmakingTest.js";
+    const bm = read(REL4);
+    const mutants4 = {
+        "the redirect removed from the try":
+            bm.replace("    redirectProcessToScratch(scratch);\n", ""),
+        "the redirect moved before the create":
+            bm.replace("    redirectProcessToScratch(scratch);\n", "")
+                .replace("await createScratchDatabase(scratch);",
+                    "redirectProcessToScratch(scratch);\nawait createScratchDatabase(scratch);"),
+        "the create moved inside the try":
+            bm.replace("await createScratchDatabase(scratch);\n\ntry {",
+                "try {\n\n    await createScratchDatabase(scratch);"),
+        "the migrate moved after the redirect":
+            bm.replace("    await migrateScratchDatabase(scratch);\n    redirectProcessToScratch(scratch);\n",
+                "    redirectProcessToScratch(scratch);\n    await migrateScratchDatabase(scratch);\n")
+    };
+    const outcome4 = Object.entries(mutants4).map(([name, m]) =>
+        ({ name, applied: m !== bm, caught: g4(REL4, m).problems.length > 0 }));
+    check("G4d ...and it BITES on the new shape too: the redirect " +
+        "removed from the try, moved before the create, the create " +
+        "moved inside the try, and the migrate moved after the redirect",
+        outcome4.every((o) => o.applied && o.caught), JSON.stringify(outcome4));
 }
 
 // ============================================================

@@ -19,8 +19,9 @@
 //   B  a frozen ball: nudged into its own cushion is a foul now, and
 //      so is one a millimetre off it, which looks frozen on any
 //      screen; the same ball clearly off the cushion is driven to it,
-//      legal; hit hard, it comes off and the shot is legal, and the
-//      tracker lets go of the cushion once it is off
+//      legal; hit hard straight into its cushion, it stays frozen and
+//      the shot is legal through the cue ball's own cushion, and the
+//      tracker keeps holding it (see B4, 13 Dec 2026)
 //   C  the break: four to a rail is unchanged
 //   D  on random shots - plain ones, frozen balls and kicks mixed -
 //      against the old reading: the new one never sees a cushion the
@@ -273,10 +274,39 @@ section("B. a ball frozen to a cushion");
     setup([{ n: 5, x: LIM_X, z: 0.4 }], { x: 0.6, z: 0.4 });
     const hard = shoot({ x: 1, z: 0 }, 25);
 
-    check("B4 frozen and hit hard: it comes off its cushion and the shot is legal, and the " +
-        "tracker has let go of that cushion",
-        hard.first === 5 && hard.rail === true && hard.foul === false &&
-        !hard.holding.includes(5), `${hard.reason} holding ${hard.holding}`);
+    // B4, corrected 13 Dec 2026 (was: "it comes off its cushion and
+    // the tracker has let go"). That was never what the hit does.
+    // Traced per substep: at the hit (substep 28) ball 5 takes
+    // +11.2 u/s straight into its cushion and the cushion kills it
+    // in one substep (push 4.30, then 1.90); by the next substep its
+    // velocity is 0 and it never moves west of its frozen spot at
+    // all (max 0.0000 west over all 1,184 substeps, ends at
+    // x = LIM_X, contact distance -0.000015). A ball frozen to a
+    // rail, hit dead-on into that rail, stays frozen - as on a real
+    // table - while the cue ball rebounds, crosses to the far
+    // cushion and back, and that cue-ball cushion is what makes
+    // the shot legal (railBalls stays empty).
+    //
+    // B4 passed before the V3 wake fix only through a late
+    // accident: ball 5 fell asleep mid-shot (~substep 600) and the
+    // cue ball's return tap (~substep 846) woke it on the
+    // wake-on-contact path, which resolved with a westward rebound
+    // (vx -1.76) that carried it 0.18 off the cushion and released
+    // the tracker at substep 861. That is the sleep-dependent
+    // contact resolution the V3 per-substep wake in
+    // GameplayScene._afterSubstep removed - proved by A/B: with
+    // only the per-substep wake disabled B4 releases at 861 again,
+    // with only the strike wake disabled it still holds. The
+    // production tracker is correct to keep holding ball 5, so the
+    // expectation is inverted here, not the tracker. (Note the
+    // `holding` read is ContactTracker.touching, geometric
+    // LEAVE_GAP release - CushionEnglish._touching does let go,
+    // once the cushion push falls under its threshold.)
+    check("B4 frozen and hit hard: it stays on its cushion and the shot is legal through " +
+        "the cue ball's cushion, and the tracker still holds it",
+        hard.first === 5 && hard.rail === true && hard.railBalls.length === 0 &&
+        hard.foul === false && hard.holding.includes(5),
+        `${hard.reason} holding ${hard.holding}`);
 }
 
 // ============================================================

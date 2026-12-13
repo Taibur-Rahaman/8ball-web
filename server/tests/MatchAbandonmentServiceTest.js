@@ -1268,8 +1268,19 @@ section("33. scope tripwires - the rest of the system");
         /startStaleMatchReaper/.test(serverSrc),
         "two money paths must not share one switch");
 
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper) ----
+    //
+    // The count was two; the deliberate bot-fill sweeper added
+    // 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING practice
+    // matches with a bot, never touches money) made it three.
+    // The property is unchanged: exactly ONE interval per sweep,
+    // and there are now three sweeps - reaper, bot-fill and
+    // abandonment - each with its own named timer.
     check("33c exactly one interval per sweep",
-        (serverSrc.match(/setInterval\(/g) || []).length === 2,
+        (serverSrc.match(/setInterval\(/g) || []).length === 3 &&
+        /reaperTimer = setInterval/.test(serverSrc) &&
+        /botFillTimer = setInterval/.test(serverSrc) &&
+        /abandonmentTimer = setInterval/.test(serverSrc),
         String((serverSrc.match(/setInterval\(/g) || []).length));
 
     check("33d startup waits for the boot grace",

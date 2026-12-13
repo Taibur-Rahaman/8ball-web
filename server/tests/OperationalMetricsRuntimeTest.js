@@ -555,6 +555,15 @@ check("K5 no worker label is invented - the vocabulary matches "
         // added WORKER.BACKUP and this fired - the binding
         // working, not the binding being wrong.
         //
+        // Re-baselined 2026-12-13: WORKER.SEASON_ROLLOVER (season
+        // rollover, Step 3 seasons work) and WORKER.BOT_FILL
+        // (bot-fill sweep, 13 Dec bot-matchmaking push) were
+        // added to the real constant, and this fired again for
+        // the same reason. Both are verified real workers -
+        // SEASON_ROLLOVER is entered in
+        // server/jobs/SeasonRolloverScheduler.js and BOT_FILL in
+        // server/server.js - not invented labels.
+        //
         // It is still pinned BY NAME rather than relaxed to
         // "every WORKER value appears somewhere", because the
         // property being protected is two-directional: a worker
@@ -562,7 +571,8 @@ check("K5 no worker label is invented - the vocabulary matches "
         // with no worker is an invented dimension. Both are
         // asserted below, so adding either half alone fails here.
         return JSON.stringify(real) ===
-            JSON.stringify(["ABANDONMENT", "BACKUP", "REAPER"]) &&
+            JSON.stringify(["ABANDONMENT", "BACKUP", "BOT_FILL",
+                "REAPER", "SEASON_ROLLOVER"]) &&
             real.every((name) =>
                 new RegExp(`"${name}"`).test(workerLine)) &&
             (workerLine.match(/"[A-Z_]+"/g) || []).length ===

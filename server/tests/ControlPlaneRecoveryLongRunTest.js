@@ -491,15 +491,25 @@ try {
                 !files.includes("ControlPlaneRunStore.js");
         })());
 
-    check("P0-3 there are exactly TWO setInterval calls in the "
-        + "server, and NEITHER of them is a reconciliation timer "
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper) ----
+    //
+    // The count was two; the deliberate bot-fill sweeper added
+    // 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING practice
+    // matches with a bot, never touches money) made it three.
+    // The reconciliation claim is unchanged and still exact:
+    // there is still NO reconciliation timer of its own -
+    // reconciliation rides the reaper's modulo, and the third
+    // timer is the bot-fill sweeper, not a reconciliation timer.
+    check("P0-3 there are exactly THREE setInterval calls in the "
+        + "server, and NONE of them is a reconciliation timer "
         + "- reconciliation rides the reaper's modulo",
         (() => {
             const body = executable(read(CP246_FILES.server));
             const intervals = body.match(/setInterval\s*\(/g) || [];
             const named = withStrings(read(CP246_FILES.server));
-            return intervals.length === 2 &&
+            return intervals.length === 3 &&
                 /reaperTimer\s*=\s*setInterval/.test(named) &&
+                /botFillTimer\s*=\s*setInterval/.test(named) &&
                 /abandonmentTimer\s*=\s*setInterval/.test(named) &&
                 !/reconciliationTimer\s*=\s*setInterval/
                     .test(named);
@@ -4791,15 +4801,25 @@ await pool.end();
         [...GRANTABLE].length === 1 &&
         [...GRANTABLE][0] === "RECONCILIATION_OPERATOR");
 
+    // ---- RE-BASELINED 2026-12-13 (bot-fill sweeper) ----
+    //
+    // The count was two; the deliberate bot-fill sweeper added
+    // 13 Dec 2026 (WORKER.BOT_FILL, 15 s, fills WAITING practice
+    // matches with a bot, never touches money) made it three.
+    // The claim is unchanged in substance: there is still ONE
+    // reconciliation tick, riding the reaper, and NO second
+    // scheduler - the third timer is the bot-fill sweeper, not
+    // a reconciliation timer.
     check("PS11 THERE IS STILL ONE RECONCILIATION TICK AND NO "
-        + "SECOND SCHEDULER - two setInterval calls in the "
-        + "server, both named, neither a reconciliation timer",
+        + "SECOND SCHEDULER - three setInterval calls in the "
+        + "server, all named, none a reconciliation timer",
         (() => {
             const named = withStrings(read(CP246_FILES.server));
             const body = executable(read(CP246_FILES.server));
             return (body.match(/setInterval\s*\(/g) || [])
-                    .length === 2 &&
+                    .length === 3 &&
                 /reaperTimer\s*=\s*setInterval/.test(named) &&
+                /botFillTimer\s*=\s*setInterval/.test(named) &&
                 /abandonmentTimer\s*=\s*setInterval/.test(named) &&
                 !/node-cron|scheduleJob|Agenda|Bull\(/.test(body);
         })());
