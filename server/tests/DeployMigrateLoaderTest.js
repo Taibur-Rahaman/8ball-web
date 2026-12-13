@@ -75,6 +75,15 @@ check("M8 chain reaches at least 055",
     migrations[migrations.length - 1]);
 check("M9 chain starts at 000",
     migrations[0].startsWith("000_"), migrations[0]);
+// M10 (2026-12-14): deploy attempt 2 of 90e06b55 failed at
+// `npm run build` — the .env copy-forward ran first, landing
+// an eightball:eightball 600 .env in the release, and vite's
+// loadEnv (running as the deploy user) died EACCES opening
+// it. The copy must stay AFTER the build.
+check("M10 .env copy-forward runs after npm run build",
+    deploySrc.search(/^npm run build$/m) >= 0 &&
+    deploySrc.search(/^npm run build$/m) <
+        deploySrc.indexOf("install -o eightball"));
 
 console.log(`\nDeployMigrateLoaderTest: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

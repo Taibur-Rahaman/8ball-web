@@ -43,15 +43,24 @@ mkdir -p "$RELEASE_DIR"
 git archive HEAD | tar -x -C "$RELEASE_DIR"
 cd "$RELEASE_DIR"
 
+npm ci
+npm run build
+
 # Carry the VM-local .env forward (git archive has tracked
 # files only; .env is untracked). Guarded: first deploy has
 # no previous release.
+# ORDERING (2026-12-14, deploy attempt 2 of 90e06b55): this
+# copy MUST stay after `npm run build`. The copied .env is
+# eightball:eightball 600, and vite's loadEnv runs as the
+# deploy user — it dies EACCES opening that file and fails
+# the build before migrate/flip. Copying after build loses
+# nothing: migrate sources /etc/8ball/staging.env (and the
+# repo's loadEnvFile treats an unreadable .env as absent),
+# and runtime env comes from the systemd EnvironmentFile
+# plus this release .env.
 if [ -e "$APP_DIR/current/.env" ]; then
     sudo install -o eightball -g eightball -m 600 "$APP_DIR/current/.env" "$RELEASE_DIR/.env"
 fi
-
-npm ci
-npm run build
 
 test -f dist/index.html
 test -f dist/privacy.html
