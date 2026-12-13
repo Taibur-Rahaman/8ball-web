@@ -296,10 +296,10 @@ check("D2b CONTROL: the scanner still catches a real one",
     !CHAIN_NAMES.test("const x = 1;"),
     "otherwise D2 passes by being blind");
 
-check("D2c and the allowlist it does declare is exactly USDT_TRON",
+check("D2c and the allowlist it does declare is EMPTY (payouts off, "
+    + "Sir's decision 13 Dec 2026)",
     Array.isArray(SUPPORTED_PAYOUT_NETWORKS) &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
-    SUPPORTED_PAYOUT_NETWORKS[0] === "USDT_TRON",
+    SUPPORTED_PAYOUT_NETWORKS.length === 0,
     JSON.stringify(SUPPORTED_PAYOUT_NETWORKS));
 
 check("D3 network is a REQUIRED request field - an adapter must "

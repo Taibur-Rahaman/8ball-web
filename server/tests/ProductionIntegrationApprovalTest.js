@@ -1747,7 +1747,7 @@ check("P-AFTER deposit allowlist EMPTY, payout allowlist USDT_TRON, both "
     JSON.stringify(SUPPORTED_PAYOUT_NETWORKS) ===
         BASELINE.payoutAllowlist &&
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     DEPOSIT_RAIL_IMPLEMENTED === true &&
     WITHDRAWAL_SEND_IMPLEMENTED === true &&
     COMPLIANCE_POLICY_CONFIGURED === false &&
@@ -1756,13 +1756,13 @@ check("P-AFTER deposit allowlist EMPTY, payout allowlist USDT_TRON, both "
     productionValidatorCount() === 0);
 
 check("P-AFTER-b the network vocabulary is unchanged, still "
-    + "six, still frozen, and only USDT_TRON is supported for PAYOUT, none for DEPOSIT",
+    + "six, still frozen, and NO network is supported for PAYOUT, none for DEPOSIT",
     JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks &&
     KNOWN_NETWORKS.length === 6 &&
     Object.isFrozen(KNOWN_NETWORKS) &&
     KNOWN_NETWORKS.every((n) =>
         isSupportedNetwork(n, { direction: "DEPOSIT" }) === false &&
-        isSupportedNetwork(n, { direction: "PAYOUT" }) === (n === "USDT_TRON")) &&
+        isSupportedNetwork(n, { direction: "PAYOUT" }) === false) &&
     APPROVAL_ASSET === ASSET);
 
 check("P-AFTER-c the REAL configuration produces no eligible "
@@ -1781,9 +1781,17 @@ check("P-AFTER-c the REAL configuration produces no eligible "
             reconciliationProvisioned: false,
             grantedAuthorities: Object.values(AUTHORITY)
         });
+        // 13 Dec 2026 (payout decision, Sir): the NETWORK_NOT_
+        // SUPPORTED leg used to assert ABSENCE — that held while
+        // USDT_TRON was on the payout allowlist, so the rail was
+        // ineligible for other reasons (compliance, backup). With
+        // the payout allowlist empty, the network IS unsupported
+        // now, so the blocker correctly joins the list. The
+        // substance — no eligible rail in either direction —
+        // still holds.
         return real.depositEligible === false &&
             real.payoutEligible === false &&
-            !real.payoutBlockers.includes(
+            real.payoutBlockers.includes(
                 APPROVAL_BLOCKER.NETWORK_NOT_SUPPORTED) &&
             real.payoutBlockers.includes(
                 APPROVAL_BLOCKER.COMPLIANCE_NOT_CONFIGURED) &&

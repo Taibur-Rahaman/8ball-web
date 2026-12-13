@@ -2494,9 +2494,8 @@ check("Q10 three provider methods are required",
     payoutContract.PROVIDER_METHODS.length === 3 &&
     payoutContract.PROVIDER_METHODS.includes("lookup"));
 
-check("Q11 exactly one payout network is supported (USDT_TRON, the manual rail)",
-    payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
-    payoutContract.SUPPORTED_PAYOUT_NETWORKS[0] === "USDT_TRON");
+check("Q11 NO payout network is supported (allowlist empty, payouts off, Sir's decision 13 Dec 2026)",
+    payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
 check("Q12 live submission is not available",
     payoutContract.isLiveSubmittable() !== true);

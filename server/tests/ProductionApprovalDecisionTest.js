@@ -2995,7 +2995,7 @@ try {
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
             BASELINE.payoutAllowlist &&
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
     check("P-AFTER-h neither rail is enabled",
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true &&

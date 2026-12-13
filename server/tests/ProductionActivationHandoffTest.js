@@ -1655,14 +1655,22 @@ try {
         Object.isFrozen(outcomeOf({})) &&
         Object.isFrozen(outcomeOf({ stale: true })));
 
+    // 13 Dec 2026 (payout decision): moneyRailReady used to be
+    // asserted false, but readWorld defines it as "the subsystem
+    // exists" — WITHDRAWAL_SEND_IMPLEMENTED, the manual
+    // operator-review rail, which is true (see
+    // server/config/payments.js). What says no money can move
+    // are the other three legs, all false. The check still
+    // refuses the handoff (W15) on the real world.
     check("W13 the REAL world, read rather than asserted, says "
-        + "the rail is not ready today - and says so per fact",
+        + "no money can move today - network unsupported, no "
+        + "validator, no compliance - and says so per fact",
         await (async () => {
             const observed = readWorld({
                 environment: ENV, direction: BASE.direction,
                 network: BASE.network, provider: BASE.provider });
             return observed.networkSupported === false &&
-                observed.moneyRailReady === false &&
+                observed.moneyRailReady === true &&
                 observed.complianceConfigured === false &&
                 observed.validatorReady === false;
         })());
@@ -3727,11 +3735,20 @@ try {
                 registeredValidatorCount:
                     registeredValidatorCount(), db });
                 // CP397: both directions, reported separately.
+                // 13 Dec 2026 (payout decision): the rail legs
+                // used to assert false, but both rail constants
+                // are true and have been since the pristine 11
+                // Dec zip — they say the subsystems EXIST (the
+                // deposit adapter; the manual operator-review
+                // send), which B3/B4 pin === true. Nothing can
+                // move anyway: both allowlists are empty, no
+                // validators, no provider. The check still
+                // guards drift — flipping a constant fails it.
                 return p.depositSupportedNetworks === 0 &&
                     p.payoutSupportedNetworks === 0 &&
                 p.registeredValidators === BASELINE.validators &&
-                p.depositRail === false &&
-                p.payoutRail === false;
+                p.depositRail === true &&
+                p.payoutRail === true;
         })());
 
     check("O9 describeActivationPosture is pure and reports what "
@@ -3836,7 +3853,7 @@ try {
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
             BASELINE.payoutAllowlist &&
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
     check("P-AFTER-j neither rail is enabled",
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true &&

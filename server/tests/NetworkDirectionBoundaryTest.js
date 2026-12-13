@@ -199,14 +199,13 @@ check("B2 and NO network is supported for deposit (allowlist empty, 13 Dec 2026)
     KNOWN_NETWORKS.every((n) =>
         isDepositNetworkSupported(n) === false));
 
-check("B3 and exactly one (USDT_TRON) is supported for payout",
+check("B3 and NO network is supported for payout (allowlist empty, 13 Dec 2026)",
     KNOWN_NETWORKS.every((n) =>
-        isPayoutNetworkSupported(n) === (n === "USDT_TRON")));
+        isPayoutNetworkSupported(n) === false));
 
-check("B4 deposit allowlist is EMPTY and payout allowlist is USDT_TRON only, both frozen",
+check("B4 deposit and payout allowlists are BOTH EMPTY, both frozen",
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
-    SUPPORTED_PAYOUT_NETWORKS[0] === "USDT_TRON" &&
+    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
     Object.isFrozen(SUPPORTED_PAYOUT_NETWORKS));
 
@@ -270,13 +269,12 @@ check("D3 a NAMED direction still routes to its own registry",
         { direction: "DEPOSIT", allowlist: [SAMPLE] }) === true &&
     isSupportedNetwork(SAMPLE,
         { direction: "PAYOUT", allowlist: [SAMPLE] }) === true &&
-    // 13 Dec 2026 (DP2d decision): the production DEPOSIT
-    // allowlist is empty, so a bare DEPOSIT call now answers
-    // false; the PAYOUT leg still answers true from its own
-    // (USDT_TRON) allowlist. The injected legs above still
-    // prove each direction routes to its own registry.
+    // 13 Dec 2026 (payout decision, Sir): the production PAYOUT
+    // allowlist is empty too, so a bare PAYOUT call now answers
+    // false; the injected legs above still prove each direction
+    // routes to its own registry.
     isSupportedNetwork(SAMPLE, { direction: "DEPOSIT" }) === false &&
-    isSupportedNetwork(SAMPLE, { direction: "PAYOUT" }) === true &&
+    isSupportedNetwork(SAMPLE, { direction: "PAYOUT" }) === false &&
     isSupportedNetwork(SAMPLE, { direction: "PAYOUT", allowlist: [] }) === false);
 
 check("D4 NO production call site omits the direction - every "

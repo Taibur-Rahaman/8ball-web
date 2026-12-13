@@ -524,11 +524,11 @@ try {
             resolveProvider().name === "NONE");
 
         check("A41b the payout allowlist is still EMPTY",
-            SUPPORTED_PAYOUT_NETWORKS.length === 1,
+            SUPPORTED_PAYOUT_NETWORKS.length === 0,
             JSON.stringify(SUPPORTED_PAYOUT_NETWORKS));
 
         check("W7 injecting a chain does NOT alter configuration",
-            SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+            SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
             TEST_NETWORKS.length === 1,
             "the injection is per call");
 

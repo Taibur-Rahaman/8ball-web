@@ -2702,7 +2702,7 @@ check("O6 financial disposition = "
 
 check("O7 no production payout provider is resolvable",
     (await import("../payments/PayoutProviderContract.js"))
-        .SUPPORTED_PAYOUT_NETWORKS.length === 1);
+        .SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
 check("O8 no outbound payment network is supported",
     (await import("../config/deposits.js"))
@@ -2740,7 +2740,7 @@ check("O10b and no new payments module from CP258 - the four "
 
 check("O11 CP258 opened NO payout submission path",
     (await import("../payments/PayoutProviderContract.js"))
-        .SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        .SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     !fs.existsSync(path.join(ROOT,
         "server/payments/PayoutSubmissionService.js")));
 
@@ -3102,7 +3102,7 @@ section("S. the ten CP258 questions, answered by assertion");
         before.withdrawals === after.withdrawals &&
         contract.REFUSED_DISPOSITION_ACT.includes("PAYOUT") &&
         (await import("../payments/PayoutProviderContract.js"))
-            .SUPPORTED_PAYOUT_NETWORKS.length === 1);
+            .SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
     check("S5 Q5 can disposition ALTER ESCROW?  NO",
         before.escrows === after.escrows &&

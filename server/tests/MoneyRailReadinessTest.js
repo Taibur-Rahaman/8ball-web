@@ -185,13 +185,12 @@ check("P1 deposit rail implemented (2026-12); withdrawal send implemented by the
     DEPOSIT_RAIL_IMPLEMENTED === true &&
     WITHDRAWAL_SEND_IMPLEMENTED === true);
 
-check("P2 deposit allowlist is EMPTY and payout allowlist is exactly USDT_TRON, both frozen",
+check("P2 deposit and payout allowlists are BOTH EMPTY, both frozen",
     Array.isArray(SUPPORTED_DEPOSIT_NETWORKS) &&
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
     Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
     Array.isArray(SUPPORTED_PAYOUT_NETWORKS) &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
-    SUPPORTED_PAYOUT_NETWORKS[0] === "USDT_TRON" &&
+    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     Object.isFrozen(SUPPORTED_PAYOUT_NETWORKS));
 
 check("P3 the resolved provider is the Null one and cannot send",
@@ -202,13 +201,13 @@ check("P3 the resolved provider is the Null one and cannot send",
 check("P4 no address validator is registered",
     registeredValidatorCount() === 0);
 
-check("P5 with no environment the posture is fail-closed: deposit network NOT_CONFIGURED, payout named, no provider, nothing can move",
+check("P5 with no environment the posture is fail-closed: deposit network NOT_CONFIGURED, payout NOT_CONFIGURED, no provider, nothing can move",
     (() => {
         const r = describeMoneyRails(NO_ENV);
         return r.deposit === RAIL_STATE.NOT_CONFIGURED &&
             r.withdrawalPayout === RAIL_STATE.NOT_CONFIGURED &&
             r.depositNetwork === RAIL_STATE.NOT_CONFIGURED &&
-            r.payoutNetwork === RAIL_STATE.CONFIGURED &&
+            r.payoutNetwork === RAIL_STATE.NOT_CONFIGURED &&
             r.provider === RAIL_STATE.NOT_CONFIGURED &&
             r.destination === RAIL_STATE.NOT_CONFIGURED &&
             r.recovery === RAIL_STATE.NOT_CONFIGURED &&
@@ -244,19 +243,20 @@ check("M2 an EMPTY payout allowlist is NOT_CONFIGURED",
         .state === RAIL_STATE.NOT_CONFIGURED);
 
 check("M1/M2-MEANING NO network is supported for DEPOSIT (allowlist "
-    + "empty, 13 Dec 2026) and only USDT_TRON for PAYOUT",
+    + "empty, 13 Dec 2026) and none for PAYOUT (allowlist empty, "
+    + "Sir's decision 13 Dec 2026)",
     KNOWN_NETWORKS.every((n) =>
         isSupportedNetwork(n, { direction: "DEPOSIT" }) === false &&
-        isSupportedNetwork(n, { direction: "PAYOUT" }) === (n === "USDT_TRON")),
+        isSupportedNetwork(n, { direction: "PAYOUT" }) === false),
     "reading an empty allowlist as 'no restriction' would turn "
     + "the safest posture into the most dangerous one");
 
 check("M21 KNOWN is not SUPPORTED - six networks are known, ZERO "
-    + "supported for DEPOSIT and one (USDT_TRON) for PAYOUT",
+    + "supported for DEPOSIT and ZERO for PAYOUT",
     KNOWN_NETWORKS.length === 6 &&
     KNOWN_NETWORKS.every((n) => isKnownNetwork(n) === true) &&
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1);
+    SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
 check("M22 every alias is refused - only the canonical USDT "
     + "network identifier is accepted",

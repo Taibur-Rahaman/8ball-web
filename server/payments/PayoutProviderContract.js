@@ -84,15 +84,18 @@ export const PAYOUT_ASSET = "USDT";
  * TRON, Ethereum, BSC and Polygon appear in this repository only
  * inside comments and inside tests asserting they are ABSENT.
  */
-// ---- OPENED: USDT ON TRON, THE MANUAL RAIL ----
-//
-// The sending side now names one chain, the same one deposits use.
-// Payouts are carried by operator review (WithdrawalReviewService):
-// an operator sends the USDT and records the transaction hash, and
-// the settlement service moves the locked funds. The address a
-// player registers is checked by TronAddressValidator, registered
-// at boot by registerPayoutValidators.js.
-export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze(["USDT_TRON"]);
+// ---- CLOSED 13 Dec 2026 ~22:28 +06 (Sir's decision: "Payout
+// allowlist-ও খালি করুন — payout-ও বন্ধ থাকবে"): the manual rail is
+// OFF. The list was ["USDT_TRON"]; it is empty again, so
+// isLiveSubmittable() returns false for every input and no payout
+// may be sent on any network until live NOWPayments is verified
+// (endpoint / API key / IPN). Do NOT re-add a network here without
+// Sir deciding so. (History: the manual rail below once named
+// USDT_TRON; payouts were carried by operator review —
+// WithdrawalReviewService — with the address checked by
+// TronAddressValidator, registered at boot by
+// registerPayoutValidators.js.)
+export const SUPPORTED_PAYOUT_NETWORKS = Object.freeze([]);
 
 /**
  * What a provider may tell us. Five answers, no others.

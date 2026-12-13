@@ -264,7 +264,7 @@ try {
 
     check("P1 no payout network is supported and no validator is "
         + "registered",
-        SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         registeredValidatorCount() === 0);
 
     check("P2 the validator interface forbids I/O in its own "
@@ -844,15 +844,15 @@ try {
 
     check("A23 the production payout allowlist is STILL empty "
         + "after every injection above",
-        SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
-        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         Object.isFrozen(payoutContract.SUPPORTED_PAYOUT_NETWORKS));
 
-    check("A25 KNOWN is not SUPPORTED - six known, none supported for DEPOSIT, USDT_TRON for PAYOUT",
+    check("A25 KNOWN is not SUPPORTED - six known, none supported for DEPOSIT, none for PAYOUT",
         KNOWN_NETWORKS.length === 6 &&
         KNOWN_NETWORKS.every((n) =>
             isKnownNetwork(n) === true &&
-            isSupportedNetwork(n, { direction: "PAYOUT" }) === (n === "USDT_TRON") &&
+            isSupportedNetwork(n, { direction: "PAYOUT" }) === false &&
             isSupportedNetwork(n, { direction: "DEPOSIT" }) === false));
 
     check("A27 the synthetic validator cannot leak into "
@@ -988,7 +988,7 @@ try {
 
     check("I4 SYNTHETIC_VALIDATOR != PRODUCTION_NETWORK",
         registeredValidatorCount() === 0 &&
-        SUPPORTED_PAYOUT_NETWORKS.length === 1);
+        SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
     // Two rows exist by now, and both were created THROUGH the
     // service with a supported network and a matching validator:

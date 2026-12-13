@@ -192,7 +192,7 @@ try {
 
         check("A2 the payout allowlist is empty",
             Array.isArray(SUPPORTED_PAYOUT_NETWORKS) &&
-            SUPPORTED_PAYOUT_NETWORKS.length === 1,
+            SUPPORTED_PAYOUT_NETWORKS.length === 0,
             JSON.stringify(SUPPORTED_PAYOUT_NETWORKS));
 
         check("P1 both are frozen against a caller",
@@ -205,7 +205,7 @@ try {
                     SUPPORTED_PAYOUT_NETWORKS.push("USDT_TRON");
                     return false;
                 } catch {
-                    return SUPPORTED_PAYOUT_NETWORKS.length === 1;
+                    return SUPPORTED_PAYOUT_NETWORKS.length === 0;
                 }
             })());
 
@@ -316,7 +316,7 @@ try {
 
         check("S2 but the production constants are UNCHANGED",
             SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-            SUPPORTED_PAYOUT_NETWORKS.length === 1,
+            SUPPORTED_PAYOUT_NETWORKS.length === 0,
             "injection is per call, not configuration");
 
         check("S3 and a default call still refuses it",

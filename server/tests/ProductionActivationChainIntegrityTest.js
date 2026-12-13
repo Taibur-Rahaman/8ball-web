@@ -4762,7 +4762,7 @@ try {
 
     check("Z13 deposit allowlist empty, payout USDT_TRON",
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
             BASELINE.depositAllowlist &&
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===

@@ -4723,7 +4723,7 @@ await pool.end();
 
     check("PS4 NO PROVIDER and NO PROVIDER CREDENTIAL is "
         + "configured",
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
     check("PS5 THE DEPOSIT RAIL IS NOT IMPLEMENTED and the "

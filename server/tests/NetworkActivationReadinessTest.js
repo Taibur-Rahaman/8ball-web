@@ -193,11 +193,10 @@ console.log("\nNETWORK ACTIVATION READINESS (CP229)\n");
 section("P. the production posture");
 // ============================================================
 
-check("P1 six networks are KNOWN, ZERO supported for deposit and one (USDT_TRON) for payout",
+check("P1 six networks are KNOWN, ZERO supported for deposit and ZERO for payout",
     KNOWN_NETWORKS.length === 6 &&
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
-    SUPPORTED_PAYOUT_NETWORKS[0] === "USDT_TRON" &&
+    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
     Object.isFrozen(SUPPORTED_PAYOUT_NETWORKS));
 
@@ -396,7 +395,7 @@ check("N-CONFIG-d every known network has a declared standard, "
     KNOWN_NETWORKS.every((network) =>
         typeof TOKEN_STANDARD[network] === "string") &&
     Object.keys(TOKEN_STANDARD).length === KNOWN_NETWORKS.length &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1);
+    SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
 check("N-CONFIG-e a configuration naming a DIFFERENT chain from "
     + "the one being activated is refused",
@@ -883,7 +882,7 @@ check("N22 importing the contract mutates NO production "
     + "configuration - the allowlists and the registry are "
     + "exactly as they were",
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     registeredValidatorCount() === 0);
 
 check("N22b a thousand evaluations change nothing - not the "
@@ -898,7 +897,7 @@ check("N22b a thousand evaluations change nothing - not the "
         }
 
         return SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-            SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+            SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
             registeredValidatorCount() === 0 &&
             JSON.stringify(process.env) === envBefore;
     })());
@@ -908,9 +907,9 @@ check("N22c a DYNAMIC import is equally inert",
         return import(
             "../payments/NetworkActivationContract.js"
         ).then(() =>
-            SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+            SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
             registeredValidatorCount() === 0) !== null &&
-            SUPPORTED_PAYOUT_NETWORKS.length === 1;
+            SUPPORTED_PAYOUT_NETWORKS.length === 0;
     })());
 
 check("N22d the contract writes to no configuration at all - no "
@@ -1051,7 +1050,7 @@ section("I. the invariants, read from the contracts");
 check("I1 KNOWN != SUPPORTED",
     KNOWN_NETWORKS.every((n) =>
         isKnownNetwork(n) === true &&
-        isSupportedNetwork(n, { direction: "PAYOUT" }) === (n === N)));
+        isSupportedNetwork(n, { direction: "PAYOUT" }) === false));
 
 check("I2 SUPPORTED != PROVIDER_READY - a configured network "
     + "with no provider stops one rung short",
@@ -1105,10 +1104,10 @@ section("P-AFTER. production is untouched by the whole suite");
 // ============================================================
 
 check("P-AFTER the allowlists are as configured (deposit EMPTY, payout "
-    + "USDT_TRON), the registry is still empty at import, and no payout "
+    + "EMPTY), the registry is still empty at import, and no payout "
     + "is enabled without the boot-time validator and a provider",
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     registeredValidatorCount() === 0 &&
     DEPOSIT_RAIL_IMPLEMENTED === true &&
     WITHDRAWAL_SEND_IMPLEMENTED === true &&

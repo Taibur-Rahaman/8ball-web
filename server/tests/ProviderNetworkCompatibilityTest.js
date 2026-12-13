@@ -1296,7 +1296,7 @@ check("P-AFTER deposit allowlist EMPTY, payout allowlist USDT_TRON, "
     JSON.stringify(SUPPORTED_PAYOUT_NETWORKS) ===
         PRODUCTION_BASELINE.payoutAllowlist &&
     SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-    SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+    SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
     DEPOSIT_RAIL_IMPLEMENTED === PRODUCTION_BASELINE.depositRail &&
     WITHDRAWAL_SEND_IMPLEMENTED === PRODUCTION_BASELINE.payoutRail &&
     DEPOSIT_RAIL_IMPLEMENTED === true &&

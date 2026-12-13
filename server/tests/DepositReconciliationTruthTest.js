@@ -2781,7 +2781,7 @@ check("P11 CP259 cannot activate a network - deposit allowlist is "
     (await import("../config/deposits.js"))
         .SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
     (await import("../payments/PayoutProviderContract.js"))
-        .SUPPORTED_PAYOUT_NETWORKS.length === 1);
+        .SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
 check("P12 CP259 cannot bypass compliance - no disposition "
     + "module names the gate",

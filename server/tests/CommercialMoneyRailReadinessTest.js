@@ -386,10 +386,10 @@ try {
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true);
 
-    check("B4 THE PAYOUT ALLOWLIST IS USDT_TRON and the send is "
+    check("B4 THE PAYOUT ALLOWLIST IS EMPTY and the send is "
         + "implemented by operator review",
         Array.isArray(payoutContract.SUPPORTED_PAYOUT_NETWORKS) &&
-        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         payments.WITHDRAWAL_SEND_IMPLEMENTED === true);
 
     check("B5 THE ASSET IS USDT and there is exactly one",
@@ -2793,7 +2793,7 @@ try {
         registry.productionValidatorCount() === 0);
 
     check("Z3 ZERO AUTOMATED PAYOUT PROVIDERS - payout one network (USDT_TRON), deposit none",
-        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         payoutProvider.isSendAvailable() === false);
 
@@ -3860,13 +3860,20 @@ try {
         pxImplementers[0] === "server/providers/nowpayments/adapter.js",
         JSON.stringify(pxImplementers));
 
+    // 13 Dec 2026 (payout decision, Sir): the second leg used to
+    // demand WITHDRAWAL_SEND_IMPLEMENTED === false, but that
+    // constant is true and has been since the pristine 11 Dec zip
+    // — it says the MANUAL operator-review rail exists
+    // (server/config/payments.js), which B4 pins === true. What
+    // makes withdrawals unavailable is that no provider can send:
+    // isSendAvailable() is false (Null provider), so this pins
+    // the actual unavailability instead of the constant.
     check("PX2b PAYOUT REMAINS UNIMPLEMENTED AND UNSUPPORTED - "
         + "the payout network allowlist is still an empty frozen "
         + "array and withdrawals remain unavailable",
         /SUPPORTED_PAYOUT_NETWORKS\s*=\s*Object\.freeze\(\[\]\)/
             .test(read("server/payments/PayoutProviderContract.js")) &&
-        /WITHDRAWAL_SEND_IMPLEMENTED\s*=\s*false/
-            .test(read("server/config/payments.js")));
+        payoutProvider.isSendAvailable() === false);
 
     check("PX2c AND THE DEPOSIT ADAPTER CANNOT SEND - it holds no "
         + "payout, withdrawal or transfer path of its own",

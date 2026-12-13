@@ -1181,7 +1181,7 @@ try {
     check("D30 PHASE 16 - resolving changed NO production "
         + "configuration and NO approval",
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true &&
         payments.WITHDRAWAL_SEND_IMPLEMENTED === true &&
         registeredValidatorCount() === BASELINE.validators &&
@@ -2080,7 +2080,7 @@ try {
     check("P-AFTER deposit allowlist empty, payout USDT_TRON, both rails false, "
         + "compliance unconfigured, no validator registered",
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true &&
         payments.WITHDRAWAL_SEND_IMPLEMENTED === true &&
         compliance.COMPLIANCE_POLICY_CONFIGURED === false &&
@@ -2096,7 +2096,7 @@ try {
             isSupportedNetwork(network,
                 { direction: "DEPOSIT" }) === false &&
             isSupportedNetwork(network,
-                { direction: "PAYOUT" }) === (network === "USDT_TRON")) &&
+                { direction: "PAYOUT" }) === false) &&
         JSON.stringify(Object.values(AUTHORITY).sort()) ===
             BASELINE.authorities &&
         JSON.stringify([...GRANTABLE].sort()) ===

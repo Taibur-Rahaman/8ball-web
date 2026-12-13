@@ -1828,7 +1828,7 @@ try {
     check("P-AFTER-g the payout allowlist is still empty",
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
             BASELINE.payoutAllowlist &&
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
     check("P-AFTER-h neither rail became implemented",
         deposits.DEPOSIT_RAIL_IMPLEMENTED === BASELINE.depositRail &&

@@ -2524,7 +2524,7 @@ try {
     check("P-AFTER-l the payout allowlist is still empty",
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
             BASELINE.payoutAllowlist &&
-        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);
+        payouts.SUPPORTED_PAYOUT_NETWORKS.length === 0);
 
     check("P-AFTER-m storing grants for six KNOWN networks "
         + "supported none of them",

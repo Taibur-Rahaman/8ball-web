@@ -319,7 +319,7 @@ try {
         + "validator of any posture",
         KNOWN_NETWORKS.length === 6 &&
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
-        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         registeredValidatorCount() === 0 &&
         productionValidatorCount() === 0);
 
@@ -1130,7 +1130,7 @@ try {
 
     check("I5 REGISTRATION is not ACTIVATION",
         productionValidatorCount() === 1 &&
-        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
+        payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
         deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         activation.describeNetworkActivation({ env: {} })
             .anyPayoutEnabled === false);
