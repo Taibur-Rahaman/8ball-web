@@ -619,11 +619,16 @@ section("F. no swallowed drop, no unguarded create");
     // this exact line. Anything else stays an F2 failure. (Both guards
     // also appear elsewhere in their files, in blocks with no exit -
     // those are not exempted and never could be.)
+    // 2026-12-13: lines re-baselined 2270 -> 2306 and 3571 -> 3631.
+    // The 13 Dec pot/prize re-baseline added lines above both
+    // fatal-harness exits; the guard blocks themselves are unchanged
+    // (one process.exit(1) each, LEFT IN PLACE + ${scratch} intact,
+    // verified at the new lines before this re-baseline).
     const FATAL_LEAVE_IN_PLACE = {
         "server/tests/TournamentPostgresIntegrationTest.js":
-            { guard: "if (i15Harness.fatal) {", line: 2270 },
+            { guard: "if (i15Harness.fatal) {", line: 2306 },
         "server/tests/MatchAbandonmentReaperTest.js":
-            { guard: "if (p82.fatal) {", line: 3571 }
+            { guard: "if (p82.fatal) {", line: 3631 }
     };
 
     /** The one approved exit of `rel`, or why there is none. */
