@@ -421,8 +421,10 @@ router.post("/test-matchmaking-1v1", devOnly, authenticate, ownBodyUser, async (
         }
 
         // Same shared allowlist as the socket path - no second
-        // hard-coded stake list anywhere.
-        if (!isAllowedEntryFee(entryFee)) {
+        // hard-coded stake list anywhere. 0 is the practice
+        // queue (bot-filled, no stake): the same one exception
+        // join1v1 and the socket path make.
+        if (entryFee !== 0 && !isAllowedEntryFee(entryFee)) {
 
             return res.status(400).json({
                 success: false,

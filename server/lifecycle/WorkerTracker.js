@@ -88,7 +88,16 @@ export const WORKER = Object.freeze({
      * times out on one costs a cycle of latency, not a player's
      * balance: the next run finishes it.
      */
-    SEASON_ROLLOVER: "SEASON_ROLLOVER"
+    SEASON_ROLLOVER: "SEASON_ROLLOVER",
+
+    /**
+     * 2026-12-13. runBotFillOnce: one bot-fill sweep (free
+     * practice matches only). A sweep is idempotent (a second
+     * run fills nothing twice), so a drain that times out on
+     * one costs a cycle of latency, not a player's balance:
+     * the next run fills it.
+     */
+    BOT_FILL: "BOT_FILL"
 });
 
 /** How a drain ended. */

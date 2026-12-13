@@ -218,6 +218,12 @@ export default class AppShell {
         // transition happens once per session.
         this._enteredLobby = false;
 
+        // BOT MATCH (2026-12-13): ({ matchId, bot, players }) =>
+        // void, set by main3d. Fired when the server fills the
+        // practice queue with a bot — the local game starts from
+        // here, not from paidGame:started, and no ready is sent.
+        this.onBotMatchFound = null;
+
         this._authExpiryUnsubscribe = null;
 
         if (this.authClient &&
@@ -365,6 +371,15 @@ export default class AppShell {
 
         this.viewState.show(VIEW.SEARCHING);
 
+        // Practice queue: the server's own disclosure words, shown
+        // on the searching screen. The lobby already printed the
+        // same literal before the join; this is the same text from
+        // the authority, not a second copy.
+        if (payload.disclosure && this.searchingView &&
+            typeof this.searchingView.setDisclosure === "function") {
+            this.searchingView.setDisclosure(payload.disclosure);
+        }
+
         if (this.searchingView &&
             typeof this.searchingView.setStatus === "function") {
 
@@ -414,6 +429,48 @@ export default class AppShell {
             }
 
             return this._sendReadyOnce(payload.matchId);
+
+        }
+
+        // ---- BOT FILLED (2026-12-13) ----
+        //
+        // The practice queue's bot arrived. The searching screen
+        // names the opponent (the bot's generated username, via
+        // _showOpponent) and shows the AI level — the level enum
+        // only, never a hidden point — BEFORE the game starts.
+        // No ready handshake: the bot seat is READY by
+        // construction and the match row is already PLAYING. The
+        // local bot game starts from onBotMatchFound; the table
+        // opens from there, not from paidGame:started.
+        if (payload.action === "BOT_FILLED" && payload.bot) {
+
+            this._showOpponent(payload.players);
+
+            if (this.searchingView &&
+                typeof this.searchingView.setAiLevel === "function") {
+                this.searchingView.setAiLevel(payload.bot.aiLevel);
+            }
+
+            if (this.searchingView &&
+                typeof this.searchingView.setFound === "function") {
+                this.searchingView.setFound(true);
+            }
+
+            if (this.searchingView &&
+                typeof this.searchingView.setStatus === "function") {
+                this.searchingView.setStatus("Opponent found - starting…");
+            }
+
+            if (typeof this.onBotMatchFound === "function") {
+                this.onBotMatchFound({
+                    matchId: payload.matchId,
+                    bot: payload.bot,
+                    botUserId: payload.botUserId || null,
+                    players: payload.players || []
+                });
+            }
+
+            return true;
 
         }
 

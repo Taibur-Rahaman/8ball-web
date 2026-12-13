@@ -451,6 +451,33 @@ export default class NetworkManager {
     }
 
     /**
+     * Report a finished bot match (2026-12-13).
+     *
+     * The local bot game ended; the server closes the match row
+     * and the audit log from this. Fire-and-forget: a failed
+     * report leaves the row PLAYING (residue, no money) and must
+     * never re-open the table. No userId argument — the server
+     * takes identity from the authenticated handshake. The
+     * winner is one of the two seat user ids the server itself
+     * issued at fill time.
+     *
+     * @param {string} matchId
+     * @param {string} winnerUserId
+     * @returns {boolean} whether anything was sent
+     */
+    reportBotMatchResult(matchId, winnerUserId) {
+
+        if (!this.socket || !matchId || !winnerUserId) {
+            return false;
+        }
+
+        this.socket.emit("botMatch:result", { matchId, winnerUserId });
+
+        return true;
+
+    }
+
+    /**
      * Asks to listen to a tournament's room.
      *
      * A REQUEST, not a grant. The server checks the caller's

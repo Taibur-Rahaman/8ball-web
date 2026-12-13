@@ -1067,11 +1067,20 @@ section("no new protocol, no client-supplied identity");
     // matchmaking protocol: neither can create a match, name a
     // stake or move money, and the server decides membership from
     // tournament_players before joining the socket to anything.
-    // The exact-set assertion below is what actually holds the
-    // line; this only says which families exist.
+    // Widened 2026-12-13 (bot matchmaking) to admit `botMatch:` —
+    // exactly one event, botMatch:result, by which the client
+    // reports the winner of a free practice match it just played
+    // locally. It is NOT a second matchmaking protocol: it cannot
+    // create a match, name a stake or move money (the match is
+    // entry_fee 0, the server refuses any other fill and any
+    // escrowed finish), and the server believes the report only
+    // from the human seat about one of the two seats — the
+    // reporter's identity is the verified handshake, never the
+    // payload. The exact-set assertion below is what actually
+    // holds the line; this only says which families exist.
     check("P2 no invented event name was added",
         emitted.every(
-            (e) => /^(matchmaking|paidMatch|tournament)/.test(e)),
+            (e) => /^(matchmaking|paidMatch|tournament|botMatch)/.test(e)),
         JSON.stringify(emitted));
 
     // The negative half, stated explicitly: the legacy events must
@@ -1093,15 +1102,45 @@ section("no new protocol, no client-supplied identity");
     // cannot appear without this failing and somebody deciding
     // it should exist. The two tournament entries were added
     // deliberately in 6G and are asserted to be harmless below.
+    // Re-baselined 2026-12-13 (bot matchmaking): botMatch:result
+    // joined the set deliberately — the client reports the winner
+    // of a free bot match it played locally; see the P2 comment.
     check("P2b exactly the known emits remain",
         JSON.stringify([...new Set(emitted)].sort()) ===
         JSON.stringify([
+            "botMatch:result",
             "matchmaking:cancel", "matchmaking:join",
             "matchmaking:resume",
             "paidMatch:ready",
             "tournament:subscribe", "tournament:unsubscribe"
         ]),
         JSON.stringify([...new Set(emitted)].sort()));
+
+    // 2026-12-13 (bot matchmaking): botMatch:result joined the
+    // set. It reports the winner of a free bot match the client
+    // just played locally. The body is the server's own match id
+    // plus the winner's seat id — nothing else — and the reporter
+    // is never named in it: the server reads the reporter from
+    // the verified handshake and refuses a report from anyone but
+    // the human seat, or about anyone but the two seats.
+    const botResultEmits = [...code.matchAll(
+        /emit\(\s*"botMatch:result",\s*\{([^}]*)\}/g)]
+        .map((m) => m[1]);
+
+    check("P2h botMatch:result sends the match id and the winner, and nothing else",
+        botResultEmits.length === 1 &&
+        /^\s*matchId,\s*winnerUserId\s*$/.test(botResultEmits[0]),
+        JSON.stringify(botResultEmits));
+
+    check("P2i no money field travels with the result",
+        botResultEmits.every(
+            (body) => !/stake|prize|amount|fee|escrow|wallet|payout/i.test(body)),
+        JSON.stringify(botResultEmits));
+
+    check("P2j the reporter is never named in the result",
+        botResultEmits.every(
+            (body) => !/reporterUserId|username|playerId/.test(body)),
+        JSON.stringify(botResultEmits));
 
     // 2026-12-07: matchmaking:resume joined the set. It asks where
     // a search this player is ALREADY in stands after a reconnect.

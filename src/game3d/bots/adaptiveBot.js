@@ -228,8 +228,10 @@ export function createAdaptiveBot({
             return { ...shot, botLevel: currentLevel(), botPersona: persona };
         },
 
-        planPlacement(table) {
-            return planPlacement(table, { level: currentLevel(), random });
+        planPlacement(table, options = {}) {
+            // Options (e.g. canPlace) pass through; the level and
+            // RNG are always this bot's own, never the caller's.
+            return planPlacement(table, { ...options, level: currentLevel(), random });
         }
     };
 }

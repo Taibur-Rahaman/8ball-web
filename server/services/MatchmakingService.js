@@ -88,7 +88,13 @@ export default class MatchmakingService {
         // runs BEFORE pool.connect(), so a rejected stake never
         // opens a transaction, never locks a wallet, never
         // creates an escrow and never creates a match.
-        if (!isAllowedEntryFee(entryFee)) {
+        //
+        // 0 is the PRACTICE queue (2026-12-13, bot matchmaking):
+        // free, no wallet, no escrow, filled with a bot after a
+        // wait — see joinPracticeQueue(). It is not an allowed
+        // paid stake and isAllowedEntryFee() still refuses it;
+        // the 0 here is the one explicit exception.
+        if (entryFee !== 0 && !isAllowedEntryFee(entryFee)) {
             throw new Error(
                 `Entry fee ${entryFee} is not a permitted stake.`
             );
@@ -109,6 +115,19 @@ export default class MatchmakingService {
                 "Turn it on in profile settings, or play via " +
                 "a challenge or a friend instead."
             );
+        }
+
+        // ---- PRACTICE QUEUE (2026-12-13, bot matchmaking) ----
+        // entryFee 0 never reaches the paid path below: no
+        // wallet lock, no escrow, no candidate search. The
+        // practice queue fills with a bot only (see
+        // server/bots/botMatchmaking.js) — it never pairs two
+        // humans, because a 0-fee networked match has no
+        // money-free game-over close (settleMatch requires
+        // exactly two escrows). The auto-match toggle above
+        // still applies: OFF refuses practice too.
+        if (entryFee === 0) {
+            return MatchmakingService.joinPracticeQueue(userId);
         }
 
         console.log(
@@ -399,6 +418,151 @@ export default class MatchmakingService {
             console.error(
                 `[matchmaking] FAILED user=${userId} ` +
                 `entryFee=${entryFee}: ${error.message}`
+            );
+
+            throw error;
+
+        } finally {
+
+            client.release();
+
+        }
+
+    }
+
+    // =========================================================
+    // PRACTICE QUEUE — free, bot-filled (2026-12-13)
+    // =========================================================
+    //
+    // The 0-fee branch of join1v1. Creates a WAITING 1V1 match
+    // at entry_fee 0 and seats the human with MatchService.
+    // addPlayer — the free path: no wallet lock, no escrow, no
+    // pot (0 + 0). The bot-fill sweeper
+    // (server/bots/botMatchmaking.js) fills it after
+    // BOT_FILL_WAIT_MS, and only then; the first call never
+    // returns a bot.
+    //
+    // ---- serialisation ----
+    // The paid path serialises a user on their wallet row. A
+    // practice player may have no wallet row at all, so this
+    // path serialises on the users row instead (FOR UPDATE):
+    // a double-tapped Play blocks on the second transaction
+    // until the first COMMITs, and then the duplicate-queue
+    // guard below SEES the committed match and returns it
+    // instead of creating a second one. Same shape as the paid
+    // path, different row.
+    //
+    // ---- no human pairing, by design ----
+    // There is deliberately no candidate search here. Two humans
+    // at 0 USDT would play a networked match whose game over
+    // cannot close (settleMatch requires exactly two escrows),
+    // so both would strand at the result screen. Until
+    // settlement grows a 0-fee branch, practice fills with a
+    // bot only.
+    static async joinPracticeQueue(userId) {
+
+        if (!userId) {
+            throw new Error("userId is required.");
+        }
+
+        console.log(
+            `[matchmaking] practice request user=${userId}`
+        );
+
+        const client = await pool.connect();
+
+        try {
+
+            await client.query("BEGIN");
+
+            // Serialisation point for this user (see header).
+            const userResult = await client.query(
+                `
+                SELECT id
+                FROM users
+                WHERE id = $1
+                FOR UPDATE
+                `,
+                [userId]
+            );
+
+            if (userResult.rows.length === 0) {
+                await client.query("ROLLBACK");
+                throw new Error("User not found.");
+            }
+
+            // Duplicate-queue guard: the same query join1v1
+            // uses, fee-agnostic by design — one queue per user,
+            // paid or practice.
+            const existingQueue = await client.query(
+                `
+                SELECT m.*
+                FROM matches m
+                JOIN match_players mp
+                  ON mp.match_id = m.id
+                WHERE mp.user_id = $1
+                AND m.mode = '1V1'
+                AND m.status = 'WAITING'
+                AND m.created_at > NOW() - INTERVAL '${MATCH_STALE_AFTER}'
+                ORDER BY m.created_at ASC
+                LIMIT 1
+                `,
+                [userId]
+            );
+
+            if (existingQueue.rows.length > 0) {
+                const match = existingQueue.rows[0];
+                await client.query("ROLLBACK");
+                console.log(
+                    `[matchmaking] practice already queued ` +
+                    `user=${userId} match=${match.id}`
+                );
+                return {
+                    success: true,
+                    action: "ALREADY_QUEUED",
+                    match,
+                    practice: true
+                };
+            }
+
+            const match = await MatchService.createMatch(
+                "1V1", 0, client
+            );
+
+            await MatchService.addPlayer(
+                match.id, userId, 1, client
+            );
+
+            const updated = await client.query(
+                `SELECT * FROM matches WHERE id = $1`,
+                [match.id]
+            );
+
+            await client.query("COMMIT");
+
+            console.log(
+                `[matchmaking] practice CREATED user=${userId} ` +
+                `match=${match.id}`
+            );
+
+            return {
+                success: true,
+                action: "CREATED",
+                match: updated.rows[0],
+                practice: true
+            };
+
+        } catch (error) {
+
+            try {
+                await client.query("ROLLBACK");
+            } catch {
+                // Ignore rollback error
+            }
+
+            console.error(
+                `[matchmaking] practice FAILED user=${userId}: ` +
+                error.message
             );
 
             throw error;

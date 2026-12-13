@@ -13,6 +13,8 @@ import { initialsFor } from "./initials.js";
 
 import { PRACTICE_LEVELS } from "../practice/practiceLevels.js";
 
+import { BOT_MATCH_DISCLOSURE } from "../../../shared/constants/BotDisclosure.js";
+
 import {
     FEEDBACK,
     TONE,
@@ -40,6 +42,21 @@ import {
 //
 // The commercial lobby: who you are, what you have, and which
 // table you want to play on.
+//
+
+/**
+ * The practice queue's tier, carried for display only (the
+ * searching screen's setStake reads name + entryFeeUnits).
+ * Deliberately NOT a STAKE_TIERS entry: 0 is not an allowed paid
+ * stake (server/config/stakes.js), and StakeConfigTest asserts
+ * the tiers match the allowlist exactly. entryFeeUnits 0 is the
+ * free practice queue — bot-filled, no wallet, no escrow.
+ */
+export const PRACTICE_TIER = Object.freeze({
+    id: "practice",
+    name: "PRACTICE",
+    entryFeeUnits: 0
+});
 //
 // ---- what this view does NOT do ----
 // No socket, no joinMatchmaking, no readyPaidMatch, no
@@ -1325,6 +1342,13 @@ export default class LobbyView {
         this.onPractice = null;
         this.practiceButtons = new Map();
         this.practiceEl = null;
+
+        // PRACTICE QUEUE (2026-12-13): the free online queue,
+        // filled with a bot after a wait. The button is a Play
+        // surface like the rooms (armed by setPlayEnabled), but
+        // its queue is entryFee 0 — no stake, no escrow.
+        this.practiceQueueButton = null;
+        this.practiceQueueEl = null;
         this.selectedModeId = DEFAULT_MODE_ID;
         this.modeButtons = new Map();
 
@@ -1848,6 +1872,39 @@ export default class LobbyView {
         }
 
         practice.append(practiceInfo, levels);
+
+        // ---- PRACTICE QUEUE: free, online, bot-filled ----
+        //
+        // The same practice section, a different game: this one
+        // queues on the server (entryFee 0) and the bot-fill
+        // sweeper seats a bot after the wait. The disclosure is
+        // printed HERE, before the player joins — the server
+        // sends the same words again on matchmaking:joined, but
+        // the lobby copy is what the player reads first. One
+        // literal (shared/constants/BotDisclosure.js), two render
+        // sites; the text is set as textContent, never markup.
+        const queue = el("div", "p3d-lobby__practice-queue-row");
+
+        const queueButton = el(
+            "button",
+            "p3d-btn p3d-lobby__practice-queue p3d-btn--disabled",
+            "PLAY VS AI ONLINE");
+        queueButton.type = "button";
+        queueButton.disabled = true;
+        queueButton.setAttribute?.(
+            "aria-label", "Play a free practice match online, against an AI player");
+        queueButton.addEventListener("click", () =>
+            this._onPracticeQueueClicked());
+        this.practiceQueueButton = queueButton;
+
+        const disclosure = el(
+            "div", "p3d-lobby__practice-disclosure",
+            BOT_MATCH_DISCLOSURE);
+
+        queue.append(queueButton, disclosure);
+        this.practiceQueueEl = queue;
+        practice.append(queue);
+
         this.practiceEl = practice;
         main.appendChild(practice);
 
@@ -2215,6 +2272,21 @@ export default class LobbyView {
 
         this._applyPlayAgain();
 
+        // The practice-queue button is a Play surface too: armed
+        // and handed back with the rooms, by the same lifecycle
+        // (setPlayEnabled). Its label is restored here, the way
+        // _applyRoom restores a room's — a search that ended
+        // hands the button back reading PLAY again.
+        if (this.practiceQueueButton) {
+            this.practiceQueueButton.disabled = !this.playEnabled;
+            this.practiceQueueButton.className = this.playEnabled
+                ? "p3d-btn p3d-lobby__practice-queue"
+                : "p3d-btn p3d-lobby__practice-queue p3d-btn--disabled";
+            if (this.playEnabled) {
+                this.practiceQueueButton.textContent = "PLAY VS AI ONLINE";
+            }
+        }
+
     }
 
     /**
@@ -2373,6 +2445,14 @@ export default class LobbyView {
             other.button.disabled = true;
             other.button.className =
                 "p3d-btn p3d-room__play p3d-btn--disabled";
+        }
+
+        // The practice queue is a Play surface too: one search
+        // at a time, whichever button started it.
+        if (this.practiceQueueButton) {
+            this.practiceQueueButton.disabled = true;
+            this.practiceQueueButton.className =
+                "p3d-btn p3d-lobby__practice-queue p3d-btn--disabled";
         }
 
         room.button.textContent =
@@ -2702,6 +2782,49 @@ export default class LobbyView {
             this.onPractice(levelId);
             return true;
         }
+
+        return false;
+
+    }
+
+    /**
+     * The practice queue was tapped: a free online match,
+     * bot-filled after a wait.
+     *
+     * Same synchronous debounce as the rooms: every Play surface
+     * is disabled in this tick, before onPlay runs, so a double
+     * tap cannot emit two matchmaking:join events. The server
+     * also guards (duplicate-queue guard + AppShell's
+     * _joinRequested); this is the first line, not the only one.
+     * The button is handed back by setPlayEnabled(true), the way
+     * the rooms are — on cancel, error, or match end.
+     */
+    _onPracticeQueueClicked() {
+
+        const button = this.practiceQueueButton;
+
+        if (!button || button.disabled === true) {
+            return false;
+        }
+
+        for (const other of this.rooms.values()) {
+            other.button.disabled = true;
+            other.button.className =
+                "p3d-btn p3d-room__play p3d-btn--disabled";
+        }
+
+        button.disabled = true;
+        button.className =
+            "p3d-btn p3d-lobby__practice-queue p3d-btn--disabled";
+        button.textContent = "SEARCHING…";
+
+        if (typeof this.onPlay === "function") {
+            this.onPlay(PRACTICE_TIER.entryFeeUnits, PRACTICE_TIER);
+            return true;
+        }
+
+        // Nowhere to queue: hand the surfaces back.
+        this._applyAll();
 
         return false;
 

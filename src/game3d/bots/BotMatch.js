@@ -1,0 +1,682 @@
+// ============================================================
+// A BOT MATCH (2026-12-13) — plan §6 / §7 / §8b
+// ============================================================
+//
+// One free game against a server-matched bot, played LOCALLY on
+// this device (the PracticeMatch pattern): the person is seat 1
+// and breaks, the bot is seat 2. The table is the ordinary local
+// game GameplayScene has always had offline — the same physics
+// and the same GameRules — with the bot's turns driven through
+// the existing adaptiveBot (which wraps PracticeAI; PracticeAI.js
+// is untouched, nothing here re-implements a shot).
+//
+// Differences from a local PracticeMatch:
+//   * the opponent is a NAMED bot from the server (username,
+//     AI level, persona) — the seat shows the bot's name and the
+//     line above the table shows the AI level, never "COMPUTER";
+//   * the bot adapts mid-match (adaptiveBot observes the
+//     player's shots) and thinks with human-like persona delays;
+//   * when the rack ends, the result is REPORTED to the server
+//     (onGameOver -> botMatch:result) so the server can close the
+//     match row and the audit log. Reporting is fire-and-forget:
+//     a failed report leaves the row PLAYING (residue, no money),
+//     it never re-opens the table.
+//
+// ---- WHAT IT NEVER TOUCHES ----
+// The wallet, the escrow, the settlement. Nothing here moves
+// money: the match is entry_fee 0 by construction (the server
+// refuses any other fill), so the game over here is a record,
+// not a payout. A forged report can only lie about a free
+// practice game the reporter played.
+//
+// ---- HOW THE BOT TAKES ITS TURN ----
+// Same as PracticeMatch: it waits until the balls have stopped
+// and the turn is its own, "thinks" (the persona's delay, never
+// instant), puts the cue ball down if it has ball in hand, swings
+// the aim line round to its shot so the person can see it line
+// up, and then strikes through the same calls a person's release
+// makes: beginPowering, setPower, takeShot.
+
+import { describeTable } from "../practice/PracticeAI.js";
+import {
+    PracticeClock,
+    TICK_MS,
+    PLACE_PAUSE_MS,
+    AIM_SWEEP_MS,
+    AIM_HOLD_MS,
+    PRACTICE_SHOT_MS
+} from "../practice/PracticeMatch.js";
+import { createAdaptiveBot } from "./adaptiveBot.js";
+
+export const PLAYER_SEAT = 1;
+export const BOT_SEAT = 2;
+
+const AIM_STEP_MS = 16;
+
+function defaultSchedule(fn, ms) {
+    return setTimeout(fn, ms);
+}
+
+function defaultCancel(handle) {
+    clearTimeout(handle);
+}
+
+/** The line above the table: "AI · HARD". The level only — never a point. */
+export function botMatchTag(level) {
+    return level ? `AI · ${level}` : "AI";
+}
+
+export default class BotMatch {
+
+    /**
+     * @param {object} options
+     * @param {object} options.gameplay - the GameplayScene
+     * @param {string} options.matchId - the server match id
+     * @param {object} options.bot - the server's public bot
+     *   opponent: { username, aiLevel, persona, ... }
+     * @param {string} options.humanUserId - seat 1's user id
+     * @param {string} options.botUserId - seat 2's user id
+     * @param {string} [options.playerName] - seat 1's display name
+     * @param {Function} [options.onGameOver] - ({ matchId,
+     *   winnerUserId, winnerSeat, won }) — report to the server
+     * @param {Function} [options.onLeave] - the player left; show the lobby
+     * @param {Function} [options.schedule] - setTimeout
+     * @param {Function} [options.cancel] - clearTimeout
+     * @param {Function} [options.random] - Math.random
+     */
+    constructor({
+        gameplay,
+        matchId,
+        bot,
+        humanUserId,
+        botUserId,
+        playerName = null,
+        onGameOver = null,
+        onLeave = null,
+        schedule = defaultSchedule,
+        cancel = defaultCancel,
+        random = Math.random,
+        now = () => Date.now()
+    } = {}) {
+
+        this.gameplay = gameplay;
+        this.matchId = matchId || null;
+        this.botInfo = bot || null;
+        this.humanUserId = humanUserId || null;
+        this.botUserId = botUserId || null;
+        this.playerName = playerName;
+        this.onGameOver = onGameOver;
+        this.onLeave = onLeave;
+        this.schedule = schedule;
+        this.cancel = cancel;
+        this.random = random;
+
+        this.active = false;
+        this.level = bot && bot.aiLevel ? bot.aiLevel : null;
+        this.persona = bot && bot.persona ? bot.persona : null;
+
+        this._timers = new Set();
+        this._turnToken = 0;
+        this._busy = false;
+        this._savedNames = null;
+        this._reported = false;
+
+        /** The bot driving seat 2 (adaptiveBot wraps PracticeAI). */
+        this.bot = null;
+
+        /** The last plan, for tests and the console. */
+        this.lastPlan = null;
+
+        /** Player-shot observation: ball count at the last arm. */
+        this._armedBalls = null;
+        this._shotInFlight = false;
+
+        this.now = now;
+        this.turnClock = new PracticeClock({ now });
+
+    }
+
+    // --------------------------------------------------------
+    // Start and stop
+    // --------------------------------------------------------
+
+    /**
+     * Starts the bot match. Refused while a real match holds
+     * the table, or without a bot assignment to play.
+     *
+     * @param {string} [level] - overrides the bot payload's level
+     * @returns {boolean}
+     */
+    start(level = null) {
+
+        const g = this.gameplay;
+
+        if (!g || g.isNetworkMatch || !this.matchId || !this.botInfo) {
+            return false;
+        }
+
+        const aiLevel = level || this.level;
+
+        if (!aiLevel) {
+            return false;
+        }
+
+        if (this.active) {
+            this.stop();
+        }
+
+        this.active = true;
+        this.level = aiLevel;
+        this._busy = false;
+        this._reported = false;
+        this._armedBalls = null;
+        this._shotInFlight = false;
+
+        this.bot = createAdaptiveBot({
+            persona: this.persona,
+            level: aiLevel,
+            playerId: this.humanUserId,
+            random: this.random
+        });
+
+        const [p1, p2] = g.rules.players;
+
+        this._savedNames = [p1 ? p1.name : null, p2 ? p2.name : null];
+
+        if (p1) {
+            const name = typeof this.playerName === "string"
+                ? this.playerName.trim() : "";
+            p1.name = name ? name.slice(0, 30) : "YOU";
+        }
+
+        if (p2) {
+            // The bot's generated name — never "BOT", never
+            // "COMPUTER". The seat shows who the player is
+            // actually playing; the AI level is on the line
+            // above the table.
+            p2.name = typeof this.botInfo.username === "string" &&
+                this.botInfo.username.trim() !== ""
+                ? this.botInfo.username.slice(0, 30)
+                : "OPPONENT";
+        }
+
+        g.localSeat = PLAYER_SEAT;
+        g.inputGate = () => this.humanMayAct();
+
+        this.turnClock.clear();
+        g.localTurnClock = this.turnClock;
+        g.onExitRequested = () => this.leave();
+
+        const hud = g.hud;
+
+        if (hud) {
+            if (typeof hud.setMatchInfo === "function") {
+                hud.setMatchInfo({ tag: botMatchTag(aiLevel) });
+            }
+            if (typeof hud.setTournamentAvailable === "function") {
+                hud.setTournamentAvailable(false);
+            }
+            if (typeof hud.setPracticeMode === "function") {
+                hud.setPracticeMode({
+                    computerSeat: BOT_SEAT,
+                    onLeave: () => this.leave()
+                });
+            }
+        }
+
+        g.resetGame();
+
+        this._loop();
+
+        return true;
+
+    }
+
+    /**
+     * Ends the bot match and hands the table back as an ordinary
+     * one: names, seat, gate, exit and HUD as they were, and a
+     * fresh rack unless a real match has already taken over.
+     * Reporting already happened at game over (or never, if the
+     * player left mid-game — the server row stays PLAYING then,
+     * residue with no money in it).
+     *
+     * @returns {boolean} whether a game was running
+     */
+    stop() {
+
+        if (!this.active) {
+            return false;
+        }
+
+        this.active = false;
+        this._turnToken += 1;
+        this._busy = false;
+
+        for (const handle of this._timers) {
+            this.cancel(handle);
+        }
+
+        this._timers.clear();
+
+        const g = this.gameplay;
+
+        if (this._savedNames) {
+            g.rules.players.forEach((player, index) => {
+                player.name = this._savedNames[index] || `Player ${player.id}`;
+            });
+            this._savedNames = null;
+        }
+
+        if (g.inputGate) {
+            g.inputGate = null;
+        }
+
+        this.turnClock.clear();
+
+        if (g.localTurnClock === this.turnClock) {
+            g.localTurnClock = null;
+        }
+
+        g.onExitRequested = null;
+
+        if (!g.isNetworkMatch) {
+            g.localSeat = null;
+        }
+
+        const hud = g.hud;
+
+        if (hud) {
+            if (typeof hud.setPracticeMode === "function") {
+                hud.setPracticeMode(null);
+            }
+            if (typeof hud.closeExitSheet === "function") {
+                hud.closeExitSheet();
+            }
+            if (!g.isNetworkMatch && typeof hud.setMatchInfo === "function") {
+                hud.setMatchInfo(null);
+            }
+        }
+
+        if (!g.isNetworkMatch) {
+            g.resetGame();
+        }
+
+        this.bot = null;
+
+        return true;
+
+    }
+
+    /** The player chose to leave: stop, then the lobby. */
+    leave() {
+
+        const was = this.stop();
+
+        if (typeof this.onLeave === "function") {
+            this.onLeave();
+        }
+
+        return was;
+
+    }
+
+    /**
+     * May the person at the screen aim, charge, place or call now?
+     * Only on their own turn, and never while the bot is part way
+     * through its own.
+     */
+    humanMayAct() {
+
+        if (!this.active) {
+            return true;
+        }
+
+        return this.gameplay.rules.currentPlayerId === PLAYER_SEAT &&
+            !this._busy;
+
+    }
+
+    // --------------------------------------------------------
+    // The bot's turn
+    // --------------------------------------------------------
+
+    _after(ms, fn) {
+
+        const handle = this.schedule(() => {
+            this._timers.delete(handle);
+            fn();
+        }, ms);
+
+        this._timers.add(handle);
+
+        return handle;
+
+    }
+
+    _loop() {
+
+        if (!this.active) {
+            return;
+        }
+
+        this._after(TICK_MS, () => this._loop());
+        this._check();
+        this._tickClock();
+        this._observePlayerShot();
+        this._checkGameOver();
+
+    }
+
+    /**
+     * The player's shot clock. Same rule as a practice game: the
+     * same 30 seconds as an online match; running out passes the
+     * table to the bot with ball in hand. There is no "three in a
+     * row loses" here — nobody forfeits a free game for stepping
+     * away.
+     */
+    _tickClock() {
+
+        const g = this.gameplay;
+        const clock = this.turnClock;
+
+        const state = typeof g.turn.getState === "function"
+            ? g.turn.getState() : null;
+
+        const waitingOnPlayer = !g.isNetworkMatch &&
+            !g.rules.gameOver &&
+            !this._busy &&
+            g.rules.currentPlayerId === PLAYER_SEAT &&
+            (state === "AIMING" || state === "POWERING");
+
+        if (!waitingOnPlayer) {
+            clock.clear();
+            return;
+        }
+
+        if (!clock.isRunning()) {
+            clock.start(PRACTICE_SHOT_MS);
+            return;
+        }
+
+        if (clock.remainingMs() <= 0) {
+
+            clock.clear();
+
+            if (typeof g.passTurnOnLocalTimeout === "function") {
+                g.passTurnOnLocalTimeout();
+            }
+
+        }
+
+    }
+
+    /**
+     * Watch the player's shots so the bot can adapt: arm on the
+     * balls at rest before the player's stroke, and when the
+     * balls settle again, a smaller rack means the player potted
+     * — the one signal the adaptation window reads. A scratch
+     * changes nothing (the cue ball is not in the count), and a
+     * re-rack re-arms. Observed only; a miss here costs the bot
+     * a step of adaptation, never the match.
+     */
+    _observePlayerShot() {
+
+        const g = this.gameplay;
+
+        if (!this.active || !this.bot || g.isNetworkMatch || g.rules.gameOver) {
+            return;
+        }
+
+        let balls = null;
+        try {
+            const table = describeTable(g);
+            balls = table && Array.isArray(table.balls) ? table.balls.length : null;
+        } catch {
+            balls = null;
+        }
+        if (balls === null) return;
+
+        const state = typeof g.turn.getState === "function"
+            ? g.turn.getState() : null;
+
+        if (g.rules.currentPlayerId === PLAYER_SEAT && state === "AIMING" && !this._busy) {
+            if (!this._shotInFlight) {
+                // At rest on the player's turn: arm.
+                this._armedBalls = balls;
+            } else {
+                // The player's stroke resolved and the balls are
+                // at rest again, still their turn: read the result.
+                this.bot.observePlayerShot({ potted: balls < this._armedBalls });
+                this._shotInFlight = false;
+                this._armedBalls = balls;
+            }
+            return;
+        }
+
+        if (g.rules.currentPlayerId === PLAYER_SEAT && state !== "AIMING") {
+            // The player's stroke is under way (or the cue ball is
+            // being placed): mark the flight, keep the armed count.
+            if (this._armedBalls !== null) this._shotInFlight = true;
+            return;
+        }
+
+        // Not the player's turn: if a player shot was in flight, it
+        // resolved into the opponent's turn — read it NOW, before
+        // the bot's own shots change the rack. Without this branch
+        // the bot's pots would be misread as the player's.
+        if (this._shotInFlight && this._armedBalls !== null) {
+            this.bot.observePlayerShot({ potted: balls < this._armedBalls });
+            this._shotInFlight = false;
+            this._armedBalls = null;
+        }
+
+    }
+
+    /** The rack ended: report the winner once, then leave the table alone. */
+    _checkGameOver() {
+
+        const g = this.gameplay;
+
+        if (!this.active || !g.rules.gameOver || this._reported) {
+            return;
+        }
+
+        this._reported = true;
+
+        // GameRules.winner is a player id, and local seats ARE the
+        // ids (seat 1 = player 1, seat 2 = player 2): no separate
+        // seat field exists on Player.
+        const winnerId = g.rules.winner;
+        const seat = winnerId === BOT_SEAT ? BOT_SEAT : PLAYER_SEAT;
+
+        const winnerUserId = seat === BOT_SEAT ? this.botUserId : this.humanUserId;
+
+        if (typeof this.onGameOver === "function") {
+            try {
+                this.onGameOver({
+                    matchId: this.matchId,
+                    winnerUserId,
+                    winnerSeat: seat,
+                    won: winnerUserId === this.humanUserId
+                });
+            } catch {
+                // Reporting must never break the table: the result
+                // is already on screen, the server row is residue.
+            }
+        }
+
+    }
+
+    /** True while the bot may carry on with turn `token`. */
+    _still(token) {
+
+        const g = this.gameplay;
+
+        return this.active &&
+            token === this._turnToken &&
+            !g.isNetworkMatch &&
+            !g.rules.gameOver &&
+            g.rules.currentPlayerId === BOT_SEAT;
+
+    }
+
+    _check() {
+
+        const g = this.gameplay;
+
+        if (this._busy || g.isNetworkMatch || g.rules.gameOver) {
+            return;
+        }
+
+        if (g.rules.currentPlayerId !== BOT_SEAT) {
+            return;
+        }
+
+        // Balls still running, or a stroke under way.
+        if (typeof g.turn.getState !== "function" || g.turn.getState() !== "AIMING") {
+            return;
+        }
+
+        this._busy = true;
+        this._turnToken += 1;
+
+        const token = this._turnToken;
+
+        // The persona's own delay — varied per shot, never
+        // instant, occasional longer pause — not the level's
+        // flat think range.
+        this._after(this.bot.thinkDelayMs(), () => this._place(token));
+
+    }
+
+    _release(token) {
+
+        if (token === this._turnToken) {
+            this._busy = false;
+        }
+
+    }
+
+    _place(token) {
+
+        if (!this._still(token)) {
+            this._release(token);
+            return;
+        }
+
+        const g = this.gameplay;
+
+        if (g.ballInHand.active) {
+
+            const table = describeTable(g);
+            const zone = table.zone;
+            const spot = this.bot.planPlacement(table, {
+                canPlace: (p) => g.ballInHand.canPlaceCueBall(p, zone).valid
+            });
+
+            const placed = spot ? g.placeCueBall(spot) : { placed: false };
+
+            if (!placed.placed) {
+                // Nowhere the game accepts: look again next tick.
+                this._release(token);
+                return;
+            }
+
+            this._after(PLACE_PAUSE_MS, () => this._aim(token));
+            return;
+
+        }
+
+        this._aim(token);
+
+    }
+
+    _aim(token) {
+
+        if (!this._still(token)) {
+            this._release(token);
+            return;
+        }
+
+        const g = this.gameplay;
+        const table = describeTable(g);
+        // One call: plan + persona shaping + human-like miss, at
+        // the bot's current (possibly adapted) level.
+        const shot = this.bot.plan(table);
+
+        this.lastPlan = { shot };
+
+        // Show the pocket the bot is calling while it aims.
+        // (Only once groups are set: an open table has no calls.)
+        if (typeof g.previewCalledPocket === "function" && !g.rules.openTable) {
+            const seat = g.rules.players[BOT_SEAT - 1];
+            g.previewCalledPocket(
+                shot.calledPocket ?? null,
+                seat && seat.name ? String(seat.name).toUpperCase() : null);
+        }
+
+        // Swing the aim line from where it points to the shot, the
+        // short way round, so the person sees the bot line up.
+        const from = g.aim.getAngle();
+        const to = Math.atan2(shot.direction.x, shot.direction.z);
+        let turn = to - from;
+
+        while (turn > Math.PI) turn -= 2 * Math.PI;
+        while (turn < -Math.PI) turn += 2 * Math.PI;
+
+        const steps = Math.max(1, Math.round(AIM_SWEEP_MS / AIM_STEP_MS));
+        let step = 0;
+
+        const sweep = () => {
+
+            if (!this._still(token)) {
+                this._release(token);
+                return;
+            }
+
+            step += 1;
+
+            const k = step / steps;
+            const eased = 1 - Math.pow(1 - k, 3);
+
+            g.aim.setAngle(from + turn * eased);
+
+            if (step < steps) {
+                this._after(AIM_STEP_MS, sweep);
+            } else {
+                this._after(AIM_HOLD_MS, () => this._shoot(token, shot));
+            }
+
+        };
+
+        sweep();
+
+    }
+
+    _shoot(token, shot) {
+
+        if (!this._still(token)) {
+            this._release(token);
+            return;
+        }
+
+        const g = this.gameplay;
+
+        g.aim.setAngle(Math.atan2(shot.direction.x, shot.direction.z));
+        g.shot.setEnglish(shot.englishX || 0, shot.englishY || 0);
+        g.shot.setCalledPocket(shot.calledPocket ?? null);
+
+        g.turn.beginPowering();
+        g.shot.setPower(shot.power);
+
+        if (!g.takeShot()) {
+            // Not taken (a ball still creeping): put the cue down
+            // and look again on the next tick.
+            g.turn.cancelPowering();
+        }
+
+        this._release(token);
+
+    }
+
+}

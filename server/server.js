@@ -217,6 +217,13 @@ import { bind as bindTournamentNotifier }
     from "./net/tournamentNotifier.js";
 import MatchmakingService from "./services/MatchmakingService.js";
 import MatchService from "./services/MatchService.js";
+import {
+    sweepBotFills,
+    finishBotMatch,
+    replayBotFillForResume,
+    BOT_FILL_SWEEP_MS
+} from "./bots/botMatchmaking.js";
+import { BOT_MATCH_DISCLOSURE } from "../shared/constants/BotDisclosure.js";
 import MatchSettlementService
     from "./services/MatchSettlementService.js";
 import PoolMatchState, {
@@ -3491,8 +3498,10 @@ io.on("connection", (socket) => {
                 // with the same shared allowlist. This exists so
                 // a bad request gets a clean error without
                 // entering matchmaking, NOT as the security
-                // boundary.
-                if (!isAllowedEntryFee(entryFee)) {
+                // boundary. 0 is the practice queue (bot-filled,
+                // no stake): the same one exception join1v1
+                // makes, so the two gates cannot disagree.
+                if (entryFee !== 0 && !isAllowedEntryFee(entryFee)) {
 
                     socket.emit(
                         "matchmaking:error",
@@ -3545,7 +3554,18 @@ io.on("connection", (socket) => {
                         success: true,
                         action: result.action,
                         match: result.match,
-                        player: result.player
+                        player: result.player,
+                        // Practice queue only: the disclosure is
+                        // the server's own text (shared constant),
+                        // so the searching screen shows it rather
+                        // than a client-side copy. Paid joins carry
+                        // no disclosure — no bot can fill them.
+                        ...(result.practice === true
+                            ? {
+                                practice: true,
+                                disclosure: BOT_MATCH_DISCLOSURE
+                            }
+                            : {})
                     }
                 );
 
@@ -3643,6 +3663,72 @@ io.on("connection", (socket) => {
 
         }
     );
+
+    // =========================================================
+    // BOT MATCH RESULT (2026-12-13)
+    // =========================================================
+    //
+    // The local bot game ended on the human's client, which
+    // reports its winner. Identity is socket.data.userId from
+    // the verified handshake — data.userId is never read, so a
+    // client cannot finish someone else's match.
+    //
+    // This closes a PRACTICE bot match only (finishBotMatch
+    // refuses anything with an escrow, anything not PLAYING,
+    // and any reporter who is not the human seat). It moves no
+    // money: the winner here is a record and an audit entry, not
+    // a payout. A forged report can only lie about a free
+    // practice game the reporter played — the same trust a
+    // local PracticeMatch already runs on.
+    //
+    // Idempotent: a retried report for a finished match answers
+    // alreadyFinished instead of failing.
+    socket.on("botMatch:result", async (data) => {
+
+        const matchId = (data || {}).matchId;
+        const winnerUserId = (data || {}).winnerUserId;
+
+        if (typeof matchId !== "string" ||
+            typeof winnerUserId !== "string") {
+            return;
+        }
+
+        try {
+
+            const result = await finishBotMatch(pgPool, {
+                matchId,
+                winnerUserId,
+                reporterUserId: socket.data.userId
+            });
+
+            if (!result.ok) {
+
+                console.warn(
+                    `[bot-match] result refused match=${matchId} ` +
+                    `user=${socket.data.userId}: ${result.reason}`
+                );
+
+                return;
+
+            }
+
+            socket.emit("botMatch:finished", {
+                matchId,
+                winnerUserId: result.winnerUserId,
+                result: result.result,
+                alreadyFinished: result.alreadyFinished === true
+            });
+
+        } catch (error) {
+
+            console.error(
+                `[bot-match] result FAILED match=${matchId}: ` +
+                error.message
+            );
+
+        }
+
+    });
 
     // =========================================================
     // CANCEL MATCHMAKING
@@ -3826,7 +3912,28 @@ io.on("connection", (socket) => {
                 const session = paidGameSessions.get(matchId);
 
                 if (!session || !poolGames.has(matchId)) {
+
+                    // A bot match has no session and no poolGames
+                    // entry: its game is local. If the fill landed
+                    // while this socket was away, replay it so the
+                    // searching screen can start the game instead
+                    // of waiting on a match that already began.
+                    const replay = await replayBotFillForResume(
+                        pgPool, matchId, userId);
+
+                    if (replay) {
+                        socket.join(`match:${matchId}`);
+                        socket.emit("matchmaking:update", {
+                            matchId,
+                            action: "BOT_FILLED",
+                            bot: replay.bot,
+                            botUserId: replay.botUserId,
+                            players: replay.players
+                        });
+                    }
+
                     return;
+
                 }
 
                 for (const player of session.players) {
@@ -6335,6 +6442,144 @@ function startStaleMatchReaper() {
 }
 
 // ============================================================
+// BOT-FILL SWEEP (2026-12-13)
+// ============================================================
+//
+// Fills WAITING practice (0-fee) matches with a bot after
+// BOT_FILL_WAIT_MS. Same shape as the stale-match reaper above:
+// one timer, an overlap guard, a shutdown guard, and the same
+// worker accounting — but it never touches money. A fill only
+// ever seats a bot in a free match; paid matches are refused
+// inside fillWaitingMatchWithBot, not here.
+//
+// The room is told with matchmaking:update action BOT_FILLED,
+// carrying the bot's public identity + AI level, so the
+// searching screen can name the opponent and show the level
+// before the local game starts. The bot seat is appended to
+// the players list by hand: MatchService.getPlayers joins
+// users, and a bot has no users row, so the join drops it.
+
+let botFillTimer = null;
+let botFillRunning = false;
+
+async function runBotFillOnce(label) {
+
+    if (isShuttingDown()) {
+        noteWorkerRejected();
+        console.log(
+            `[bot-match] shutting down - fill sweep ${label} ` +
+            "not started"
+        );
+        return null;
+    }
+
+    if (botFillRunning) {
+        console.warn(
+            `[bot-match] fill sweep still running - ${label} skipped`
+        );
+        return null;
+    }
+
+    botFillRunning = true;
+
+    const leaveWorker = enterWorker(WORKER.BOT_FILL);
+
+    try {
+
+        const summary = await sweepBotFills(pgPool, {
+            livePlayers: Object.keys(onlinePlayers).length
+        });
+
+        for (const filled of summary.filled || []) {
+
+            const roomCode = `match:${filled.matchId}`;
+
+            let players = [];
+
+            try {
+                players = (await MatchService.getPlayers(
+                    filled.matchId
+                )).map((p) => ({
+                    userId: p.user_id,
+                    username: p.username,
+                    rating: Number.isInteger(p.rating) ? p.rating : null
+                }));
+            } catch (error) {
+                console.error(
+                    `[bot-match] seat names unavailable ` +
+                    `match=${filled.matchId}: ${error.message}`
+                );
+            }
+
+            // The bot's seat, which getPlayers drops (no users
+            // row). Rating is null by design: the bot's trophies
+            // are not a rating, and the searching screen leaves
+            // the line empty rather than guess.
+            players.push({
+                userId: filled.botUserId,
+                username: filled.bot.username,
+                rating: null
+            });
+
+            io.to(roomCode).emit("matchmaking:update", {
+                matchId: filled.matchId,
+                action: "BOT_FILLED",
+                bot: filled.bot,
+                botUserId: filled.botUserId,
+                players
+            });
+
+            console.log(
+                `[bot-match] sweep ${label} filled ` +
+                `match=${filled.matchId} ` +
+                `bot=${filled.bot.username} ` +
+                `level=${filled.bot.aiLevel}`
+            );
+
+        }
+
+        return summary;
+
+    } catch (error) {
+
+        console.error(
+            `[bot-match] fill sweep ${label} crashed: ` +
+            error.message
+        );
+
+        return null;
+
+    } finally {
+
+        botFillRunning = false;
+
+        leaveWorker();
+
+    }
+
+}
+
+function startBotFillSweeper() {
+
+    if (botFillTimer) {
+        return botFillTimer;
+    }
+
+    botFillTimer = setInterval(
+        () => runBotFillOnce("tick"),
+        BOT_FILL_SWEEP_MS
+    );
+
+    // Does not hold the process open on its own.
+    if (typeof botFillTimer.unref === "function") {
+        botFillTimer.unref();
+    }
+
+    return botFillTimer;
+
+}
+
+// ============================================================
 // DURABLE PLAYING ABANDONMENT SWEEP
 // ============================================================
 //
@@ -6720,6 +6965,11 @@ export function startServer(options = {}) {
     runReaperOnce("startup");
 
     startStaleMatchReaper();
+
+    // Bot fills for WAITING practice matches (free only — the
+    // fill itself refuses paid matches). Started with the
+    // reaper because it sweeps the same WAITING rows.
+    startBotFillSweeper();
 
     // ---- DURABLE PLAYING ABANDONMENT ----
     //

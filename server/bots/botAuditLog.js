@@ -18,6 +18,8 @@ export const BOT_AUDIT_MAX_ENTRIES = 10000;
 
 const REQUIRED_FIELDS = ["matchId", "botId", "botPersona", "hiddenPointBand", "aiLevel", "stake", "result"];
 
+const CREATION_FIELDS = ["matchId", "botId", "botPersona", "hiddenPointBand", "aiLevel", "stake"];
+
 function validate(entry) {
     if (!entry || typeof entry !== "object") return "entry must be an object";
     for (const field of REQUIRED_FIELDS) {
@@ -27,6 +29,27 @@ function validate(entry) {
     }
     if (!["PLAYER_WIN", "BOT_WIN", "DRAW"].includes(entry.result)) {
         return `result must be PLAYER_WIN, BOT_WIN or DRAW, got ${entry.result}`;
+    }
+    if (typeof entry.stake !== "number" || entry.stake < 0) {
+        return "stake must be a non-negative number (USDT)";
+    }
+    return null;
+}
+
+/**
+ * A creation entry: same fields as record() except `result`,
+ * which is not known until the match ends. Validates the rest
+ * so a creation can never be half-recorded either.
+ */
+function validateCreation(entry) {
+    if (!entry || typeof entry !== "object") return "entry must be an object";
+    for (const field of CREATION_FIELDS) {
+        if (entry[field] === undefined || entry[field] === null || entry[field] === "") {
+            return `missing required field: ${field}`;
+        }
+    }
+    if (entry.result !== undefined && entry.result !== null) {
+        return "a creation entry carries no result yet — use recordResult() at settlement";
     }
     if (typeof entry.stake !== "number" || entry.stake < 0) {
         return "stake must be a non-negative number (USDT)";
@@ -61,11 +84,69 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
                 // Assignment source: "hidden-point" or a fallback —
                 // the audit must be able to tell them apart.
                 assignmentSource: entry.assignmentSource || null,
-                playerId: entry.playerId || null
+                playerId: entry.playerId || null,
+                // A finished entry; a creation entry (recordCreation)
+                // carries "CREATED" until recordResult() settles it.
+                status: "SETTLED"
             };
             entries.push(stored);
             while (entries.length > BOT_AUDIT_MAX_ENTRIES) entries.shift();
             return { ok: true, seq: stored.seq };
+        },
+
+        /**
+         * Record a bot match at creation (fill time), before the
+         * result exists. The entry is completed later by
+         * recordResult(). An audit failure here must never roll
+         * back a match: the caller records AFTER the fill COMMITs
+         * and treats { ok: false } as a log gap, not a match
+         * failure.
+         */
+        recordCreation(entry) {
+            const error = validateCreation(entry);
+            if (error) return { ok: false, error };
+            const stored = {
+                seq: entries.length === 0 ? 1 : entries[entries.length - 1].seq + 1,
+                at: now(),
+                matchId: entry.matchId,
+                botId: entry.botId,
+                botPersona: entry.botPersona,
+                hiddenPointBand: entry.hiddenPointBand,
+                aiLevel: entry.aiLevel,
+                stake: entry.stake,
+                stakeBand: entry.stakeBand || null,
+                result: null,
+                playerWon: null,
+                assignmentSource: entry.assignmentSource || null,
+                playerId: entry.playerId || null,
+                status: "CREATED"
+            };
+            entries.push(stored);
+            while (entries.length > BOT_AUDIT_MAX_ENTRIES) entries.shift();
+            return { ok: true, seq: stored.seq };
+        },
+
+        /**
+         * Complete a creation entry with the match result. Refuses
+         * an unknown seq, a bad result, and a second result for the
+         * same match — a match settles once, and a duplicate report
+         * must not rewrite its audit. Like recordCreation, the
+         * caller treats { ok: false } as a log gap: the match
+         * already finished, the audit just missed it.
+         */
+        recordResult(seq, result) {
+            if (!["PLAYER_WIN", "BOT_WIN", "DRAW"].includes(result)) {
+                return { ok: false, error: `result must be PLAYER_WIN, BOT_WIN or DRAW, got ${result}` };
+            }
+            const found = entries.find((e) => e.seq === seq);
+            if (!found) return { ok: false, error: `no audit entry with seq ${seq}` };
+            if (found.result !== null) {
+                return { ok: false, error: `audit entry ${seq} already has result ${found.result}` };
+            }
+            found.result = result;
+            found.playerWon = result === "PLAYER_WIN";
+            found.status = "SETTLED";
+            return { ok: true, seq };
         },
 
         count() { return entries.length; },
@@ -83,7 +164,10 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
          */
         rollingPlayerWinRate({ band = null, persona = null, stakeBand = null, window = 20 } = {}) {
             const filtered = entries.filter((e) =>
-                e.result !== "DRAW" &&
+                // A CREATED entry has no result yet: it is a match
+                // still being played, not a loss. Counting it would
+                // drag the rate down for every open match.
+                e.result !== null && e.result !== "DRAW" &&
                 (band === null || e.hiddenPointBand === band) &&
                 (persona === null || e.botPersona === persona) &&
                 (stakeBand === null || e.stakeBand === stakeBand)
@@ -94,7 +178,7 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
 
         /** Totals for an internal dashboard: never sent to players. */
         summary() {
-            const decisive = entries.filter((e) => e.result !== "DRAW");
+            const decisive = entries.filter((e) => e.result !== null && e.result !== "DRAW");
             const byPersona = {};
             const byBand = {};
             for (const e of entries) {

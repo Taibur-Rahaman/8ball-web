@@ -670,17 +670,37 @@ static async readyAndCheckMatch(
     // ADD PLAYER
     // =========================================================
 
+    /**
+     * Seats a player in a match WITHOUT touching a wallet or an
+     * escrow: the free path. Used by the practice bot queue
+     * (MatchmakingService.joinPracticeQueue) and the dev REST
+     * endpoint; paid joins go through joinPaidMatch instead.
+     *
+     * @param {string} matchId
+     * @param {string} userId
+     * @param {number} seatNumber
+     * @param {import("pg").PoolClient} [externalClient] - when
+     *   supplied, every statement runs on the caller's connection
+     *   and the caller owns BEGIN/COMMIT/ROLLBACK/release (the
+     *   same pattern joinPaidMatch uses). Omit for standalone use.
+     */
     static async addPlayer(
         matchId,
         userId,
-        seatNumber
+        seatNumber,
+        externalClient = null
     ) {
 
-        const client = await pool.connect();
+        const client =
+            externalClient || await pool.connect();
+
+        const ownsTransaction = !externalClient;
 
         try {
 
-            await client.query("BEGIN");
+            if (ownsTransaction) {
+                await client.query("BEGIN");
+            }
 
             // -------------------------------------------------
             // Lock match
@@ -841,19 +861,28 @@ static async readyAndCheckMatch(
                 ]
             );
 
-            await client.query("COMMIT");
+            if (ownsTransaction) {
+                await client.query("COMMIT");
+            }
 
             return playerResult.rows[0];
 
         } catch (error) {
 
-            await client.query("ROLLBACK");
+            // When enlisted in a caller's transaction, the caller
+            // rolls back. Rolling back here would abort work the
+            // caller may still be reasoning about.
+            if (ownsTransaction) {
+                await client.query("ROLLBACK");
+            }
 
             throw error;
 
         } finally {
 
-            client.release();
+            if (ownsTransaction) {
+                client.release();
+            }
 
         }
 

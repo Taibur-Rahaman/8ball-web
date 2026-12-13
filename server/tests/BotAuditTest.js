@@ -12,6 +12,11 @@
 //   C  rolling player win rate, overall and filtered
 //   D  summary totals for the internal dashboard
 //   E  scheduler: off-peak fills, peak prefers real players
+//   F  assignment: hidden point -> band -> level (botAssignment)
+//   G  creation/result lifecycle (2026-12-13, bot matchmaking):
+//      recordCreation at the fill, recordResult at the finish,
+//      and a CREATED entry is a match still being played — never
+//      a loss in the rolling rate or the summary
 //
 // Run: node server/tests/BotAuditTest.js
 
@@ -221,6 +226,62 @@ console.log("  -- F. bot assignment from the hidden point --");
     check("F7 the disclosure names AI opponents, stake scaling and the house edge — never a 50/50",
         /AI player/.test(BOT_MATCH_DISCLOSURE) && /not a fair 50\/50/.test(BOT_MATCH_DISCLOSURE) &&
         /stake/.test(BOT_MATCH_DISCLOSURE));
+}
+
+// ============================================================
+console.log("\n  -- G. creation/result lifecycle --");
+// ============================================================
+
+{
+    const log = createBotAuditLog({ now: () => "2026-12-13T10:00:00.000Z" });
+
+    const created = log.recordCreation(entry({
+        matchId: "m-10", result: undefined, stake: 0, stakeBand: "practice"
+    }));
+    check("G1 recordCreation records a CREATED entry with no result yet",
+        created.ok === true && typeof created.seq === "number" &&
+        log.recent(1)[0].status === "CREATED" &&
+        log.recent(1)[0].result === null);
+
+    check("G2 a creation entry carries a result refuses it",
+        log.recordCreation(entry({
+            matchId: "m-11", result: "PLAYER_WIN"
+        })).ok === false);
+
+    check("G3 a CREATED entry is not a loss: the rolling rate stays null and the summary counts no decisive result",
+        log.rollingPlayerWinRate({}) === null &&
+        log.summary().total === 1 && log.summary().decisive === 0 &&
+        log.summary().playerWinRate === null);
+
+    const settled = log.recordResult(created.seq, "PLAYER_WIN");
+    check("G4 recordResult settles the creation entry",
+        settled.ok === true &&
+        log.recent(1)[0].result === "PLAYER_WIN" &&
+        log.recent(1)[0].status === "SETTLED");
+
+    check("G5 the settled entry now counts in the rolling rate and the summary",
+        log.rollingPlayerWinRate({}) === 1 &&
+        log.summary().decisive === 1 && log.summary().playerWinRate === 1 &&
+        log.summary().total === 1);
+
+    check("G6 a second result for the same entry is refused, and the first result stands",
+        log.recordResult(created.seq, "BOT_WIN").ok === false &&
+        log.recent(1)[0].result === "PLAYER_WIN");
+
+    check("G7 a result for an unknown seq is refused",
+        log.recordResult(999999, "PLAYER_WIN").ok === false);
+
+    check("G8 a bad result value is refused",
+        log.recordResult(created.seq, "MAYBE").ok === false);
+
+    // A second match, still being played, beside the settled one.
+    log.recordCreation(entry({
+        matchId: "m-12", result: undefined, stake: 0, stakeBand: "practice"
+    }));
+    check("G9 an open match beside a settled one is still excluded from the rate",
+        log.rollingPlayerWinRate({}) === 1 &&
+        log.summary().total === 2 && log.summary().decisive === 1 &&
+        log.summary().playerWinRate === 1);
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

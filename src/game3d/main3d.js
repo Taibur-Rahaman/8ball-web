@@ -407,6 +407,109 @@ async function startPractice(level, lobbyView) {
 }
 
 /**
+ * A bot match: the practice queue filled (2026-12-13).
+ *
+ * The same table as practice — the game is local, the bot's turns
+ * are driven by BotMatch (adaptiveBot + PracticeAI), and the
+ * result is reported to the server once, at game over, so the
+ * match row can close. No escrow, no wallet, no ready handshake:
+ * the server already moved the row to PLAYING when it filled.
+ *
+ * `players` carries the bot seat's user id (the server's
+ * BOT_FILLED payload); the driver needs it to report the winner.
+ * If it is missing the game cannot be reported, so it refuses
+ * rather than start a match that would strand the row.
+ */
+async function startBotMatch({ matchId, bot, botUserId, players }) {
+
+    refreshEquippedCue();
+
+    // Nobody to talk to at a bot table.
+    if (emoteBar) {
+        emoteBar.setActive(false);
+    }
+
+    const humanUserId = AuthClient.userId;
+
+    const seatId = botUserId ||
+        (Array.isArray(players)
+            ? (players.find((p) => p && p.userId !== humanUserId) || {})
+                .userId
+            : null);
+
+    if (!matchId || !bot || !seatId || !humanUserId) {
+        console.warn(
+            "[bot-match] fill arrived without an id to play or " +
+            "report — staying in the lobby.");
+        return false;
+    }
+
+    // A practice game gives the table back first, the way a real
+    // match does: the computer's name, the turn gate and the
+    // practice HUD must not carry into a bot match.
+    if (practice && practice.active) {
+        practice.stop();
+    }
+
+    if (botMatch && botMatch.active) {
+        botMatch.stop();
+    }
+
+    if (!gameplay || gameplay.isNetworkMatch || !viewState) {
+        return false;
+    }
+
+    // The table's own look, whatever venue was last played.
+    if (pool && typeof pool.applyEnvironmentForEntryFee === "function") {
+        pool.applyEnvironmentForEntryFee(null);
+    }
+
+    const { createBotMatch } = await import("./bots/BotMatch.js");
+
+    // Re-checked after the import: a real match may have started
+    // while the module loaded, and a bot game must never take a
+    // table a network match owns.
+    if (!gameplay || gameplay.isNetworkMatch || !viewState) {
+        return false;
+    }
+
+    const driver = createBotMatch(gameplay, {
+        matchId,
+        bot,
+        botUserId: seatId,
+        humanUserId,
+        onGameOver: ({ winnerUserId }) => {
+            // Once, at the end, fire-and-forget: the server closes
+            // the row and the audit gets its result. A failed
+            // report leaves the row PLAYING — residue, no money.
+            network.reportBotMatchResult(matchId, winnerUserId);
+        },
+        onLeave: () => {
+            botMatch = null;
+            viewState.show(VIEW.LOBBY);
+        }
+    });
+
+    botMatch = driver;
+
+    if (!driver.start()) {
+        botMatch = null;
+        return false;
+    }
+
+    // The searching screen is done: clear the search state the
+    // way a network match does, and open the table.
+    if (shell) {
+        shell.onMatchStarted();
+    }
+
+    viewState.show(VIEW.MATCH);
+
+    return true;
+
+}
+
+/**
  * Paints the venue a stake will play in while the player waits for
  * an opponent (2026-12-07), so the match opens on its own rail
  * without a pause. A moment after the tap, so the searching screen
@@ -469,6 +572,10 @@ let shell = null;
 // A practice game against the computer (2026-12-07), built with the
 // table in startEngine(); null until then. See PracticeMatch.
 let practice = null;
+
+// A bot match from the practice queue (2026-12-13), built on the
+// fill in startBotMatch(); null until then. See BotMatch.
+let botMatch = null;
 
 // The signed-in player's username for their practice seat, once
 // read from their profile: { userId, name }. Kept with the userId so
@@ -602,6 +709,12 @@ function beginWatching(payload) {
 
     if (practice && practice.active) {
         practice.stop();
+    }
+
+    // A bot match gives the table back the same way (2026-12-13):
+    // its names, gate and HUD must not carry into a watched match.
+    if (botMatch && botMatch.active) {
+        botMatch.stop();
     }
 
     network.matchId = payload.matchId;
@@ -757,6 +870,11 @@ function startNetworkMatch() {
     // carry into a real match.
     if (practice && practice.active) {
         practice.stop();
+    }
+
+    // A bot match gives the table back the same way (2026-12-13).
+    if (botMatch && botMatch.active) {
+        botMatch.stop();
     }
 
     const adapter = gameplay.initializeNetwork(
@@ -1761,6 +1879,15 @@ async function boot() {
                 practice.stop();
             }
 
+            // A bot match ends the same way (2026-12-13): leaving
+            // the table leaves the match. The server row stays
+            // PLAYING — residue, no money — until a report closes
+            // it, which a left match never sends.
+            if (botMatch && botMatch.active &&
+                viewState.getCurrentView() !== VIEW.MATCH) {
+                botMatch.stop();
+            }
+
             // Reconciled from the view that is ACTUALLY current,
             // not from `name`: show() refuses an unknown or
             // unregistered view and leaves the previous one in
@@ -1886,6 +2013,16 @@ async function boot() {
 
         searchingFee.className = "p3d-search__fee";
 
+        // The disclosure (2026-12-13): the server's BOT_MATCH_
+        // DISCLOSURE words, shown while the practice queue waits.
+        // Set by setDisclosure from the matchmaking:joined payload;
+        // empty — and the line hidden — for a paid search. One
+        // literal (shared/constants/BotDisclosure.js), set as
+        // textContent, never markup.
+        const searchingDisclosure = document.createElement("div");
+
+        searchingDisclosure.className = "p3d-search__disclosure";
+
         // The OPPONENT FOUND panel. Hidden until both seats are
         // filled. Player identity is shown by SEAT, not by name:
         // the session payload carries userId and seatNumber only,
@@ -1924,6 +2061,15 @@ async function boot() {
 
         searchingRatings.className = "p3d-search__ratings";
 
+        // The AI level (2026-12-13): EASY / MEDIUM / HARD / PRO,
+        // shown once the practice queue fills with a bot — BEFORE
+        // the game starts. Set by setAiLevel from the BOT_FILLED
+        // payload; empty for a paid match. The level enum only:
+        // the hidden point never reaches this screen.
+        const searchingAiLevel = document.createElement("div");
+
+        searchingAiLevel.className = "p3d-search__ai-level";
+
         const searchingFair = document.createElement("div");
 
         searchingFair.className = "p3d-search__fair";
@@ -1953,9 +2099,11 @@ async function boot() {
             searchingTitle,
             searchingRoom,
             searchingFee,
+            searchingDisclosure,
             searchingClock,
             searchingVs,
             searchingRatings,
+            searchingAiLevel,
             searchingFair,
             searchingStatus,
             cancelButton
@@ -2776,16 +2924,27 @@ async function boot() {
                 // Entry, and what the winner is paid once the fee
                 // is off the pot (2026-12-08) - the same figure the
                 // venue card shows, from the same function.
+                //
+                // Practice (2026-12-13): entryFeeUnits 0 is the free
+                // queue — no stake, no prize, so the entry/winner
+                // line would be a lie. The fee line says so instead.
                 searchingFee.textContent = tier
-                    ? `Entry ${formatUsdt(tier.entryFeeUnits, { group: true })}` +
-                      ` · winner gets ${formatUsdt(winnerPrizeUnits(tier), { group: true })}` +
-                      ` after the ${platformFeePercentText()} fee`
+                    ? (tier.entryFeeUnits === 0
+                        ? "Free practice · no stake, no prize"
+                        : `Entry ${formatUsdt(tier.entryFeeUnits, { group: true })}` +
+                          ` · winner gets ${formatUsdt(winnerPrizeUnits(tier), { group: true })}` +
+                          ` after the ${platformFeePercentText()} fee`)
                     : "";
 
                 // A new search: the clock starts again from 0:00 and
-                // the opponent's seat forgets the last name.
+                // the opponent's seat forgets the last name — and
+                // the bot lines forget the last search, so a paid
+                // search never inherits a practice disclosure or a
+                // level from the search before it.
                 searchingThem.textContent = "OPPONENT";
                 searchingRatings.textContent = "";
+                searchingAiLevel.textContent = "";
+                searchingDisclosure.textContent = "";
 
                 if (tier) {
                     startSearchClock();
@@ -2801,8 +2960,7 @@ async function boot() {
              * matchmaking:update (AppShell probes for this). Shown
              * as text, never as markup.
              */
-            setOpponent(name, rating = null, myRating = null) {
-                const clean = typeof name === "string" ? name.trim() : "";
+            setOpponent(name, rating = null, myRating = null) {                const clean = typeof name === "string" ? name.trim() : "";
                 searchingThem.textContent = clean || "OPPONENT";
 
                 // Both ratings, as the server sent them with the
@@ -2817,6 +2975,32 @@ async function boot() {
                         ? `Their rating ${theirs.toLocaleString("en-US")}`
                         : `Your rating ${mine.toLocaleString("en-US")}` +
                           ` · theirs ${theirs.toLocaleString("en-US")}`);
+            },
+
+            /**
+             * The AI level for a bot match (2026-12-13), from the
+             * server's BOT_FILLED payload. The level enum only —
+             * EASY / MEDIUM / HARD / PRO — shown BEFORE the game
+             * starts; anything else leaves the line empty rather
+             * than display a value the server never sent.
+             */
+            setAiLevel(level) {
+                const shown = ["EASY", "MEDIUM", "HARD", "PRO"]
+                    .includes(level)
+                    ? `AI LEVEL: ${level}`
+                    : "";
+                searchingAiLevel.textContent = shown;
+            },
+
+            /**
+             * The disclosure (2026-12-13): the server's
+             * BOT_MATCH_DISCLOSURE words, from the
+             * matchmaking:joined payload. Shown as text, never as
+             * markup; an empty value clears the line.
+             */
+            setDisclosure(text) {
+                searchingDisclosure.textContent =
+                    typeof text === "string" ? text : "";
             },
 
             /**
@@ -3110,6 +3294,15 @@ async function boot() {
         lobbyView.onPractice = (level) => {
             startPractice(level, lobbyView).catch((error) => {
                 console.error("[practice] could not start:", error);
+            });
+        };
+
+        // BOT MATCH (2026-12-13): the practice queue filled. The
+        // local bot game starts from here — no ready handshake, no
+        // paidGame:started.
+        shell.onBotMatchFound = (info) => {
+            startBotMatch(info).catch((error) => {
+                console.error("[bot-match] could not start:", error);
             });
         };
 

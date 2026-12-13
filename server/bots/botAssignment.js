@@ -36,17 +36,11 @@ import { stakeBandFor, SKILL_FLOOR, SKILL_CAP } from "../services/SkillPointServ
 import { UNITS_PER_USDT } from "../config/stakes.js";
 import { aiLevelForHiddenPoint } from "../../src/game3d/bots/hiddenPoint.js";
 
-/**
- * Player-facing disclosure (§6/§7 — REQUIRED before any paid
- * bot match). Bots must be disclosed in Terms / the matchmaking
- * notice; a bot or stake-scaled match must never be presented
- * as a fair 50/50 match against a real player.
- */
-export const BOT_MATCH_DISCLOSURE = "You may be matched with an AI player. " +
-    "AI difficulty adapts to your skill and to the stake tier, and the house " +
-    "targets winning most matches — roughly 60-70% at normal stakes and more " +
-    "at higher stakes. This is not a fair 50/50 match. The AI level for this " +
-    "match is shown before you join.";
+// The disclosure literal lives in shared/constants so the client
+// shows the same words the server sends (2026-12-13, bot
+// matchmaking wiring). Re-exported here so existing import sites
+// (tests, botMatchmaking) keep working unchanged.
+export { BOT_MATCH_DISCLOSURE } from "../../shared/constants/BotDisclosure.js";
 
 /**
  * Assign the bot AI for one player at one stake.
