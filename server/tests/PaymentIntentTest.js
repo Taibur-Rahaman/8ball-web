@@ -77,6 +77,17 @@ const read = (relative) =>
 
 const ONE_USDT = 1_000_000;
 
+// ---- 13 Dec 2026, NETWORK_UNSUPPORTED fix ----
+//
+// Every valid-amount post below is 10 USDT or more: the
+// platform deposit minimum is 10 USDT and the stand-in
+// provider enforces it through the real checkDepositMinimum,
+// exactly as the real client does. Fixture amounts that were
+// 1, 2, 5 or 8 USDT were raised to the minimum for that
+// reason; the invalid-amount table in section F is untouched
+// (those posts are refused by createIntent before any
+// provider is reached).
+
 console.log("\nDEPOSIT INTENTS\n");
 
 // ============================================================
@@ -128,8 +139,26 @@ try {
     await (await import("./support/compliancePolicy.js"))
         .allowRealMoneyForTests();
 
-    const intentRoutes =
-        (await import("../routes/paymentIntents.routes.js")).default;
+    // ---- 13 Dec 2026, NETWORK_UNSUPPORTED fix ----
+    //
+    // The route is built with the test deposit opener (the real
+    // openDeposit, the test allowlist, a stand-in provider - see
+    // support/fakeDepositProvider.js). The production default
+    // would refuse every creation here: no network is configured
+    // and no provider key exists in a test process, which is the
+    // correct posture - and the reason these suites crashed with
+    // 400 NETWORK_UNSUPPORTED before this seam existed. The
+    // compliance policy above is the same pattern: an approved
+    // stand-in for this process only.
+    const { createPaymentIntentsRouter } =
+        await import("../routes/paymentIntents.routes.js");
+
+    const { createTestOpenDeposit } =
+        await import("./support/fakeDepositProvider.js");
+
+    const intentRoutes = createPaymentIntentsRouter({
+        openDeposit: createTestOpenDeposit()
+    });
 
     const {
         createIntent,
@@ -416,7 +445,7 @@ try {
         String(aliceToken));
 
     const created = await post(
-        { amount: 5 * ONE_USDT, currency: "USDT" }, aliceToken);
+        { amount: 10 * ONE_USDT, currency: "USDT" }, aliceToken);
 
     check("C1 an authenticated creation answers 201",
         created.status === 201, JSON.stringify(created));
@@ -426,7 +455,7 @@ try {
         JSON.stringify(created.json));
 
     check("C3 the response carries the amount and expiry",
-        created.json.amount === String(5 * ONE_USDT) &&
+        created.json.amount === String(10 * ONE_USDT) &&
         created.json.currency === "USDT" &&
         typeof created.json.expiresAt === "string");
 
@@ -451,7 +480,7 @@ try {
 
     // ---- THE ATTACK THIS TABLE EXISTS TO STOP ----
     const nominated = await post({
-        amount: 5 * ONE_USDT,
+        amount: 10 * ONE_USDT,
         userId: mallory,
         user_id: mallory,
         walletId: mallory,
@@ -551,7 +580,7 @@ try {
              WHERE user_id = $1`, [bob]) === 0);
 
     check("F3 an omitted currency defaults to USDT",
-        (await post({ amount: ONE_USDT }, bobToken)).status === 201 &&
+        (await post({ amount: 10 * ONE_USDT }, bobToken)).status === 201 &&
         (await one(`SELECT currency FROM deposit_intents
                     WHERE user_id = $1`, [bob])).currency === "USDT");
 
@@ -572,14 +601,14 @@ try {
     const first3 = [];
 
     for (let i = 0; i < MAX_ACTIVE_INTENTS; i += 1) {
-        first3.push(await post({ amount: ONE_USDT }, carolToken));
+        first3.push(await post({ amount: 10 * ONE_USDT }, carolToken));
     }
 
     check("G1 the first three are accepted",
         first3.every((r) => r.status === 201),
         JSON.stringify(first3.map((r) => r.status)));
 
-    const fourth = await post({ amount: ONE_USDT }, carolToken);
+    const fourth = await post({ amount: 10 * ONE_USDT }, carolToken);
 
     check("G2 the fourth is refused with 409",
         fourth.status === 409 &&
@@ -600,7 +629,7 @@ try {
              SELECT id FROM deposit_intents WHERE user_id = $1
              LIMIT 1)`, [carol]);
 
-    const afterExpiry = await post({ amount: ONE_USDT }, carolToken);
+    const afterExpiry = await post({ amount: 10 * ONE_USDT }, carolToken);
 
     check("G4 an EXPIRED-by-time slot is freed without waiting " +
         "for cleanup",
@@ -625,10 +654,10 @@ try {
     const daveToken = tokenFor(dave);
 
     const racers = await Promise.all([
-        post({ amount: ONE_USDT }, daveToken),
-        post({ amount: ONE_USDT }, daveToken),
-        post({ amount: ONE_USDT }, daveToken),
-        post({ amount: ONE_USDT }, daveToken)
+        post({ amount: 10 * ONE_USDT }, daveToken),
+        post({ amount: 10 * ONE_USDT }, daveToken),
+        post({ amount: 10 * ONE_USDT }, daveToken),
+        post({ amount: 10 * ONE_USDT }, daveToken)
     ]);
 
     const accepted = racers.filter((r) => r.status === 201);
@@ -659,10 +688,10 @@ try {
     const frankToken = tokenFor(frank);
 
     const crossed = await Promise.all([
-        post({ amount: ONE_USDT }, erinToken),
-        post({ amount: 2 * ONE_USDT }, frankToken),
-        post({ amount: ONE_USDT }, erinToken),
-        post({ amount: 2 * ONE_USDT }, frankToken)
+        post({ amount: 10 * ONE_USDT }, erinToken),
+        post({ amount: 20 * ONE_USDT }, frankToken),
+        post({ amount: 10 * ONE_USDT }, erinToken),
+        post({ amount: 20 * ONE_USDT }, frankToken)
     ]);
 
     check("H5 concurrent creations by two users all succeed",
@@ -683,7 +712,7 @@ try {
         await num(
             `SELECT COUNT(*)::int AS n FROM deposit_intents
              WHERE user_id = $1 AND amount = $2`,
-            [erin, 2 * ONE_USDT]) === 0);
+            [erin, 20 * ONE_USDT]) === 0);
 
     // ========================================================
     section("I. the creation rate limit holds");
@@ -700,7 +729,7 @@ try {
 
     for (let i = 0; i < MAX_CREATIONS_PER_WINDOW + 2; i += 1) {
 
-        attempts.push(await post({ amount: ONE_USDT }, graceToken));
+        attempts.push(await post({ amount: 10 * ONE_USDT }, graceToken));
 
         // Free the ACTIVE cap so the RATE limit is what bites.
         await db.query(
@@ -748,7 +777,7 @@ try {
     const heidiToken = tokenFor(heidi);
 
     await post({ amount: 40 * ONE_USDT }, heidiToken);
-    await post({ amount: ONE_USDT }, heidiToken);
+    await post({ amount: 10 * ONE_USDT }, heidiToken);
     await post({ amount: 0 }, heidiToken);
 
     const after = {
@@ -850,8 +879,25 @@ try {
     check("K7 the beneficiary never comes from the body",
         !/req\.body\.(userId|user_id|walletId|email|username)/
             .test(route) &&
-        /createIntent\(\s*req\.userId/.test(route),
+        /openDeposit\w*\(\s*req\.userId,\s*req\.body\)/.test(route),
         "the route must pass req.userId, never a body field");
+
+    // ---- RE-BASED 13 Dec 2026 (NETWORK_UNSUPPORTED fix) ----
+    //
+    // K7 used to assert createIntent(req.userId in the route.
+    // That call shape ended when the rail was introduced: the
+    // route calls openDeposit(req.userId, req.body) and the rail
+    // forwards the userId to createIntent. The property pinned
+    // is unchanged - the token's userId as the first argument,
+    // never a body field - only the call site moved one layer
+    // out. K7b pins the second half of the chain so the
+    // re-baseline cannot hide a dropped argument.
+    const railRaw = read("server/payments/DepositRailService.js");
+
+    check("K7b the rail forwards that userId to createIntent",
+        /createIntent\(\s*userId\s*,/.test(
+            railRaw.replace(/\/\*[\s\S]*?\*\//g, "\n")),
+        "openDeposit must pass its userId on, not invent one");
 
     check("K8 the service takes userId as a separate argument",
         /export async function createIntent\(\s*userId/

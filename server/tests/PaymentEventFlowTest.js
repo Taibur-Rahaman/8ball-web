@@ -88,7 +88,13 @@ const read = (relative) =>
 
 const ONE_USDT = 1_000_000;
 const START = 50 * ONE_USDT;
-const AMOUNT = 8 * ONE_USDT;
+
+// ---- 13 Dec 2026, NETWORK_UNSUPPORTED fix: AMOUNT sits at
+// the 10 USDT platform deposit minimum. The stand-in provider
+// enforces the minimum through the real checkDepositMinimum,
+// exactly as the real client does; a smaller fixture amount
+// would be refused before any intent exists.
+const AMOUNT = 10 * ONE_USDT;
 
 // Set BEFORE the webhook router is imported. Not a real
 // credential; there is still no payment provider.
@@ -150,8 +156,26 @@ try {
     await (await import("./support/compliancePolicy.js"))
         .allowRealMoneyForTests();
 
-    const intentRoutes =
-        (await import("../routes/paymentIntents.routes.js")).default;
+    // ---- 13 Dec 2026, NETWORK_UNSUPPORTED fix ----
+    //
+    // The route is built with the test deposit opener (the real
+    // openDeposit, the test allowlist, a stand-in provider - see
+    // support/fakeDepositProvider.js). The production default
+    // would refuse every creation here: no network is configured
+    // and no provider key exists in a test process, which is the
+    // correct posture - and the reason these suites crashed with
+    // 400 NETWORK_UNSUPPORTED before this seam existed. The
+    // compliance policy above is the same pattern: an approved
+    // stand-in for this process only.
+    const { createPaymentIntentsRouter } =
+        await import("../routes/paymentIntents.routes.js");
+
+    const { createTestOpenDeposit } =
+        await import("./support/fakeDepositProvider.js");
+
+    const intentRoutes = createPaymentIntentsRouter({
+        openDeposit: createTestOpenDeposit()
+    });
 
     const webhookRoutes =
         (await import("../routes/payments.routes.js")).default;
@@ -780,17 +804,17 @@ try {
 
     const judy = await makeUser();
 
-    const judyIntent = await createIntentHttp(judy, 3 * ONE_USDT);
+    const judyIntent = await createIntentHttp(judy, 10 * ONE_USDT);
 
     const first = await deliverWebhook({
         provider: "TESTRAIL", externalId: nextExternalId(),
-        amount: 3 * ONE_USDT, currency: "USDT",
+        amount: 10 * ONE_USDT, currency: "USDT",
         network: TEST_NETWORK, finalised: true,
         reference: judyIntent.json.reference });
 
     const second = await deliverWebhook({
         provider: "TESTRAIL", externalId: nextExternalId(),
-        amount: 3 * ONE_USDT, currency: "USDT",
+        amount: 10 * ONE_USDT, currency: "USDT",
         network: TEST_NETWORK, finalised: true,
         reference: judyIntent.json.reference });
 
@@ -822,7 +846,7 @@ try {
 
     check("I4 the wallet moved by ONE deposit",
         await balanceOf(judy.id) ===
-            String(Number(judyBefore) + 3 * ONE_USDT),
+            String(Number(judyBefore) + 10 * ONE_USDT),
         `${judyBefore} -> ${await balanceOf(judy.id)}`);
 
     check("I5 exactly one ledger row",

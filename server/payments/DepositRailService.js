@@ -30,6 +30,7 @@ import {
 import { PROVIDER_ID } from "../providers/nowpayments/config.js";
 import {
     depositNetwork,
+    isSupportedNetwork,
     SUPPORTED_DEPOSIT_NETWORKS
 } from "../config/deposits.js";
 
@@ -45,12 +46,26 @@ export async function openDeposit(userId, request, options = {}) {
     const db = options.pool ?? pool;
     const create = options.createPayment ?? createPayment;
 
+    // ---- THE NETWORK ALLOWLIST IS A PARAMETER (13 Dec 2026,
+    // NETWORK_UNSUPPORTED fix) ----
+    //
+    // The same seam validateObservation and createPayment already
+    // provide (CP218): it defaults to SUPPORTED_DEPOSIT_NETWORKS,
+    // so production behaviour is unchanged - the rail still
+    // refuses every network that is not allowlisted. A test passes
+    // TEST_NETWORKS through the route factory instead, so the
+    // HTTP intent path is exercisable without activating a real
+    // chain or a live provider. The list is checked here AND
+    // handed to the provider call, so the two gates cannot
+    // disagree about which networks are open.
+    const networks = options.networks ?? SUPPORTED_DEPOSIT_NETWORKS;
+
     const network = typeof request?.network === "string" &&
         request.network.trim() !== ""
         ? request.network.trim().toUpperCase()
         : depositNetwork(env);
 
-    if (!network || !SUPPORTED_DEPOSIT_NETWORKS.includes(network)) {
+    if (!network || !isSupportedNetwork(network, networks)) {
         return { success: false, reason: RAIL_ERROR.NETWORK_UNSUPPORTED };
     }
 
@@ -68,7 +83,7 @@ export async function openDeposit(userId, request, options = {}) {
         network,
         amountUnits: Number(intent.amount),
         orderId: reference
-    }, { env });
+    }, { env, networks });
 
     if (provider.outcome === CREATE_OUTCOME.CREATED) {
 

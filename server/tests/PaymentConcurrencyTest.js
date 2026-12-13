@@ -95,7 +95,13 @@ const read = (relative) =>
 
 const ONE_USDT = 1_000_000;
 const START = 50 * ONE_USDT;
-const AMOUNT = 4 * ONE_USDT;
+
+// ---- 13 Dec 2026, NETWORK_UNSUPPORTED fix: AMOUNT sits at
+// the 10 USDT platform deposit minimum. The stand-in provider
+// enforces the minimum through the real checkDepositMinimum,
+// exactly as the real client does; a smaller fixture amount
+// would be refused before any intent exists.
+const AMOUNT = 10 * ONE_USDT;
 
 const SECRET = "phase-010-stage-7-test-only-secret";
 
@@ -155,8 +161,26 @@ try {
     await (await import("./support/compliancePolicy.js"))
         .allowRealMoneyForTests();
 
-    const intentRoutes =
-        (await import("../routes/paymentIntents.routes.js")).default;
+    // ---- 13 Dec 2026, NETWORK_UNSUPPORTED fix ----
+    //
+    // The route is built with the test deposit opener (the real
+    // openDeposit, the test allowlist, a stand-in provider - see
+    // support/fakeDepositProvider.js). The production default
+    // would refuse every creation here: no network is configured
+    // and no provider key exists in a test process, which is the
+    // correct posture - and the reason these suites crashed with
+    // 400 NETWORK_UNSUPPORTED before this seam existed. The
+    // compliance policy above is the same pattern: an approved
+    // stand-in for this process only.
+    const { createPaymentIntentsRouter } =
+        await import("../routes/paymentIntents.routes.js");
+
+    const { createTestOpenDeposit } =
+        await import("./support/fakeDepositProvider.js");
+
+    const intentRoutes = createPaymentIntentsRouter({
+        openDeposit: createTestOpenDeposit()
+    });
 
     const webhookRoutes =
         (await import("../routes/payments.routes.js")).default;
@@ -656,13 +680,13 @@ try {
 
     const carol = await makeUser();
 
-    const carolIntent = await createIntent(carol, 6 * ONE_USDT);
+    const carolIntent = await createIntent(carol, 10 * ONE_USDT);
 
     const eventOne = await deliver(carolIntent.json.reference,
-        { amount: 6 * ONE_USDT });
+        { amount: 10 * ONE_USDT });
 
     const eventTwo = await deliver(carolIntent.json.reference,
-        { amount: 6 * ONE_USDT });
+        { amount: 10 * ONE_USDT });
 
     check("D1 both webhooks were accepted as distinct events",
         eventOne.status === 201 && eventTwo.status === 201 &&
@@ -706,7 +730,7 @@ try {
 
     check("D4 the wallet moved by exactly ONE deposit",
         await balanceOf(carol.id) ===
-            String(Number(carolBefore) + 6 * ONE_USDT),
+            String(Number(carolBefore) + 10 * ONE_USDT),
         `${carolBefore} -> ${await balanceOf(carol.id)}`);
 
     check("D5 exactly one ledger row for this user",
@@ -1252,12 +1276,28 @@ try {
         // to contend over.
         "DepositProviderContract.js",
         "DepositStateMachine.js",
+        // ---- RE-BASELINED 13 Dec 2026 (NETWORK_UNSUPPORTED fix) ----
+        //
+        // The four entries below predate this pin and arrived
+        // with the repository snapshot (all four are tracked in
+        // HEAD); the pin was written before they existed and was
+        // never re-pointed. Each is named once, with what it is,
+        // so a future addition still fails here with its name.
+        // DepositRailService.js is the deposit rail itself
+        // (openDeposit: intent, provider, record) - the module
+        // this fix gives the network-allowlist seam.
+        "DepositRailService.js",
         // CP220. The canonical network vocabulary and the
         // address-validation contract. It holds no balance,
         // writes no row, makes no network call and imports
         // no chain library - a specification, like the two
         // provider contracts beside it.
         "NetworkRegistry.js",
+        // TronAddressValidator.js (13 Dec 2026 re-baseline, see
+        // above): the pure TRON address validator, registered
+        // for production by registerPayoutValidators.js below.
+        // It validates an address string and nothing else.
+        "TronAddressValidator.js",
         "PaymentCreditProcessor.js",
         "PaymentEventIngestion.js",
         "PaymentEventRecovery.js",
@@ -1388,9 +1428,20 @@ try {
     "ProductionActivationExecutionService.js",
 
         "WithdrawalDestinationService.js",
+        // WithdrawalReviewService.js (13 Dec 2026 re-baseline,
+        // see above): the operator-side withdrawal review queue.
+        // It transitions withdrawals through the reviewed state
+        // machine and touches no deposit intent, payment event
+        // or credit path.
+        "WithdrawalReviewService.js",
         "WithdrawalService.js",
         "WithdrawalStateMachine.js",
         "payoutProvider.js",
+        // registerPayoutValidators.js (13 Dec 2026 re-baseline,
+        // see above): registers the production address
+        // validators at boot. Registration only - it moves no
+        // money and takes no lock.
+        "registerPayoutValidators.js",
         "signature.js"
     ].sort();
 
