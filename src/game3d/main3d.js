@@ -3764,15 +3764,23 @@ function startFacebookSignIn(loginView, signedIn) {
         }
     };
 
+    // Settle either way: the button starts neutral/loading, so a
+    // disabled answer - or a failed/unparseable status fetch, the
+    // fallback - must actively switch it to SOON, and only an
+    // enabled answer switches it on (2026-12-14 SOON-flash fix).
     fetch(`${API_BASE}/auth/facebook/status`, { credentials: "same-origin" })
         .then((r) => r.json())
         .then((body) => {
-            if (body && body.success && body.enabled === true &&
-                typeof loginView.setProviderEnabled === "function") {
-                loginView.setProviderEnabled("facebook", true);
+            if (typeof loginView.setProviderEnabled === "function") {
+                loginView.setProviderEnabled("facebook",
+                    Boolean(body && body.success && body.enabled === true));
             }
         })
-        .catch(() => {});
+        .catch(() => {
+            if (typeof loginView.setProviderEnabled === "function") {
+                loginView.setProviderEnabled("facebook", false);
+            }
+        });
 
     const params = new URLSearchParams(window.location.search);
     const word = params.get("fb");
@@ -3855,15 +3863,23 @@ function startGoogleSignIn(loginView, signedIn) {
         }
     };
 
+    // Settle either way: the button starts neutral/loading, so a
+    // disabled answer - or a failed/unparseable status fetch, the
+    // fallback - must actively switch it to SOON, and only an
+    // enabled answer switches it on (2026-12-14 SOON-flash fix).
     fetch(`${API_BASE}/auth/google/status`, { credentials: "same-origin" })
         .then((r) => r.json())
         .then((body) => {
-            if (body && body.success && body.enabled === true &&
-                typeof loginView.setProviderEnabled === "function") {
-                loginView.setProviderEnabled("google", true);
+            if (typeof loginView.setProviderEnabled === "function") {
+                loginView.setProviderEnabled("google",
+                    Boolean(body && body.success && body.enabled === true));
             }
         })
-        .catch(() => {});
+        .catch(() => {
+            if (typeof loginView.setProviderEnabled === "function") {
+                loginView.setProviderEnabled("google", false);
+            }
+        });
 
     const params = new URLSearchParams(window.location.search);
     const word = params.get("google");

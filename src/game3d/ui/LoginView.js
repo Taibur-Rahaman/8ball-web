@@ -58,16 +58,22 @@ const REGISTER_FAILURE =
 //
 // Both now exist on the server (Facebook 2026-12-07, Google
 // 2026-12-11), each switched on by its settings. The shell asks
-// GET /api/auth/<provider>/status and calls
-// setProviderEnabled("<provider>", true) only when it is on; until
-// then the button stays as designed: SOON, and a tap says so in
-// words and leaves the form as it was - no request, no redirect,
-// no provider script loaded. When on, a tap hands the provider id
-// to onSocial - the shell sends the browser to the server's
-// sign-in route. No provider script is loaded on this page either
-// way. (2026-11-25, design-only origin: Google's and Facebook's
-// own SDKs would draw their official buttons, with their logos,
-// in this same spot - which is also why no logo is drawn here.)
+// GET /api/auth/<provider>/status and settles the button with
+// setProviderEnabled("<provider>", on). Until that answer lands
+// the state is UNKNOWN, so the button renders neutral/loading -
+// its own name only, disabled, aria-busy - and never claims SOON
+// or "not available yet" (2026-12-14: the old initial SOON flashed
+// on every cold load of an enabled provider, then vanished when
+// the status resolved). Only a settled off - status says disabled,
+// or the status fetch fails (the shell's fallback) - shows SOON,
+// and a tap then says so in words and leaves the form as it was:
+// no request, no redirect, no provider script loaded. When on, a
+// tap hands the provider id to onSocial - the shell sends the
+// browser to the server's sign-in route. No provider script is
+// loaded on this page either way. (2026-11-25, design-only origin:
+// Google's and Facebook's own SDKs would draw their official
+// buttons, with their logos, in this same spot - which is also
+// why no logo is drawn here.)
 const SOCIAL_PROVIDERS = Object.freeze([
     Object.freeze({ id: "google", name: "Google" }),
     Object.freeze({ id: "facebook", name: "Facebook" })
@@ -180,6 +186,8 @@ const CSS = `
     cursor: pointer;
 }
 .p3d-login__social-btn:hover { border-color: rgba(255, 255, 255, 0.34); }
+/* Pending the server's status answer: neutral, not unavailable. */
+.p3d-login__social-btn:disabled { opacity: 0.65; cursor: wait; }
 .p3d-login__social-btn:focus-visible {
     outline: 2px solid rgba(198, 255, 90, 0.6);
     outline-offset: 2px;
@@ -601,20 +609,30 @@ export default class LoginView {
         this.socialEl.appendChild(el("div", "p3d-login__or", "or"));
         this.socialButtons = {};
         this.socialEnabled = {};
+        // Unknown until the shell settles it from the status
+        // endpoint - see SOCIAL_PROVIDERS above.
+        this.socialPending = {};
 
         for (const provider of SOCIAL_PROVIDERS) {
 
             const button = el("button",
                 `p3d-login__social-btn p3d-login__social-btn--${provider.id}`);
             button.type = "button";
+            // Neutral/loading, NOT unavailable: no SOON badge, no
+            // "(not available yet)" - the status is not known yet.
+            button.disabled = true;
+            button.setAttribute("aria-busy", "true");
             button.setAttribute("aria-label",
-                `Continue with ${provider.name} (not available yet)`);
+                `Continue with ${provider.name}`);
             button.append(
                 el("span", "p3d-login__social-label",
-                    `Continue with ${provider.name}`),
-                el("span", "p3d-login__soon", "SOON")
+                    `Continue with ${provider.name}`)
             );
+            this.socialPending[provider.id] = true;
             button.addEventListener("click", () => {
+                if (this.socialPending[provider.id]) {
+                    return;
+                }
                 if (this.socialEnabled[provider.id] &&
                     typeof this.onSocial === "function") {
                     this.onSocial(provider.id);
@@ -683,8 +701,11 @@ export default class LoginView {
     }
 
     /**
-     * Turns a provider's button on once the server says that sign-in
-     * exists (or back off). On: its own name only, no SOON.
+     * Settles a provider's button once the server's status is known
+     * (or the shell's fetch-failed fallback fires). On: its own name
+     * only, no SOON. Off: SOON + "(not available yet)". Either way
+     * the pending/loading state ends and the button is tappable -
+     * an off tap explains itself in words.
      */
     setProviderEnabled(id, enabled) {
 
@@ -696,6 +717,11 @@ export default class LoginView {
         }
 
         this.socialEnabled[id] = Boolean(enabled);
+        if (this.socialPending) {
+            this.socialPending[id] = false;
+        }
+        button.disabled = false;
+        button.setAttribute("aria-busy", "false");
 
         const span = (className, text) => {
             const node = this.doc.createElement("span");

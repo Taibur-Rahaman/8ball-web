@@ -400,7 +400,7 @@ section("I. labels, SHOW/HIDE and the 18+ box");
         view.regPasswordInput.type === "password" && view.regConfirmInput.type === "password");
 }
 
-section("H. Google and Facebook buttons: design only");
+section("H. Google and Facebook buttons: pending, then settled");
 {
     const auth = makeAuth(OK);
     let created = [];
@@ -415,16 +415,41 @@ section("H. Google and Facebook buttons: design only");
     check("H1 both buttons exist, as plain buttons (never submit)",
         Boolean(google && facebook) &&
         google.type === "button" && facebook.type === "button");
-    check("H2 they say what they are and that they are not live yet",
-        label(google) === "Continue with Google SOON" &&
-        label(facebook) === "Continue with Facebook SOON" &&
-        /not available yet/.test(google.attributes["aria-label"]));
+    // 2026-12-14 SOON-flash fix: before the status answer lands the
+    // state is unknown, so neither button may claim SOON / not
+    // available - that flash lied on every cold load of an enabled
+    // provider. Neutral/loading: name only, disabled, aria-busy.
+    check("H2 initially neutral/loading: no SOON, no not-available",
+        label(google) === "Continue with Google" &&
+        label(facebook) === "Continue with Facebook" &&
+        !/SOON|not available yet/.test(label(google) + label(facebook)) &&
+        google.attributes["aria-label"] === "Continue with Google" &&
+        facebook.attributes["aria-label"] === "Continue with Facebook" &&
+        google.disabled === true && facebook.disabled === true &&
+        google.attributes["aria-busy"] === "true" &&
+        facebook.attributes["aria-busy"] === "true",
+        label(google) + " / " + label(facebook));
     check("H3 no logo, image or script is drawn or loaded",
         !created.some((t) => t === "img" || t === "svg" || t === "script" ||
             t === "iframe" || t === "link"));
 
     view.identifierInput.value = "kept_name";
     view.passwordInput.value = "kept-pass";
+    google.fire("click");
+    check("H3b a tap while pending starts and says nothing",
+        view.messageEl.textContent === "" && auth.logins === 0 &&
+        auth.calls.length === 0, view.messageEl.textContent);
+
+    // The shell settles both off (status disabled, or its
+    // fetch-failed fallback): only now may SOON appear.
+    view.setProviderEnabled("google", false);
+    view.setProviderEnabled("facebook", false);
+    check("H3c settled off: SOON + not-available, tappable again",
+        label(google) === "Continue with Google SOON" &&
+        label(facebook) === "Continue with Facebook SOON" &&
+        /not available yet/.test(google.attributes["aria-label"]) &&
+        google.disabled === false && facebook.disabled === false &&
+        google.attributes["aria-busy"] === "false");
     google.fire("click");
     check("H4 a tap says plainly it is not available",
         /^Google sign-in isn't available yet\. Sign in with your username or email for now\.$/
@@ -443,6 +468,21 @@ section("H. Google and Facebook buttons: design only");
         /^Facebook sign-in isn't available yet\. Create your account with an email for now\.$/
             .test(view.messageEl.textContent),
         view.messageEl.textContent);
+
+    // Settled on (the live Google case): SOON and not-available go,
+    // a tap hands the provider to the shell, Facebook stays SOON.
+    const socials = [];
+    view.onSocial = (id) => socials.push(id);
+    view.setProviderEnabled("google", true);
+    check("H7b settled on: name only, no SOON, no not-available",
+        label(google) === "Continue with Google" &&
+        google.attributes["aria-label"] === "Continue with Google" &&
+        google.disabled === false &&
+        google.attributes["aria-busy"] === "false" &&
+        label(facebook) === "Continue with Facebook SOON");
+    google.fire("click");
+    check("H7c ...and a tap hands 'google' to the shell",
+        socials.length === 1 && socials[0] === "google");
 
     const card = view.element.children[0];
     check("H8 the block sits outside both forms, so it shows in either",

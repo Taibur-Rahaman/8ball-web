@@ -500,7 +500,8 @@ section("F. Facebook (2026-12-07)");
     check("F5 a friend added through Facebook is marked so",
         allText(tagged.element).includes("FACEBOOK"));
 
-    // The login screen's button: off until the shell switches it on.
+    // The login screen's button: neutral/loading (no SOON claim)
+    // until the shell settles it from the status endpoint.
     const login = new LoginView({
         authClient: { async login() { return { ok: false }; } },
         document: makeDocument()
@@ -510,8 +511,9 @@ section("F. Facebook (2026-12-07)");
     login.onSocial = (id) => socials.push(id);
 
     fbButton.click();
-    check("F6 login: before the server says it's on, a tap starts nothing",
-        socials.length === 0 && allText(fbButton).includes("SOON"));
+    check("F6 login: while pending, no SOON and a tap starts nothing",
+        socials.length === 0 && !allText(fbButton).includes("SOON") &&
+        fbButton.disabled === true);
 
     login.setProviderEnabled("facebook", true);
     fbButton.click();
@@ -519,8 +521,11 @@ section("F. Facebook (2026-12-07)");
         !allText(fbButton).includes("SOON") &&
         socials.length === 1 && socials[0] === "facebook");
 
+    login.setProviderEnabled("google", false);
     login.socialButtons.google.click();
-    check("F8 Google stays design-only", socials.length === 1);
+    check("F8 Google settled off stays SOON and starts nothing",
+        socials.length === 1 &&
+        allText(login.socialButtons.google).includes("SOON"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
