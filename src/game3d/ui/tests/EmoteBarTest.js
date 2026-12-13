@@ -69,11 +69,12 @@ console.log("C. the bubble");
     m.b.setActive(true);
     const who = { myId: "me", nameOf: (id) => (id === "them" ? "Rafi_88" : null) };
     check("C1 my own phrase, relayed by the server, shows as You", m.b.receive({ userId: "me", id: "nice" }, who) === true && m.b.bubbleText === "You: Nice shot" && m.b.bubbleEl.className.includes("--on"));
-    check("C2 the other player's shows their name", m.b.receive({ userId: "them", id: "gg" }, who) && m.b.bubbleText === "Rafi_88: Good game");
+    // Decision 12 re-baseline: in-match quick chat masks the opponent.
+    check("C2 the other player's shows their name masked", m.b.receive({ userId: "them", id: "gg" }, who) && m.b.bubbleText === "Raf###: Good game");
     check("C3 with no name it says Opponent", m.b.receive({ userId: "x", id: "gl" }, who) && m.b.bubbleText === "Opponent: Good luck");
     const before = m.b.bubbleText;
     check("C4 an id that is not on the list shows nothing", m.b.receive({ userId: "them", id: "you are bad" }, who) === false && m.b.bubbleText === before);
-    check("C5 words in the payload are never shown", m.b.receive({ userId: "them", id: "gg", text: "<img src=x>" }, who) && m.b.bubbleText === "Rafi_88: Good game" && !/payload\.text|message\.text/.test(bar));
+    check("C5 words in the payload are never shown", m.b.receive({ userId: "them", id: "gg", text: "<img src=x>" }, who) && m.b.bubbleText === "Raf###: Good game" && !/payload\.text|message\.text/.test(bar));
     check("C6 a long or odd name cannot break the bubble", m.b.receive({ userId: "them", id: "gg" }, { myId: "me", nameOf: () => "x".repeat(200) }) && m.b.bubbleText.length <= 30 + ": Good game".length);
     m.fire();
     check("C7 the bubble goes after a moment", BUBBLE_MS === 2600 && !m.b.bubbleEl.className.includes("--on"));

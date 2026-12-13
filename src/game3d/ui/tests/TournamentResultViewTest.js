@@ -252,8 +252,10 @@ section("B. victory, defeat, and the round it happened in");
         allText(view.element).includes("SEMI-FINALS"),
         allText(view.element).slice(0, 160));
 
-    check("B4 it names the opponent",
-        allText(view.element).includes("vs Rival"));
+    // Decision 12 re-baseline: result-card opponent masked.
+    check("B4 it names the opponent masked",
+        allText(view.element).includes("vs Riv###") &&
+        !allText(view.element).includes("Rival"));
 
     // The single NEXT_TEXT sentence became a progression block
     // with a headline, a round and an opponent line. The property
@@ -285,8 +287,9 @@ section("B. victory, defeat, and the round it happened in");
         allText(view.element).includes(
             PROGRESSION_TITLE.ELIMINATED));
 
-    check("B8 the loser sees their OWN opponent",
-        allText(view.element).includes("vs Me"),
+    check("B8 the loser sees their OWN opponent masked " +
+        "(a short name keeps only its first character)",
+        allText(view.element).includes("vs M###"),
         allText(view.element).slice(0, 200));
 
     check("B9 and their OWN rating movement",
@@ -946,7 +949,8 @@ section("J. progression - where the player now stands");
         text.includes("Waiting for your next opponent"));
 
     check("J3 NO opponent name is invented",
-        !text.includes("Opponent:") && !text.includes("vs Third"),
+        !text.includes("Opponent:") && !text.includes("vs Thi###") &&
+        !text.includes("Third"),
         "an undecided seat stays undecided");
 
     check("J4 there is NO play button without a server match",
@@ -976,8 +980,8 @@ section("J. progression - where the player now stands");
 
     const text = allText(view.element);
 
-    check("J7 a known opponent is named",
-        text.includes("Opponent: Third"));
+    check("J7 a known opponent is named masked",
+        text.includes("Opponent: Thi###") && !text.includes("Third"));
 
     check("J8 but a known opponent is NOT readiness",
         view.progression === PROGRESSION.ADVANCED &&
@@ -1008,7 +1012,7 @@ section("J. progression - where the player now stands");
         text.includes(PROGRESSION_TITLE.READY));
 
     check("J10 with the round and the opponent",
-        text.includes("FINAL") && text.includes("vs Third"));
+        text.includes("FINAL") && text.includes("vs Thi###"));
 
     check("J11 the PLAY NEXT MATCH button appears",
         view.playButton !== null &&
@@ -1208,7 +1212,7 @@ section("K. live updates converge on one card");
     }));
 
     check("K2 the opponent becomes known, still not ready",
-        allText(view.element).includes("Opponent: Third") &&
+        allText(view.element).includes("Opponent: Thi###") &&
         view.playButton === null);
 
     // The server creates the match.

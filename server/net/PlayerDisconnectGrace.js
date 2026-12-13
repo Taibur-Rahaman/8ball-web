@@ -28,16 +28,16 @@
 // poolGames, the settlement function, the scheduler and the
 // logger all arrive through the constructor, so the whole module
 // runs with no database, no sockets and no real clock. Tests
-// advance a fake scheduler instead of waiting 90 seconds.
+// advance a fake scheduler instead of waiting 120 seconds.
 
 /**
  * How long a disconnected player has to come back.
  *
  * ONE definition. Anything that needs this number imports it;
- * a second literal 90000 somewhere else is how a grace period
+ * a second literal somewhere else is how a grace period
  * and the message telling the player about it drift apart.
  */
-export const PLAYING_DISCONNECT_GRACE_MS = 90_000;
+export const PLAYING_DISCONNECT_GRACE_MS = 120_000;
 
 /** Reasons arm() and expiry can decline. Stable for logging. */
 export const GRACE_DECLINED = {
@@ -194,6 +194,20 @@ export default class PlayerDisconnectGrace {
         return this.timers.has(keyOf(matchId, userId));
     }
 
+    /**
+     * When this player's rejoin window closes, epoch ms, or null
+     * when no timer is armed for them (never dropped, already
+     * back, or already expired). Read-only: asking never arms,
+     * extends or cancels anything. This is what lets the lobby
+     * show the returning player a live countdown to the SAME
+     * deadline this timer will fire on, instead of the client
+     * guessing a window of its own.
+     */
+    deadlineFor(matchId, userId) {
+        const entry = this.timers.get(keyOf(matchId, userId));
+        return entry ? entry.armedAt + this.graceMs : null;
+    }
+
     get size() {
         return this.timers.size;
     }
@@ -336,7 +350,7 @@ export default class PlayerDisconnectGrace {
      *
      * Re-derives EVERYTHING from server state. The timer carries
      * no winner, no seat and no match snapshot: whatever was true
-     * 90 seconds ago is a hint, and the state read here is the
+     * 120 seconds ago is a hint, and the state read here is the
      * decision.
      *
      * @returns {Promise<object>} one of (P1F-98):

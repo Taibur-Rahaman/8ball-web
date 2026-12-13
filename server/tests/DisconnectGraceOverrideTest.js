@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 // ============================================================
 //
 // POOL_DISCONNECT_GRACE_MS lets a browser QA run observe the
-// disconnect -> grace -> abandonment lifecycle without waiting 90
+// disconnect -> grace -> abandonment lifecycle without waiting 120
 // real seconds. It is modelled line for line on the existing
 // POOL_TURN_TIMEOUT_MS seam.
 //
@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 // silently changes how long a real player's stake is at risk. So
 // the assertions below are, in order of importance:
 //
-//   1. UNSET must mean 90_000. Exactly. On both services.
+//   1. UNSET must mean 120_000. Exactly. On both services.
 //   2. An override must not touch bootGraceMs or turnTimeoutMs,
 //      which measure different things.
 //   3. An invalid value must be REFUSED and the default must
@@ -69,7 +69,7 @@ const SERVER_SRC = fs.readFileSync(
     path.join(HERE, "..", "server.js"), "utf8");
 
 // ============================================================
-// A. THE PRODUCTION DEFAULT IS 90 SECONDS, UNCONDITIONALLY
+// A. THE PRODUCTION DEFAULT IS 120 SECONDS, UNCONDITIONALLY
 // ============================================================
 //
 // The single most important property in this file. If this
@@ -77,8 +77,8 @@ const SERVER_SRC = fs.readFileSync(
 
 console.log("\nA. the production default\n");
 
-check("PLAYING_DISCONNECT_GRACE_MS is exactly 90_000",
-    PLAYING_DISCONNECT_GRACE_MS === 90_000,
+check("PLAYING_DISCONNECT_GRACE_MS is exactly 120_000",
+    PLAYING_DISCONNECT_GRACE_MS === 120_000,
     String(PLAYING_DISCONNECT_GRACE_MS));
 
 {
@@ -88,19 +88,19 @@ check("PLAYING_DISCONNECT_GRACE_MS is exactly 90_000",
         graceMs: undefined
     });
 
-    check("PlayerDisconnectGrace with graceMs undefined -> 90_000",
-        grace.graceMs === 90_000, String(grace.graceMs));
+    check("PlayerDisconnectGrace with graceMs undefined -> 120_000",
+        grace.graceMs === 120_000, String(grace.graceMs));
 
     const service = new MatchAbandonmentService({
         graceMs: undefined
     });
 
-    check("MatchAbandonmentService with graceMs undefined -> 90_000",
-        service.graceMs === 90_000, String(service.graceMs));
+    check("MatchAbandonmentService with graceMs undefined -> 120_000",
+        service.graceMs === 120_000, String(service.graceMs));
 
-    check("and its bootGraceMs is untouched at 120_000",
+    check("and its bootGraceMs is untouched at 150_000",
         service.bootGraceMs === PLAYING_RECONCILIATION_BOOT_GRACE_MS &&
-        service.bootGraceMs === 120_000,
+        service.bootGraceMs === 150_000,
         String(service.bootGraceMs));
 }
 
@@ -123,7 +123,7 @@ console.log("\nB. an explicit QA value\n");
 
     // The whole point of the separate fields.
     check("overriding graceMs does NOT move bootGraceMs",
-        service.bootGraceMs === 120_000,
+        service.bootGraceMs === 150_000,
         String(service.bootGraceMs));
 
     check("overriding graceMs does NOT move turnTimeoutMs",
@@ -194,8 +194,8 @@ for (const [label, raw] of REFUSED) {
     // And the refusal must land on the production default.
     const grace = new PlayerDisconnectGrace({ graceMs: resolved });
 
-    check(`${label} -> PlayerDisconnectGrace still 90_000`,
-        grace.graceMs === 90_000, String(grace.graceMs));
+    check(`${label} -> PlayerDisconnectGrace still 120_000`,
+        grace.graceMs === 120_000, String(grace.graceMs));
 
 }
 
@@ -245,8 +245,8 @@ check("it warns loudly when the override is ACTIVE",
 check("that warning names it TEST-ONLY/QA",
     /TEST-ONLY\/QA seam/.test(SERVER_SRC));
 
-check("that warning states the production default is 90000ms",
-    /production default remains 90000ms/.test(SERVER_SRC));
+check("that warning states the production default is 120000ms",
+    /production default remains 120000ms/.test(SERVER_SRC));
 
 check("that warning forbids deployment use",
     /never be set for deployment/.test(SERVER_SRC));
@@ -366,8 +366,8 @@ check("the turn-timeout seam is untouched and still its own",
         .test(SERVER_SRC) &&
     /turnTimeoutMs:\s*SWEEP_TURN_BACKSTOP_MS/.test(SERVER_SRC));
 
-check("no hard-coded 90000 was introduced at the call sites",
-    !/graceMs:\s*90_?000/.test(SERVER_SRC));
+check("no hard-coded 120000 was introduced at the call sites",
+    !/graceMs:\s*120_?000/.test(SERVER_SRC));
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 

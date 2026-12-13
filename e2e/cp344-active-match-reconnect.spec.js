@@ -54,7 +54,7 @@ import {
 //
 // ---- THE CLOCK THIS RUNS AGAINST ----
 //
-// PLAYING_DISCONNECT_GRACE_MS = 90_000 (PlayerDisconnectGrace.js
+// PLAYING_DISCONNECT_GRACE_MS = 120_000 (PlayerDisconnectGrace.js
 // :40). B must be back well inside that, and the test asserts the
 // match was never forfeited rather than assuming it.
 //
@@ -600,7 +600,7 @@ test.describe("CP344 reconnect", () => {
                 matchDuring.rows[0].status,
                 `the match left PLAYING while B was away: ` +
                 `${matchDuring.rows[0].status} - B was gone for far ` +
-                `less than PLAYING_DISCONNECT_GRACE_MS (90s)`
+                `less than PLAYING_DISCONNECT_GRACE_MS (120s)`
             ).toBe("PLAYING");
 
             console.log(
@@ -609,7 +609,7 @@ test.describe("CP344 reconnect", () => {
                 `  A socketConnected=${aDuring.socketConnected}\n` +
                 `  A matchId preserved=${aDuring.matchId === matchId}\n` +
                 `  match status=${matchDuring.rows[0].status}\n` +
-                `  grace window=90000ms ` +
+                `  grace window=120000ms ` +
                 `(PLAYING_DISCONNECT_GRACE_MS)`);
 
             // ==========================================

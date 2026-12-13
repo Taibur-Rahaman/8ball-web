@@ -25,7 +25,7 @@ import {
 // The brief's STOP condition was: does the in-memory
 // PlayerDisconnectGrace path reach terminal settlement on its own
 // while the server stays up, or does it delegate to the durable
-// sweep (which bootGraceMs would then gate for 120s)?
+// sweep (which bootGraceMs would then gate for 150s)?
 //
 // It settles DIRECTLY. PlayerDisconnectGrace._fire() (:295) ends
 // at :411 with
@@ -68,7 +68,7 @@ import {
 //
 //   POOL_DISCONNECT_GRACE_MS=3000
 //
-// Without it the real 90s default applies and this spec will time
+// Without it the real 120s default applies and this spec will time
 // out waiting for terminalisation. It asserts the override is
 // present rather than silently waiting.
 
@@ -92,7 +92,7 @@ test.describe("CP346 abandonment", () => {
         expect(
             graceRaw,
             "POOL_DISCONNECT_GRACE_MS is not set. CP346-B needs " +
-            "the CP346-A QA seam - without it the real 90s " +
+            "the CP346-A QA seam - without it the real 120s " +
             "production grace applies and this spec would time " +
             "out. Run with POOL_DISCONNECT_GRACE_MS=3000."
         ).toBeTruthy();

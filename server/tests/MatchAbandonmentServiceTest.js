@@ -230,13 +230,13 @@ section("1-3. constants are shared, not duplicated");
     check("1  the durable grace IS the in-memory grace",
         new MatchAbandonmentService({ db: makeDb({}) }).graceMs ===
             PLAYING_DISCONNECT_GRACE_MS &&
-        PLAYING_DISCONNECT_GRACE_MS === 90_000,
+        PLAYING_DISCONNECT_GRACE_MS === 120_000,
         "one definition - the timer and the sweep cannot drift");
 
     check("2  boot grace exceeds the disconnect grace",
         PLAYING_RECONCILIATION_BOOT_GRACE_MS >
             PLAYING_DISCONNECT_GRACE_MS &&
-        PLAYING_RECONCILIATION_BOOT_GRACE_MS === 120_000,
+        PLAYING_RECONCILIATION_BOOT_GRACE_MS === 150_000,
         String(PLAYING_RECONCILIATION_BOOT_GRACE_MS));
 
     check("3  the sweep interval is shorter than the grace",

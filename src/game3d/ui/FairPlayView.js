@@ -22,7 +22,7 @@
 //   who you are matched with     MatchmakingService.join1v1:
 //                                ORDER BY m.created_at ASC, no rating
 //   30 seconds, 3 timeouts       server/net/ShotClock.js
-//   90 seconds to come back      server/net/PlayerDisconnectGrace.js
+//   120 seconds to come back     server/net/PlayerDisconnectGrace.js
 //   both leave -> refund         server/services/MatchVoidService.js
 //   cues are looks               server/config/cueSkins.js
 //
@@ -49,7 +49,7 @@ export const STYLE_ID = "p3d-fair";
 export const FAIR_FACTS = Object.freeze({
     shotSeconds: 30,
     timeoutsToLose: 3,
-    reconnectSeconds: 90
+    reconnectSeconds: 120
 });
 
 const CSS = `

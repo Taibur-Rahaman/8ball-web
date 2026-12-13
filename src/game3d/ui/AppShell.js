@@ -5,6 +5,7 @@ import { VIEW } from "./ViewState.js";
 // lobby's existing status element stays the single status
 // surface, reached through LobbyView.showFeedback().
 import { FEEDBACK } from "./Feedback.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
 
 // ============================================================
 // APP SHELL
@@ -493,8 +494,12 @@ export default class AppShell {
         // only, like the name.
         const mine = players.find((p) => p && p.userId === me);
 
+        // Decision 12: the opponent is masked from the moment
+        // they are found, not only once play starts - the
+        // searching screen is part of the match, and the table
+        // will show this same masked form.
         view.setOpponent(
-            other.username,
+            maskUsername(other.username),
             Number.isInteger(other.rating) ? other.rating : null,
             mine && Number.isInteger(mine.rating) ? mine.rating : null
         );

@@ -1,4 +1,5 @@
 import { formatUsdt } from "../../shared/money.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { playCoinFlow } from "./CoinFlow.js";
 
 // ============================================================
@@ -620,8 +621,13 @@ export default class MatchResultView {
 
         if (theirs && theirs.username) {
 
+            // Decision 12: the result card is still the match's
+            // own surface, so the opponent stays masked here -
+            // the full name belongs to profile/history, not to
+            // the table the player just left.
             this.opponentEl = el(
-                "div", "p3d-result__vs", `vs ${theirs.username}`);
+                "div", "p3d-result__vs",
+                `vs ${maskUsername(theirs.username)}`);
 
             this.bodyEl.appendChild(this.opponentEl);
 

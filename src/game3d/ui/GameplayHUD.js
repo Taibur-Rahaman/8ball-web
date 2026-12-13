@@ -1615,7 +1615,11 @@ export default class GameplayHUD {
         } else if (!turn) {
             turn = mine
                 ? "YOUR SHOT"
-                : (this._practice ? "COMPUTER'S SHOT" : "OPPONENT'S SHOT");
+                // Decision #9 (2026-12-13): a bot match must never
+                // disclose COMPUTER; only solo practice the player
+                // chose against the computer may name it.
+                : (this._practice && this._practice.discloseComputer !== false
+                    ? "COMPUTER'S SHOT" : "OPPONENT'S SHOT");
             tone = mine ? "mine" : "info";
         } else if (strip.text === "BALL IN HAND" && !strip.bad && mine) {
             tone = "mine";
@@ -2463,7 +2467,13 @@ export default class GameplayHUD {
         // player's own name followed by WINS.
         const practice = this._practice;
         const winnerLine = practice && Number.isInteger(model.winner)
-            ? (model.winner === practice.computerSeat ? "COMPUTER WINS" : "YOU WIN")
+            ? (model.winner === practice.computerSeat
+                ? (practice.discloseComputer === false
+                    ? (model.winnerName
+                        ? `${model.winnerName.toUpperCase()} WINS`
+                        : "OPPONENT WINS")
+                    : "COMPUTER WINS")
+                : "YOU WIN")
             : (model.winnerName ? `${model.winnerName.toUpperCase()} WINS` : "GAME OVER");
 
         this._set("winner", winnerLine, (v) => {

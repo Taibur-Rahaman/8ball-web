@@ -71,29 +71,32 @@ import { PLAYING_DISCONNECT_GRACE_MS }
 /**
  * How long after boot before reconciliation may forfeit anything.
  *
- * WHY 120s, and not something smaller: after a restart every
+ * WHY 150s, and not something smaller: after a restart every
  * client is disconnected through no fault of its own. Socket.IO
  * is configured with reconnectionDelay 1000 and infinite
  * attempts, so a client that is still open reconnects within a
  * few seconds - but the player may be on a phone that backgrounded
  * the tab, or on a network that takes a while to notice. This
- * window has to comfortably exceed the 90s disconnect grace so
+ * window has to comfortably exceed the 120s disconnect grace so
  * that a player whose left_at was written just before the crash
  * still gets their full grace period measured from a point where
  * reconnection was actually possible.
  *
- * 120_000 = the 90s grace plus 30s of slack. It is a deliberate
+ * 150_000 = the 120s grace plus 30s of slack (the slack this
+ * constant always carried; it moved up with the grace when the
+ * rejoin window went 90s -> 120s, 2026-12-13 decision #4, so
+ * boot grace still comfortably exceeds it). It is a deliberate
  * bias towards NOT forfeiting: the cost of waiting too long is a
  * delayed payout, the cost of forfeiting too early is taking
  * money from someone who did nothing wrong.
  */
-export const PLAYING_RECONCILIATION_BOOT_GRACE_MS = 120_000;
+export const PLAYING_RECONCILIATION_BOOT_GRACE_MS = 150_000;
 
 /**
  * How often the durable sweep runs once boot grace has passed.
  *
- * 30s against a 90s grace means an abandoned match is recovered
- * within about two minutes of becoming eligible. The in-memory
+ * 30s against a 120s grace means an abandoned match is recovered
+ * within about two and a half minutes of becoming eligible. The in-memory
  * timer already covers the fast path when the process survives,
  * so this cadence only has to be good enough for the restart and
  * multi-instance cases.
@@ -156,12 +159,15 @@ export const TURN_TIMEOUT_MS = 30_000;
  * ---- WHY 90 SECONDS ----
  *
  * Not invented here. It is the magnitude this codebase already
- * uses for "give a client time to actually be present":
- * PLAYING_DISCONNECT_GRACE_MS is 90s and
- * PLAYING_RECONCILIATION_BOOT_GRACE_MS is 120s, both chosen with
- * the same bias the boot grace states outright - the cost of
- * waiting too long is a delayed payout, the cost of acting too
- * early is taking money from someone who was still playing.
+ * uses for "give a client time to actually be present" - the
+ * disconnect grace was 90s when this was chosen (it is 120s
+ * since the 2026-12-13 reconnect decision, and boot grace
+ * 150s), all chosen with the same bias the boot grace states
+ * outright - the cost of waiting too long is a delayed payout,
+ * the cost of acting too early is taking money from someone
+ * who was still playing. This first-turn window deliberately
+ * stays 90s: it is a connected player's loading time, not the
+ * reconnect window, and the decision did not move it.
  *
  * Defined separately rather than imported from
  * PlayerDisconnectGrace for the same reason turnTimeoutMs is not
@@ -206,8 +212,8 @@ export const FIRST_TURN_TIMEOUT_MS = 90_000;
  * A healthy owned match cannot go this long: the turn timeout
  * ends an idle turn after 30s (90s on the first), the sweep runs
  * every 30s, and the disconnect grace covers a departed seat in
- * 90s. Nominally a live match either advances this timestamp or
- * terminates within ~150s. Thirty minutes is roughly twelve times
+ * 120s. Nominally a live match either advances this timestamp or
+ * terminates within ~180s. Thirty minutes is roughly twelve times
  * that, which leaves room for the degraded cases the audit found -
  * a failed activity write, a wedged sweep, a hung shot - without
  * making the window so wide that money sits locked for hours.

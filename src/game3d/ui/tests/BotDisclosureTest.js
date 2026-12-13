@@ -316,5 +316,25 @@ console.log("\n  -- E. the theme --");
         /min-height:\s*44px/.test(rule(".p3d-lobby .p3d-lobby__practice-queue")));
 }
 
+
+// ============================================================
+console.log("\n  -- F. HUD never says COMPUTER in a bot match --");
+// ============================================================
+// Decision #9: BotMatch reuses the practice HUD, whose turn and
+// winner lines said COMPUTER'S SHOT / COMPUTER WINS. BotMatch
+// now passes discloseComputer:false and GameplayHUD honours it;
+// solo practice against the chosen computer may still name it.
+{
+    const botMatch = read("../../bots/BotMatch.js");
+    const hud = read("../GameplayHUD.js");
+    check("F1 BotMatch passes discloseComputer:false",
+        /discloseComputer:\s*false/.test(botMatch));
+    check("F2 HUD turn line gates COMPUTER on disclosure",
+        /discloseComputer !== false/.test(hud));
+    check("F3 HUD winner line gates COMPUTER WINS",
+        /discloseComputer === false/.test(hud) &&
+        /OPPONENT WINS/.test(hud));
+}
+
 console.log(`\nNO BOT DISCLOSURE: ${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);

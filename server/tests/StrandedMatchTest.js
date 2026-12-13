@@ -50,7 +50,7 @@
 //   UPDATE ... last_activity_at
 //        ages a row instead of sleeping for half an hour
 //   svc.bootedAt = 0
-//        clears the 120s boot grace without waiting for it
+//        clears the 150s boot grace without waiting for it
 //
 // The races in sections 9-12 are driven by ORDERING rather than
 // by luck: discovery is run, the world is changed underneath it,
@@ -239,7 +239,7 @@ try {
 
     const svc = internals.matchAbandonment;
 
-    // Clear the 120s boot grace without waiting for it.
+    // Clear the 150s boot grace without waiting for it.
     svc.bootedAt = 0;
 
     check("0d the boot grace is cleared",

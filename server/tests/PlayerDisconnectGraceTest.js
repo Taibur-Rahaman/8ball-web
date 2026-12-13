@@ -6,7 +6,7 @@
 // PoolMatchState instances, a fake scheduler and a recording
 // settlement spy. No database, no sockets, no Rapier, and NO
 // REAL WAITING - time is advanced deterministically, so the
-// 89,999 / +1 boundary is exact rather than approximate.
+// 119,999 / +1 boundary is exact rather than approximate.
 //
 // PoolMatchState is constructed directly rather than through
 // create(), which would boot Rapier's WASM. `rules` normally
@@ -192,9 +192,9 @@ section("1-3. arming");
         t.grace.has(M1, BOB) === false &&
         t.grace.has(M2, ALICE) === false);
 
-    check("2  the delay is exactly 90,000 ms",
-        t.scheduler.lastDelay() === 90_000 &&
-        PLAYING_DISCONNECT_GRACE_MS === 90_000,
+    check("2  the delay is exactly 120,000 ms",
+        t.scheduler.lastDelay() === 120_000 &&
+        PLAYING_DISCONNECT_GRACE_MS === 120_000,
         String(t.scheduler.lastDelay()));
 
     const again = t.grace.arm(M1, ALICE);
@@ -206,6 +206,33 @@ section("1-3. arming");
     check("3b and does NOT replace the original",
         t.grace.size === 1 && t.scheduler.count === 1,
         `timers=${t.grace.size} scheduled=${t.scheduler.count}`);
+}
+
+section("3c. deadlineFor - the lobby countdown reads this clock");
+
+{
+    const t = build();
+
+    check("3c no timer armed -> no deadline",
+        t.grace.deadlineFor(M1, ALICE) === null);
+
+    const before = Date.now();
+    drop(t, ALICE);
+    const after = Date.now();
+    const deadline = t.grace.deadlineFor(M1, ALICE);
+
+    check("3d armed deadline is armedAt + the 120s grace",
+        deadline >= before + PLAYING_DISCONNECT_GRACE_MS &&
+        deadline <= after + PLAYING_DISCONNECT_GRACE_MS,
+        String(deadline));
+
+    check("3e the deadline is this player's only, not the opponent's",
+        t.grace.deadlineFor(M1, BOB) === null &&
+        t.grace.deadlineFor(M2, ALICE) === null);
+
+    t.grace.cancel(M1, ALICE);
+    check("3f cancelling (reconnect) clears the deadline",
+        t.grace.deadlineFor(M1, ALICE) === null);
 }
 
 // ============================================================
@@ -257,9 +284,9 @@ section("5-8. the boundary");
 
     drop(t, ALICE);
 
-    await t.scheduler.advance(89_999);
+    await t.scheduler.advance(119_999);
 
-    check("7  89,999 ms does NOT fire",
+    check("7  119,999 ms does NOT fire",
         t.settler.calls.length === 0 && t.grace.size === 1);
 
     await t.scheduler.advance(1);
@@ -776,8 +803,8 @@ section("27. the module touches nothing it should not");
         "every dependency is injected");
 
     check("27g the grace constant is defined exactly once",
-        (code.match(/90_000|90000/g) || []).length === 1,
-        String((code.match(/90_000|90000/g) || []).length));
+        (code.match(/120_000|120000/g) || []).length === 1,
+        String((code.match(/120_000|120000/g) || []).length));
 }
 
 // ============================================================

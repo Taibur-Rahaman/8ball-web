@@ -50,7 +50,7 @@ import {
 //
 // The one thing still simulated is the passage of time: left_at
 // is backdated to age a disconnect past the grace. That is
-// unavoidable without sleeping 90 seconds, and it changes only
+// unavoidable without sleeping 120 seconds, and it changes only
 // WHEN the row looks stale, never WHO decides what to do about
 // it.
 //
@@ -63,7 +63,7 @@ import {
 //   internals.poolGames.delete(matchId)
 //        losing the in-memory session IS what a restart does
 //   svc.bootedAt = <past>
-//        clears the 120s boot grace without waiting
+//        clears the 150s boot grace without waiting
 //   svc.__reapOnlyTheseMatchIdsForTests([id])
 //        the existing scoped entry point: refuses in production,
 //        refuses an empty or malformed list, and scopes the
@@ -432,7 +432,7 @@ try {
      *
      * The restart itself is simulated by the one thing a restart
      * actually does to this service - the in-memory session map
-     * loses the match - plus backdating bootedAt so the 120s boot
+     * loses the match - plus backdating bootedAt so the 150s boot
      * grace does not have to be waited out.
      */
     const afterRestart = () => {

@@ -198,8 +198,9 @@ section("B. a win");
     check("B3 the header names the event",
         text.includes("MATCH COMPLETE"));
 
-    check("B4 the opponent is named",
-        text.includes("PlayerTwo"));
+    // Decision 12 re-baseline: the result card masks the opponent.
+    check("B4 the opponent is named masked",
+        text.includes("vs Pla###") && !text.includes("PlayerTwo"));
 
     check("B5 the stake renders",
         text.includes(formatUsdt(10_000_000)));
@@ -255,8 +256,8 @@ section("C. a loss");
     check("C2 it is styled as a loss",
         view.verdictEl.className.includes("--loss"));
 
-    check("C3 the opponent is the winner",
-        text.includes("PlayerTwo"));
+    check("C3 the opponent is the winner, named masked",
+        text.includes("vs Pla###") && !text.includes("PlayerTwo"));
 
     check("C4 the rating movement is the loser's",
         view.ratingEl.textContent === "1374 → 1356",

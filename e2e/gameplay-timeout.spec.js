@@ -1324,11 +1324,11 @@ test.describe("authoritative turn deadline", () => {
             //
             //   server.js:3500 arms the abandonment sweep inside
             //   setTimeout(..., PLAYING_RECONCILIATION_BOOT_GRACE_MS)
-            //   - so no tick exists until 120s after the backend
+            //   - so no tick exists until 150s after the backend
             //   boots - and ticks then run every 30s.
             //
-            // Worst case from a cold backend: 120s boot grace +
-            // 30s idle window + up to 30s to the next tick = 180s
+            // Worst case from a cold backend: 150s boot grace +
+            // 30s idle window + up to 30s to the next tick = 210s
             // of waiting BEFORE the setup this test also has to do.
             //
             // This is a per-test override. The global Playwright
@@ -1631,7 +1631,7 @@ test.describe("authoritative turn deadline", () => {
             // here would fail for reasons that have nothing to do
             // with the mechanism under test.
             const waitBudget =
-                120_000 +          // boot grace, if this spec ran first
+                150_000 +          // boot grace, if this spec ran first
                 TURN_TIMEOUT_MS +  // the idle window itself
                 30_000 +           // up to one sweep tick
                 30_000;            // CI scheduling slack

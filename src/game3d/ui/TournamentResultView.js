@@ -1,4 +1,5 @@
 import { formatUsdt } from "../../shared/money.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
 
 import { roundLabel } from "./TournamentBracket.js";
 
@@ -623,7 +624,13 @@ export default class TournamentResultView {
 
     }
 
-    /** The opponent's name, from the server's roster. */
+    /**
+     * The opponent's name, from the server's roster, masked
+     * (decision 12): this card is the match's own surface, so
+     * the opponent the player just faced stays first-three-
+     * plus-"###" here. The bracket roster itself is a public
+     * list and keeps full names.
+     */
     _opponentName() {
 
         const snap = this.snapshot;
@@ -642,7 +649,7 @@ export default class TournamentResultView {
             const theirs = this.won ? prog.loser : prog.winner;
 
             if (theirs && theirs.username) {
-                return theirs.username;
+                return maskUsername(theirs.username) || null;
             }
 
         }
@@ -666,7 +673,9 @@ export default class TournamentResultView {
         const player = snap.players.find(
             (p) => p.userId === otherId);
 
-        return player ? player.username : null;
+        return player
+            ? (maskUsername(player.username) || null)
+            : null;
 
     }
 
@@ -913,7 +922,12 @@ export default class TournamentResultView {
                     "div", "p3d-tres__next-round", roundName));
             }
 
-            const opponent = snap ? snap.nextOpponentName : null;
+            // The next opponent, masked like the one just faced
+            // (decision 12) - this card is match flow, not the
+            // public bracket roster.
+            const opponent = snap
+                ? (maskUsername(snap.nextOpponentName) || null)
+                : null;
 
             if (opponent) {
                 wrap.appendChild(el(
@@ -927,7 +941,9 @@ export default class TournamentResultView {
                     "div", "p3d-tres__next-round", roundName));
             }
 
-            const opponent = snap ? snap.nextOpponentName : null;
+            const opponent = snap
+                ? (maskUsername(snap.nextOpponentName) || null)
+                : null;
 
             // Known opponent versus not-yet-decided. The second is
             // a real state - the other half of the draw is still

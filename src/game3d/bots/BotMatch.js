@@ -13,9 +13,10 @@
 // Differences from a local PracticeMatch:
 //   * the opponent is a NAMED bot from the server (username,
 //     persona; the level enum rides along only so the client can
-//     play the match) — the seat shows the bot's human name and
-//     the line above the table shows only "Practice mode"
-//     (co-founder decision 9, 13 Dec 2026: AI totally hidden);
+//     play the match) — the seat shows the bot's human name
+//     masked like any opponent (decision 12) and the line above
+//     the table shows only "Practice mode" (co-founder decision
+//     9, 13 Dec 2026: AI totally hidden);
 //   * the bot adapts mid-match (adaptiveBot observes the
 //     player's shots) and thinks with human-like persona delays;
 //   * when the rack ends, the result is REPORTED to the server
@@ -49,6 +50,7 @@ import {
     PRACTICE_SHOT_MS
 } from "../practice/PracticeMatch.js";
 import { createAdaptiveBot } from "./adaptiveBot.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
 
 export const PLAYER_SEAT = 1;
 export const BOT_SEAT = 2;
@@ -198,13 +200,15 @@ export default class BotMatch {
 
         if (p2) {
             // The bot's generated name — never "BOT", never
-            // "COMPUTER". The seat shows who the player is
-            // actually playing; the line above the table shows
-            // only "Practice mode" (decision 9).
-            p2.name = typeof this.botInfo.username === "string" &&
-                this.botInfo.username.trim() !== ""
-                ? this.botInfo.username.slice(0, 30)
-                : "OPPONENT";
+            // "COMPUTER" — masked exactly like a human opponent
+            // (decision 12: first three characters plus "###"),
+            // so the seat cannot tell a bot from a person. The
+            // line above the table shows only "Practice mode"
+            // (decision 9). Masked at assignment, so every
+            // surface reading the seat (HUD, pocket-call
+            // preview, winner banner) inherits the masked form.
+            p2.name = maskUsername(this.botInfo.username) ||
+                "OPPONENT";
         }
 
         g.localSeat = PLAYER_SEAT;
@@ -226,6 +230,9 @@ export default class BotMatch {
             if (typeof hud.setPracticeMode === "function") {
                 hud.setPracticeMode({
                     computerSeat: BOT_SEAT,
+                    // Decision #9: AI totally hidden — HUD must
+                    // never say COMPUTER in a bot match.
+                    discloseComputer: false,
                     onLeave: () => this.leave()
                 });
             }

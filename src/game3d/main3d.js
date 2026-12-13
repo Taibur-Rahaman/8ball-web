@@ -30,6 +30,7 @@ import "./ui/arenaFonts.js";
 import { ensureArenaTheme } from "./ui/arenaTheme.js";
 import LoginView from "./ui/LoginView.js";
 import LobbyView, { NAV_ICONS } from "./ui/LobbyView.js";
+import LiveMatchCard from "./ui/LiveMatchCard.js";
 import AppShell from "./ui/AppShell.js";
 import ProfileView from "./ui/ProfileView.js";
 import WalletPanel from "./ui/WalletPanel.js";
@@ -98,6 +99,7 @@ import FairPlayClient, { REPORT_REASONS, MATCH_ID_PATTERN } from "../network/Fai
 import LeagueClient from "../network/LeagueClient.js";
 
 import { formatUsdt } from "../shared/money.js";
+import { maskUsername } from "../../shared/identity/maskUsername.js";
 import { matchInfoFor } from "./ui/matchInfo.js";
 
 // ============================================================
@@ -568,6 +570,15 @@ let tournamentResultView = null;
 let tournamentJoinDialog = null;
 
 let pendingMatchId = null;
+
+// Reconnect card (decision #4, 2026-12-13): when the server says
+// a live match is waiting (match:liveMatch, deadline from the
+// grace timer), the following paidGame:started is HELD so the
+// lobby can show the match with its 120s countdown; REJOIN
+// replays it into startNetworkMatch. Null deadline (second tab,
+// no clock) never holds - the player goes straight to the table.
+let liveMatchCard = null;
+let heldLiveMatch = null;
 
 // The AppShell, once boot() has built it. startNetworkMatch runs
 // from a socket event that can arrive before boot() finishes, so
@@ -1069,6 +1080,31 @@ function bindTerminalReturn() {
     // pre-settlement announce, {matchId, winnerId} with neither
     // flag, is still refused by it and still does nothing here -
     // that announce is not terminal from the server's side.
+    network.socket.on("match:liveMatch", (payload) => {
+
+        if (!payload || !payload.matchId ||
+            !payload.reconnectDeadline) {
+            return;
+        }
+
+        heldLiveMatch = { matchId: payload.matchId, started: false };
+
+        if (liveMatchCard) {
+            // Decision #12: opponent masked in match context.
+            liveMatchCard.show({
+                ...payload,
+                opponentUsername: payload.opponentUsername
+                    ? maskUsername(payload.opponentUsername)
+                    : payload.opponentUsername
+            });
+        }
+
+        if (viewState) {
+            viewState.show(VIEW.LOBBY);
+        }
+
+    });
+
     network.socket.on("pool:gameOver", (payload) => {
 
         // A match this client was only WATCHING ends on the friends
@@ -1238,7 +1274,18 @@ function bindTerminalReturn() {
 
 }
 
-network.onPaidGameStarted = () => startNetworkMatch();
+network.onPaidGameStarted = () => {
+
+    // Hold a rejoinable live match behind the lobby card
+    // (decision #4); every other start goes straight through.
+    if (heldLiveMatch && network.matchId === heldLiveMatch.matchId) {
+        heldLiveMatch.started = true;
+        return;
+    }
+
+    startNetworkMatch();
+
+};
 
 /**
  * Brings up the 3D scene and the physics engine.
@@ -2951,10 +2998,15 @@ async function boot() {
             /**
              * The other seat's username, from the server's
              * matchmaking:update (AppShell probes for this). Shown
-             * as text, never as markup.
+             * as text, never as markup, and masked (decision 12:
+             * first three characters plus "###") - AppShell masks
+             * before handing it over and maskUsername is
+             * idempotent, so this seat can never show a full
+             * opponent name whoever calls it.
              */
-            setOpponent(name, rating = null, myRating = null) {                const clean = typeof name === "string" ? name.trim() : "";
-                searchingThem.textContent = clean || "OPPONENT";
+            setOpponent(name, rating = null, myRating = null) {
+                searchingThem.textContent =
+                    maskUsername(name) || "OPPONENT";
 
                 // Both ratings, as the server sent them with the
                 // seats (2026-12-08). Whole numbers only; anything
@@ -3045,6 +3097,20 @@ async function boot() {
 
         loginView.mount(container);
         lobbyView.mount(container);
+
+        liveMatchCard = new LiveMatchCard({
+            doc: document,
+            host: lobbyView.bannerSlot || lobbyView.element,
+            onRejoin: () => {
+                heldLiveMatch = null;
+                if (liveMatchCard) liveMatchCard.hide();
+                startNetworkMatch();
+            },
+            onExpire: () => {
+                // Server timer/forfeit decides; card just goes.
+                heldLiveMatch = null;
+            }
+        });
 
         viewState.register(VIEW.LOGIN, loginView.element);
         viewState.register(VIEW.LOBBY, lobbyView.element);

@@ -214,8 +214,10 @@ export const MAX_OPEN_CHALLENGES_PER_PLAYER = 3;
 /** Unfilled challenge lifetime: 10 minutes, then auto-refund. */
 export const CHALLENGE_EXPIRY_MS = 10 * 60_000;
 
-/** No-show window once a table is ready: 60 seconds. */
-export const NO_SHOW_MS = 60_000;
+/** No-show window once a table is ready: 120 seconds - the same
+ * player-facing rejoin window as the mid-match disconnect grace
+ * (co-founder decision 2026-12-13 #4: both timers to 120s). */
+export const NO_SHOW_MS = 120_000;
 
 /** Highest entry fee a challenge may carry (venue ceiling). */
 export const MAX_ENTRY_FEE_USDT = 32768;

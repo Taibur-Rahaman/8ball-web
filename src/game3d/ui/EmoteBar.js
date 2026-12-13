@@ -23,6 +23,7 @@
 // Display only. No rule, shot, clock or payout knows this exists.
 
 import { EMOTES, findEmote, emoteAllowed } from "../../../shared/constants/Emotes.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { uiTicker } from "./uiTicker.js";
 
 export const STYLE_ID = "p3d-emote";
@@ -404,7 +405,12 @@ export default class EmoteBar {
 
         if (!mine && typeof nameOf === "function") {
             const given = nameOf(message.userId);
-            name = typeof given === "string" && given.trim() ? given.trim().slice(0, 30) : null;
+            // Decision 12: quick chat is in-match, so the other
+            // player's bubble carries the same masked name as
+            // their seat card. (Global chat is a different
+            // surface and keeps full names; my own bubble above
+            // already says "You".)
+            name = maskUsername(given) || null;
         }
 
         const who = this.doc.createElement("b");

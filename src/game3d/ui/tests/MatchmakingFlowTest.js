@@ -989,9 +989,11 @@ for (const [reason, payload] of [
     t.networkManager.onMatchmakingUpdate({
         matchId: MATCH, action: "JOINED", players: seats });
 
-    check("K1 the other seat's name reaches the searching screen",
+    // Decision 12 re-baseline: the found opponent reaches the
+    // searching screen masked, as they will appear at the table.
+    check("K1 the other seat's name reaches the searching screen masked",
         JSON.stringify(t.searchingView.opponents) ===
-        JSON.stringify(["cue_master"]),
+        JSON.stringify(["cue###"]),
         JSON.stringify(t.searchingView.opponents));
 
     check("K2 and ready is still sent exactly once",

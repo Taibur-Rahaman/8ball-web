@@ -2565,18 +2565,18 @@ function createPaidGameSession(match, players) {
  *
  * ---- WHY THIS SEAM EXISTS ----
  *
- * PLAYING_DISCONNECT_GRACE_MS is 90s and that is a product
+ * PLAYING_DISCONNECT_GRACE_MS is 120s and that is a product
  * decision about real money - a disconnected player's stake is at
  * risk once it expires. It is not tunable in production and this
  * does not make it so: with the variable absent, undefined is
  * passed and both services fall through to their own unchanged
- * default of 90_000.
+ * default of 120_000.
  *
  * What it solves is narrower. A browser QA run that needs to
  * observe the disconnect -> grace -> abandonment lifecycle cannot
  * inject a scheduler or a clock into an already-running backend,
  * and the live wiring passed neither graceMs nor scheduler. The
- * alternative was a 90-second wait inside every such spec.
+ * alternative was a 120-second wait inside every such spec.
  *
  * Deliberately modelled on resolveTurnTimeoutOverrideMs above -
  * same env-var shape, same validation, same refusal policy, same
@@ -2588,7 +2588,7 @@ function createPaidGameSession(match, players) {
  * e2e/support/testEnvironment.js spawns the backend with
  * `env: { ...process.env, ... }` (:919), so this is inherited from
  * whichever shell invoked Playwright. Scope is per INVOCATION: a
- * run that does not set it gets 90s. The warning below is the
+ * run that does not set it gets 120s. The warning below is the
  * proof a QA run can point at to show the override reached the
  * server, and the alarm if it is ever seen in a production log.
  */
@@ -2617,7 +2617,7 @@ function resolveDisconnectGraceOverrideMs() {
     console.warn(
         `[abandon] DISCONNECT GRACE OVERRIDDEN to ${parsed}ms by ` +
         "POOL_DISCONNECT_GRACE_MS. This is a TEST-ONLY/QA seam, " +
-        "the production default remains 90000ms, and it must " +
+        "the production default remains 120000ms, and it must " +
         "never be set for deployment."
     );
 
@@ -2640,7 +2640,7 @@ function resolveDisconnectGraceOverrideMs() {
  * when a player has abandoned.
  *
  * bootGraceMs is deliberately NOT touched. It is
- * PLAYING_RECONCILIATION_BOOT_GRACE_MS (120s) and measures
+ * PLAYING_RECONCILIATION_BOOT_GRACE_MS (150s) and measures
  * something else entirely - how long after THIS PROCESS booted the
  * durable sweep must wait before trusting an empty poolGames map -
  * which is why the service keeps it in a separate field. Nor is
@@ -3318,6 +3318,41 @@ async function rehydratePlayingMatch(socket, connectedAt) {
                 player.socketId = socket.id;
             }
         }
+
+        // ---- LIVE-MATCH CARD FACTS (2026-12-13 decision #4) ----
+        // The lobby shows this player's existing match with a
+        // live 120s rejoin countdown (src/game3d/ui/
+        // LiveMatchCard.js). The card needs the deadline the
+        // grace timer will actually fire on - only this process
+        // knows it - so it is sent here, direct to the returning
+        // player's own socket and nobody else's, BEFORE the
+        // paidGame:started below so a client that prefers the
+        // lobby card can hold that event until REJOIN is tapped.
+        // reconnectDeadline is null when no grace timer is armed
+        // (this socket never dropped - a second tab): the match
+        // is live but no clock is running against this player.
+        // Nothing here is new information to this player: their
+        // own match, the opponent name already on their HUD, and
+        // their own deadline. No balance, no hidden point.
+        const opponent = session.players.find(
+            (player) => player.userId !== userId
+        );
+        const reconnectDeadline =
+            playerGrace.deadlineFor(matchId, userId);
+
+        socket.emit("match:liveMatch", {
+            matchId,
+            opponentUsername:
+                opponent && typeof opponent.username === "string"
+                    ? opponent.username
+                    : null,
+            reconnectDeadline:
+                reconnectDeadline === null
+                    ? null
+                    : new Date(reconnectDeadline).toISOString(),
+            reconnectWindowMs: playerGrace.graceMs,
+            serverNow: Date.now()
+        });
 
         // The identical payload paidMatch:ready emits, from the
         // identical session. Direct to this socket, not to the

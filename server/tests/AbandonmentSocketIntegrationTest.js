@@ -741,7 +741,7 @@ try {
             (await leftAt(m2.matchId, m2.a.id)).left_at !== null &&
             (await leftAt(m2.matchId, m2.b.id)).left_at !== null);
 
-        // Backdate past the grace instead of waiting 90s.
+        // Backdate past the grace instead of waiting 120s.
         await db.query(
             `UPDATE match_players
              SET left_at = NOW() - ($2 || ' seconds')::interval
@@ -925,7 +925,7 @@ try {
             !internals.playerGrace.has(m3.matchId, m3.a.id),
             "the durable sweep must be the only settler here");
 
-        // Backdate past the grace instead of waiting 90s.
+        // Backdate past the grace instead of waiting 120s.
         await db.query(
             `UPDATE match_players
              SET left_at = NOW() - ($3 || ' seconds')::interval

@@ -36,7 +36,7 @@ const all = sections.map((s) => `${s.title} ${s.text}`).join(" ");
 console.log("A. the figures are the server's");
 check("A1 30 seconds a shot", FAIR_FACTS.shotSeconds * 1000 === Number(/export const SHOT_CLOCK_MS = ([\d_]+);/.exec(shotClock)[1].replace(/_/g, "")));
 check("A2 three timeouts lose", FAIR_FACTS.timeoutsToLose === Number(/export const TIMEOUTS_TO_LOSE = (\d+);/.exec(shotClock)[1]));
-check("A3 90 seconds to come back", FAIR_FACTS.reconnectSeconds * 1000 === Number(/export const PLAYING_DISCONNECT_GRACE_MS = ([\d_]+);/.exec(grace)[1].replace(/_/g, "")));
+check("A3 120 seconds to come back", FAIR_FACTS.reconnectSeconds * 1000 === Number(/export const PLAYING_DISCONNECT_GRACE_MS = ([\d_]+);/.exec(grace)[1].replace(/_/g, "")));
 check("A4 the fee words come from the fee constant", platformFeePercentText() === `${PLATFORM_FEE_BPS / 100}%` && by.fee.title.includes(platformFeePercentText()));
 check("A5 the server settles with the same constant", /PLATFORM_FEE_BPS/.test(settlement));
 check("A6 the worked example is the first venue's real prize",

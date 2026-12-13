@@ -4,6 +4,7 @@ import {
     EIGHT_BALL,
     ballsInGroup
 } from "../game/GameState.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
 
 // ============================================================
 // HUD MODEL
@@ -39,6 +40,48 @@ export const FOUL_LABEL = Object.freeze({
     OBJECT_BALL_OFF_TABLE: "Ball knocked off the table",
     OTHER: "No rail after contact"
 });
+
+/**
+ * Seat labels that are not usernames at all: the offline
+ * placeholders, the disclosed practice computer and the bot
+ * match's no-name fallback. Masking one ("COM###") would hide
+ * a label, not an identity, so they pass through whole.
+ */
+const GENERIC_SEAT_LABELS = new Set([
+    "Player 1",
+    "Player 2",
+    "COMPUTER",
+    "OPPONENT"
+]);
+
+/**
+ * A seat's name as this browser may show it during play
+ * (co-founder decision 12): the local player's own name whole,
+ * the opponent's masked to first-three-plus-"###". With no
+ * known local seat (offline hot-seat, a spectator watching a
+ * friend) there is no "opponent" from this screen's point of
+ * view, so names pass through - the same silence localSeat
+ * already keeps for the turn label.
+ *
+ * @param {string|null|undefined} name - the seat's raw name
+ * @param {number} seat - which seat it belongs to (1 or 2)
+ * @param {number|null} localSeat - this browser's seat, if known
+ * @returns {string|null}
+ */
+export function displaySeatName(name, seat, localSeat) {
+
+    if (typeof name !== "string" || name === "") {
+        return name ?? null;
+    }
+
+    if (!Number.isInteger(localSeat) || seat === localSeat ||
+        GENERIC_SEAT_LABELS.has(name)) {
+        return name;
+    }
+
+    return maskUsername(name) || name;
+
+}
 
 /**
  * Balls still on the table for a player's group.
@@ -182,13 +225,22 @@ export function buildHudModel(rules, extra = {}) {
         gameState: rules.state,
 
         currentPlayer: rules.currentPlayerId,
-        currentPlayerName: current ? current.name : null,
+        // Names are display-masked here, at the model, so every
+        // HUD surface (seat cards, mobile panel, winner banner)
+        // inherits decision 12 from one place: own name whole,
+        // opponent first-three-plus-"###". The raw names stay on
+        // the rules seats, where nothing renders them directly.
+        currentPlayerName: current
+            ? displaySeatName(current.name, current.id, localSeat)
+            : null,
 
         isBreak: rules.state === GAME_STATE.BREAK,
         openTable: rules.openTable,
 
-        player1Name: p1.name,
-        player2Name: p2 ? p2.name : null,
+        player1Name: displaySeatName(p1.name, 1, localSeat),
+        player2Name: p2
+            ? displaySeatName(p2.name, 2, localSeat)
+            : null,
 
         player1Group: p1.group,
         player2Group: p2 ? p2.group : GROUP.NONE,
@@ -287,9 +339,12 @@ export function buildHudModel(rules, extra = {}) {
         gameOver: rules.gameOver,
         winner: rules.winner,
         winnerName: rules.winner
-            ? (rules.players.find(
-                (p) => p.id === rules.winner
-            ) || {}).name
+            ? displaySeatName(
+                (rules.players.find(
+                    (p) => p.id === rules.winner
+                ) || {}).name,
+                rules.winner,
+                localSeat)
             : null,
 
         eightBallPotted:
@@ -322,7 +377,13 @@ export function buildHudModel(rules, extra = {}) {
  */
 export function timeoutMessage(notice) {
 
-    const who = notice.name || "Your opponent";
+    // Decision 12 in the banner too: the opponent who timed out
+    // is named masked, exactly as on their seat card. (When the
+    // timeout is mine, the sentences below never use the name.)
+    const who = notice.name && !notice.mine &&
+        !GENERIC_SEAT_LABELS.has(notice.name)
+        ? (maskUsername(notice.name) || "Your opponent")
+        : (notice.name || "Your opponent");
     const limit = Number.isInteger(notice.limit) ? notice.limit : null;
 
     let detail;

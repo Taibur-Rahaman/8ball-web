@@ -607,15 +607,15 @@ try {
 
         // A is idle AND has disconnected.
         //
-        // 120s, not 60s. The two mechanisms measure against
+        // 150s, not 60s. The two mechanisms measure against
         // different constants: the turn timeout is 30s, but the
-        // disconnect grace is PLAYING_DISCONNECT_GRACE_MS (90s).
+        // disconnect grace is PLAYING_DISCONNECT_GRACE_MS (120s).
         // A seat that left 60s ago is past the timeout window and
         // still INSIDE the grace, which is a real state - it is
         // just not the one this section is about. To prove the
         // handover, the fixture has to reach the point where the
         // disconnect path will actually claim the match.
-        await markLeft(matchId, a, 120_000);
+        await markLeft(matchId, a, 150_000);
 
         const games = new Map([[matchId, liveBoard(a)]]);
         const svc = serviceFor(games);
@@ -648,7 +648,7 @@ try {
 
         const matchId = await makeMatch([a, b], 60_000);
 
-        await markLeft(matchId, a, 120_000);
+        await markLeft(matchId, a, 150_000);
 
         const beforeB = await wallet(b);
 

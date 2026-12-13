@@ -36,7 +36,9 @@ section("A. a normal roster names both seats");
     const model = buildHudModel(rules, { localSeat: 1 });
     check("A1 two seats named", named === 2);
     check("A2 seat 1 card shows its username", model.player1Name === "javed_arif", model.player1Name);
-    check("A3 seat 2 card shows its username", model.player2Name === "playerB", model.player2Name);
+    // Decision 12 re-baseline: the opponent card is masked
+    // (first three + "###"); my own card above stays whole.
+    check("A3 seat 2 card shows its username masked", model.player2Name === "pla###", model.player2Name);
 }
 
 section("B. roster order does not matter - the seat number does");

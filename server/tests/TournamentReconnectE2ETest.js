@@ -45,7 +45,7 @@ import {
 //   internals.playerGrace   the LIVE grace instance, inspected
 //                           through its own public has()/size
 //   playerGrace._fire(...)  the production expiry path, invoked
-//                           now instead of in 90 seconds
+//                           now instead of in 120 seconds
 //
 // _fire() carries no winner, no seat and no match snapshot. It
 // re-derives everything from server state and refuses to invent a
@@ -53,7 +53,7 @@ import {
 // have done; it is not a shortcut around the decision.
 //
 // ---- NO SLEEPS ----
-// The grace period is 90 seconds and this test does not wait for
+// The grace period is 120 seconds and this test does not wait for
 // it. Nor does it shorten it, swap the scheduler, or touch
 // production to expose a seam.
 //
@@ -688,7 +688,7 @@ try {
     // and it carries no winner, no seat and no match snapshot. It
     // re-derives everything from server state and refuses to act
     // when it cannot derive a single opponent. Calling it now
-    // rather than in 90 seconds changes when it runs, not what it
+    // rather than in 120 seconds changes when it runs, not what it
     // decides - and the alternative was a 90-second sleep.
 
     {

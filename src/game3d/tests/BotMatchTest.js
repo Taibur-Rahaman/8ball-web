@@ -201,10 +201,12 @@ console.log("  -- A. starting --");
     check("A1 a bot match starts",
         started === true && botMatch.active === true);
 
-    check("A2 the seats are named: the player, and the BOT'S name — " +
-        "never COMPUTER, never BOT, short enough for a phone's player card",
+    // Decision 12 re-baseline: the bot seat shows its human name
+    // masked exactly like a human opponent; my seat stays whole.
+    check("A2 the seats are named: the player whole, and the BOT'S " +
+        "name masked — never COMPUTER, never BOT",
         g.rules.players[0].name === "javed_pool" &&
-        g.rules.players[1].name === "RahimRocks42" &&
+        g.rules.players[1].name === "Rah###" &&
         !/bot|computer/i.test(g.rules.players[1].name) &&
         g.rules.players[1].name.length <= 30);
 

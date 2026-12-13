@@ -74,6 +74,7 @@ import { CueHold, onCue } from "../ui/cueHold.js";
 import {
     applySeatNames,
     buildHudModel,
+    displaySeatName,
     resolveLocalSeat
 } from "../ui/HudModel.js";
 import { WaitingFeedbackTracker } from "../ui/waitingFeedback.js";
@@ -835,10 +836,14 @@ export default class GameplayScene {
 
             const shooter = this.rules.getCurrentPlayer();
 
+            // Masked like their seat card (decision 12) - this
+            // preview names the opponent mid-match.
             this.previewCalledPocket(
                 payload.calledPocket,
                 shooter && typeof shooter.name === "string"
-                    ? shooter.name.toUpperCase() : null);
+                    ? displaySeatName(
+                        shooter.name, shooter.id, this.localSeat
+                    ).toUpperCase() : null);
 
         }
 

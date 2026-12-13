@@ -343,13 +343,19 @@ section("service: no-show forfeit");
 
     const early = await service.resolveNoShow({
         challengeId: created.challenge.id, now: NOW + 30_000 });
-    check("N1 no-show cannot resolve before 60 seconds",
+    check("N1 no-show cannot resolve before 120 seconds",
         !early.ok && early.reason === "NO_SHOW_NOT_DUE",
         early.reason || "");
 
-    const resolved = await service.resolveNoShow({
+    const atOldWindow = await service.resolveNoShow({
         challengeId: created.challenge.id, now: NOW + 61_000 });
-    check("N2 no-show resolves after 60 seconds",
+    check("N1b still not due at 61 seconds (old 60s window is gone)",
+        !atOldWindow.ok && atOldWindow.reason === "NO_SHOW_NOT_DUE",
+        atOldWindow.reason || "");
+
+    const resolved = await service.resolveNoShow({
+        challengeId: created.challenge.id, now: NOW + 121_000 });
+    check("N2 no-show resolves after 120 seconds",
         resolved.ok && resolved.winner === "alice",
         resolved.reason || "");
     check("N3 the no-show player is named as forfeiter",
@@ -375,7 +381,7 @@ section("service: no-show forfeit");
         ipAddress: "10.0.0.2", userAgent: "ua-bob", now: NOW
     });
     const resolved = await service.resolveNoShow({
-        challengeId: created.challenge.id, now: NOW + 61_000 });
+        challengeId: created.challenge.id, now: NOW + 121_000 });
     check("N6 nobody entering voids the match, not a win",
         resolved.ok && resolved.voided === true &&
         resolved.winner === null);
@@ -482,7 +488,7 @@ section("service: bracket both-absent is a double forfeit + bye");
         challengeId: created.challenge.id, userId: "p3", now: NOW });
 
     const resolved = await service.resolveNoShow({
-        challengeId: created.challenge.id, now: NOW + 61_000 });
+        challengeId: created.challenge.id, now: NOW + 121_000 });
     check("V1 both-absent no-show resolves", resolved.ok,
         resolved.reason || "");
     check("V2 both no-show players are named as forfeiters",
@@ -584,7 +590,7 @@ section("service: bracket both-absent is a double forfeit + bye");
     }
     // Nobody enters any table.
     const resolved = await service.resolveNoShow({
-        challengeId: created.challenge.id, now: NOW + 61_000 });
+        challengeId: created.challenge.id, now: NOW + 121_000 });
     check("W1 all-absent no-show resolves as a void",
         resolved.ok && resolved.voided === true,
         resolved.reason || "");
@@ -637,7 +643,7 @@ section("service: bracket both-absent is a double forfeit + bye");
             challengeId: created.challenge.id, userId: id, now: NOW });
     }
     const resolved = await service.resolveNoShow({
-        challengeId: created.challenge.id, now: NOW + 61_000 });
+        challengeId: created.challenge.id, now: NOW + 121_000 });
     check("X1 one-sided bracket forfeit resolves",
         resolved.ok && resolved.forfeiters.length === 1 &&
         resolved.forfeiters[0] === "p4",
@@ -703,7 +709,7 @@ section("service: bracket both-absent is a double forfeit + bye");
             challengeId: created.challenge.id, userId: id, now: NOW });
     }
     const resolved = await service.resolveNoShow({
-        challengeId: created.challenge.id, now: NOW + 61_000 });
+        challengeId: created.challenge.id, now: NOW + 121_000 });
     check("Y1 only p1 and p8 forfeit; r1m0 is the voided node",
         resolved.ok && resolved.forfeiters.length === 2 &&
         resolved.forfeiters.includes("p1") &&

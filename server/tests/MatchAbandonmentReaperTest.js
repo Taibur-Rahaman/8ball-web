@@ -26,7 +26,7 @@
 // compared afterwards.
 //
 // ---- staleness ----
-// Fixtures backdate left_at rather than waiting 90 seconds, which
+// Fixtures backdate left_at rather than waiting 120 seconds, which
 // is the only practical way to test a time-based sweep.
 //
 // ---- restart is MODELLED, not performed ----
