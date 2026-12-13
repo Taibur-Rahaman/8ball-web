@@ -47,7 +47,7 @@ cd "$RELEASE_DIR"
 # files only; .env is untracked). Guarded: first deploy has
 # no previous release.
 if [ -e "$APP_DIR/current/.env" ]; then
-    install -o eightball -m 600 "$APP_DIR/current/.env" "$RELEASE_DIR/.env"
+    sudo install -o eightball -g eightball -m 600 "$APP_DIR/current/.env" "$RELEASE_DIR/.env"
 fi
 
 npm ci
