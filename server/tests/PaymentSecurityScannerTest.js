@@ -1082,8 +1082,8 @@ check("F1c the exemption is NARROW - a rail named outside the "
     "only the vocabulary declaration is exempt");
 
 check("F1d and the property it rests on holds: the deposit allowlist "
-    + "and the payout allowlist are each exactly USDT_TRON",
-    /SUPPORTED_DEPOSIT_NETWORKS = Object\.freeze\(\["USDT_TRON"\]\)/
+    + "is EMPTY and the payout allowlist is exactly USDT_TRON",
+    /SUPPORTED_DEPOSIT_NETWORKS = Object\.freeze\(\[\]\)/
         .test(read("server/config/deposits.js")) &&
     /SUPPORTED_PAYOUT_NETWORKS = Object\.freeze\(\["USDT_TRON"\]\)/
         .test(read("server/payments/PayoutProviderContract.js")),

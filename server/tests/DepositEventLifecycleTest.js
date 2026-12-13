@@ -1556,7 +1556,7 @@ check("M2 ingestion is not configured - the webhook 404s",
     paymentsCfg.isIngestionConfigured() === false);
 
 check("M3 the network allowlist is empty",
-    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("M4 no deposit provider is configured",
     depositsCfg.depositProvider() === null);

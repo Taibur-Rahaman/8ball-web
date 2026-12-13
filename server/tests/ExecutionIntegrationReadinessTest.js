@@ -522,7 +522,7 @@ check("B10 compliance enters the chain at exactly one point",
 section("C. production unreachability");
 
 check("C1 the production deposit allowlist is empty",
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("C2 ingestion is not configured",
     (await import("../config/payments.js"))
@@ -1685,7 +1685,7 @@ check("Z7 the matrix predicate genuinely discriminates",
     contract.actionCanProceed("DEPOSIT_CREDIT", {}) === false);
 
 check("Z8 the production allowlist path was exercised and refused",
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("Z9 the suite proved the credit CAN happen before proving it cannot",
     Number((await one(

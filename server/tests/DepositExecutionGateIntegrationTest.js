@@ -2326,7 +2326,7 @@ check("I8 the processor still connects to no pool",
 section("J. the rail remains disabled");
 
 check("J1 the deposit network allowlist is still empty",
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("J2 ingestion is still not configured",
     isIngestionConfigured() === false);

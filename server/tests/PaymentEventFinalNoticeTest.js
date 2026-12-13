@@ -212,7 +212,18 @@ try {
         await ingestPaymentEvent(p.confirming, verified);
 
         // The real credit sweep, with no grace, meets the not-final row.
-        await reapPaymentEvents({ process: creditPaymentEvent, graceMs: 0 });
+        // 13 Dec 2026 (DP2d decision): the production deposit
+        // allowlist is empty, so the sweep refuses every network
+        // by default. The credit processor's own `networks` seam
+        // exists so accounting suites can exercise the ACCEPTANCE
+        // path against an allowed network (see
+        // PaymentCreditProcessor.js CP218) - inject USDT_TRON
+        // here so this file still proves the promotion mechanics.
+        await reapPaymentEvents({
+            process: (event, client) =>
+                creditPaymentEvent(event, client,
+                    { networks: ["USDT_TRON"] }),
+            graceMs: 0 });
 
         const rejected = (await row(p.id))[0];
 

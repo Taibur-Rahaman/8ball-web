@@ -1739,13 +1739,14 @@ check("P68 a thousand evaluations return the SAME answer and "
 section("P-AFTER. production is untouched by the whole suite");
 // ============================================================
 
-check("P-AFTER both allowlists are USDT_TRON and both rails are implemented "
-    + "(payout by operator review); compliance is still unconfigured",
+check("P-AFTER deposit allowlist EMPTY, payout allowlist USDT_TRON, both "
+    + "rails are implemented (payout by operator review); compliance "
+    + "is still unconfigured",
     JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS) ===
         BASELINE.depositAllowlist &&
     JSON.stringify(SUPPORTED_PAYOUT_NETWORKS) ===
         BASELINE.payoutAllowlist &&
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
     SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
     DEPOSIT_RAIL_IMPLEMENTED === true &&
     WITHDRAWAL_SEND_IMPLEMENTED === true &&
@@ -1755,12 +1756,12 @@ check("P-AFTER both allowlists are USDT_TRON and both rails are implemented "
     productionValidatorCount() === 0);
 
 check("P-AFTER-b the network vocabulary is unchanged, still "
-    + "six, still frozen, and only USDT_TRON is supported (both directions)",
+    + "six, still frozen, and only USDT_TRON is supported for PAYOUT, none for DEPOSIT",
     JSON.stringify(KNOWN_NETWORKS) === BASELINE.knownNetworks &&
     KNOWN_NETWORKS.length === 6 &&
     Object.isFrozen(KNOWN_NETWORKS) &&
     KNOWN_NETWORKS.every((n) =>
-        isSupportedNetwork(n, { direction: "DEPOSIT" }) === (n === "USDT_TRON") &&
+        isSupportedNetwork(n, { direction: "DEPOSIT" }) === false &&
         isSupportedNetwork(n, { direction: "PAYOUT" }) === (n === "USDT_TRON")) &&
     APPROVAL_ASSET === ASSET);
 

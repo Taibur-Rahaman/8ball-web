@@ -2158,9 +2158,9 @@ try {
     section("P-AFTER. production is untouched by the whole suite");
     // ============================================================
 
-    check("P-AFTER both allowlists empty, both rails false, "
+    check("P-AFTER deposit allowlist empty, payout USDT_TRON, both rails false, "
         + "compliance unconfigured, no validator registered",
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true &&
         payments.WITHDRAWAL_SEND_IMPLEMENTED === true &&
@@ -2175,7 +2175,7 @@ try {
         + "wrote on purpose",
         KNOWN_NETWORKS.every((network) =>
             isSupportedNetwork(network,
-                { direction: "DEPOSIT" }) === (network === "USDT_TRON") &&
+                { direction: "DEPOSIT" }) === false &&
             isSupportedNetwork(network,
                 { direction: "PAYOUT" }) === (network === "USDT_TRON")) &&
         await (async () => {

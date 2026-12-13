@@ -2989,10 +2989,10 @@ try {
         KNOWN_NETWORKS.every((network) =>
             registry.isSupportedNetwork(network) === false));
 
-    check("P-AFTER-g both allowlists are still empty",
+    check("P-AFTER-g deposit allowlist empty, payout USDT_TRON",
         JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
             BASELINE.depositAllowlist &&
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
             BASELINE.payoutAllowlist &&
         payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);

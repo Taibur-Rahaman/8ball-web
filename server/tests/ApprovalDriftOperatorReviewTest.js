@@ -1741,7 +1741,7 @@ try {
     check("P-AFTER-a the deposit allowlist is still empty",
         JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
             BASELINE.depositAllowlist &&
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
     check("P-AFTER-b the payout allowlist is still empty",
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===

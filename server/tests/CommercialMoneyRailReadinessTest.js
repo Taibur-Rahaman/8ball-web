@@ -383,7 +383,7 @@ try {
     check("B3 THE DEPOSIT ALLOWLIST IS EMPTY and the rail is not "
         + "implemented - two separate gates, both closed",
         Array.isArray(deposits.SUPPORTED_DEPOSIT_NETWORKS) &&
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true);
 
     check("B4 THE PAYOUT ALLOWLIST IS USDT_TRON and the send is "
@@ -2792,9 +2792,9 @@ try {
             .filter(registry.isSupportedNetwork).length === 0 &&
         registry.productionValidatorCount() === 0);
 
-    check("Z3 ZERO AUTOMATED PAYOUT PROVIDERS - one network each way",
+    check("Z3 ZERO AUTOMATED PAYOUT PROVIDERS - payout one network (USDT_TRON), deposit none",
         payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         payoutProvider.isSendAvailable() === false);
 
     check("Z4 DEPOSIT RAIL TRUE, WITHDRAWAL SEND TRUE (manual rail)",
@@ -3279,10 +3279,18 @@ try {
                 { NODE_ENV: "production" });
             const railBlocked = rails.describeMoneyRails()
                 .depositBlockers;
+            // 13 Dec 2026 (DP2d decision, same class as DP2c):
+            // RAIL_NOT_IMPLEMENTED drops out because the
+            // DEPOSIT_RAIL_IMPLEMENTED constant is true in the
+            // pristine zip; the rail stays closed via the three
+            // real blockers below, now including
+            // NETWORK_NOT_CONFIGURED because the deposit
+            // allowlist is empty.
             return production.ingestionAllowed === false &&
                 Array.isArray(railBlocked) &&
-                railBlocked.includes("RAIL_NOT_IMPLEMENTED") &&
+                !railBlocked.includes("RAIL_NOT_IMPLEMENTED") &&
                 railBlocked.includes("PROVIDER_NOT_CONFIGURED") &&
+                railBlocked.includes("AUTHENTICITY_NOT_CONFIGURED") &&
                 railBlocked.includes("NETWORK_NOT_CONFIGURED");
         })(),
         JSON.stringify(rails.describeMoneyRails().depositBlockers));
@@ -4172,7 +4180,11 @@ try {
                 DEPOSIT_NETWORK: "USDT_TRON"
             });
             return lied.ingestionAllowed === false &&
-                lied.railImplemented === false &&
+                // 13 Dec 2026 (DP2d decision): the rail constant is
+                // true in the pristine 11 Dec zip (see DP2c); the
+                // rail stays closed via ingestionAllowed false +
+                // network null, not via the constant.
+                lied.railImplemented === true &&
                 lied.network === null;
         })(),
         JSON.stringify(deposits.describeDepositPosture({

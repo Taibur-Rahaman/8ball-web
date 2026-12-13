@@ -4077,10 +4077,10 @@ check("X14 the service writes to exactly two tables, both "
         KNOWN_NETWORKS.every((n) =>
             isSupportedNetwork(n) === false));
 
-    check("P-AFTER-i both allowlists are still empty",
+    check("P-AFTER-i deposit allowlist empty, payout USDT_TRON",
         JSON.stringify(deposits.SUPPORTED_DEPOSIT_NETWORKS) ===
             BASELINE.depositAllowlist &&
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         JSON.stringify(payouts.SUPPORTED_PAYOUT_NETWORKS) ===
             BASELINE.payoutAllowlist &&
         payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);

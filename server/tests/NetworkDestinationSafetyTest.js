@@ -187,7 +187,7 @@ try {
     {
         check("A1 the deposit allowlist is empty",
             Array.isArray(SUPPORTED_DEPOSIT_NETWORKS) &&
-            SUPPORTED_DEPOSIT_NETWORKS.length === 1,
+            SUPPORTED_DEPOSIT_NETWORKS.length === 0,
             JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS));
 
         check("A2 the payout allowlist is empty",
@@ -315,7 +315,7 @@ try {
             + "function refuses everything");
 
         check("S2 but the production constants are UNCHANGED",
-            SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+            SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
             SUPPORTED_PAYOUT_NETWORKS.length === 1,
             "injection is per call, not configuration");
 

@@ -295,7 +295,7 @@ check("A2 REJECTED and CREDITED are terminal",
 check("A3 the deposit rail is not enabled",
     depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === true &&
     paymentsCfg.isIngestionConfigured() === false &&
-    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("A4 no provider is configured",
     depositsCfg.depositProvider() === null);
@@ -1764,7 +1764,7 @@ check("M2 ingestion is not configured",
     paymentsCfg.isIngestionConfigured() === false);
 
 check("M3 the network allowlist is empty",
-    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("M4 production deposit activation is false",
     depositsCfg.describeDepositPosture().production === false);

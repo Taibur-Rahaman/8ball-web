@@ -4595,8 +4595,8 @@ try {
         registeredValidatorCount() === 0 &&
         productionValidatorCount() === 0);
 
-    check("Z16 deposit allowlist [] and payout allowlist []",
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+    check("Z16 deposit allowlist [] and payout allowlist [USDT_TRON]",
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);
 
     check("Z17 deposit rail false, withdrawal send false",

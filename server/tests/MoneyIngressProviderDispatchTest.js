@@ -923,10 +923,11 @@ try {
     section("R14. the network activation gate stays closed");
     // ============================================================
 
-    check("R14 SUPPORTED_DEPOSIT_NETWORKS names USDT_TRON only - the " +
-        "rail was activated for one network (2026-12)",
-        SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
-        SUPPORTED_DEPOSIT_NETWORKS[0] === "USDT_TRON" &&
+    // 13 Dec 2026 (DP2d decision): Sir emptied the deposit
+    // allowlist - deposits OFF. The rail constant stays true.
+    check("R14 SUPPORTED_DEPOSIT_NETWORKS is EMPTY - deposits off "
+        + "(Sir's decision 13 Dec 2026); the rail constant stays true",
+        SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         DEPOSIT_RAIL_IMPLEMENTED === true);
 
     check("R14b an authentic, well-formed IPN on an UNMAPPED " +

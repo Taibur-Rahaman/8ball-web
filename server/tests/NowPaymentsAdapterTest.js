@@ -406,10 +406,13 @@ check("C11 Polygon's two spellings agree, and the canonical " +
         networkForPayCurrency("usdtpolygon") &&
     CANONICAL_TO_NOWPAYMENTS_CODE.USDT_POLYGON === "usdtmatic");
 
-check("C12 the deposit allowlist holds exactly the one network the " +
-    "adapter maps to usdttrc20",
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
-    SUPPORTED_DEPOSIT_NETWORKS[0] === "USDT_TRON",
+    // 13 Dec 2026 (DP2d decision): Sir emptied the deposit
+    // allowlist - deposits OFF. The adapter still maps
+    // usdttrc20 to USDT_TRON (C11), but no network is
+    // allowlisted for deposits until he decides otherwise.
+check("C12 the deposit allowlist is EMPTY - the adapter still maps "
+    + "usdttrc20 to USDT_TRON, but deposits are off",
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0,
     String(SUPPORTED_DEPOSIT_NETWORKS));
 
 // ============================================================
@@ -589,15 +592,21 @@ const attested = {
     signatureVerified: true
 };
 
-check("F1 with the default allowlist (USDT_TRON since 2026-12) the " +
-    "finished TRC-20 observation is ACCEPTED, and an unlisted " +
-    "network is still refused",
+    // 13 Dec 2026 (DP2d decision): Sir emptied the deposit
+    // allowlist, so the DEFAULT allowlist now refuses the
+    // finished TRC-20 observation. Acceptance with a network
+    // injected is still proven by F2 - the mapping is
+    // contract-shaped, not merely refused.
+check("F1 with the default allowlist (EMPTY since Sir's decision "
+    + "13 Dec 2026) the finished TRC-20 observation is REFUSED, "
+    + "and an unlisted network is still refused",
     (() => {
 
         const result = validateObservation(attested);
         const other = validateObservation(attested, { networks: [] });
 
-        return result.valid === true &&
+        return result.valid === false &&
+            result.reason === CONTRACT_ERROR.NETWORK_UNSUPPORTED &&
             other.valid === false &&
             other.reason === CONTRACT_ERROR.NETWORK_UNSUPPORTED;
 

@@ -188,11 +188,13 @@ check("G-CONTROL development is deliberately unchanged",
 section("A12. the network boundary");
 // ============================================================
 
-check("A12 the supported-network allowlist names exactly USDT_TRON",
+    // 13 Dec 2026 (DP2d decision): Sir emptied the deposit
+    // allowlist - deposits OFF until live NOWPayments is
+    // verified. The pin now asserts EMPTY, not USDT_TRON.
+check("A12 the supported-network allowlist is EMPTY - no deposit network chosen",
     Array.isArray(SUPPORTED_DEPOSIT_NETWORKS) &&
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
-    SUPPORTED_DEPOSIT_NETWORKS[0] === "USDT_TRON",
-    "one network was chosen deliberately: USDT on Tron (TRC-20)");
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0,
+    "no network chosen: deposits off by Sir's decision 13 Dec 2026");
 
 check("N1 TRON is not a supported network",
     isSupportedNetwork("TRON") === false &&

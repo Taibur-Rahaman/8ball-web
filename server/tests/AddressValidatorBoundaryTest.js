@@ -848,12 +848,12 @@ try {
         payoutContract.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
         Object.isFrozen(payoutContract.SUPPORTED_PAYOUT_NETWORKS));
 
-    check("A25 KNOWN is not SUPPORTED - six known, none supported",
+    check("A25 KNOWN is not SUPPORTED - six known, none supported for DEPOSIT, USDT_TRON for PAYOUT",
         KNOWN_NETWORKS.length === 6 &&
         KNOWN_NETWORKS.every((n) =>
             isKnownNetwork(n) === true &&
             isSupportedNetwork(n, { direction: "PAYOUT" }) === (n === "USDT_TRON") &&
-            isSupportedNetwork(n, { direction: "DEPOSIT" }) === (n === "USDT_TRON")));
+            isSupportedNetwork(n, { direction: "DEPOSIT" }) === false));
 
     check("A27 the synthetic validator cannot leak into "
         + "production configuration - it lives in a Map that no "

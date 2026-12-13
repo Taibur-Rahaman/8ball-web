@@ -101,8 +101,14 @@ export const DEPOSIT_RAIL_IMPLEMENTED = true;
  * A deposit on an unlisted network is refused. With the list
  * empty, that is every deposit - which is the correct posture
  * while no network has been chosen.
+ *
+ * 13 Dec 2026 ~21:00 +06 (Sir's decision, verbatim: "Allowlist
+ * খালি করুন — deposit বন্ধ থাকবে"): the list was ["USDT_TRON"];
+ * emptied by that decision. Deposits stay OFF until live
+ * NOWPayments is verified (endpoint, API key, IPN). Do NOT
+ * re-add a network here without Sir deciding so.
  */
-export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze(["USDT_TRON"]);
+export const SUPPORTED_DEPOSIT_NETWORKS = Object.freeze([]);
 
 
 /** The only asset this platform holds. */

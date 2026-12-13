@@ -410,7 +410,7 @@ try {
         const perfect = await attempt({}, { useProduction: true });
 
         check("A5 the production allowlist is EMPTY",
-            SUPPORTED_DEPOSIT_NETWORKS.length === 1,
+            SUPPORTED_DEPOSIT_NETWORKS.length === 0,
             JSON.stringify(SUPPORTED_DEPOSIT_NETWORKS));
 
         check("A5b so an otherwise perfect event is REFUSED",

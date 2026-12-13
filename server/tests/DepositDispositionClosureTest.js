@@ -2706,7 +2706,7 @@ check("O7 no production payout provider is resolvable",
 
 check("O8 no outbound payment network is supported",
     (await import("../config/deposits.js"))
-        .SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+        .SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("O9 no blockchain SDK is a dependency",
     (() => {

@@ -193,10 +193,9 @@ console.log("\nNETWORK ACTIVATION READINESS (CP229)\n");
 section("P. the production posture");
 // ============================================================
 
-check("P1 six networks are KNOWN and one (USDT_TRON) is supported for deposit and for payout",
+check("P1 six networks are KNOWN, ZERO supported for deposit and one (USDT_TRON) for payout",
     KNOWN_NETWORKS.length === 6 &&
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
-    SUPPORTED_DEPOSIT_NETWORKS[0] === "USDT_TRON" &&
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
     SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
     SUPPORTED_PAYOUT_NETWORKS[0] === "USDT_TRON" &&
     Object.isFrozen(SUPPORTED_DEPOSIT_NETWORKS) &&
@@ -883,7 +882,7 @@ section("N22, N25-N28. the contract is inert");
 check("N22 importing the contract mutates NO production "
     + "configuration - the allowlists and the registry are "
     + "exactly as they were",
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
     SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
     registeredValidatorCount() === 0);
 
@@ -898,7 +897,7 @@ check("N22b a thousand evaluations change nothing - not the "
             describeNetworkActivation(NO_ENV);
         }
 
-        return SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        return SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
             SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
             registeredValidatorCount() === 0 &&
             JSON.stringify(process.env) === envBefore;
@@ -1105,10 +1104,10 @@ check("I10 NO COMPLIANCE -> NO PAID MATCH",
 section("P-AFTER. production is untouched by the whole suite");
 // ============================================================
 
-check("P-AFTER the allowlists are as configured (USDT_TRON both ways), "
-    + "the registry is still empty at import, and no payout is enabled "
-    + "without the boot-time validator and a provider",
-    SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+check("P-AFTER the allowlists are as configured (deposit EMPTY, payout "
+    + "USDT_TRON), the registry is still empty at import, and no payout "
+    + "is enabled without the boot-time validator and a provider",
+    SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
     SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
     registeredValidatorCount() === 0 &&
     DEPOSIT_RAIL_IMPLEMENTED === true &&

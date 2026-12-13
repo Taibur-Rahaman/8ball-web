@@ -994,7 +994,7 @@ check("H9 amount representation is integer units, not decimals",
     !eventCols.includes("decimals"));
 
 check("H10 zero networks are supported today",
-    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 
 // ============================================================
@@ -2221,7 +2221,7 @@ check("W7 the audit asserts nothing was enabled",
 
 check("W9 the two independent barriers are both still up",
     paymentsCfg.isIngestionConfigured() === false &&
-    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 1);
+    depositsCfg.SUPPORTED_DEPOSIT_NETWORKS.length === 0);
 
 check("W10 zero deposits were enabled by this suite",
     depositsCfg.DEPOSIT_RAIL_IMPLEMENTED === true &&

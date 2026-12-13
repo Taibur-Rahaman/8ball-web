@@ -1891,10 +1891,10 @@ try {
         + "record is not an allowlist entry",
         KNOWN_NETWORKS.every((network) =>
             isSupportedNetwork(network,
-                { direction: "DEPOSIT" }) === (network === "USDT_TRON") &&
+                { direction: "DEPOSIT" }) === false &&
             isSupportedNetwork(network,
                 { direction: "PAYOUT" }) === (network === "USDT_TRON")) &&
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1);
 
 
@@ -1961,9 +1961,9 @@ try {
     section("P-AFTER. production is untouched by the whole suite");
     // ============================================================
 
-    check("P-AFTER both allowlists are still empty, both rails "
+    check("P-AFTER deposit allowlist empty, payout USDT_TRON, both rails "
         + "still false, compliance still unconfigured",
-        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        deposits.SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
         payouts.SUPPORTED_PAYOUT_NETWORKS.length === 1 &&
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true &&
         payments.WITHDRAWAL_SEND_IMPLEMENTED === true &&

@@ -2776,10 +2776,10 @@ check("P10 CP259 cannot submit a blockchain transaction - no "
             !/web3|ethers|tronweb|solana|bitcoin/i.test(d));
     })());
 
-check("P11 CP259 cannot activate a network - both allowlists "
-    + "are still empty",
+check("P11 CP259 cannot activate a network - deposit allowlist is "
+    + "empty, payout allowlist is USDT_TRON",
     (await import("../config/deposits.js"))
-        .SUPPORTED_DEPOSIT_NETWORKS.length === 1 &&
+        .SUPPORTED_DEPOSIT_NETWORKS.length === 0 &&
     (await import("../payments/PayoutProviderContract.js"))
         .SUPPORTED_PAYOUT_NETWORKS.length === 1);
 
