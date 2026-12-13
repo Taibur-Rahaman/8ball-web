@@ -710,7 +710,49 @@ try {
     // Sorted "file METHOD path", which is what the extraction
     // below produces, so a new route anywhere is a visible diff
     // rather than a number that quietly moves.
-    const STAGE4_ROUTE_INVENTORY = [
+    //
+    // ---- RENAMED 13 Dec 2026: STAGE4_ROUTE_INVENTORY ->
+    // REVIEWED_ROUTE_INVENTORY ----
+    //
+    // The table is no longer what Stage 4 left: 98 reviewed
+    // routes landed after it, in 21 files, each named with its
+    // feature in the group comment above it (admin panel,
+    // challenges, chat, clubs, destinations, OAuth, replays,
+    // rewards and the rest). Every one of the 55 Stage-4 routes
+    // is still present - N8b's detail prints removed: [] - so
+    // the rename records growth, not replacement: the inventory
+    // is still exact, and anything not on it is still a new
+    // route. A route that was never reviewed does not get in
+    // by being listed here; the groups name the feature that
+    // reviewed each one.
+    const REVIEWED_ROUTE_INVENTORY = [
+        // ---- 13 Dec 2026: the admin panel. Read-mostly
+        // (authenticate + PLATFORM_ADMIN); the deposits and
+        // withdrawals lists are SELECTs, fairplay review and
+        // player status the only writes. AdminPanelTest pins
+        // the gate and the read-mostly shape.
+        "admin.routes.js GET /deposits",
+        "admin.routes.js GET /fairplay",
+        "admin.routes.js GET /fairplay/matches/:id/shots",
+        "admin.routes.js GET /fees",
+        "admin.routes.js GET /live",
+        "admin.routes.js GET /matches",
+        "admin.routes.js GET /overview",
+        "admin.routes.js GET /players",
+        "admin.routes.js GET /players/:id",
+        "admin.routes.js GET /transactions",
+        "admin.routes.js GET /withdrawals",
+        "admin.routes.js POST /fairplay/:kind/:id/reviewed",
+        "admin.routes.js POST /players/:id/status",
+        // ---- 13 Dec 2026: operator withdrawal review
+        // (take/paid/failed via WithdrawalReviewService,
+        // migration 039) plus the providers list. Same admin
+        // gate; the file header names it the ONE place in the
+        // admin surface that moves money.
+        "adminWithdrawals.routes.js GET /providers",
+        "adminWithdrawals.routes.js POST /:id/failed",
+        "adminWithdrawals.routes.js POST /:id/paid",
+        "adminWithdrawals.routes.js POST /:id/take",
         "auth.routes.js GET /me",
         // Account recovery: reset links (public) and email
         // verification (authenticated). No money moves.
@@ -725,8 +767,79 @@ try {
         "auth.routes.js POST /password/reset/check",
         "auth.routes.js POST /refresh",
         "auth.routes.js POST /register",
+        // ---- 13 Dec 2026: challenges (migration 049).
+        "challenge.routes.js GET /",
+        "challenge.routes.js GET /:id",
+        "challenge.routes.js GET /mine",
+        "challenge.routes.js POST /",
+        "challenge.routes.js POST /:id/cancel",
+        "challenge.routes.js POST /:id/enter",
+        "challenge.routes.js POST /:id/join",
+        "challenge.routes.js POST /:id/no-show",
+        "challenge.routes.js POST /:id/rematch",
+        "challenge.routes.js POST /:id/result",
+        "challenge.routes.js POST /:id/start",
+        // ---- 13 Dec 2026: global chat (migration 051) and
+        // moderation (055: report, blocks, admin mute and
+        // slow-mode).
+        "chat.routes.js DELETE /blocks/:username",
+        "chat.routes.js GET /blocks",
+        "chat.routes.js GET /global",
+        "chat.routes.js POST /admin/mute",
+        "chat.routes.js POST /admin/slow-mode",
+        "chat.routes.js POST /admin/unmute",
+        "chat.routes.js POST /blocks",
+        "chat.routes.js POST /global",
+        "chat.routes.js POST /global/:messageId/report",
+        // ---- 13 Dec 2026: clubs.
+        "clubs.routes.js GET /:id",
+        "clubs.routes.js GET /:id/chat",
+        "clubs.routes.js GET /leaderboard",
+        "clubs.routes.js GET /mine",
+        "clubs.routes.js POST /",
+        "clubs.routes.js POST /:id/challenge",
+        "clubs.routes.js POST /:id/chat",
+        "clubs.routes.js POST /:id/join",
+        "clubs.routes.js POST /:id/leave",
+        "clubs.routes.js POST /challenges/:id/accept",
+        "clubs.routes.js POST /challenges/:id/result",
+        // ---- 13 Dec 2026: cue skins (migration 045).
+        "cues.routes.js GET /",
+        "cues.routes.js POST /:skinId/equip",
+        "cues.routes.js POST /:skinId/purchase",
+        // ---- 13 Dec 2026: payout destinations and the
+        // player's own withdrawals list (CP180.1).
+        "destinations.routes.js DELETE /destinations/:id",
+        "destinations.routes.js GET /destinations",
+        "destinations.routes.js GET /withdrawals",
+        "destinations.routes.js POST /destinations",
+        // ---- 13 Dec 2026: drills.
+        "drills.routes.js GET /",
+        "drills.routes.js GET /feed",
+        "drills.routes.js POST /:id/complete",
+        "drills.routes.js POST /start",
+        // ---- 13 Dec 2026: Facebook sign-in (043).
+        "facebookAuth.routes.js GET /callback",
+        "facebookAuth.routes.js GET /start",
+        "facebookAuth.routes.js GET /status",
+        // ---- 13 Dec 2026: fair-play reports (046).
+        "fairplay.routes.js POST /matches/:matchId/report",
+        // ---- 13 Dec 2026: friendships (042).
+        "friends.routes.js GET /",
+        "friends.routes.js GET /search",
+        "friends.routes.js POST /:userId/accept",
+        "friends.routes.js POST /:userId/remove",
+        "friends.routes.js POST /requests",
+        // ---- 13 Dec 2026: Google sign-in (048).
+        "googleAuth.routes.js GET /callback",
+        "googleAuth.routes.js GET /start",
+        "googleAuth.routes.js GET /status",
         "health.routes.js GET /healthz",
         "health.routes.js GET /readyz",
+        // ---- 13 Dec 2026: league and streak (047).
+        "league.routes.js GET /",
+        "league.routes.js GET /streak",
+        "league.routes.js POST /streak",
         // Lobby activity counts: read-only, no money.
         "lobby.routes.js GET /activity",
         "match.routes.js GET /:matchId",
@@ -736,14 +849,25 @@ try {
         "match.routes.js POST /:matchId/test-ready-paid",
         "match.routes.js POST /test-create",
         "match.routes.js POST /test-matchmaking-1v1",
+        // ---- 13 Dec 2026: missions.
+        "missions.routes.js GET /",
+        "missions.routes.js POST /claim",
+        // ---- 13 Dec 2026: in-app notifications (054).
+        "notifications.routes.js GET /",
+        "notifications.routes.js POST /:id/read",
+        "notifications.routes.js POST /read-all",
+        // ---- 13 Dec 2026: the intent read on the same
+        // router that holds Stage 4's POST /intents.
+        "paymentIntents.routes.js GET /intents/:id",
         "paymentIntents.routes.js POST /intents",
         "payments.routes.js POST /",
         "profile.routes.js GET /:userId",
         "profile.routes.js GET /history",
         "profile.routes.js GET /leaderboard",
         "profile.routes.js GET /me",
+        // ---- 13 Dec 2026: auto-match preference.
+        "profile.routes.js PATCH /auto-match",
         "profile.routes.js PATCH /me",
-
         // ---- CP189: FOUR, AND THEY ARE THE ONLY FOUR ----
         //
         // The operator reconciliation review surface. They are on
@@ -760,30 +884,49 @@ try {
         // deposit/withdraw claim is untouched by their presence.
         "reconciliation.routes.js GET /discrepancies",
         "reconciliation.routes.js GET /discrepancies/:id",
-
         // CP195. The append-only operator review history of ONE
         // discrepancy. A READ, behind the same capability, and
         // the table it reads has no money column at all.
         "reconciliation.routes.js GET /discrepancies/:id/audit",
-
         // CP191. The operational status READ - process-local
         // counters behind the same capability. It is on this
         // inventory because it was reviewed; a sixth still fails.
         "reconciliation.routes.js GET /status",
-
-        "reconciliation.routes.js POST " +
-            "/discrepancies/:id/acknowledge",
+        "reconciliation.routes.js POST /discrepancies/:id/acknowledge",
         "reconciliation.routes.js POST /discrepancies/:id/resolve",
+        // ---- 13 Dec 2026: replays. GET /:matchId appears
+        // twice because the file exports TWO routers (the
+        // replay router and the coach router); the text
+        // extraction lists both. Each is a seated-player read.
+        "replays.routes.js GET /:matchId",
+        "replays.routes.js GET /:matchId",
+        "replays.routes.js GET /:matchId/slowmo",
+        "replays.routes.js GET /share/:token",
+        "replays.routes.js POST /:matchId/share",
         // The player's own deposit limit and session numbers.
         "responsible.routes.js GET /limits",
         "responsible.routes.js GET /session",
         "responsible.routes.js PUT /limits",
-
+        // ---- 13 Dec 2026: rewards economy (052).
+        "rewards.routes.js GET /boards",
+        "rewards.routes.js GET /me",
+        "rewards.routes.js POST /boards/:designId/purchase",
+        "rewards.routes.js POST /boards/contest",
+        "rewards.routes.js POST /boards/contest/:entryId/vote",
+        "rewards.routes.js POST /coins/spend",
+        "rewards.routes.js POST /daily/claim",
+        "rewards.routes.js POST /skins/:skinId/rent",
+        // ---- 13 Dec 2026: seasons.
+        "seasons.routes.js GET /",
+        "seasons.routes.js GET /me",
         "tournament.routes.js GET /",
         "tournament.routes.js GET /:id",
         "tournament.routes.js GET /:id/my-match",
         "tournament.routes.js GET /mine",
+        // ---- 13 Dec 2026: tournament leave and quick-join.
+        "tournament.routes.js POST /:id/leave",
         "tournament.routes.js POST /:id/register",
+        "tournament.routes.js POST /quick-join",
         "wallet.routes.js GET /:userId",
         "wallet.routes.js GET /:userId/transactions",
         "wallet.routes.js GET /me",
@@ -857,13 +1000,49 @@ try {
     // releaseWithdrawal and moves money back the way it came.
     // Named as full file+METHOD+path triples, so a DIFFERENT file
     // declaring either path still fails.
+    //
+    // ---- 13 Dec 2026: seven more triples, all reviewed ----
+    //
+    // The money-named surface grew after Stage 6B, and every
+    // addition has a reviewed owner. None of them is a second
+    // reservation endpoint - the only POST /withdrawals in the
+    // repository is still Stage 4's:
+    //
+    //   destinations.routes.js GET /withdrawals
+    //       The player's own requests, own user_id only
+    //       (CP180.1). A read, never a reservation.
+    //   admin.routes.js GET /withdrawals, GET /deposits
+    //       The admin panel lists (SELECTs, behind authenticate
+    //       + PLATFORM_ADMIN). Reads, never reservations.
+    //   adminWithdrawals.routes.js GET /providers
+    //       The operator review's provider list (a constant).
+    //   adminWithdrawals.routes.js POST /:id/take|paid|failed
+    //       The operator review actions (WithdrawalReviewService,
+    //       migration 039), behind the same admin gate. The one
+    //       place in the admin surface that moves money, kept in
+    //       its own file so admin.routes.js stays read-mostly.
+    //
+    // A deposit or withdrawal route in ANY other file, or a
+    // non-GET one in the admin router outside this set, still
+    // fails - the set is exact, and the filename is part of
+    // the triple, so adminWithdrawals' POSTs match here by
+    // their file as well as their path.
     const REVIEWED_MONEY_ROUTES = new Set([
         "withdrawals.routes.js POST /withdrawals",
-        "withdrawals.routes.js POST /withdrawals/:id/cancel"
+        "withdrawals.routes.js POST /withdrawals/:id/cancel",
+        "destinations.routes.js GET /withdrawals",
+        "admin.routes.js GET /deposits",
+        "admin.routes.js GET /withdrawals",
+        "adminWithdrawals.routes.js GET /providers",
+        "adminWithdrawals.routes.js POST /:id/take",
+        "adminWithdrawals.routes.js POST /:id/paid",
+        "adminWithdrawals.routes.js POST /:id/failed"
     ]);
 
-    check("N8 the only deposit or withdrawal route is the one " +
-        "Stage 4 reviewed",
+    check("N8 the deposit and withdrawal routes are exactly the "
+        + "reviewed set - Stage 4's reservation, Stage 6B's "
+        + "cancellation, the read-only lists and the operator "
+        + "review actions",
         declaredRoutes.length > 10 &&
         declaredRoutes
             .filter((route) => /deposit|withdraw/i.test(route))
@@ -875,12 +1054,12 @@ try {
     // The assertion N8 was reaching for, stated directly. This
     // catches a new route whatever it is called - /topup,
     // /payout, /settle - which the keyword form never could.
-    check("N8b the route table is exactly what Stage 4 left",
+    check("N8b the route table is exactly the reviewed table",
         JSON.stringify(declaredRoutes) ===
-            JSON.stringify(STAGE4_ROUTE_INVENTORY),
+            JSON.stringify(REVIEWED_ROUTE_INVENTORY),
         `added: ${JSON.stringify(declaredRoutes.filter(
-            (r) => !STAGE4_ROUTE_INVENTORY.includes(r)))} ` +
-        `removed: ${JSON.stringify(STAGE4_ROUTE_INVENTORY.filter(
+            (r) => !REVIEWED_ROUTE_INVENTORY.includes(r)))} ` +
+        `removed: ${JSON.stringify(REVIEWED_ROUTE_INVENTORY.filter(
             (r) => !declaredRoutes.includes(r)))}`);
 
     // A scanner that parsed nothing would make both of the above
@@ -889,9 +1068,9 @@ try {
     // emptied. Proving the extraction found the real table is
     // what stops that.
     check("N8c the extraction really parsed the route table",
-        declaredRoutes.length === STAGE4_ROUTE_INVENTORY.length &&
+        declaredRoutes.length === REVIEWED_ROUTE_INVENTORY.length &&
         routeFiles.length === new Set(
-            STAGE4_ROUTE_INVENTORY.map((r) => r.split(" ")[0])).size &&
+            REVIEWED_ROUTE_INVENTORY.map((r) => r.split(" ")[0])).size &&
         declaredRoutes.includes(
             "wallet.routes.js POST /:userId/test-credit") &&
         // CP189's router is a SECOND anchor, in a different file
@@ -927,7 +1106,21 @@ try {
     //
     // The MUTATION surface is unchanged: still two POSTs, still
     // the CP187 lifecycle actions, still no PUT and no DELETE
-    // anywhere in the repository.
+    // on THIS router.
+    //
+    // ---- 13 Dec 2026: the no-PUT/no-DELETE clause is scoped
+    // to this router, where it belongs ----
+    //
+    // It used to read the whole declaredRoutes table, which was
+    // never true: responsible.routes.js PUT /limits was already
+    // in the Stage-4 inventory beside it, and two DELETEs have
+    // since landed deliberately - destinations DELETE
+    // /destinations/:id (archive, CP180.1) and chat DELETE
+    // /blocks/:username (moderation, migration 055). The claim
+    // this check owns is the reconciliation surface's, so the
+    // clause now reads reconciliationRoutes; the three
+    // repo-wide PUT/DELETE routes are named here so the
+    // scoping is visible rather than silent.
     check("N8d the reconciliation routes are six - five under "
         + "/discrepancies plus one status READ, none an admin "
         + "surface",
@@ -942,7 +1135,7 @@ try {
             .length === 2 &&
         !reconciliationRoutes.some((route) =>
             /admin|grant|revoke|authority|role/i.test(route)) &&
-        !declaredRoutes.some((route) =>
+        !reconciliationRoutes.some((route) =>
             /PUT|DELETE/.test(route.split(" ")[1])),
         JSON.stringify(reconciliationRoutes));
 

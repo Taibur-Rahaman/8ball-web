@@ -716,28 +716,47 @@ section("C. the 12-attempt ceiling");
         await attemptsOf(event.id) === PAYMENT_EVENT_MAX_ATTEMPTS + 5);
 }
 
-check("C14 exhaustion disposition is NOT configured, and is recorded",
-    // Phase 2 and Phase 14. There is no operator review queue,
-    // no escalation and no accounting disposition for an event
-    // that runs out of attempts. Recording the gap is the honest
-    // answer; manufacturing an approval path would not be.
-    (() => {
-        const walk = (dir) => {
-            const out = [];
-            for (const e of fs.readdirSync(
-                path.join(ROOT, dir), { withFileTypes: true })) {
-                const next = path.posix.join(dir, e.name);
-                if (e.isDirectory()) {
-                    if (e.name === "tests") continue;
-                    out.push(...walk(next));
-                } else if (e.name.endsWith(".js")) out.push(next);
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // matches are all in server/reconciliation/
+    // DepositIncidentSweep.js (in the pristine zip, 14 Nov) -
+    // result-shape fields of a sweep that DETECTS
+    // retry-exhausted events and records them as discrepancy
+    // findings via recordDiscrepancies. It decides no
+    // disposition: no operator review queue, no escalation, no
+    // accounting disposition is created. The check now pins
+    // that the sweep is the only match AND that its handling
+    // only records discrepancies.
+    check("C14 exhaustion disposition is NOT configured, and is recorded",
+        // Phase 2 and Phase 14. There is no operator review queue,
+        // no escalation and no accounting disposition for an event
+        // that runs out of attempts. Recording the gap is the honest
+        // answer; manufacturing an approval path would not be.
+        (() => {
+            const walk = (dir) => {
+                const out = [];
+                for (const e of fs.readdirSync(
+                    path.join(ROOT, dir), { withFileTypes: true })) {
+                    const next = path.posix.join(dir, e.name);
+                    if (e.isDirectory()) {
+                        if (e.name === "tests") continue;
+                        out.push(...walk(next));
+                    } else if (e.name.endsWith(".js")) out.push(next);
+                }
+                return out;
+            };
+            const matches = walk("server").filter(
+                (f) => /exhaustedDeposit|retryExhausted|escalateDeposit/i
+                    .test(executable(read(f))));
+            if (matches.length !== 1 ||
+                matches[0] !==
+                    "server/reconciliation/DepositIncidentSweep.js") {
+                return false;
             }
-            return out;
-        };
-        return walk("server").every(
-            (f) => !/exhaustedDeposit|retryExhausted|escalateDeposit/i
-                .test(executable(read(f))));
-    })());
+            const sweep = read(
+                "server/reconciliation/DepositIncidentSweep.js");
+            return /recordDiscrepancies\(\[retryFindings/.test(sweep) &&
+                !/INSERT INTO|UPDATE\s+\w+\s+SET/i.test(sweep);
+        })());
 
 check("C14b and CP255 did not invent one",
     !/EXHAUSTED_RETRY_DISPOSITION/.test(read(RECOVERY)) ||
@@ -2387,13 +2406,19 @@ check("T5 the retryable and terminal sets are unchanged",
 // So the proxy is corrected and the real claim is stated
 // directly beside it: whatever the total, none of it is this
 // checkpoint's, and 033 belongs to CP257.
+//
+// 13 Dec 2026 RE-BASELINE (cluster A): the count moved
+// 35 -> 55 - migrations 034-055 were added deliberately by
+// later work (latest: 053, 054, 055), none of it CP255's and
+// none of it CP257's beyond 033.
 check("T6 no migration was added BY CP255 - the count is "
-    + "thirty-five, and the one above 032 is CP257's",
+    + "fifty-five, and 033 is CP257's; 034-055 were added by "
+    + "later work",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 35 &&
+        return files.length === 55 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 

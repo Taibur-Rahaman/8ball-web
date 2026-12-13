@@ -1366,7 +1366,16 @@ section("H. Phase 8 - the attempt history survives");
 {
     const event = await makeExhausted();
 
-    check("H5 nothing in the server resets an attempt count",
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // one match in production is the deliberate 7 Dec
+    // final-notice promotion in PaymentEventIngestion.js
+    // (a FINAL, signature-verified notice promotes the row it
+    // duplicates; guarded to non-final, verified rows - see
+    // the in-file comment "THE ONE EXCEPTION"). It is not a
+    // retry-counter reset: a second match, or a guard being
+    // dropped, still fails this check.
+    check("H5 nothing in the server resets an attempt count - "
+        + "except the one deliberate final-notice promotion",
         (() => {
             const walk = (dir) => {
                 const out = [];
@@ -1383,8 +1392,24 @@ section("H. Phase 8 - the attempt history survives");
                 }
                 return out;
             };
-            return walk("server").every((f) =>
-                !/attempt_count\s*=\s*0/i.test(read(f)));
+            const matches = walk("server").filter((f) =>
+                /attempt_count\s*=\s*0/i.test(read(f)));
+            if (matches.length !== 1 ||
+                matches[0] !==
+                    "server/payments/PaymentEventIngestion.js") {
+                return false;
+            }
+            const src = read(
+                "server/payments/PaymentEventIngestion.js");
+            return (src.match(/attempt_count\s*=\s*0/gi) || [])
+                    .length === 1 &&
+                /finalised = FALSE/.test(src) &&
+                /signature_verified = TRUE/.test(src) &&
+                /reference IS NOT DISTINCT FROM/.test(src) &&
+                /status = ANY/.test(src) &&
+                /failure_reason = \$8/.test(src) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(src);
         })());
 
     check("H5b NON-VACUITY: the column IS written elsewhere - "
@@ -2481,10 +2506,19 @@ section("Q. the migration, and the four subject shapes");
 {
     const sql = read(MIGRATION);
 
+    // 13 Dec 2026 RE-BASELINE (cluster A): the census count
+    // moved 35 -> 55 - migrations 036-055 were added deliberately
+    // by later work (latest: 053, 054, 055). CP257 still added
+    // exactly one: 033 exists, in its same position.
     check("Q1 migration 033 exists and is the only one CP257 "
         + "added",
-        fs.readdirSync(path.join(ROOT, "database", "migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+        (() => {
+            const files = fs
+                .readdirSync(path.join(ROOT, "database", "migrations"))
+                .filter((f) => f.endsWith(".sql")).sort();
+            return files.length === 55 &&
+                files[32] === "033_deposit_disposition_subject.sql";
+        })());
 
     check("Q1b and 009 is still deliberately absent",
         !fs.readdirSync(
@@ -2860,10 +2894,19 @@ check("R7 CP257 added exactly one production module",
     fs.readdirSync(path.join(ROOT, "server", "reconciliation"))
         .filter((f) => f.endsWith(".js")).length === 18);
 
-check("R8 and it did NOT widen the payments layer - that "
-    + "inventory is untouched",
+// ---- RE-BASELINED 13 Dec 2026: thirty-six, not thirty-two ----
+//
+// The payments layer widened by four reviewed modules after
+// CP257 (DepositRailService, TronAddressValidator,
+// registerPayoutValidators, WithdrawalReviewService - named in
+// WithdrawalSchemaTest I2, which pins them by name). CP257
+// itself added only the one reconciliation module R7 pins;
+// the four above are later work, not CP257's.
+check("R8 and CP257 did NOT widen the payments layer - the "
+    + "four modules above thirty-two are later reviewed work, "
+    + "not CP257's",
     fs.readdirSync(path.join(ROOT, "server", "payments"))
-        .filter((f) => f.endsWith(".js")).length === 32);
+        .filter((f) => f.endsWith(".js")).length === 36);
 
 check("R9 the deposit rail status is still NOT_ENABLED",
     (await import("../payments/DepositActivationReadiness.js"))

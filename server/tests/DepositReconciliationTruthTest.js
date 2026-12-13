@@ -421,22 +421,29 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 section("A. Phase 0 - the frozen baseline, re-measured");
 // ============================================================
 
-check("A1 thirty-five migrations, and CP259 added none",
+// 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+// 036-055 were added deliberately by later work (latest: 053
+// challenge escrow re-lock, 054 notifications, 055 chat
+// moderation). CP259 still added none; 033 is still the deposit
+// disposition migration, in its same position (files[32]).
+check("A1 fifty-five migrations, and CP259 added none",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 35 &&
+        return files.length === 55 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => f.startsWith("009")) &&
-            // CP639: re-pointed above the new ceiling (034 and 035 exist).
-            !files.some((f) => f.startsWith("036"));
+            // 13 Dec 2026 RE-BASELINE (cluster A): re-pointed
+            // above the new ceiling (036-055 exist) - the guard
+            // now sits at 056, the number above 055.
+            !files.some((f) => f.startsWith("056"));
     })());
 
 check("A2 the fresh scratch applied the whole chain",
     await count(
         `SELECT count(*)::int AS n FROM schema_migrations`)
-        === 35);
+        === 55);
 
 check("A3 and it is genuinely FRESH - no rows of any "
     + "provenance: not production data, not a fixture, not a "
@@ -463,12 +470,27 @@ check("A5 the financial disposition is NOT_CONFIGURED",
 check("A6 the retry ceiling is twelve",
     PAYMENT_EVENT_MAX_ATTEMPTS === 12);
 
+// ---- RE-BASELINED 13 Dec 2026: thirty-six payments modules,
+// not thirty-two ----
+//
+// The four arrived after CP259, each with a reviewed owner;
+// WithdrawalSchemaTest I2 pins them by name, so this count is
+// the cross-check and I2 is the inventory:
+//   DepositRailService.js - the deposit rail (intent ->
+//     NOWPayments -> record on the intent, migration 036);
+//   TronAddressValidator.js - the TRON address validator,
+//     attested 2026-12-06 by TronAddressValidatorTest;
+//   registerPayoutValidators.js - registers it at boot;
+//   WithdrawalReviewService.js - operator withdrawal review,
+//     writing migration 039's review columns.
+// Reconciliation is unchanged at eighteen: CP259 added neither
+// there nor here - the four above are later work, not CP259's.
 check("A7 CP258's claim holds: eighteen reconciliation modules "
-    + "and thirty-two payments modules - CP259 added neither",
+    + "and thirty-six payments modules - CP259 added neither",
     fs.readdirSync(path.join(ROOT, "server", "reconciliation"))
         .filter((f) => f.endsWith(".js")).length === 18 &&
     fs.readdirSync(path.join(ROOT, "server", "payments"))
-        .filter((f) => f.endsWith(".js")).length === 32);
+        .filter((f) => f.endsWith(".js")).length === 36);
 
 
 // ============================================================
@@ -2561,9 +2583,12 @@ section("N. Phase 13 - database truth on a fresh chain");
             } catch (e) { return e.code === "23503"; }
         })());
 
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055). CP259 still added no migration.
     check("N7 CP259 added NO migration",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 }
 
 
@@ -2719,14 +2744,19 @@ check("P7 financial disposition = "
         "FINANCIAL_DISPOSITION_NOT_CONFIGURED" &&
     contract.FINANCIAL_DISPOSITION.configured === false);
 
-check("P8 CP259 CANNOT create a production financial "
-    + "disposition - it added no module, no migration and no "
-    + "export",
-    fs.readdirSync(path.join(ROOT, "server", "reconciliation"))
-        .filter((f) => f.endsWith(".js")).length === 18 &&
-    Object.keys(contract).length === 26 &&
-    fs.readdirSync(path.join(ROOT, "database/migrations"))
-        .filter((f) => f.endsWith(".sql")).length === 35);
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C):
+    // 35 -> 55. Migrations 036-055 were added deliberately by
+    // later work (latest: 053, 054, 055); no new persisted
+    // financial state came with them. CP259 still added no
+    // migration.
+    check("P8 CP259 CANNOT create a production financial "
+        + "disposition - it added no module, no migration and no "
+        + "export",
+        fs.readdirSync(path.join(ROOT, "server", "reconciliation"))
+            .filter((f) => f.endsWith(".js")).length === 18 &&
+        Object.keys(contract).length === 26 &&
+        fs.readdirSync(path.join(ROOT, "database/migrations"))
+            .filter((f) => f.endsWith(".sql")).length === 55);
 
 check("P9 CP259 cannot CREDIT, REFUND or PAYOUT - all three "
     + "are refused acts with named grounds",

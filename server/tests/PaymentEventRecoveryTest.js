@@ -1067,30 +1067,46 @@ try {
     // that now exists is the reviewed withdrawal reservation, and
     // it is named rather than pattern-excused, so a /deposit or a
     // second withdrawal endpoint still fails here.
+    //
+    // ---- RE-POINTED 13 DEC 2026, NOT RELAXED ----
+    // A second money-named route appeared, and it is a READ: the
+    // admin panel (server/routes/admin.routes.js, mounted at
+    // /api/admin behind authenticate + PLATFORM_ADMIN) lists
+    // deposits and withdrawals for staff. AdminPanelTest pins that
+    // router read-mostly - no INSERT / UPDATE / DELETE on any
+    // money table - and exercises both lists. So the allowlist is
+    // now per-file: the Stage 4 reviewed set anywhere, plus GET
+    // /deposits and GET /withdrawals from the admin router only.
+    // A /deposit or /withdrawal route in any other file, or a
+    // non-GET one in the admin router, still fails here.
     check("T13 recovery added no deposit or withdrawal route - " +
         "only Stage 4's reviewed one exists",
         (() => {
 
-            const routes = fs
+            const declared = fs
                 .readdirSync(path.join(REPO_ROOT, "server/routes"))
                 .filter((n) => n.endsWith(".js"))
-                .map((n) => read(`server/routes/${n}`))
-                .join("\n");
-
-            const declared = [
-                ...routes.matchAll(
-                    /router\.(?:get|post|put|patch|delete)\(\s*"([^"]+)"/g)
-            ].map((m) => m[1]);
+                .flatMap((n) => [...read(`server/routes/${n}`)
+                    .matchAll(
+                        /router\.(get|post|put|patch|delete)\(\s*"([^"]+)"/g)]
+                    .map((m) => ({
+                        file: n, method: m[1], path: m[2]
+                    })));
 
             const reviewed = new Set([
                 "/withdrawals",
                 "/withdrawals/:id/cancel"
             ]);
 
+            const adminReads = new Set(["/deposits", "/withdrawals"]);
+
             return declared.length > 10 &&
                 declared
-                    .filter((r) => /deposit|withdraw|payment/i.test(r))
-                    .every((r) => reviewed.has(r));
+                    .filter((r) => /deposit|withdraw|payment/i.test(r.path))
+                    .every((r) => reviewed.has(r.path) ||
+                        (r.file === "admin.routes.js" &&
+                            r.method === "get" &&
+                            adminReads.has(r.path)));
 
         })());
 

@@ -316,14 +316,25 @@ try {
     // above - a count says the number changed, the set says
     // WHICH, and a stray column in a money table is the thing
     // this assertion exists to notice.
-    check("B2 the table has exactly these twenty columns",
+    // ---- RE-BASELINED 13 Dec 2026: twenty-three, not twenty ----
+    //
+    // Migration 039 (withdrawal review) adds the twenty-first,
+    // twenty-second and twenty-third: reviewed_by, review_note,
+    // reviewed_at. The operator review (WithdrawalReviewService)
+    // writes all three when it resolves a withdrawal - the state
+    // machine already demanded an operatorId as evidence, and
+    // 039 records it. Deliberate, and the three are pinned
+    // individually by B6e-B6h below; B2 keeps the exact-set form
+    // so a fourth stray column still fails here with its name.
+    check("B2 the table has exactly these twenty-three columns",
         Object.keys(columns).sort().join(",") ===
             ["amount", "attempt_count", "created_at", "currency",
                 "destination_id",
                 "failed_at", "failure_reason", "id",
                 "idempotency_key", "last_attempt_at", "paid_at",
                 "provider", "provider_tx_id", "released_at",
-                "reserved_at", "review_required_at",
+                "reserved_at", "review_note", "review_required_at",
+                "reviewed_at", "reviewed_by",
                 "status", "submitted_at", "updated_at", "user_id"]
                 .join(","),
         JSON.stringify(Object.keys(columns).sort()));
@@ -416,6 +427,53 @@ try {
              AND ccu.table_name = 'withdrawal_destinations'
              AND ccu.column_name = 'id'`) === 1,
         "a destination reference that points nowhere is a string");
+
+    // ---- B6e-B6g: MIGRATION 039'S THREE REVIEW COLUMNS ----
+    //
+    // 13 Dec 2026. Migration 039 adds reviewed_by, review_note
+    // and reviewed_at - the operator evidence for a withdrawal
+    // resolution (WithdrawalReviewService writes all three).
+    // Pinned individually, like destination_id above: a review
+    // column with the wrong type would be the audit trail lying
+    // about who decided what. All three are NULLABLE - every
+    // withdrawal created before 039 has no reviewer and never
+    // could - and reviewed_by REFERENCES users(id), so a review
+    // cannot name an operator who does not exist.
+    check("B6e reviewed_by is a UUID and NULLABLE - 039 records "
+        + "the operator, it does not invent one",
+        columns.reviewed_by &&
+        columns.reviewed_by.data_type === "uuid" &&
+        columns.reviewed_by.is_nullable === "YES",
+        JSON.stringify(columns.reviewed_by));
+
+    check("B6f review_note is TEXT and NULLABLE - the operator's "
+        + "words, optional, never truncated to a code",
+        columns.review_note &&
+        columns.review_note.data_type === "text" &&
+        columns.review_note.is_nullable === "YES",
+        JSON.stringify(columns.review_note));
+
+    check("B6g reviewed_at is TIMESTAMPTZ and NULLABLE - when "
+        + "the decision was made, on the server clock",
+        columns.reviewed_at &&
+        columns.reviewed_at.data_type === "timestamp with time zone" &&
+        columns.reviewed_at.is_nullable === "YES",
+        JSON.stringify(columns.reviewed_at));
+
+    check("B6h reviewed_by REFERENCES users(id)",
+        await num(
+            `SELECT COUNT(*)::int AS n
+             FROM information_schema.table_constraints tc
+             JOIN information_schema.key_column_usage kcu
+               ON kcu.constraint_name = tc.constraint_name
+             JOIN information_schema.constraint_column_usage ccu
+               ON ccu.constraint_name = tc.constraint_name
+             WHERE tc.table_name = 'withdrawals'
+             AND tc.constraint_type = 'FOREIGN KEY'
+             AND kcu.column_name = 'reviewed_by'
+             AND ccu.table_name = 'users'
+             AND ccu.column_name = 'id'`) === 1,
+        "a review that names nobody is not evidence");
 
     check("B7 attempt_count defaults to 0 - every pre-012 row " +
         "backfills as never-submitted",
@@ -1195,6 +1253,18 @@ try {
         "DepositProviderContract.js",
         "DepositStateMachine.js",
 
+        // ---- 13 Dec 2026: DepositRailService.js ----
+        //
+        // The deposit rail service: intent -> NOWPayments payment
+        // -> record the address, amount and payment id on the
+        // intent (migration 036's columns), so the player can be
+        // shown where to pay and the webhook can match. It moves
+        // no money: credit happens only when a verified provider
+        // event arrives and PaymentCreditProcessor matches it by
+        // reference. Wired by paymentIntents.routes.js; the Step 4
+        // NETWORK_UNSUPPORTED fix added its test seam.
+        "DepositRailService.js",
+
         // CP227. It touches no schema: no table, no column, no
         // constraint and no migration. It reads frozen
         // configuration and returns a posture, so nothing this
@@ -1209,6 +1279,20 @@ try {
         // CP230. It touches no schema: no table, no column, no
         // constraint, no migration.
         "ValidatorAttestation.js",
+
+        // ---- 13 Dec 2026: the payout validators ----
+        //
+        // TronAddressValidator.js is the TRON (TRC-20) address
+        // validator: Base58Check, no dependency, attested
+        // 2026-12-06 by TronAddressValidatorTest vectors.
+        // registerPayoutValidators.js registers it at boot
+        // (server.js) through registerProductionValidator, which
+        // demands attestation evidence. Neither touches the
+        // withdrawal schema: no table, no column, no constraint,
+        // no migration. They decide whether an address is well
+        // formed, never whether money moves.
+        "TronAddressValidator.js",
+        "registerPayoutValidators.js",
 
         // CP231. It touches no schema: no table, no column, no
         // constraint, no migration. It NAMES withdrawals.id as
@@ -1276,6 +1360,18 @@ try {
 
         "WithdrawalDestinationService.js",
         "WithdrawalService.js",
+
+        // ---- 13 Dec 2026: WithdrawalReviewService.js ----
+        //
+        // The operator half of the payout lifecycle: take, paid,
+        // failed (migration 039's reviewed_by / review_note /
+        // reviewed_at are the columns it writes). It moves no
+        // money itself - every balance change happens inside
+        // transitionWithdrawal under the row lock - and the
+        // amount and owner come from the locked row, never from
+        // the operator. Wired only by adminWithdrawals.routes.js,
+        // behind authenticate + PLATFORM_ADMIN.
+        "WithdrawalReviewService.js",
         "WithdrawalStateMachine.js",
         "payoutProvider.js",
         "signature.js"
@@ -1304,12 +1400,37 @@ try {
     // Stage 4 added exactly one reviewed endpoint. The invariant
     // survives as an EXACT list rather than an absence: one
     // withdrawal route, at the reviewed path, and no second one.
-    check("I3 exactly two withdrawal routes exist - Stage 4's " +
-        "reservation and Stage 6B's owner cancellation",
+    //
+    // ---- RE-BASELINED 13 Dec 2026: four, not two ----
+    //
+    // Two read-only list endpoints landed after Stage 6B, and
+    // both are deliberate. The bare paths cannot tell them
+    // apart - all three are "/withdrawals" - so each entry is
+    // named with its file and method here, and N8 in
+    // WalletCreditTransactionTest pins the same set as
+    // file+METHOD+path triples:
+    //
+    //   withdrawals.routes.js POST /withdrawals
+    //       Stage 4's reservation (the reviewed money route).
+    //   destinations.routes.js GET /withdrawals
+    //       The player's own requests, own user_id only
+    //       (CP180.1's destinations router; reads, never moves).
+    //   admin.routes.js GET /withdrawals
+    //       The admin panel list (SELECT only, behind
+    //       authenticate + PLATFORM_ADMIN).
+    //
+    // The fourth entry is Stage 6B's owner cancellation, POST
+    // /withdrawals/:id/cancel. A fifth path, a rename, a
+    // reordering or a disappearance all still fail.
+    check("I3 exactly four withdrawal routes exist - Stage 4's "
+        + "reservation, Stage 6B's owner cancellation, and the "
+        + "two reviewed read-only lists",
         declaredRoutes.length > 10 &&
         JSON.stringify(
             declaredRoutes.filter((route) => /withdraw/i.test(route)))
             === JSON.stringify([
+                "/withdrawals",
+                "/withdrawals",
                 "/withdrawals",
                 "/withdrawals/:id/cancel"
             ]),
@@ -1894,13 +2015,25 @@ try {
     // lists to keep honest and two places to weaken.
     //
     // So the number moves when a reviewed router lands, and the
-    // claim this suite actually makes - I3, exactly two withdrawal
+    // claim this suite actually makes - I3, exactly four withdrawal
     // routes - is unchanged and untouched by CP189: the
-    // reconciliation router declares four paths, all under
-    // /discrepancies, and not one of them matches /withdraw/i.
+    // reconciliation router declares six paths (I8b below), five
+    // under /discrepancies plus the status read, and not one of
+    // them matches /withdraw/i.
+    //
+    // ---- RE-BASELINED 13 Dec 2026: thirty files, not ten ----
+    //
+    // Twenty reviewed routers landed after CP189 (admin panel,
+    // admin withdrawals, challenges, chat, clubs, cues,
+    // destinations, drills, Facebook/Google sign-in, fairplay,
+    // friends, league, missions, notifications, replays,
+    // rewards, seasons, and the tournament/challenge additions).
+    // The extraction now reads 153 routes in 30 files, and N8b
+    // pins that table whole - a new route file still fails
+    // there, and a file removed here still fails this check.
     check("I8 the route extraction is not vacuous",
         declaredRoutes.includes("/intents") &&
-        routeFiles.length === 10 &&
+        routeFiles.length === 30 &&
         routeFiles.includes("reconciliation.routes.js"),
         `${declaredRoutes.length} routes in ` +
         `${routeFiles.length} files`);
@@ -1954,11 +2087,22 @@ try {
     // entry. Still an EXACT ORDERED SET: a third path, a rename,
     // a reordering or a disappearance all still fail. Not
     // includes(), not a substring test, not a count.
+    // ---- 13 Dec 2026: the two read-only lists join it ----
+    //
+    // destinations.routes.js GET /withdrawals (the player's own
+    // requests) and admin.routes.js GET /withdrawals (the admin
+    // panel list) are bare-path duplicates of the reservation,
+    // so the expected list gains two more "/withdrawals"
+    // entries. The file+method attribution is I3's comment
+    // above and N8's triples; this rule still proves the
+    // restatement and the extraction agree.
     const onlyReviewedWithdrawalRoute = (routes) =>
         routes.length > 10 &&
         JSON.stringify(
             routes.filter((route) => /withdraw/i.test(route)))
             === JSON.stringify([
+                "/withdrawals",
+                "/withdrawals",
                 "/withdrawals",
                 "/withdrawals/:id/cancel"
             ]);
@@ -1989,16 +2133,38 @@ try {
     // that scan - but an unauthorised deposit endpoint is the
     // same class of violation, so it is proved detectable here
     // too rather than assumed.
-    const noDepositRoute = (routes) =>
-        !routes.some((route) => /deposit/i.test(route));
+    //
+    // ---- RE-BASELINED 13 Dec 2026: one deposit route exists,
+    // and it is reviewed ----
+    //
+    // admin.routes.js GET /deposits - the admin panel's
+    // read-only list of deposit intents (a SELECT, behind
+    // authenticate + PLATFORM_ADMIN; AdminPanelTest pins the
+    // gate and the read-mostly shape). It creates no deposit,
+    // credits nothing and takes no money input. The rule is
+    // still an EXACT list, not an absence: a second deposit
+    // path, a rename or a disappearance all still fail, and
+    // the file+method triple is pinned by N8, which names the
+    // admin router as the only file allowed to declare it.
+    const onlyReviewedDepositRoute = (routes) =>
+        JSON.stringify(
+            routes.filter((route) => /deposit/i.test(route)))
+            === JSON.stringify([
+                "/deposits"
+            ]);
 
-    check("I9e no deposit route exists",
-        noDepositRoute(declaredRoutes),
+    check("I9e the only deposit route is the reviewed admin "
+        + "read-only list",
+        onlyReviewedDepositRoute(declaredRoutes),
         JSON.stringify(declaredRoutes.filter(
             (r) => /deposit/i.test(r))));
 
     check("I9f and an injected one would be caught",
-        !noDepositRoute([...declaredRoutes, "/deposit"]));
+        !onlyReviewedDepositRoute([...declaredRoutes, "/deposit"]));
+
+    check("I9g and a second /deposits in another file would be "
+        + "caught too - the list is exact, not a prefix",
+        !onlyReviewedDepositRoute([...declaredRoutes, "/deposits"]));
 
     // ========================================================
     section("J. production was never reachable");

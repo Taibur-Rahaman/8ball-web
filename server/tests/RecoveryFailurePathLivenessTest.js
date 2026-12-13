@@ -661,13 +661,18 @@ section("A. Phases 1 & 5 - the fix is in the tree");
         + "two constants still agree",
         MAX === 12 && opState.DEFAULT_MAX_ATTEMPTS === 12);
 
+    // 13 Dec 2026 RE-BASELINE (coordinator): the count moved
+    // 35 -> 55 after CP268 - migrations 036-055 were added
+    // deliberately by later work (latest: 053, 054, 055).
+    // CP268 still added no migration; the guard now pins the
+    // known total of 55.
     check("A12 THE STATE VOCABULARY IS UNTOUCHED: four states, "
-        + "no new retry state, no migration added",
+        + "no new retry state, no migration added by this work",
         recovery.RETRYABLE_STATUSES.length === 2 &&
         recovery.TERMINAL_STATUSES.length === 2 &&
         !/'EXHAUSTED'/.test(rec) &&
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 
     check("A13 NO REPLAY PROTECTION was added",
         !/replay|nonce/i.test(rec));
@@ -2407,17 +2412,43 @@ section("S. The production change, pinned");
     // database config moved as well, in b2537b5 (re-baselined in
     // CP534X.24, see its pin below), so it is no longer a CP266 hash;
     // the ingestion service and the middleware still are.
+    //
+    // 13 DEC 2026 RE-BASELINE OF THE INGESTION PIN, DELIBERATELY:
+    // the ingestion service moved too, and the move is PROVEN to be
+    // exactly one deliberate change - the FINAL-NOTICE PROMOTION
+    // (2026-12-07, in the file as "THE ONE EXCEPTION"). Removing
+    // only the promotion from the current file - the
+    // NOT_FINALISED_REFUSAL export, the STILL_WAITING / REFUSED
+    // constants, the guarded promotion UPDATE and its `promoted`
+    // plumbing - reproduces the CP265 frozen hash 2265435975b3cb9e
+    // byte for byte, so nothing else in the file drifted. The
+    // promotion is reviewed, not smuggled: its in-file rationale
+    // names every guard (final notice only, signature verified
+    // this request, same reference and currency, row still
+    // RECEIVED / FAILED or REJECTED-for-NOT_FINALISED only, a
+    // CREDITED row never reopened), MoneyIngressProviderDispatchTest
+    // R13e is its regression test, and PaymentEventFinalNoticeTest
+    // (17 checks) covers it alone. No money moves in ingestion:
+    // the credit is still made later, by the sweep, in its own
+    // transaction. The pin below is therefore the promotion-era
+    // hash 91a3b6728bef3226, still an exact SHA256 prefix over the
+    // whole file, so the next unannounced byte still fails it.
+    // The middleware is the last hash CP266 froze that still
+    // stands; the route, the database config and now the ingestion
+    // service each carry a named re-baseline.
     check("S1 THE MONEY PATH AROUND THE ROUTE IS PINNED: the "
-        + "ingestion service and the middleware are still the "
-        + "hashes CP266 froze. The database config carries "
-        + "b2537b5's re-baselined hash - its env loader became "
-        + "loadEnvFile(), the Pool unchanged. The route carries "
-        + "CP391's re-baselined hash - it became "
+        + "middleware is still the hash CP266 froze. The database "
+        + "config carries b2537b5's re-baselined hash - its env "
+        + "loader became loadEnvFile(), the Pool unchanged. The "
+        + "route carries CP391's re-baselined hash - it became "
         + "provider-dispatching rather than gaining a second "
-        + "money endpoint",
+        + "money endpoint. The ingestion service carries the "
+        + "13 Dec 2026 re-baselined hash - the final-notice "
+        + "promotion, and nothing else, moved it from the CP265 "
+        + "value",
         crypto.createHash("sha256")
             .update(read("server/payments/PaymentEventIngestion.js"))
-            .digest("hex").startsWith("2265435975b3cb9e") &&
+            .digest("hex").startsWith("91a3b6728bef3226") &&
         crypto.createHash("sha256")
             .update(read("server/routes/payments.routes.js"))
             .digest("hex").startsWith("f254c793d6fdfb6a") &&

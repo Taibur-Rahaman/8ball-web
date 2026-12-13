@@ -624,13 +624,19 @@ check("B14h FAILED is retryable in BOTH tables",
 // So the proxy is corrected and the real claim is stated
 // directly beside it: whatever the total, none of it is this
 // checkpoint's, and 033 belongs to CP257.
+//
+// 13 Dec 2026 RE-BASELINE (cluster A): the count moved
+// 35 -> 55 - migrations 034-055 were added deliberately by
+// later work (latest: 053, 054, 055), none of it CP254's and
+// none of it CP257's beyond 033.
 check("B15 no migration was needed BY CP254 - the count is "
-    + "thirty-five, and the one above 032 is CP257's",
+    + "fifty-five, and 033 is CP257's; 034-055 were added by "
+    + "later work",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 35 &&
+        return files.length === 55 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => /cp254|lifecycle_state/i.test(f));
     })());
@@ -1555,9 +1561,18 @@ check("M3 the network allowlist is empty",
 check("M4 no deposit provider is configured",
     depositsCfg.depositProvider() === null);
 
-check("M5 production deposit activation is false",
-    depositsCfg.describeDepositPosture().production === false &&
-    depositsCfg.describeDepositPosture().railImplemented === false);
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // rail constant is true in the pristine 11 Dec zip; the
+    // process is not production and creation is still refused
+    // there. (M6 passes: the gate still reports
+    // WIRED_RAIL_CLOSED.)
+    check("M5 production deposit activation is false - the "
+        + "process is not production, and the rail constant "
+        + "is true but the rail is not enabled",
+        depositsCfg.describeDepositPosture().production === false &&
+        depositsCfg.describeDepositPosture().railImplemented === true &&
+        depositsCfg.describeDepositPosture({
+            NODE_ENV: "production" }).creationAllowed === false);
 
 check("M6 the gate reports WIRED_RAIL_CLOSED, not gated",
     gate.describeExecutionPosture().status === "WIRED_RAIL_CLOSED" &&

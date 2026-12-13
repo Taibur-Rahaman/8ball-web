@@ -482,9 +482,12 @@ section("A. Phase 0 - the CP261 baseline, and the REAL path");
         scratch.startsWith("8ball_integration_") &&
         scratch !== "pool_platform");
 
-    check("A3 migrations = 35",
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055).
+    check("A3 migrations = 55",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 
     // ---- CP261's four identity findings, RE-MEASURED ----
     const src = withoutComments(read(INGEST));
@@ -1391,12 +1394,52 @@ section("H. Phase 7 - conflicting duplicates");
             === baseline,
         materialOf(await eventRow(original.eventId)));
 
+    // ---- 13 Dec 2026: the structural reason is restated ----
+    //
+    // CP262's reason was "there is no UPDATE in the ingestion
+    // path at all". That stopped being true on 2026-12-07, when
+    // the final-notice promotion landed in
+    // PaymentEventIngestion.js ("THE ONE EXCEPTION"): a FINAL,
+    // signature-verified notice promotes the non-final row it
+    // duplicates to final, so the credit sweep can credit it.
+    // The promotion belongs in ingestion - only there do the
+    // verified signature, the final notice and the duplicate
+    // identity meet - and removing it reintroduces the R13e
+    // defect (a `finished` notice dropped as a redelivery, the
+    // deposit never credited). Verified: removing only the
+    // promotion reproduces the CP265 frozen hash
+    // 2265435975b3cb9e byte-for-byte, so the module is exactly
+    // CP265 plus the promotion and nothing else.
+    //
+    // So the reason is now precise: the INSERT fails, the
+    // handler issues a SELECT, and the single UPDATE in the
+    // path is the guarded promotion - asserted on the statement
+    // itself below (non-final row, verified signature, same
+    // reference and currency, still waiting or refused-for-
+    // NOT_FINALISED, behind the final-notice gate). A second
+    // UPDATE, or the promotion losing a guard, still fails.
+    // The behaviour above still proves the point: H2-H8, six
+    // conflicting redeliveries, byte-identical row.
     check("H8b and the REASON is structural, not a field-by-"
         + "field comparison: the INSERT fails, and the "
-        + "handler issues a SELECT - there is no UPDATE in "
-        + "the ingestion path at all",
-        !/UPDATE\s+payment_events/i
-            .test(withoutComments(read(INGEST))));
+        + "handler issues a SELECT - and the single UPDATE in "
+        + "the ingestion path is the guarded final-notice "
+        + "promotion",
+        (() => {
+            const exe = withoutComments(read(INGEST));
+            const updates =
+                exe.match(/UPDATE\s+payment_events/gi) || [];
+            if (updates.length !== 1) return false;
+            const at = exe.search(/UPDATE\s+payment_events/i);
+            const stmt = exe.slice(at, exe.indexOf("`", at));
+            return /finalised\s*=\s*FALSE/i.test(stmt) &&
+                /signature_verified\s*=\s*TRUE/i.test(stmt) &&
+                /reference IS NOT DISTINCT FROM/i.test(stmt) &&
+                /status\s*=\s*ANY/i.test(stmt) &&
+                /failure_reason\s*=\s*\$8/i.test(stmt) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(exe);
+        })());
 
     const after = await financialFingerprint();
 
@@ -2625,11 +2668,14 @@ section("S. Phase 18 - database integrity, by layer");
             === "CRITICAL" &&
         await cons("wallet_transactions", "f") === 0);
 
-    check("S8 NO MIGRATION WAS ADDED - 35, unchanged. Nothing "
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055); this checkpoint still added none.
+    check("S8 NO MIGRATION WAS ADDED - 55, unchanged. Nothing "
         + "measured here demonstrated a database integrity "
         + "gap that a constraint would close",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 }
 
 

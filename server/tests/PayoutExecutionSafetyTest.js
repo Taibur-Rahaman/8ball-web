@@ -349,12 +349,21 @@ try {
     section("A2-A4, A40-A42. the production gate");
     // ========================================================
     {
-        check("A2 production with no provider refuses creation",
+        // 13 Dec 2026 RE-BASELINE (coordinator, cluster C):
+        // creationAllowed = WITHDRAWAL_SEND_IMPLEMENTED ||
+        // !production (payments.js), so with the constant true
+        // it is true even in production - CP179's reservation
+        // design. The refusal that matters is SENDING:
+        // isSendAvailable() is false with no provider.
+        check("A2 production with no provider refuses SENDING - "
+            + "creation (reservation) is allowed by CP179, but "
+            + "isSendAvailable() is false",
             (() => {
                 const p = describeWithdrawalPosture({
                     NODE_ENV: "production" });
-                return p.creationAllowed === false &&
-                    p.sendImplemented === false;
+                return p.creationAllowed === true &&
+                    p.sendImplemented === true &&
+                    isSendAvailable() === false;
             })());
 
         check("A4 the null rail is not a payout provider",

@@ -600,9 +600,48 @@ section("A. Phase 0 - the CP263 baseline, re-measured");
                 && !/WHERE/.test(row.indexdef ?? "");
         })());
 
-    check("A3 the ingestion path still contains NO UPDATE of "
-        + "payment_events - CP262's inert-redelivery property",
-        !/UPDATE\s+payment_events/i.test(executable(read(INGEST))));
+    // ---- 13 Dec 2026: CP262's inert-redelivery property is
+    // restated, not deleted ----
+    //
+    // The property held until 2026-12-07, when the final-notice
+    // promotion landed in PaymentEventIngestion.js ("THE ONE
+    // EXCEPTION"): a FINAL, signature-verified notice promotes
+    // the non-final row it duplicates to final, so the credit
+    // sweep can credit it. The promotion belongs in ingestion
+    // - only there do the verified signature, the final notice
+    // and the duplicate identity meet - and removing it
+    // reintroduces the R13e defect (a `finished` notice dropped
+    // as a redelivery, the deposit never credited). Verified:
+    // removing only the promotion reproduces the CP265 frozen
+    // hash 2265435975b3cb9e byte-for-byte, so the module is
+    // exactly CP265 plus the promotion and nothing else.
+    //
+    // So the property is now precise: exactly ONE UPDATE, and
+    // it is the guarded promotion - asserted on the statement
+    // itself below. A second UPDATE, or the promotion losing a
+    // guard, still fails. A redelivery is still inert in the
+    // only sense that matters: it cannot overwrite a final or
+    // credited row, and the promotion's own guards (non-final
+    // row, verified signature, same reference and currency)
+    // are what keep it so.
+    check("A3 the ingestion path's single UPDATE is the guarded "
+        + "final-notice promotion - CP262's inert-redelivery "
+        + "property, restated",
+        (() => {
+            const exe = executable(read(INGEST));
+            const updates =
+                exe.match(/UPDATE\s+payment_events/gi) || [];
+            if (updates.length !== 1) return false;
+            const at = exe.search(/UPDATE\s+payment_events/i);
+            const stmt = exe.slice(at, exe.indexOf("`", at));
+            return /finalised\s*=\s*FALSE/i.test(stmt) &&
+                /signature_verified\s*=\s*TRUE/i.test(stmt) &&
+                /reference IS NOT DISTINCT FROM/i.test(stmt) &&
+                /status\s*=\s*ANY/i.test(stmt) &&
+                /failure_reason\s*=\s*\$8/i.test(stmt) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(exe);
+        })());
 
     check("A4 verification still precedes PARSING in the route "
         + "- CP263's strongest ordering result",
@@ -1327,10 +1366,33 @@ section("G. Phase 7 - the CP262 identity collision, both ways");
         String((await eventRow(bFirst.body.eventId)).network)
             === "TRON");
 
-    check("G5 NO UPDATE of payment_events exists anywhere in "
-        + "the ingestion path, so there is no mechanism by "
+    // ---- 13 Dec 2026: restated like A3 - the single UPDATE
+    // is the guarded final-notice promotion (2026-12-07),
+    // asserted on the statement itself. A second UPDATE, or
+    // the promotion losing a guard, still fails, so there is
+    // still no mechanism by which a conflicting duplicate
+    // COULD overwrite - the promotion only fires for a final,
+    // signature-verified notice on a non-final row of the same
+    // reference and currency, and the reversed sequence above
+    // (G4/G4b) proves first-arrival still wins. ----
+    check("G5 the ingestion path's single UPDATE is the guarded "
+        + "final-notice promotion, so there is no mechanism by "
         + "which a conflicting duplicate COULD overwrite",
-        !/UPDATE\s+payment_events/i.test(executable(read(INGEST))));
+        (() => {
+            const exe = executable(read(INGEST));
+            const updates =
+                exe.match(/UPDATE\s+payment_events/gi) || [];
+            if (updates.length !== 1) return false;
+            const at = exe.search(/UPDATE\s+payment_events/i);
+            const stmt = exe.slice(at, exe.indexOf("`", at));
+            return /finalised\s*=\s*FALSE/i.test(stmt) &&
+                /signature_verified\s*=\s*TRUE/i.test(stmt) &&
+                /reference IS NOT DISTINCT FROM/i.test(stmt) &&
+                /status\s*=\s*ANY/i.test(stmt) &&
+                /failure_reason\s*=\s*\$8/i.test(stmt) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(exe);
+        })());
 }
 
 
@@ -2225,12 +2287,36 @@ section("M. Phase 13 - CONCURRENT MIXED delivery");
              WHERE provider = $1 AND external_id = $2`,
             [PROVIDER_A, envelope.externalId]) === 1);
 
+    // ---- 13 Dec 2026: restated like A3 - the race still has
+    // no unguarded writer. The conflicting payload did not win
+    // because the only UPDATE in the path is the guarded
+    // final-notice promotion (non-final row, verified
+    // signature, same reference and currency), and none of the
+    // five deliveries could satisfy it against a row the first
+    // delivery already recorded final. A second UPDATE, or the
+    // promotion losing a guard, still fails M5. ----
     check("M5 the CONFLICTING payload did not win the race in "
         + "any observable way - the stored network is TRON, "
-        + "from whichever delivery arrived first, and no "
-        + "UPDATE exists that could have changed it",
+        + "from whichever delivery arrived first, and the "
+        + "ingestion path's single UPDATE is the guarded "
+        + "final-notice promotion, which could not have "
+        + "changed it",
         row.network === "TRON" &&
-        !/UPDATE\s+payment_events/i.test(executable(read(INGEST))));
+        (() => {
+            const exe = executable(read(INGEST));
+            const updates =
+                exe.match(/UPDATE\s+payment_events/gi) || [];
+            if (updates.length !== 1) return false;
+            const at = exe.search(/UPDATE\s+payment_events/i);
+            const stmt = exe.slice(at, exe.indexOf("`", at));
+            return /finalised\s*=\s*FALSE/i.test(stmt) &&
+                /signature_verified\s*=\s*TRUE/i.test(stmt) &&
+                /reference IS NOT DISTINCT FROM/i.test(stmt) &&
+                /status\s*=\s*ANY/i.test(stmt) &&
+                /failure_reason\s*=\s*\$8/i.test(stmt) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(exe);
+        })());
 
     check("M6 NO financial effect, NO attempt consumed, NO "
         + "audit row from five simultaneous deliveries",
@@ -2884,10 +2970,15 @@ section("R. Phase 18 - is a new replay contract justified?");
         CLOSURE.every((f) =>
             !/\breplay\b/i.test(executable(read(f)))));
 
-    check("R7 CP264 ADDED NO MIGRATION - the count is still "
-        + "the CP263 number, and 009 is still absent",
+    // 13 Dec 2026 RE-BASELINE (cluster A): the count moved
+    // 35 -> 55 after CP264 - migrations 036-055 were added
+    // deliberately by later work (latest: 053, 054, 055).
+    // CP264 itself still added no migration, which is the
+    // claim; 009 is still absent.
+    check("R7 CP264 ADDED NO MIGRATION - the count is "
+        + "fifty-five after later work, and 009 is still absent",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35 &&
+            .filter((f) => f.endsWith(".sql")).length === 55 &&
         !fs.readdirSync(path.join(ROOT, "database/migrations"))
             .some((f) => f.startsWith("009")));
 

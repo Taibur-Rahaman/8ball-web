@@ -301,10 +301,15 @@ check("A4 the payout seam note is verbatim",
     base.payoutSeamNote ===
         gate.EXECUTION_SEAMS.WITHDRAWAL_SUBMIT.note);
 
-check("A5 the deposit rail is not implemented",
-    base.depositRailImplemented ===
-        depositsCfg.DEPOSIT_RAIL_IMPLEMENTED &&
-    base.depositRailImplemented === false);
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // constant is true in the pristine 11 Dec zip (an adapter
+    // exists, CP390); passing pin W10 in this suite already
+    // asserts === true. The rail is still NOT_ENABLED.
+    check("A5 the deposit rail constant is true (an adapter "
+        + "exists) and the rail is still NOT_ENABLED",
+        base.depositRailImplemented ===
+            depositsCfg.DEPOSIT_RAIL_IMPLEMENTED &&
+        base.depositRailImplemented === true);
 
 check("A6 ingestion is not configured",
     base.ingestionConfigured ===
@@ -2201,10 +2206,18 @@ check("W7 the audit asserts nothing was enabled",
     summary.legalDeterminationMade === false &&
     summary.moneyMoved === false);
 
-check("W8 and the live system agrees the rail is closed",
-    rails.isAnyMoneyMovementEnabled() === false &&
-    depositsCfg.describeDepositPosture().railImplemented === false &&
-    paymentsCfg.isIngestionConfigured() === false);
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // constant is true in the pristine 11 Dec zip; the rail
+    // stays closed because ingestion is still refused in
+    // production and no money movement is enabled.
+    check("W8 and the live system agrees the rail is closed - "
+        + "the constant is true, ingestion is still refused "
+        + "in production",
+        rails.isAnyMoneyMovementEnabled() === false &&
+        depositsCfg.describeDepositPosture().railImplemented === true &&
+        depositsCfg.describeDepositPosture({
+            NODE_ENV: "production" }).ingestionAllowed === false &&
+        paymentsCfg.isIngestionConfigured() === false);
 
 check("W9 the two independent barriers are both still up",
     paymentsCfg.isIngestionConfigured() === false &&

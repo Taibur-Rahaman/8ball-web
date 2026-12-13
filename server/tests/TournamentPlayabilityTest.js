@@ -329,9 +329,37 @@ section("C. the client walks into the EXISTING gameplay");
         /onEnterMatch:[\s\S]{0,300}network\.readyPaidMatch\(matchId\)/
             .test(main));
 
-    check("C2 no second gameplay entry point was created",
-        (main.match(/initializeNetwork\(/g) || []).length === 1,
-        "the one in startNetworkMatch");
+    // ---- C2 RE-POINTED 13 DEC 2026, NOT RELAXED ----
+    //
+    // The count moved 1 -> 2, and the second call site is the
+    // SPECTATE path, not a second gameplay entry: beginWatching
+    // (2026-12-08) opens the table only after the server answers
+    // spectate:joined - the server checks the friendship and the
+    // match first, and answers spectate:refused otherwise. The
+    // watcher plays nothing: no stake, no turn, the HUD reads
+    // WATCHING, and exit forfeits nothing. A tournament match
+    // still enters only through startNetworkMatch (C1/C3). So C2
+    // now names BOTH call sites by their enclosing function: a
+    // third call site, in any function, still fails here.
+    check("C2 no second GAMEPLAY entry point was created - the two "
+        + "call sites are startNetworkMatch and the spectate path",
+        (() => {
+            const at = [...main.matchAll(/initializeNetwork\(/g)]
+                .map((m) => m.index);
+            const owners = at.map((i) => {
+                const fns = [...main.slice(0, i)
+                    .matchAll(/^function (\w+)\(/gm)];
+
+                return fns.length ? fns[fns.length - 1][1] : null;
+            });
+
+            return at.length === 2 &&
+                JSON.stringify([...owners].sort()) ===
+                    JSON.stringify(
+                        ["beginWatching", "startNetworkMatch"]);
+        })(),
+        "the one in startNetworkMatch, plus the spectate one in "
+        + "beginWatching");
 
     check("C3 the table still opens on paidGame:started",
         /onPaidGameStarted = \(\) => startNetworkMatch\(\)/

@@ -3062,8 +3062,16 @@ try {
         /export function registerProductionValidator/
             .test(read("server/payments/NetworkRegistry.js")));
 
-    check("X12 nothing outside NetworkRegistry and its suites "
-        + "calls it - the gap Phase 0 found is contained",
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // one deliberate production caller is
+    // server/payments/registerPayoutValidators.js - it
+    // registers the TRON address validator with test-vector
+    // attestation (CP230, in the pristine zip) and is invoked
+    // exactly once at boot from server.js. Any other
+    // production caller still fails this check.
+    check("X12 nothing outside NetworkRegistry, the payout "
+        + "validator registration, and the suites calls it - "
+        + "the gap Phase 0 found is contained",
         (() => {
             const hits = [];
             const walk = (dir) => {
@@ -3082,7 +3090,11 @@ try {
             walk("server");
             return hits.every((name) =>
                 name === "NetworkRegistry.js" ||
-                name.endsWith("Test.js"));
+                name === "registerPayoutValidators.js" ||
+                name.endsWith("Test.js")) &&
+                hits.includes("registerPayoutValidators.js") &&
+                (read("server/server.js").match(
+                    /registerPayoutValidators\(/g) || []).length === 1;
         })());
 
     check("X13 and it still refuses an unattested caller, which "

@@ -62,7 +62,15 @@ export const MEASURED_BASELINE = Object.freeze({
     depositSeamWired: true,
     depositSeamReachable: false,
     payoutSeamNote: "PAYOUT_EXECUTION_PROVIDER_ABSENT",
-    depositRailImplemented: false,
+    // 13 Dec 2026 RE-MEASUREMENT (coordinator, cluster C):
+    // was false (the CP252 measurement). DEPOSIT_RAIL_IMPLEMENTED
+    // is true in the pristine 11 Dec zip - an adapter exists
+    // (CP390) - and passing pins B3/B4 (CommercialMoneyRail-
+    // ReadinessTest) and W10 (this suite) already assert === true.
+    // The rail is still NOT_ENABLED (no provider, no network,
+    // no validator), which is the separate decision. Only A5
+    // in this suite consumes this entry.
+    depositRailImplemented: true,
     ingestionConfigured: false,
     knownNetworks: 6,
     supportedDepositNetworks: 0,

@@ -2326,11 +2326,13 @@ app.use(
 //   POST /api/reconciliation/discrepancies/:id/resolve
 //
 // ---- IT IS NOT AN ADMIN SURFACE ----
-// There is no /api/admin, no role, and nothing here reaches a
-// wallet, an escrow, a withdrawal or a payout. Acknowledging a
-// CRITICAL discrepancy changes a status string on a report; the
-// money it is a report ABOUT is untouched, and there is no
-// endpoint in this router that could touch it.
+// It is not part of /api/admin (the admin panel and the withdrawal
+// review router, mounted below, are a separate surface with their
+// own PLATFORM_ADMIN gate), and nothing here reaches a wallet, an
+// escrow, a withdrawal or a payout. Acknowledging a CRITICAL
+// discrepancy changes a status string on a report; the money it is
+// a report ABOUT is untouched, and there is no endpoint in this
+// router that could touch it.
 app.use(
     "/api/reconciliation",
     reconciliationRoutes

@@ -139,6 +139,20 @@ check("F0 the extraction is not vacuous",
 // ---- F1: NO CALLER ANYWHERE IN PRODUCTION ----
 //
 // While no operator identity exists, this is the access control.
+//
+// ---- SCAN NARROWED 13 DEC 2026, NOT RELAXED ----
+// The bare `WithdrawalReviewService` alternative was a false
+// positive: server/routes/adminWithdrawals.routes.js imports
+// `../payments/WithdrawalReviewService.js` - a DIFFERENT module
+// (takeWithdrawal / markWithdrawalPaid / markWithdrawalFailed,
+// the reviewed admin wiring behind authenticate +
+// requirePlatformAdmin) that shares only the basename with this
+// file's server/wallet/WithdrawalReviewService.js
+// (resolveReviewToPaid / resolveReviewToFailed). The wallet
+// resolver is still called by nothing in production: the scan
+// now matches the resolver names and the wallet module path, so
+// the payments namesake no longer trips it. F1b below pins the
+// namesake's wiring so it cannot drift silently.
 {
     const roots = ["server", "src", "shared", "scripts"];
 
@@ -185,12 +199,29 @@ check("F0 the extraction is not vacuous",
 
     const callers = files.filter((file) =>
         file !== "server/wallet/WithdrawalReviewService.js" &&
-        /resolveReviewToPaid|resolveReviewToFailed|WithdrawalReviewService/
+        /resolveReviewToPaid|resolveReviewToFailed|wallet\/WithdrawalReviewService/
             .test(executable(read(file))));
 
     check("F1 NO production module calls the review resolver",
         callers.length === 0 && files.length > 50,
         JSON.stringify(callers));
+
+    // The payments namesake is the ONLY other WithdrawalReviewService
+    // in production, and it is the reviewed admin wiring: the route
+    // imports it from server/payments, never from server/wallet.
+    check("F1b the namesake the scan used to trip on is the reviewed "
+        + "admin wiring, not this resolver",
+        (() => {
+            const admin = executable(
+                read("server/routes/adminWithdrawals.routes.js"));
+
+            return /from "\.\.\/payments\/WithdrawalReviewService\.js"/
+                    .test(admin) &&
+                !/wallet\/WithdrawalReviewService/.test(admin) &&
+                /authenticate, requirePlatformAdmin/.test(admin);
+        })(),
+        "adminWithdrawals.routes.js must import the payments module "
+        + "behind authenticate + requirePlatformAdmin");
 
     const routes = fs
         .readdirSync(path.join(REPO_ROOT, "server/routes"))
@@ -198,7 +229,7 @@ check("F0 the extraction is not vacuous",
 
     check("F2 no HTTP route reaches it",
         routes.every((name) =>
-            !/resolveReview|WithdrawalReviewService/
+            !/resolveReview|wallet\/WithdrawalReviewService/
                 .test(executable(read(`server/routes/${name}`)))) &&
         routes.length > 5);
 

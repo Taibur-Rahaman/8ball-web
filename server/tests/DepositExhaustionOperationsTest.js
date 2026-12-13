@@ -351,13 +351,18 @@ check("B7 the predicate is parameterised, never interpolated",
 // CP256 added no migration. CP257 added 033 - the fifth
 // subject on the discrepancy table - so the count moved while
 // the claim about CP256 did not.
+//
+// 13 Dec 2026 RE-BASELINE (cluster A): the count moved again,
+// 35 -> 55 - migrations 036-055 were added deliberately by
+// later work (latest: 053, 054, 055). The claim about CP256
+// still did not move.
 check("B8 no migration was added for this BY CP256 - 033 is "
     + "CP257's disposition subject",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 35 &&
+        return files.length === 55 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 
@@ -993,12 +998,16 @@ section("F. deduplication and recurrence");
                'reconciliation_discrepancies_type_check'`
         )).rows[0].def.includes("DEPOSIT_DOUBLE_CREDIT"));
 
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055); CP256 still added none, CP257 still
+    // exactly one (033).
     check("F8 CP256 added no migration; CP257 added exactly one",
         (() => {
             const files = fs
                 .readdirSync(path.join(ROOT, "database/migrations"))
                 .filter((f2) => f2.endsWith(".sql")).sort();
-            return files.length === 35 &&
+            return files.length === 55 &&
                 files[32] ===
                     "033_deposit_disposition_subject.sql";
         })());
@@ -1381,7 +1390,17 @@ section("H. controlled reprocessing");
         !/requeueDeposit|requeueEvent|resetAttempts/i
             .test(executable(read(STATE_MODULE))));
 
-    check("H5 attempts are never reset anywhere in production",
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // one match in production is the deliberate 7 Dec
+    // final-notice promotion in PaymentEventIngestion.js
+    // (a FINAL, signature-verified notice promotes the row it
+    // duplicates; guarded to non-final, verified rows - see
+    // the in-file comment "THE ONE EXCEPTION"). It is not a
+    // retry-counter reset: a second match, or a guard being
+    // dropped, still fails this check.
+    check("H5 attempts are never reset anywhere in production "
+        + "- except by the one deliberate final-notice "
+        + "promotion",
         (() => {
             const walk = (dir) => {
                 const out = [];
@@ -1395,8 +1414,24 @@ section("H. controlled reprocessing");
                 }
                 return out;
             };
-            return walk("server").every(
-                (f) => !/attempt_count\s*=\s*0/.test(read(f)));
+            const matches = walk("server").filter(
+                (f) => /attempt_count\s*=\s*0/.test(read(f)));
+            if (matches.length !== 1 ||
+                matches[0] !==
+                    "server/payments/PaymentEventIngestion.js") {
+                return false;
+            }
+            const src = read(
+                "server/payments/PaymentEventIngestion.js");
+            return (src.match(/attempt_count\s*=\s*0/g) || [])
+                    .length === 1 &&
+                /finalised = FALSE/.test(src) &&
+                /signature_verified = TRUE/.test(src) &&
+                /reference IS NOT DISTINCT FROM/.test(src) &&
+                /status = ANY/.test(src) &&
+                /failure_reason = \$8/.test(src) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(src);
         })());
 
     check("H6 so the evidence of previous attempts survives",

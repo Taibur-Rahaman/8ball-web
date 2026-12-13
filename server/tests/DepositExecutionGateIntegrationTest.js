@@ -2731,9 +2731,14 @@ check("M8d the posture is derived, not a literal",
 
     // CP257 added 033. CP252 still added none, which is what
     // this assertion is really about.
-    check("M12 thirty-five migrations, CP252 added none and "
+    //
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055); CP252 still added none, CP257 still
+    // exactly one (033).
+    check("M12 fifty-five migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 35, String(migrations.n));
+        migrations.n === 55, String(migrations.n));
 }
 
 

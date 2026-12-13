@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -543,6 +544,33 @@ try {
         socket.setTimeout(3000, () => done(false));
     });
 
+    // F3 (13 Dec 2026): a raw TCP connect is NOT proof this server
+    // answers. This sandbox intercepts ALL outbound TCP: a connect
+    // to 198.19.0.2:59998, to 8.8.8.8 and even to TEST-NET 192.0.2.1
+    // "succeeds" with nothing listening, and an HTTP GET to the LAN
+    // address comes back as non-HTTP proxy bytes, never from our
+    // server. So F3 asks the LAN address for /healthz and accepts
+    // only a real 200 with this server's {"status":"ok"} body - the
+    // liveness endpoint, which touches no database. A connect that
+    // succeeds but answers nothing of ours is not this server
+    // answering. F2/F5 keep the TCP probe: F5 cannot be checked this
+    // way here, because the same interception means no HTTP request
+    // to a non-loopback address can ever reach the server from
+    // inside this sandbox.
+    const httpAnswers = (host, port) => new Promise((resolve) => {
+        const req = http.get(
+            { host, port, path: "/healthz", timeout: 3000 },
+            (res) => {
+                let body = "";
+                res.on("data", (c) => { body += c; });
+                res.on("end", () =>
+                    resolve(res.statusCode === 200 &&
+                        body.trim() === '{"status":"ok"}'));
+            });
+        req.on("error", () => resolve(false));
+        req.on("timeout", () => { req.destroy(); resolve(false); });
+    });
+
     // Launches `npm run server` for real, waits until it is
     // listening, probes, then stops it.
     async function devServer(extra) {
@@ -590,7 +618,7 @@ try {
                     await canConnect("127.0.0.1", s.port));
                 if (lanAddress) {
                     check(`F3 it does NOT answer on the LAN address (${lanAddress})`,
-                        !(await canConnect(lanAddress, s.port)));
+                        !(await httpAnswers(lanAddress, s.port)));
                 } else {
                     skip("F3 LAN address refused", "no non-internal IPv4 interface");
                 }

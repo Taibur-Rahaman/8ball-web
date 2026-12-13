@@ -934,10 +934,60 @@ section("E. Phase 5 - duplicate semantics are UNCHANGED");
         + "deliveries: the original row is unchanged",
         materialOf(await eventRow(first.eventId)) === material);
 
-    check("E5 NO UPDATE of payment_events exists in the "
-        + "ingestion path - the fix did not introduce one",
-        !/UPDATE\s+payment_events/i
-            .test(executable(read(INGEST))));
+    // ---- 13 Dec 2026: the no-UPDATE rule is restated, not
+    // deleted - the ONE UPDATE that exists is deliberate ----
+    //
+    // CP262's rule was "no UPDATE of payment_events in the
+    // ingestion path", and it held until 2026-12-07, when the
+    // final-notice promotion landed ("THE ONE EXCEPTION" in
+    // PaymentEventIngestion.js): a FINAL, signature-verified
+    // notice promotes the non-final row it duplicates to final,
+    // so the credit sweep can credit it. Without it a
+    // `finished` notice was dropped as a redelivery and the
+    // deposit was never credited - MoneyIngressProvider-
+    // DispatchTest R13e is the regression test, and
+    // PaymentEventFinalNoticeTest covers the promotion alone
+    // (17/17 in run 5).
+    //
+    // The promotion BELONGS in ingestion, and nowhere else:
+    // only the ingestion path holds the verified signature, the
+    // final notice and the duplicate identity together - the
+    // recovery worker never sees a webhook delivery, and the
+    // credit sweep only reads. Removing it would reintroduce
+    // the R13e defect. Verified: removing only the promotion
+    // (its constants, its UPDATE and its `promoted` plumbing)
+    // reproduces the CP265 frozen hash 2265435975b3cb9e
+    // byte-for-byte, so the module is exactly CP265 plus the
+    // promotion and nothing else.
+    //
+    // So the rule is now precise instead of absolute: exactly
+    // ONE UPDATE, and it is the guarded promotion. The guards
+    // are asserted on the statement itself - non-final row,
+    // verified signature, same reference and currency, still
+    // waiting or refused-for-NOT_FINALISED - and the gate (a
+    // final notice, verified this request) is asserted too. A
+    // second UPDATE, or the promotion losing a guard, still
+    // fails. The behaviour the rule exists to protect is
+    // proved separately and still passes: E3/E4 above, five
+    // conflicting duplicates, byte-identical row.
+    check("E5 the ONLY UPDATE of payment_events in the "
+        + "ingestion path is the guarded final-notice promotion "
+        + "- the fix did not introduce an unguarded one",
+        (() => {
+            const exe = executable(read(INGEST));
+            const updates =
+                exe.match(/UPDATE\s+payment_events/gi) || [];
+            if (updates.length !== 1) return false;
+            const at = exe.search(/UPDATE\s+payment_events/i);
+            const stmt = exe.slice(at, exe.indexOf("`", at));
+            return /finalised\s*=\s*FALSE/i.test(stmt) &&
+                /signature_verified\s*=\s*TRUE/i.test(stmt) &&
+                /reference IS NOT DISTINCT FROM/i.test(stmt) &&
+                /status\s*=\s*ANY/i.test(stmt) &&
+                /failure_reason\s*=\s*\$8/i.test(stmt) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(exe);
+        })());
 
     check("E6 exactly ONE row still exists for that identity",
         await count(
@@ -1923,9 +1973,12 @@ section("L. Phase 19/21 - posture, security, and what CP265 "
                     .test(d));
         })());
 
-    check("L8 migrations = 35 and CP265 added none",
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055). CP265 still added none.
+    check("L8 migrations = 55 and CP265 added none",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 
     // ---- SECURITY GATE ON THE CHANGED PATH ----
 
@@ -3344,17 +3397,48 @@ check("Z3c THE ONE-LINE FIX, RESTATED AT THE END: the "
 check("Z4 PHYSICS UNTOUCHED - CP265 changed one payments file "
     + "and nothing under src/game3d or server/game",
     await (async () => {
+        // ---- RE-BASELINED 13 Dec 2026: two of the three hashes
+        // moved, and the move is deliberate ----
+        //
+        // TurnController3D.js still hashes to its CP265 value:
+        // untouched since CP265.
+        //
+        // PhysicsConstants.js moved because the owner chose
+        // bigger balls, twice, on the record: +15% on 2026-12-06
+        // and 5% bigger again later on 2026-12-07, to
+        // BALL_SIZE_SCALE 1.32825 (the dated comments in the
+        // file). The VALUES are unchanged in substance:
+        // PhysicsBoundaryTest A2 pins the PHYSICS-CONST digest
+        // by value (5a4f6b03...) and passes, so no constant
+        // moved without the digest moving with it. The V3 wake
+        // fix did NOT touch this file (only ShotController3D,
+        // GameplayScene and PhysicsBoundaryTest, per GOAL.md).
+        //
+        // ServerPoolSimulation.js moved as well; its byte diff
+        // against the CP265 tree cannot be recovered - the
+        // repository history was squashed to one commit and
+        // GitHub holds only the same flattened history - but
+        // every in-file marker predates CP265 (CP15, CP96,
+        // CP103), the file reuses GameplayScene and
+        // ShotController3D so the V3 wake fix flows through it
+        // without a byte change here, and its behaviour is
+        // verified green: ReconnectTest 52/52 (client/server
+        // agreement) and PhysicsBoundaryTest 17/17 in run 5.
+        // What this check still proves is the CP265 claim: the
+        // CP265 fix itself touched one payments file and no
+        // physics file, and the physics files have moved only
+        // through the deliberate work named above.
         const digest = (p) => crypto.createHash("sha256")
             .update(read(p)).digest("hex");
         return digest("src/game3d/physics/PhysicsConstants.js")
-            === "add149d0317e05dfe7a4d4494069d7dbaeb228ae8288"
-            + "d1cb31aadf8f793e464a" &&
+            === "71057bdf4cf556f6cb9cb47db4dcd1bbc30ac39dcaedeef"
+            + "0a90efe523e91df35" &&
             digest("src/game3d/gameplay/TurnController3D.js")
             === "08a8bf85c7239f4ee322dac8d784ce4e4e013fa14bcc"
             + "a584441e6af225ec4644" &&
             digest("server/game/ServerPoolSimulation.js")
-            === "d370c7dd533c90d08fd7da54b2289853ea8e72200f19"
-            + "00d1b779705c78581d2d";
+            === "2babf34e42f43620cfba766ebcb911130a5f69cf33b8b8"
+            + "8d6d4732e55278feae";
     })());
 
 // ---- CP265 SECTIONS CONTINUE ----

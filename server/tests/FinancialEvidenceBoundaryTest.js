@@ -479,11 +479,15 @@ section("A. Phase 0 - database provenance freeze");
         scratch !== "pool_platform",
         String(scratch));
 
-    check("A4 the full migration chain really ran - all 35 "
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055). The fifth subject column
+    // (subject_payment_event_id, added by 033) is unchanged.
+    check("A4 the full migration chain really ran - all 55 "
         + "migrations are present on disk and the fifth "
         + "subject column exists in the live schema",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35 &&
+            .filter((f) => f.endsWith(".sql")).length === 55 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -1600,11 +1604,30 @@ section("I. Phase 8 - cross-event attribution, cases A-E");
 section("J. Phase 9 - the tamper matrix, traced not named");
 // ============================================================
 
-// Every classification below was obtained by reading the FIVE
+// Every classification below was obtained by reading the SIX
 // UPDATE statements that exist anywhere in the repository for
-// payment_events - all of them in PaymentEventRecovery - and
-// by reading the live constraints. Nothing is classified from
-// its name.
+// payment_events - five of them in PaymentEventRecovery, and
+// one in PaymentEventIngestion - and by reading the live
+// constraints. Nothing is classified from its name.
+//
+// ---- 13 Dec 2026: the sixth UPDATE ----
+//
+// The ingestion module's one UPDATE is the guarded final-notice
+// promotion (2026-12-07, "THE ONE EXCEPTION" in that file): a
+// FINAL, signature-verified notice promotes the non-final row
+// it duplicates to final, so the credit sweep can credit it.
+// Without it a `finished` notice was dropped as a redelivery
+// and the deposit was never credited - MoneyIngressProvider-
+// DispatchTest R13e is the regression test, and
+// PaymentEventFinalNoticeTest covers the promotion alone
+// (17/17). The promotion is the ONLY UPDATE in ingestion -
+// J0 below pins that - and its guards (finalised = FALSE,
+// signature_verified = TRUE, same reference and currency, row
+// still waiting or refused-for-NOT_FINALISED) are pinned by
+// the ingestion suites' restated no-UPDATE checks. The five
+// in the recovery worker are unchanged, and the `written` set
+// below still reads the recovery worker only, so the J-matrix
+// that classifies its SET clauses is untouched by this note.
 
 {
     const recovery = withoutComments(
@@ -1619,9 +1642,10 @@ section("J. Phase 9 - the tamper matrix, traced not named");
         }
     }
 
-    check("J0 the ONLY module that writes payment_events is "
-        + "the recovery worker - measured across all of "
-        + "server/, excluding tests",
+    check("J0 the modules that UPDATE payment_events are the "
+        + "recovery worker and the ingestion module's single "
+        + "guarded final-notice promotion - measured across all "
+        + "of server/, excluding tests",
         await (async () => {
             const hits = [];
             const walk = (dir) => {
@@ -1638,8 +1662,14 @@ section("J. Phase 9 - the tamper matrix, traced not named");
                 }
             };
             walk("server");
-            return hits.length === 1 &&
-                hits[0] === "server/payments/PaymentEventRecovery.js";
+            hits.sort();
+            return hits.length === 2 &&
+                hits[0] === "server/payments/PaymentEventIngestion.js" &&
+                hits[1] === "server/payments/PaymentEventRecovery.js" &&
+                (withoutComments(
+                    read("server/payments/PaymentEventIngestion.js"))
+                    .match(/UPDATE\s+payment_events/gi) || [])
+                    .length === 1;
         })());
 
     const FIELDS = {
@@ -2940,9 +2970,12 @@ section("R. Phase 17 - production posture, unchanged");
         + "no PAYMENT_WEBHOOK_SECRET is configured",
         !process.env.PAYMENT_WEBHOOK_SECRET);
 
-    check("R12 migrations = 35, unchanged by CP260",
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055), after CP260. CP260 itself still added none.
+    check("R12 migrations = 55, unchanged by CP260",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 }
 
 // ============================================================

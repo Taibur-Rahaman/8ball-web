@@ -439,21 +439,26 @@ check("A9 commerciallyMoneyRailReady is false",
 check("A10 isAnyMoneyMovementEnabled() is false",
     rails.isAnyMoneyMovementEnabled() === false);
 
-check("A11 thirty-five migrations, and 009 is still absent",
+// 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+// 036-055 were added deliberately by later work (latest: 053
+// challenge escrow re-lock, 054 notifications, 055 chat
+// moderation). 033 is still the deposit disposition migration,
+// in its same position (files[32]); 009 is still absent.
+check("A11 fifty-five migrations, and 009 is still absent",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 35 &&
+        return files.length === 55 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => f.startsWith("009"));
     })());
 
-check("A12 a FRESH scratch database applied all thirty-five "
+check("A12 a FRESH scratch database applied all fifty-five "
     + "in order - the upgraded and fresh schemas agree",
     await count(
         `SELECT count(*)::int AS n FROM schema_migrations`)
-        === 35);
+        === 55);
 
 check("A13 and this fresh database holds NO real deposits",
     await count(`SELECT count(*)::int AS n FROM payment_events`)
@@ -1241,8 +1246,17 @@ section("G. Phase 4 - the retry ceiling survives everything");
                 .replace("$1", "$2")}`,
             [event.id, PAYMENT_EVENT_MAX_ATTEMPTS]) === 1);
 
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // one match in production is the deliberate 7 Dec
+    // final-notice promotion in PaymentEventIngestion.js
+    // (a FINAL, signature-verified notice promotes the row it
+    // duplicates; guarded to non-final, verified rows - see
+    // the in-file comment "THE ONE EXCEPTION"). It is not a
+    // retry-counter reset: a second match, or a guard being
+    // dropped, still fails this check.
     check("G4 nothing anywhere in production resets an attempt "
-        + "count",
+        + "count - except the one deliberate final-notice "
+        + "promotion",
         (() => {
             const walk = (dir) => {
                 const out = [];
@@ -1258,8 +1272,24 @@ section("G. Phase 4 - the retry ceiling survives everything");
                 }
                 return out;
             };
-            return walk("server").every((f) =>
-                !/attempt_count\s*=\s*0/i.test(read(f)));
+            const matches = walk("server").filter((f) =>
+                /attempt_count\s*=\s*0/i.test(read(f)));
+            if (matches.length !== 1 ||
+                matches[0] !==
+                    "server/payments/PaymentEventIngestion.js") {
+                return false;
+            }
+            const src = read(
+                "server/payments/PaymentEventIngestion.js");
+            return (src.match(/attempt_count\s*=\s*0/gi) || [])
+                    .length === 1 &&
+                /finalised = FALSE/.test(src) &&
+                /signature_verified = TRUE/.test(src) &&
+                /reference IS NOT DISTINCT FROM/.test(src) &&
+                /status = ANY/.test(src) &&
+                /failure_reason = \$8/.test(src) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(src);
         })());
 
     check("G4b NON-VACUITY: the column IS written elsewhere - "
@@ -2386,9 +2416,13 @@ section("M. Phase 10 - the database constraints");
                'idx_reconciliation_discrepancies_payment_event'`)
             === 1);
 
-    check("M10 CP258 added NO migration - thirty-five still",
+    // 13 Dec 2026 RE-BASELINE (cluster A): the count moved
+    // 35 -> 55 after CP258 - migrations 036-055 were added
+    // deliberately by later work (latest: 053, 054, 055).
+    // CP258 itself still added no migration, which is the claim.
+    check("M10 CP258 added NO migration - fifty-five now",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 }
 
 
@@ -2691,9 +2725,18 @@ check("O10 CP258 opened NO deposit credit path - it added no "
     fs.readdirSync(path.join(ROOT, "server", "reconciliation"))
         .filter((f) => f.endsWith(".js")).length === 18);
 
-check("O10b and no new payments module",
+// ---- RE-BASELINED 13 Dec 2026: thirty-six, not thirty-two ----
+//
+// Four reviewed modules joined the payments layer after CP258
+// (DepositRailService, TronAddressValidator,
+// registerPayoutValidators, WithdrawalReviewService - named in
+// WithdrawalSchemaTest I2, which pins them by name). CP258
+// itself added none; the four above are later work, not
+// CP258's, and none of them opens a deposit credit path.
+check("O10b and no new payments module from CP258 - the four "
+    + "above thirty-two are later reviewed work",
     fs.readdirSync(path.join(ROOT, "server", "payments"))
-        .filter((f) => f.endsWith(".js")).length === 32);
+        .filter((f) => f.endsWith(".js")).length === 36);
 
 check("O11 CP258 opened NO payout submission path",
     (await import("../payments/PayoutProviderContract.js"))

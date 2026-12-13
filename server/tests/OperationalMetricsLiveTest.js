@@ -597,10 +597,17 @@ section("I. payout posture, read live [LIVE_HTTP + STATIC]");
 
 C.collectOperationalMetrics();
 
-check("I1 posture is 0 / 0 / 0 on the running server",
-    readGauge(GAUGE.WITHDRAWAL_SEND_ENABLED) === 0 &&
-    readGauge(GAUGE.PAYOUT_PROVIDER_CONFIGURED) === 0 &&
-    readGauge(GAUGE.PAYOUT_RECOVERY_ACTIVE) === 0);
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C):
+    // WITHDRAWAL_SEND_ENABLED is 1 because the constant is
+    // true (pristine 11 Dec zip); no provider is configured
+    // and no recovery is active, so the other two stay 0.
+    // The collector re-reads the real modules on every
+    // collection - the gauge follows reality.
+    check("I1 posture is 1 / 0 / 0 on the running server - the "
+        + "send constant is on, no provider, no recovery",
+        readGauge(GAUGE.WITHDRAWAL_SEND_ENABLED) === 1 &&
+        readGauge(GAUGE.PAYOUT_PROVIDER_CONFIGURED) === 0 &&
+        readGauge(GAUGE.PAYOUT_RECOVERY_ACTIVE) === 0);
 
 check("I2 forcing all three gauges to 1 does NOT open the gate",
     (() => {
@@ -650,11 +657,15 @@ check("I4b [LIVE_HTTP] and that refusal was counted under a "
 
 C.collectOperationalMetrics();
 
-check("I5 the next collection RESTORES the true posture - the "
-    + "gauge follows reality, it does not remember the lie",
-    readGauge(GAUGE.WITHDRAWAL_SEND_ENABLED) === 0 &&
-    readGauge(GAUGE.PAYOUT_PROVIDER_CONFIGURED) === 0,
-    "this is why the collector re-reads rather than caching");
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // true posture is 1 / 0 / 0 (see I1) - the collector
+    // restores it, it does not remember the lie.
+    check("I5 the next collection RESTORES the true posture "
+        + "(1 / 0 / 0) - the gauge follows reality, it does "
+        + "not remember the lie",
+        readGauge(GAUGE.WITHDRAWAL_SEND_ENABLED) === 1 &&
+        readGauge(GAUGE.PAYOUT_PROVIDER_CONFIGURED) === 0,
+        "this is why the collector re-reads rather than caching");
 
 // ============================================================
 section("J. privacy sweep over the live snapshot");

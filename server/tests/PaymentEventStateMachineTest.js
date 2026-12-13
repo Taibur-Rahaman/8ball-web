@@ -471,11 +471,14 @@ section("A. Phase 0 - the CP266 baseline, re-measured");
         + "not change that either",
         !/max\s*:/.test(executable(read("server/config/database.js"))));
 
-    check("A3 there are 35 migrations and CP267 adds none - a "
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055). CP267 still adds none.
+    check("A3 there are 55 migrations and CP267 adds none - a "
         + "new lifecycle state would need one, and none is "
         + "needed",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 
     check("A4 migration 009 is still deliberately ABSENT",
         !fs.existsSync(path.join(ROOT,

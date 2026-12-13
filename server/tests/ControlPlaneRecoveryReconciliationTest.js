@@ -3854,7 +3854,12 @@ try {
             return r.accepted === false && r.code === "23514";
         })());
 
-    check("S10 there are THIRTY-FIVE migrations, 035 is the "
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053 challenge escrow re-lock, 054 notifications, 055 chat
+    // moderation). 055 is now the highest; 033 is still the
+    // deposit disposition migration, in its same position.
+    check("S10 there are FIFTY-FIVE migrations, 055 is the "
         + "highest, 033 is still the deposit disposition migration, "
         + "and there is still no 009",
         await (async () => {
@@ -3863,10 +3868,10 @@ try {
                     "database", "migrations"))
                 .filter((f) => f.endsWith(".sql"))
                 .sort();
-            return files.length === 35 &&
+            return files.length === 55 &&
                 files[32].startsWith("033_deposit_disposition") &&
                 files[files.length - 1]
-                    .startsWith("035_deposit_incident") &&
+                    .startsWith("055_chat_moderation") &&
                 !files.some((f) => f.startsWith("009"));
         })());
 

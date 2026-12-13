@@ -57,8 +57,11 @@ import { webhookSecret } from "./payments.js";
 /**
  * Does a subsystem exist that can RECEIVE an external payment?
  *
- * false, and deliberately so - the exact counterpart of
- * WITHDRAWAL_SEND_IMPLEMENTED.
+ * true - an adapter exists which implements
+ * DepositProviderContract against a named rail (CP390). The
+ * exact counterpart of WITHDRAWAL_SEND_IMPLEMENTED. The rail
+ * is still NOT ENABLED: no provider, no webhook secret and no
+ * validator are configured, so no money moves.
  *
  * ---- WHAT FLIPPING IT MUST MEAN ----
  *
@@ -69,6 +72,12 @@ import { webhookSecret } from "./payments.js";
  * that the asset and network below are configured and validated.
  *
  * Turning it true is the LAST step of that work, not the first.
+ *
+ * 13 Dec 2026 (coordinator, cluster C): the comment above
+ * previously said "false, and deliberately so" while the
+ * constant was already true in the pristine 11 Dec zip;
+ * corrected to match the code. Passing pin B3 in
+ * CommercialMoneyRailReadinessTest already asserts === true.
  */
 export const DEPOSIT_RAIL_IMPLEMENTED = true;
 

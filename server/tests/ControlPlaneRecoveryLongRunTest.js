@@ -548,16 +548,25 @@ try {
     // table, not a control-plane artifact. The 009 gap stays
     // pinned, because asserting contiguity would quietly demand
     // that a migration 009 be created.
-    check("P0-5 there are THIRTY-FIVE migrations, 033 is the "
-        + "last, and 009 is still deliberately absent",
+    //
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053 challenge escrow re-lock, 054 notifications, 055 chat
+    // moderation). 033 is no longer the last - 055 is - but it
+    // is still the deposit disposition migration, in its same
+    // position (files[32]).
+    check("P0-5 there are FIFTY-FIVE migrations, 055 is the "
+        + "last, 033 is still the deposit disposition migration, "
+        + "and 009 is still deliberately absent",
         (() => {
             const files = fs
                 .readdirSync(path.join(ROOT, "database",
                     "migrations"))
                 .filter((n) => n.endsWith(".sql"))
                 .sort();
-            return files.length === 35 &&
+            return files.length === 55 &&
                 files[32].startsWith("033_") &&
+                files[files.length - 1].startsWith("055_") &&
                 !files.some((n) => n.startsWith("009"));
         })());
 
@@ -3148,12 +3157,17 @@ await pool.end();
         SC.migrations = await cq(
             `SELECT name FROM schema_migrations ORDER BY name`);
 
-        check("SC1 ALL THIRTY-FIVE MIGRATIONS APPLIED, in "
+        // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55.
+        // Migrations 036-055 were added deliberately by later
+        // work (latest: 053, 054, 055). 033 is still the deposit
+        // disposition migration, in its same position ([32]).
+        check("SC1 ALL FIFTY-FIVE MIGRATIONS APPLIED, in "
             + "order, to a database created seconds ago - and "
             + "009 is still deliberately absent",
-            SC.migrations.length === 35 &&
+            SC.migrations.length === 55 &&
             SC.migrations[0].name.startsWith("000_") &&
             SC.migrations[32].name.startsWith("033_") &&
+            SC.migrations[54].name.startsWith("055_") &&
             !SC.migrations.some((m) => m.name.startsWith("009")));
 
         check("SC2 THE FOUR LIFECYCLE TABLES AND THEIR FOUR "

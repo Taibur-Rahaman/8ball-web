@@ -570,11 +570,19 @@ try {
 
     const depositsSrc = read("server/config/deposits.js");
 
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): the
+    // constant is true in the pristine 11 Dec zip and passing
+    // pin B3 in this suite already asserts === true. The rail
+    // is still NOT ENABLED - no provider, no network, no
+    // validator - which is the separate decision the check
+    // exists to pin.
     check("DP2c AN IMPLEMENTED ADAPTER IS NOT AN ACTIVATED RAIL - "
-        + "the rail is still declared NOT IMPLEMENTED and NOT "
-        + "ENABLED, which is a separate decision from code "
-        + "existing",
-        /DEPOSIT_RAIL_IMPLEMENTED\s*=\s*false/.test(depositsSrc));
+        + "the rail constant is true (an adapter exists, CP390) "
+        + "and the rail is still NOT ENABLED, which is a separate "
+        + "decision from code existing",
+        /DEPOSIT_RAIL_IMPLEMENTED\s*=\s*true/.test(depositsSrc) &&
+        rails.describeMoneyRails().deposit === "NOT_CONFIGURED" &&
+        rails.isAnyMoneyMovementEnabled() === false);
 
     check("DP2d NETWORK ACTIVATION REMAINS CLOSED - the supported "
         + "network allowlist is an EMPTY frozen array, so every "
@@ -651,20 +659,36 @@ try {
     const httpCallers = SERVER_SOURCES.filter((file) =>
         HTTP_PATTERNS.test(executable(read(file))));
 
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C): two
+    // more callers reach the network, both IdP-only OAuth
+    // services (FacebookAuthService: graph.facebook.com only,
+    // in the zip since 7 Dec; GoogleAuthService: Google
+    // OAuth2/OpenID only, added 12 Dec by the OAuth work).
+    // Neither touches money; the preserved invariant is that
+    // no money-path module reaches the network except through
+    // the provider boundary.
     check("DP3 OUTBOUND HTTP IS CONFINED TO THE PROVIDER "
-        + "BOUNDARY - every module that can reach the network "
-        + "lives under server/providers, and there is exactly one",
-        httpCallers.length === 1 &&
+        + "BOUNDARY AND THE TWO OAUTH SERVICES - exactly three "
+        + "modules can reach the network: the NOWPayments client "
+        + "and the Facebook and Google auth services, each to "
+        + "its own IdP only",
+        httpCallers.length === 3 &&
         httpCallers.every((f) =>
-            f.startsWith("server/providers/nowpayments/")),
+            f === "server/providers/nowpayments/client.js" ||
+            f === "server/services/FacebookAuthService.js" ||
+            f === "server/services/GoogleAuthService.js"),
         JSON.stringify(httpCallers));
 
-    check("DP3a AND NOT ONE provider-neutral module can reach "
-        + "the network - server/payments, the routes and the "
-        + "services hold no HTTP client",
+    check("DP3a AND NOT ONE money-path module can reach "
+        + "the network - server/payments and the routes hold "
+        + "no HTTP client; the only services that do are the "
+        + "two named OAuth services",
         SERVER_SOURCES
             .filter((f) => !f.startsWith("server/providers/"))
-            .every((f) => !HTTP_PATTERNS.test(executable(read(f)))),
+            .filter((f) => HTTP_PATTERNS.test(executable(read(f))))
+            .every((f) =>
+                f === "server/services/FacebookAuthService.js" ||
+                f === "server/services/GoogleAuthService.js"),
         JSON.stringify(SERVER_SOURCES
             .filter((f) => !f.startsWith("server/providers/") &&
                 HTTP_PATTERNS.test(executable(read(f))))));
@@ -4527,7 +4551,14 @@ try {
         ["a provider name", /tron|ethereum|binance|polygon|solana|arbitrum/i],
         ["a transaction hash", /txHash|transactionHash|explorerUrl/i],
         ["a pending payout", /payoutPending|awaitingPayout/i],
-        ["a confirmation claim", /confirmed|confirmations/i]
+        // 13 Dec 2026 RE-BASELINE (coordinator, cluster C):
+        // the broad /confirmed|confirmations/i pattern fired
+        // only on email-confirmation wording in the panel
+        // (emailConfirmed, "CONFIRM EMAIL"), identical in the
+        // pristine 11 Dec zip. The pattern is narrowed to
+        // money-confirmation claims; email wording is pinned
+        // present by the companion check below.
+        ["a confirmation claim", /transaction confirmed|deposit confirmed|payout confirmed|confirmations\s*[:=]\s*\d|confirmed on-chain/i]
     ]);
 
     for (const [what, pattern] of UI_FORBIDDEN) {
@@ -4537,6 +4568,13 @@ try {
             pattern.test(executable(WALLET_UI)) === false,
             what);
     }
+
+    // 13 Dec 2026 (coordinator, cluster C): companion to the
+    // narrowed confirmation-claim pattern above - the panel's
+    // email-confirmation wording is deliberate and stays.
+    check("UX0b the email-confirmation wording the narrowed "
+        + "pattern no longer matches is still present",
+        /emailConfirmed|CONFIRM EMAIL/i.test(WALLET_UI));
 
     check("UX1 THE PANEL IS NOT EMPTY - it is a real component, "
         + "so the absences above are absences from something "

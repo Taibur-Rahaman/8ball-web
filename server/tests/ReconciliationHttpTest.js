@@ -6,11 +6,13 @@
 // on a real socket, real bearer tokens, real authority rows.
 //
 // ---- THE ASSERTION THIS FILE EXISTS FOR ----
-// This is the first privileged HTTP surface in the repository.
-// Everything it must refuse - an unauthenticated caller, an
-// authenticated player, a body claiming an operator id, a
-// revoked operator - is refused HERE, over the wire, rather than
-// asserted about a function somebody hopes the route calls.
+// The operator surface (the admin panel at /api/admin is a
+// separate privileged surface with its own PLATFORM_ADMIN gate;
+// this file's S3 names both). Everything it must refuse - an
+// unauthenticated caller, an authenticated player, a body claiming
+// an operator id, a revoked operator - is refused HERE, over the
+// wire, rather than asserted about a function somebody hopes the
+// route calls.
 //
 // ---- SKIP IS NOT PASS ----
 // Section S runs everywhere. Everything else needs PostgreSQL and
@@ -175,10 +177,32 @@ check("S2c the two additions are READS - the mutation surface is "
     "an audit surface that could write would be the thing it "
     + "exists to make impossible");
 
-check("S3 it is mounted at /api/reconciliation - NOT /api/admin",
+// ---- S3 RE-POINTED 13 DEC 2026, NOT RELAXED ----
+//
+// The second half of this check was stale: an /api/admin surface
+// DOES now exist, deliberately - the admin panel
+// (server/routes/admin.routes.js, mounted at /api/admin, read-mostly
+// and gated by authenticate + PLATFORM_ADMIN, granted only by
+// scripts/grant-admin.mjs) and the operator review of withdrawals
+// (server/routes/adminWithdrawals.routes.js, mounted at
+// /api/admin/withdrawals, take/paid/failed behind the same gate).
+// AdminPanelTest pins both gates and the read-mostly shape. What
+// S3 still guards, unchanged, is that the reconciliation router is
+// mounted at /api/reconciliation - and what it now ALSO guards is
+// that the admin surface is exactly those two reviewed mounts: a
+// third /api/admin mount still fails here.
+check("S3 it is mounted at /api/reconciliation - and the admin "
+    + "surface is exactly the two reviewed mounts",
     /app\.use\(\s*"\/api\/reconciliation"/.test(serverSource) &&
-    !/\/api\/admin/.test(serverSource),
-    "there is no admin surface in this repository");
+    JSON.stringify(
+        [...serverSource.matchAll(
+            /app\.use\(\s*"(\/api\/admin[^"]*)"/g)]
+            .map((m) => m[1]).sort()) ===
+        JSON.stringify(["/api/admin", "/api/admin/withdrawals"]),
+    JSON.stringify(
+        [...serverSource.matchAll(
+            /app\.use\(\s*"(\/api\/admin[^"]*)"/g)]
+            .map((m) => m[1])));
 
 check("S4 the handler reads NO identity or authority from the "
     + "body, query or params",

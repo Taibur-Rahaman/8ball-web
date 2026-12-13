@@ -2059,9 +2059,14 @@ if (!permission.ok) {
 
     // CP257 added 033 - a reporting column on the discrepancy
     // table. CP250 still added none, which is the claim.
-    check("S1 thirty-five migrations, CP250 added none and "
+    //
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055); CP250 still added none, CP257 still
+    // exactly one (033).
+    check("S1 fifty-five migrations, CP250 added none and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 35, String(migrations.rows[0].n));
+        migrations.rows[0].n === 55, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2172,9 +2177,12 @@ if (!permission.ok) {
         .map((f) => Number(f.slice(0, 3)))
         .sort((a, b) => a - b);
 
-    check("S14 thirty-five migration files, highest is 035",
-        migrationFiles.length === 35 &&
-        numbers[numbers.length - 1] === 35);
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55, highest
+    // 035 -> 055. Migrations 036-055 were added deliberately
+    // by later work (latest: 053, 054, 055).
+    check("S14 fifty-five migration files, highest is 055",
+        migrationFiles.length === 55 &&
+        numbers[numbers.length - 1] === 55);
 
     check("S15 009 is still the only gap",
         [...Array(34).keys()].filter(

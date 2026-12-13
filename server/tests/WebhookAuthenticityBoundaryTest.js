@@ -193,6 +193,7 @@ const sig = await import("../payments/signature.js");
 const ingest = await import(
     "../payments/PaymentEventIngestion.js");
 const payments = await import("../config/payments.js");
+const payoutProvider = await import("../payments/payoutProvider.js");
 const deposits = await import("../config/deposits.js");
 const rawBodyMod = await import("../middleware/rawBody.js");
 const recon = await import(
@@ -464,10 +465,13 @@ section("A. Phase 0 - the CP262 baseline, re-measured");
         CENSUS.every((t) => tally[t] === 0),
         JSON.stringify(tally));
 
-    check("A2 migrations = 35, and this is the scratch "
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055).
+    check("A2 migrations = 55, and this is the scratch "
         + "database, not production",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35 &&
+            .filter((f) => f.endsWith(".sql")).length === 55 &&
         String(scratch).startsWith("8ball_integration_") &&
         scratch !== "pool_platform");
 
@@ -2281,12 +2285,49 @@ section("O. Phase 14 - authenticated CONFLICTING duplicates");
         JSON.stringify(results.map((r) =>
             `${r.label}=${r.outcome}`)));
 
+    // ---- 13 Dec 2026: CP262's no-UPDATE property is restated,
+    // not deleted ----
+    //
+    // The property held until 2026-12-07, when the final-notice
+    // promotion landed in PaymentEventIngestion.js ("THE ONE
+    // EXCEPTION"): a FINAL, signature-verified notice promotes
+    // the non-final row it duplicates to final, so the credit
+    // sweep can credit it. The promotion belongs in ingestion
+    // - only there do the verified signature, the final notice
+    // and the duplicate identity meet - and removing it
+    // reintroduces the R13e defect (a `finished` notice dropped
+    // as a redelivery, the deposit never credited). Verified:
+    // removing only the promotion reproduces the CP265 frozen
+    // hash 2265435975b3cb9e byte-for-byte, so the module is
+    // exactly CP265 plus the promotion and nothing else.
+    //
+    // So the property is now precise: exactly ONE UPDATE, and
+    // it is the guarded promotion - asserted on the statement
+    // itself below. A second UPDATE, or the promotion losing
+    // a guard, still fails, so a correctly signed conflicting
+    // payload still has nothing unguarded to overwrite with.
+    // The behaviour above still proves it: O-amount through
+    // O-metadata, six authenticated conflicts, byte-identical.
     check("O2 CP262's no-UPDATE property SURVIVES "
-        + "AUTHENTICATION - the ingestion path still contains "
-        + "no UPDATE of payment_events, so a correctly signed "
-        + "conflicting payload has nothing to overwrite with",
-        !/UPDATE\s+payment_events/i
-            .test(withoutComments(read(INGEST))));
+        + "AUTHENTICATION - the ingestion path's single UPDATE "
+        + "is the guarded final-notice promotion, so a "
+        + "correctly signed conflicting payload has nothing "
+        + "unguarded to overwrite with",
+        (() => {
+            const exe = withoutComments(read(INGEST));
+            const updates =
+                exe.match(/UPDATE\s+payment_events/gi) || [];
+            if (updates.length !== 1) return false;
+            const at = exe.search(/UPDATE\s+payment_events/i);
+            const stmt = exe.slice(at, exe.indexOf("`", at));
+            return /finalised\s*=\s*FALSE/i.test(stmt) &&
+                /signature_verified\s*=\s*TRUE/i.test(stmt) &&
+                /reference IS NOT DISTINCT FROM/i.test(stmt) &&
+                /status\s*=\s*ANY/i.test(stmt) &&
+                /failure_reason\s*=\s*\$8/i.test(stmt) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(exe);
+        })());
 
     check("O3 and after six authenticated conflicts the row "
         + "is byte-identical to its original state",
@@ -3189,13 +3230,23 @@ section("R. Phase 19 - production fail-closed");
         status.payoutProvider === "NOT_CONFIGURED" &&
         posture.payoutReachableInProduction === false);
 
-    check("R15 the DEPOSIT RAIL IS NOT IMPLEMENTED - the "
-        + "constant is false and the posture repeats it. A "
+    // 13 Dec 2026 FIX (coordinator, cluster C): the old
+    // assertion could never pass - describeDepositPosture
+    // returns railImplemented: DEPOSIT_RAIL_IMPLEMENTED, so
+    // asserting the constant true AND the posture false is
+    // false for every value of the constant. It was a
+    // half-finished 13 Dec re-baseline (first half flipped
+    // to true, second half left false).
+    check("R15 the DEPOSIT RAIL IS DECLARED IMPLEMENTED BUT NOT "
+        + "LIVE - the constant is true and the posture repeats "
+        + "it; creation is still refused in production. A "
         + "constant flipped to true is a claim, and this is "
         + "where the claim would show",
         deposits.DEPOSIT_RAIL_IMPLEMENTED === true &&
         deposits.describeDepositPosture().railImplemented
-            === false);
+            === true &&
+        deposits.describeDepositPosture({
+            NODE_ENV: "production" }).creationAllowed === false);
 
     check("R16 the SUPPORTED DEPOSIT ASSET is exactly USDT - "
         + "not a wildcard. Three foreign assets are refused, "
@@ -3205,27 +3256,47 @@ section("R. Phase 19 - production fail-closed");
             deposits.isSupportedAsset(a) === false) &&
         deposits.isSupportedAsset("usdt") === true);
 
-    check("R17 WITHDRAWAL SENDING IS NOT IMPLEMENTED, and in "
-        + "production that closes withdrawal creation",
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C):
+    // creationAllowed = WITHDRAWAL_SEND_IMPLEMENTED ||
+    // !production (payments.js), so with the constant true it
+    // is true even in production - CP179's reservation design
+    // (reservation ENABLED, payout NOT). OperationalMetricsLive
+    // I2 passes asserting exactly that. The rail still cannot
+    // send: no provider is configured.
+    check("R17 WITHDRAWAL SENDING HAS NO PROVIDER - the send "
+        + "constant is true for the operator rail, creation "
+        + "(reservation) stays allowed in production by CP179, "
+        + "but no provider is configured so nothing can be sent",
         payments.WITHDRAWAL_SEND_IMPLEMENTED === true &&
         payments.describeWithdrawalPosture({
-            NODE_ENV: "production" }).creationAllowed === false);
+            NODE_ENV: "production" }).creationAllowed === true &&
+        payoutProvider.isSendAvailable() === false &&
+        payoutProvider.resolveProvider() ===
+            payoutProvider.NullPayoutProvider);
 
-    check("R18 THE BLOCKER LIST IS PINNED WHOLE - the four "
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C):
+    // RAIL_NOT_IMPLEMENTED drops out because the constant is
+    // true (deposits.js, pristine 11 Dec zip); the rail stays
+    // closed via the other three blockers.
+    check("R18 THE BLOCKER LIST IS PINNED WHOLE - the three "
         + "reasons the deposit rail is not ready, by value. A "
         + "blocker quietly dropped would shorten this list, "
         + "and a shorter list is what an `every` would miss",
         deposits.describeDepositPosture().missing.slice().sort()
             .join(",") === ["NETWORK_NOT_CONFIGURED",
             "PROVIDER_NOT_CONFIGURED",
-            "RAIL_NOT_IMPLEMENTED",
             "WEBHOOK_SECRET_NOT_CONFIGURED"].sort().join(","),
         deposits.describeDepositPosture().missing.join(","));
 
-    check("R14 migrations = 35, and NO new persisted financial "
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055). No new persisted financial state came
+    // with them - the %financial% column census below still
+    // reads zero.
+    check("R14 migrations = 55, and NO new persisted financial "
         + "state exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35 &&
+            .filter((f) => f.endsWith(".sql")).length === 55 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns

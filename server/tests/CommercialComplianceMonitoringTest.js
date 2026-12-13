@@ -2333,9 +2333,15 @@ if (!permission.ok) {
     //
     // This census firing is the census WORKING. The count is
     // corrected rather than the assertion loosened.
-    check("T1 thirty-five migrations - CP249 added none, and "
+    //
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053 challenge escrow re-lock, 054 notifications, 055 chat
+    // moderation). CP249 still added none; CP257 still added
+    // exactly one (033).
+    check("T1 fifty-five migrations - CP249 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 35, String(migrations.rows[0].n));
+        migrations.rows[0].n === 55, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2397,12 +2403,14 @@ if (!permission.ok) {
         .map((f) => Number(f.slice(0, 3)))
         .sort((a, b) => a - b);
 
-    check("T10 thirty-five migration files on disk",
-        migrationFiles.length === 35,
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55, same reason
+    // as T1 - migrations 036-055 added deliberately by later work.
+    check("T10 fifty-five migration files on disk",
+        migrationFiles.length === 55,
         String(migrationFiles.length));
 
-    check("T11 the highest migration number is 035",
-        numbers[numbers.length - 1] === 35);
+    check("T11 the highest migration number is 055",
+        numbers[numbers.length - 1] === 55);
 
     // T12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2414,8 +2422,13 @@ if (!permission.ok) {
     // exist, so the ceiling is now 035 and this guard sits at 036.
     // It is a sentinel for "nothing past the ceiling", not an
     // expected migration.
-    check("T12 no migration 036 exists",
-        !numbers.includes(36));
+    //
+    // 13 Dec 2026 RE-BASELINE (cluster A): the ceiling moved to
+    // 055 - migrations 036-055 were added deliberately by later
+    // work (latest: 053, 054, 055) - so the guard re-points at
+    // 056, the number above the new ceiling.
+    check("T12 no migration 056 exists",
+        !numbers.includes(56));
 
     check("T12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column on an existing table",

@@ -2694,9 +2694,15 @@ if (!permission.ok) {
     //
     // This census firing is the census WORKING. The count is
     // corrected rather than the assertion loosened.
-    check("S1 thirty-five migrations - CP248 added none, and "
+    //
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053 challenge escrow re-lock, 054 notifications, 055 chat
+    // moderation). CP248 still added none; CP257 still added
+    // exactly one (033).
+    check("S1 fifty-five migrations - CP248 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 35,
+        migrations.rows[0].n === 55,
         String(migrations.rows[0].n));
 
     const tables = await db.query(
@@ -2765,8 +2771,10 @@ if (!permission.ok) {
         .readdirSync(path.join(ROOT, "database", "migrations"))
         .filter((f) => f.endsWith(".sql"));
 
-    check("S11 thirty-five migration files on disk",
-        migrationFiles.length === 35, String(migrationFiles.length));
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55, same reason
+    // as S1 - migrations 036-055 added deliberately by later work.
+    check("S11 fifty-five migration files on disk",
+        migrationFiles.length === 55, String(migrationFiles.length));
 
     // S12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2776,8 +2784,11 @@ if (!permission.ok) {
     // CP639: 034 (deposit incidents) and 035 (their user-evidence
     // foreign keys) now exist. Re-pointed once more at the number ABOVE
     // the new ceiling, which is still what the assertion protects.
-    check("S12 no migration 036 exists",
-        !migrationFiles.some((f) => f.startsWith("036")));
+    // 13 Dec 2026 RE-BASELINE (cluster A): the ceiling moved to
+    // 055 - migrations 036-055 added deliberately by later work
+    // (latest: 053, 054, 055) - so the guard re-points at 056.
+    check("S12 no migration 056 exists",
+        !migrationFiles.some((f) => f.startsWith("056")));
 
     check("S12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column, not a rail",
@@ -2792,8 +2803,10 @@ if (!permission.ok) {
     const highestMigration = Math.max(
         ...migrationFiles.map((f) => Number(f.slice(0, 3))));
 
-    check("S13 the highest migration number is 035",
-        highestMigration === 35, String(highestMigration));
+    // 13 Dec 2026 RE-BASELINE (cluster A): highest is 055, same
+    // reason as S1 - migrations 036-055 added deliberately.
+    check("S13 the highest migration number is 055",
+        highestMigration === 55, String(highestMigration));
 
     // MEASURED, after getting it wrong: the series starts at
     // 000, not 001, and 009 is DELIBERATELY absent. Asserting
@@ -2804,8 +2817,10 @@ if (!permission.ok) {
         .map((f) => Number(f.slice(0, 3)))
         .sort((a, b) => a - b);
 
-    check("S14 the series runs 000 to 035",
-        numbers[0] === 0 && numbers[numbers.length - 1] === 35);
+    // 13 Dec 2026 RE-BASELINE (cluster A): the series now runs
+    // 000 to 055 - 009 is still the only gap, and deliberately so.
+    check("S14 the series runs 000 to 055",
+        numbers[0] === 0 && numbers[numbers.length - 1] === 55);
 
     check("S15 009 is absent, and deliberately so",
         !numbers.includes(9));

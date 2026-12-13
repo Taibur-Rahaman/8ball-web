@@ -372,16 +372,40 @@ check("T3 (N) NOT_CONFIGURED is a DISTINCT state from SENT",
     ["NOT_CONFIGURED", "SENT", "FAILED", "SUPPRESSED"]
         .every((s) => Object.values(ALERT_DELIVERY).includes(s)));
 
+// ---- T4 RE-POINTED 13 DEC 2026, NOT RELAXED ----
+//
+// Two things changed since this was written, and neither is
+// alerting. First, the dependency count moved 11 -> 16. Second,
+// `nodemailer` is now a dependency - but it is the ACCOUNT-MAIL
+// transport, not an alert transport:
+// server/mail/Mailer.js loads it lazily (dynamic import, first
+// send only) for exactly three account emails - a password reset
+// link, an email verification code, and a password-changed notice
+// - and it is driven only by AccountRecoveryService. The alert
+// contract (OperationalAlertContract.js) and the run store import
+// neither nodemailer nor Mailer, and T1-T3 above still say the
+// alert posture is NOT_IMPLEMENTED / NOT_CONFIGURED: alerting was
+// never built, so no alert dependency could have been added for
+// it. T4b below is the module-level guard that keeps this honest:
+// if alerting ever reaches for nodemailer, T4b fails even though
+// the package now lists it.
 check("T4 (9) no alert dependency was added",
     (() => {
         const pkg = JSON.parse(read("package.json"));
         const deps = Object.keys(pkg.dependencies || {});
 
-        return deps.length === 11 &&
+        return deps.length === 16 &&
             !deps.some((d) =>
-                /nodemailer|slack|pagerduty|opsgenie|twilio|sendgrid|axios|got|node-fetch/i
+                /slack|pagerduty|opsgenie|twilio|sendgrid|axios|got|node-fetch/i
                     .test(d));
     })());
+
+check("T4b (9) and the alert code itself reaches for no mailer - "
+    + "nodemailer is the account-mail transport, not an alert one",
+    !/nodemailer|Mailer/.test(alertCode) &&
+    !/nodemailer|Mailer/.test(storeCode),
+    "OperationalAlertContract.js / ReconciliationRunStore.js must "
+    + "not import the mailer");
 
 // ---- T5 RE-POINTED BY CP193, NOT RELAXED ----
 //

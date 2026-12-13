@@ -526,10 +526,14 @@ section("A. Phase 0 - database provenance");
         scratch.startsWith("8ball_integration_") &&
         scratch !== "pool_platform", String(scratch));
 
-    check("A4 all 35 migrations are present and the chain ran "
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055). The fifth subject column
+    // (subject_payment_event_id, added by 033) is unchanged.
+    check("A4 all 55 migrations are present and the chain ran "
         + "- the fifth discrepancy subject exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35 &&
+            .filter((f) => f.endsWith(".sql")).length === 55 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -1158,6 +1162,18 @@ section("E. Phase 4 - the join census");
     // predicate comes FIRST. The window belongs BEFORE the
     // match, not after it, and an oracle that looks the wrong
     // way is not evidence of a missing predicate.
+    //
+    // ---- 13 Dec 2026: six, not three ----
+    //
+    // reconcileDepositsBounded re-implements the same three
+    // event/ledger detectors with caps (CREDITED_WITHOUT_LEDGER,
+    // LEDGER_WITHOUT_EVENT, AMOUNT_MISMATCH), so the three
+    // joins appear twice: lines 223/259/342 in
+    // reconcileDeposits, lines 586/613/680 in the bounded
+    // variant. All six are provider-paired - the count moved
+    // because the sweep gained a bounded twin, not because a
+    // bare external-id equality appeared. A seventh join, or
+    // one without its provider predicate, still fails here.
     const flat = depositSql.replace(/\s+/g, " ");
     const externalJoins = [];
     for (const m of flat.matchAll(
@@ -1170,7 +1186,7 @@ section("E. Phase 4 - the join census");
         + "sweep has a PROVIDER predicate immediately before "
         + "it - a bare external-id equality would be the "
         + "single most dangerous predicate in this repository",
-        externalJoins.length === 3 &&
+        externalJoins.length === 6 &&
         externalJoins.every((before) =>
             /provider\s*=\s*\w+\.provider/.test(before)),
         `${externalJoins.length} joins, `
@@ -1222,12 +1238,22 @@ section("F. Phase 5 - payment event to intent");
 // A DISCOVERED STRUCTURAL FACT, and the most important finding
 // of this phase: the event/intent relationship is NOT by
 // (provider, external_id). It is by a HASHED REFERENCE, and
-// deposit_intents carries neither a provider nor an external
-// id column at all.
+// deposit_intents carries no external id column at all.
 //
-// That makes two of the brief's five cases UNBUILDABLE rather
-// than failing. CP261 reports that instead of fabricating a
-// fixture the schema cannot express.
+// ---- 13 Dec 2026: the intent HAS a provider column now ----
+//
+// Migration 036 binds a deposit intent to the provider payment
+// that was opened for it (provider, provider_payment_id,
+// network, pay_currency, pay_address, pay_amount,
+// provider_opened_at), so the player has an address to pay.
+// That changes half of what this section first recorded: the
+// intent HAS a provider domain now. What has NOT changed is
+// the lookup: the credit path still looks the intent up BY THE
+// HASH and by nothing else (F3, CASE C-b), and the intent
+// still has no external_id column - so the "same external id"
+// half of CASE C / CASE E is still unbuildable, and the
+// summary F4 is restated to say why rather than to claim the
+// provider column does not exist.
 
 {
     const intentCols = (await db.query(
@@ -1235,10 +1261,11 @@ section("F. Phase 5 - payment event to intent");
          WHERE table_name = 'deposit_intents'`)).rows
         .map((r) => r.column_name).sort();
 
-    check("F1 deposit_intents carries NO provider column and "
-        + "NO external_id column - so the intent side has no "
-        + "provider domain to cross",
-        !intentCols.includes("provider") &&
+    check("F1 deposit_intents carries a provider column (036) "
+        + "and still NO external_id column - so the intent has "
+        + "a provider domain but no external id to cross on",
+        intentCols.includes("provider") &&
+        intentCols.includes("provider_payment_id") &&
         !intentCols.includes("external_id"),
         intentCols.join(","));
 
@@ -1339,13 +1366,26 @@ section("F. Phase 5 - payment event to intent");
             f.userId === userWrong));
 
     // ---- CASE C / E: UNBUILDABLE, and said so ----
+    //
+    // ---- 13 Dec 2026: unbuildable on the external-id half
+    // only ----
+    //
+    // Migration 036 gave the intent a provider, so the
+    // "provider B intent" half CAN be expressed now. The "same
+    // external id" half still cannot: the intent has no
+    // external_id column, so there is no intent-side value to
+    // match an event's external_id against. The case stays
+    // unbuildable rather than failing, and CP261's report now
+    // names the half that is missing instead of claiming the
+    // provider is missing too.
     check("CASE C / CASE E are STRUCTURALLY UNBUILDABLE and "
         + "CP261 reports that rather than faking them: "
         + "'provider A event to provider B intent with the "
         + "same external id' cannot be expressed, because an "
-        + "intent has no provider and no external id",
-        !intentCols.includes("provider") &&
-        !intentCols.includes("external_id"));
+        + "intent has no external id - its provider (036) is "
+        + "not the missing half",
+        !intentCols.includes("external_id") &&
+        intentCols.includes("provider"));
 
     check("CASE C-b and the consequence is stated positively: "
         + "cross-provider attribution CANNOT occur on the "
@@ -1381,9 +1421,15 @@ section("F. Phase 5 - payment event to intent");
     check("F4 SUMMARY: NO cross-provider attribution and NO "
         + "cross-event attribution is possible through the "
         + "intent relationship, because that relationship is "
-        + "keyed on a server-minted hash and a primary key",
+        + "keyed on a server-minted hash and a primary key - "
+        + "the provider column (036) is binding metadata for "
+        + "the address shown to the player, not a lookup key: "
+        + "the credit path looks the intent up by the hash "
+        + "only (F3), and CASE C-b proves the lookup never "
+        + "consults the provider",
         intentCols.includes("reference_hash") &&
-        !intentCols.includes("provider"));
+        intentCols.includes("provider") &&
+        !intentCols.includes("external_id"));
 }
 
 
@@ -2888,9 +2934,12 @@ section("S. Phase 18 - production fail-closed, re-measured");
     check("S10 requeue is still unavailable",
         contract.REQUEUE_POSTURE.available === false);
 
-    check("S11 migrations = 35, unchanged by CP261",
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055), after CP261. CP261 itself still added none.
+    check("S11 migrations = 55, unchanged by CP261",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 
     check("S12 and NO new persisted financial state exists - "
         + "no column anywhere in the schema matches "
@@ -3920,11 +3969,16 @@ section("T. the twelve questions, answered by assertion");
         recon.DEPOSIT_SEVERITY.DEPOSIT_LEDGER_WITHOUT_EVENT
             === "CRITICAL");
 
+    // 13 Dec 2026 RE-BASELINE (coordinator, cluster C):
+    // 35 -> 55. Migrations 036-055 were added deliberately by
+    // later work (latest: 053, 054, 055); no new persisted
+    // financial state came with them. CP261 still added no
+    // migration.
     check("T10 Did CP261 add any financial capability?  NO - "
         + "no migration, no new state, no provider, no "
         + "credit path",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35 &&
+            .filter((f) => f.endsWith(".sql")).length === 55 &&
         contract.FINANCIAL_DISPOSITION.configured === false);
 
     check("T11 Is the money rail still closed?  YES",

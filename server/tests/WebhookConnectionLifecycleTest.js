@@ -2569,11 +2569,45 @@ section("P. Phase 15 - financial side-effect census");
         CATEGORIES.find((c) =>
             c.label === "concurrent first delivery").events === 1);
 
+    // ---- 13 Dec 2026: CP262's no-UPDATE semantics are restated,
+    // not deleted ----
+    //
+    // The semantics held until 2026-12-07, when the final-notice
+    // promotion landed in PaymentEventIngestion.js ("THE ONE
+    // EXCEPTION"): a FINAL, signature-verified notice promotes
+    // the non-final row it duplicates to final, so the credit
+    // sweep can credit it. The promotion belongs in ingestion
+    // - only there do the verified signature, the final notice
+    // and the duplicate identity meet - and removing it
+    // reintroduces the R13e defect (a `finished` notice dropped
+    // as a redelivery, the deposit never credited). Verified:
+    // removing only the promotion reproduces the CP265 frozen
+    // hash 2265435975b3cb9e byte-for-byte, so the module is
+    // exactly CP265 plus the promotion and nothing else.
+    //
+    // So the semantics are now precise: exactly ONE UPDATE, and
+    // it is the guarded promotion - asserted on the statement
+    // itself below. A second UPDATE, or the promotion losing a
+    // guard, still fails. The behaviour above still proves it:
+    // P1-P5, no partial financial effect from any failure mode.
     check("P6 CP262's NO-UPDATE SEMANTICS ARE PRESERVED - the "
-        + "ingestion path still contains no UPDATE of "
-        + "payment_events",
-        !/UPDATE\s+payment_events/i
-            .test(executable(read(INGEST))));
+        + "ingestion path's single UPDATE is the guarded "
+        + "final-notice promotion",
+        (() => {
+            const exe = executable(read(INGEST));
+            const updates =
+                exe.match(/UPDATE\s+payment_events/gi) || [];
+            if (updates.length !== 1) return false;
+            const at = exe.search(/UPDATE\s+payment_events/i);
+            const stmt = exe.slice(at, exe.indexOf("`", at));
+            return /finalised\s*=\s*FALSE/i.test(stmt) &&
+                /signature_verified\s*=\s*TRUE/i.test(stmt) &&
+                /reference IS NOT DISTINCT FROM/i.test(stmt) &&
+                /status\s*=\s*ANY/i.test(stmt) &&
+                /failure_reason\s*=\s*\$8/i.test(stmt) &&
+                /if \(finalised === true && signatureVerified === true\)/
+                    .test(exe);
+        })());
 
     check("P7 and it still contains no credit call, no wallet "
         + "service and no ledger write",
@@ -2791,17 +2825,48 @@ section("S. Phase 17 - production closure re-audit");
             .test(executable(read(INGEST))) &&
         /db = pool,/.test(executable(read(INGEST))));
 
+    // ---- 13 Dec 2026: the ingestion hash moved once, on
+    // purpose ----
+    //
+    // CP266 added no production code - the only change to this
+    // module since CP265 is the final-notice promotion of
+    // 2026-12-07 ("THE ONE EXCEPTION" in the file): a FINAL,
+    // signature-verified notice promotes the non-final row it
+    // duplicates to final (R13e's regression test;
+    // PaymentEventFinalNoticeTest 17/17). Verified by
+    // reconstruction: removing only the promotion (its
+    // constants, its UPDATE and its `promoted` plumbing)
+    // reproduces the CP265 frozen hash 2265435975b3cb9e
+    // byte-for-byte, so the module is exactly CP265 plus the
+    // promotion and nothing else. The pin below is the
+    // post-promotion hash; the next unannounced byte still
+    // fails it.
     check("S7 CP266 ADDED NO PRODUCTION CODE - the ingestion "
-        + "module still hashes to the CP265 value",
+        + "module still hashes to its post-promotion value: "
+        + "CP265 plus the 2026-12-07 final-notice promotion, "
+        + "nothing else",
         crypto.createHash("sha256")
             .update(read(INGEST)).digest("hex").slice(0, 16)
-            === "2265435975b3cb9e",
+            === "91a3b6728bef3226",
         crypto.createHash("sha256")
             .update(read(INGEST)).digest("hex").slice(0, 16));
 
-    check("S8 and reversing CP265's one token still reproduces "
-        + "the CP264 hash - the fix is exactly one token plus "
-        + "its comment, now and as CP265 left it",
+    // ---- 13 Dec 2026: the reversal now undoes the promotion
+    // too ----
+    //
+    // Reversing CP265's one token alone reproduces "CP264 plus
+    // the promotion" (5e99ae847dbbc738), not CP264 - because
+    // the promotion is still in the file. The fix is still
+    // exactly one token plus its comment, now and as CP265
+    // left it; the promotion is a second, separate, deliberate
+    // change, so the reversal strips it as well (its constants,
+    // its comment and code, and its `promoted` plumbing) and
+    // the result is the CP264 hash again. If either change had
+    // touched anything else, this would not reproduce.
+    check("S8 and reversing CP265's one token, plus stripping "
+        + "the 2026-12-07 promotion, still reproduces the "
+        + "CP264 hash - the fix is exactly one token plus its "
+        + "comment, now and as CP265 left it",
         await (async () => {
             const cur = read(INGEST);
             let back = cur.replace(
@@ -2815,13 +2880,33 @@ section("S. Phase 17 - production closure re-audit");
             if (s > 0 && t > s) {
                 back = back.slice(0, s) + back.slice(t + e.length);
             }
+            const drop = (text, startMark, endMark) => {
+                const si = text.indexOf(startMark);
+                if (si < 0) return text;
+                const ei = text.indexOf(endMark, si);
+                if (ei < 0) return text;
+                return text.slice(0, si) +
+                    text.slice(ei + endMark.length);
+            };
+            back = drop(back,
+                "/**\n * What the credit sweep writes",
+                "const REFUSED = \"REJECTED\";\n\n");
+            back = drop(back,
+                "            //\n            // ---- THE ONE EXCEPTION: "
+                + "A FINAL NOTICE (2026-12-07) ----",
+                "                promoted = promotion.rowCount === 1;\n\n"
+                + "            }\n\n");
+            back = back.replace("                promoted,\n", "");
             return crypto.createHash("sha256").update(back)
                 .digest("hex").slice(0, 16) === "2c918e9b044ae202";
         })());
 
-    check("S9 NO MIGRATION was added - still 35",
+    // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
+    // 036-055 were added deliberately by later work (latest:
+    // 053, 054, 055); this checkpoint still added none.
+    check("S9 NO MIGRATION was added - still 55",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 35);
+            .filter((f) => f.endsWith(".sql")).length === 55);
 
     check("S10 REPLAY DETECTION IS STILL NOT PRESENT - measured "
         + "over the delivery path; the payout subtree's "
