@@ -1,0 +1,4604 @@
+{
+  "cp": "CP669",
+  "classification": "MEASUREMENT COMPLETE",
+  "generatedFrom": [
+    "cp669-results.json",
+    "cp667-results.json"
+  ],
+  "rule": "per-cell 2.0x unchanged; no interpretation chosen; no exception",
+  "amm": {
+    "hybridSingle": {
+      "fail": 21,
+      "worst": 19.99926508710731,
+      "cells": 36,
+      "medianOfCells": 2.30981590541603
+    },
+    "f1": {
+      "fail": 21,
+      "worst": 19.74479898118925,
+      "cells": 36,
+      "medianOfCells": 2.5151025965185254
+    },
+    "f2": {
+      "fail": 14,
+      "worst": 5.034425637754471,
+      "cells": 36,
+      "medianOfCells": 1.4126394488359946
+    },
+    "f3": {
+      "fail": 21,
+      "worst": 19.84436961084852,
+      "cells": 36,
+      "medianOfCells": 2.2715135512008424
+    },
+    "hybridMat": {
+      "fail": 14,
+      "worst": 5.245954203852755,
+      "cells": 36,
+      "medianOfCells": 1.3963352855413051
+    },
+    "twoStageMat": {
+      "fail": 18,
+      "worst": 5.507613395549246,
+      "cells": 36,
+      "medianOfCells": 2.025809203860715
+    },
+    "rotation": {
+      "fail": 0,
+      "worst": 1.0443096846765647,
+      "cells": 36,
+      "medianOfCells": 0.33586963300872263
+    }
+  },
+  "ammCells": [
+    {
+      "size": "S1",
+      "state": "none",
+      "n": 100,
+      "currentMs": 156.711,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 0.4729980665045848,
+        "f1": 0.4916757598381734,
+        "f2": 0.2574930923802413,
+        "f3": 0.4659787762186445,
+        "hybridMat": 0.27570496008576295,
+        "twoStageMat": 0.26706485186106904,
+        "rotation": 0.00031905864936092554
+      }
+    },
+    {
+      "size": "S1",
+      "state": "none",
+      "n": 1000,
+      "currentMs": 120.314,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.1851571720664262,
+        "f1": 1.2139651245906544,
+        "f2": 0.34529647422577586,
+        "f3": 1.1422527719134932,
+        "hybridMat": 0.3538407832837409,
+        "twoStageMat": 0.339145901557591,
+        "rotation": 0.0003740213109031368
+      }
+    },
+    {
+      "size": "S1",
+      "state": "none",
+      "n": 10000,
+      "currentMs": 39.12,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.076278118609407,
+        "f1": 1.0722648261758692,
+        "f2": 1.0578987730061349,
+        "f3": 1.073338445807771,
+        "hybridMat": 1.0891871165644174,
+        "twoStageMat": 1.0487730061349694,
+        "rotation": 0.0013292433537832311
+      }
+    },
+    {
+      "size": "S1",
+      "state": "partial80",
+      "n": 100,
+      "currentMs": 51.415,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 2.0745696781095013,
+        "f1": 2.5151025965185254,
+        "f2": 0.9455022853252942,
+        "f3": 2.2073130409413597,
+        "hybridMat": 0.9140912185159973,
+        "twoStageMat": 0.8924827385004377,
+        "rotation": 0.716969755907809
+      }
+    },
+    {
+      "size": "S1",
+      "state": "partial80",
+      "n": 1000,
+      "currentMs": 116.405,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 2.928877625531549,
+        "f1": 3.090356943430265,
+        "f2": 0.4110991795885056,
+        "f3": 3.611846570164512,
+        "hybridMat": 0.41852154117091195,
+        "twoStageMat": 0.7357931360336756,
+        "rotation": 0.3379665821914866
+      }
+    },
+    {
+      "size": "S1",
+      "state": "partial80",
+      "n": 10000,
+      "currentMs": 38.672,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.231976623913943,
+        "f1": 1.2574213901530824,
+        "f2": 1.282116259826231,
+        "f3": 1.2729364915184114,
+        "hybridMat": 1.2588436077782377,
+        "twoStageMat": 2.1230347538270586,
+        "rotation": 0.8826541166735623
+      }
+    },
+    {
+      "size": "S1",
+      "state": "all100",
+      "n": 100,
+      "currentMs": 49.62,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 6.901934703748489,
+        "f1": 8.12162434502217,
+        "f2": 0.9773478436114471,
+        "f3": 6.866606207174526,
+        "hybridMat": 0.9609633212414349,
+        "twoStageMat": 1.6166062071745264,
+        "rotation": 0.7300282144296655
+      }
+    },
+    {
+      "size": "S1",
+      "state": "all100",
+      "n": 1000,
+      "currentMs": 112.237,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 3.109179682279462,
+        "f1": 3.2044512950274866,
+        "f2": 0.4401489704821049,
+        "f3": 3.06242148311163,
+        "hybridMat": 0.4310432388606253,
+        "twoStageMat": 0.7393283854700322,
+        "rotation": 0.33586963300872263
+      }
+    },
+    {
+      "size": "S1",
+      "state": "all100",
+      "n": 10000,
+      "currentMs": 38.437,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.1872414600515129,
+        "f1": 1.180997476389937,
+        "f2": 1.2153654031271952,
+        "f3": 1.2255118765772564,
+        "hybridMat": 1.230038764731899,
+        "twoStageMat": 2.182532455706741,
+        "rotation": 1.0152977599708615
+      }
+    },
+    {
+      "size": "S1",
+      "state": "resolved",
+      "n": 100,
+      "currentMs": 50.452,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 2.027689685245382,
+        "f1": 2.079085070958535,
+        "f2": 0.9095774201220963,
+        "f3": 2.0350828510267185,
+        "hybridMat": 0.9581780702449854,
+        "twoStageMat": 0.9179418060730992,
+        "rotation": 0.7229247601680806
+      }
+    },
+    {
+      "size": "S1",
+      "state": "resolved",
+      "n": 1000,
+      "currentMs": 118.39,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 3.0085311259396907,
+        "f1": 3.4990793141312606,
+        "f2": 0.38541261930906323,
+        "f3": 3.09704366922882,
+        "hybridMat": 0.43505363628684857,
+        "twoStageMat": 0.7068417940704451,
+        "rotation": 0.33097389982262015
+      }
+    },
+    {
+      "size": "S1",
+      "state": "resolved",
+      "n": 10000,
+      "currentMs": 37.506,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.2513731136351516,
+        "f1": 1.2926998346931158,
+        "f2": 1.295526049165467,
+        "f3": 1.2628912707300166,
+        "hybridMat": 1.3308537300698555,
+        "twoStageMat": 2.025809203860715,
+        "rotation": 0.8514104409961073
+      }
+    },
+    {
+      "size": "S2",
+      "state": "none",
+      "n": 100,
+      "currentMs": 161.868,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 0.9171052956730175,
+        "f1": 0.9868102404428301,
+        "f2": 1.4209170435169398,
+        "f3": 0.8395544517755208,
+        "hybridMat": 1.3963352855413051,
+        "twoStageMat": 1.4341809375540564,
+        "rotation": 0.0002965379197864927
+      }
+    },
+    {
+      "size": "S2",
+      "state": "none",
+      "n": 1000,
+      "currentMs": 239.603,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 0.9207146822034782,
+        "f1": 1.003109309983598,
+        "f2": 0.9151346185147932,
+        "f3": 0.9089535606816276,
+        "hybridMat": 1.0270489100720774,
+        "twoStageMat": 0.9343246954336965,
+        "rotation": 0.000212852092836901
+      }
+    },
+    {
+      "size": "S2",
+      "state": "none",
+      "n": 10000,
+      "currentMs": 88.71,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.0816367940480216,
+        "f1": 1.0660128508623605,
+        "f2": 2.6187013865404127,
+        "f3": 1.0724382820426108,
+        "hybridMat": 2.6791906211250143,
+        "twoStageMat": 2.7557321609739605,
+        "rotation": 0.0005410889414947582
+      }
+    },
+    {
+      "size": "S2",
+      "state": "partial80",
+      "n": 100,
+      "currentMs": 94.432,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 2.1697094205354115,
+        "f1": 2.241729498475093,
+        "f2": 2.6384911894273126,
+        "f3": 2.1197051846831583,
+        "hybridMat": 2.558581836665537,
+        "twoStageMat": 2.655911131819722,
+        "rotation": 0.3756883259911894
+      }
+    },
+    {
+      "size": "S2",
+      "state": "partial80",
+      "n": 1000,
+      "currentMs": 170.403,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 3.2121793630393833,
+        "f1": 3.1677376572008713,
+        "f2": 1.4126394488359946,
+        "f3": 3.2393443777398288,
+        "hybridMat": 1.459328767686015,
+        "twoStageMat": 1.5482297846868893,
+        "rotation": 0.8317517884074812
+      }
+    },
+    {
+      "size": "S2",
+      "state": "partial80",
+      "n": 10000,
+      "currentMs": 149.669,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 0.706986750763351,
+        "f1": 0.7464271158356105,
+        "f2": 1.677668722313906,
+        "f3": 0.739986236294757,
+        "hybridMat": 1.966993833058282,
+        "twoStageMat": 2.2016984145013327,
+        "rotation": 0.5450961789014425
+      }
+    },
+    {
+      "size": "S2",
+      "state": "all100",
+      "n": 100,
+      "currentMs": 96.439,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 11.178154066300978,
+        "f1": 10.837607192111076,
+        "f2": 2.7473636184531154,
+        "f3": 11.17422412094692,
+        "hybridMat": 3.053121662397993,
+        "twoStageMat": 2.901087734215411,
+        "rotation": 0.36851273862234163
+      }
+    },
+    {
+      "size": "S2",
+      "state": "all100",
+      "n": 1000,
+      "currentMs": 166.867,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 6.400073112119233,
+        "f1": 6.301809225311176,
+        "f2": 1.6675855621542905,
+        "f3": 6.460672271929142,
+        "hybridMat": 1.6536283387368382,
+        "twoStageMat": 1.713136809554915,
+        "rotation": 0.2515835965169866
+      }
+    },
+    {
+      "size": "S2",
+      "state": "all100",
+      "n": 10000,
+      "currentMs": 138.683,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.0219349163199527,
+        "f1": 0.7839677537982306,
+        "f2": 2.0600434083485357,
+        "f3": 0.8225665726873517,
+        "hybridMat": 2.0726621143182653,
+        "twoStageMat": 2.8325822198827546,
+        "rotation": 1.0443096846765647
+      }
+    },
+    {
+      "size": "S2",
+      "state": "resolved",
+      "n": 100,
+      "currentMs": 95.371,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 2.8121441528347195,
+        "f1": 2.8224512692537567,
+        "f2": 3.2374935777123026,
+        "f3": 2.727904708978621,
+        "hybridMat": 3.0138092292206227,
+        "twoStageMat": 2.6424384771051996,
+        "rotation": 0.37812332889452765
+      }
+    },
+    {
+      "size": "S2",
+      "state": "resolved",
+      "n": 1000,
+      "currentMs": 238.788,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 4.712108648675812,
+        "f1": 4.758434259678041,
+        "f2": 1.1721359532304805,
+        "f3": 4.719206995326399,
+        "hybridMat": 1.1821825217347606,
+        "twoStageMat": 1.2853535353535352,
+        "rotation": 0.19201969948238604
+      }
+    },
+    {
+      "size": "S2",
+      "state": "resolved",
+      "n": 10000,
+      "currentMs": 107.07,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.0440646306154853,
+        "f1": 1.3244139348090036,
+        "f2": 2.684580181189876,
+        "f3": 1.431278602783226,
+        "hybridMat": 2.692304100121416,
+        "twoStageMat": 3.270103670495937,
+        "rotation": 0.8555150835901747
+      }
+    },
+    {
+      "size": "S3",
+      "state": "none",
+      "n": 100,
+      "currentMs": 229.001,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.603779022799027,
+        "f1": 1.4760066549927728,
+        "f2": 3.6453159593189546,
+        "f3": 1.5357269182230644,
+        "hybridMat": 3.7213505617879394,
+        "twoStageMat": 3.593469024152733,
+        "rotation": 0.0001703049331662307
+      }
+    },
+    {
+      "size": "S3",
+      "state": "none",
+      "n": 1000,
+      "currentMs": 373.014,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.2018262049145607,
+        "f1": 1.1855989319435731,
+        "f2": 2.13245079273164,
+        "f3": 1.2738824816226737,
+        "hybridMat": 2.238173366147115,
+        "twoStageMat": 2.197389374125368,
+        "rotation": 0.0000991919874321071
+      }
+    },
+    {
+      "size": "S3",
+      "state": "none",
+      "n": 10000,
+      "currentMs": 1209.867,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 1.0650542580300149,
+        "f1": 1.069676253670858,
+        "f2": 0.6766032960647741,
+        "f3": 1.0759166090157017,
+        "hybridMat": 0.6977328913012752,
+        "twoStageMat": 0.6900113814163045,
+        "rotation": 0.000031408411007160294
+      }
+    },
+    {
+      "size": "S3",
+      "state": "partial80",
+      "n": 100,
+      "currentMs": 202.233,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 2.30981590541603,
+        "f1": 2.133707159563474,
+        "f2": 5.034425637754471,
+        "f3": 2.2715135512008424,
+        "hybridMat": 5.026202449649662,
+        "twoStageMat": 4.929269703757547,
+        "rotation": 0.7156448255230353
+      }
+    },
+    {
+      "size": "S3",
+      "state": "partial80",
+      "n": 1000,
+      "currentMs": 300.724,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 2.8942252696825,
+        "f1": 2.838180524334606,
+        "f2": 3.3721917771777448,
+        "f3": 2.8038367406658598,
+        "hybridMat": 3.412451284234048,
+        "twoStageMat": 3.3368637022652003,
+        "rotation": 0.2746604860270547
+      }
+    },
+    {
+      "size": "S3",
+      "state": "partial80",
+      "n": 10000,
+      "currentMs": 1182.218,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 3.3134548788802065,
+        "f1": 3.3057270317318803,
+        "f2": 0.8084380376546457,
+        "f3": 3.142887352417236,
+        "hybridMat": 0.8263822746735373,
+        "twoStageMat": 0.9622370831775527,
+        "rotation": 0.1843796998523115
+      }
+    },
+    {
+      "size": "S3",
+      "state": "all100",
+      "n": 100,
+      "currentMs": 198.663,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 19.99926508710731,
+        "f1": 19.74479898118925,
+        "f2": 5.01839799056694,
+        "f3": 19.84436961084852,
+        "hybridMat": 5.245954203852755,
+        "twoStageMat": 5.507613395549246,
+        "rotation": 0.3632181130859798
+      }
+    },
+    {
+      "size": "S3",
+      "state": "all100",
+      "n": 1000,
+      "currentMs": 296.45,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 13.34032720526227,
+        "f1": 13.312025636700962,
+        "f2": 3.4361882273570585,
+        "f3": 13.301558441558441,
+        "hybridMat": 3.4538640580199025,
+        "twoStageMat": 3.811357733175915,
+        "rotation": 0.3937594872659808
+      }
+    },
+    {
+      "size": "S3",
+      "state": "all100",
+      "n": 10000,
+      "currentMs": 1164.239,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 3.416859424911895,
+        "f1": 3.422420997750462,
+        "f2": 0.8692665337615386,
+        "f3": 3.456242232050292,
+        "hybridMat": 0.9156144056332075,
+        "twoStageMat": 1.1260325414283494,
+        "rotation": 0.2267670126151074
+      }
+    },
+    {
+      "size": "S3",
+      "state": "resolved",
+      "n": 100,
+      "currentMs": 233.978,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 3.9366307943481864,
+        "f1": 4.065600184632743,
+        "f2": 4.620605356059116,
+        "f3": 3.7527844498200684,
+        "hybridMat": 4.637859114959525,
+        "twoStageMat": 4.355571891374402,
+        "rotation": 0.28283000965902777
+      }
+    },
+    {
+      "size": "S3",
+      "state": "resolved",
+      "n": 1000,
+      "currentMs": 277.777,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 14.399557918762174,
+        "f1": 14.12612635315379,
+        "f2": 3.6865219222613823,
+        "f3": 14.233899854919594,
+        "hybridMat": 3.7064299780039383,
+        "twoStageMat": 3.8875680851906385,
+        "rotation": 0.31303887650885426
+      }
+    },
+    {
+      "size": "S3",
+      "state": "resolved",
+      "n": 10000,
+      "currentMs": 1117.741,
+      "ratios": {
+        "current": 1,
+        "hybridSingle": 3.5743602498253173,
+        "f1": 3.577955000308658,
+        "f2": 0.8991895260172079,
+        "f3": 3.583333706109018,
+        "hybridMat": 0.8857570761026035,
+        "twoStageMat": 1.0906292244804476,
+        "rotation": 0.19714048245523785
+      }
+    }
+  ],
+  "equivalenceAll": true,
+  "latency": [
+    {
+      "key": "l100np",
+      "oldestShare": 1,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 8,
+          "p95": 15,
+          "max": 15
+        },
+        "revisitIntervals": {
+          "count": 3320,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 500,
+          "10": 1000,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 13,
+          "max": 15
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 6000
+    },
+    {
+      "key": "l100ps",
+      "oldestShare": 1,
+      "poison": {
+        "count": 50,
+        "skippedTotal": 3000,
+        "skipsPerPoisonFinding": {
+          "min": 60,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1450,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 15,
+          "p95": 28,
+          "max": 29
+        },
+        "revisitIntervals": {
+          "count": 960,
+          "p50": 38,
+          "p95": 41,
+          "max": 41
+        },
+        "observedAtSweep": {
+          "5": 250,
+          "10": 500,
+          "20": 1000,
+          "30": 1450,
+          "60": 1450
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 5,
+          "p95": 27,
+          "max": 29
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1450,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 3000
+    },
+    {
+      "key": "l100pl",
+      "oldestShare": 1,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 6000,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 0,
+        "neverObserved": 1300,
+        "firstObservationSweeps": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 0,
+          "10": 0,
+          "20": 0,
+          "30": 0,
+          "60": 0
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 0,
+        "latencySweeps": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 0
+    },
+    {
+      "key": "l100cn",
+      "oldestShare": 1,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 8,
+          "p95": 15,
+          "max": 15
+        },
+        "revisitIntervals": {
+          "count": 3327,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 507,
+          "10": 1007,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 13,
+          "max": 15
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 12000
+    },
+    {
+      "key": "l100cp",
+      "oldestShare": 1,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 12000,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 120
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 0,
+        "neverObserved": 1300,
+        "firstObservationSweeps": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 0,
+          "10": 0,
+          "20": 0,
+          "30": 0,
+          "60": 0
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 0,
+        "latencySweeps": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 0
+    },
+    {
+      "key": "l75np",
+      "oldestShare": 0.75,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 9,
+          "p95": 16,
+          "max": 17
+        },
+        "revisitIntervals": {
+          "count": 3300,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 460,
+          "10": 910,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 6000
+    },
+    {
+      "key": "l75ps",
+      "oldestShare": 0.75,
+      "poison": {
+        "count": 50,
+        "skippedTotal": 3000,
+        "skipsPerPoisonFinding": {
+          "min": 60,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1450,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 18,
+          "p95": 35,
+          "max": 36
+        },
+        "revisitIntervals": {
+          "count": 780,
+          "p50": 38,
+          "p95": 41,
+          "max": 41
+        },
+        "observedAtSweep": {
+          "5": 210,
+          "10": 410,
+          "20": 810,
+          "30": 1210,
+          "60": 1450
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1450,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 3000
+    },
+    {
+      "key": "l75pl",
+      "oldestShare": 0.75,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 4560,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 850,
+        "neverObserved": 450,
+        "firstObservationSweeps": {
+          "p50": 30,
+          "p95": 57,
+          "max": 60
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 80,
+          "10": 150,
+          "20": 290,
+          "30": 430,
+          "60": 850
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 1440
+    },
+    {
+      "key": "l75cn",
+      "oldestShare": 0.75,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 9,
+          "p95": 16,
+          "max": 17
+        },
+        "revisitIntervals": {
+          "count": 3305,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 465,
+          "10": 915,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 12000
+    },
+    {
+      "key": "l75cp",
+      "oldestShare": 0.75,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 9120,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 120
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 850,
+        "neverObserved": 450,
+        "firstObservationSweeps": {
+          "p50": 30,
+          "p95": 57,
+          "max": 60
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 80,
+          "10": 150,
+          "20": 290,
+          "30": 430,
+          "60": 850
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 2880
+    },
+    {
+      "key": "l50np",
+      "oldestShare": 0.5,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 9,
+          "p95": 16,
+          "max": 17
+        },
+        "revisitIntervals": {
+          "count": 3300,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 460,
+          "10": 910,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 6000
+    },
+    {
+      "key": "l50ps",
+      "oldestShare": 0.5,
+      "poison": {
+        "count": 50,
+        "skippedTotal": 3000,
+        "skipsPerPoisonFinding": {
+          "min": 60,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1450,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 18,
+          "p95": 35,
+          "max": 36
+        },
+        "revisitIntervals": {
+          "count": 771,
+          "p50": 38,
+          "p95": 41,
+          "max": 41
+        },
+        "observedAtSweep": {
+          "5": 210,
+          "10": 410,
+          "20": 810,
+          "30": 1210,
+          "60": 1450
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1450,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 3000
+    },
+    {
+      "key": "l50pl",
+      "oldestShare": 0.5,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 4110,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1300,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 17,
+          "p95": 32,
+          "max": 34
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 205,
+          "10": 400,
+          "20": 790,
+          "30": 1180,
+          "60": 1300
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 1890
+    },
+    {
+      "key": "l50cn",
+      "oldestShare": 0.5,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 9,
+          "p95": 16,
+          "max": 17
+        },
+        "revisitIntervals": {
+          "count": 3302,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 462,
+          "10": 912,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 12000
+    },
+    {
+      "key": "l50cp",
+      "oldestShare": 0.5,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 8220,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 120
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 1300,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 17,
+          "p95": 32,
+          "max": 34
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 205,
+          "10": 400,
+          "20": 790,
+          "30": 1180,
+          "60": 1300
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 3780
+    },
+    {
+      "key": "l25np",
+      "oldestShare": 0.25,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 9,
+          "p95": 16,
+          "max": 17
+        },
+        "revisitIntervals": {
+          "count": 3300,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 460,
+          "10": 910,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 6000
+    },
+    {
+      "key": "l25ps",
+      "oldestShare": 0.25,
+      "poison": {
+        "count": 50,
+        "skippedTotal": 2472,
+        "skipsPerPoisonFinding": {
+          "min": 38,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1450,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 12,
+          "p95": 22,
+          "max": 23
+        },
+        "revisitIntervals": {
+          "count": 1290,
+          "p50": 31,
+          "p95": 39,
+          "max": 40
+        },
+        "observedAtSweep": {
+          "5": 330,
+          "10": 650,
+          "20": 1290,
+          "30": 1450,
+          "60": 1450
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1450,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 3528
+    },
+    {
+      "key": "l25pl",
+      "oldestShare": 0.25,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 4110,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 60
+        }
+      },
+      "sweeps": 1,
+      "n": 100,
+      "backlog": {
+        "observed": 1300,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 10,
+          "p95": 20,
+          "max": 21
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 330,
+          "10": 650,
+          "20": 1290,
+          "30": 1300,
+          "60": 1300
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 60,
+        "sweepsWithOverflow": 60
+      },
+      "recordAttempts": 6000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 1890
+    },
+    {
+      "key": "l25cn",
+      "oldestShare": 0.25,
+      "poison": {
+        "count": 0,
+        "skippedTotal": 0,
+        "skipsPerPoisonFinding": {
+          "min": null,
+          "max": null
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 1500,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 8,
+          "p95": 16,
+          "max": 16
+        },
+        "revisitIntervals": {
+          "count": 3357,
+          "p50": 19,
+          "p95": 21,
+          "max": 21
+        },
+        "observedAtSweep": {
+          "5": 517,
+          "10": 967,
+          "20": 1500,
+          "30": 1500,
+          "60": 1500
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1500,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 12000
+    },
+    {
+      "key": "l25cp",
+      "oldestShare": 0.25,
+      "poison": {
+        "count": 200,
+        "skippedTotal": 8220,
+        "skipsPerPoisonFinding": {
+          "min": 0,
+          "max": 120
+        }
+      },
+      "sweeps": 2,
+      "n": 100,
+      "backlog": {
+        "observed": 1300,
+        "neverObserved": 0,
+        "firstObservationSweeps": {
+          "p50": 10,
+          "p95": 20,
+          "max": 21
+        },
+        "revisitIntervals": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "observedAtSweep": {
+          "5": 330,
+          "10": 650,
+          "20": 1290,
+          "30": 1300,
+          "60": 1300
+        }
+      },
+      "arrivals": {
+        "total": 600,
+        "observed": 590,
+        "latencySweeps": {
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        }
+      },
+      "rounds": 60,
+      "nonPoisonBacklog": 1300,
+      "overflow": {
+        "sweeps": 120,
+        "sweepsWithOverflow": 120
+      },
+      "recordAttempts": 12000,
+      "duplicateLiveKeys": 0,
+      "observationCountSum": 3780
+    }
+  ],
+  "crossover": [
+    {
+      "clean": 20000,
+      "backlog": 2000,
+      "database": "8ball_integration_26080_1794658117331",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 8000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 6.9215,
+              "rotationNoIndexMedianMs": 12.823,
+              "rotationNoIndexMaxMs": 13.438,
+              "rotationIndexMedianMs": 12.969,
+              "rotationIndexMaxMs": 13.749,
+              "ratioNoIndex": 1.8526330997616125,
+              "ratioIndex": 1.8737267933251462,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                13.028,
+                13.639,
+                12.763
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28206,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28206,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 15.379000000000001,
+              "rotationNoIndexMedianMs": 13.305,
+              "rotationNoIndexMaxMs": 13.363,
+              "rotationIndexMedianMs": 13.183,
+              "rotationIndexMaxMs": 13.288,
+              "ratioNoIndex": 0.8651407763833798,
+              "ratioIndex": 0.8572078808765199,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                13.482,
+                13.252,
+                13.325
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28206,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28206,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 10000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 7.4155,
+              "rotationNoIndexMedianMs": 15.542,
+              "rotationNoIndexMaxMs": 16.451,
+              "rotationIndexMedianMs": 15.953,
+              "rotationIndexMaxMs": 16.529,
+              "ratioNoIndex": 2.0958802508259726,
+              "ratioIndex": 2.15130469961567,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                15.478,
+                15.523,
+                16.464
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28606,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28606,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 15.651499999999999,
+              "rotationNoIndexMedianMs": 15.983,
+              "rotationNoIndexMaxMs": 16.632,
+              "rotationIndexMedianMs": 15.698,
+              "rotationIndexMaxMs": 16.01,
+              "ratioNoIndex": 1.021180078586717,
+              "ratioIndex": 1.0029709612497206,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                15.633,
+                16.246,
+                15.389
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28606,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 28606,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 30000,
+      "backlog": 3000,
+      "database": "8ball_integration_26080_1794658128643",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 12000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 7.119,
+              "rotationNoIndexMedianMs": 19.736,
+              "rotationNoIndexMaxMs": 20.164,
+              "rotationIndexMedianMs": 20.026,
+              "rotationIndexMaxMs": 21.254,
+              "ratioNoIndex": 2.772299480264082,
+              "ratioIndex": 2.8130355386992556,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                19.641,
+                20.123,
+                20.143
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42309,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42309,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 23.3615,
+              "rotationNoIndexMedianMs": 20.744,
+              "rotationNoIndexMaxMs": 21.435,
+              "rotationIndexMedianMs": 20.464,
+              "rotationIndexMaxMs": 20.751,
+              "ratioNoIndex": 0.8879566808638144,
+              "ratioIndex": 0.8759711491128566,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                20.856,
+                20.766,
+                20.639
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42309,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42309,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 15000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 7.2940000000000005,
+              "rotationNoIndexMedianMs": 23.431,
+              "rotationNoIndexMaxMs": 24.564,
+              "rotationIndexMedianMs": 23.416,
+              "rotationIndexMaxMs": 23.83,
+              "ratioNoIndex": 3.212366328489169,
+              "ratioIndex": 3.210309843707156,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                22.903,
+                23.843,
+                23.929
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42909,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42909,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 23.2915,
+              "rotationNoIndexMedianMs": 23.931,
+              "rotationNoIndexMaxMs": 25.276,
+              "rotationIndexMedianMs": 24.107,
+              "rotationIndexMaxMs": 24.905,
+              "ratioNoIndex": 1.0274563682029927,
+              "ratioIndex": 1.035012772899985,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                23.64,
+                23.658,
+                23.618
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42909,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 42909,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 40000,
+      "backlog": 4000,
+      "database": "8ball_integration_26080_1794658143671",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 16000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 7.9735,
+              "rotationNoIndexMedianMs": 28.489,
+              "rotationNoIndexMaxMs": 28.892,
+              "rotationIndexMedianMs": 28.284,
+              "rotationIndexMaxMs": 28.959,
+              "ratioNoIndex": 3.572960431429109,
+              "ratioIndex": 3.547250266507807,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                29.406,
+                28.696,
+                28.296
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 56412,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 56412,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 31.951500000000003,
+              "rotationNoIndexMedianMs": 29.405,
+              "rotationNoIndexMaxMs": 30.093,
+              "rotationIndexMedianMs": 29.379,
+              "rotationIndexMaxMs": 31.201,
+              "ratioNoIndex": 0.9203010813263852,
+              "ratioIndex": 0.9194873480118304,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                29.002,
+                29.114,
+                28.539
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 56412,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 56412,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 20000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 7.943,
+              "rotationNoIndexMedianMs": 33.134,
+              "rotationNoIndexMaxMs": 33.885,
+              "rotationIndexMedianMs": 34.119,
+              "rotationIndexMaxMs": 36.333,
+              "ratioNoIndex": 4.171471736119854,
+              "ratioIndex": 4.295480297116958,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                34.625,
+                33.76,
+                33.867
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 57212,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 57212,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 31.705,
+              "rotationNoIndexMedianMs": 34.343,
+              "rotationNoIndexMaxMs": 37.458,
+              "rotationIndexMedianMs": 33.873,
+              "rotationIndexMaxMs": 34.373,
+              "ratioNoIndex": 1.0832045418703675,
+              "ratioIndex": 1.068380381643274,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                34.037,
+                34.293,
+                33.554
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 57212,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 57212,
+                "nodeTypes": [
+                  "Limit",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 50000,
+      "backlog": 5000,
+      "database": "8ball_integration_26080_1794658162341",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 20000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.3615,
+              "rotationNoIndexMedianMs": 42.501,
+              "rotationNoIndexMaxMs": 145.017,
+              "rotationIndexMedianMs": 46.046,
+              "rotationIndexMaxMs": 147.993,
+              "ratioNoIndex": 5.082939663935897,
+              "ratioIndex": 5.5069066555043955,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                143.54,
+                43.171,
+                41.486
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 74516,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 74516,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 46.414,
+              "rotationNoIndexMedianMs": 44.727,
+              "rotationNoIndexMaxMs": 149.109,
+              "rotationIndexMedianMs": 44.379,
+              "rotationIndexMaxMs": 142.9,
+              "ratioNoIndex": 0.9636532080837678,
+              "ratioIndex": 0.9561554703322273,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                41.719,
+                44.605,
+                42.151
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 74516,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 74516,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 25000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.196,
+              "rotationNoIndexMedianMs": 46.656,
+              "rotationNoIndexMaxMs": 148.844,
+              "rotationIndexMedianMs": 45.551,
+              "rotationIndexMaxMs": 148.968,
+              "ratioNoIndex": 5.692532942898975,
+              "ratioIndex": 5.557711078574915,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                44.823,
+                139.85,
+                134.176
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 71516,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 71516,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 51.108,
+              "rotationNoIndexMedianMs": 48.88,
+              "rotationNoIndexMaxMs": 144.262,
+              "rotationIndexMedianMs": 45.216,
+              "rotationIndexMaxMs": 50.148,
+              "ratioNoIndex": 0.9564060421069109,
+              "ratioIndex": 0.8847147217656728,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                45.854,
+                43.39,
+                46.819
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 71515,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 71516,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 60000,
+      "backlog": 6000,
+      "database": "8ball_integration_26080_1794658186731",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 24000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.5195,
+              "rotationNoIndexMedianMs": 48.913,
+              "rotationNoIndexMaxMs": 151.334,
+              "rotationIndexMedianMs": 47.012,
+              "rotationIndexMaxMs": 50.289,
+              "ratioNoIndex": 5.741299372028874,
+              "ratioIndex": 5.51816421151476,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                46.201,
+                45.666,
+                52.551
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 84618,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 84618,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 55.161500000000004,
+              "rotationNoIndexMedianMs": 52.597,
+              "rotationNoIndexMaxMs": 146.288,
+              "rotationIndexMedianMs": 48.137,
+              "rotationIndexMaxMs": 145.668,
+              "ratioNoIndex": 0.9535092410467445,
+              "ratioIndex": 0.872655747214996,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                46.508,
+                48.427,
+                44.564
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 84618,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 84618,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 30000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.482,
+              "rotationNoIndexMedianMs": 38.846,
+              "rotationNoIndexMaxMs": 143.353,
+              "rotationIndexMedianMs": 0.967,
+              "rotationIndexMaxMs": 1.014,
+              "ratioNoIndex": 4.579816081112945,
+              "ratioIndex": 0.1140061306295685,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.119,
+                1.027,
+                1.112
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 85818,
+                "nodeTypes": [
+                  "Limit",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 53.393,
+              "rotationNoIndexMedianMs": 51.999,
+              "rotationNoIndexMaxMs": 146.649,
+              "rotationIndexMedianMs": 52.571,
+              "rotationIndexMaxMs": 140.123,
+              "ratioNoIndex": 0.9738917086509468,
+              "ratioIndex": 0.9846047234656228,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                48.651,
+                48.797,
+                52.62
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 85818,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 85818,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 70000,
+      "backlog": 7000,
+      "database": "8ball_integration_26080_1794658213360",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 28000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.658999999999999,
+              "rotationNoIndexMedianMs": 53.558,
+              "rotationNoIndexMaxMs": 142.758,
+              "rotationIndexMedianMs": 142.449,
+              "rotationIndexMaxMs": 148.38,
+              "ratioNoIndex": 6.185240789929554,
+              "ratioIndex": 16.45097586326366,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                51.275,
+                48.573,
+                56.394
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 98720,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 98720,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 59.480999999999995,
+              "rotationNoIndexMedianMs": 51.778,
+              "rotationNoIndexMaxMs": 138.097,
+              "rotationIndexMedianMs": 50.968,
+              "rotationIndexMaxMs": 135.916,
+              "ratioNoIndex": 0.8704964610547906,
+              "ratioIndex": 0.8568786671374053,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                146.131,
+                147.504,
+                54.268
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 98720,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 98720,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 35000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.5295,
+              "rotationNoIndexMedianMs": 42.558,
+              "rotationNoIndexMaxMs": 147.695,
+              "rotationIndexMedianMs": 1.013,
+              "rotationIndexMaxMs": 1.137,
+              "ratioNoIndex": 4.989507005099947,
+              "ratioIndex": 0.11876428864528986,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.146,
+                1.075,
+                1.022
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 100121,
+                "nodeTypes": [
+                  "Limit",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 60.981,
+              "rotationNoIndexMedianMs": 62.97,
+              "rotationNoIndexMaxMs": 139.391,
+              "rotationIndexMedianMs": 57.774,
+              "rotationIndexMaxMs": 62.387,
+              "ratioNoIndex": 1.0326167166822453,
+              "ratioIndex": 0.9474098489693511,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                58.842,
+                62.278,
+                60.972
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 100121,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 100120,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 80000,
+      "backlog": 8000,
+      "database": "8ball_integration_26080_1794658243676",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 32000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.721499999999999,
+              "rotationNoIndexMedianMs": 36.826,
+              "rotationNoIndexMaxMs": 139.624,
+              "rotationIndexMedianMs": 1.088,
+              "rotationIndexMaxMs": 1.34,
+              "ratioNoIndex": 4.2224388006650235,
+              "ratioIndex": 0.12474918305337387,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.142,
+                1.034,
+                1.375
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 112824,
+                "nodeTypes": [
+                  "Limit",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 67.29849999999999,
+              "rotationNoIndexMedianMs": 64.006,
+              "rotationNoIndexMaxMs": 146.106,
+              "rotationIndexMedianMs": 57.441,
+              "rotationIndexMaxMs": 73.553,
+              "ratioNoIndex": 0.9510761755462604,
+              "ratioIndex": 0.8535257100826914,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                143.122,
+                54.515,
+                53.373
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 112824,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 112824,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 40000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.571000000000002,
+              "rotationNoIndexMedianMs": 36.02,
+              "rotationNoIndexMaxMs": 40.486,
+              "rotationIndexMedianMs": 0.99,
+              "rotationIndexMaxMs": 1.204,
+              "ratioNoIndex": 4.202543460506358,
+              "ratioIndex": 0.11550577528876442,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.197,
+                1.094,
+                1.155
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 8102,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Memoize",
+                  "Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 69.83699999999999,
+              "rotationNoIndexMedianMs": 67.346,
+              "rotationNoIndexMaxMs": 152.573,
+              "rotationIndexMedianMs": 77.503,
+              "rotationIndexMaxMs": 149.981,
+              "ratioNoIndex": 0.9643312284319202,
+              "ratioIndex": 1.1097698927502615,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                140.941,
+                68.659,
+                139.647
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 114424,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 114424,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 90000,
+      "backlog": 9000,
+      "database": "8ball_integration_26080_1794658275162",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 36000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.913,
+              "rotationNoIndexMedianMs": 37.994,
+              "rotationNoIndexMaxMs": 41.829,
+              "rotationIndexMedianMs": 1.056,
+              "rotationIndexMaxMs": 1.24,
+              "ratioNoIndex": 4.262762257376865,
+              "ratioIndex": 0.11847862672500842,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.222,
+                1.099,
+                1.559
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 7302,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Memoize",
+                  "Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 78.7425,
+              "rotationNoIndexMedianMs": 66.517,
+              "rotationNoIndexMaxMs": 67.034,
+              "rotationIndexMedianMs": 69.172,
+              "rotationIndexMaxMs": 151.141,
+              "ratioNoIndex": 0.8447407689621232,
+              "ratioIndex": 0.8784582658665904,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                76.72,
+                61.253,
+                64.396
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 126928,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 126928,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 45000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.979,
+              "rotationNoIndexMedianMs": 38.478,
+              "rotationNoIndexMaxMs": 44.401,
+              "rotationIndexMedianMs": 1.064,
+              "rotationIndexMaxMs": 1.423,
+              "ratioNoIndex": 4.28533244236552,
+              "ratioIndex": 0.1184987192337677,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.074,
+                1.156,
+                1.073
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 9102,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Memoize",
+                  "Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 77.40350000000001,
+              "rotationNoIndexMedianMs": 66.403,
+              "rotationNoIndexMaxMs": 90.806,
+              "rotationIndexMedianMs": 70.78,
+              "rotationIndexMaxMs": 143.692,
+              "ratioNoIndex": 0.8578811035676681,
+              "ratioIndex": 0.9144289340921276,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                64.186,
+                63.822,
+                74.642
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 128728,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 128728,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 100000,
+      "backlog": 10000,
+      "database": "8ball_integration_26080_1794658308776",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 40000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.92,
+              "rotationNoIndexMedianMs": 37.896,
+              "rotationNoIndexMaxMs": 147.734,
+              "rotationIndexMedianMs": 1.08,
+              "rotationIndexMaxMs": 1.557,
+              "ratioNoIndex": 4.248430493273543,
+              "ratioIndex": 0.1210762331838565,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.2,
+                1.28,
+                1.092
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 8102,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Memoize",
+                  "Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 132.9395,
+              "rotationNoIndexMedianMs": 74.818,
+              "rotationNoIndexMaxMs": 141.533,
+              "rotationIndexMedianMs": 73.244,
+              "rotationIndexMaxMs": 148.227,
+              "ratioNoIndex": 0.5627973627101049,
+              "ratioIndex": 0.55095739039187,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                62.747,
+                69.292,
+                71.43
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 141030,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 141030,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 50000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.989,
+              "rotationNoIndexMedianMs": 36.432,
+              "rotationNoIndexMaxMs": 39.711,
+              "rotationIndexMedianMs": 1.073,
+              "rotationIndexMaxMs": 1.233,
+              "ratioNoIndex": 4.052953609967738,
+              "ratioIndex": 0.11936811658693958,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.152,
+                1.313,
+                1.084
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 10102,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Memoize",
+                  "Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 130.603,
+              "rotationNoIndexMedianMs": 74.812,
+              "rotationNoIndexMaxMs": 138.139,
+              "rotationIndexMedianMs": 91.541,
+              "rotationIndexMaxMs": 146.045,
+              "ratioNoIndex": 0.5728199199099561,
+              "ratioIndex": 0.7009103925637236,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                139.991,
+                148.781,
+                70.184
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 143030,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 143030,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clean": 120000,
+      "backlog": 12000,
+      "database": "8ball_integration_26080_1794658345785",
+      "states": [
+        {
+          "state": "partial80",
+          "incidents": 48000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 9.077,
+              "rotationNoIndexMedianMs": 36.627,
+              "rotationNoIndexMaxMs": 139.317,
+              "rotationIndexMedianMs": 1.06,
+              "rotationIndexMaxMs": 1.089,
+              "ratioNoIndex": 4.035143769968052,
+              "ratioIndex": 0.1167786713671918,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.103,
+                1.027,
+                1.025
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 9702,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Memoize",
+                  "Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 124.9855,
+              "rotationNoIndexMedianMs": 72.107,
+              "rotationNoIndexMaxMs": 150.708,
+              "rotationIndexMedianMs": 74.796,
+              "rotationIndexMaxMs": 144.411,
+              "ratioNoIndex": 0.5769229230590749,
+              "ratioIndex": 0.598437418740574,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                72.824,
+                141.772,
+                73.327
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 169236,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 169236,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "state": "all100",
+          "incidents": 60000,
+          "limits": [
+            {
+              "n": 100,
+              "currentMedianMs": 8.965,
+              "rotationNoIndexMedianMs": 36.024,
+              "rotationNoIndexMaxMs": 136.587,
+              "rotationIndexMedianMs": 1.132,
+              "rotationIndexMaxMs": 1.213,
+              "ratioNoIndex": 4.018293363078639,
+              "ratioIndex": 0.12626882320133853,
+              "indexUsedAfterEachAnalyze": [
+                true,
+                true,
+                true
+              ],
+              "probeMs": [
+                1.272,
+                1.117,
+                1.082
+              ],
+              "indexUsedInTimedPlan": true,
+              "planNoIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 12102,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Gather Merge",
+                  "Sort",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Memoize",
+                  "Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [],
+                "indexScans": [
+                  "cp669_obs",
+                  "wallet_transactions_pkey",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 204,
+                "nodeTypes": [
+                  "Limit",
+                  "Incremental Sort",
+                  "Nested Loop",
+                  "Index Scan",
+                  "Memoize",
+                  "Index Only Scan"
+                ]
+              }
+            },
+            {
+              "n": 1000,
+              "currentMedianMs": 127.304,
+              "rotationNoIndexMedianMs": 91.358,
+              "rotationNoIndexMaxMs": 144.273,
+              "rotationIndexMedianMs": 139.501,
+              "rotationIndexMaxMs": 148.234,
+              "ratioNoIndex": 0.717636523597059,
+              "ratioIndex": 1.0958100295356,
+              "indexUsedAfterEachAnalyze": [
+                false,
+                false,
+                false
+              ],
+              "probeMs": [
+                87.187,
+                86.256,
+                84.356
+              ],
+              "indexUsedInTimedPlan": false,
+              "planNoIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 171636,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              },
+              "planIndex": {
+                "seqScans": [
+                  "wallet_transactions"
+                ],
+                "indexScans": [
+                  "idx_deposit_incidents_subject_ledger",
+                  "idx_payment_events_external_identity"
+                ],
+                "rowsScanned": 171636,
+                "nodeTypes": [
+                  "Limit",
+                  "Gather Merge",
+                  "Sort",
+                  "Nested Loop",
+                  "Hash Join",
+                  "Seq Scan",
+                  "Hash",
+                  "Bitmap Heap Scan",
+                  "Bitmap Index Scan",
+                  "Index Only Scan"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interpretations": {
+    "perQuery": {
+      "LWE_rotation": {
+        "cells": 36,
+        "fail": 9,
+        "worst": 7.6831182892718575
+      },
+      "LWE_rotationIndex": {
+        "cells": 36,
+        "fail": 3,
+        "worst": 4.135097668557026
+      },
+      "LWE_discoveryPlain": {
+        "cells": 36,
+        "fail": 22,
+        "worst": 185.53225660922132
+      },
+      "LWE_discoveryMat": {
+        "cells": 36,
+        "fail": 26,
+        "worst": 68.42289993684021
+      },
+      "LWE_hybridMat": {
+        "cells": 36,
+        "fail": 16,
+        "worst": 63.22042768203555
+      },
+      "LWE_hybridSingle": {
+        "cells": 36,
+        "fail": 16,
+        "worst": 47.7130878284924
+      },
+      "AMM_f2": {
+        "fail": 14,
+        "worst": 5.034425637754471,
+        "cells": 36,
+        "medianOfCells": 1.4126394488359946
+      },
+      "AMM_hmat": {
+        "fail": 14,
+        "worst": 5.245954203852755,
+        "cells": 36,
+        "medianOfCells": 1.3963352855413051
+      },
+      "AMM_f1": {
+        "fail": 21,
+        "worst": 19.74479898118925,
+        "cells": 36,
+        "medianOfCells": 2.5151025965185254
+      },
+      "AMM_f3": {
+        "fail": 21,
+        "worst": 19.84436961084852,
+        "cells": 36,
+        "medianOfCells": 2.2715135512008424
+      },
+      "AMM_hybridSingle": {
+        "fail": 21,
+        "worst": 19.99926508710731,
+        "cells": 36,
+        "medianOfCells": 2.30981590541603
+      },
+      "AMM_twoStageMat": {
+        "fail": 18,
+        "worst": 5.507613395549246,
+        "cells": 36,
+        "medianOfCells": 2.025809203860715
+      },
+      "AMM_rotation": {
+        "fail": 0,
+        "worst": 1.0443096846765647,
+        "cells": 36,
+        "medianOfCells": 0.33586963300872263
+      },
+      "AMM_discoveryPlain_cp667": {
+        "cells": 36,
+        "fail": 24,
+        "worst": 33.43817864294894
+      }
+    },
+    "amortized": {
+      "LWE_plainDisc_rot_k2": {
+        "cells": 36,
+        "fail": 13,
+        "worst": 96.60768744924658
+      },
+      "LWE_matDisc_rot_k2": {
+        "cells": 36,
+        "fail": 15,
+        "worst": 38.053009113056035
+      },
+      "LWE_plainDisc_rotIdx_k2": {
+        "cells": 36,
+        "fail": 12,
+        "worst": 92.81511366721878
+      },
+      "AMM_matDisc_rot_k2": {
+        "cells": 36,
+        "fail": 6,
+        "worst": 2.9354157543176127
+      },
+      "AMM_plainDisc_cp667_rot_k2": {
+        "cells": 36,
+        "fail": 9,
+        "worst": 16.88137225180295
+      },
+      "LWE_plainDisc_rot_k5": {
+        "cells": 36,
+        "fail": 11,
+        "worst": 43.25294595326175
+      },
+      "LWE_matDisc_rot_k5": {
+        "cells": 36,
+        "fail": 12,
+        "worst": 19.83107461878553
+      },
+      "LWE_plainDisc_rotIdx_k5": {
+        "cells": 36,
+        "fail": 10,
+        "worst": 37.184827902017254
+      },
+      "AMM_matDisc_rot_k5": {
+        "cells": 36,
+        "fail": 0,
+        "worst": 1.5583698011699376
+      },
+      "AMM_plainDisc_cp667_rot_k5": {
+        "cells": 36,
+        "fail": 4,
+        "worst": 6.947288417115358
+      },
+      "LWE_plainDisc_rot_k10": {
+        "cells": 36,
+        "fail": 11,
+        "worst": 25.468032121266805
+      },
+      "LWE_matDisc_rot_k10": {
+        "cells": 36,
+        "fail": 10,
+        "worst": 13.757096454028693
+      },
+      "LWE_plainDisc_rotIdx_k10": {
+        "cells": 36,
+        "fail": 8,
+        "worst": 18.64139931361674
+      },
+      "AMM_matDisc_rot_k10": {
+        "cells": 36,
+        "fail": 0,
+        "worst": 1.2231369381971837
+      },
+      "AMM_plainDisc_cp667_rot_k10": {
+        "cells": 36,
+        "fail": 3,
+        "worst": 3.635927138886161
+      }
+    },
+    "sweepMedian": {
+      "LWE_rotation": {
+        "cells": 36,
+        "fail": 9,
+        "worst": 7.6831182892718575
+      },
+      "LWE_rotationIndex": {
+        "cells": 36,
+        "fail": 3,
+        "worst": 4.135097668557026
+      },
+      "AMM_rotation": {
+        "fail": 0,
+        "worst": 1.0443096846765647,
+        "cells": 36,
+        "medianOfCells": 0.33586963300872263
+      }
+    }
+  },
+  "gitStatusLines": 420,
+  "gitSameAsBaseline": true,
+  "implemented": false
+}
