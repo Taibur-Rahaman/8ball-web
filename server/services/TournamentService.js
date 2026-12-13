@@ -6,9 +6,12 @@ import EscrowService, {
 } from "../wallet/EscrowService.js";
 import { lockWalletsInOrder } from "../wallet/walletLocks.js";
 import {
-    PLATFORM_FEE_BPS,
     platformFeeUnits
 } from "../../shared/constants/PlatformFee.js";
+// Co-founder decision #6: the fee is admin-changeable; the
+// configured value is read inside the finalisation
+// transaction (default 1000 bps = the decided 10%).
+import { readPlatformFeeBps } from "./PlatformConfigService.js";
 import MatchService from "./MatchService.js";
 
 import {
@@ -1355,10 +1358,13 @@ export default class TournamentService {
             //
             // Pure, integer, and asserted conserved BEFORE a
             // single wallet is touched.
-            // ---- THE PLATFORM FEE (10%) ----
+            // ---- THE PLATFORM FEE (10% by default, decision #6) ----
             // Prizes are shared from the NET pool; the fee is swept
-            // out of the escrows after the prizes, below.
-            const platformFee = platformFeeUnits(poolUnits);
+            // out of the escrows after the prizes, below. The fee
+            // is the one configured at finalisation time, read
+            // inside this transaction.
+            const feeBps = await readPlatformFeeBps(client);
+            const platformFee = platformFeeUnits(poolUnits, feeBps);
             const netPoolUnits = poolUnits - platformFee;
 
             const distribution = distribute({
@@ -1617,7 +1623,7 @@ export default class TournamentService {
                     ON CONFLICT (source_kind, source_id) DO NOTHING
                     `,
                     [tournamentId, poolUnits, platformFee,
-                        PLATFORM_FEE_BPS]
+                        feeBps]
                 );
             }
 

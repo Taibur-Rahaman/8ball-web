@@ -3859,7 +3859,8 @@ try {
     // 053 challenge escrow re-lock, 054 notifications, 055 chat
     // moderation). 055 is now the highest; 033 is still the
     // deposit disposition migration, in its same position.
-    check("S10 there are FIFTY-FIVE migrations, 055 is the "
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    check("S10 there are FIFTY-SIX migrations, 056 is the "
         + "highest, 033 is still the deposit disposition migration, "
         + "and there is still no 009",
         await (async () => {
@@ -3868,10 +3869,12 @@ try {
                     "database", "migrations"))
                 .filter((f) => f.endsWith(".sql"))
                 .sort();
-            return files.length === 55 &&
+            // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+            return files.length === 56 &&
                 files[32].startsWith("033_deposit_disposition") &&
                 files[files.length - 1]
-                    .startsWith("055_chat_moderation") &&
+                    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+                    .startsWith("056_platform_config") &&
                 !files.some((f) => f.startsWith("009"));
         })());
 

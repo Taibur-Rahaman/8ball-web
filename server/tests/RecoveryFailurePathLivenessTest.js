@@ -666,13 +666,14 @@ section("A. Phases 1 & 5 - the fix is in the tree");
     // deliberately by later work (latest: 053, 054, 055).
     // CP268 still added no migration; the guard now pins the
     // known total of 55.
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("A12 THE STATE VOCABULARY IS UNTOUCHED: four states, "
         + "no new retry state, no migration added by this work",
         recovery.RETRYABLE_STATUSES.length === 2 &&
         recovery.TERMINAL_STATUSES.length === 2 &&
         !/'EXHAUSTED'/.test(rec) &&
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55);
+            .filter((f) => f.endsWith(".sql")).length === 56);
 
     check("A13 NO REPLAY PROTECTION was added",
         !/replay|nonce/i.test(rec));

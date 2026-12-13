@@ -23,9 +23,12 @@ import { BEST_SHOT } from "../config/rewards.js";
 // transaction client; never a pool.
 import { lockWalletsInOrder } from "../wallet/walletLocks.js";
 import {
-    PLATFORM_FEE_BPS,
     platformFeeUnits
 } from "../../shared/constants/PlatformFee.js";
+// Co-founder decision #6: the fee is admin-changeable; the
+// configured value is read inside the settlement transaction
+// (default 1000 bps = the decided 10% when never changed).
+import { readPlatformFeeBps } from "./PlatformConfigService.js";
 
 /**
  * The only match status a settlement may run against.
@@ -702,11 +705,16 @@ export default class MatchSettlementService {
             const totalPot =
                 winnerAmount + loserAmount;
 
-            // ---- THE PLATFORM FEE (10%) ----
-            // Taken once, here, at settlement. The winner receives
-            // the pot minus the fee; the fee is recorded in
-            // platform_fees and leaves the player ledger.
-            const platformFee = platformFeeUnits(totalPot);
+            // ---- THE PLATFORM FEE (10% by default, decision #6) ----
+            // Taken once, here, at settlement, at the fee
+            // configured at settlement time (read inside this
+            // transaction; 1000 bps until an admin changes it).
+            // The winner receives the pot minus the fee; the fee
+            // is recorded in platform_fees and leaves the player
+            // ledger, so wallets + platform_fees + escrows still
+            // equals every deposit at any configured fee.
+            const feeBps = await readPlatformFeeBps(client);
+            const platformFee = platformFeeUnits(totalPot, feeBps);
             const winnerPayout = totalPot - platformFee;
 
             // -------------------------------------------------
@@ -912,7 +920,7 @@ export default class MatchSettlementService {
                     winnerAvailableBefore,
                     winnerAvailableAfter,
                     matchId,
-                    "1v1 match winnings (pot minus 10% platform fee)."
+                    `1v1 match winnings (pot minus ${feeBps / 100}% platform fee).`
                 ]
             );
 
@@ -926,7 +934,7 @@ export default class MatchSettlementService {
                     VALUES ('MATCH', $1, $2, $3, $4)
                     ON CONFLICT (source_kind, source_id) DO NOTHING
                     `,
-                    [matchId, totalPot, platformFee, PLATFORM_FEE_BPS]
+                    [matchId, totalPot, platformFee, feeBps]
                 );
             }
 

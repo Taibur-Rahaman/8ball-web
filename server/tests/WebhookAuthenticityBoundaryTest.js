@@ -468,10 +468,11 @@ section("A. Phase 0 - the CP262 baseline, re-measured");
     // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055).
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("A2 migrations = 55, and this is the scratch "
         + "database, not production",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55 &&
+            .filter((f) => f.endsWith(".sql")).length === 56 &&
         String(scratch).startsWith("8ball_integration_") &&
         scratch !== "pool_platform");
 
@@ -3293,10 +3294,11 @@ section("R. Phase 19 - production fail-closed");
     // 053, 054, 055). No new persisted financial state came
     // with them - the %financial% column census below still
     // reads zero.
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("R14 migrations = 55, and NO new persisted financial "
         + "state exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55 &&
+            .filter((f) => f.endsWith(".sql")).length === 56 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns

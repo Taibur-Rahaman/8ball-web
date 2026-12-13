@@ -16,6 +16,7 @@ const shotClock = read(root + "server/net/ShotClock.js");
 const grace = read(root + "server/net/PlayerDisconnectGrace.js");
 const matchmaking = read(root + "server/services/MatchmakingService.js");
 const settlement = read(root + "server/services/MatchSettlementService.js");
+const platformConfig = read(root + "server/services/PlatformConfigService.js");
 const server = read(root + "server/server.js");
 const matchService = read(root + "server/services/MatchService.js");
 const lobby = read("../LobbyView.js");
@@ -38,7 +39,16 @@ check("A1 30 seconds a shot", FAIR_FACTS.shotSeconds * 1000 === Number(/export c
 check("A2 three timeouts lose", FAIR_FACTS.timeoutsToLose === Number(/export const TIMEOUTS_TO_LOSE = (\d+);/.exec(shotClock)[1]));
 check("A3 120 seconds to come back", FAIR_FACTS.reconnectSeconds * 1000 === Number(/export const PLAYING_DISCONNECT_GRACE_MS = ([\d_]+);/.exec(grace)[1].replace(/_/g, "")));
 check("A4 the fee words come from the fee constant", platformFeePercentText() === `${PLATFORM_FEE_BPS / 100}%` && by.fee.title.includes(platformFeePercentText()));
-check("A5 the server settles with the same constant", /PLATFORM_FEE_BPS/.test(settlement));
+// RE-BASELINED 2026-12-14 (platform config, decision #6): the
+// fee is admin-changeable, so settlement no longer reads the
+// constant directly - it reads the configured value inside
+// its transaction, and the config default IS the same
+// constant. Both halves are asserted, which is stronger than
+// the old single regex.
+check("A5 the server settles at the configured fee, defaulting to the same constant",
+    /readPlatformFeeBps\(client\)/.test(settlement) &&
+    /PLATFORM_FEE_BPS/.test(platformConfig) &&
+    /platformFeeBps: PLATFORM_FEE_BPS/.test(platformConfig));
 check("A6 the worked example is the first venue's real prize",
     by.fee.sum[2].value === formatUsdt(winnerPrizeUnits(STAKE_TIERS[0]), { group: true }));
 check("A7 the example adds up: pot less fee is the prize", (() => {

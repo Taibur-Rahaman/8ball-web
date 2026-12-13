@@ -2699,9 +2699,10 @@ if (!permission.ok) {
     // 053 challenge escrow re-lock, 054 notifications, 055 chat
     // moderation). CP248 still added none; CP257 still added
     // exactly one (033).
-    check("S1 fifty-five migrations - CP248 added none, and "
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    check("S1 fifty-six migrations - CP248 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 55,
+        migrations.rows[0].n === 56,
         String(migrations.rows[0].n));
 
     const tables = await db.query(
@@ -2772,8 +2773,9 @@ if (!permission.ok) {
 
     // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55, same reason
     // as S1 - migrations 036-055 added deliberately by later work.
-    check("S11 fifty-five migration files on disk",
-        migrationFiles.length === 55, String(migrationFiles.length));
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    check("S11 fifty-six migration files on disk",
+        migrationFiles.length === 56, String(migrationFiles.length));
 
     // S12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2786,8 +2788,10 @@ if (!permission.ok) {
     // 13 Dec 2026 RE-BASELINE (cluster A): the ceiling moved to
     // 055 - migrations 036-055 added deliberately by later work
     // (latest: 053, 054, 055) - so the guard re-points at 056.
-    check("S12 no migration 056 exists",
-        !migrationFiles.some((f) => f.startsWith("056")));
+    // 14 Dec 2026 RE-BASELINE (platform config, decisions
+    // #6/#8): 056 exists deliberately, guard re-points at 057.
+    check("S12 no migration 057 exists",
+        !migrationFiles.some((f) => f.startsWith("057")));
 
     check("S12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column, not a rail",
@@ -2804,8 +2808,9 @@ if (!permission.ok) {
 
     // 13 Dec 2026 RE-BASELINE (cluster A): highest is 055, same
     // reason as S1 - migrations 036-055 added deliberately.
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("S13 the highest migration number is 055",
-        highestMigration === 55, String(highestMigration));
+        highestMigration === 56, String(highestMigration));
 
     // MEASURED, after getting it wrong: the series starts at
     // 000, not 001, and 009 is DELIBERATELY absent. Asserting
@@ -2818,8 +2823,9 @@ if (!permission.ok) {
 
     // 13 Dec 2026 RE-BASELINE (cluster A): the series now runs
     // 000 to 055 - 009 is still the only gap, and deliberately so.
-    check("S14 the series runs 000 to 055",
-        numbers[0] === 0 && numbers[numbers.length - 1] === 55);
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    check("S14 the series runs 000 to 056",
+        numbers[0] === 0 && numbers[numbers.length - 1] === 56);
 
     check("S15 009 is absent, and deliberately so",
         !numbers.includes(9));

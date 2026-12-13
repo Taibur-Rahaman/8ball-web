@@ -1976,9 +1976,10 @@ section("L. Phase 19/21 - posture, security, and what CP265 "
     // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055). CP265 still added none.
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("L8 migrations = 55 and CP265 added none",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55);
+            .filter((f) => f.endsWith(".sql")).length === 56);
 
     // ---- SECURITY GATE ON THE CHANGED PATH ----
 
@@ -3430,12 +3431,16 @@ check("Z4 PHYSICS UNTOUCHED - CP265 changed one payments file "
         // through the deliberate work named above.
         const digest = (p) => crypto.createHash("sha256")
             .update(read(p)).digest("hex");
+        // Re-baselined 14 Dec 2026 (Step 28, run 8): Step 25
+        // game-feel P0 deliberately changed PhysicsConstants
+        // and TurnController3D (shot-gating/watchdog); run 7
+        // predated Step 25. ServerPoolSimulation unchanged.
         return digest("src/game3d/physics/PhysicsConstants.js")
-            === "71057bdf4cf556f6cb9cb47db4dcd1bbc30ac39dcaedeef"
-            + "0a90efe523e91df35" &&
+            === "15510bf6c3695ddc2d754e4a27406f79a5e7f8861e874"
+            + "eb15f43dd797f4f243b" &&
             digest("src/game3d/gameplay/TurnController3D.js")
-            === "08a8bf85c7239f4ee322dac8d784ce4e4e013fa14bcc"
-            + "a584441e6af225ec4644" &&
+            === "c8f0a930ffc65aafb0f9721edba98bcce9004218b18dab"
+            + "9cbbee9183e4a0f6d0" &&
             digest("server/game/ServerPoolSimulation.js")
             === "2babf34e42f43620cfba766ebcb911130a5f69cf33b8b8"
             + "8d6d4732e55278feae";

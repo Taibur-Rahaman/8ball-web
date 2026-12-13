@@ -61,19 +61,66 @@ export const LEVEL_ORDER = Object.freeze([
 export const TARGET_PLAYER_WIN_NORMAL = Object.freeze({ min: 0.30, max: 0.40 });
 
 /**
+ * The default stake -> target player win bands (co-founder
+ * decision #8, 2026-12-13: AI win-target cap 90% — the player
+ * still wins ~10% even at extreme stakes — and the percentage
+ * is changeable from the backend without a code deploy).
+ *
+ * These defaults are exactly the bands this module always
+ * used. The backend may override them at runtime through
+ * PlatformConfigService (admin-only, audited); the override is
+ * passed in as `bands` by server code only. A configured value
+ * NEVER reaches a client: this file ships in the browser
+ * bundle, so only the defaults live here, and the server-side
+ * consumers (botAssignment / botMatchmaking) hand the
+ * configured bands in. Decision #9: no win target is ever
+ * shown to a player.
+ */
+export const DEFAULT_AI_WIN_TARGET_BANDS = Object.freeze({
+    PRACTICE: TARGET_PLAYER_WIN_NORMAL,
+    BRONZE: Object.freeze({ min: 0.30, max: 0.40 }),
+    SILVER: Object.freeze({ min: 0.25, max: 0.35 }),
+    GOLD: Object.freeze({ min: 0.15, max: 0.25 }),
+    // Extreme stakes: player 10-20% (AI 80-90%). The DIAMOND
+    // min IS the AI cap: AI win max = 1 - 0.10 = 90%.
+    DIAMOND: Object.freeze({ min: 0.10, max: 0.20 })
+});
+
+/** Stake band id for a stake in USDT (0 = practice / free). */
+export function stakeBandForUsdt(stakeUsdt = 0) {
+    const stake = Number(stakeUsdt) || 0;
+    if (stake <= 0) return "PRACTICE";
+    if (stake <= 5) return "BRONZE";
+    if (stake <= 20) return "SILVER";
+    if (stake <= 100) return "GOLD";
+    return "DIAMOND";
+}
+
+function saneBand(band, fallback) {
+    const min = Number(band?.min);
+    const max = Number(band?.max);
+    if (Number.isFinite(min) && Number.isFinite(max) &&
+        min > 0 && min < max && max < 1) {
+        return { min, max };
+    }
+    return { ...fallback };
+}
+
+/**
  * Stake -> target player win band. Higher stake = harder AI.
  * stakeBand is the plan's tier wording (§3): Bronze 1-5, Silver
  * 6-20, Gold 21-100, Diamond 101+ USDT; 0 = practice / free.
+ *
+ * `bands` is the optional backend-configured override (same
+ * shape as DEFAULT_AI_WIN_TARGET_BANDS). A missing or malformed
+ * entry falls back to the default for that band, so a bad
+ * config value can never produce a nonsensical target.
  */
-export function targetPlayerWinForStake(stakeUsdt = 0) {
-    const stake = Number(stakeUsdt) || 0;
-    if (stake <= 0) return { ...TARGET_PLAYER_WIN_NORMAL, stakeBand: "PRACTICE" };
-    if (stake <= 5) return { min: 0.30, max: 0.40, stakeBand: "BRONZE" };
-    if (stake <= 20) return { min: 0.25, max: 0.35, stakeBand: "SILVER" };
-    if (stake <= 100) return { min: 0.15, max: 0.25, stakeBand: "GOLD" };
-    // Extreme stakes: player 10-20% (AI 80-90%). The 90% AI cap is
-    // a WS3 choice — the plan leaves the exact curve/cap open.
-    return { min: 0.10, max: 0.20, stakeBand: "DIAMOND" };
+export function targetPlayerWinForStake(stakeUsdt = 0, bands = null) {
+    const stakeBand = stakeBandForUsdt(stakeUsdt);
+    const band = saneBand(
+        bands?.[stakeBand], DEFAULT_AI_WIN_TARGET_BANDS[stakeBand]);
+    return { ...band, stakeBand };
 }
 
 /** The base AI level for a hidden point, before any stake bump. */
@@ -127,7 +174,7 @@ export function hiddenPointBand(point) {
  * The hidden-point workstream replaces the fallback by computing a
  * real point; callers pass it in `hiddenPoint` and need no change.
  */
-export function aiLevelForHiddenPoint({ hiddenPoint = null, rating = null, tier = null, stakeUsdt = 0 } = {}) {
+export function aiLevelForHiddenPoint({ hiddenPoint = null, rating = null, tier = null, stakeUsdt = 0, winTargetBands = null } = {}) {
     let point = hiddenPoint;
     let source = "hidden-point";
     if (point === null || point === undefined || !Number.isFinite(Number(point))) {
@@ -152,7 +199,7 @@ export function aiLevelForHiddenPoint({ hiddenPoint = null, rating = null, tier 
     if (stake >= 21 && index < LEVEL_ORDER.length - 1) { index += 1; stakeBump += 1; }
     if (stake > 100 && index < LEVEL_ORDER.length - 1) { index += 1; stakeBump += 1; }
 
-    const target = targetPlayerWinForStake(stake);
+    const target = targetPlayerWinForStake(stake, winTargetBands);
     return {
         level: LEVEL_ORDER[index],
         hiddenPoint: point,

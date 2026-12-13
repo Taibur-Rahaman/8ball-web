@@ -234,9 +234,13 @@ export function grossPotUnits(entryFeeUnits, playerCount) {
  * minus the 10% platform fee. Practice pays 0 - there is no
  * pot to split.
  */
-export function winnerPayoutUnits(entryFeeUnits, playerCount) {
+export function winnerPayoutUnits(entryFeeUnits, playerCount,
+    feeBps = PLATFORM_FEE_BPS) {
+    // feeBps is the backend-configured platform fee (co-founder
+    // decision #6), read at settlement time by ChallengeService;
+    // the default is the decided 10% (1000 bps).
     return netPoolUnits(
-        grossPotUnits(entryFeeUnits, playerCount));
+        grossPotUnits(entryFeeUnits, playerCount), feeBps);
 }
 
 /**
@@ -249,21 +253,23 @@ export function winnerPayoutUnits(entryFeeUnits, playerCount) {
  * the net pot and the house keeps the fee. Streak 0/1 pays no
  * bonus.
  */
-export function kingStreakBonusUnits(entryFeeUnits, streak) {
+export function kingStreakBonusUnits(entryFeeUnits, streak,
+    feeBps = PLATFORM_FEE_BPS) {
 
     if (!Number.isInteger(streak) || streak < 2) {
         return 0;
     }
 
     // Two seats at the table: the pot is 2 x the entry fee.
-    return platformFeeUnits(grossPotUnits(entryFeeUnits, 2));
+    return platformFeeUnits(grossPotUnits(entryFeeUnits, 2), feeBps);
 
 }
 
 /** What a King champion is paid after a win on this streak. */
-export function kingPayoutUnits(entryFeeUnits, streak) {
-    return winnerPayoutUnits(entryFeeUnits, 2) +
-        kingStreakBonusUnits(entryFeeUnits, streak);
+export function kingPayoutUnits(entryFeeUnits, streak,
+    feeBps = PLATFORM_FEE_BPS) {
+    return winnerPayoutUnits(entryFeeUnits, 2, feeBps) +
+        kingStreakBonusUnits(entryFeeUnits, streak, feeBps);
 }
 
 // ---- expiry / no-show ----

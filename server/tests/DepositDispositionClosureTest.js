@@ -436,6 +436,7 @@ check("A9 commerciallyMoneyRailReady is false",
     readiness.MEASURED_BASELINE.commerciallyMoneyRailReady
         === false);
 
+// RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 check("A10 isAnyMoneyMovementEnabled() is false",
     rails.isAnyMoneyMovementEnabled() === false);
 
@@ -444,21 +445,23 @@ check("A10 isAnyMoneyMovementEnabled() is false",
 // challenge escrow re-lock, 054 notifications, 055 chat
 // moderation). 033 is still the deposit disposition migration,
 // in its same position (files[32]); 009 is still absent.
-check("A11 fifty-five migrations, and 009 is still absent",
+// RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+check("A11 fifty-six migrations, and 009 is still absent",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 55 &&
+        return files.length === 56 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => f.startsWith("009"));
     })());
 
-check("A12 a FRESH scratch database applied all fifty-five "
+// RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+check("A12 a FRESH scratch database applied all fifty-six "
     + "in order - the upgraded and fresh schemas agree",
     await count(
         `SELECT count(*)::int AS n FROM schema_migrations`)
-        === 55);
+        === 56);
 
 check("A13 and this fresh database holds NO real deposits",
     await count(`SELECT count(*)::int AS n FROM payment_events`)
@@ -2420,9 +2423,10 @@ section("M. Phase 10 - the database constraints");
     // 35 -> 55 after CP258 - migrations 036-055 were added
     // deliberately by later work (latest: 053, 054, 055).
     // CP258 itself still added no migration, which is the claim.
-    check("M10 CP258 added NO migration - fifty-five now",
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    check("M10 CP258 added NO migration - fifty-six now",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55);
+            .filter((f) => f.endsWith(".sql")).length === 56);
 }
 
 

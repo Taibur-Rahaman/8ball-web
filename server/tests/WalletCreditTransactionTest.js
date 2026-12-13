@@ -731,6 +731,12 @@ try {
         // withdrawals lists are SELECTs, fairplay review and
         // player status the only writes. AdminPanelTest pins
         // the gate and the read-mostly shape.
+        // ---- 14 Dec 2026: platform config (decisions #6/#8).
+        // GET/PUT the fee + AI win-target bands and GET their
+        // audit, same PLATFORM_ADMIN gate; PlatformConfigTest
+        // pins the gate, bounds and audit. No money moves.
+        "admin.routes.js GET /config",
+        "admin.routes.js GET /config/audit",
         "admin.routes.js GET /deposits",
         "admin.routes.js GET /fairplay",
         "admin.routes.js GET /fairplay/matches/:id/shots",
@@ -744,6 +750,7 @@ try {
         "admin.routes.js GET /withdrawals",
         "admin.routes.js POST /fairplay/:kind/:id/reviewed",
         "admin.routes.js POST /players/:id/status",
+        "admin.routes.js PUT /config",
         // ---- 13 Dec 2026: operator withdrawal review
         // (take/paid/failed via WithdrawalReviewService,
         // migration 039) plus the providers list. Same admin

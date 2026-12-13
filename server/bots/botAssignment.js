@@ -53,7 +53,7 @@ import { aiLevelForHiddenPoint } from "../../src/game3d/bots/hiddenPoint.js";
  * Returns aiLevelForHiddenPoint()'s assignment plus
  * { skillBand, pointUsed }.
  */
-export function assignBotForPlayer({ skillRow = null, rating = null, tier = null, stakeUsdt = 0, entryFeeUnits = null } = {}) {
+export function assignBotForPlayer({ skillRow = null, rating = null, tier = null, stakeUsdt = 0, entryFeeUnits = null, winTargetBands = null } = {}) {
     // The fee in smallest units is authoritative when given: the
     // band AND the USDT stake both derive from it, so they can
     // never disagree with each other.
@@ -72,7 +72,9 @@ export function assignBotForPlayer({ skillRow = null, rating = null, tier = null
         }
     }
 
-    const assignment = aiLevelForHiddenPoint({ hiddenPoint, rating, tier, stakeUsdt: stake });
+    const assignment = aiLevelForHiddenPoint({
+        hiddenPoint, rating, tier, stakeUsdt: stake, winTargetBands
+    });
     return {
         ...assignment,
         skillBand: band,

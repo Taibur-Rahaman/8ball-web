@@ -2736,9 +2736,10 @@ check("M8d the posture is derived, not a literal",
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055); CP252 still added none, CP257 still
     // exactly one (033).
-    check("M12 fifty-five migrations, CP252 added none and "
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
+    check("M12 fifty-six migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 55, String(migrations.n));
+        migrations.n === 56, String(migrations.n));
 }
 
 

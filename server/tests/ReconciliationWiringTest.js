@@ -1243,7 +1243,11 @@ const EXPECTED_MIGRATIONS = [
     // auto-hide at 3 distinct reporters; chat_blocks: one row
     // per blocker + blocked pair) and a hidden_at marker on
     // chat_messages. No money table touched.
-    "055_chat_moderation.sql"
+    "055_chat_moderation.sql",
+    // RE-BASELINED 2026-12-14 (platform config,
+    // decisions #6/#8): 056 platform settings +
+    // audit tables. No money table touched.
+    "056_platform_config.sql"
 ];
 
 const actualMigrations =

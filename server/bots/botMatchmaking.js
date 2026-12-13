@@ -80,6 +80,11 @@ import { botAuditLog as sharedBotAuditLog } from "./botAuditLog.js";
 import { isAutoMatchEnabled } from "../services/SkillPointService.js";
 import { generateBotIdentity, BOT_PERSONAS } from "../../src/game3d/bots/botPersonas.js";
 import { createWinRatioController } from "../../src/game3d/bots/winRatioController.js";
+// Co-founder decision #8: the AI win-target bands are
+// backend-configurable. They are read here, server-side only,
+// at fill time; the client payload below never carries them
+// (decision #9).
+import { readAiWinTargetBands } from "../services/PlatformConfigService.js";
 
 /** A queued practice match waits at least this long before a bot may fill it. */
 export const BOT_FILL_WAIT_MS = 30_000;
@@ -293,8 +298,18 @@ export async function fillWaitingMatchWithBot(pool, {
     const skillRow = await readPracticeSkillRow(pool, humanUserId);
     const rating = await readPlayerRating(pool, humanUserId);
 
+    // Configured win-target bands (decision #8), read at fill
+    // time. A config read failure never blocks a fill: the
+    // defaults in hiddenPoint.js stand.
+    let winTargetBands = null;
+    try {
+        winTargetBands = await readAiWinTargetBands(pool);
+    } catch {
+        winTargetBands = null;
+    }
+
     const assignment = assignBotForPlayer({
-        skillRow, rating, tier: null, stakeUsdt: 0
+        skillRow, rating, tier: null, stakeUsdt: 0, winTargetBands
     });
     const band = assignment.band;
 
@@ -306,7 +321,9 @@ export async function fillWaitingMatchWithBot(pool, {
     let aiLevel = assignment.level;
     let nudge = 0;
     try {
-        const controller = createWinRatioController({ stakeUsdt: 0 });
+        const controller = createWinRatioController({
+            stakeUsdt: 0, winTargetBands
+        });
         const recent = auditLog.recent(50)
             .filter((e) => e.playerId === humanUserId && e.result !== null)
             .slice(-15);
@@ -414,6 +431,9 @@ export async function fillWaitingMatchWithBot(pool, {
             stake: 0,
             stakeBand: "practice",
             assignmentSource: assignment.source,
+            // Server-only record of the target band this fill
+            // used (decision #8 audit); never sent to a client.
+            targetPlayerWin: assignment.targetPlayerWin,
             levelNudge: nudge,
             auditSeq: null,
             status: "CREATED",

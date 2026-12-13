@@ -177,6 +177,10 @@ import {
     startDedupeKey
 } from "./NotificationService.js";
 import { announceNotification } from "../net/notificationNotifier.js";
+// Co-founder decision #6: the platform fee is admin-changeable;
+// the Postgres store reads the configured value inside the
+// settlement transaction (default 1000 bps = the decided 10%).
+import { readPlatformFeeBps } from "./PlatformConfigService.js";
 
 export const LEDGER_CHALLENGE_ENTRY = "CHALLENGE_ENTRY";
 export const LEDGER_CHALLENGE_REFUND = "CHALLENGE_REFUND";
@@ -226,6 +230,9 @@ export class MemoryChallengeStore {
         // reads match_players.rating_after instead). A rematch
         // is a new match row, so it gets its own entry.
         this.appliedRatings = new Set();
+        // Admin-configured platform fee (decision #6); the
+        // memory twin of platform_settings. Default = 10%.
+        this.platformFeeBps = 1000;
         this._seq = 0;
         // Monotonic stamp clock (see _stamp): the database
         // stamps now() per statement at microsecond
@@ -376,6 +383,10 @@ export class MemoryChallengeStore {
 
     async getEscrows(_tx, challengeId) {
         return this.escrows.filter((e) => e.challengeId === challengeId);
+    }
+
+    async getPlatformFeeBps(_tx) {
+        return this.platformFeeBps;
     }
 
     async lockFee(_tx, userId, amount, challengeId) {
@@ -758,6 +769,10 @@ export class PostgresChallengeStore {
         }));
     }
 
+    async getPlatformFeeBps(tx) {
+        return readPlatformFeeBps(tx);
+    }
+
     async lockFee(tx, userId, amount, challengeId) {
         const wallet = await tx.query(
             `SELECT available_balance, locked_balance FROM wallets
@@ -1095,6 +1110,16 @@ export default class ChallengeService {
         { notifications = null } = {}) {
         this.store = store;
         this.notifications = notifications;
+    }
+
+    // The platform fee configured at settlement time
+    // (decision #6). Stores without the read (older doubles)
+    // settle at the decided default.
+    async _feeBps(tx) {
+        if (typeof this.store.getPlatformFeeBps === "function") {
+            return this.store.getPlatformFeeBps(tx);
+        }
+        return 1000;
     }
 
     // One notification, created and announced, best-effort.
@@ -1795,9 +1820,11 @@ export default class ChallengeService {
                         // their entries (PM default 17c).
                         const survivors = await this._bracketSurvivors(tx,
                             challenge.id);
+                        const feeBps = await this._feeBps(tx);
                         await this.store.settleToWinner(tx, challenge.id,
                             champion,
-                            winnerPayoutUnits(challenge.entry_fee, survivors), 0);
+                            winnerPayoutUnits(challenge.entry_fee,
+                                survivors, feeBps), 0);
                     }
                 }
                 const after = await this.store.getPlayers(tx, challengeId);
@@ -1811,9 +1838,10 @@ export default class ChallengeService {
                 if (challenge.category === CATEGORIES.KING) {
                     return this._settleKing(tx, challenge, winner, now, true);
                 }
+                const feeBps = await this._feeBps(tx);
                 if (challenge.entry_fee > 0) {
                     await this.store.settleToWinner(tx, challenge.id, winner,
-                        winnerPayoutUnits(challenge.entry_fee, 2), 0);
+                        winnerPayoutUnits(challenge.entry_fee, 2, feeBps), 0);
                 }
                 // A forfeit win moves rating like a played win -
                 // the loser is the player who never entered.
@@ -1822,7 +1850,7 @@ export default class ChallengeService {
                     winnerId: winner,
                     loserId: forfeiters[0] || null,
                     winnerPayoutUnits:
-                        winnerPayoutUnits(challenge.entry_fee, 2)
+                        winnerPayoutUnits(challenge.entry_fee, 2, feeBps)
                 });
                 await this.store.setPlayerStatus(tx, challengeId, winner, "WINNER");
                 const updated = await this.store.updateChallenge(tx, challengeId, {
@@ -1852,7 +1880,9 @@ export default class ChallengeService {
         const prevChampion = challenge.champion_id;
         const streak = winner === prevChampion
             ? (challenge.champion_streak || 0) + 1 : 1;
-        const bonus = kingStreakBonusUnits(challenge.entry_fee, streak);
+        const feeBps = await this._feeBps(tx);
+        const bonus = kingStreakBonusUnits(
+            challenge.entry_fee, streak, feeBps);
         // The loser is read BEFORE the settlement, because the
         // settlement removes them from the table below - and
         // the rating hook needs both seats of this match.
@@ -1862,7 +1892,7 @@ export default class ChallengeService {
             .find((id) => id !== winner);
         if (challenge.entry_fee > 0) {
             await this.store.settleToWinner(tx, challenge.id, winner,
-                winnerPayoutUnits(challenge.entry_fee, 2), bonus);
+                winnerPayoutUnits(challenge.entry_fee, 2, feeBps), bonus);
         }
         // The match is decided: finish the table and move the
         // rating (ranked only; a forfeit win counts like a
@@ -1872,7 +1902,8 @@ export default class ChallengeService {
             matchId: challenge.current_match_id,
             winnerId: winner,
             loserId: loser || null,
-            winnerPayoutUnits: kingPayoutUnits(challenge.entry_fee, streak)
+            winnerPayoutUnits: kingPayoutUnits(
+                challenge.entry_fee, streak, feeBps)
         });
         if (loser) {
             await this.store.setPlayerStatus(tx, challenge.id, loser, "ELIMINATED");
@@ -2003,7 +2034,7 @@ export default class ChallengeService {
                     const survivors = await this._bracketSurvivors(tx,
                         challenge.id);
                     survivorPayout = winnerPayoutUnits(challenge.entry_fee,
-                        survivors);
+                        survivors, await this._feeBps(tx));
                     await this.store.settleToWinner(tx, challenge.id, champion,
                         survivorPayout, 0);
                     await this.store.setPlayerStatus(tx, challengeId, champion, "WINNER");
@@ -2034,9 +2065,10 @@ export default class ChallengeService {
 
             // DUEL / PRACTICE, one table.
             const loser = ids.find((id) => id !== winnerId);
+            const feeBps = await this._feeBps(tx);
             if (challenge.entry_fee > 0) {
                 await this.store.settleToWinner(tx, challenge.id, winnerId,
-                    winnerPayoutUnits(challenge.entry_fee, 2), 0);
+                    winnerPayoutUnits(challenge.entry_fee, 2, feeBps), 0);
             }
             // The match is decided: finish the table and move the
             // rating (ranked only - a Practice table finishes
@@ -2047,7 +2079,7 @@ export default class ChallengeService {
                 winnerId,
                 loserId: loser || null,
                 winnerPayoutUnits:
-                    winnerPayoutUnits(challenge.entry_fee, 2)
+                    winnerPayoutUnits(challenge.entry_fee, 2, feeBps)
             });
             await this.store.setPlayerStatus(tx, challengeId, winnerId, "WINNER");
             if (loser) {

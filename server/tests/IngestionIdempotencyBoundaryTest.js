@@ -485,9 +485,10 @@ section("A. Phase 0 - the CP261 baseline, and the REAL path");
     // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055).
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("A3 migrations = 55",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55);
+            .filter((f) => f.endsWith(".sql")).length === 56);
 
     // ---- CP261's four identity findings, RE-MEASURED ----
     const src = withoutComments(read(INGEST));
@@ -2671,11 +2672,12 @@ section("S. Phase 18 - database integrity, by layer");
     // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055); this checkpoint still added none.
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("S8 NO MIGRATION WAS ADDED - 55, unchanged. Nothing "
         + "measured here demonstrated a database integrity "
         + "gap that a constraint would close",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55);
+            .filter((f) => f.endsWith(".sql")).length === 56);
 }
 
 

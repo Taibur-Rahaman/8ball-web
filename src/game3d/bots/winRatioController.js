@@ -31,12 +31,15 @@ export const WIN_RATIO_MIN_MATCHES = 5;
  * Stake may change per match, so the target is re-read from the
  * latest stake each time.
  */
-export function createWinRatioController({ window = WIN_RATIO_WINDOW_DEFAULT, stakeUsdt = 0 } = {}) {
+export function createWinRatioController({ window = WIN_RATIO_WINDOW_DEFAULT, stakeUsdt = 0, winTargetBands = null } = {}) {
     const history = []; // booleans: did the PLAYER win?
     let stake = Number(stakeUsdt) || 0;
 
     function target() {
-        return targetPlayerWinForStake(stake);
+        // winTargetBands is the backend-configured override
+        // (co-founder decision #8), handed in by server code
+        // only; null = the defaults in hiddenPoint.js.
+        return targetPlayerWinForStake(stake, winTargetBands);
     }
 
     return {

@@ -2904,9 +2904,10 @@ section("S. Phase 17 - production closure re-audit");
     // 13 Dec 2026 RE-BASELINE (cluster A): 35 -> 55. Migrations
     // 036-055 were added deliberately by later work (latest:
     // 053, 054, 055); this checkpoint still added none.
+    // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     check("S9 NO MIGRATION was added - still 55",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 55);
+            .filter((f) => f.endsWith(".sql")).length === 56);
 
     check("S10 REPLAY DETECTION IS STILL NOT PRESENT - measured "
         + "over the delivery path; the payout subtree's "

@@ -138,6 +138,11 @@ const EXPECTED_TABLES = [
     // 037: the platform fee record. Missing here since 037 landed,
     // so check 14 failed on every run; added 2026-12-07.
     "platform_fees",
+    // RE-BASELINED 2026-12-14 (platform config, decisions
+    // #6/#8): 056 admin-changeable fee + AI win-target bands
+    // and their append-only change audit. No money table.
+    "platform_settings",
+    "platform_settings_audit",
     // RE-BASELINED 2026-12-13 (Step 2): WS5 player skill points.
     "player_skill_points",
 
@@ -576,7 +581,11 @@ const MIGRATIONS = [
     // 055 chat reporting / blocking / admin mute - two tables
     // (chat_reports, chat_blocks) and a hidden_at marker on
     // chat_messages. No money table touched.
-    "055_chat_moderation.sql"
+    "055_chat_moderation.sql",
+    // RE-BASELINED 2026-12-14 (platform config,
+    // decisions #6/#8): 056 platform settings +
+    // audit tables. No money table touched.
+    "056_platform_config.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -825,7 +834,9 @@ try {
         got.includes("users") && got.includes("refresh_tokens"));
 
     // Every table empty - the schema came from migrations, the
-    // data came from nowhere.
+    // data came from nowhere. (056 seeds nothing: the config
+    // defaults live in PlatformConfigService, so this zero
+    // still holds - 2026-12-14.)
     let totalRows = 0;
 
     for (const t of EXPECTED_TABLES) {
@@ -1202,7 +1213,11 @@ try {
         // exactly the idx_% indexes 054 creates.
         "idx_notifications_dedupe",
         "idx_notifications_user_recent",
-        "idx_notifications_user_unread"
+        "idx_notifications_user_unread",
+        // RE-BASELINED 2026-12-14 (platform config, decisions
+        // #6/#8): 056 - the audit newest-first index is the
+        // only idx_% index 056 creates.
+        "idx_platform_settings_audit_key_recent"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

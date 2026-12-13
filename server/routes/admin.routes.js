@@ -3,12 +3,20 @@ import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
 import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
 import FairPlayService from "../services/FairPlayService.js";
+import {
+    getPlatformConfig,
+    updatePlatformConfig,
+    listPlatformConfigAudit
+} from "../services/PlatformConfigService.js";
 
 /**
  * Admin panel API - /api/admin
  *
  * READ-MOSTLY. The only writes here are account status changes
- * (suspend / reinstate). No endpoint in this file moves money:
+ * (suspend / reinstate) and platform config changes (the fee
+ * and the AI win-target bands, co-founder decisions #6/#8 -
+ * validated and audited by PlatformConfigService). No endpoint
+ * in this file moves money:
  * deposits are credited only by the provider webhook path,
  * withdrawals only by the payout path, matches only by
  * MatchSettlementService. The panel shows the ledger; it does not
@@ -506,6 +514,56 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
             recent: recent.rows.map((r) => ({ id: r.id, kind: r.source_kind, sourceId: r.source_id,
                 gross: num(r.gross), fee: num(r.fee), feeBps: r.fee_bps, createdAt: r.created_at }))
         });
+    }));
+
+    // ---- platform config (decisions #6 + #8) ----
+    //
+    // The platform fee (bps) and the AI win-target bands,
+    // changeable from the admin panel without a deploy. The
+    // whole router is already behind authenticate +
+    // PLATFORM_ADMIN; validation bounds and the audit row live
+    // in PlatformConfigService. The win-target bands are
+    // admin-only data (decision #9): they are returned here
+    // and nowhere else - no player-facing payload carries them.
+
+    router.get("/config", safe(async (req, res) => {
+        const config = await getPlatformConfig(db);
+        res.json({ success: true, config });
+    }));
+
+    router.put("/config", safe(async (req, res) => {
+        const body = req.body && typeof req.body === "object"
+            ? req.body : {};
+        const change = {};
+        if (Object.hasOwn(body, "platformFeeBps")) {
+            change.platformFeeBps = body.platformFeeBps;
+        }
+        if (Object.hasOwn(body, "aiWinTargetBands")) {
+            change.aiWinTargetBands = body.aiWinTargetBands;
+        }
+        const result = await updatePlatformConfig(
+            db, change, req.userId);
+        if (!result.ok) {
+            return res.status(400).json({
+                success: false,
+                error: result.error,
+                detail: result.detail
+            });
+        }
+        console.log(
+            `[admin] ${req.userId} config change: ` +
+            (result.changed.join(", ") || "none (already current)"));
+        res.json({
+            success: true,
+            config: result.config,
+            changed: result.changed
+        });
+    }));
+
+    router.get("/config/audit", safe(async (req, res) => {
+        const audit = await listPlatformConfigAudit(
+            db, req.query.limit);
+        res.json({ success: true, audit });
     }));
 
     return router;
