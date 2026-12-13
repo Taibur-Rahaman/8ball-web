@@ -261,7 +261,14 @@ export const FIXED_TIMESTEP = 1 / 480;
 // (tab backgrounded, breakpoint hit), do not try to catch up on
 // every missed step at once. Must exceed the 8 substeps a normal
 // 60fps frame needs, or the accumulator is permanently behind.
-export const MAX_STEPS_PER_FRAME = 16;
+//
+// 32 (raised from 16 on 2026-12-14): 32/480 = 66.7ms of
+// simulation per rendered frame, so play stays real-time down
+// to ~15fps. At 16 the ceiling was 33.3ms/frame and every
+// device under 30fps played the whole shot - and the turn
+// handover timed off it - in slow motion. Per-step physics is
+// unchanged; only how many steps one frame may run.
+export const MAX_STEPS_PER_FRAME = 32;
 
 // ------------------------------------------------------------
 // Sleep threshold

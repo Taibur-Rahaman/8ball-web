@@ -82,11 +82,13 @@ export default class NetworkManager {
                     });
                 },
 
-                // Start on polling and let Socket.IO upgrade.
-                // Forcing websocket-only breaks behind proxies
-                // and hides handshake errors behind an opaque
-                // socket close.
-                transports: ["polling", "websocket"],
+                // Websocket first (2026-12-14): the common case
+                // should not pay long-polling latency on shot
+                // acceptance while an upgrade is negotiated.
+                // Polling stays as the fallback for proxies or
+                // carriers that break the websocket handshake -
+                // this is not websocket-only.
+                transports: ["websocket", "polling"],
 
                 reconnection: true,
                 reconnectionAttempts: Infinity,

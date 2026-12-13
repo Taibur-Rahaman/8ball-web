@@ -4636,7 +4636,7 @@ try {
                 "src/game3d/gameplay/TurnController3D.js");
             return /FIXED_TIMESTEP\s*=\s*1\s*\/\s*480/
                     .test(physics) &&
-                /MAX_STEPS_PER_FRAME\s*=\s*16/.test(physics) &&
+                /MAX_STEPS_PER_FRAME\s*=\s*32/ /* re-baselined 2026-12-14: cap 16 -> 32, real-time to ~15fps */.test(physics) &&
                 /REST_SPEED\s*=\s*0\.02/.test(physics) &&
                 /BALL_FRICTION\s*=\s*0\.18/.test(physics) &&
                 /BALL_RESTITUTION\s*=\s*0\.94/.test(physics) &&

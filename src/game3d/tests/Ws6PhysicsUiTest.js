@@ -43,7 +43,8 @@ import { TOUCH_IMPULSE } from "../game/ContactTracker.js";
 import {
     shouldRattleOut,
     RATTLE_MIN_SPEED,
-    RATTLE_LATERAL_FRACTION
+    RATTLE_LATERAL_FRACTION,
+    RATTLE_COOLDOWN_SUBSTEPS
 } from "../gameplay/PocketController.js";
 import { computeRackPositions, HEAD_SPOT_Z } from "../balls/PoolRack.js";
 import { TurnClock, SHOT_CLOCK_WARNING_SECONDS } from "../network/TurnClock.js";
@@ -317,6 +318,12 @@ section("A. ShotInput: the button's power and its gates");
         canShootInput({ hasFired: false, cueResting: true, ballInHand: true, turnCanAim: true, humanMayAct: true }) === false &&
         canShootInput({ hasFired: false, cueResting: true, ballInHand: false, turnCanAim: false, humanMayAct: true }) === false &&
         canShootInput({ hasFired: false, cueResting: true, ballInHand: false, turnCanAim: true, humanMayAct: false }) === false);
+    // 2026-12-14: SHOOT readiness includes the called pocket
+    // and the network gate; both default open for offline.
+    check("A8 pocket-call and network terms can refuse a shot",
+        canShootInput({ hasFired: false, cueResting: true, ballInHand: false, turnCanAim: true, humanMayAct: true, pocketReady: false }) === false &&
+        canShootInput({ hasFired: false, cueResting: true, ballInHand: false, turnCanAim: true, humanMayAct: true, networkReady: false }) === false &&
+        canShootInput({ hasFired: false, cueResting: true, ballInHand: false, turnCanAim: true, humanMayAct: true, pocketReady: true, networkReady: true }) === true);
 }
 
 // ============================================================
@@ -702,6 +709,59 @@ section("F. Pocket rattle: fast + off-centre rattles out");
 
     check("F9 a fast dead-centre arrival is NOT reflected",
         pockets._rattleOut(centreBall, { index: 0 }) === false);
+
+    // The cooldown the rattle armed must not outlive its purpose.
+    // It only ever ticked down while the ball overlapped a sensor,
+    // and neither beginShot() nor reset() cleared it - so a
+    // rattled ball kept capture immunity across shots and games,
+    // and its next legitimate pot was suppressed.
+    check("F10 the rattle armed the capture cooldown",
+        pockets._rattleCooldown.get(stubBall) ===
+            RATTLE_COOLDOWN_SUBSTEPS,
+        `cooldown=${pockets._rattleCooldown.get(stubBall)}`);
+
+    pockets.beginShot();
+
+    check("F11 beginShot clears the rattle cooldown",
+        pockets._rattleCooldown.size === 0,
+        `size=${pockets._rattleCooldown.size}`);
+
+    pockets._rattleCooldown.set(stubBall, RATTLE_COOLDOWN_SUBSTEPS);
+    pockets.reset();
+
+    check("F12 reset clears the rattle cooldown",
+        pockets._rattleCooldown.size === 0,
+        `size=${pockets._rattleCooldown.size}`);
+
+    // Within the shot: still inside a sensor, the cooldown ticks
+    // down and holds; observed outside every sensor, the ball has
+    // finished leaving and is re-armed at once.
+    const realBall = g.rack.objectBalls[0];
+    const pocket0 = g.physicsWorld.colliders.pockets[0];
+
+    pockets._rattleCooldown.set(realBall, RATTLE_COOLDOWN_SUBSTEPS);
+    realBall.stop();
+    realBall.body.setTranslation(
+        { x: pocket0.x, y: realBall.radius, z: pocket0.z }, true);
+    // One substep, so the sensor pair exists for detect() to see.
+    g.physicsWorld.step(1 / 480, () => pockets.detect());
+
+    check("F13a still inside the sensor: cooldown ticks down, " +
+        "capture still suppressed",
+        pockets._rattleCooldown.get(realBall) ===
+            RATTLE_COOLDOWN_SUBSTEPS - 1 &&
+        !pockets.isAnimating(realBall),
+        `cooldown=${pockets._rattleCooldown.get(realBall)}`);
+
+    realBall.stop();
+    realBall.body.setTranslation(
+        { x: 0, y: realBall.radius, z: 0 }, true);
+    g.physicsWorld.step(1 / 480, () => pockets.detect());
+
+    check("F13b observed outside every sensor: re-armed, the " +
+        "remaining cooldown is spent",
+        !pockets._rattleCooldown.has(realBall),
+        `cooldown=${pockets._rattleCooldown.get(realBall)}`);
 }
 
 // ============================================================

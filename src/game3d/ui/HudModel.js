@@ -146,6 +146,15 @@ export function buildHudModel(rules, extra = {}) {
         // banner says about why. Null offline and between shots.
         timeoutNotice = null,
 
+        // ---- WHY THE SHOT DID NOT FIRE (2026-12-14) ----
+        //
+        // Set by GameplayScene when a shot attempt is refused
+        // (opponent's turn, reconnecting, clock out, server
+        // rejection). Display only; the scene owns expiry and
+        // hands over null once it has passed. Null when the
+        // last attempt was not refused.
+        shotNotice = null,
+
         // The local player may pick the cue ball up for the break
         // (2026-12-08). Decided by the scene; only a hint is shown.
         breakPlacement = false,
@@ -289,6 +298,9 @@ export function buildHudModel(rules, extra = {}) {
         shotCount: rules.shotCount,
         timeoutNotice: timeoutNotice && !rules.gameOver
             ? timeoutNotice
+            : null,
+        shotNotice: shotNotice && !rules.gameOver
+            ? shotNotice
             : null
     };
 
@@ -358,8 +370,24 @@ export function buildShotMessage(model) {
         return null;
     }
 
-    // The newest thing that happened at the table: nobody shot,
-    // the clock ran out. It stays until the next shot clears it.
+    // The newest thing that happened at the table is the
+    // player's own refused attempt (2026-12-14): say why the
+    // shot did not fire instead of leaving a silent control.
+    // Keyed on its sequence so a repeat refusal re-shows.
+    if (model.shotNotice) {
+
+        return {
+            title: model.shotNotice.title,
+            detail: model.shotNotice.detail || null,
+            tone: "bad",
+            key: `notice:${model.shotNotice.seq}`,
+            ms: 2500
+        };
+
+    }
+
+    // Nobody shot, the clock ran out. It stays until the next
+    // shot clears it.
     if (model.timeoutNotice) {
         return timeoutMessage(model.timeoutNotice);
     }

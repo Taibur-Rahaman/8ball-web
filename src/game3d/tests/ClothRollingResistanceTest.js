@@ -457,9 +457,10 @@ section("B. the write is clamped, deadbanded and never reversing");
 // ============================================================
 //
 // B1 is not decorative. simulatedDelta is capped at
-// MAX_STEPS_PER_FRAME * FIXED_TIMESTEP = 33.3ms, and
-// a * 0.0333 = 0.0252 - LARGER than REST_SPEED. A ball in the
-// 0.020-0.025 u/s band on a capped frame is exactly the case
+// MAX_STEPS_PER_FRAME * FIXED_TIMESTEP = 66.7ms (cap raised
+// 16 -> 32 on 2026-12-14), and a * 0.0667 = 0.0504 - LARGER
+// than REST_SPEED. A ball in the 0.020-0.050 u/s band on a
+// capped frame is exactly the case
 // where an unclamped subtraction sends it backwards.
 //
 // MUTATION: drop the Math.max(0, ...) clamp and B1 fails on the

@@ -35,6 +35,19 @@ export const REST_STABLE_TIME = 0.28;
 // break settles in well under this.
 export const MAX_SHOT_TIME = 30;
 
+// Safety net for the stroke itself. SHOOTING is meant to last
+// only until cue contact (~0.435s), when ballsStruck() moves
+// the machine on. If contact never lands - executeShot()
+// returned null because power was overwritten mid-stroke, a
+// rejection reset the shot, hasFired was already true -
+// nothing else ever leaves SHOOTING: update() watched only
+// BALLS_MOVING and ready() promotes only from WAITING /
+// SHOT_COMPLETE, so canAim() stayed false forever and the
+// game deadlocked short of leaving. Generous against the
+// stroke, and measured in the same simulated time update()
+// is fed, so a slow device gets more wall clock, not less.
+export const MAX_SHOOTING_TIME = 2;
+
 export default class TurnController3D {
 
     /**
@@ -54,12 +67,20 @@ export default class TurnController3D {
 
         this.restTimer = 0;
         this.shotTimer = 0;
+        this.shootingTimer = 0;
 
         this.shotCount = 0;
         this.lastSummary = null;
 
         this.onStateChange = null;
         this.onShotComplete = null;
+
+        // Optional scene hook for the SHOOTING watchdog (see
+        // update()): the machine recovers to AIMING on its own,
+        // but only the scene can reset the shot controller
+        // (power / hasFired) that stranded the stroke. Null -
+        // the default - still recovers the state machine.
+        this.onShootingTimeout = null;
 
     }
 
@@ -155,6 +176,7 @@ export default class TurnController3D {
 
         this.shotTimer = 0;
         this.restTimer = 0;
+        this.shootingTimer = 0;
 
         return true;
 
@@ -170,6 +192,8 @@ export default class TurnController3D {
         }
 
         this.shotCount += 1;
+
+        this.shootingTimer = 0;
 
         this._setState(SHOT_STATE.BALLS_MOVING);
 
@@ -209,6 +233,38 @@ export default class TurnController3D {
      * @param {number} delta - seconds
      */
     update(delta) {
+
+        if (this.state === SHOT_STATE.SHOOTING) {
+
+            this.shootingTimer += delta;
+
+            if (this.shootingTimer < MAX_SHOOTING_TIME) {
+                return;
+            }
+
+            // The stroke never landed. No impulse was applied,
+            // so there is no shot to complete and no summary to
+            // evaluate - recover straight to AIMING, the same
+            // playable state cancelPowering() returns to. State
+            // first, callback second: if the scene hook throws,
+            // the machine is already unstuck.
+            console.warn(
+                "TurnController: SHOOTING exceeded " +
+                `${MAX_SHOOTING_TIME}s without cue contact; ` +
+                "recovered to AIMING."
+            );
+
+            this.shootingTimer = 0;
+
+            this._setState(SHOT_STATE.AIMING);
+
+            if (this.onShootingTimeout) {
+                this.onShootingTimeout();
+            }
+
+            return;
+
+        }
 
         if (this.state !== SHOT_STATE.BALLS_MOVING) {
             return;
@@ -273,6 +329,7 @@ export default class TurnController3D {
         this.state = SHOT_STATE.WAITING;
         this.restTimer = 0;
         this.shotTimer = 0;
+        this.shootingTimer = 0;
 
     }
 

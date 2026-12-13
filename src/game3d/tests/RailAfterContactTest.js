@@ -31,6 +31,10 @@
 //      rail it is built on, so a ball frozen to a rail and pushed
 //      into that rail's own jaw has not been driven to a rail, while
 //      the jaw across the pocket is another rail and counts
+//   F  a cushion met in the SAME substep as the hit counts: it is
+//      causally after contact, and discounting it was a false foul.
+//      Unless the ball was already on that cushion before the hit -
+//      frozen to it, or the cue ball still on its kick cushion
 //
 // The production GameplayScene headless (the class the server
 // resolves every paid shot with), nothing mocked. "The old reading"
@@ -144,6 +148,9 @@ function shoot(dir, speed, english = [0, 0]) {
     // Taken where the tracker takes its own: on the shot's first
     // update, once the physics has placed every collider.
     let clearAtStart = null;
+    // The tracker's rail reading in the very update that first
+    // sees the hit - section F's same-substep evidence.
+    let railAtHit = null;
     const update = t.update.bind(t);
     t.update = () => {
         if (clearAtStart === null) {
@@ -151,6 +158,13 @@ function shoot(dir, speed, english = [0, 0]) {
         }
         const before = t.firstContactBall;
         update();
+        if (before === null && t.firstContactBall !== null &&
+            railAtHit === null) {
+            railAtHit = {
+                rail: t.railContact,
+                balls: [...t.railBalls]
+            };
+        }
         for (const ball of g.rack.balls) {
             if (!ball.collider) continue;
             world().contactPairsWith(ball.collider, (other) => {
@@ -181,6 +195,7 @@ function shoot(dir, speed, english = [0, 0]) {
         railBalls: [...t.railBalls],
         holding: [...(t.touching || new Map()).keys()].map((b) => b.number),
         old,
+        railAtHit,
         clearAtStart,
         result,
         foul: result ? result.foul : null,
@@ -468,6 +483,111 @@ section("E. a rail is the whole cushion, pocket jaws included");
 
     check("E2b pushed into the bottom rail's jaw across the same pocket: driven to a rail",
         across.frozen && across.rail === true, JSON.stringify(across));
+}
+
+// ============================================================
+section("F. a cushion in the hit's own substep counts");
+// ============================================================
+//
+// afterHit only becomes true the update AFTER the hit, and rail
+// credit used to wait for it - so a cushion push in the contact
+// substep itself was discounted and the ball held on that rail.
+// Causally that push is after contact. It counts now, for object
+// balls and for the cue ball alike, unless the ball was already
+// on that cushion before the hit.
+
+{
+    // A real shot: the cue ball grazes ball 5 and meets the right
+    // cushion in the same substep (old.atHit - a cushion push in
+    // the hit substep). The credit is already there in that
+    // update, and it is the cue ball's: no object ball is in
+    // railBalls yet.
+    setup([{ n: 5, x: LIM_X - 0.15, z: 0.4 }],
+        { x: LIM_X - 0.09, z: -0.8 });
+    const graze = shoot({ x: 0.15, z: 1 }, 10);
+
+    check("F1 the cue ball meets a cushion in the hit substep: " +
+        "driven to a rail, credited in that same update",
+        graze.first === 5 && graze.old.atHit &&
+        graze.railAtHit !== null && graze.railAtHit.rail === true &&
+        graze.railAtHit.balls.length === 0,
+        `first ${graze.first} atHit ${graze.old.atHit} ` +
+        `railAtHit ${JSON.stringify(graze.railAtHit)}`);
+
+    // The same shape played so the cue ball is on the cushion
+    // BEFORE it reaches its ball, and still on it at the hit: a
+    // kick cushion, held from before the hit, and the push in
+    // the hit substep earns nothing.
+    setup([{ n: 5, x: LIM_X - 0.2, z: 0.4 }],
+        { x: LIM_X - 0.06, z: -0.8 });
+    const kick = shoot({ x: 0.1, z: 1 }, 18);
+
+    check("F2 the cue ball already on its kick cushion at the " +
+        "hit: the same-substep push earns no rail",
+        kick.first === 5 && kick.old.cueBefore && kick.old.atHit &&
+        kick.railAtHit !== null && kick.railAtHit.rail === false,
+        `first ${kick.first} cueBefore ${kick.old.cueBefore} ` +
+        `atHit ${kick.old.atHit} ` +
+        `railAtHit ${JSON.stringify(kick.railAtHit)}`);
+}
+
+{
+    // An object ball driven into a rail within the contact
+    // substep. Measured, a real shot cannot quite produce it
+    // here: the solver's cushion pair only exists once the ball
+    // is within its prediction distance of the cushion, and
+    // that distance is inside FROZEN_GAP - so a ball close
+    // enough to push the cushion in the contact substep looks
+    // frozen, and a ball clearly off the cushion pushes it the
+    // substep after, which always counted. The tracker reading
+    // is still pinned, the way section E pins its jaw: the
+    // frozen snapshot is taken with ball 5 clearly off the
+    // cushion, then the ball is moved to where the contact
+    // substep finds it, cue ball touching it, both moving in.
+    const t = g.contacts;
+    const ball5 = () => g.rack.objectBalls.find((b) => b.number === 5);
+
+    const arrange = (snapshotGap) => {
+        setup([{ n: 5, x: LIM_X - snapshotGap, z: 0.4 }],
+            { x: -1.5, z: -3.0 });
+        t.reset();
+        g.physicsWorld.step(1 / 60, () => t.update());
+        const heldAtSnapshot = t.touching.has(ball5());
+        put(ball5(), LIM_X - 0.004, 0.4);
+        put(g.rack.cueBall, LIM_X - 0.004 - 2 * R + 0.01, 0.4);
+        g.rack.cueBall.body.setLinvel({ x: 30, y: 0, z: 0 }, true);
+        ball5().body.setLinvel({ x: 15, y: 0, z: 0 }, true);
+        let updates = 0;
+        g.physicsWorld.step(1 / 480, () => {
+            updates += 1;
+            t.update();
+        });
+        return {
+            heldAtSnapshot,
+            updates,
+            first: t.firstContactBall,
+            rail: t.railContact,
+            balls: [...t.railBalls]
+        };
+    };
+
+    const driven = arrange(0.02);
+
+    check("F3 an object ball pushed into a rail in the contact " +
+        "substep, not frozen to it: driven to a rail",
+        driven.heldAtSnapshot === false && driven.updates === 1 &&
+        driven.first === 5 && driven.rail === true &&
+        driven.balls.includes(5),
+        JSON.stringify(driven));
+
+    const frozen = arrange(0.004);
+
+    check("F4 the same substep with the ball frozen to that " +
+        "rail at the shot's start: not driven to it",
+        frozen.heldAtSnapshot === true && frozen.updates === 1 &&
+        frozen.first === 5 && frozen.rail === false &&
+        frozen.balls.length === 0,
+        JSON.stringify(frozen));
 }
 
 sim.dispose();

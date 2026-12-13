@@ -58,8 +58,18 @@
 // classic soft safety that is a foul everywhere else. Now a ball
 // meeting a cushion counts only when:
 //
-//   - the first ball has been hit, in an EARLIER substep. A cushion
-//     met in the same substep as the hit is not "after" it.
+//   - the first ball has been hit - in an earlier substep, or in
+//     THIS one. A cushion met in the same substep as the hit used
+//     not to count, on the reading that it was not "after" it;
+//     but an object ball a hair off a rail, struck firmly into it
+//     within the contact substep, reached that rail because of
+//     the hit and for no other reason, and calling that a foul
+//     was a false one. Causally it is after contact, so it
+//     counts - for the cue ball too, unless the cue ball was
+//     already on that cushion before the hit (frozen to it, or
+//     off it on a kick and not yet away), which the second
+//     condition already holds. A cushion met before any hit -
+//     the kick on the way in - still never counts.
 //   - the ball was not touching that cushion when the shot began
 //     (FROZEN_GAP), nor met it before the hit - or it has been off
 //     it since (LEAVE_GAP) and come back.
@@ -256,7 +266,11 @@ export default class ContactTracker {
         // the same thing).
         this.touching = null;
 
-        // Cushions count from the update after the first hit.
+        // True from the update after the first hit. Rail credit
+        // no longer waits for it - a cushion met in the hit's own
+        // substep counts (see the header) - but the field stays:
+        // it is the tracker's record of which side of the hit
+        // substep the shot is on, and tests set it directly.
         this.afterHit = false;
 
     }
@@ -414,17 +428,29 @@ export default class ContactTracker {
                         return;
                     }
 
-                    // Before the hit, or in its substep: not after
-                    // it. The ball is on this cushion now, so it
-                    // must leave and come back to count.
-                    if (!this.afterHit) {
+                    // Before the hit: not after it, ever. The ball
+                    // is on this cushion now, so it must leave and
+                    // come back to count. firstContactBall is
+                    // settled above, before this loop, so "no hit
+                    // yet" is exactly firstContactBall === null -
+                    // a hit in THIS substep is already known here,
+                    // and a cushion met in that substep counts
+                    // (see the header): an object ball can only
+                    // have been driven there by the hit, and the
+                    // cue ball counts too unless it was already
+                    // held on this rail from before the hit.
+                    if (this.firstContactBall === null) {
                         this._hold(ball, other);
                         return;
                     }
 
                     // Frozen to this rail, or on it since before the
                     // hit, and not off it since - wherever along it,
-                    // jaws included.
+                    // jaws included. This is also what keeps a
+                    // same-substep push from counting for a ball
+                    // that was already on the cushion: frozen balls
+                    // nudged in, and a cue ball still on its kick
+                    // cushion when it reaches its ball.
                     const held = this.touching.get(ball);
 
                     if (held && held.has(this._railFor(other))) {

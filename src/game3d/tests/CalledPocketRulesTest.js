@@ -491,6 +491,112 @@ section("K. GameRules does not repair a malformed call");
         `pocketedIn=${JSON.stringify(res.pocketedIn)}`);
 }
 
+// ============================================================
+section("L. the first ball struck decides too");
+// ============================================================
+//
+// A potted 8 never reaches _detectFouls, so the foul in how the
+// shot was PLAYED has to be answered by _resolveEightBall. It
+// used not to be: cleared group, opponent's ball first, 8 in the
+// called pocket was a WIN. Precedence mirrors _detectFouls, with
+// the called pocket last: SCRATCH > CUE_BALL_OFF_TABLE >
+// NO_CONTACT > EIGHT_BALL_EARLY > WRONG_BALL >
+// EIGHT_BALL_WRONG_POCKET. Player 2 in clearedGame() is on
+// SOLIDS, so 9 is an opponent's ball.
+
+{
+    const res = playShot(clearedGame(), {
+        firstContact: 9, potted: [[EIGHT_BALL, 3]], call: 3
+    });
+
+    check("L1 an opponent's ball first, then the 8 in the " +
+        "CALLED pocket, LOSES",
+        res.gameOver === true && res.winner === 1,
+        `winner=${res.winner}`);
+
+    check("L2 reported as WRONG_BALL, foul and not legal",
+        res.legal === false && res.foul === true &&
+        res.foulReason === FOUL_REASON.WRONG_BALL,
+        `reason=${res.foulReason}`);
+}
+
+{
+    const res = playShot(clearedGame(), {
+        potted: [[EIGHT_BALL, 3]], call: 3
+    });
+
+    check("L3 no contact at all, then the 8 in the called " +
+        "pocket, LOSES as NO_CONTACT",
+        res.gameOver === true && res.winner === 1 &&
+        res.legal === false &&
+        res.foulReason === FOUL_REASON.NO_CONTACT,
+        `winner=${res.winner} reason=${res.foulReason}`);
+}
+
+{
+    // Scratch keeps its precedence over the wrong ball.
+    const res = playShot(clearedGame(), {
+        firstContact: 9,
+        potted: [[EIGHT_BALL, 3]],
+        call: 3,
+        scratch: true
+    });
+
+    check("L4 a scratch outranks the wrong ball in the " +
+        "reported reason",
+        res.winner === 1 &&
+        res.foulReason === FOUL_REASON.SCRATCH,
+        `reason=${res.foulReason}`);
+}
+
+{
+    // And the wrong ball outranks the wrong pocket: how the
+    // shot was played is judged before where the 8 went.
+    const res = playShot(clearedGame(), {
+        firstContact: 9, potted: [[EIGHT_BALL, 3]], call: 5
+    });
+
+    check("L5 the wrong ball outranks the wrong pocket",
+        res.winner === 1 &&
+        res.foulReason === FOUL_REASON.WRONG_BALL,
+        `reason=${res.foulReason}`);
+}
+
+{
+    // No contact outranks an early 8, as in _detectFouls.
+    const rules = new GameRules({ callShots: false });
+
+    playShot(rules, { firstContact: 1, rail: true });
+
+    const res = playShot(rules, {
+        potted: [[EIGHT_BALL, 3]], call: 3
+    });
+
+    check("L6 no contact outranks EIGHT_BALL_EARLY",
+        res.gameOver === true && res.legal === false &&
+        res.foulReason === FOUL_REASON.NO_CONTACT,
+        `reason=${res.foulReason}`);
+}
+
+{
+    // An early 8 keeps its precedence over the wrong ball, as
+    // it always has: the group was not clear, so the 8 was not
+    // the player's to pot whoever was struck first.
+    const rules = new GameRules({ callShots: false });
+
+    playShot(rules, { firstContact: 1, rail: true });
+    playShot(rules, { firstContact: 2, potted: [[2, 0]] });
+
+    const res = playShot(rules, {
+        firstContact: 9, potted: [[EIGHT_BALL, 3]], call: 3
+    });
+
+    check("L7 an early 8 outranks the wrong ball",
+        res.gameOver === true && res.winner === 1 &&
+        res.foulReason === FOUL_REASON.EIGHT_BALL_EARLY,
+        `winner=${res.winner} reason=${res.foulReason}`);
+}
+
 real.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exit(failed === 0 ? 0 : 1);

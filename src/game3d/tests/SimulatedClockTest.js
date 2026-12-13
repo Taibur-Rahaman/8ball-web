@@ -15,8 +15,12 @@
 //                                remaining accumulator when it
 //                                hits that cap. So the simulation
 //                                advances at most
-//                                16 * 1/480 = 33.3ms per frame,
-//                                however long the frame took.
+//                                MAX_STEPS_PER_FRAME * 1/480 per
+//                                frame, however long it took.
+//                                (16 steps = 33.3ms when this bug
+//                                was found; re-baselined
+//                                2026-12-14 to 32 = 66.7ms, real-
+//                                time down to ~15fps.)
 //
 //   turn.update(delta)           UNCAPPED. shotTimer += delta,
 //                                measured against MAX_SHOT_TIME
@@ -25,7 +29,7 @@
 //
 // At 60fps the two agree exactly. Under load they diverge without
 // bound. Measured in a real two-browser run at ~1.5s per frame:
-// the simulation advanced 33.3ms while the watchdog counted
+// the simulation advanced 33.3ms (the then cap) while the watchdog counted
 // 1500ms, so the watchdog force-completed the shot after roughly
 // 0.67s of simulated play - about 8% of a break, with the cue
 // ball still short of the rack. GameRules then judged THAT board
@@ -33,7 +37,8 @@
 //
 // THE FIX: step() feeds turn.update() the simulated delta,
 // derived from the step count the physics stepper already
-// returns. Above ~30fps this changes nothing.
+// returns. Above the cap's real-time floor (~15fps since the
+// 2026-12-14 re-baseline) this changes nothing.
 //
 // Run: node src/game3d/tests/SimulatedClockTest.js
 
@@ -120,8 +125,8 @@ console.log("\nSIMULATED CLOCK\n");
 // ============================================================
 {
     check(
-        "A1 physics cannot advance more than 33.3ms per frame",
-        Math.abs(MAX_SIM_PER_FRAME - 1 / 30) < 1e-9,
+        "A1 physics cannot advance more than 66.7ms per frame",
+        Math.abs(MAX_SIM_PER_FRAME - 1 / 15) < 1e-9,
         `MAX_SIM_PER_FRAME=${MAX_SIM_PER_FRAME}`
     );
 
@@ -136,7 +141,7 @@ console.log("\nSIMULATED CLOCK\n");
     const slow = simulateStepper(1.5, 0);
 
     check(
-        "A3 a 1.5s frame still advances only 33.3ms",
+        "A3 a 1.5s frame still advances only 66.7ms",
         Math.abs(slow.steps * FIXED_TIMESTEP - MAX_SIM_PER_FRAME)
             < 1e-9,
         `steps=${slow.steps}`
@@ -188,8 +193,8 @@ console.log("\nSIMULATED CLOCK\n");
     );
 
     check(
-        "B3 but under 1s of SIMULATED play - the shot is truncated",
-        simulated < 1,
+        "B3 but under 2s of SIMULATED play - the shot is truncated",
+        simulated < 2,
         `simulated=${simulated.toFixed(3)}s (a break needs ~8s)`
     );
 }
@@ -228,7 +233,11 @@ console.log("\nSIMULATED CLOCK\n");
 
     check(
         "C2 the watchdog now measures simulated time",
-        Math.abs(simulated - MAX_SHOT_TIME) < 0.05,
+        // Within one capped frame: the watchdog can only fire
+        // on a frame boundary, and a capped frame is 66.7ms
+        // since the 2026-12-14 cap raise (was 33.3ms, inside
+        // the old flat 0.05 tolerance).
+        Math.abs(simulated - MAX_SHOT_TIME) <= MAX_SIM_PER_FRAME,
         `simulated=${simulated.toFixed(3)}s`
     );
 
@@ -256,7 +265,7 @@ console.log("\nSIMULATED CLOCK\n");
     );
 
     check(
-        "D2 because it advanced 33.3ms, not 45s",
+        "D2 because it advanced 66.7ms, not 45s",
         Math.abs(turn.shotTimer - MAX_SIM_PER_FRAME) < 1e-9,
         `shotTimer=${turn.shotTimer}`
     );
@@ -312,7 +321,7 @@ console.log("\nSIMULATED CLOCK\n");
     turn._allBallsResting = () => true;
     turn.state = SHOT_STATE.BALLS_MOVING;
 
-    // One 1.5s frame advances only 33.3ms of simulated time, so
+    // One 1.5s frame advances only 66.7ms of simulated time, so
     // it must NOT satisfy a 0.28s stability window on its own.
     const stepped = simulateStepper(1.5, 0);
 

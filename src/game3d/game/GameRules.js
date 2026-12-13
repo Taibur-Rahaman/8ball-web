@@ -835,12 +835,30 @@ export default class GameRules {
      * Entitlement and execution are separate questions, and they
      * are answered in that order:
      *
-     *   1. may this player shoot the 8 at all?   scratch, group
+     *   1. may this player shoot the 8 at all?   scratch, group,
+     *      and the first ball struck
      *   2. did the 8 go where they said it would? the call
      *
      * Only a player who clears (1) ever reaches (2), so a call
      * cannot rescue an early 8 and cannot make a scratch legal.
      * Scratch keeps its precedence exactly as before.
+     *
+     * ---- THE FIRST BALL STRUCK IS PART OF (1) ----
+     *
+     * evaluate() sends a potted 8 here INSTEAD of _detectFouls,
+     * so a foul in how the shot was played has to be answered
+     * here or not at all. It used not to be: a player who had
+     * cleared their group, struck an opponent's ball first and
+     * then dropped the 8 in the called pocket WON, on a shot
+     * that is a foul on every table. No contact at all won the
+     * same way. Both lose now.
+     *
+     * Precedence mirrors _detectFouls, with the called pocket
+     * last because it is the execution question:
+     *
+     *   SCRATCH > CUE_BALL_OFF_TABLE > NO_CONTACT
+     *     > EIGHT_BALL_EARLY > WRONG_BALL
+     *     > EIGHT_BALL_WRONG_POCKET
      *
      * ---- CANONICAL INTEGERS, NEVER COORDINATES ----
      * Both sides of the comparison are indices into
@@ -944,18 +962,33 @@ export default class GameRules {
         const cueBallLost =
             result.cueBallScratch || result.cueBallOffTable;
 
+        // How the shot was played, which _detectFouls would have
+        // judged had the 8 stayed up. Once the group is clear
+        // the 8 is the only legal first contact, so anything
+        // else struck first - an opponent's ball above all - is
+        // the wrong ball. Before the group is clear, tooEarly
+        // above already decides it, exactly as it did.
+        const noContact = result.firstContactBall === null;
+
+        const wrongBallFirst =
+            !noContact && !tooEarly &&
+            result.firstContactBall !== EIGHT_BALL;
+
         // 2. EXECUTION. Only asked of a player who was entitled to
-        //    shoot the 8 in the first place.
+        //    shoot the 8 in the first place, and played the shot
+        //    legally.
         const calledCorrectly =
             Number.isInteger(called) &&
             Number.isInteger(actual) &&
             called === actual;
 
         const wrongPocket =
-            !cueBallLost && !tooEarly && !calledCorrectly;
+            !cueBallLost && !noContact && !tooEarly &&
+            !wrongBallFirst && !calledCorrectly;
 
         const lost =
-            cueBallLost || tooEarly || wrongPocket;
+            cueBallLost || noContact || tooEarly ||
+            wrongBallFirst || wrongPocket;
 
         const opponent = this.getOpponent(player.id);
 
@@ -972,8 +1005,12 @@ export default class GameRules {
                 result.foulReason = FOUL_REASON.SCRATCH;
             } else if (result.cueBallOffTable) {
                 result.foulReason = FOUL_REASON.CUE_BALL_OFF_TABLE;
+            } else if (noContact) {
+                result.foulReason = FOUL_REASON.NO_CONTACT;
             } else if (tooEarly) {
                 result.foulReason = FOUL_REASON.EIGHT_BALL_EARLY;
+            } else if (wrongBallFirst) {
+                result.foulReason = FOUL_REASON.WRONG_BALL;
             } else {
                 result.foulReason =
                     FOUL_REASON.EIGHT_BALL_WRONG_POCKET;

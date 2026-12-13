@@ -596,6 +596,15 @@ export default class PocketController {
             return;
         }
 
+        // Balls seen inside a pocket sensor on this call, tracked
+        // only while a rattle cooldown is running: a cooling ball
+        // that is no longer inside any sensor has left, and is
+        // re-armed below. With no cooldown running - almost every
+        // substep - this costs nothing.
+        const overlapping = this._rattleCooldown.size > 0
+            ? new Set()
+            : null;
+
         for (const pocket of this.physicsWorld.colliders.pockets) {
 
             world.intersectionPairsWith(
@@ -607,6 +616,10 @@ export default class PocketController {
 
                     if (!ball) {
                         return;
+                    }
+
+                    if (overlapping) {
+                        overlapping.add(ball);
                     }
 
                     if (
@@ -621,6 +634,14 @@ export default class PocketController {
                     // cooldown is what stops it being re-caught on
                     // the way out. It ticks down once per detect()
                     // call, and detect() runs once per substep.
+                    // It is NOT left to tick down on its own: it
+                    // only ever ticked while the ball overlapped a
+                    // sensor, so a rattled ball kept its remaining
+                    // immunity indefinitely - across shots and
+                    // games - and its next pocket entry, however
+                    // legitimate, was suppressed. Leaving every
+                    // sensor re-arms it (below), and beginShot()
+                    // and reset() clear it outright.
                     const cooldown =
                         this._rattleCooldown.get(ball) ?? 0;
 
@@ -637,6 +658,22 @@ export default class PocketController {
 
                 }
             );
+
+        }
+
+        // Re-arm: a cooling ball observed outside every pocket
+        // sensor has finished leaving. Whatever cooldown it had
+        // left is spent - its next entry is judged fresh, in
+        // this shot or any later one.
+        if (overlapping) {
+
+            for (const ball of this._rattleCooldown.keys()) {
+
+                if (!overlapping.has(ball)) {
+                    this._rattleCooldown.delete(ball);
+                }
+
+            }
 
         }
 
@@ -982,6 +1019,9 @@ export default class PocketController {
         this.cueBallScratched = false;
         this.pottedThisShot = [];
 
+        // No rattle immunity survives into a new game.
+        this._rattleCooldown.clear();
+
         this.ballsByCollider.clear();
 
         for (const ball of this.rack.balls) {
@@ -1010,6 +1050,12 @@ export default class PocketController {
         this.pottedThisShot = [];
         this.cueBallScratched = false;
         this.rattledThisShot = [];
+
+        // A rattle on an earlier shot must not suppress capture
+        // on this one: the cooldown only ever ticked down while
+        // the ball overlapped a sensor, so without this it could
+        // outlive the shot that earned it indefinitely.
+        this._rattleCooldown.clear();
 
     }
 

@@ -63,7 +63,8 @@ import GameplayScene from "../gameplay/GameplayScene.js";
 
 import {
     BALL_RADIUS,
-    FIXED_TIMESTEP
+    FIXED_TIMESTEP,
+    MAX_STEPS_PER_FRAME
 } from "../physics/PhysicsConstants.js";
 
 let passed = 0;
@@ -691,7 +692,9 @@ section("the fixed-step invocation is what the code actually does");
     check(
         "I3. a capped frame drives one update per executed " +
         "substep, not one per frame",
-        deltas.length === 16 &&
+        // Re-baselined 2026-12-14: was a hard-coded 16, the old
+        // cap; read the constant so the next retune follows.
+        deltas.length === MAX_STEPS_PER_FRAME &&
         deltas.every((d) => d === FIXED_TIMESTEP),
         `${deltas.length} updates`
     );

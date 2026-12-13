@@ -117,6 +117,19 @@ export default class Pool3D {
         // null so the render loop's hook reads clearly.
         this.physics = null;
 
+        // Shadow-map invalidation (2026-12-14): the shadow map
+        // is no longer re-rendered every frame. _tick compares
+        // every visible shadow caster's world transform against
+        // the previous frame (see _shadowCastersMoved) and only
+        // then asks for a fresh map, so a static aim costs no
+        // shadow pass while moving balls/cue still shadow
+        // correctly. _shadowMapDirty forces one refresh on
+        // state changes this class knows about (start, resize,
+        // venue change, warm-up) and starts set so the first
+        // frame always renders a map.
+        this._shadowCasterState = new Map();
+        this._shadowMapDirty = true;
+
         // Set true by whoever attaches a GameplayCamera, so this
         // class stops driving the camera transform itself.
         this.externalCameraControl = false;
@@ -201,13 +214,25 @@ export default class Pool3D {
             antialias: true
         });
 
+        // Capped at 1.5 (was 2, 2026-12-14): at 2 a DPR-3 phone
+        // still shaded 4x its CSS pixels, which is what pushed
+        // mid phones / integrated GPUs under 30fps. 1.5 is 44%
+        // fewer pixels for a difference that is hard to see on
+        // a top-down table.
         this.renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio, 2)
+            Math.min(window.devicePixelRatio, 1.5)
         );
 
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type =
             THREE.PCFSoftShadowMap;
+
+        // Re-render the shadow map only when a caster moved or
+        // state changed - _tick sets needsUpdate in those
+        // frames. Aiming at a static table then skips a full
+        // scene re-render per frame.
+        this.renderer.shadowMap.autoUpdate = false;
+        this.renderer.shadowMap.needsUpdate = true;
 
         this.renderer.outputColorSpace =
             THREE.SRGBColorSpace;
@@ -432,7 +457,10 @@ export default class Pool3D {
 
         lamp.castShadow = true;
 
-        lamp.shadow.mapSize.set(2048, 2048);
+        // 1024 (was 2048, 2026-12-14): a quarter of the shadow
+        // texels; from top-down with radius-3 softening the
+        // difference is not visible on ball shadows.
+        lamp.shadow.mapSize.set(1024, 1024);
         lamp.shadow.camera.near = 2;
         lamp.shadow.camera.far = 26 + 11 * (LAMP_RAISE - 1);
         lamp.shadow.bias = -0.0008;
@@ -639,6 +667,10 @@ export default class Pool3D {
             this.table.applyRailSkin(env);
 
         }
+
+        // Decor visibility / materials may have changed under
+        // the shadow map; refresh it once on the next frame.
+        this.markShadowMapDirty();
 
         return env;
 
@@ -873,6 +905,10 @@ export default class Pool3D {
         // the pause.
         this._lastFrameTime = null;
 
+        // The scene may have changed while stopped; do not trust
+        // the shadow map from before the pause.
+        this.markShadowMapDirty();
+
         this._tick();
 
     }
@@ -914,7 +950,104 @@ export default class Pool3D {
 
         this._syncFog();
 
+        // Shadow map: refresh only if a caster moved since the
+        // last frame or a state change marked it dirty. The
+        // physics hook above has already synced ball/cue
+        // transforms for this frame, so the comparison sees
+        // this frame's positions, not last frame's.
+        const castersMoved = this._shadowCastersMoved();
+
+        if (this._shadowMapDirty || castersMoved) {
+            this.renderer.shadowMap.needsUpdate = true;
+            this._shadowMapDirty = false;
+        }
+
         this.renderer.render(this.scene, this.camera);
+
+    }
+
+    /**
+     * Force one shadow-map refresh on the next rendered frame.
+     *
+     * _tick already detects caster movement, appearance and
+     * disappearance by itself, so callers only need this for
+     * changes that comparison cannot see (e.g. a caster's
+     * geometry edited in place). Safe to call any time.
+     */
+    markShadowMapDirty() {
+
+        this._shadowMapDirty = true;
+
+    }
+
+    /**
+     * Did any visible shadow caster move, appear or disappear
+     * since the previous call?
+     *
+     * Pool3D does not own the balls or the cue - GameplayScene
+     * adds them to this scene - so movement is read off the
+     * scene graph itself: each visible castShadow object's
+     * world matrix (plus geometry/material identity, so a cue
+     * skin swap counts) is compared with the previous frame's.
+     * A caster that vanished (pocketed ball hidden, cue put
+     * away) or appeared changes the seen set and also counts.
+     * The scene is a few hundred nodes; this walk is far
+     * cheaper than the shadow pass it usually saves.
+     *
+     * @returns {boolean}
+     */
+    _shadowCastersMoved() {
+
+        if (!this.scene) {
+            return false;
+        }
+
+        // World matrices must reflect this frame's transforms
+        // before comparing; render() would do this anyway.
+        this.scene.updateMatrixWorld();
+
+        let moved = false;
+        const seen = new Set();
+
+        this.scene.traverseVisible((object) => {
+
+            if (!object.castShadow || object.isLight) {
+                return;
+            }
+
+            seen.add(object);
+
+            const material = Array.isArray(object.material)
+                ? object.material.map((m) => m && m.uuid).join(",")
+                : (object.material && object.material.uuid);
+
+            const signature =
+                (object.geometry && object.geometry.uuid) + "|" +
+                material + "|" +
+                object.matrixWorld.elements.join(",");
+
+            if (this._shadowCasterState.get(object) !== signature) {
+                moved = true;
+                this._shadowCasterState.set(object, signature);
+            }
+
+        });
+
+        // A caster present last frame but not now (hidden or
+        // removed) leaves a stale shadow unless refreshed.
+        if (seen.size !== this._shadowCasterState.size) {
+
+            moved = true;
+
+            for (const object of this._shadowCasterState.keys()) {
+                if (!seen.has(object)) {
+                    this._shadowCasterState.delete(object);
+                }
+            }
+
+        }
+
+        return moved;
 
     }
 
@@ -1026,7 +1159,11 @@ export default class Pool3D {
         this.renderer.compile(this.scene, this.camera);
 
         // Geometry and texture upload - the part compile() does not
-        // do, and the larger half of the cost.
+        // do, and the larger half of the cost. The shadow map is
+        // not auto-updated any more, so ask for it explicitly or
+        // this render would skip the depth programs it exists
+        // to compile.
+        this.renderer.shadowMap.needsUpdate = true;
         this.renderer.render(this.scene, this.camera);
 
         return { ok: true };
@@ -1090,6 +1227,10 @@ export default class Pool3D {
         this.renderer.domElement.style.height = "100%";
 
         this._updateCameraFrustum(width, height);
+
+        // A resize can coincide with a layout/venue change the
+        // caster comparison cannot see; refresh shadows once.
+        this.markShadowMapDirty();
 
         // ---- HOOK FOR WHOEVER OWNS THE CAMERA ----
         //

@@ -622,8 +622,11 @@ section("J. nothing outside this phase moved");
     const client = executable(
         await read("../../src/network/NetworkManager.js"));
 
-    check("J8 the client still starts on polling then upgrades",
-        /transports: \["polling", "websocket"\]/.test(client),
+    // Re-baselined 2026-12-14: websocket-first so shot
+    // acceptance does not pay polling latency; polling remains
+    // the fallback, so this is still not websocket-only.
+    check("J8 the client starts on websocket, polling fallback",
+        /transports: \["websocket", "polling"\]/.test(client),
         "websocket-only fails opaquely behind a proxy");
 }
 

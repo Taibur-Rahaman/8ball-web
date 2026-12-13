@@ -55,6 +55,21 @@ const EVENTS = Object.freeze({
 // than the local simulation kept.
 export const RECONCILE_THRESHOLD = 0.001;
 
+// How long a sent shot may go unanswered before the adapter
+// asks the server for a snapshot. sendShot() locks pendingShot
+// pre-emit and only a matching result/rejection (or a sync
+// saying no shot is in flight) releases it, so one lost answer
+// used to block every later shot for the rest of the match.
+// Generous against the server's synchronous simulation (a
+// break is ~300ms) plus broadcast; the repair is a resync,
+// never a blind local clear - the server may have accepted.
+export const SHOT_ACK_TIMEOUT_MS = 4000;
+
+// Bounded re-arms: after this many unanswered resync requests
+// the timer stops rather than polling forever. The reconnect
+// resync and the syncState recovery valve still apply.
+export const SHOT_ACK_MAX_RESYNCS = 8;
+
 function makeShotId() {
 
     if (
@@ -73,10 +88,24 @@ export default class PoolNetworkAdapter {
     /**
      * @param {NetworkManager} networkManager - existing,
      *   already-authenticated connection.
+     * @param {object} [options] - timer injection for tests;
+     *   production callers pass nothing and get the globals.
      */
-    constructor(networkManager = null) {
+    constructor(networkManager = null, options = {}) {
 
         this.network = networkManager;
+
+        this._setTimeout = options.setTimeoutFn ||
+            ((fn, ms) => setTimeout(fn, ms));
+        this._clearTimeout = options.clearTimeoutFn ||
+            ((id) => clearTimeout(id));
+        this._ackTimeoutMs = options.ackTimeoutMs ??
+            SHOT_ACK_TIMEOUT_MS;
+
+        // Pending-shot ack watchdog state (see SHOT_ACK_*).
+        this._ackTimer = null;
+        this._ackShotId = null;
+        this._ackResyncs = 0;
 
         this.matchId = null;
         this.localPlayerId = null;
@@ -304,6 +333,13 @@ export default class PoolNetworkAdapter {
 
             this.shotInProgress = false;
 
+            // The match is over; a shot still awaiting its
+            // answer will never get one that matters, and this
+            // adapter is reused for the next match. Leaving
+            // pendingShot set would block canShoot() there.
+            this.pendingShot = null;
+            this._clearShotAckTimer();
+
             // Unconditional, and NOT dependent on the server
             // having sent a null deadline. pool:gameOver is the
             // one event that means "this match is over" no matter
@@ -337,6 +373,7 @@ export default class PoolNetworkAdapter {
             // same payload for the same reason.
             if (!this.shotInProgress) {
                 this.pendingShot = null;
+                this._clearShotAckTimer();
             }
 
             // CP216. The reconnect path: a client that missed
@@ -369,6 +406,7 @@ export default class PoolNetworkAdapter {
         on(EVENTS.MATCH_VOIDED, "onMatchVoided", () => {
             this.shotInProgress = false;
             this.pendingShot = null;
+            this._clearShotAckTimer();
 
             // A voided match has no turn to run out. Same reason
             // as GAME_OVER: the void is decided server-side and
@@ -495,6 +533,18 @@ export default class PoolNetworkAdapter {
         // client asserts nothing until it is told.
         this.serverShotSequence = null;
 
+        // ---- AND THE PENDING SHOT + ITS ACK TIMER ----
+        //
+        // Same boundary, same reason. A shot left pending by a
+        // match that ended without an answer would block
+        // canShoot() in the next match (a joinMatch sync only
+        // releases it when the server says no shot is in
+        // flight, which is false while the new opponent is
+        // shooting), and its ack timer would keep requesting
+        // syncs for a match that no longer exists.
+        this.pendingShot = null;
+        this._clearShotAckTimer();
+
     }
 
     joinMatch(matchId, localPlayerId = null) {
@@ -577,8 +627,93 @@ export default class PoolNetworkAdapter {
         }
 
         this.pendingShot = null;
+        this._clearShotAckTimer();
 
         return true;
+
+    }
+
+    // --------------------------------------------------------
+    // Pending-shot ack watchdog
+    // --------------------------------------------------------
+    //
+    // Armed by sendShot(), disarmed wherever pendingShot
+    // clears. On expiry it does NOT clear pendingShot - the
+    // server may have accepted the shot and only the answer
+    // was lost, so clearing locally would let a second shot
+    // out against a board that already moved. It requests a
+    // snapshot instead: syncState is the existing recovery
+    // valve and releases the lock iff the server says no shot
+    // is in flight. Re-arms a bounded number of times while
+    // the same shot stays pending.
+
+    _armShotAckTimer(clientShotId) {
+
+        this._clearShotAckTimer();
+
+        this._ackShotId = clientShotId;
+        this._ackResyncs = 0;
+
+        this._scheduleShotAckTimer();
+
+    }
+
+    _scheduleShotAckTimer() {
+
+        this._ackTimer = this._setTimeout(() => {
+
+            this._ackTimer = null;
+
+            const pending = this.pendingShot;
+
+            // Answered (or superseded) since arming: stop.
+            if (
+                !pending ||
+                String(pending.clientShotId) !==
+                    String(this._ackShotId)
+            ) {
+                this._ackShotId = null;
+                this._ackResyncs = 0;
+                return;
+            }
+
+            this._ackResyncs += 1;
+
+            console.warn(
+                "[pool-net] shot unanswered after " +
+                `${this._ackTimeoutMs}ms; requesting sync ` +
+                `(${this._ackResyncs}/${SHOT_ACK_MAX_RESYNCS}).`
+            );
+
+            this.requestSync();
+
+            if (this._ackResyncs < SHOT_ACK_MAX_RESYNCS) {
+                this._scheduleShotAckTimer();
+            } else {
+                this._ackShotId = null;
+                this._ackResyncs = 0;
+            }
+
+        }, this._ackTimeoutMs);
+
+        // Node timers must not hold a test process open; the
+        // browser's numeric id has no unref.
+        if (this._ackTimer &&
+            typeof this._ackTimer.unref === "function") {
+            this._ackTimer.unref();
+        }
+
+    }
+
+    _clearShotAckTimer() {
+
+        if (this._ackTimer !== null) {
+            this._clearTimeout(this._ackTimer);
+            this._ackTimer = null;
+        }
+
+        this._ackShotId = null;
+        this._ackResyncs = 0;
 
     }
 
@@ -656,6 +791,12 @@ export default class PoolNetworkAdapter {
         if (Number.isInteger(this.serverShotSequence)) {
             payload.clientShotSequence = this.serverShotSequence;
         }
+
+        // Armed BEFORE the emit, so the watchdog exists even if
+        // the emit throws or the answer is delivered
+        // synchronously (which disarms it via
+        // _releasePendingShot).
+        this._armShotAckTimer(clientShotId);
 
         this.socket.emit(EVENTS.SHOT, payload);
 

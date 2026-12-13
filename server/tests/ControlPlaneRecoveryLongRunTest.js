@@ -4853,7 +4853,7 @@ await pool.end();
                 "src/game3d/physics/PhysicsConstants.js");
             return /FIXED_TIMESTEP\s*=\s*1\s*\/\s*480/
                     .test(source) &&
-                /MAX_STEPS_PER_FRAME\s*=\s*16/.test(source) &&
+                /MAX_STEPS_PER_FRAME\s*=\s*32/ /* re-baselined 2026-12-14: cap 16 -> 32, real-time to ~15fps */.test(source) &&
                 /REST_SPEED\s*=\s*0\.02/.test(source) &&
                 /BALL_FRICTION\s*=\s*0\.18/.test(source) &&
                 /BALL_RESTITUTION\s*=\s*0\.94/.test(source);

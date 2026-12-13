@@ -529,6 +529,16 @@ export default class GameplayScene {
         this.lastServerResult = null;
         this.lastShotPayload = null;
         this.lastRejection = null;
+
+        // ---- WHY THE SHOT DID NOT FIRE (2026-12-14) ----
+        //
+        // Every refusal path used to return silently, so a
+        // refused shot looked exactly like a broken control.
+        // _showShotNotice() parks a short banner here; the HUD
+        // model carries it (shotNotice) and buildShotMessage()
+        // renders it. Display only - no gate reads it.
+        this._shotNotice = null;
+        this._shotNoticeSeq = 0;
         this.lastReconciliation = null;
         this.lastGameOver = null;
         this.matchResult = null;
@@ -867,7 +877,37 @@ export default class GameplayScene {
         // wait standing, which is the same correlation the adapter
         // applies to pendingShot (CP530B). The id is read from the
         // same field the adapter reads, two lines above.
-        this._waiting.answered(payload && payload.clientShotId);
+        const answeredMine = this._waiting.answered(payload && payload.clientShotId);
+
+        // ---- A REJECTION THE PLAYER CAN SEE (2026-12-14) ----
+        //
+        // Server rejections used to reach only lastRejection
+        // and the console; on screen the shot simply did not
+        // happen. When the rejection answers THIS player's
+        // shot, say why in the banner. Copy is mapped from the
+        // stable reason code - raw server text never renders.
+        if (answeredMine) {
+
+            const detail = {
+                NOT_YOUR_TURN: "It is not your turn",
+                WAITING_FOR_OPPONENT:
+                    "Waiting for your opponent",
+                TIME_EXPIRED: "The shot clock ran out",
+                SHOT_IN_PROGRESS:
+                    "A shot is already in progress",
+                DUPLICATE_SHOT: "That shot was already sent",
+                STALE_TURN: "The turn had already moved on",
+                NOT_BALL_IN_HAND:
+                    "Place the cue ball first",
+                MATCH_NOT_PLAYING: "The match is not playing",
+                SIMULATION_FAILED:
+                    "The server could not play that shot - try again"
+            }[this.lastRejection.reason] ||
+                "The server refused that shot";
+
+            this._showShotNotice("SHOT REFUSED", detail);
+
+        }
 
         // ---- A REJECTION THAT ARRIVES TOO LATE ----
         //
@@ -2779,6 +2819,152 @@ export default class GameplayScene {
             this.inputGate() === true;
     }
 
+    /**
+     * Shows the player why a shot did not fire (2026-12-14).
+     * Parked on the scene and carried into the HUD model as
+     * shotNotice; buildShotMessage() turns it into the banner.
+     * A fresh sequence number per notice so the same refusal
+     * twice still shows twice.
+     */
+    _showShotNotice(title, detail) {
+
+        this._shotNoticeSeq += 1;
+
+        this._shotNotice = {
+            title,
+            detail: detail || null,
+            seq: this._shotNoticeSeq,
+            until: Date.now() + 2500
+        };
+
+    }
+
+    /** The live shot notice for the HUD model, or null. */
+    _shotNoticeModel() {
+
+        if (!this._shotNotice) {
+            return null;
+        }
+
+        if (Date.now() > this._shotNotice.until) {
+            this._shotNotice = null;
+            return null;
+        }
+
+        return this._shotNotice;
+
+    }
+
+    /**
+     * Why a shot cannot fire right now, as banner copy, or
+     * null when nothing here blocks it. Read from the same
+     * facts the fire path checks, in the order a player would
+     * ask about them: placement, whose turn, connection, a
+     * shot already in flight, the clock, balls still moving.
+     * The called-pocket refusal has its own warning UI and is
+     * deliberately not duplicated here.
+     *
+     * @returns {{title: string, detail: string}|null}
+     */
+    _shotRefusalReason() {
+
+        if (this.ballInHand.active) {
+            return {
+                title: "BALL IN HAND",
+                detail: "Drag the cue ball, then release to place it"
+            };
+        }
+
+        if (!this._humanMayAct()) {
+            return {
+                title: "NOT YOUR SHOT",
+                detail: "Wait for your turn"
+            };
+        }
+
+        if (this.isNetworkMatch) {
+
+            if (!this.net || !this.net.isAuthoritative()) {
+                return {
+                    title: "RECONNECTING",
+                    detail: "Connection lost - shot not sent"
+                };
+            }
+
+            if (!this.net.isMyTurn) {
+                return {
+                    title: "OPPONENT'S SHOT",
+                    detail: "Wait for your turn"
+                };
+            }
+
+            if (this.net.pendingShot) {
+                return {
+                    title: "SHOT SENT",
+                    detail: "Waiting for the server"
+                };
+            }
+
+            if (this.net.shotInProgress) {
+                return {
+                    title: "BALLS MOVING",
+                    detail: "Wait for the balls to stop"
+                };
+            }
+
+            if (this._awaitingBreakClock()) {
+                return {
+                    title: "WAITING",
+                    detail: "Waiting for your opponent"
+                };
+            }
+
+            const clock = this.net.turnClock;
+
+            if (
+                clock &&
+                typeof clock.isRunning === "function" &&
+                clock.isRunning() &&
+                typeof clock.remainingMs === "function" &&
+                clock.remainingMs() <= 0
+            ) {
+                return {
+                    title: "TIME'S UP",
+                    detail: "The shot clock has run out"
+                };
+            }
+
+        }
+
+        if (this._isVisualShotActive() || !this.turn.canAim()) {
+            return {
+                title: "BALLS MOVING",
+                detail: "Wait for the balls to stop"
+            };
+        }
+
+        return null;
+
+    }
+
+    /**
+     * Refuses a shot attempt out loud: banner with the reason,
+     * never a silent return (2026-12-14).
+     *
+     * @returns {false} always, so callers can `return` it
+     */
+    _refuseShotVisibly() {
+
+        const reason = this._shotRefusalReason();
+
+        if (reason) {
+            this._showShotNotice(reason.title, reason.detail);
+        }
+
+        return false;
+
+    }
+
     // --------------------------------------------------------
     // Wiring
     // --------------------------------------------------------
@@ -2873,6 +3059,12 @@ export default class GameplayScene {
             );
 
         };
+
+        // SHOOTING watchdog recovery (2026-12-14): the turn
+        // machine has already returned to AIMING; reset the
+        // shot controller so power/hasFired do not strand the
+        // next attempt.
+        this.turn.onShootingTimeout = () => this.shot.reset();
 
         this.turn.onShotComplete = (summary) => {
 
@@ -2994,6 +3186,17 @@ export default class GameplayScene {
                 return;
             }
 
+            // Aiming belongs to the player whose shot it is
+            // (2026-12-14): on the opponent's turn, while
+            // reconnecting, or during the replay, the guides
+            // used to follow the pointer and the release was
+            // then refused silently. Placement is exempt -
+            // ball in hand is exactly when _localOnTurn() is
+            // false and the preview must still move.
+            if (!this.ballInHand.active && !this._localOnTurn()) {
+                return;
+            }
+
             this._lastAimPoint = { x: point.x, z: point.z };
 
             // ---- THE BREAK: A FINGER ON THE CUE BALL MOVES IT ----
@@ -3097,7 +3300,7 @@ export default class GameplayScene {
         if (this.englishUI) {
 
             this.englishUI.onEnglish = (x, y) => {
-                if (!this._humanMayAct()) {
+                if (!this._humanMayAct() || !this._localOnTurn()) {
                     return;
                 }
                 this.shot.setEnglish(x, y);
@@ -3120,10 +3323,20 @@ export default class GameplayScene {
                 this.hud && this.hud._groupCallUntil > Date.now());
 
             this.pocketCallUI.onCall = (index) => {
-                if (!this._humanMayAct()) {
-                    return;
+
+                // The widget shows the ring selected only when
+                // this returns true (2026-12-14): a dropped call
+                // used to leave the ring lit while
+                // shot.calledPocket stayed null, and the next
+                // shot was refused despite the visual.
+                if (!this._humanMayAct() || !this._localOnTurn()) {
+                    return false;
                 }
+
                 this.shot.setCalledPocket(index);
+
+                return true;
+
             };
 
         }
@@ -3136,6 +3349,16 @@ export default class GameplayScene {
 
             // No charging a shot while the ball is in hand.
             if (this.ballInHand.active) {
+                return;
+            }
+
+            // No charging a shot that cannot fire (2026-12-14):
+            // opponent's turn, reconnecting, replay still
+            // rolling. The press is answered with the reason
+            // instead of a charge that dies silently on
+            // release.
+            if (this.isNetworkMatch && !this._localOnTurn()) {
+                this._refuseShotVisibly();
                 return;
             }
 
@@ -3157,6 +3380,18 @@ export default class GameplayScene {
         this.input.onPower = (value) => {
 
             if (!this._humanMayAct()) {
+                return;
+            }
+
+            // A placement drag must not charge power, and a
+            // charge must not build on a turn that cannot fire
+            // (2026-12-14). No banner here: the press already
+            // said why, and this runs per pointer move.
+            if (this.ballInHand.active) {
+                return;
+            }
+
+            if (this.isNetworkMatch && !this._localOnTurn()) {
                 return;
             }
 
@@ -3227,7 +3462,17 @@ export default class GameplayScene {
         };
 
         this.input.onRelease = (power) => {
+
+            // A break grab that ends in a drag-release is over
+            // (2026-12-14): the flag used to survive it and eat
+            // the NEXT click's cancel, so the placement click
+            // after a drag did nothing. _fireShot() places the
+            // ball for this release; the flag must not outlive
+            // the press that set it.
+            this._breakGrabPress = false;
+
             this._fireShot(power);
+
         };
 
         this.input.onOrbit = (delta) => {
@@ -3291,11 +3536,30 @@ export default class GameplayScene {
     _fireShot(power) {
 
         if (!this._humanMayAct()) {
-            return false;
+            return this._refuseShotVisibly();
         }
 
+        // ---- BALL IN HAND: RELEASE PLACES THE BALL
+        // ---- (2026-12-14)
+        //
+        // The natural desktop gesture - press, drag the ball
+        // to a spot, release - used to land here and be
+        // refused, forever: only a press-release under 4.4px
+        // (onCancel) placed the ball, and nothing said so.
+        // Touch already places on finger-lift (onAimEnd); a
+        // drag release now does the same through the same
+        // placeCueBall(). An illegal spot is refused there
+        // with its reason shown, and the player drags again.
         if (this.ballInHand.active) {
-            return false;
+
+            this.turn.cancelPowering();
+
+            this._releasePowerUI();
+
+            const placed = this.placeCueBall();
+
+            return Boolean(placed && placed.placed);
+
         }
 
         const resolved = resolveShootPower(power);
@@ -3346,7 +3610,7 @@ export default class GameplayScene {
             this.turn.cancelPowering();
 
             if (!this.canPlayerShoot()) {
-                return false;
+                return this._refuseShotVisibly();
             }
 
             // A snapshot, not the live aim vector. The
@@ -3387,6 +3651,10 @@ export default class GameplayScene {
             // exactly what the adapter correlates on.
             if (sentShotId) {
                 this._waiting.shotSent(sentShotId);
+            } else {
+                // canShoot() refused inside the adapter (a shot
+                // already in flight): say so, never silent.
+                this._refuseShotVisibly();
             }
 
             return Boolean(sentShotId);
@@ -3403,7 +3671,26 @@ export default class GameplayScene {
         // already there.
         this.turn.beginPowering();
 
-        return this.takeShot();
+        const struck = this.takeShot();
+
+        if (!struck) {
+
+            // takeShot() refused (cue ball still creeping, a
+            // stroke already fired): unwind the charge it
+            // began and say why, instead of a silent no-fire
+            // with the powering state left standing.
+            this.turn.cancelPowering();
+
+            this._releasePowerUI();
+
+            this._showShotNotice(
+                "BALLS MOVING",
+                "Wait for the balls to stop"
+            );
+
+        }
+
+        return struck;
 
     }
 
@@ -3415,12 +3702,8 @@ export default class GameplayScene {
      */
     shootFromButton() {
 
-        if (!this._humanMayAct()) {
-            return false;
-        }
-
-        if (this.ballInHand.active) {
-            return false;
+        if (!this._humanMayAct() || this.ballInHand.active) {
+            return this._refuseShotVisibly();
         }
 
         return this._fireShot(this.shot.getPower());
@@ -3443,10 +3726,28 @@ export default class GameplayScene {
      */
     _syncShotControls() {
 
+        // ---- THE CONTROLS READ THE SAME FACTS THE FIRE PATH
+        // ---- CHECKS (2026-12-14)
+        //
+        // This used to read local facts only: turn.canAim()
+        // runs on BOTH clients and _humanMayAct() is the
+        // practice gate, so in a network match SHOOT and the
+        // power bar looked live on the opponent's turn, while
+        // reconnecting, and with a shot already in flight -
+        // and every release was then refused silently by
+        // canPlayerShoot(). _localOnTurn() is the network half
+        // of that gate (authoritative + my turn + nothing in
+        // flight); offline it is canAim + humanMayAct, which
+        // the terms below already say, so it is folded in only
+        // for network matches.
+        const networkReady = !this.isNetworkMatch ||
+            (this._localOnTurn() && !this._awaitingBreakClock());
+
         const aiming = this.turn.canAim() &&
             !this.ballInHand.active &&
             this._humanMayAct() &&
-            !this._isVisualShotActive();
+            !this._isVisualShotActive() &&
+            networkReady;
 
         if (this.powerUI) {
 
@@ -3469,7 +3770,12 @@ export default class GameplayScene {
                     : false,
                 ballInHand: this.ballInHand.active,
                 turnCanAim: this.turn.canAim(),
-                humanMayAct: this._humanMayAct()
+                humanMayAct: this._humanMayAct(),
+                // A shot that still owes a pocket call is not
+                // ready, however live the button looks.
+                pocketReady: !this._localMustCallPocket() ||
+                    this.shot.calledPocket !== null,
+                networkReady
             }));
 
             this.shootButton.setCharged(
@@ -4164,7 +4470,9 @@ export default class GameplayScene {
         // FIXED_TIMESTEP, and discards the remaining accumulator
         // when it hits that cap (PhysicsWorld3D.js:273-289). So
         // the simulation can advance no more than
-        // 16 * 1/480 = 33.3ms per rendered frame, however long
+        // 32 * 1/480 = 66.7ms per rendered frame (cap raised
+        // 16 -> 32 on 2026-12-14, real-time down to ~15fps),
+        // however long
         // that frame actually took.
         //
         // The number it returns is therefore the ONLY honest
@@ -4266,7 +4574,7 @@ export default class GameplayScene {
         // It used to be handed the raw render delta, and that is
         // the same delta the physics stepper CAPS. At 60fps the
         // two agree exactly. Under load they diverge without
-        // bound: at 1.5s frames the simulation advances 33.3ms
+        // bound: at 1.5s frames the simulation advances 66.7ms
         // while the watchdog counts 1500ms, so the watchdog fired
         // after ~0.67s of simulated play - about 8% of a break -
         // and force-completed a shot in which the cue ball had
@@ -4278,7 +4586,7 @@ export default class GameplayScene {
         // clients showed FOUL / No ball contact.
         //
         // Feeding the simulated delta restores the intended
-        // meaning. Above ~30fps this is a no-op, because the
+        // meaning. Above ~15fps this is a no-op, because the
         // physics never hits its cap and simulatedDelta equals
         // the render delta; below it, the watchdog now measures
         // the thing it was always supposed to measure.
@@ -4477,6 +4785,7 @@ export default class GameplayScene {
                     ...this._waitingModel(),
                     localSeat: this.localSeat,
                     timeoutNotice: this._timeoutNotice,
+                    shotNotice: this._shotNoticeModel(),
                     breakPlacement: this._mayGrabForBreak()
                 })
             );
@@ -4739,6 +5048,26 @@ export default class GameplayScene {
         }
 
         const result = this.ballInHand.place(position);
+
+        if (!result.placed && !this._applyingRemotePlacement) {
+
+            // An illegal spot used to refuse silently
+            // (2026-12-14): name the reason so the player
+            // knows what to change, then drag again. A remote
+            // (opponent/server-confirmed) placement is not
+            // this player's attempt, so it stays quiet.
+            const detail = {
+                OUTSIDE_TABLE: "That spot is off the table",
+                OUTSIDE_KITCHEN:
+                    "Behind the head string only",
+                IN_POCKET: "Too close to a pocket",
+                BALL_OVERLAP: "Too close to another ball",
+                CUSHION_OVERLAP: "Too close to the cushion"
+            }[result.reason] || "That spot is not legal";
+
+            this._showShotNotice("CANNOT PLACE THERE", detail);
+
+        }
 
         if (result.placed) {
             this._grabOffset = null;

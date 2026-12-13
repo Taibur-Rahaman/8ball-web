@@ -1013,6 +1013,18 @@ export default class PocketCallUI {
             event.preventDefault();
         }
 
+        // The scene accepts or refuses the call (2026-12-14):
+        // the ring shows selected only when the call actually
+        // landed. Setting selected first left a lit ring over
+        // a null calledPocket whenever the scene dropped the
+        // call, and the next shot was refused despite the
+        // visual. An onCall that returns nothing (older
+        // callers, test stubs) still counts as accepted; only
+        // an explicit false refuses.
+        if (this.onCall && this.onCall(index) === false) {
+            return;
+        }
+
         this.selected = index;
 
         this.clearWarning();
@@ -1021,10 +1033,6 @@ export default class PocketCallUI {
 
         // "Called: ...", for a second
         this._flash();
-
-        if (this.onCall) {
-            this.onCall(index);
-        }
 
     }
 

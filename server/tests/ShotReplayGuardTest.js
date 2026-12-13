@@ -806,7 +806,9 @@ section("L. no money, no physics");
     // change, which is how a guard gets weakened to make it pass.
     const LOCKED = [
         ["PhysicsConstants", "FIXED_TIMESTEP", /=\s*1\s*\/\s*480\b/],
-        ["PhysicsConstants", "MAX_STEPS_PER_FRAME", /=\s*16\b/],
+        // Re-baselined 2026-12-14: cap 16 -> 32 (real-time to
+        // ~15fps); per-step physics unchanged.
+        ["PhysicsConstants", "MAX_STEPS_PER_FRAME", /=\s*32\b/],
         ["PhysicsConstants", "REST_SPEED", /=\s*0\.02\b/],
         ["PhysicsConstants", "BALL_FRICTION", /=\s*0\.18\b/],
         ["PhysicsConstants", "BALL_RESTITUTION", /=\s*0\.94\b/],

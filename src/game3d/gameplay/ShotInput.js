@@ -100,6 +100,13 @@ export function resolveShootPower(chargedPower) {
  * @param {boolean} state.ballInHand - ball is being placed
  * @param {boolean} state.turnCanAim - turn machine is AIMING/POWERING
  * @param {boolean} state.humanMayAct - it is this human's turn
+ * @param {boolean} [state.pocketReady] - no pocket call owed, or
+ *   one already named (2026-12-14: SHOOT used to look ready
+ *   while the called-pocket gate refused every shot)
+ * @param {boolean} [state.networkReady] - network gate open:
+ *   connected, my turn, no shot already in flight (2026-12-14:
+ *   the button read local facts only, so it looked live on the
+ *   opponent's turn and while reconnecting)
  * @returns {boolean}
  */
 export function canShootInput({
@@ -107,7 +114,9 @@ export function canShootInput({
     cueResting,
     ballInHand,
     turnCanAim,
-    humanMayAct
+    humanMayAct,
+    pocketReady = true,
+    networkReady = true
 }) {
 
     return (
@@ -115,7 +124,9 @@ export function canShootInput({
         cueResting === true &&
         ballInHand !== true &&
         turnCanAim === true &&
-        humanMayAct === true
+        humanMayAct === true &&
+        pocketReady === true &&
+        networkReady === true
     );
 
 }
