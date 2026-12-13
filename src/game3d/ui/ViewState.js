@@ -76,7 +76,12 @@ export const VIEW = Object.freeze({
     // Reachable only from the lobby, like CHALLENGES.
     SEASONS: "SEASONS",
     CLUBS: "CLUBS",
-    REPLAYS: "REPLAYS"
+    REPLAYS: "REPLAYS",
+
+    // 2026-12-13. Notifications (plan P5): the in-app list
+    // (NotificationService + NotificationsView). Reachable only
+    // from the lobby, like CHALLENGES.
+    NOTIFICATIONS: "NOTIFICATIONS"
 });
 
 /** True for a name that is one of the known views. */

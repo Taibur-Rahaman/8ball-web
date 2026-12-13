@@ -88,7 +88,12 @@ export const PAGE_NAV_ITEMS = Object.freeze([
     // not grow wider - each entry simply takes a smaller share.
     Object.freeze({ id: "seasons", label: "SEASONS" }),
     Object.freeze({ id: "clubs", label: "CLUBS" }),
-    Object.freeze({ id: "replays", label: "REPLAYS" })
+    Object.freeze({ id: "replays", label: "REPLAYS" }),
+    // 2026-12-13: NOTIFICATIONS is a real screen now
+    // (NotificationsView, backed by /api/notifications +
+    // the socket), so it is in the menu like the others.
+    // Eleven entries now.
+    Object.freeze({ id: "notifications", label: "NOTIFICATIONS" })
 ]);
 
 function ensureStyle(doc) {

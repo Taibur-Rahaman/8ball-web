@@ -47,6 +47,11 @@ import SeasonsView from "./ui/SeasonsView.js";
 import ClubsView from "./ui/ClubsView.js";
 import ReplaysView from "./ui/ReplaysView.js";
 import Ws5Client from "../network/Ws5Client.js";
+// Notifications (2026-12-13, plan P5): the in-app list, on
+// NotificationClient - the same thin fetch surface the
+// notifications routes were built with.
+import NotificationsView from "./ui/NotificationsView.js";
+import NotificationClient from "../network/NotificationClient.js";
 import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
 import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafeArea.js";
 // ImpactListener, BallReturn, CueSkin and the CUE sizes are loaded
@@ -2219,6 +2224,18 @@ async function boot() {
             onBack: () => viewState.show(VIEW.LOBBY)
         });
 
+        // Notifications (2026-12-13, plan P5): the in-app list.
+        // Display-only, like the chat and the WS5 views: every
+        // row on it came from NotificationClient, and it
+        // refetches on entry from the lobby. Live arrivals come
+        // on the socket (notification:new), bound inside the
+        // view; opening the list marks it read.
+        const notificationsView = new NotificationsView({
+            notificationClient: NotificationClient,
+            getSocket: () => network.socket,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
         // Where the watching flow says what happened: the friends
         // page's own status line, and a fresh list under it.
         watchNotice = (text, kind = "good") => {
@@ -3094,6 +3111,8 @@ async function boot() {
         viewState.register(VIEW.CLUBS, clubsView.element);
         viewState.register(VIEW.REPLAYS, replaysView.element);
         viewState.register(
+            VIEW.NOTIFICATIONS, notificationsView.element);
+        viewState.register(
             VIEW.TOURNAMENT, tournamentLobbyView.element);
         viewState.register(
             VIEW.TOURNAMENT_DETAIL, tournamentDetailView.element);
@@ -3167,6 +3186,12 @@ async function boot() {
                 return;
             }
 
+            if (id === "notifications") {
+                viewState.show(VIEW.NOTIFICATIONS);
+                notificationsView.open();
+                return;
+            }
+
         };
 
         // ---- THE MENU ON EVERY PAGE (2026-12-08) ----
@@ -3200,7 +3225,8 @@ async function boot() {
             [VIEW.FRIENDS]: "friends",
             [VIEW.SEASONS]: "seasons",
             [VIEW.CLUBS]: "clubs",
-            [VIEW.REPLAYS]: "replays"
+            [VIEW.REPLAYS]: "replays",
+            [VIEW.NOTIFICATIONS]: "notifications"
         };
 
         // The menu replaces BACK TO LOBBY on these pages. The buttons
@@ -3208,7 +3234,7 @@ async function boot() {
         // and are simply not shown.
         for (const page of [profileView, leaderboardView, friendsView,
             walletPanel, tournamentLobbyView, challengesBoard,
-            seasonsView, clubsView, replaysView]) {
+            seasonsView, clubsView, replaysView, notificationsView]) {
             if (page && page.backButton && page.backButton.style) {
                 page.backButton.style.display = "none";
             }

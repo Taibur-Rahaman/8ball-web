@@ -826,9 +826,12 @@ section("G. wiring: views, menus, main3d");
 }
 
 {
+    // 2026-12-13: NOTIFICATIONS joined the bottom menu after
+    // REPLAYS, so the full list is eleven now; the three WS5
+    // entries are still there, in order, each with its icon.
     check("G3 the bottom menu carries all three, each with its icon",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays" &&
+            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,notifications" &&
         ["seasons", "clubs", "replays"].every((id) =>
             typeof NAV_ICONS[id] === "string" &&
             NAV_ICONS[id].startsWith("<svg")));
@@ -849,8 +852,10 @@ section("G. wiring: views, menus, main3d");
         onNavigate: () => {}
     });
     const ids = Object.keys(lobby.navEls);
+    // 2026-12-13: NOTIFICATIONS joined the lobby menu after
+    // REPLAYS, so the WS5 three are the four-from-last now.
     check("G4 the lobby menu carries them after CHALLENGES",
-        ids.slice(-3).join() === "seasons,clubs,replays",
+        ids.slice(-4).join() === "seasons,clubs,replays,notifications",
         ids.join());
     check("G5 each navigates with one click handler",
         ["seasons", "clubs", "replays"].every((id) =>
@@ -883,7 +888,7 @@ section("G. wiring: views, menus, main3d");
         /\[VIEW\.SEASONS\]: "seasons",/.test(main) &&
         /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
         /\[VIEW\.REPLAYS\]: "replays"/.test(main) &&
-        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView\]\)/.test(main));
+        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, notificationsView\]\)/.test(main));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

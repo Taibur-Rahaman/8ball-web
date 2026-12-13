@@ -48,6 +48,17 @@ import { createChallengeRouter } from "./routes/challenge.routes.js";
 import { createLobbyRouter } from "./routes/lobby.routes.js";
 import { createFriendsRouter } from "./routes/friends.routes.js";
 import { createChatRouter } from "./routes/chat.routes.js";
+import { createNotificationsRouter } from "./routes/notifications.routes.js";
+import NotificationService, {
+    NOTIFICATION_KINDS,
+    PostgresNotificationStore,
+    turnDedupeKey
+} from "./services/NotificationService.js";
+import {
+    bind as bindNotificationNotifier,
+    userRoom,
+    announceNotification
+} from "./net/notificationNotifier.js";
 import ChatService, { PostgresChatStore } from "./services/ChatService.js";
 import { bind as bindChatNotifier } from "./net/chatNotifier.js";
 import { registerChatSocket } from "./socket/chatSocket.js";
@@ -671,6 +682,48 @@ function createShotClock(matchId, userIds) {
 }
 
 /**
+ * YOUR_TURN notification (plan P5, 2026-12-13).
+ *
+ * The turn has changed to `playerId` in `matchId`: store one
+ * YOUR_TURN notification for them and announce it live to
+ * their room. Best-effort, never fatal: a failure here is
+ * logged and the turn - which the pool:turnChanged emit next
+ * to the call already announced - stands. The dedupe key is
+ * per (match, turn number), so a re-armed turn cannot
+ * double-notify; the caller passes the turn number the clock
+ * just armed (armTurn's return), never a number it guessed.
+ * The helper is not awaited by its callers: the turn must not
+ * wait on a database insert.
+ *
+ * Not called for a decided game: the winner has no next turn,
+ * and the shot-resolution caller skips it when
+ * result.gameOver is true.
+ */
+function notifyTurnChange(matchId, playerId, turnNo) {
+
+    if (!matchId || !playerId || !Number.isInteger(turnNo)) {
+        return;
+    }
+
+    notificationService.create({
+        userId: playerId,
+        kind: NOTIFICATION_KINDS.YOUR_TURN,
+        matchId,
+        dedupeKey: turnDedupeKey(matchId, turnNo)
+    }).then((result) => {
+        if (result && result.ok && result.created &&
+            result.notification) {
+            announceNotification(playerId, result.notification);
+        }
+    }).catch((error) => {
+        console.error(
+            "[notifications] your-turn notification failed for " +
+            `match ${matchId} - turn stands: ${error.message}`);
+    });
+
+}
+
+/**
  * Starts the match's clock and its first turn - once. Called
  * when the second table reports in, or when the wait runs out.
  */
@@ -691,7 +744,7 @@ function startShotClock(matchId) {
         return false;
     }
 
-    stamps.clock.armTurn(0);
+    const armed = stamps.clock.armTurn(0);
 
     io.to(`match:${matchId}`).emit("pool:turnChanged", {
         matchId,
@@ -699,6 +752,14 @@ function startShotClock(matchId) {
         currentPlayerSeat: game.rules.currentPlayerId,
         ...turnDeadlinePayload(matchId)
     });
+
+    // The first turn is a turn like any other: the player whose
+    // turn it is hears about it in-app. `armed` is the turn the
+    // clock just armed (turn 1); null only if the clock refused
+    // to arm, in which case there is no turn to notify.
+    if (armed) {
+        notifyTurnChange(matchId, game.currentUserId, armed.turnNo);
+    }
 
     return true;
 
@@ -793,9 +854,18 @@ function announceTimeoutFoul(matchId, game, timeout) {
 
     recordMatchActivity(matchId);
 
-    armNextTurn(matchId, 0);
+    const armed = armNextTurn(matchId, 0);
 
     broadcastTimeout(matchId, game, timeout);
+
+    // The timeout passed the turn: applyTurnTimeout already
+    // moved game.currentUserId to the next player, and the
+    // clock just armed their turn. They hear about it in-app.
+    // The forfeit path never reaches here - onShotClockLapsed
+    // settles it instead - so there is always a next player.
+    if (armed) {
+        notifyTurnChange(matchId, game.currentUserId, armed.turnNo);
+    }
 
 }
 
@@ -2043,6 +2113,16 @@ const chatService = new ChatService({
     store: new PostgresChatStore(pgPool)
 });
 
+// Notifications (2026-12-13, plan P5). One instance serves
+// the REST router below, the challenge hooks (join / start)
+// and the turn hook in this file, so a notification is
+// created by the same service whichever event produced it.
+// The store is the production pool; the table is migration
+// 054. In-app only: no push provider is wired anywhere.
+const notificationService = new NotificationService({
+    store: new PostgresNotificationStore(pgPool)
+});
+
 // Friends (2026-12-07). Online status comes from the same live
 // socket map, and the router shows it for accepted friends only.
 app.use(
@@ -2067,13 +2147,28 @@ app.use(
 // listening. See server/routes/chat.routes.js.
 app.use("/api/chat", createChatRouter({ chatService }));
 
+// Notifications (2026-12-13, plan P5): list + unread count,
+// mark one read, mark all read. Authenticated; acts for the
+// token's subject. The live announcement (notification:new)
+// is sent by the event that created the row, never by this
+// router - see server/net/notificationNotifier.js.
+app.use("/api/notifications",
+    createNotificationsRouter({ notificationService }));
+
 // Challenges (2026-12-12, WS1): CoC-style challenge board -
 // create / join / escrow / start / result / rematch. Lifecycle
 // settlement stays server-internal in ChallengeService; see
 // server/routes/challenge.routes.js for what is not routed.
 // The router gets the SAME chatService as /api/chat (Worker D):
 // a posted challenge gets its Global Chat card from it.
-app.use("/api/challenges", createChallengeRouter({ chatService }));
+// It also gets the SAME notificationService as
+// /api/notifications: a join notifies the creator and a start
+// notifies every seated player (ChallengeService's
+// constructor note).
+app.use("/api/challenges", createChallengeRouter({
+    chatService,
+    notifications: notificationService
+}));
 
 // Fair play (2026-12-08): a player reports a match they were
 // seated in. Reports are read by staff through /api/admin; this
@@ -2352,6 +2447,12 @@ bindTournamentNotifier(io);
 // messages to the room through this, and the socket handler
 // below does too. Unbound it is a silent no-op.
 bindChatNotifier(io);
+
+// Same seam for notifications: a stored notification is
+// announced live to its recipient's room (user:<id>) through
+// this. Unbound it is a silent no-op, so a stored
+// notification is never lost for want of a socket.
+bindNotificationNotifier(io);
 
 function createPaidGameSession(match, players) {
 
@@ -3256,6 +3357,13 @@ io.on("connection", (socket) => {
     // userId -> socket mapping no longer depends on the client
     // remembering to emit registerPlayer.
     onlinePlayers[socket.data.userId] = socket.id;
+
+    // The player's own room (plan P5, 2026-12-13): one socket
+    // per tab, all of them in it, so a notification stored for
+    // this player (notificationNotifier) reaches every tab they
+    // have open and nobody else's. Membership comes from the
+    // verified handshake, never from anything the client sent.
+    socket.join(userRoom(socket.data.userId));
 
     // Recover a live PLAYING match, if this user was ALREADY in
     // one at this moment.
@@ -4409,7 +4517,7 @@ io.on("connection", (socket) => {
             // turn's lapse is scheduled from the same deadline the
             // payload carries. A decided game arms nothing and
             // reports turnDeadline null.
-            armNextTurn(
+            const armed = armNextTurn(
                 matchId,
                 replayAllowanceMs(result.simulationSteps)
             );
@@ -4423,6 +4531,17 @@ io.on("connection", (socket) => {
                     ...turnDeadlinePayload(matchId)
                 }
             );
+
+            // The turn changed to result.nextPlayerId: they hear
+            // about it in-app. Skipped when the game is decided
+            // - the winner has no next turn - and when the clock
+            // armed nothing (armNextTurn returns null for a
+            // decided game). The turn number is the one the
+            // clock just armed, from its return.
+            if (!result.gameOver && armed) {
+                notifyTurnChange(matchId, result.nextPlayerId,
+                    armed.turnNo);
+            }
 
             if (result.ballInHand) {
 

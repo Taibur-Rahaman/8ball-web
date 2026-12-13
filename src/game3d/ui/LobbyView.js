@@ -194,6 +194,11 @@ const NAV_ITEMS = [
     { id: "clubs", label: "CLUBS", active: true,
         navigates: true },
     { id: "replays", label: "REPLAYS", active: true,
+        navigates: true },
+    // 2026-12-13: NOTIFICATIONS is a real screen now
+    // (NotificationsView, backed by /api/notifications), so
+    // it is `active` and `navigates` like the others.
+    { id: "notifications", label: "NOTIFICATIONS", active: true,
         navigates: true }
 ];
 
@@ -217,7 +222,10 @@ export const NAV_ICONS = Object.freeze({
     // ReplaysView), same static line drawings as the rest.
     seasons: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>',
     clubs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c.5-3.4 3-5.4 6.2-5.4 1.5 0 2.9.4 4 1.2"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M17.5 14.5c2 .7 3.3 2.5 3.7 5"/></svg>',
-    replays: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>'
+    replays: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>',
+    // 2026-12-13: NOTIFICATIONS (NotificationsView,
+    // /api/notifications), same static line drawing as the rest.
+    notifications: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>'
 });
 
 const CSS = `

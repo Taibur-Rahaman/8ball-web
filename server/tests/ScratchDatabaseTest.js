@@ -121,6 +121,11 @@ const EXPECTED_TABLES = [
     "match_reports",
     "match_shot_records",
     "matches",
+    // RE-BASELINED 2026-12-13 (notifications, plan P5):
+    // 054 in-app notifications (kind, title, body,
+    // challenge/match ids, dedupe key, read_at). No money
+    // table touched.
+    "notifications",
     // 041: password reset links (SHA-256 only).
     "password_reset_tokens",
     "payment_events",
@@ -554,7 +559,13 @@ const MIGRATIONS = [
     // re-locks the champion fee, so the 049 unique index on
     // escrows (challenge_id, user_id) becomes LOCKED-only.
     // One file; no money table touched.
-    "053_challenge_escrow_relock.sql"
+    "053_challenge_escrow_relock.sql",
+// RE-BASELINED 2026-12-13 (notifications, plan P5):
+    // 054 in-app notifications - one table (notifications:
+    // kind, title, body, challenge/match ids, dedupe key,
+    // read_at). No money table touched, no column added to
+    // an existing table.
+    "054_notifications.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1160,7 +1171,18 @@ try {
         "idx_skill_points_band_point",
         "idx_chat_messages_global_recent",
         "idx_coin_transactions_user",
-        "idx_temporary_skins_expiry"
+        "idx_temporary_skins_expiry",
+        // RE-BASELINED 2026-12-13 (notifications, plan P5): 054
+        // in-app notifications - the dedupe index is the
+        // partial UNIQUE on (user_id, dedupe_key) that makes
+        // one event notify once; the recent index serves the
+        // newest-first list; the unread index is partial on
+        // read_at IS NULL and serves the badge count. Verified
+        // against the live migrated schema: these three are
+        // exactly the idx_% indexes 054 creates.
+        "idx_notifications_dedupe",
+        "idx_notifications_user_recent",
+        "idx_notifications_user_unread"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

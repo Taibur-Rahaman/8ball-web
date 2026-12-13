@@ -136,6 +136,15 @@
 // is a real match row: its shots are recorded and flaggable
 // by FairPlayService exactly like any other match.
 
+// ---- NOTIFICATIONS (plan P5, 2026-12-13) ----
+// A successful join notifies the creator (CHALLENGE_JOINED)
+// and a start notifies every seated player
+// (CHALLENGE_STARTING), through an injected NotificationService
+// (see the constructor). The notifications are created after
+// the challenge transaction commits and are best-effort: a
+// failure there is logged and never rolls back the join or the
+// start. When no service is injected, nothing is notified.
+
 import pool from "../config/database.js";
 import {
     CATEGORIES,
@@ -159,6 +168,12 @@ import EloSystem from "../../src/ranking/EloSystem.js";
 import XpSystem from "../../src/ranking/XpSystem.js";
 import MatchService from "./MatchService.js";
 import RankingService from "./RankingService.js";
+import {
+    NOTIFICATION_KINDS,
+    joinDedupeKey,
+    startDedupeKey
+} from "./NotificationService.js";
+import { announceNotification } from "../net/notificationNotifier.js";
 
 export const LEDGER_CHALLENGE_ENTRY = "CHALLENGE_ENTRY";
 export const LEDGER_CHALLENGE_REFUND = "CHALLENGE_REFUND";
@@ -1055,8 +1070,108 @@ function publicChallenge(challenge, players) {
 
 export default class ChallengeService {
 
-    constructor(store = new PostgresChallengeStore()) {
+    // ---- notifications (plan P5, 2026-12-13) ----
+    //
+    // An optional NotificationService, injected by the route
+    // (server.js wires the real one). When present, a successful
+    // join notifies the challenge's creator (CHALLENGE_JOINED)
+    // and a start - auto-start on fill, or the creator's manual
+    // Start - notifies every seated player (CHALLENGE_STARTING).
+    // When absent, nothing is notified: the service works exactly
+    // as before, which is what the memory-store suites exercise.
+    //
+    // The notifications are created AFTER the challenge
+    // transaction commits, never inside it: a notification
+    // failure must never roll back a paid join or a start, and a
+    // notification must never name a challenge that did not
+    // commit. Each create is best-effort (try/catch, loud log)
+    // and deduped by event key, so a retried join or start
+    // cannot double-notify. The live announcement goes through
+    // notificationNotifier, silent when no socket is bound.
+    constructor(store = new PostgresChallengeStore(),
+        { notifications = null } = {}) {
         this.store = store;
+        this.notifications = notifications;
+    }
+
+    // One notification, created and announced, best-effort.
+    // A failure here is logged and swallowed by the caller.
+    async _notifyOne({ userId, kind, challengeId, actorId = null,
+        dedupeKey = null }) {
+        if (!this.notifications ||
+            typeof this.notifications.create !== "function") {
+            return;
+        }
+        const result = await this.notifications.create({
+            userId, kind, challengeId, actorId, dedupeKey
+        });
+        if (result && result.ok && result.created &&
+            result.notification) {
+            announceNotification(userId, result.notification);
+        }
+    }
+
+    // A join landed: the creator hears someone joined, and if
+    // the join filled the challenge, every seated player hears
+    // it is starting. A filling join sends BOTH - the join and
+    // the start are two events, each notified exactly once.
+    // The creator joining their own challenge is impossible
+    // (they are seat 1), so the joiner is never the recipient
+    // of their own CHALLENGE_JOINED.
+    async _notifyJoin(outcome, joinerId) {
+        if (!this.notifications || !outcome || !outcome.ok ||
+            !outcome.challenge) {
+            return;
+        }
+        const challenge = outcome.challenge;
+        try {
+            if (joinerId !== challenge.creatorId) {
+                await this._notifyOne({
+                    userId: challenge.creatorId,
+                    kind: NOTIFICATION_KINDS.CHALLENGE_JOINED,
+                    challengeId: challenge.id,
+                    actorId: joinerId,
+                    dedupeKey: joinDedupeKey(challenge.id, joinerId)
+                });
+            }
+            if (outcome.started) {
+                await this._notifyStart(challenge);
+            }
+        } catch (error) {
+            console.error(
+                "[challenges] join notification failed for " +
+                `challenge ${challenge.id} - join stands: ` +
+                error.message);
+        }
+    }
+
+    // A start landed: every seated player hears it, once per
+    // challenge - the dedupe key is per challenge, not per
+    // player, and the START_FAILED / ALREADY_STARTED guards
+    // mean a start is only ever notified from a successful
+    // transition out of OPEN.
+    async _notifyStart(challenge) {
+        if (!this.notifications || !challenge) {
+            return;
+        }
+        try {
+            const players = challenge.players || [];
+            for (const player of players) {
+                const userId = player.userId || player.user_id;
+                if (!userId) continue;
+                await this._notifyOne({
+                    userId,
+                    kind: NOTIFICATION_KINDS.CHALLENGE_STARTING,
+                    challengeId: challenge.id,
+                    dedupeKey: startDedupeKey(challenge.id)
+                });
+            }
+        } catch (error) {
+            console.error(
+                "[challenges] start notification failed for " +
+                `challenge ${challenge.id} - start stands: ` +
+                error.message);
+        }
     }
 
     // ---- internal: refund every locked escrow of a challenge ----
@@ -1297,7 +1412,11 @@ export default class ChallengeService {
     async join({ challengeId, userId, ipAddress = null,
         userAgent = null, now = Date.now() }) {
 
-        return this.store.withTransaction(async (tx) => {
+        // The notifications go out AFTER the transaction
+        // commits (see the constructor note): the outcome is
+        // captured here, and _notifyJoin runs on the committed
+        // result, never inside the transaction.
+        const outcome = await this.store.withTransaction(async (tx) => {
             const challenge = await this.store.getChallengeForUpdate(tx, challengeId);
             if (!challenge) return fail(CHALLENGE_REASONS.NOT_FOUND);
             if (challenge.status !== "OPEN") {
@@ -1397,6 +1516,10 @@ export default class ChallengeService {
             return { ok: true,
                 challenge: publicChallenge(current, after), started: false };
         });
+        if (outcome && outcome.ok) {
+            await this._notifyJoin(outcome, userId);
+        }
+        return outcome;
     }
 
     // ---- cancel (creator, before start) ----
@@ -1426,7 +1549,9 @@ export default class ChallengeService {
     // for a failed auto-start) ----
 
     async start({ challengeId, userId, now = Date.now() }) {
-        return this.store.withTransaction(async (tx) => {
+        // Like join: the start notification goes out after the
+        // transaction commits, on the committed result.
+        const outcome = await this.store.withTransaction(async (tx) => {
             const challenge = await this.store.getChallengeForUpdate(tx, challengeId);
             if (!challenge) return fail(CHALLENGE_REASONS.NOT_FOUND);
             if (challenge.creator_id !== userId) {
@@ -1443,6 +1568,10 @@ export default class ChallengeService {
             }
             return this._startLocked(tx, challenge, now);
         });
+        if (outcome && outcome.ok && outcome.challenge) {
+            await this._notifyStart(outcome.challenge);
+        }
+        return outcome;
     }
 
     // ---- enter the table ----

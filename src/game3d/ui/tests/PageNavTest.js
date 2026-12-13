@@ -39,10 +39,12 @@ section("A. the menu");
     const nav = new PageNav({ icons: NAV_ICONS, onNavigate: (id) => went.push(id), document: makeDocument() });
 
     // 2026-12-13: WS5 views (SeasonsView / ClubsView /
-    // ReplaysView) joined the menu the same way, so it is ten
-    // entries now.
-    check("A1 the lobby's ten entries, in the lobby's order, each with its icon",
-        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays" &&
+    // ReplaysView) joined the menu the same way, so it was ten
+    // entries then. 2026-12-13: NOTIFICATIONS
+    // (NotificationsView, /api/notifications) joined the same
+    // way, so it is eleven entries now.
+    check("A1 the lobby's eleven entries, in the lobby's order, each with its icon",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,notifications" &&
         PAGE_NAV_ITEMS.every((i) => typeof NAV_ICONS[i.id] === "string" && NAV_ICONS[i.id].startsWith("<svg")));
     check("A2 hidden until a page asks for it", !/--show/.test(nav.element.className));
 

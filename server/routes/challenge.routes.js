@@ -7,13 +7,17 @@
 // authenticated and req.userId comes from the verified token,
 // never from a body or a path parameter.
 //
-// Built by createChallengeRouter({ service, chatService }):
-// the service defaults to the Postgres one, and the chat
-// service is the SAME instance server.js gives the chat
-// router, so a posted challenge can get its Global Chat card
-// from the same service that judges chat messages. A test
-// passes a memory-store service instead; without a chat
-// service the routes still work, they just post no card.
+// Built by createChallengeRouter({ service, chatService,
+// notifications }): the service defaults to the Postgres one,
+// and the chat service is the SAME instance server.js gives
+// the chat router, so a posted challenge can get its Global
+// Chat card from the same service that judges chat messages.
+// `notifications` is the SAME NotificationService instance
+// server.js gives the notifications router: when present, a
+// join notifies the creator and a start notifies every seated
+// player (ChallengeService's constructor note). A test passes
+// a memory-store service instead; without a notifications
+// service the routes still work, they just notify nobody.
 //
 // ---- THE CHAT CARD (Worker D, 2026-12-12) ----
 // After a successful create, a join that fills the challenge
@@ -119,8 +123,10 @@ async function announceChallengeCard(chatService, challenge, event) {
     }
 }
 
-export function createChallengeRouter({ service, chatService } = {}) {
-    const challengeService = service || new ChallengeService();
+export function createChallengeRouter(
+    { service, chatService, notifications } = {}) {
+    const challengeService = service ||
+        new ChallengeService(undefined, { notifications });
 
     const router = express.Router();
 

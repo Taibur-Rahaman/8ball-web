@@ -121,7 +121,11 @@ const LABELS = {
     challenges: "CHALLENGES",
     seasons: "SEASONS",
     clubs: "CLUBS",
-    replays: "REPLAYS"
+    replays: "REPLAYS",
+    // 2026-12-13: NOTIFICATIONS (NotificationsView,
+    // /api/notifications) is a real screen now, with its own
+    // nav entry and icon.
+    notifications: "NOTIFICATIONS"
 };
 
 // ============================================================
@@ -131,7 +135,7 @@ section("A. every entry has one icon, and keeps its name");
 {
     const ids = Object.keys(lobby.navEls);
 
-    check("A1 the eleven entries are still there, in order",
+    check("A1 the twelve entries are still there, in order",
         ids.join() === Object.keys(LABELS).join(), ids.join());
 
     for (const id of ids) {
@@ -184,10 +188,10 @@ section("B. the icons are static drawings and nothing more");
         icons.every((s) => !/<script|\son[a-z]+=|href|url\(|<image|<use/i
             .test(s)));
 
-    // 2026-12-13: eleven drawings now - SEASONS, CLUBS and
-    // REPLAYS joined the menu with their own icons.
-    check("B4 eleven different drawings",
-        new Set(icons).size === 11);
+    // 2026-12-13: twelve drawings now - NOTIFICATIONS joined
+    // the menu with its own bell icon.
+    check("B4 twelve different drawings",
+        new Set(icons).size === 12);
 
     const source = read("LobbyView.js");
 

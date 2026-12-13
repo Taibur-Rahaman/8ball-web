@@ -591,7 +591,13 @@ function staticAssertions() {
     // re-locks the champion fee, so the 049 unique index on
     // escrows (challenge_id, user_id) becomes LOCKED-only.
     // One file; no money table touched.
-    "053_challenge_escrow_relock.sql"
+    "053_challenge_escrow_relock.sql",
+// RE-BASELINED 2026-12-13 (notifications, plan P5):
+    // 054 in-app notifications - one table (notifications:
+    // kind, title, body, challenge/match ids, dedupe key,
+    // read_at). No money table touched, no column added to
+    // an existing table.
+    "054_notifications.sql"
     ];
 
     const cancelMigrations =
