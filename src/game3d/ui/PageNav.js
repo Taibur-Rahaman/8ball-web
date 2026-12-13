@@ -77,7 +77,11 @@ export const PAGE_NAV_ITEMS = Object.freeze([
     Object.freeze({ id: "profile", label: "PROFILE" }),
     Object.freeze({ id: "wallet", label: "WALLET" }),
     Object.freeze({ id: "tournament", label: "TOURNAMENT" }),
-    Object.freeze({ id: "friends", label: "FRIENDS" })
+    Object.freeze({ id: "friends", label: "FRIENDS" }),
+    // 2026-12-12: challenges board (WS1). (Note: "chat" is not
+    // in this list either - that belongs to the Global Chat
+    // workstream, not this edit.)
+    Object.freeze({ id: "challenges", label: "CHALLENGES" })
 ]);
 
 function ensureStyle(doc) {

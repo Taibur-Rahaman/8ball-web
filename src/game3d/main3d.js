@@ -35,6 +35,10 @@ import ProfileView from "./ui/ProfileView.js";
 import WalletPanel from "./ui/WalletPanel.js";
 import LeaderboardView from "./ui/LeaderboardView.js";
 import FriendsView from "./ui/FriendsView.js";
+import GlobalChatView from "./ui/GlobalChatView.js";
+import ChatClient from "../network/ChatClient.js";
+import ChallengesBoard from "./ui/ChallengesBoard.js";
+import ChallengeClient from "../network/ChallengeClient.js";
 import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
 import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafeArea.js";
 // ImpactListener, BallReturn, CueSkin and the CUE sizes are loaded
@@ -43,6 +47,7 @@ import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafe
 // the wire) into the very first download, alongside the sign-in
 // form's own code and ahead of its fonts.
 import CuesClient from "../network/CuesClient.js";
+import RewardsClient from "../network/RewardsClient.js";
 import ScreenAwake from "./ui/screenAwake.js";
 import PageNav, { PAGE_NAV_HEIGHT } from "./ui/PageNav.js";
 import FineAim from "./ui/FineAim.js";
@@ -531,6 +536,7 @@ const WATCH_REFUSAL_WORDS = Object.freeze({
     IN_A_MATCH: "You have a match of your own in progress.",
     YOUR_OWN_MATCH: "That's your own match.",
     FULL: "That match has as many watchers as it can take.",
+    NOT_HIGH_STAKE: "That match is below the high-stakes floor, so only friends can watch it.",
     INVALID_PLAYER: "That match can't be watched.",
     UNAVAILABLE: "Watching isn't available right now. Try again."
 });
@@ -1309,6 +1315,16 @@ async function startEngine(container) {
                         gameSound.tick(seconds);
                     }
                 };
+
+                // WS6: the ten-second warning - one tone when the
+                // clock crosses ten, then the ticks above take
+                // over for the last five. Same engine, so mute
+                // rules it.
+                gameplay.hud.onClockWarning = (seconds) => {
+                    if (gameSound) {
+                        gameSound.tick(seconds);
+                    }
+                };
             }
         } catch (error) {
             console.error("[sound] setup failed:", error && error.message);
@@ -1333,7 +1349,8 @@ async function startEngine(container) {
         try {
 
             const fineAim = new FineAim({
-                onTurn: (turn) => turnAimOnScreen(turn)
+                onTurn: (turn) => turnAimOnScreen(turn),
+                onZoom: () => gameplay.togglePocketZoom()
             });
 
             if (fineAim.element && gameplay.hud && gameplay.hud.root) {
@@ -1957,6 +1974,10 @@ async function boot() {
             cuesClient: CuesClient,
             onCueEquipped: (skinId) => applyCueSkin(skinId),
             onCuePurchased: () => lobbyView.refreshBalance(),
+            // Rewards (2026-12-12, plan §12/§13): Coins, daily
+            // rewards, temporary skins, board designs. The view
+            // is display-only; the server decides every reward.
+            rewardsClient: RewardsClient,
             onAvatarChanged: (avatar) => { myAvatar = avatar; }
         });
 
@@ -1982,6 +2003,44 @@ async function boot() {
                     friendsView._status(
                         WATCH_REFUSAL_WORDS.UNAVAILABLE, "bad");
                 }
+            }
+        });
+
+        // Global Chat (2026-12-12, Phase 1): one room, every
+        // player. History from GET /api/chat/global, live
+        // messages on the same authenticated socket the match
+        // already uses. Challenge cards arrive here from the
+        // server (challenge route -> ChatService -> room
+        // announcement); the board's onChallengePosted below
+        // only refreshes this view so a card shows even if
+        // the socket announcement was missed.
+        const globalChatView = new GlobalChatView({
+            chatClient: ChatClient,
+            getSocket: () => network.socket,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
+        // Challenges (2026-12-12, WS1): the CoC-style board.
+        // CHAT-HOOK (Worker D, 2026-12-12): onChallengePosted
+        // is wired to Global Chat - the server posts the card
+        // itself when the challenge is accepted, and this
+        // refresh pulls it in if the live announcement was
+        // missed. The board never posts a card of its own: a
+        // client-posted card could name a challenge that does
+        // not exist.
+        const challengesBoard = new ChallengesBoard({
+            challengeClient: ChallengeClient,
+            onBack: () => viewState.show(VIEW.LOBBY),
+            onChallengePosted: () => {
+                globalChatView.refresh();
+            },
+            onMatchReady: (challenge) => {
+                // A filled challenge already owns its table
+                // (ChallengeService created the match row). The
+                // table entry itself goes through the existing
+                // match flow; this only surfaces the state.
+                challengesBoard.setStatus(
+                    "Your challenge filled — table is ready.");
             }
         });
 
@@ -2505,6 +2564,30 @@ async function boot() {
 
         };
 
+        // CHALLENGE A FRIEND (Worker D, 2026-12-12): one tap
+        // throws a free Practice duel through the challenge
+        // create flow. Practice because the result payload
+        // carries no stake and this screen has no amount
+        // picker: throwing a paid challenge here would invent
+        // an amount and escrow real money on one tap. A paid
+        // challenge is thrown from the board's form, where the
+        // player chooses the amount. Practice is also exempt
+        // from the tier lock and moves no money, so the only
+        // refusals left are the honest ones below (too many
+        // open, unauthenticated, service down) - each surfaced
+        // on the result card in words, never swallowed.
+        const CHALLENGE_FRIEND_CATEGORY = "PRACTICE";
+        const CHALLENGE_FRIEND_ENTRY_FEE_UNITS = 0;
+        const CHALLENGE_FRIEND_REFUSALS = Object.freeze({
+            TOO_MANY_OPEN: "You already have 3 open challenges.",
+            UNAUTHENTICATED: "Sign in again, then try.",
+            NETWORK: "Could not reach the server. Try again.",
+            TIMEOUT: "The server took too long. Try again.",
+            CREATE_FAILED:
+                "The challenge service is unavailable. Try again."
+        });
+        let challengeFriendBusy = false;
+
         matchResultView = new MatchResultView({
             authClient: AuthClient,
 
@@ -2552,12 +2635,50 @@ async function boot() {
             onReturnToLobby: () => {
                 lobbyView.refreshBalance();
                 viewState.show(VIEW.LOBBY);
+            },
+
+            // WS6 + Worker D: CHALLENGE A FRIEND throws the
+            // challenge itself (a free Practice duel - see the
+            // note above the result view). One tap, one
+            // challenge: the busy guard stops a double tap
+            // throwing two. Success shows the board, where the
+            // new challenge is open and its Global Chat card
+            // has been posted by the server. Failure stays on
+            // the result card and says the real reason.
+            onChallengeFriend: async () => {
+                if (challengeFriendBusy) {
+                    return;
+                }
+                challengeFriendBusy = true;
+                matchResultView.setChallengeStatus(
+                    "Throwing your challenge…");
+                const result = await ChallengeClient.create({
+                    category: CHALLENGE_FRIEND_CATEGORY,
+                    entryFeeUnits: CHALLENGE_FRIEND_ENTRY_FEE_UNITS,
+                    size: null
+                });
+                challengeFriendBusy = false;
+                if (!result.ok) {
+                    matchResultView.setChallengeStatus(
+                        "Could not throw that challenge: " +
+                        (CHALLENGE_FRIEND_REFUSALS[result.reason] ||
+                            result.reason),
+                        "bad");
+                    return;
+                }
+                matchResultView.setChallengeStatus(
+                    "Challenge thrown — it is on the board.",
+                    "good");
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.refresh();
             }
         });
 
         profileView.mount(container);
         leaderboardView.mount(container);
         friendsView.mount(container);
+        globalChatView.mount(container);
+        challengesBoard.mount(container);
         tournamentLobbyView.mount(container);
         tournamentDetailView.mount(container);
         matchResultView.mount(container);
@@ -2756,6 +2877,8 @@ async function boot() {
         viewState.register(
             VIEW.LEADERBOARD, leaderboardView.element);
         viewState.register(VIEW.FRIENDS, friendsView.element);
+        viewState.register(VIEW.CHAT, globalChatView.element);
+        viewState.register(VIEW.CHALLENGES, challengesBoard.element);
         viewState.register(
             VIEW.TOURNAMENT, tournamentLobbyView.element);
         viewState.register(
@@ -2784,6 +2907,12 @@ async function boot() {
                 return;
             }
 
+            if (id === "chat") {
+                viewState.show(VIEW.CHAT);
+                globalChatView.open();
+                return;
+            }
+
             if (id === "wallet") {
                 viewState.show(VIEW.WALLET);
 
@@ -2798,6 +2927,12 @@ async function boot() {
             if (id === "tournament") {
                 viewState.show(VIEW.TOURNAMENT);
                 tournamentLobbyView.refresh();
+            }
+
+            if (id === "challenges") {
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.refresh();
+                return;
             }
 
         };
@@ -2829,6 +2964,7 @@ async function boot() {
             [VIEW.WALLET]: "wallet",
             [VIEW.TOURNAMENT]: "tournament",
             [VIEW.TOURNAMENT_DETAIL]: "tournament",
+            [VIEW.CHALLENGES]: "challenges",
             [VIEW.FRIENDS]: "friends"
         };
 
@@ -2836,7 +2972,7 @@ async function boot() {
         // stay in the page (their handlers and tests are untouched)
         // and are simply not shown.
         for (const page of [profileView, leaderboardView, friendsView,
-            walletPanel, tournamentLobbyView]) {
+            walletPanel, tournamentLobbyView, challengesBoard]) {
             if (page && page.backButton && page.backButton.style) {
                 page.backButton.style.display = "none";
             }

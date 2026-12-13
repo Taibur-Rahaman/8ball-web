@@ -693,8 +693,15 @@ check("Z4 the reconciliation operator surface is its own router; the "
     // and responsible.routes.js (the player's own deposit limit and
     // session numbers). Both are player routes behind authenticate;
     // neither is an operator or admin surface.
+    // 15 -> 29 (2026-12-13, Worker B): counted from server/routes
+    // on disk - 29 .js files. The nine added since the pristine
+    // snapshot are challenge, chat, clubs, drills, googleAuth,
+    // missions, replays, rewards and seasons - feature routes for
+    // the verified challenges / global-chat / rewards / league /
+    // clubs / missions work. None is an operator or admin surface,
+    // and the reconciliation router itself is unchanged.
     fs.readdirSync(path.join(REPO_ROOT, "server/routes"))
-        .filter((n) => n.endsWith(".js")).length === 15 &&
+        .filter((n) => n.endsWith(".js")).length === 29 &&
     fs.existsSync(path.join(REPO_ROOT,
         "server/routes/reconciliation.routes.js")) &&
     !/reconciliation/i.test(read("server/routes/admin.routes.js")));

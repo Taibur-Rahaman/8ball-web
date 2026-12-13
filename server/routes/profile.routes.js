@@ -3,6 +3,10 @@ import express from "express";
 import pool from "../config/database.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { lifetimeSummary } from "../services/ResponsiblePlayService.js";
+import {
+    isAutoMatchEnabled,
+    setAutoMatchEnabled
+} from "../services/SkillPointService.js";
 import RankingService, {
     MAX_PAGE_SIZE
 } from "../services/RankingService.js";
@@ -81,9 +85,26 @@ router.get("/me", authenticate, async (req, res) => {
                 error.message);
         }
 
+        // The player's own auto-match toggle (plan §8). A
+        // preference the player set themselves - not a skill
+        // figure. Read failures leave it off the response and
+        // the profile still loads; the toggle defaults to ON.
+        let autoMatchEnabled;
+
+        try {
+            autoMatchEnabled =
+                await isAutoMatchEnabled(pool, req.userId);
+        } catch (error) {
+            console.error("[profile] auto-match read failed:",
+                error.message);
+        }
+
         return res.json({
             success: true,
             profile,
+            ...(autoMatchEnabled !== undefined
+                ? { autoMatchEnabled }
+                : {}),
             ...(play ? { play } : {})
         });
 
@@ -265,6 +286,76 @@ router.patch("/me", authenticate, async (req, res) => {
 
         return res.status(500).json({
             success: false, error: "PROFILE_UPDATE_FAILED"
+        });
+
+    }
+
+});
+
+// ------------------------------------------------------------
+// PATCH /api/profile/auto-match
+// ------------------------------------------------------------
+//
+// The auto-match toggle (plan §8): ON = random auto-matching,
+// OFF = challenges / friends / chosen matches only. The ONLY
+// skill-point field a client may ever read or write, and it is
+// a preference, not a number - the hidden point, sub-scores
+// and confidence have no route at all. Body carries exactly
+// one field, a strict boolean; anything else is a 400.
+//
+// Declared BEFORE /:userId or Express would match
+// "auto-match" as a user id.
+
+router.patch("/auto-match", authenticate, async (req, res) => {
+
+    const enabled = (req.body || {}).enabled;
+
+    if (typeof enabled !== "boolean") {
+
+        return res.status(400).json({
+            success: false,
+            error: "INVALID_AUTO_MATCH",
+            message: "Body must carry { enabled: true | false }."
+        });
+
+    }
+
+    try {
+
+        const result = await setAutoMatchEnabled(
+            pool, req.userId, enabled
+        );
+
+        if (!result.ok && result.reason === "NOT_FOUND") {
+
+            return res.status(404).json({
+                success: false, error: "PROFILE_NOT_FOUND"
+            });
+
+        }
+
+        if (!result.ok && result.reason === "NOT_SUPPORTED") {
+
+            return res.status(503).json({
+                success: false,
+                error: "AUTO_MATCH_UNAVAILABLE",
+                message: "Auto-matching is not set up on this " +
+                    "server yet."
+            });
+
+        }
+
+        return res.json({
+            success: true,
+            autoMatchEnabled: result.autoMatchEnabled
+        });
+
+    } catch (error) {
+
+        console.error("[profile] auto-match failed:", error.message);
+
+        return res.status(500).json({
+            success: false, error: "AUTO_MATCH_UPDATE_FAILED"
         });
 
     }

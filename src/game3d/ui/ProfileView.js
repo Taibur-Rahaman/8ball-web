@@ -3,6 +3,7 @@ import { formatUsdt } from "../../shared/money.js";
 import RankManager from "../../ranking/RankManager.js";
 import XpSystem from "../../ranking/XpSystem.js";
 import CueShop from "./CueShop.js";
+import RewardsView from "./RewardsView.js";
 import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
 
 // ============================================================
@@ -322,6 +323,9 @@ export default class ProfileView {
      * @param {Function} [options.onLogout] - the shell signs out
      * @param {object} [options.cuesClient] - the cue shop's client;
      *   without it the profile has no CUES section
+     * @param {object} [options.rewardsClient] - the rewards view's
+     *   client (me / claimDaily / purchaseBoard); without it the
+     *   profile has no REWARDS section
      * @param {Function} [options.onCueEquipped] - (skinId) the cue in use changed
      * @param {Function} [options.onCuePurchased] - the balance changed
      * @param {Function} [options.onAvatarChanged] - (avatarId|null) saved by the server
@@ -334,6 +338,7 @@ export default class ProfileView {
             onBack = null,
             onLogout = null,
             cuesClient = null,
+            rewardsClient = null,
             onCueEquipped = null,
             onCuePurchased = null,
             onAvatarChanged = null,
@@ -371,6 +376,15 @@ export default class ProfileView {
                 cuesClient,
                 onEquipped: onCueEquipped,
                 onPurchased: onCuePurchased,
+                document: this.doc
+            })
+            : null;
+
+        // The rewards section (2026-12-12, plan §12/§13): same
+        // pattern — its own component, its own requests.
+        this.rewardsView = rewardsClient && this.doc
+            ? new RewardsView({
+                rewardsClient,
                 document: this.doc
             })
             : null;
@@ -509,6 +523,10 @@ export default class ProfileView {
             this.cueShop.refresh();
         }
 
+        if (this.rewardsView) {
+            this.rewardsView.refresh();
+        }
+
         if (!this.profileClient) {
 
             this.state = "error";
@@ -637,6 +655,10 @@ export default class ProfileView {
 
         if (this.cueShop && this.cueShop.element) {
             this.bodyEl.appendChild(this.cueShop.element);
+        }
+
+        if (this.rewardsView && this.rewardsView.element) {
+            this.bodyEl.appendChild(this.rewardsView.element);
         }
 
         this.bodyEl.appendChild(this._buildStats(p));

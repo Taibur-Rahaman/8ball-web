@@ -150,6 +150,40 @@ const CSS = `
     pointer-events: none;
 }
 
+/* WS6: tappable spin presets - a tap chooses a tip offset
+   without dragging the dot. They sit above the ball, in a row,
+   so they never cover the table the player is aiming at. */
+.p3d-english__presets {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    pointer-events: auto;
+}
+.p3d-english__preset {
+    min-width: 40px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(12, 14, 18, 0.82);
+    color: rgba(255, 255, 255, 0.88);
+    font: 700 10px/1 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.p3d-english__preset:active {
+    background: rgba(210, 74, 46, 0.55);
+}
+.p3d-english--disabled .p3d-english__presets {
+    opacity: 0.34;
+    pointer-events: none;
+}
+
 @media (max-width: 900px) {
     .p3d-english {
         width: 78px;
@@ -229,6 +263,52 @@ export default class CueBallEnglishUI {
         this.root.appendChild(this.crossH);
         this.root.appendChild(this.crossV);
         this.root.appendChild(this.tip);
+
+        // WS6: tappable spin presets (TOP / DRAW / LEFT / RIGHT
+        // / CENTRE). The drag is precise; a tap is fast. Both
+        // report the same normalised offset through onEnglish,
+        // so the shot controller cannot tell them apart - which
+        // is the point.
+        this.presets = document.createElement("div");
+        this.presets.className = "p3d-english__presets";
+
+        this.presetButtons = {};
+
+        for (const [key, x, y, label] of [
+            ["top", 0, 1, "TOP"],
+            ["draw", 0, -1, "DRAW"],
+            ["left", -1, 0, "LEFT"],
+            ["right", 1, 0, "RIGHT"],
+            ["centre", 0, 0, "CENTRE"]
+        ]) {
+
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.className = "p3d-english__preset";
+            button.textContent = label;
+
+            if (typeof button.setAttribute === "function") {
+                button.setAttribute(
+                    "aria-label", `Spin: ${label.toLowerCase()}`);
+            }
+
+            button.addEventListener("click", (event) => {
+
+                if (event && typeof event.stopPropagation === "function") {
+                    event.stopPropagation();
+                }
+
+                this.setPreset(x, y);
+
+            });
+
+            this.presetButtons[key] = button;
+            this.presets.appendChild(button);
+
+        }
+
+        this.root.appendChild(this.presets);
 
         container.appendChild(this.root);
 
@@ -348,6 +428,40 @@ export default class CueBallEnglishUI {
         this.root.classList.remove("p3d-english--active");
 
         this._render();
+
+    }
+
+    /**
+     * Chooses a tip offset by tapping a preset, rather than by
+     * dragging the dot. Same clamp, same emit, same values the
+     * drag produces - the preset is a shortcut to a position,
+     * not a second input.
+     *
+     * A tap while the widget is unusable does nothing, like a
+     * drag there would.
+     *
+     * @param {number} x - lateral tip offset, -1..1
+     * @param {number} y - vertical tip offset, -1..1
+     * @returns {{x:number, y:number}} the offset now in force
+     */
+    setPreset(x, y) {
+
+        if (!this._usable) {
+            return { x: this.x, y: this.y };
+        }
+
+        const tip = normaliseTipOffset(x, y);
+
+        this.x = tip.x;
+        this.y = tip.y;
+
+        this._render();
+
+        if (this.onEnglish) {
+            this.onEnglish(this.x, this.y);
+        }
+
+        return { x: this.x, y: this.y };
 
     }
 

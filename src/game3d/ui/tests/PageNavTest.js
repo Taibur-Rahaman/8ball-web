@@ -38,8 +38,8 @@ section("A. the menu");
     const went = [];
     const nav = new PageNav({ icons: NAV_ICONS, onNavigate: (id) => went.push(id), document: makeDocument() });
 
-    check("A1 the lobby's six entries, in the lobby's order, each with its icon",
-        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,leaderboard,profile,wallet,tournament,friends" &&
+    check("A1 the lobby's seven entries, in the lobby's order, each with its icon",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,leaderboard,profile,wallet,tournament,friends,challenges" &&
         PAGE_NAV_ITEMS.every((i) => typeof NAV_ICONS[i.id] === "string" && NAV_ICONS[i.id].startsWith("<svg")));
     check("A2 hidden until a page asks for it", !/--show/.test(nav.element.className));
 

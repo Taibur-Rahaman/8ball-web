@@ -851,7 +851,26 @@ const MANIFEST = {
     // wallet row, then lowers available_balance in the same scope
     // and transaction as the ledger row. Single-row lock then write,
     // the shape of WalletService>debit. Covered by CueShopTest.
-    "server/services/CueSkinService.js": { "CueSkinService>purchase": LW }
+    "server/services/CueSkinService.js": { "CueSkinService>purchase": LW },
+    // Challenges WS1 (2026-12): entry-fee escrow. getPlayer reads
+    // balances for the anti-collusion join check (no lock, read
+    // only); lockFee locks the joiner's row then moves the fee to
+    // locked_balance; refundEscrow locks then returns it;
+    // settleToWinner locks the escrows, then the winner's row,
+    // then writes the losers' locked-balance drops (atomic
+    // decrement) and the winner's payout. Covered by
+    // ChallengeServiceTest (90/90).
+    "server/services/ChallengeService.js": {
+        "PostgresChallengeStore>getPlayer": { READ: 1 },
+        "PostgresChallengeStore>lockFee": LW,
+        "PostgresChallengeStore>refundEscrow": LW,
+        "PostgresChallengeStore>settleToWinner": { LOCK: 1, WRITE: 2 }
+    },
+    // Board designs WS4 (2026-12): buying a board design locks the
+    // buyer's row, then atomically lowers available_balance with
+    // an available_balance >= price guard, same shape as
+    // CueSkinService>purchase.
+    "server/services/BoardDesignService.js": { "BoardDesignService>purchase": LW }
 };
 
 const TRIP_PINS = {
@@ -867,7 +886,9 @@ const TRIP_PINS = {
     "server/payments/DepositIntentService.js": 1,
     "server/wallet/LedgerReconciliation.js": 2,
     "server/routes/admin.routes.js": 3,
-    "server/services/CueSkinService.js": 2
+    "server/services/CueSkinService.js": 2,
+    "server/services/ChallengeService.js": 8,
+    "server/services/BoardDesignService.js": 2
 };
 
 const SINGLE = [
@@ -1277,7 +1298,7 @@ try {
 
         const withSql = [...A.values()].filter((r) => r.sites.length > 0)
             .map((r) => r.rel).sort();
-        check("B1 exactly the 13 manifest files contain wallet SQL",
+        check("B1 exactly the 15 manifest files contain wallet SQL",
             same(withSql, Object.keys(MANIFEST).sort()), JSON.stringify(withSql));
 
         const problems = SERVER_FILES.flatMap((rel) =>
@@ -1309,8 +1330,8 @@ try {
         }).filter((t) => t.wire !== t.units || t.wire !== t.pin);
         const total = SERVER_FILES.reduce((n, rel) => n + tripwire(get(rel).src), 0);
         check("B5 per file, the tripwire count equals the classifier's literal " +
-            "count and the pinned number (49 in total)",
-            trip.length === 0 && total === 49, JSON.stringify({ total, trip }));
+            "count and the pinned number (59 in total)",
+            trip.length === 0 && total === 59, JSON.stringify({ total, trip }));
 
         const unlocked = allSites.filter((s) => s.kind === "WRITE").filter((w) =>
             !allSites.some((l) => l.rel === w.rel && l.path === w.path &&
@@ -1338,10 +1359,10 @@ try {
         const count = (k) => allSites.filter((s) => s.kind === k).length;
         const totals = { LOCK: count("LOCK"), WRITE: count("WRITE"),
             INSERT: count("INSERT"), READ: count("READ"), HELPER: allHelpers.length };
-        check("B8 totals: 22 LOCK, 20 WRITE, 1 INSERT, 6 READ (49 SQL sites) " +
+        check("B8 totals: 26 LOCK, 25 WRITE, 1 INSERT, 7 READ (59 SQL sites) " +
             "and 3 HELPER calls counted separately",
-            same(totals, { LOCK: 22, WRITE: 20, INSERT: 1, READ: 6, HELPER: 3 }) &&
-            allSites.length === 49, JSON.stringify(totals));
+            same(totals, { LOCK: 26, WRITE: 25, INSERT: 1, READ: 7, HELPER: 3 }) &&
+            allSites.length === 59, JSON.stringify(totals));
     }
 
     section("C. the helper and its integration points");

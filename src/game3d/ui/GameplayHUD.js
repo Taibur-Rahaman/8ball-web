@@ -6,7 +6,7 @@ import {
 
 import { GROUP } from "../game/GameState.js";
 
-import { TURN_PHASE } from "../network/TurnClock.js";
+import { TURN_PHASE, SHOT_CLOCK_WARNING_SECONDS } from "../network/TurnClock.js";
 
 // ============================================================
 // GAMEPLAY HUD
@@ -292,6 +292,18 @@ const CSS = `
     opacity: 0.75;
 }
 .p3d-strip--bad { border-color: rgba(255,120,96,0.5); color: #ff8a72; }
+/* WS6: ball in hand is a state the player must not miss - the
+   table is frozen until the ball is placed, and the clock is
+   running. A slow pulse on the strip, next to the placement
+   hint it already carries. */
+@keyframes p3d-strip-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(198, 255, 90, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(198, 255, 90, 0); }
+}
+.p3d-strip--ballinhand {
+    border-color: rgba(198, 255, 90, 0.6);
+    animation: p3d-strip-pulse 1.6s ease-in-out infinite;
+}
 
 /* ---- turn countdown ----
    TOP-RIGHT, and the corner is not arbitrary. Every other anchor
@@ -321,7 +333,10 @@ const CSS = `
 }
 .p3d-turnclock__value {
     display: block;
-    font-size: clamp(16px, 1.6vw, 22px);
+    /* WS6: big and visible - the clock is the difference
+       between a shot and a forfeit, and 13px on a phone is
+       neither. */
+    font-size: clamp(20px, 2.2vw, 28px);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
@@ -334,10 +349,17 @@ const CSS = `
     opacity: 0.7;
 }
 /* Urgency is a DISPLAY threshold only. It changes nothing about
-   when the server forfeits the turn. */
+   when the server forfeits the turn. WS6: at ten seconds the
+   clock pulses, so a player looking at the table still sees
+   the time running out. */
+@keyframes p3d-turnclock-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 120, 96, 0.45); }
+    50% { box-shadow: 0 0 0 7px rgba(255, 120, 96, 0); }
+}
 .p3d-turnclock--urgent {
     color: #ff8a72;
     border-color: rgba(255, 120, 96, 0.5);
+    animation: p3d-turnclock-pulse 1s ease-in-out infinite;
 }
 
 /* ---- tournament button ----
@@ -901,7 +923,7 @@ const CSS = `
         padding: 3px 7px;
     }
 
-    .p3d-turnclock__value { font-size: 13px; }
+    .p3d-turnclock__value { font-size: 18px; }
     .p3d-turnclock__label { font-size: 7px; letter-spacing: 0.04em; }
 
     .p3d-hud__keys { display: none; }
@@ -2224,10 +2246,47 @@ export default class GameplayHUD {
             // Urgency is a display threshold, NOT a rule. It
             // changes nothing about when the server acts.
             this.turnClockEl.classList.toggle(
-                "p3d-turnclock--urgent", seconds <= 10
+                "p3d-turnclock--urgent",
+                seconds <= SHOT_CLOCK_WARNING_SECONDS
             );
 
         });
+
+        // ---- THE TEN-SECOND WARNING (WS6) ----
+        // One call per turn, the first frame the clock reads at
+        // or under SHOT_CLOCK_WARNING_SECONDS, on the local
+        // player's own clock only. Whoever owns the sound
+        // decides what to play (main3d hands it to the sound
+        // engine, so mute rules it) - the HUD only reports the
+        // crossing. Keyed on the shot count, which is what
+        // changes when the turn does.
+        //
+        // This sits AFTER the _set("turnclock") above on
+        // purpose: ClockTickTest slices the five-second tick
+        // block out of this file and runs it on its own, and
+        // that slice ends at the _set call - anything between
+        // the tick block and the _set would run inside the
+        // test's sandbox, where the imported constant does not
+        // exist.
+        const warning = running && model.localIsCurrent === true &&
+            !model.gameOver &&
+            seconds <= SHOT_CLOCK_WARNING_SECONDS;
+
+        if (warning && this._warningFor !== model.shotCount) {
+
+            this._warningFor = model.shotCount;
+
+            if (typeof this.onClockWarning === "function") {
+                try {
+                    this.onClockWarning(seconds);
+                } catch {
+                    // a sound is never worth a frame
+                }
+            }
+
+        } else if (!running) {
+            this._warningFor = null;
+        }
 
     }
 
@@ -2329,6 +2388,13 @@ export default class GameplayHUD {
             );
 
             this.stripEl.classList.toggle("p3d-strip--bad", bad);
+
+            // WS6: ball in hand pulses, so the frozen table
+            // cannot be mistaken for a broken one.
+            this.stripEl.classList.toggle(
+                "p3d-strip--ballinhand",
+                text === "BALL IN HAND"
+            );
 
         });
 

@@ -56,6 +56,16 @@ const CSS = `
 /* an invisible margin round each, so a thumb need not be exact */
 .p3d-fineaim__btn::after { content: ""; position: absolute; inset: -5px -2px; }
 .p3d-fineaim__btn:active, .p3d-fineaim__btn--down { background: rgba(198, 255, 90, 0.22); }
+/* WS6: the zoom button is a word, not a chevron - wider, and
+   small enough to read at this size. */
+.p3d-fineaim__btn--zoom {
+    width: 52px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+}
+.p3d-fineaim__btn--zoom.p3d-fineaim__btn--on {
+    background: rgba(198, 255, 90, 0.28);
+}
 .p3d-fineaim::before {
     content: "AIM"; position: absolute; left: 0; right: 0; top: -15px; text-align: center;
     font: italic 800 12px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: 0.04em;
@@ -102,6 +112,9 @@ export default class FineAim {
      * @param {(turn: number) => void} options.onTurn - asked to turn
      *   the aim by this many radians; positive is clockwise as the
      *   player sees the table
+     * @param {() => void} [options.onZoom] - WS6: asked to toggle
+     *   the zoomed pocket view; the scene decides whether there
+     *   is a pocket to zoom to
      * @param {Document} [options.document]
      * @param {Function} [options.setTimeout]
      * @param {Function} [options.clearTimeout]
@@ -110,6 +123,7 @@ export default class FineAim {
 
         const {
             onTurn = null,
+            onZoom = null,
             document: doc = (typeof document !== "undefined" ? document : null),
             setTimeout: setTimer = (typeof setTimeout === "function"
                 ? (fn, ms) => setTimeout(fn, ms) : null),
@@ -118,6 +132,7 @@ export default class FineAim {
         } = options;
 
         this.onTurn = onTurn;
+        this.onZoom = onZoom;
         this.doc = doc;
         this._setTimer = setTimer;
         this._clearTimer = clearTimer;
@@ -171,6 +186,51 @@ export default class FineAim {
             this.element.appendChild(button);
 
         }
+
+        // WS6: ZOOM - a tap looks down at the pocket the object
+        // ball is heading for; a second tap comes back. It is a
+        // toggle, not a hold: no press/repeat machinery, and its
+        // on-state is painted by the scene's answer.
+        const zoom = doc.createElement("button");
+
+        zoom.type = "button";
+        zoom.className = "p3d-fineaim__btn p3d-fineaim__btn--zoom";
+        zoom.textContent = "ZOOM";
+        zoom.setAttribute?.("aria-label", "Zoom to the pocket");
+
+        zoom.addEventListener("pointerdown", (event) => {
+            event?.preventDefault?.();
+            event?.stopPropagation?.();
+            this.zoom();
+        });
+
+        // A keyboard or switch user gets the same toggle.
+        zoom.addEventListener("click", (event) => {
+            if (event && event.detail === 0) {
+                this.zoom();
+            }
+        });
+
+        this.buttons.zoom = zoom;
+        this.element.appendChild(zoom);
+
+    }
+
+    /** Toggle the zoomed pocket view; the scene says if it took. */
+    zoom() {
+
+        if (typeof this.onZoom !== "function") {
+            return false;
+        }
+
+        const on = this.onZoom() === true;
+
+        if (this.buttons.zoom && this.buttons.zoom.classList) {
+            this.buttons.zoom.classList.toggle(
+                "p3d-fineaim__btn--on", on);
+        }
+
+        return on;
 
     }
 

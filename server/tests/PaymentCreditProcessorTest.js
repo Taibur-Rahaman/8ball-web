@@ -1142,9 +1142,20 @@ try {
                     /router\.(?:get|post|put|patch|delete)\(\s*"([^"]+)"/g)
             ].map((m) => m[1]);
 
+            // RE-BASELINED 2026-12-13 (Step 2): /admin/slow-mode was
+            // added by WS3 (Global Chat) and is reviewed here, not
+            // forbidden. It is a chat slow-mode toggle (POST
+            // /api/chat/admin/slow-mode in server/routes/chat.routes.js),
+            // guarded by requirePlatformAdmin + authenticate, and it
+            // touches no money: no wallet, escrow, settlement,
+            // withdrawal or deposit state. The admin/payout routes
+            // that move money remain forbidden outright; this one
+            // entry is the only reviewed exception, and any further
+            // /admin or /payout path still fails this check.
             const reviewed = new Set([
                 "/withdrawals",
-                "/withdrawals/:id/cancel"
+                "/withdrawals/:id/cancel",
+                "/admin/slow-mode"
             ]);
 
             return declared.length > 10 &&

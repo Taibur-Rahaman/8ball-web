@@ -10,14 +10,18 @@
 export const PRACTICE_LEVEL = Object.freeze({
     EASY: "EASY",
     MEDIUM: "MEDIUM",
-    HARD: "HARD"
+    HARD: "HARD",
+    // PRO (2026-12-12, Phase 0): Monte Carlo + depth-2 Expectimax,
+    // no intentional execution error. See PracticeAI.js.
+    PRO: "PRO"
 });
 
 /** In the order the lobby shows them. */
 export const PRACTICE_LEVELS = Object.freeze([
     Object.freeze({ id: PRACTICE_LEVEL.EASY, label: "EASY" }),
     Object.freeze({ id: PRACTICE_LEVEL.MEDIUM, label: "MEDIUM" }),
-    Object.freeze({ id: PRACTICE_LEVEL.HARD, label: "HARD" })
+    Object.freeze({ id: PRACTICE_LEVEL.HARD, label: "HARD" }),
+    Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "PRO" })
 ]);
 
 /** A known level, or null. */

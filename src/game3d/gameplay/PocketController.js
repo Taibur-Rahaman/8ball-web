@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { TABLE, visualPocketCircles } from "../table/PoolTable.js";
+import { TABLE, visualPocketCircles, pocketMouths } from "../table/PoolTable.js";
 
 // ============================================================
 // POCKET CONTROLLER
@@ -119,6 +119,64 @@ const HOLE_DEPTH = 0.012;
 // Where each pocket's hole is DRAWN, in the same order as the
 // sensors' `pocket.index` - both come from pocketPositions().
 const HOLES = visualPocketCircles();
+
+// The pocket mouths, in the same order: outward normal and
+// half-width per pocket, for the rattle gate below.
+const MOUTHS = pocketMouths();
+
+// ============================================================
+// POCKET RATTLE (WS6, 2026-12-12)
+// ============================================================
+//
+// A ball that arrives at a pocket fast AND off-centre - on the
+// jaw, not down the middle - can rattle out on a real table:
+// it clips the jaw, loses pace, and comes back onto the cloth
+// instead of dropping. Until now the sensor swallowed every
+// ball that overlapped it, at any speed and any angle, so a
+// hard shot at the jaw was a guaranteed pot.
+//
+// The gate is deliberately narrow, so ordinary pots never
+// change: dead-centre at any speed drops, and a slow ball
+// drops even off-centre (a slow ball has no pace to climb back
+// out with). Only a fast ball arriving near the jaw rattles.
+// The numbers are the gate, not a simulation of the jaw: the
+// reflection below is a single bounce off the mouth plane,
+// damped as a jaw would damp it.
+//
+//     RATTLE_MIN_SPEED      8 u/s - a firm pot, not a roll-in
+//     RATTLE_LATERAL_FRACTION  0.62 of the mouth half-width -
+//         on the jaw side of the opening, not down the middle
+//     RATTLE_REBOUND        0.55 - the jaw keeps 45% of the pace
+//     RATTLE_COOLDOWN_SUBSTEPS  48 substeps (100ms at 480Hz) -
+//         the ball is still inside the sensor while it leaves,
+//         and must not be re-caught on the way out
+export const RATTLE_MIN_SPEED = 8;
+export const RATTLE_LATERAL_FRACTION = 0.62;
+export const RATTLE_REBOUND = 0.55;
+export const RATTLE_COOLDOWN_SUBSTEPS = 48;
+
+/**
+ * Pure rattle decision: does a ball arriving at this speed,
+ * this far off the pocket's centre line, rattle out?
+ *
+ * @param {object} args
+ * @param {number} args.speed - u/s
+ * @param {number} args.lateralOffset - distance from the centre
+ *   line, same units as halfWidth
+ * @param {number} args.halfWidth - mouth half-width
+ * @returns {boolean}
+ */
+export function shouldRattleOut({ speed, lateralOffset, halfWidth }) {
+
+    if (!Number.isFinite(speed) || !Number.isFinite(lateralOffset) ||
+        !Number.isFinite(halfWidth) || halfWidth <= 0) {
+        return false;
+    }
+
+    return speed > RATTLE_MIN_SPEED &&
+        lateralOffset > RATTLE_LATERAL_FRACTION * halfWidth;
+
+}
 
 // The drop starts from the mesh, which is where the player last
 // saw the ball. If the mesh is further than this from where the
@@ -493,6 +551,13 @@ export default class PocketController {
         /** Object ball numbers potted during the current shot. */
         this.pottedThisShot = [];
 
+        /** Balls that rattled out of a pocket this shot. */
+        this.rattledThisShot = [];
+
+        /** ball -> substeps left before it may be captured again
+         *  after rattling out (see detect()). */
+        this._rattleCooldown = new Map();
+
         this.onPocket = null;
 
     }
@@ -551,12 +616,100 @@ export default class PocketController {
                         return;
                     }
 
+                    // A ball still leaving after a rattle is inside
+                    // the sensor for a few substeps more: the
+                    // cooldown is what stops it being re-caught on
+                    // the way out. It ticks down once per detect()
+                    // call, and detect() runs once per substep.
+                    const cooldown =
+                        this._rattleCooldown.get(ball) ?? 0;
+
+                    if (cooldown > 0) {
+                        this._rattleCooldown.set(ball, cooldown - 1);
+                        return;
+                    }
+
+                    if (this._rattleOut(ball, pocket)) {
+                        return;
+                    }
+
                     this._beginDrop(ball, pocket);
 
                 }
             );
 
         }
+
+    }
+
+    /**
+     * Rattle gate: a fast, off-centre arrival bounces off the
+     * jaw instead of dropping. Returns true when the ball
+     * rattled (and was reflected, not captured).
+     *
+     * The reflection is about the mouth plane: the component of
+     * velocity along the outward normal reverses, damped by
+     * RATTLE_REBOUND, so the ball comes back onto the cloth
+     * instead of into the hole.
+     */
+    _rattleOut(ball, pocket) {
+
+        const mouth = MOUTHS[pocket.index];
+
+        if (!mouth) {
+            return false;
+        }
+
+        const p = ball.getPosition();
+        const v = ball.getVelocity();
+
+        const speed = Math.hypot(v.x, v.z);
+
+        // Off the centre line by how much: the component of the
+        // ball-to-mouth offset perpendicular to the outward
+        // normal.
+        const dx = p.x - mouth.x;
+        const dz = p.z - mouth.z;
+
+        const along = dx * mouth.normal.x + dz * mouth.normal.z;
+
+        const lateral = Math.hypot(
+            dx - along * mouth.normal.x,
+            dz - along * mouth.normal.z
+        );
+
+        if (!shouldRattleOut({
+            speed,
+            lateralOffset: lateral,
+            halfWidth: mouth.halfWidth
+        })) {
+            return false;
+        }
+
+        // Only a ball travelling INTO the pocket can rattle:
+        // one already on its way out (v.n < 0) is leaving, not
+        // arriving, and reflecting it would send it back in.
+        const into = v.x * mouth.normal.x + v.z * mouth.normal.z;
+
+        if (into <= 0) {
+            return false;
+        }
+
+        const rx = v.x - 2 * into * mouth.normal.x;
+        const rz = v.z - 2 * into * mouth.normal.z;
+
+        ball.setVelocity(
+            rx * RATTLE_REBOUND,
+            rz * RATTLE_REBOUND,
+            0
+        );
+
+        this._rattleCooldown.set(
+            ball, RATTLE_COOLDOWN_SUBSTEPS);
+
+        this.rattledThisShot.push(ball.number);
+
+        return true;
 
     }
 
@@ -856,6 +1009,7 @@ export default class PocketController {
 
         this.pottedThisShot = [];
         this.cueBallScratched = false;
+        this.rattledThisShot = [];
 
     }
 

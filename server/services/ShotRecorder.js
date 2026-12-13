@@ -27,11 +27,56 @@ const num = (v, places = 4) =>
     Number.isFinite(v) ? Number(v.toFixed(places)) : null;
 
 /**
+ * A pre-shot table, kept only when it is the shape the PRO
+ * solver reads (server/services/tableSnapshot.js). Bounded:
+ * one cue position, at most 16 balls, at most 15 targets.
+ * Anything else becomes null - a malformed table must not
+ * ride into match_shot_records, and a missing one only
+ * means that shot has no coach line.
+ */
+function tableEntry(table) {
+
+    if (!table || typeof table !== "object" ||
+        !table.cue || !Number.isFinite(table.cue.x) ||
+        !Number.isFinite(table.cue.z) ||
+        !Array.isArray(table.balls)) {
+        return null;
+    }
+
+    const balls = table.balls
+        .filter((b) => b && Number.isInteger(b.number) &&
+            b.number >= 1 && b.number <= 15 &&
+            Number.isFinite(b.x) && Number.isFinite(b.z))
+        .slice(0, 16)
+        .map((b) => ({ number: b.number, x: num(b.x), z: num(b.z) }));
+
+    const targets = Array.isArray(table.targets)
+        ? table.targets
+            .filter((n) => Number.isInteger(n) && n >= 1 && n <= 15)
+            .slice(0, 15)
+        : [];
+
+    return {
+        cue: { x: num(table.cue.x), z: num(table.cue.z) },
+        balls,
+        targets,
+        group: table.group === "SOLIDS" || table.group === "STRIPES"
+            ? table.group
+            : "NONE",
+        isBreak: Boolean(table.isBreak),
+        eightOn: Boolean(table.eightOn),
+        ballInHand: Boolean(table.ballInHand),
+        zone: typeof table.zone === "string" ? table.zone : "ANYWHERE"
+    };
+
+}
+
+/**
  * One stored shot, from the values the server already holds. Small
  * numbers only: no names, no money, no balances.
  */
 export function shotEntry(n, { userId, direction, power, english,
-    calledPocket, result, at }) {
+    calledPocket, result, table, at }) {
 
     const dir = direction && typeof direction === "object"
         ? [num(direction.x), num(direction.z)]
@@ -55,12 +100,21 @@ export function shotEntry(n, { userId, direction, power, english,
             : null,
         potted,
         foul: Boolean(result && result.foul),
+        // The cue ball fell in (result.scratch is
+        // resolveShot's cueBallScratch). Carried because the
+        // shot-stats feed rates a scratch at zero however hard
+        // the shot looked - and older records, written before
+        // this field, simply read as no scratch.
+        scratch: Boolean(result && result.scratch),
         reason: result && typeof result.foulReason === "string"
             ? result.foulReason.slice(0, 40)
             : null,
         // true when the shooter kept the table
         kept: Boolean(result && result.nextPlayerId === userId),
         over: Boolean(result && result.gameOver),
+        // The pre-shot table, when the server captured one.
+        // Replay keeps it; the shot coach plans on it.
+        table: tableEntry(table),
         at: Number.isFinite(at) ? Math.round(at) : null
     };
 
@@ -113,6 +167,35 @@ export default class ShotRecorder {
     count(matchId) {
         const entry = this.matches.get(matchId);
         return entry ? entry.shots.length : 0;
+    }
+
+    /**
+     * The match's shots WITHOUT taking them out of memory.
+     * The shot-stats feed (ShotStatsFeed) reads through this
+     * at settlement time: settlement peeks, the teardown
+     * still takes. A peek must never disturb a later take -
+     * if settlement fails, the shots are still here for the
+     * retry, and keepShotRecord still writes them once.
+     * Returns a copy of the list (the entries themselves are
+     * read-only to the caller), or null when the match holds
+     * nothing. Never throws.
+     */
+    peek(matchId) {
+
+        try {
+
+            const entry = this.matches.get(matchId);
+
+            if (!entry) {
+                return null;
+            }
+
+            return entry.shots.slice();
+
+        } catch {
+            return null;
+        }
+
     }
 
     /**

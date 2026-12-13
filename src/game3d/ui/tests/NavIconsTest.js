@@ -4,8 +4,9 @@
 //
 // Javed asked for an icon on every bottom-bar entry (PLAY,
 // LEADERBOARD, PROFILE, WALLET, TOURNAMENT, FRIENDS), with the
-// text kept. These checks pin what that change may and may not
-// do:
+// text kept. 2026-12-12 added two more entries the same way:
+// GLOBAL CHAT and CHALLENGES, each with its own icon and label.
+// These checks pin what that change may and may not do:
 //
 //   * every entry gets exactly one icon, hidden from screen
 //     readers (the label already names the entry);
@@ -108,7 +109,12 @@ const LABELS = {
     profile: "PROFILE",
     wallet: "WALLET",
     tournament: "TOURNAMENT",
-    friends: "FRIENDS"
+    friends: "FRIENDS",
+    // 2026-12-12: GLOBAL CHAT (GlobalChatView, /api/chat + socket)
+    // and CHALLENGES (ChallengesBoard, /api/challenges) are real
+    // screens now, with their own nav entries and icons.
+    chat: "GLOBAL CHAT",
+    challenges: "CHALLENGES"
 };
 
 // ============================================================
@@ -118,7 +124,7 @@ section("A. every entry has one icon, and keeps its name");
 {
     const ids = Object.keys(lobby.navEls);
 
-    check("A1 the six entries are still there, in order",
+    check("A1 the eight entries are still there, in order",
         ids.join() === Object.keys(LABELS).join(), ids.join());
 
     for (const id of ids) {
@@ -171,8 +177,8 @@ section("B. the icons are static drawings and nothing more");
         icons.every((s) => !/<script|\son[a-z]+=|href|url\(|<image|<use/i
             .test(s)));
 
-    check("B4 six different drawings",
-        new Set(icons).size === 6);
+    check("B4 eight different drawings",
+        new Set(icons).size === 8);
 
     const source = read("LobbyView.js");
 

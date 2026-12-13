@@ -1,0 +1,589 @@
+import { ensureOverlayStyles } from "./overlayPrimitive.js";
+
+// ============================================================
+// GLOBAL CHAT VIEW (2026-12-12, Phase 1)
+// ============================================================
+//
+// One Global channel, text only, in the lobby. A page like
+// FriendsView: opaque, from the top, full-screen on a phone.
+//
+// ---- WHAT IT DOES NOT DO ----
+// No challenge button that posts a challenge from this view:
+// a challenge is thrown from the CHALLENGES board (or from
+// the result screen), and its card arrives here from the
+// server. The pinned strip above the messages shows the
+// latest live challenge line, so a challenge card has a place
+// fast chat cannot bury; when no challenge has been posted
+// yet, the strip says so and points at the board instead of
+// promising anything "coming soon".
+//
+// ---- THE SERVER DECIDES ----
+// History comes from GET /api/chat/global (last 50, last
+// 24h). Live messages arrive on the socket (chat:message).
+// A message is rendered only after the server accepts it:
+// the client never renders optimistically, so a refused
+// message can never appear on the sender's own screen.
+//
+// ---- SLOW SCROLL ----
+// New messages do NOT yank the list while the player is
+// reading older ones. If the list is scrolled up, a new
+// message only lights the "New messages" button; tapping it
+// jumps to the bottom. shouldAutoScroll() is the rule, kept
+// pure so it can be tested without a browser.
+
+const STYLE_ID = "pool3d-globalchat-style";
+
+const CSS = `
+.p3d-chat {
+    --ch-lime: var(--arena-lime, #C6FF5A);
+    --ch-gold: var(--arena-gold, #F7D250);
+    --ch-text: var(--arena-text, #EDEFE8);
+    --ch-dim: rgba(237, 239, 232, 0.52);
+    --ch-line: rgba(237, 239, 232, 0.08);
+    --ch-display: var(--arena-font-display, system-ui, sans-serif);
+    --ch-body: var(--arena-font-body, system-ui, sans-serif);
+    background: rgba(6, 8, 10, 0.55);
+}
+.p3d-chat__card {
+    width: min(640px, 96vw);
+    max-width: calc(100vw - 24px);
+    height: min(680px, 92vh);
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    text-align: left;
+    padding: clamp(14px, 2vw, 24px);
+    border-radius: 14px;
+    background: rgba(20, 15, 12, 0.94);
+    color: var(--ch-text);
+}
+.p3d-chat__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.p3d-chat__eyebrow {
+    font-family: var(--ch-body);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: var(--ch-dim);
+}
+.p3d-chat__title {
+    font-family: var(--ch-display);
+    font-size: 32px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+}
+.p3d-chat__strip {
+    border: 1px solid var(--ch-line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-family: var(--ch-body);
+    font-size: 13px;
+    color: var(--ch-gold);
+}
+.p3d-chat__strip--system {
+    color: var(--ch-text);
+    margin-bottom: 6px;
+}
+.p3d-chat__strip--challenge {
+    color: var(--ch-gold);
+    margin-bottom: 6px;
+}
+.p3d-chat__list {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 4px;
+    min-height: 0;
+}
+.p3d-chat__msg {
+    font-family: var(--ch-body);
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.p3d-chat__msg--system {
+    color: var(--ch-dim);
+    font-style: italic;
+}
+.p3d-chat__msg--challenge {
+    border-left: 2px solid var(--ch-gold);
+    padding-left: 8px;
+}
+.p3d-chat__name {
+    color: var(--ch-lime);
+    font-weight: 700;
+}
+.p3d-chat__time {
+    color: var(--ch-dim);
+    font-size: 11px;
+    margin-left: 6px;
+}
+.p3d-chat__new {
+    align-self: center;
+    margin: 8px 0 0;
+}
+.p3d-chat__status {
+    min-height: 18px;
+    font-family: var(--ch-body);
+    font-size: 13px;
+    color: var(--ch-dim);
+    margin: 8px 0;
+}
+.p3d-chat__status--bad { color: #FF8A7A; }
+.p3d-chat__status--good { color: var(--ch-lime); }
+.p3d-chat__compose {
+    display: flex;
+    gap: 8px;
+}
+.p3d-chat__input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--ch-line);
+    background: rgba(237, 239, 232, 0.06);
+    color: var(--ch-text);
+    font-family: var(--ch-body);
+    font-size: 15px;
+    padding: 0 12px;
+}
+@media (max-width: 560px) {
+    .p3d-chat__card {
+        height: 100vh;
+        max-height: 100vh;
+        border-radius: 0;
+        padding: 12px;
+        padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+    @supports (max-height: 100dvh) {
+        .p3d-chat__card { height: 100dvh; max-height: 100dvh; }
+    }
+    .p3d-chat__title { font-size: 28px; }
+    .p3d-chat .p3d-btn { min-height: 44px; }
+}
+`;
+
+function ensureStyle(doc) {
+    ensureOverlayStyles(doc);
+    if (doc.getElementById(STYLE_ID)) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    doc.head.appendChild(style);
+}
+
+/** The server's refusal codes, in words a player understands. */
+export const MESSAGES = Object.freeze({
+    EMPTY_MESSAGE: "Type a message first.",
+    MESSAGE_TOO_LONG: "Keep it to 200 characters.",
+    LINKS_NOT_ALLOWED: "Links aren't allowed in Global Chat.",
+    WALLET_ADDRESS_NOT_ALLOWED: "Wallet addresses aren't allowed in chat.",
+    PAYMENT_OFFER_NOT_ALLOWED: "Payment offers aren't allowed in chat.",
+    PROFANITY: "That message isn't allowed.",
+    DUPLICATE: "You already sent that.",
+    RATE_LIMITED: "Slow down — wait a few seconds.",
+    MUTED: "You're muted for a while. Wait before sending again.",
+    NEW_ACCOUNT: "Play a few matches first.",
+    NEW_ACCOUNT_LIMIT: "New accounts can send 10 messages an hour.",
+    INVALID_MESSAGE: "That message isn't allowed."
+});
+
+const say = (reason) => MESSAGES[reason] || "Couldn't reach the server. Try again.";
+
+const NO_CHALLENGE_LINE =
+    "No open challenges — throw one from the CHALLENGES board.";
+
+/**
+ * Whether a new message should pull the list to the bottom.
+ * Pure, so it is tested without a browser: only when the
+ * player is already at (or near) the bottom. Reading older
+ * messages must never be interrupted by a new arrival.
+ *
+ * @param {object} metrics - {scrollTop, clientHeight, scrollHeight}
+ * @param {number} [nearPx=48]
+ */
+export function shouldAutoScroll(
+    { scrollTop, clientHeight, scrollHeight },
+    nearPx = 48
+) {
+    return scrollHeight - scrollTop - clientHeight <= nearPx;
+}
+
+/** Escape a message for textContent-free insertion. The view
+ *  uses textContent everywhere, so this is defence in depth
+ *  for any caller that builds HTML from a message. */
+export function escapeHtml(text) {
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+export default class GlobalChatView {
+
+    /**
+     * @param {object} options
+     * @param {object} options.chatClient - ChatClient
+     * @param {Function} [options.getSocket] - () => the live
+     *        socket, or null when there is none
+     * @param {Function} [options.onBack]
+     * @param {Document} [options.document]
+     */
+    constructor(options = {}) {
+        const {
+            chatClient = null,
+            getSocket = null,
+            onBack = null,
+            document: doc =
+                (typeof document !== "undefined" ? document : null)
+        } = options;
+
+        this.client = chatClient;
+        this.getSocket = getSocket;
+        this.onBack = onBack;
+        this.doc = doc;
+
+        this.messages = [];
+        this.slowMode = false;
+        this._pending = null;
+        this._boundSocket = null;
+        this._unseen = 0;
+
+        this.element = null;
+
+        if (this.doc) {
+            this._build();
+        }
+    }
+
+    _el(tag, className, text) {
+        const node = this.doc.createElement(tag);
+        if (className) {
+            node.className = className;
+        }
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+        return node;
+    }
+
+    _build() {
+        ensureStyle(this.doc);
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.element = el("div", "p3d-scrim p3d-scrim--show p3d-chat");
+        this.card = el("div", "p3d-panel p3d-chat__card");
+
+        const head = el("div", "p3d-chat__head");
+        const titles = el("div");
+        titles.append(
+            el("div", "p3d-chat__eyebrow", "ONE ROOM, EVERY PLAYER"),
+            el("div", "p3d-chat__title", "GLOBAL CHAT")
+        );
+
+        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
+        this.backButton.type = "button";
+        this.backButton.addEventListener("click", () => {
+            if (typeof this.onBack === "function") {
+                this.onBack();
+            }
+        });
+
+        head.append(titles, this.backButton);
+
+        // Pinned strip: the latest live challenge line from
+        // the server, else the latest system line, else a
+        // pointer at the board. The strip stays because a
+        // challenge card in the scrolling list is buried by
+        // fast chat within seconds; the strip is where a
+        // challenge stays visible. It never promises anything
+        // "coming soon" any more: the cards it shows are real,
+        // posted challenges.
+        this.stripEl = el("div", "p3d-chat__strip", NO_CHALLENGE_LINE);
+
+        this.listEl = el("div", "p3d-chat__list");
+        this.listEl.setAttribute?.("aria-live", "off");
+
+        this.newButton = el("button", "p3d-btn p3d-chat__new", "New messages ↓");
+        this.newButton.type = "button";
+        this.newButton.style.display = "none";
+        this.newButton.addEventListener("click", () => {
+            this._scrollToBottom();
+            this._setUnseen(0);
+        });
+
+        this.listEl.addEventListener("scroll", () => {
+            if (this._isNearBottom()) {
+                this._setUnseen(0);
+            }
+        });
+
+        this.statusEl = el("div", "p3d-chat__status");
+        this.statusEl.setAttribute?.("aria-live", "polite");
+
+        const compose = el("div", "p3d-chat__compose");
+        this.input = el("input", "p3d-chat__input");
+        this.input.type = "text";
+        this.input.placeholder = "Message everyone… (max 200 characters)";
+        this.input.setAttribute?.("aria-label", "Message Global Chat");
+        this.input.setAttribute?.("autocomplete", "off");
+        this.input.setAttribute?.("maxlength", "200");
+        this.input.addEventListener("keydown", (event) => {
+            if (event && event.key === "Enter") {
+                this.send(this.input.value);
+            }
+        });
+
+        this.sendButton = el("button", "p3d-btn", "SEND");
+        this.sendButton.type = "button";
+        this.sendButton.addEventListener("click", () => this.send(this.input.value));
+
+        compose.append(this.input, this.sendButton);
+
+        this.card.append(
+            head, this.stripEl, this.listEl, this.newButton,
+            this.statusEl, compose);
+        this.element.appendChild(this.card);
+    }
+
+    mount(parent) {
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+        return this.element;
+    }
+
+    _status(text, tone = "") {
+        this.statusEl.textContent = text || "";
+        this.statusEl.className = "p3d-chat__status" +
+            (tone ? ` p3d-chat__status--${tone}` : "");
+    }
+
+    _isNearBottom() {
+        if (!this.listEl) {
+            return true;
+        }
+        return shouldAutoScroll({
+            scrollTop: this.listEl.scrollTop,
+            clientHeight: this.listEl.clientHeight,
+            scrollHeight: this.listEl.scrollHeight
+        });
+    }
+
+    _scrollToBottom() {
+        if (!this.listEl) {
+            return;
+        }
+        this.listEl.scrollTop = this.listEl.scrollHeight;
+    }
+
+    _setUnseen(count) {
+        this._unseen = count;
+        this.newButton.style.display = count > 0 ? "" : "none";
+        if (count > 0) {
+            this.newButton.textContent = `New messages ↓ (${count})`;
+        }
+    }
+
+    /** Open the view: fetch history and join the live room. */
+    open() {
+        this.refresh();
+        this._bindSocket();
+    }
+
+    _bindSocket() {
+        const socket = typeof this.getSocket === "function"
+            ? this.getSocket()
+            : null;
+        if (!socket || typeof socket.on !== "function" ||
+            socket === this._boundSocket) {
+            return;
+        }
+        this._boundSocket = socket;
+        socket.on("chat:history", ({ messages } = {}) => {
+            if (Array.isArray(messages)) {
+                this._renderMessages(messages);
+            }
+        });
+        socket.on("chat:message", (message) => {
+            if (message) {
+                this._appendMessage(message);
+            }
+        });
+        socket.on("chat:slowMode", ({ slowMode } = {}) => {
+            this.slowMode = Boolean(slowMode);
+            this._status(
+                this.slowMode
+                    ? "Slow mode is on — one message every 10 seconds."
+                    : "",
+                "");
+        });
+        socket.on("chat:error", ({ error, retryAfterMs } = {}) => {
+            const wait = typeof retryAfterMs === "number" && retryAfterMs > 0
+                ? ` Wait ${Math.ceil(retryAfterMs / 1000)}s.`
+                : "";
+            this._status(say(error) + wait, "bad");
+        });
+        socket.emit("chat:join");
+    }
+
+    /** Fetches history again. One request at a time. */
+    refresh() {
+        if (this._pending) {
+            return this._pending;
+        }
+        if (!this.client || typeof this.client.getHistory !== "function") {
+            this._status("Couldn't reach the server. Try again.", "bad");
+            return Promise.resolve({ ok: false });
+        }
+        this._pending = (async () => {
+            const result = await this.client.getHistory();
+            if (!result || !result.ok) {
+                this._status(say(result && result.reason), "bad");
+                return result;
+            }
+            this.slowMode = Boolean(result.slowMode);
+            this._renderMessages(result.messages || []);
+            return result;
+        })().finally(() => {
+            this._pending = null;
+        });
+        return this._pending;
+    }
+
+    /** Send one message. The server decides; nothing is
+     *  rendered until the room announces it back. */
+    async send(text) {
+        const value = typeof text === "string" ? text : "";
+        if (value.trim().length === 0) {
+            this._status(say("EMPTY_MESSAGE"), "bad");
+            return { ok: false, reason: "EMPTY_MESSAGE" };
+        }
+        const socket = typeof this.getSocket === "function"
+            ? this.getSocket()
+            : null;
+        if (socket && typeof socket.emit === "function" && socket.connected !== false) {
+            socket.emit("chat:send", { text: value });
+            this.input.value = "";
+            return { ok: true, via: "socket" };
+        }
+        if (!this.client || typeof this.client.send !== "function") {
+            this._status("Couldn't reach the server. Try again.", "bad");
+            return { ok: false, reason: "NETWORK" };
+        }
+        const result = await this.client.send(value);
+        if (!result || !result.ok) {
+            const wait = result && typeof result.retryAfterMs === "number" &&
+                result.retryAfterMs > 0
+                ? ` Wait ${Math.ceil(result.retryAfterMs / 1000)}s.`
+                : "";
+            this._status(say(result && result.reason) + wait, "bad");
+            return result;
+        }
+        this.input.value = "";
+        if (result.message) {
+            this._appendMessage(result.message);
+        }
+        return result;
+    }
+
+    _renderMessages(messages) {
+        this.messages = Array.isArray(messages) ? messages.slice(-50) : [];
+        this._renderStrip();
+        if (!this.listEl) {
+            return;
+        }
+        // Replace children without innerHTML: message text is
+        // never parsed as HTML.
+        while (this.listEl.firstChild) {
+            this.listEl.removeChild(this.listEl.firstChild);
+        }
+        for (const message of this.messages) {
+            this.listEl.appendChild(this._messageNode(message));
+        }
+        this._setUnseen(0);
+        this._scrollToBottom();
+    }
+
+    _renderStrip() {
+        if (!this.stripEl) {
+            return;
+        }
+        const challenges = this.messages.filter(
+            (m) => m.kind === "challenge");
+        const latestChallenge = challenges[challenges.length - 1];
+        if (latestChallenge) {
+            this.stripEl.textContent = latestChallenge.body;
+            this.stripEl.className =
+                "p3d-chat__strip p3d-chat__strip--challenge";
+            return;
+        }
+        const system = this.messages.filter((m) => m.kind === "system");
+        const latest = system[system.length - 1];
+        this.stripEl.textContent = latest
+            ? latest.body
+            : NO_CHALLENGE_LINE;
+        this.stripEl.className = "p3d-chat__strip" +
+            (latest ? " p3d-chat__strip--system" : "");
+    }
+
+    _appendMessage(message) {
+        this.messages.push(message);
+        if (this.messages.length > 50) {
+            this.messages.splice(0, this.messages.length - 50);
+        }
+        if (message.kind === "system" || message.kind === "challenge") {
+            this._renderStrip();
+        }
+        if (!this.listEl) {
+            return;
+        }
+        const nearBottom = this._isNearBottom();
+        this.listEl.appendChild(this._messageNode(message));
+        if (nearBottom) {
+            this._scrollToBottom();
+        } else {
+            this._setUnseen(this._unseen + 1);
+        }
+    }
+
+    _messageNode(message) {
+        const node = this._el("div",
+            "p3d-chat__msg" +
+            (message.kind === "system" ? " p3d-chat__msg--system" : "") +
+            (message.kind === "challenge" ? " p3d-chat__msg--challenge" : ""));
+        if (message.kind === "system") {
+            node.textContent = message.body;
+            return node;
+        }
+        const name = this._el("span", "p3d-chat__name",
+            `${message.username || "Player"}: `);
+        const body = this._el("span", null, message.body);
+        node.append(name, body);
+        if (message.createdAt) {
+            const time = new Date(message.createdAt);
+            if (!Number.isNaN(time.getTime())) {
+                node.append(this._el("span", "p3d-chat__time",
+                    time.toLocaleTimeString([], {
+                        hour: "2-digit", minute: "2-digit"
+                    })));
+            }
+        }
+        return node;
+    }
+
+}

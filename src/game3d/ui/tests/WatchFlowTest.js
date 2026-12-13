@@ -99,7 +99,7 @@ console.log("E. every refusal has words");
 {
     const reasons = [...serverRules.matchAll(/^\s+([A-Z_]+): "\1",?$/gm)].map((m) => m[1]);
     const words = main.slice(main.indexOf("const WATCH_REFUSAL_WORDS = Object.freeze({"), main.indexOf("function setWatchingUi("));
-    check("E1 the server has seven reasons", reasons.length === 7, reasons.join());
+    check("E1 the server has eight reasons", reasons.length === 8, reasons.join());
     check("E2 each one is said in plain words", reasons.every((r) => new RegExp(`${r}: "[^"]{10,}"`).test(words)), reasons.filter((r) => !new RegExp(`${r}: "`).test(words)).join());
     check("E3 an unknown reason falls back to a plain line, never a code", /WATCH_REFUSAL_WORDS\[payload && payload\.reason\] \|\|\s*WATCH_REFUSAL_WORDS\.UNAVAILABLE/.test(main));
 }

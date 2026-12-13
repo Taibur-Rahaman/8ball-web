@@ -69,10 +69,32 @@ function section(t) {
 // schema drift this suite exists to catch. Two entries were
 // added when tournaments landed in 004.
 const EXPECTED_TABLES = [
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 best-shot prizes.
+    "best_shot_prizes",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 board contest entries.
+    "board_contest_entries",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 board contest votes.
+    "board_contest_votes",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 board design purchases.
+    "board_design_purchases",
+    // RE-BASELINED 2026-12-13 (Step 2): WS1 challenge players.
+    "challenge_players",
+    // RE-BASELINED 2026-12-13 (Step 2): WS1 challenges.
+    "challenges",
+    // RE-BASELINED 2026-12-13 (Step 2): WS3 global chat messages.
+    "chat_messages",
+    // RE-BASELINED 2026-12-13 (Step 2): WS3 global chat mutes.
+    "chat_mutes",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 coin balances.
+    "coin_balances",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 coin transactions.
+    "coin_transactions",
     // 047: cue skins a player EARNED (a streak, a league place).
     "cue_skin_grants",
     // 045: cue skins a player has bought.
     "cue_skin_purchases",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 daily reward claims.
+    "daily_reward_claims",
     // 047: days in a row, by the server's UTC date.
     "daily_streaks",
     "deposit_incident_audit",
@@ -80,6 +102,8 @@ const EXPECTED_TABLES = [
     "deposit_intents",
     // 040: the player's own deposit limit.
     "deposit_limits",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 elite board gifts.
+    "elite_board_gifts",
     // 041: email verification codes (HMAC only).
     "email_verification_codes",
     "escrows",
@@ -103,6 +127,8 @@ const EXPECTED_TABLES = [
     // 037: the platform fee record. Missing here since 037 landed,
     // so check 14 failed on every run; added 2026-12-07.
     "platform_fees",
+    // RE-BASELINED 2026-12-13 (Step 2): WS5 player skill points.
+    "player_skill_points",
 
     // CP233 / migration 022. The append-only, hash-chained record
     // of an APPROVAL DECISION about a money rail. Listed three
@@ -203,7 +229,11 @@ const EXPECTED_TABLES = [
     "reconciliation_runs",
 
     "refresh_tokens",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 reward entitlements.
+    "reward_entitlements",
     "schema_migrations",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 temporary skins.
+    "temporary_skins",
     // CP188. The first authorization model: explicit, durable,
     // revocable capability grants. Migration 015 creates it and
     // inserts NOTHING.
@@ -488,7 +518,37 @@ const MIGRATIONS = [
     // daily_streaks, cue_skin_grants, league_weeks and one index on
     // matches. No money table is touched and no column is added to
     // an existing table.
-    "047_league_streak.sql"
+    "047_league_streak.sql",
+    // RE-BASELINED 2026-12-13 (Step 2): 048 was missing from this
+    // list while the migration was on disk, so check 13 failed on
+    // every run; repaired in the same pass as the WS re-baseline
+    // below. Google sign-in: users.google_id with its unique index
+    // (idx_users_google_id). No money table is touched.
+    "048_google_login.sql",
+    // RE-BASELINED 2026-12-13 (Step 2): WS1 challenges. Two new
+    // tables (challenges, challenge_players) and five idx_
+    // indexes, plus a unique index on escrows that this suite's
+    // idx_% census deliberately does not inventory. Escrows gain
+    // a challenge_id column; no money column is added and no
+    // existing table is altered beyond that one column.
+    "049_challenges.sql",
+    // RE-BASELINED 2026-12-13 (Step 2): WS5 skill points. One new
+    // table (player_skill_points) and one idx_ index. No money
+    // table is touched.
+    "050_skill_point.sql",
+    // RE-BASELINED 2026-12-13 (Step 2): WS3 global chat. Two new
+    // tables (chat_messages, chat_mutes) and one idx_ index. No
+    // money table is touched.
+    "051_global_chat.sql",
+    // RE-BASELINED 2026-12-13 (Step 2): WS4 rewards economy. Ten
+    // new tables (coin_balances, coin_transactions,
+    // daily_reward_claims, reward_entitlements, temporary_skins,
+    // best_shot_prizes, board_design_purchases,
+    // board_contest_entries, board_contest_votes, elite_board_gifts)
+    // and two idx_ indexes. Coin balances and transactions are a
+    // free-currency ledger (Coins, never USDT); no money table is
+    // altered and no column is added to an existing table.
+    "052_rewards_economy.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1077,7 +1137,24 @@ try {
         "idx_withdrawals_payout_queue",
         "idx_withdrawals_provider_tx",
         "idx_withdrawals_reserved",
-        "idx_withdrawals_user"
+        "idx_withdrawals_user",
+        // RE-BASELINED 2026-12-13 (Step 2): 048 Google sign-in
+        // (idx_users_google_id was missing from this list while
+        // the migration was on disk, so check 18b failed on every
+        // run) and the WS1-WS5 indexes below, one per new table
+        // lookup the workstreams added. Verified against the live
+        // migrated schema: these ten are exactly the idx_% indexes
+        // the migrations create that were not already listed.
+        "idx_users_google_id",
+        "idx_challenges_open",
+        "idx_challenges_creator",
+        "idx_challenges_expiry",
+        "idx_challenge_players_user",
+        "idx_matches_challenge",
+        "idx_skill_points_band_point",
+        "idx_chat_messages_global_recent",
+        "idx_coin_transactions_user",
+        "idx_temporary_skins_expiry"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

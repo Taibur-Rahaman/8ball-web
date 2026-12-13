@@ -77,7 +77,18 @@ export const WORKER = Object.freeze({
      * way, and an abandoned dump is a file the next run replaces.
      * It is never a half-written balance.
      */
-    BACKUP: "BACKUP"
+    BACKUP: "BACKUP",
+
+    /**
+     * 2026-12-13. runScheduledSeasonRollover: one season-end
+     * rollover attempt (Coins + tier skin + visible-rating
+     * reset). Added here rather than given its own barrier so
+     * shutdown has ONE thing to wait on. A rollover is
+     * idempotent (a second run pays nothing), so a drain that
+     * times out on one costs a cycle of latency, not a player's
+     * balance: the next run finishes it.
+     */
+    SEASON_ROLLOVER: "SEASON_ROLLOVER"
 });
 
 /** How a drain ended. */

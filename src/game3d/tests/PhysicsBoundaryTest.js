@@ -224,8 +224,36 @@ const EXPECTED = Object.freeze({
     // PoolMatchState.validatePlacement (it now asks GameRules
     // .mayPlaceCueBall for the zone). PHYSICS-CONST, COLLIDER and
     // the PHYSICS-SIM digest are unchanged again.
+    //
+    // 2026-12-12 (WS6, physics + UI): side spin off a cushion is
+    // real, and fast off-centre pocket arrivals rattle out.
+    //
+    //   - TEXT: two new scope files - physics/CushionEnglish.js
+    //     (the cushion grip: a spinning ball touching a cushion
+    //     is kicked along the rail, and keeps half its spin) and
+    //     gameplay/ShotInput.js (pure shot-input decisions:
+    //     default power, the gates a shot must pass) - so the
+    //     scope is 18 files (A4). PocketController.js gained the
+    //     rattle gate (fast + off-centre rattles out, dead-centre
+    //     and slow still drop). AimController3D.js gained the
+    //     cue-after-contact and pocket prediction (pure). The
+    //     GameplayScene wiring (SHOOT button, the cushion hook,
+    //     the pocket zoom) is in the excluded GameplayScene.js,
+    //     so it does not move TEXT.
+    //   - PHYSICS-CONST and COLLIDER are unchanged.
+    //   - PHYSICS-SIM (not pinned here) moves 3d28e45d ->
+    //     28fbad02, on purpose and only from the cushion grip:
+    //     disabling the applier makes the simulation
+    //     byte-identical to before, and with the kick set to zero
+    //     but the applier still on it still moves (the spin
+    //     damping acts too). No ball pots in the scripted shots,
+    //     so the rattle gate contributes nothing to the move; the
+    //     break is chaotic, so one cushion kick cascades through
+    //     the rack. Ws6PhysicsUiTest pins the new behaviour:
+    //     section D the cushion grip, section F the rattle,
+    //     section B the shot input.
     physicsText:
-        "506917a855c6be104415d8c9499af778c18c11597ddc26f3fb4da32841e7e27b",
+        "d2d58228496273f58eb4bfc3361db671deb1e4f56978b0c0198bcf5628d54545",
     physicsConstants:
         "5a4f6b03f6eee686799038c1ebc9a0a3d890a1b756cf080f2ece84a0e1318484",
     collider:
@@ -248,10 +276,11 @@ check("A3 COLLIDER digest is unchanged - this is the one CP269 "
     base.collider === EXPECTED.collider,
     base.collider);
 
-// 16 since 2026-12-07: physics/CushionCornerFilter.js, added on
-// purpose and named in the rebaseline note above.
-check("A4 the text scope is 16 files and is not silently growing",
-    base.physicsTextFileCount === 16,
+// 18 since 2026-12-12 (WS6): physics/CushionEnglish.js and
+// gameplay/ShotInput.js, added on purpose and named in the
+// rebaseline note above.
+check("A4 the text scope is 18 files and is not silently growing",
+    base.physicsTextFileCount === 18,
     String(base.physicsTextFileCount));
 
 

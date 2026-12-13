@@ -62,6 +62,14 @@
  */
 
 /**
+ * Seconds left at which the shot clock warns: big pulse + a
+ * sound, once per turn. WS6 (2026-12-12). The server still
+ * decides when the turn ends; this is display only, and the
+ * HUD reads this constant rather than restating 10.
+ */
+export const SHOT_CLOCK_WARNING_SECONDS = 10;
+
+/**
  * Mirrors the server's TURN_PHASE.
  *
  * Duplicated rather than imported because src/ is browser code

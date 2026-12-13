@@ -60,7 +60,16 @@ export const VIEW = Object.freeze({
 
     // 2026-12-07. Friends: requests, the list, who is online.
     // Reachable only from the lobby, like PROFILE and LEADERBOARD.
-    FRIENDS: "FRIENDS"
+    FRIENDS: "FRIENDS",
+
+    // 2026-12-12. Global Chat: one room, every player.
+    // Reachable only from the lobby, like FRIENDS.
+    CHAT: "CHAT",
+
+    // 2026-12-12. Challenges: the CoC-style challenge board
+    // (ChallengeService + ChallengesBoard). Reachable only from
+    // the lobby, like TOURNAMENT.
+    CHALLENGES: "CHALLENGES"
 });
 
 /** True for a name that is one of the known views. */

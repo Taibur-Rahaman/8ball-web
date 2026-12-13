@@ -1343,6 +1343,21 @@ try {
         `DELETE FROM refresh_tokens WHERE user_id = ANY($1)`,
         [userIds]);
 
+    // RE-BASELINED 2026-12-13 (Step 2): WS4's CoinsService.
+    // earnForMatch, called from MatchSettlementService after a
+    // match settles, writes coin_balances and coin_transactions
+    // rows for the winner and the loser. Both tables reference
+    // users with a plain FK (no ON DELETE CASCADE in 052), so
+    // they must be cleared before the users themselves or the
+    // DELETE FROM users below violates coin_balances_user_fk.
+    await db.query(
+        `DELETE FROM coin_transactions WHERE user_id = ANY($1)`,
+        [userIds]);
+
+    await db.query(
+        `DELETE FROM coin_balances WHERE user_id = ANY($1)`,
+        [userIds]);
+
     await db.query(
         `DELETE FROM users WHERE id = ANY($1)`, [userIds]);
 

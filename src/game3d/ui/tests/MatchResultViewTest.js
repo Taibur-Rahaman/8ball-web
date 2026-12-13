@@ -770,6 +770,84 @@ const ETA_CLAIM =
             .test(handler));
 }
 
+// ============================================================
+section("I. CHALLENGE A FRIEND throws through the create flow");
+// ============================================================
+//
+// Worker D (2026-12-12): the button is a send, not an entry
+// point to the friends list. The view itself never calls the
+// network - it hands the payload to onChallengeFriend, and
+// main3d throws the challenge through ChallengeClient. The
+// card carries its own status line so a refusal is shown in
+// words instead of failing silently.
+
+{
+    let handed = null;
+    const view = make({
+        onChallengeFriend: (payload) => { handed = payload; }
+    });
+
+    view.show(settled(ME));
+
+    check("I1 the button exists and is labelled",
+        Boolean(view.challengeButton) &&
+        view.challengeButton.textContent === "CHALLENGE A FRIEND");
+
+    view.challengeButton.click();
+
+    check("I2 it hands the match payload to the app",
+        handed && handed.matchId === "m-1" && handed.winnerId === ME);
+
+    check("I3 the status line starts empty",
+        view.challengeStatusEl.textContent === "");
+
+    view.setChallengeStatus("Could not throw that challenge: TOO_MANY_OPEN", "bad");
+
+    check("I4 a refusal is written on the card, in words",
+        view.challengeStatusEl.textContent ===
+            "Could not throw that challenge: TOO_MANY_OPEN" &&
+        /p3d-result__challenge-status--bad/
+            .test(view.challengeStatusEl.className));
+
+    view.setChallengeStatus("Challenge thrown — it is on the board.", "good");
+
+    check("I5 a success line carries the good tone",
+        view.challengeStatusEl.textContent ===
+            "Challenge thrown — it is on the board." &&
+        /p3d-result__challenge-status--good/
+            .test(view.challengeStatusEl.className));
+
+    view.setChallengeStatus("");
+
+    check("I6 clearing the line leaves no tone behind",
+        view.challengeStatusEl.textContent === "" &&
+        !/--bad|--good/.test(view.challengeStatusEl.className));
+
+    const source = await (await import("node:fs/promises"))
+        .readFile(
+            new URL("../MatchResultView.js", import.meta.url),
+            "utf8");
+
+    check("I7 the view never sends the challenge itself",
+        !/ChallengeClient|fetch\(/.test(source));
+
+    const main = await (await import("node:fs/promises"))
+        .readFile(
+            new URL("../../main3d.js", import.meta.url),
+            "utf8");
+
+    const hook = main.slice(main.indexOf("onChallengeFriend:"));
+    check("I8 the app wires the button to the challenge create",
+        /ChallengeClient\.create\(/.test(hook) &&
+        /CHALLENGE_FRIEND_CATEGORY/.test(hook),
+        hook.slice(0, 200));
+    check("I9 the wiring no longer opens the friends list",
+        !/viewState\.show\(VIEW\.FRIENDS\)/.test(
+            hook.slice(0, 1200)));
+    check("I10 the wiring surfaces the refusal on the card",
+        /setChallengeStatus/.test(hook));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;

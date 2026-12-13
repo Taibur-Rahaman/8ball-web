@@ -4,6 +4,7 @@ import {
 
 import pool from "../config/database.js";
 import MatchService from "./MatchService.js";
+import { isAutoMatchEnabled } from "./SkillPointService.js";
 
 // ============================================================
 // MATCHMAKING SERVICE
@@ -90,6 +91,23 @@ export default class MatchmakingService {
         if (!isAllowedEntryFee(entryFee)) {
             throw new Error(
                 `Entry fee ${entryFee} is not a permitted stake.`
+            );
+        }
+
+        // ---- Auto-match toggle (hidden skill point, plan §8) ----
+        // OFF means random matching only: the player wants
+        // challenges / friends / chosen matches instead. This
+        // is the random queue, so OFF refuses it here, before
+        // any transaction, wallet lock or escrow. The socket
+        // handler turns the throw into a matchmaking:error.
+        // Defaults to ON when the preference is unreadable
+        // (migration 050 not applied yet), so this gate can
+        // never lock every player out of matchmaking.
+        if (!(await isAutoMatchEnabled(pool, userId))) {
+            throw new Error(
+                "Auto-matching is off for this player. " +
+                "Turn it on in profile settings, or play via " +
+                "a challenge or a friend instead."
             );
         }
 

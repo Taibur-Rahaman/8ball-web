@@ -501,10 +501,13 @@ section("E. it is not a view, and does not become one");
     // view was invented FOR THE OVERLAY - is unchanged.
     // 2026-12-07: FRIENDS, the friends screen - a legitimate
     // view with nothing to do with tournaments.
+    // 2026-12-12: CHAT (Global Chat, migration 051) and CHALLENGES
+    // (the challenge board, migration 049) - legitimate views with
+    // nothing to do with tournaments.
     const KNOWN_VIEWS = [
         "LOGIN", "LOBBY", "SEARCHING", "MATCH", "RESULT",
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
-        "TOURNAMENT", "TOURNAMENT_DETAIL"
+        "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES"
     ];
 
     const unexpected = viewNames.filter(

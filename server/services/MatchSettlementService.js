@@ -5,6 +5,20 @@ import pool from "../config/database.js";
 // commit or roll back with the payout.
 import RankingService from "./RankingService.js";
 
+// Rewards + economy (2026-12-12, plan §12/§13): Coins for
+// playing and temporary skins for win streaks. These run AFTER
+// the settlement transaction COMMITs (see _grantMatchRewards):
+// a reward must never be able to roll back a payout, and a
+// payout must never depend on a reward.
+import CoinsService from "./CoinsService.js";
+import TemporarySkinService from "./TemporarySkinService.js";
+
+// Best-shot prize for the loser (2026-12-12, plan §12):
+// the shot-stats feed hands the loser's rated shots over
+// after COMMIT - see _grantMatchRewards.
+import BestShotService from "./BestShotService.js";
+import { BEST_SHOT } from "../config/rewards.js";
+
 // The one multi-wallet lock order (P1F-116). Takes this file's own
 // transaction client; never a pool.
 import { lockWalletsInOrder } from "../wallet/walletLocks.js";
@@ -67,12 +81,43 @@ export default class MatchSettlementService {
     //   practice: one forfeits a player who LEFT, the other a
     //   player who STAYED and stopped playing. See the block that
     //   consumes it below.
+    // @param {object} [options.shotFeed] - the ShotStatsFeed
+    //   summary for this match (settlePaidMatch's peek of the
+    //   ShotRecorder: per-player skill stats + rated shots).
+    //   Optional: without it the hidden point moves on win/loss
+    //   alone, exactly as before, and no best-shot prize is
+    //   attempted.
 
     static async settleMatch(
         matchId,
         winnerUserId,
         options = {}
     ) {
+
+        // ---- THE SHOT-STATS FEED (2026-12-12,
+        // cross-workstream issue 7) ----
+        //
+        // One feed, read once here, consumed twice below: the
+        // per-player skill stats ride into RankingService (the
+        // hidden-point sub-scores move on real shot evidence,
+        // not win/loss alone) and the loser's rated shots ride
+        // into _grantMatchRewards (the best-shot prize, after
+        // COMMIT). Both consumers read the same summary, and
+        // neither invents its own plumbing. A missing feed is
+        // not an error: every consumer below degrades to its
+        // old behaviour (win/loss only, no prize attempt).
+        const shotFeed = options && options.shotFeed &&
+            typeof options.shotFeed === "object"
+            ? options.shotFeed
+            : null;
+
+        const statsFor = (userId) =>
+            (shotFeed && shotFeed.statsByUserId &&
+                shotFeed.statsByUserId[userId]) || null;
+
+        const ratedShotsFor = (userId) =>
+            (shotFeed && shotFeed.ratedShotsByUserId &&
+                shotFeed.ratedShotsByUserId[userId]) || [];
 
         const client = await pool.connect();
 
@@ -527,11 +572,34 @@ export default class MatchSettlementService {
                             // winnings figure both stay at
                             // zero for a bracket match.
                             entryFeeUnits: 0,
-                            winnerPayoutUnits: 0
+                            winnerPayoutUnits: 0,
+
+                            // The feed, when settlement has
+                            // one: sub-scores move on real
+                            // shot evidence here too.
+                            skillStats: {
+                                winner: statsFor(winnerUserId),
+                                loser: statsFor(loserUserId)
+                            }
                         }
                     );
 
                 await client.query("COMMIT");
+
+                await MatchSettlementService._grantMatchRewards({
+                    matchId,
+                    winnerUserId,
+                    loserUserId,
+                    winnerStreak: progression.winner
+                        ? progression.winner.currentStreak
+                        : 0,
+                    // No stake: the best-shot prize needs a
+                    // >= 1 USDT loss, so this never awards -
+                    // passed for symmetry, the guard inside
+                    // refuses it before any query runs.
+                    loserStakeUnits: 0,
+                    loserShots: ratedShotsFor(loserUserId)
+                });
 
                 return {
                     success: true,
@@ -955,11 +1023,30 @@ export default class MatchSettlementService {
                     winnerUserId,
                     loserUserId: loserEscrow.user_id,
                     entryFeeUnits: winnerAmount,
-                    winnerPayoutUnits: winnerPayout
+                    winnerPayoutUnits: winnerPayout,
+
+                    // The feed, when settlement has one:
+                    // sub-scores move on real shot evidence,
+                    // not win/loss alone.
+                    skillStats: {
+                        winner: statsFor(winnerUserId),
+                        loser: statsFor(loserEscrow.user_id)
+                    }
                 }
             );
 
             await client.query("COMMIT");
+
+            await MatchSettlementService._grantMatchRewards({
+                matchId,
+                winnerUserId,
+                loserUserId: loserEscrow.user_id,
+                winnerStreak: progression.winner
+                    ? progression.winner.currentStreak
+                    : 0,
+                loserStakeUnits: loserAmount,
+                loserShots: ratedShotsFor(loserEscrow.user_id)
+            });
 
             return {
                 success: true,
@@ -989,6 +1076,112 @@ export default class MatchSettlementService {
         } finally {
 
             client.release();
+
+        }
+
+    }
+
+    // =========================================================
+    // POST-MATCH REWARDS (2026-12-12, plan §12/§13)
+    // =========================================================
+    //
+    // Called AFTER settleMatch COMMITs, never inside the money
+    // transaction. Both players earn Coins for playing (the
+    // winner more); a win streak of 3+ also earns the winner a
+    // temporary skin (3 days at 3-4, 7 days at 5+); and the
+    // loser may earn the best-shot prize - BestShotService
+    // rates the loser's shots from the settlement feed
+    // (loserShots, real shot difficulty at match end) against
+    // their prior matches' records. Best-effort on purpose:
+    // any failure is logged and swallowed, so a reward can
+    // never fail a settlement or roll back a payout. A match
+    // that never settles never reaches here, so no reward can
+    // be manufactured by an abandoned, voided or refunded
+    // match. Without a feed (loserShots empty) no prize is
+    // attempted - the Coins and streak skin are unaffected.
+    static async _grantMatchRewards({
+        matchId, winnerUserId, loserUserId, winnerStreak = 0,
+        loserStakeUnits = 0, loserShots = [],
+        db = pool
+    } = {}) {
+
+        try {
+
+            await CoinsService.earnForMatch(db, winnerUserId, {
+                won: true, winStreak: winnerStreak, matchId
+            });
+
+            await CoinsService.earnForMatch(db, loserUserId, {
+                won: false, winStreak: 0, matchId
+            });
+
+            const streak = Number(winnerStreak) || 0;
+
+            if (streak >= 3) {
+
+                const skinId = streak >= 5
+                    ? "neon"
+                    : ["midnight", "crimson", "ocean"][(streak - 1) % 3];
+
+                await TemporarySkinService.grant(
+                    db, winnerUserId, skinId,
+                    streak >= 5 ? 7 : 3, "WIN_STREAK");
+
+            }
+
+            // ---- BEST-SHOT PRIZE (2026-12-12, plan §12) ----
+            //
+            // The loser lost at least 1 USDT and played a
+            // genuinely great shot in this match, backed by
+            // good shots in 2 of their last 3 matches. The
+            // stake gate runs FIRST so a bracket match (stake
+            // 0) or a feed-less settlement never queries the
+            // shot records at all. Its own try/catch, inside
+            // the outer best-effort one, so a prize failure
+            // logs as a prize failure and can never disturb
+            // the Coins above.
+            if (Array.isArray(loserShots) && loserShots.length > 0 &&
+                Number(loserStakeUnits) >= BEST_SHOT.MIN_LOSS_UNITS) {
+
+                try {
+
+                    const prior = await BestShotService.recentShotsFor(
+                        db, loserUserId, {
+                            excludeMatchId: matchId,
+                            limit: BEST_SHOT.LOOKBACK_MATCHES
+                        });
+
+                    const prize = await BestShotService.awardIfEligible(
+                        db, {
+                            userId: loserUserId,
+                            matchId,
+                            stakeLostUnits: Number(loserStakeUnits),
+                            matchShots: loserShots,
+                            priorMatches: prior.ok ? prior.matches : []
+                        });
+
+                    if (prize.ok) {
+                        console.log(
+                            "[rewards] best-shot prize for " +
+                            `${loserUserId} match=${matchId} ` +
+                            `score=${prize.score} skin=${prize.skinId}`);
+                    }
+
+                } catch (error) {
+
+                    console.error(
+                        "[rewards] best-shot prize failed for match " +
+                        `${matchId}: ` + (error && error.message));
+
+                }
+
+            }
+
+        } catch (error) {
+
+            console.error(
+                "[rewards] post-match rewards failed for match " +
+                `${matchId}: ` + (error && error.message));
 
         }
 

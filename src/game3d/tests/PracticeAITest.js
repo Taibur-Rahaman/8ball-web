@@ -20,6 +20,9 @@
 //   F  on the real physics: its plans go in, the levels are in
 //      order, and a whole game ends with a winner
 //   G  isolation: no network, no wallet, nothing the server loads
+//   H  PRO (2026-12-12, Phase 0): shortlist, Monte Carlo rates,
+//      Expectimax prefers the safe shot, the hand is exact, and
+//      on the real physics it pots at least as often as Hard
 //
 // ---- CALIBRATION NOTES ----
 //
@@ -52,7 +55,11 @@ import {
     execute,
     planPlacement,
     describeTable,
-    LEVEL_TUNING
+    LEVEL_TUNING,
+    shortlistCandidates,
+    monteCarloScore,
+    expectimaxValue,
+    planShotPro
 } from "../practice/PracticeAI.js";
 
 const R = BALL_RADIUS;
@@ -641,10 +648,169 @@ console.log("\n  -- G. isolation --");
         }
     })(path.join(ROOT, "server"));
 
-    check("G2 nothing the server runs loads it", serverHits.length === 0, serverHits.join(", "));
+    // WS5 (2026-12-12): the post-match shot coach is the ONE
+    // deliberate exception to "nothing the server runs loads
+    // it". The coach runs AFTER a match, on recorded shots,
+    // and only asks the PRO solver for the line a player
+    // should have used - it never plays, never moves a turn,
+    // never touches money. Anything else loading the solver
+    // is still a failure, and the coach itself must stay
+    // analysis-only (no wallet, no settlement, no database).
+    const coachFile = "server/services/ShotCoachService.js";
+    const extraHits = serverHits.filter((h) => h !== coachFile);
+    const coachText = serverHits.includes(coachFile)
+        ? fs.readFileSync(path.join(ROOT, coachFile), "utf8")
+            .replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")
+        : "";
+
+    check("G2 nothing the server runs loads it - except the post-match shot coach (WS5)",
+        extraHits.length === 0 && serverHits.length <= 1,
+        serverHits.join(", "));
+    check("G2b the coach is loaded only by the coach route, never by the match path",
+        !/ShotCoachService/.test(fs.readFileSync(path.join(ROOT, "server", "server.js"), "utf8")) &&
+        /ShotCoachService/.test(fs.readFileSync(path.join(ROOT, "server", "routes", "replays.routes.js"), "utf8")));
+    check("G2c the coach itself touches no wallet, no settlement, no database",
+        serverHits.includes(coachFile) &&
+        !/WalletService|wallet\.|pgPool|\.query\(|settle|escrow/i.test(coachText),
+        "coach loads something it must not");
 
     check("G3 the level list imports nothing, so the lobby can draw its buttons " +
         "without three.js", imports("practiceLevels.js").length === 0);
+}
+
+console.log(`\n  ${passed} passed, ${failed} failed\n`);
+
+// ============================================================
+console.log("  -- H. PRO: Monte Carlo + Expectimax (Phase 0) --");
+// ============================================================
+
+{
+    // Straight-in table, as in B1.
+    const corner = POCKETS[5];
+    const dir = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+    const object = { number: 3, x: corner.mx - dir.x * 1.0, z: corner.mz - dir.z * 1.0 };
+    const cue = { x: object.x - dir.x * 1.2, z: object.z - dir.z * 1.2 };
+    const straightTable = table({ cue, balls: [object] });
+    const short = shortlistCandidates(straightTable, cue.x, cue.z);
+
+    check("H1 the shortlist holds the best few shots, best first, at most 8",
+        short.length >= 1 && short.length <= 8 &&
+        short.every((c, i) => i === 0 || short[i - 1].score >= c.score) &&
+        short.some((c) => c.number === 3 && c.pocket === 5),
+        `${short.length} candidates`);
+
+    const mc = monteCarloScore(straightTable, short[0], { samples: 24, random: seeded(21) });
+
+    check("H2 Monte Carlo rates are sane probabilities, and a straight-in pots almost always",
+        mc.samples === 24 && mc.potRate >= 0 && mc.potRate <= 1 &&
+        mc.scratchRate >= 0 && mc.scratchRate <= 1 &&
+        mc.avgNextBest >= 0 && mc.avgNextBest <= 1 && mc.potRate > 0.8,
+        `pot ${mc.potRate.toFixed(2)} scratch ${mc.scratchRate.toFixed(2)} next ${mc.avgNextBest.toFixed(2)}`);
+
+    // Controlled scoring check: same pot rate and position, only
+    // the scratch risk differs - Expectimax must prefer the safe one.
+    const cand = short[0];
+    const safe = expectimaxValue(straightTable, cand,
+        { potRate: 0.9, scratchRate: 0, avgNextBest: 0.8 }, 0.3);
+    const risky = expectimaxValue(straightTable, cand,
+        { potRate: 0.9, scratchRate: 0.9, avgNextBest: 0.8 }, 0.3);
+
+    check("H3 Expectimax prefers the safe shot over the scratch-risky one at the same pot rate",
+        safe > risky, `safe ${safe.toFixed(2)} vs risky ${risky.toFixed(2)}`);
+
+    const eightCand = { ...cand, number: 8 };
+    const eightRisky = expectimaxValue(straightTable, eightCand,
+        { potRate: 0.5, scratchRate: 0, avgNextBest: 0 }, 0.3);
+    const eightSafe = expectimaxValue(straightTable, eightCand,
+        { potRate: 0.95, scratchRate: 0, avgNextBest: 0 }, 0.3);
+
+    check("H3b on the 8 a risky pot is punished, a near-certain one is not",
+        eightSafe > eightRisky, `safe ${eightSafe.toFixed(2)} vs risky ${eightRisky.toFixed(2)}`);
+
+    const proPlan = planShot(straightTable, { level: "PRO", random: seeded(22) });
+
+    check("H4 PRO plans the straight-in pot and reports its Monte Carlo numbers",
+        proPlan.kind === "POT" && proPlan.number === 3 && proPlan.pocket === 5 &&
+        proPlan.pro && proPlan.pro.potRate > 0.8 && proPlan.pro.samples >= 20,
+        JSON.stringify(proPlan.pro));
+
+    const executed1 = execute(proPlan, { level: "PRO", random: seeded(23) });
+    const executed2 = execute(proPlan, { level: "PRO", random: seeded(99) });
+
+    check("H5 PRO's hand is exact: no intentional error, whatever the seed",
+        JSON.stringify(executed1.direction) === JSON.stringify(executed2.direction) &&
+        executed1.power === executed2.power &&
+        JSON.stringify(executed1.direction) === JSON.stringify(proPlan.direction),
+        `power ${executed1.power} vs ${executed2.power}`);
+
+    // PRO vs Hard on the real physics, same layouts, deterministic
+    // hand for PRO (exact) against Hard's error.
+    const sim = await ServerPoolSimulation.create();
+    const g = sim.gameplay;
+    const quiet = (fn) => {
+        const log = console.log;
+        console.log = () => {};
+        try { return fn(); } finally { console.log = log; }
+    };
+    const put = (ball, x, z) => {
+        ball.stop();
+        ball.body.setTranslation({ x, y: R, z }, true);
+        ball.stop();
+    };
+
+    const layoutRandom = seeded(4242);
+    const spots = [[-2.4, -4.8], [2.4, -4.8], [-2.4, 0], [2.4, 0], [-2.4, 4.8], [2.4, 4.8]];
+    function randomSpot(taken) {
+        for (let k = 0; k < 500; k += 1) {
+            const x = (layoutRandom() * 2 - 1) * (2.4 - R - 0.05);
+            const z = (layoutRandom() * 2 - 1) * (4.8 - R - 0.05);
+            if (taken.every((t) => Math.hypot(t.x - x, t.z - z) > 2 * R + 0.05) &&
+                spots.every(([px, pz]) => Math.hypot(px - x, pz - z) > 0.45)) {
+                return { x, z };
+            }
+        }
+        return null;
+    }
+    const layouts = [];
+    for (let n = 0; n < 8; n += 1) {
+        const taken = [];
+        const where = new Map();
+        for (const ball of g.rack.balls) {
+            const s = randomSpot(taken);
+            taken.push(s);
+            where.set(ball.number, s);
+        }
+        layouts.push(where);
+    }
+
+    const tally = { PRO: [0, 0], HARD: [0, 0] };
+    for (const where of layouts) {
+        for (const level of Object.keys(tally)) {
+            quiet(() => sim.reset());
+            for (const ball of g.rack.balls) {
+                const s = where.get(ball.number);
+                put(ball, s.x, s.z);
+            }
+            g.rules.state = "OPEN_TABLE";
+            g.contacts.rebuildIndex();
+            const plan = planShot(describeTable(g), { level, random: seeded(31) });
+            if (plan.kind !== "POT") continue;
+            const shot = execute(plan, { level, random: seeded(32) });
+            const result = sim.executeShot(shot.direction, shot.power, shot.englishX,
+                shot.englishY, shot.calledPocket);
+            tally[level][1] += 1;
+            if (result.accepted && result.result.pocketedBalls.includes(plan.number)) {
+                tally[level][0] += 1;
+            }
+        }
+    }
+    sim.dispose();
+
+    const rate = (level) => tally[level][0] / Math.max(1, tally[level][1]);
+    check(`H6 on the real physics PRO pots at least as often as Hard ` +
+        `(PRO ${(rate("PRO") * 100).toFixed(0)}% of ${tally.PRO[1]}, ` +
+        `Hard ${(rate("HARD") * 100).toFixed(0)}% of ${tally.HARD[1]})`,
+        tally.PRO[1] >= 6 && rate("PRO") >= rate("HARD"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

@@ -1,6 +1,7 @@
 import EloSystem from "../../src/ranking/EloSystem.js";
 import XpSystem from "../../src/ranking/XpSystem.js";
 import RankManager from "../../src/ranking/RankManager.js";
+import { recordMatchResults } from "./SkillPointService.js";
 
 // ============================================================
 // RANKING SERVICE - server authoritative
@@ -86,6 +87,12 @@ export default class RankingService {
      *   only; it never reaches the rating.
      * @param {number} result.winnerPayoutUnits - what settlement
      *   actually paid, for the lifetime winnings statistic.
+     * @param {object} [result.skillStats] - optional per-player
+     *   shot stats ({ winner, loser } - see SkillPointService
+     *   observedSubScores). Refines the hidden-point sub-scores;
+     *   without it the hidden point still moves on win/loss
+     *   alone. Never from a client: only a server caller that
+     *   derived the numbers from its own shot record may pass it.
      * @returns {Promise<object>} both players' before/after, for
      *   the result screen.
      */
@@ -94,7 +101,8 @@ export default class RankingService {
         winnerUserId,
         loserUserId,
         entryFeeUnits = 0,
-        winnerPayoutUnits = 0
+        winnerPayoutUnits = 0,
+        skillStats = null
     } = {}) {
 
         if (!client || !matchId || !winnerUserId || !loserUserId) {
@@ -195,6 +203,42 @@ export default class RankingService {
             after: swing.loser.after,
             xp: loserXp
         });
+
+        // ---- Hidden skill point - SAME transaction ----
+        // The win/loss moves both players' hidden points in the
+        // match's stake band (SkillPointService). This is the
+        // only place the hidden point is written, and it inherits
+        // the settlement's exactly-once guarantee with it.
+        //
+        // Deliberately guarded, not fatal: the hidden point is a
+        // secondary statistic, and a failure in it must never
+        // void a payout that is otherwise correct. A missing
+        // skill table (migration 050 not applied) skips with a
+        // warning inside recordMatchResults; any other failure
+        // is logged loudly here and the settlement still
+        // commits. The return value carries hidden points, so it
+        // is DROPPED on purpose - it must never reach the result
+        // screen payload this function returns.
+        try {
+
+            await recordMatchResults(client, {
+                matchId,
+                winnerUserId,
+                loserUserId,
+                entryFeeUnits: stake,
+                winnerStats: skillStats?.winner ?? null,
+                loserStats: skillStats?.loser ?? null
+            });
+
+        } catch (error) {
+
+            console.error(
+                "[ranking] hidden skill point update failed " +
+                `for match ${matchId} - settlement continues: ` +
+                error.message
+            );
+
+        }
 
         return {
             matchId,

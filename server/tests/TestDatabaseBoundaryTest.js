@@ -472,8 +472,16 @@ check("D3 the remaining static binders are INVENTORIED, so the "
         // sends every query to an injected fake db: there are no
         // DB-backed assertions in them to skip, so binding costs
         // nothing.
+        // ---- 2026-12-13: CHALLENGESERVICE JOINS, ON PURPOSE ----
+        //
+        // ChallengeServiceTest statically imports ChallengeService,
+        // which builds the application pool at import, so the pool
+        // must be severed first (it imports
+        // severApplicationDatabase first, line 20). The suite runs
+        // against the in-memory store only.
         const KNOWN = [
             "AdminPanelTest.js",
+            "ChallengeServiceTest.js",
             "TournamentQuickJoinTest.js",
             "TournamentLeaveTest.js",
             "WithdrawalReviewTest.js",
@@ -505,10 +513,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
     })(),
     JSON.stringify(staticPoolBinders));
 
-check("D4 NON-VACUITY: the detector still finds the eighteen "
+check("D4 NON-VACUITY: the detector still finds the nineteen "
     + "remaining binders, so it is not returning an empty set "
     + "because it stopped working",
-    staticPoolBinders.length === 18,
+    staticPoolBinders.length === 19,
     String(staticPoolBinders.length));
 
 check("D5 and it correctly identifies databaseTest.js, which "

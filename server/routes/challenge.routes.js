@@ -1,0 +1,303 @@
+// ============================================================
+// CHALLENGE ROUTES
+// ============================================================
+//
+// Player-facing challenge board: list, detail, create, join,
+// cancel, start, enter, result, rematch. Every route is
+// authenticated and req.userId comes from the verified token,
+// never from a body or a path parameter.
+//
+// Built by createChallengeRouter({ service, chatService }):
+// the service defaults to the Postgres one, and the chat
+// service is the SAME instance server.js gives the chat
+// router, so a posted challenge can get its Global Chat card
+// from the same service that judges chat messages. A test
+// passes a memory-store service instead; without a chat
+// service the routes still work, they just post no card.
+//
+// ---- THE CHAT CARD (Worker D, 2026-12-12) ----
+// After a successful create, a join that fills the challenge
+// (auto-start), or a rematch, the route asks ChatService to
+// post a kind='challenge' card and announces it to the room
+// (chatNotifier). The card is server speech about a
+// server-verified challenge: it bypasses the player-speech
+// rate limit / mute / new-account gate by design (see
+// ChatService's header note), and a failure to post it can
+// never fail the challenge itself - the challenge is banked
+// and the card is best-effort. A join that does NOT fill
+// posts no card: joining is not posting.
+//
+// ---- WHAT IS DELIBERATELY NOT HERE ----
+//
+//   POST /:id/settle, POST /:id/force-start, POST /:id/expire
+//
+// Money settlement is a service call, not a browser action:
+// there is no admin role in this codebase, and inventing one
+// would be a fake authorization system guarding real payouts
+// (the same reason tournament start/finalize/cancel are not
+// routed). Expiry runs from the service's expireSweep, which
+// the board read calls before listing, so an expired challenge
+// never offers a Join button it cannot honour.
+//
+// ---- RESULT REPORTING ----
+// POST /:id/result names a winner from a PARTICIPANT's report.
+// That is the v1 trust model (see ChallengeService's header):
+// the match engine does not yet report challenge winners
+// back, so a participant-reported result is what v1 settles
+// from. A reporter who is not seated, and a winner who is not
+// seated, are both refused.
+
+import express from "express";
+
+import { authenticate } from "../middleware/authenticate.js";
+import ChallengeService from "../services/ChallengeService.js";
+import { announceChatMessage } from "../net/chatNotifier.js";
+
+const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const STATUS_FOR_REASON = Object.freeze({
+    NOT_FOUND: 404,
+    BAD_CATEGORY: 400,
+    BAD_SIZE: 400,
+    BAD_FEE: 400,
+    TIER_LOCK: 403,
+    TOO_MANY_OPEN: 409,
+    NOT_OPEN: 409,
+    FULL: 409,
+    ALREADY_JOINED: 409,
+    INSUFFICIENT_FUNDS: 402,
+    SAME_DEVICE: 403,
+    NOT_CREATOR: 403,
+    NOT_PARTICIPANT: 403,
+    NOT_STARTED: 409,
+    NOT_READY: 409,
+    ALREADY_STARTED: 409,
+    NOT_ENOUGH_PLAYERS: 409,
+    NOT_COMPLETED: 409,
+    START_FAILED: 502,
+    NO_SHOW_NOT_DUE: 409
+});
+
+function sendOutcome(res, outcome) {
+    if (!outcome.ok) {
+        return res.status(STATUS_FOR_REASON[outcome.reason] || 400)
+            .json({ success: false, error: outcome.reason, ...outcome });
+    }
+    return res.json({ success: true, ...outcome, ok: undefined });
+}
+
+function clientIp(req) {
+    const forwarded = req.headers["x-forwarded-for"];
+    if (typeof forwarded === "string" && forwarded.length > 0) {
+        return forwarded.split(",")[0].trim();
+    }
+    return req.ip || null;
+}
+
+// Post the Global Chat card for a challenge event, then tell
+// the room. Best-effort by design: a card that cannot be
+// posted (or announced, when no socket is bound) must never
+// fail a challenge the server already accepted.
+async function announceChallengeCard(chatService, challenge, event) {
+    if (!chatService ||
+        typeof chatService.postChallengeMessage !== "function" ||
+        !challenge) {
+        return;
+    }
+    try {
+        const result = await chatService.postChallengeMessage({
+            userId: challenge.creatorId,
+            challenge,
+            event
+        });
+        if (result.ok) {
+            announceChatMessage(result.message);
+        }
+    } catch (error) {
+        console.error("[challenges] chat card failed:", error);
+    }
+}
+
+export function createChallengeRouter({ service, chatService } = {}) {
+    const challengeService = service || new ChallengeService();
+
+    const router = express.Router();
+
+    // ---- the board: open challenges, expiry swept first ----
+
+    router.get("/", authenticate, async (req, res) => {
+        try {
+            const board = await challengeService.getBoard();
+            return res.json({ success: true, challenges: board.challenges });
+        } catch (error) {
+            console.error("[challenges] board failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "BOARD_FAILED" });
+        }
+    });
+
+    router.get("/mine", authenticate, async (req, res) => {
+        try {
+            const mine = await challengeService.getMine(req.userId);
+            return res.json({ success: true, challenges: mine.challenges });
+        } catch (error) {
+            console.error("[challenges] mine failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "MINE_FAILED" });
+        }
+    });
+
+    router.get("/:id", authenticate, async (req, res) => {
+        if (!UUID_PATTERN.test(req.params.id)) {
+            return res.status(404)
+                .json({ success: false, error: "NOT_FOUND" });
+        }
+        try {
+            const outcome = await challengeService.getChallenge(req.params.id);
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] detail failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "DETAIL_FAILED" });
+        }
+    });
+
+    router.post("/", authenticate, async (req, res) => {
+        const { category, entryFeeUnits, size } = req.body || {};
+        try {
+            const outcome = await challengeService.create({
+                creatorId: req.userId,
+                category,
+                entryFeeUnits,
+                size: size === undefined ? null : size,
+                ipAddress: clientIp(req),
+                userAgent: req.get("user-agent") || null
+            });
+            if (outcome.ok) {
+                await announceChallengeCard(chatService,
+                    outcome.challenge, "created");
+            }
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] create failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "CREATE_FAILED" });
+        }
+    });
+
+    router.post("/:id/join", authenticate, async (req, res) => {
+        try {
+            const outcome = await challengeService.join({
+                challengeId: req.params.id,
+                userId: req.userId,
+                ipAddress: clientIp(req),
+                userAgent: req.get("user-agent") || null
+            });
+            if (outcome.ok && outcome.started) {
+                await announceChallengeCard(chatService,
+                    outcome.challenge, "filled");
+            }
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] join failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "JOIN_FAILED" });
+        }
+    });
+
+    router.post("/:id/cancel", authenticate, async (req, res) => {
+        try {
+            const outcome = await challengeService.cancel({
+                challengeId: req.params.id,
+                userId: req.userId
+            });
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] cancel failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "CANCEL_FAILED" });
+        }
+    });
+
+    router.post("/:id/start", authenticate, async (req, res) => {
+        try {
+            const outcome = await challengeService.start({
+                challengeId: req.params.id,
+                userId: req.userId
+            });
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] start failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "START_FAILED" });
+        }
+    });
+
+    router.post("/:id/enter", authenticate, async (req, res) => {
+        try {
+            const outcome = await challengeService.enterTable({
+                challengeId: req.params.id,
+                userId: req.userId
+            });
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] enter failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "ENTER_FAILED" });
+        }
+    });
+
+    router.post("/:id/result", authenticate, async (req, res) => {
+        const { winnerId, bracketMatchId } = req.body || {};
+        try {
+            const outcome = await challengeService.recordResult({
+                challengeId: req.params.id,
+                winnerId,
+                reporterId: req.userId,
+                bracketMatchId: bracketMatchId || null
+            });
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] result failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "RESULT_FAILED" });
+        }
+    });
+
+    router.post("/:id/no-show", authenticate, async (req, res) => {
+        try {
+            const outcome = await challengeService.resolveNoShow({
+                challengeId: req.params.id,
+                userId: req.userId
+            });
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] no-show failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "NO_SHOW_FAILED" });
+        }
+    });
+
+    router.post("/:id/rematch", authenticate, async (req, res) => {
+        try {
+            const outcome = await challengeService.rematch({
+                challengeId: req.params.id,
+                userId: req.userId
+            });
+            if (outcome.ok) {
+                await announceChallengeCard(chatService,
+                    outcome.challenge, "created");
+            }
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] rematch failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "REMATCH_FAILED" });
+        }
+    });
+
+    return router;
+}
+
+export default createChallengeRouter;

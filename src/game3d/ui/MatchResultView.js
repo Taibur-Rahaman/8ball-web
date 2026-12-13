@@ -177,6 +177,16 @@ const CSS = `
     opacity: 0.62;
 }
 .p3d-result__table + .p3d-result__buttons { margin-top: 8px; }
+/* What CHALLENGE A FRIEND just did: thrown, or the real reason
+   it could not be thrown. Empty until the button is tapped. */
+.p3d-result__challenge-status {
+    margin-top: 10px;
+    min-height: 18px;
+    font-size: 13px;
+    opacity: 0.75;
+}
+.p3d-result__challenge-status--bad { color: #FF8A7A; opacity: 1; }
+.p3d-result__challenge-status--good { color: #C6FF5A; opacity: 1; }
 @media (max-width: 900px) {
     .p3d-result .p3d-over__card {
         width: 100vw;
@@ -279,6 +289,9 @@ export default class MatchResultView {
      * @param {Function} [options.playAgainInfo] - () => {table, fee}
      *   or null: what PLAY AGAIN replays, asked each time a card shows
      * @param {Function} [options.onReturnToLobby]
+     * @param {Function} [options.onChallengeFriend] - WS6: one-tap
+     *   challenge-a-friend from the result screen; called with
+     *   the match payload. The app decides where it goes.
      * @param {Document} [options.document]
      */
     constructor(options = {}) {
@@ -288,6 +301,7 @@ export default class MatchResultView {
             onPlayAgain = null,
             playAgainInfo = null,
             onReturnToLobby = null,
+            onChallengeFriend = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -296,6 +310,8 @@ export default class MatchResultView {
         this.onPlayAgain = onPlayAgain;
         this.playAgainInfoSource = playAgainInfo;
         this.onReturnToLobby = onReturnToLobby;
+        this.onChallengeFriend = onChallengeFriend;
+        this.onChallengeFriend = onChallengeFriend;
         this.doc = doc;
 
         // REPORT THIS MATCH (2026-12-08). { reportMatch(matchId,
@@ -436,6 +452,7 @@ export default class MatchResultView {
         this.deltaEl = null;
         this.xpFillEl = null;
         this.opponentEl = null;
+        this.challengeStatusEl = null;
 
         if (typeof this.bodyEl.replaceChildren === "function") {
             this.bodyEl.replaceChildren();
@@ -900,6 +917,21 @@ export default class MatchResultView {
 
     }
 
+    /** What CHALLENGE A FRIEND just did, on the card itself.
+     *  The app calls this after the create returns: a success
+     *  line, or the real refusal reason - never silence. A
+     *  no-op when the card has not been built (or was just
+     *  replaced), so a late create response cannot throw. */
+    setChallengeStatus(text, tone = "") {
+        if (!this.challengeStatusEl) {
+            return;
+        }
+        this.challengeStatusEl.textContent = text || "";
+        this.challengeStatusEl.className =
+            "p3d-result__challenge-status" +
+            (tone ? ` p3d-result__challenge-status--${tone}` : "");
+    }
+
     _labelPlayAgain() {
 
         if (this.playAgainButton) {
@@ -1112,9 +1144,36 @@ export default class MatchResultView {
             }
         });
 
-        row.append(this.playAgainButton, this.lobbyButton);
+        // WS6: one-tap challenge-a-friend from the result
+        // screen. It hands the match back to the app, which
+        // throws a free Practice duel through the challenge
+        // create flow (Worker D, 2026-12-12) and shows the
+        // board on success, or the real refusal reason on this
+        // card's status line on failure. A paid challenge needs
+        // an amount, and neither the result payload nor this
+        // screen carries one - the board's throw form is where
+        // a paid challenge is thrown.
+        this.challengeButton = el(
+            "button",
+            "p3d-btn p3d-btn--ghost p3d-result__challenge",
+            "CHALLENGE A FRIEND");
+        this.challengeButton.type = "button";
 
-        wrap.append(this.tableEl, row);
+        this.challengeButton.addEventListener("click", () => {
+            if (typeof this.onChallengeFriend === "function") {
+                this.onChallengeFriend(this.payload);
+            }
+        });
+
+        row.append(
+            this.playAgainButton, this.challengeButton, this.lobbyButton);
+
+        // The line setChallengeStatus() writes: what the
+        // challenge tap just did, or why it could not be done.
+        this.challengeStatusEl =
+            el("div", "p3d-result__challenge-status", "");
+
+        wrap.append(this.tableEl, row, this.challengeStatusEl);
 
         const report = this._buildReport();
 

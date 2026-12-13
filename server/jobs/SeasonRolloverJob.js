@@ -1,0 +1,378 @@
+// ============================================================
+// SEASON ROLLOVER JOB (2026-12-13, Step 3)
+// ============================================================
+//
+// The scheduled job that closes a finished month: every player
+// who played that season is paid their finishing tier's Coins
+// once, granted their tier cue skin, and reset to the base
+// visible rating (1000) for the new season.
+//
+// ---- NOT A ROUTE ----
+// There is no admin role to guard a rollover endpoint with, and
+// a player-triggered reset would be a hole (seasons.routes.js
+// says the same). This module is invoked by a scheduler
+// (SeasonRolloverScheduler.js) or by the CLI
+// (scripts/run-season-rollover.mjs). It imports no express and
+// registers no route.
+//
+// ---- WHAT IT PAYS, AND WHERE THE RECORD LIVES ----
+//   Coins: CoinsLedger.grant(userId, reward.coins,
+//     "SEASON_REWARD", seasonId) -> CoinsService.earn(..., "SEASON",
+//     seasonId). The amount is whatever
+//     SeasonService.rewardForTier() says for the player's
+//     finishing tier; nothing here invents an amount.
+//   Skin: CueSkinService.grantSeasonSkin — a 7-day temporary skin
+//     with source 'SEASON' (see that method for why it is not a
+//     cue_skin_grants row). Best-effort: a skin failure never
+//     blocks the Coins or the rating reset.
+//   Frame: the tier's frame id is recorded on the per-player
+//     result this job returns. There is no frame storage yet (no
+//     table, and no migration is in scope for this job), so a
+//     frame is NOT persisted — the client reads it from the
+//     result / season record when the frame UI lands.
+//
+// ---- IDEMPOTENCY: A SECOND RUN NEVER DOUBLE-PAYS ----
+// No new table is in scope, so the durable record of a paid
+// season is the coin_transactions row itself: one SEASON earn
+// per (user, seasonId), with reference_id = seasonId. Before
+// paying a player the job looks for that row; if it is there
+// the player is counted ALREADY_PAID, paid nothing, and only
+// has their rating reset (in case an earlier run paid and then
+// crashed before resetting). The check is the record — it
+// survives restarts, because Postgres holds it, and the job
+// keeps no in-memory state at all.
+//
+// Two runs at the same instant are serialised by a Postgres
+// advisory lock (one per season) when the caller hands in a
+// pool: the whole run is one transaction on one client, so the
+// check-then-pay for a player cannot interleave with another
+// run's. A caller that hands in a bare { query } handle (the
+// unit-test shape) gets the same sequential behaviour for
+// re-runs, but NOT the cross-process serialisation — two
+// concurrent runs on a bare handle could both pass the check
+// before either pays. The CLI and the scheduler always pass
+// the pool.
+//
+// ---- THE HIDDEN POINT IS NEVER TOUCHED ----
+// The job updates exactly one column: users.rating. It never
+// selects, reads or writes player_skill_points, and the test
+// asserts that no query it issues mentions it. A reset that
+// moved the hidden point would silently re-rank every player
+// once a month and break auto-matching.
+//
+// ---- WHO IS PAID ----
+// Players whose users row was created before the season ended
+// (created_at < season end). Someone who joined after the
+// season cannot be paid for a season they did not play — and
+// a second run must not pay them either, which is why the
+// cutoff is the season's end, not "now".
+
+import { CoinsLedger } from "../services/CoinsService.js";
+import CueSkinService from "../services/CueSkinService.js";
+import {
+    SEASON_BASE_RATING, seasonIdFor, rolloverPlayers
+} from "../services/SeasonService.js";
+
+export const SEASON_ROLLOVER_ERROR = Object.freeze({
+    INVALID_SEASON: "INVALID_SEASON",
+    SEASON_NOT_FINISHED: "SEASON_NOT_FINISHED",
+    UNAVAILABLE: "UNAVAILABLE"
+});
+
+const SEASON_ID_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** First instant of the month AFTER seasonId (UTC): the season's end. */
+export function seasonEndsAtFor(seasonId) {
+
+    if (typeof seasonId !== "string" || !SEASON_ID_PATTERN.test(seasonId)) {
+        return null;
+    }
+
+    const year = Number(seasonId.slice(0, 4));
+    const month = Number(seasonId.slice(5, 7)); // 1-12
+
+    return new Date(Date.UTC(year, month, 1)).toISOString();
+
+}
+
+/** A date inside the season (the 15th, UTC), for rolloverPlayers(). */
+function midSeasonDate(seasonId) {
+
+    const year = Number(seasonId.slice(0, 4));
+    const month = Number(seasonId.slice(5, 7)); // 1-12
+
+    return new Date(Date.UTC(year, month - 1, 15));
+
+}
+
+/** The most recently finished season relative to `now`. */
+export function previousSeasonId(now = Date.now()) {
+
+    const d = new Date(now);
+
+    return seasonIdFor(
+        new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)));
+
+}
+
+/**
+ * Rolls one finished season over.
+ *
+ * @param {{query: Function, connect?: Function}} db - the pg pool
+ *   (transactional path, with the advisory lock) or a bare
+ *   { query } handle (sequential re-runs only — see the header).
+ * @param {object} [options]
+ * @param {string} [options.seasonId] - "YYYY-MM". Defaults to the
+ *   most recently finished season. A season that has not ended
+ *   yet is refused, never rolled over early.
+ * @param {number} [options.now] - ms epoch, for tests.
+ * @param {CoinsLedger} [options.coins] - defaults to a ledger
+ *   over the same handle the job runs on.
+ * @param {Function} [options.grantSeasonSkin] - (handle, userId,
+ *   skinId, { now }) => result. Defaults to
+ *   CueSkinService.grantSeasonSkin. Injected in tests to simulate
+ *   a skin-store failure.
+ *
+ * @returns {Promise<object>} { ok, seasonId, players, paid,
+ *   alreadyPaid, failed, skinsGranted, skinsFailed, totalCoins,
+ *   results: [{ userId, seasonId, previousRating, tier, reward,
+ *   rating, hiddenPoint, status, coinsPaid, skinGranted, ... }] }
+ *   `status` is PAID / ALREADY_PAID / FAILED. `reward.frame` is
+ *   the tier's cosmetic frame id (recorded, not persisted — see
+ *   the header). `hiddenPoint` is carried through untouched by
+ *   rolloverPlayers, never read from the database here.
+ */
+export async function runSeasonRollover(db, {
+    seasonId = previousSeasonId(),
+    now = Date.now(),
+    coins = null,
+    grantSeasonSkin = (handle, userId, skinId, opts) =>
+        CueSkinService.grantSeasonSkin(handle, userId, skinId, opts)
+} = {}) {
+
+    if (!db || typeof db.query !== "function") {
+        return { ok: false, error: SEASON_ROLLOVER_ERROR.UNAVAILABLE };
+    }
+
+    if (typeof seasonId !== "string" || !SEASON_ID_PATTERN.test(seasonId)) {
+        return { ok: false, error: SEASON_ROLLOVER_ERROR.INVALID_SEASON };
+    }
+
+    const endsAt = seasonEndsAtFor(seasonId);
+
+    if (!endsAt || Date.parse(endsAt) > now) {
+        return { ok: false, error: SEASON_ROLLOVER_ERROR.SEASON_NOT_FINISHED };
+    }
+
+    // One transaction on one client when the caller is a pool, so
+    // the advisory lock serialises concurrent runs of this season
+    // and the whole rollover commits or rolls back together.
+    if (typeof db.connect === "function") {
+
+        const client = await db.connect();
+
+        try {
+
+            await client.query("BEGIN");
+
+            await client.query(
+                "SELECT pg_advisory_xact_lock(hashtext($1))",
+                [`season-rollover:${seasonId}`]);
+
+            const result = await rolloverOn(client, {
+                seasonId, endsAt, now, coins, grantSeasonSkin
+            });
+
+            await client.query("COMMIT");
+
+            return result;
+
+        } catch (error) {
+
+            try {
+                await client.query("ROLLBACK");
+            } catch {
+                // the connection is gone; the transaction went with it
+            }
+
+            throw error;
+
+        } finally {
+
+            client.release();
+
+        }
+
+    }
+
+    return rolloverOn(db, { seasonId, endsAt, now, coins, grantSeasonSkin });
+
+}
+
+async function rolloverOn(handle, {
+    seasonId, endsAt, now, coins, grantSeasonSkin
+}) {
+
+    const ledger = coins || new CoinsLedger(handle);
+
+    // Players who were here before the season ended. Ordered, so
+    // two runs over the same season walk the same list.
+    const playersResult = await handle.query(
+        `
+        SELECT id, rating FROM users
+        WHERE created_at < $1::timestamptz
+        ORDER BY id
+        `,
+        [endsAt]);
+
+    const planned = rolloverPlayers(
+        playersResult.rows.map((row) => ({
+            userId: row.id,
+            rating: Number(row.rating)
+        })),
+        midSeasonDate(seasonId));
+
+    const results = [];
+    let paid = 0, alreadyPaid = 0, failed = 0;
+    let skinsGranted = 0, skinsFailed = 0, totalCoins = 0;
+
+    for (const plan of planned) {
+
+        // The durable record of a paid season: one SEASON earn
+        // with this season as its reference. If it is there, the
+        // reward was already paid — never pay it again.
+        const already = await handle.query(
+            `
+            SELECT 1 FROM coin_transactions
+            WHERE user_id = $1 AND source = 'SEASON'
+              AND reference_id = $2
+            LIMIT 1
+            `,
+            [plan.userId, seasonId]);
+
+        if (already.rows.length > 0) {
+
+            // Paid already, but the rating may not have been reset
+            // if the earlier run died between the grant and the
+            // reset. Finish that half now, without paying again.
+            await handle.query(
+                `
+                UPDATE users
+                SET rating = $2, updated_at = NOW()
+                WHERE id = $1
+                `,
+                [plan.userId, SEASON_BASE_RATING]);
+
+            alreadyPaid += 1;
+
+            results.push({
+                ...plan,
+                status: "ALREADY_PAID",
+                coinsPaid: 0,
+                skinGranted: false
+            });
+
+            continue;
+
+        }
+
+        const granted = await ledger.grant(
+            plan.userId, plan.reward.coins, "SEASON_REWARD", seasonId);
+
+        if (!granted.ok) {
+
+            // Coins did not land: the rating is NOT reset, so a
+            // later re-run can still pay this player in full.
+            failed += 1;
+
+            results.push({
+                ...plan,
+                status: "FAILED",
+                error: granted.error,
+                coinsPaid: 0,
+                skinGranted: false
+            });
+
+            continue;
+
+        }
+
+        // The skin is best-effort: a failure is recorded, never
+        // thrown, and never blocks the Coins (already paid) or
+        // the rating reset below.
+        let skinGranted = false;
+        let skinError = null;
+
+        if (plan.reward.cueSkin) {
+
+            try {
+
+                const skin = await grantSeasonSkin(
+                    handle, plan.userId, plan.reward.cueSkin, { now });
+
+                skinGranted = Boolean(skin && skin.ok);
+
+                if (!skinGranted) {
+                    skinError = (skin && skin.error) || "SKIN_GRANT_FAILED";
+                }
+
+            } catch (error) {
+
+                skinError = (error && error.message) || "SKIN_GRANT_FAILED";
+
+            }
+
+        }
+
+        if (skinGranted) {
+            skinsGranted += 1;
+        } else if (plan.reward.cueSkin) {
+            skinsFailed += 1;
+        }
+
+        // The visible rating resets. The hidden point is never
+        // mentioned in any statement here — it is not selected,
+        // not updated, not read.
+        await handle.query(
+            `
+            UPDATE users
+            SET rating = $2, updated_at = NOW()
+            WHERE id = $1
+            `,
+            [plan.userId, SEASON_BASE_RATING]);
+
+        paid += 1;
+        totalCoins += plan.reward.coins;
+
+        results.push({
+            ...plan,
+            status: "PAID",
+            coinsPaid: plan.reward.coins,
+            skinGranted,
+            ...(skinError ? { skinError } : {})
+        });
+
+    }
+
+    return {
+        ok: true,
+        seasonId,
+        players: planned.length,
+        paid,
+        alreadyPaid,
+        failed,
+        skinsGranted,
+        skinsFailed,
+        totalCoins,
+        results
+    };
+
+}
+
+/**
+ * Short name for the scheduler and the CLI. Same function, same
+ * signature: runRollover(db, { seasonId }).
+ */
+export const runRollover = runSeasonRollover;
+
+export default runSeasonRollover;

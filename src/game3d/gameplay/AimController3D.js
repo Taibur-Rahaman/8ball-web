@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { TABLE } from "../table/PoolTable.js";
+import { TABLE, pocketPositions } from "../table/PoolTable.js";
 import { BALL_RADIUS } from "../physics/PhysicsConstants.js";
 
 // ============================================================
@@ -34,6 +34,137 @@ const _quat = new THREE.Quaternion();
 // z-fighting with it.
 const GUIDE_Y = BALL_RADIUS;
 
+// ============================================================
+// AIM PREVIEW (WS6, 2026-12-12)
+// ============================================================
+//
+// The guide used to stop at the first contact: a travel line,
+// a ghost ball, and a short stub for the object ball. The
+// player could not see what the CUE ball does after the hit,
+// and could not see which pocket the object ball is heading
+// for. predict() now also returns both.
+//
+// ---- POCKET PREVIEW, AND THE 2026-12-07 CALL IT REVERSES ----
+// An earlier owner call (see AimGuideSkin.js) removed the line
+// into the pocket because it made every pot a confirmation
+// before the cue moved. This workstream's brief (§11) orders
+// the pocket highlight back, as an aim preview. It is therefore
+// implemented, default ON, behind ONE named flag -
+// POCKET_PREVIEW_DEFAULT - so the owner can switch it off with
+// a single change if the 7 Dec call stands. The highlight is a
+// ring on the pocket, not a line drawn into it, and the object
+// line itself is still the short stub: the preview says which
+// pocket, it does not draw the ball's whole path there.
+//
+// ---- THE CUE BALL AFTER CONTACT ----
+// For equal-mass elastic balls the cue ball leaves along the
+// tangent: v - (v.n)n, where n is the line of centres. That is
+// cueAfterContact() below, a pure function of the aim, the
+// object direction and the english: follow (englishY > 0)
+// bends the departure toward the object ball's line, draw
+// bends it back the other way. The guide is an aid, not a
+// simulation - ClothContact decides the real outcome - but it
+// is a DETERMINISTIC aid: the same aim + english always draws
+// the same preview.
+
+/** Pocket preview on unless the owner switches it off (see above). */
+export const POCKET_PREVIEW_DEFAULT = true;
+
+/** How far off the pocket's centre line a shot may be and still count as aimed at that pocket. */
+export const POCKET_AIM_TOLERANCE = 0.30;
+
+/** How far follow/draw bends the cue ball's departure from the pure tangent, as a fraction of the line of centres. */
+export const ENGLISH_AFTER_BEND = 0.5;
+
+/**
+ * Cue-ball departure after contact, as a pure function.
+ *
+ * @param {{x:number, z:number}} direction - aim, unit
+ * @param {{x:number, z:number}} objectDirection - line of centres, unit
+ * @param {number} [englishY] - vertical tip offset, -1..1
+ * @returns {{x:number, z:number, speed:number}} unit departure
+ *   (or 0,0 when the cue ball stops dead), and the fraction of
+ *   the incoming speed it keeps
+ */
+export function cueAfterContact(direction, objectDirection, englishY = 0) {
+
+    const along = direction.x * objectDirection.x +
+        direction.z * objectDirection.z;
+
+    // Tangent part of the incoming velocity.
+    let x = direction.x - along * objectDirection.x;
+    let z = direction.z - along * objectDirection.z;
+
+    // Follow carries the cue ball forward along the object
+    // ball's line, draw pulls it back: a bend, not a teleport.
+    const bend = (Number.isFinite(englishY) ? englishY : 0) *
+        ENGLISH_AFTER_BEND;
+
+    x += bend * objectDirection.x;
+    z += bend * objectDirection.z;
+
+    const length = Math.hypot(x, z);
+
+    if (length < 1e-6) {
+        return { x: 0, z: 0, speed: 0 };
+    }
+
+    // Speed kept is the tangent share, sin of the cut angle;
+    // the bend trades a little of it for the follow/draw.
+    const speed = Math.max(
+        0,
+        Math.min(1, Math.sqrt(Math.max(0, 1 - along * along)))
+    );
+
+    return { x: x / length, z: z / length, speed };
+
+}
+
+/**
+ * Which pocket, if any, the object ball is heading for.
+ *
+ * Pure geometry: from the object ball along its direction, the
+ * first pocket whose centre lies within POCKET_AIM_TOLERANCE of
+ * the line. A shot aimed between two pockets names neither.
+ *
+ * @param {{x:number, z:number}} from - object ball centre
+ * @param {{x:number, z:number}} direction - object direction, unit
+ * @returns {{index:number, distance:number}|null}
+ */
+export function pocketForShot(from, direction) {
+
+    let best = null;
+    let bestAlong = Infinity;
+
+    for (const [index, pocket] of pocketPositions().entries()) {
+
+        const wx = pocket.x - from.x;
+        const wz = pocket.z - from.z;
+
+        const along = wx * direction.x + wz * direction.z;
+
+        if (along <= 0 || along >= bestAlong) {
+            continue;
+        }
+
+        const lateral = Math.hypot(
+            wx - direction.x * along,
+            wz - direction.z * along
+        );
+
+        if (lateral > POCKET_AIM_TOLERANCE) {
+            continue;
+        }
+
+        bestAlong = along;
+        best = { index, distance: along };
+
+    }
+
+    return best;
+
+}
+
 export default class AimController3D {
 
     constructor(scene) {
@@ -48,8 +179,23 @@ export default class AimController3D {
             ball: null,
             distance: Infinity,
             ghost: new THREE.Vector3(),
-            objectDirection: new THREE.Vector3()
+            objectDirection: new THREE.Vector3(),
+            // WS6: cue ball after contact, and the pocket the
+            // object ball is heading for (null when none).
+            cueAfterDirection: new THREE.Vector3(),
+            cueAfterSpeed: 0,
+            objectPocket: null,
+            objectPocketDistance: Infinity
         };
+
+        // WS6: english for this aim, so the after-contact guide
+        // bends with the spin the player has chosen. Set by the
+        // gameplay layer alongside the shot controller; centre
+        // ball until then.
+        this.englishY = 0;
+
+        // WS6: pocket highlight on/off (see POCKET_PREVIEW_DEFAULT).
+        this.pocketPreview = POCKET_PREVIEW_DEFAULT;
 
         this._geometries = [];
         this._materials = [];
@@ -170,6 +316,64 @@ export default class AimController3D {
 
         this.group.add(this.objectLine);
         this._track(objectGeometry, objectMaterial);
+
+        // ---- cue ball after contact (WS6) ----
+        // Where the cue ball heads once it has struck: a second
+        // line starting at the ghost ball, in its own colour so
+        // it cannot be read as the object ball's path.
+        const afterGeometry = new THREE.CylinderGeometry(
+            0.009, 0.009, 1, 6, 1, true
+        );
+
+        afterGeometry.rotateX(Math.PI / 2);
+        afterGeometry.translate(0, 0, 0.5);
+
+        const afterMaterial = new THREE.MeshBasicMaterial({
+            color: 0x9fd8ff,
+            transparent: true,
+            opacity: 0.7,
+            depthWrite: false
+        });
+
+        this.cueAfterLine = new THREE.Mesh(
+            afterGeometry,
+            afterMaterial
+        );
+
+        this.cueAfterLine.renderOrder = 2;
+
+        this.group.add(this.cueAfterLine);
+        this._track(afterGeometry, afterMaterial);
+
+        // ---- pocket highlight (WS6) ----
+        // A ring on the pocket the object ball is heading for.
+        // No line is drawn into the pocket: the ring says which
+        // one, the stub still says how the ball leaves.
+        const pocketGeometry = new THREE.RingGeometry(
+            BALL_RADIUS * 1.35,
+            BALL_RADIUS * 1.75,
+            32
+        );
+
+        pocketGeometry.rotateX(-Math.PI / 2);
+
+        const pocketMaterial = new THREE.MeshBasicMaterial({
+            color: 0xc6ff5a,
+            transparent: true,
+            opacity: 0.9,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+
+        this.pocketRing = new THREE.Mesh(
+            pocketGeometry,
+            pocketMaterial
+        );
+
+        this.pocketRing.renderOrder = 3;
+
+        this.group.add(this.pocketRing);
+        this._track(pocketGeometry, pocketMaterial);
 
         this.scene.add(this.group);
 
@@ -298,6 +502,10 @@ export default class AimController3D {
             this.prediction.distance = this._distanceToCushion(
                 _origin
             );
+            this.prediction.cueAfterDirection.set(0, 0, 0);
+            this.prediction.cueAfterSpeed = 0;
+            this.prediction.objectPocket = null;
+            this.prediction.objectPocketDistance = Infinity;
 
             return this.prediction;
 
@@ -321,6 +529,28 @@ export default class AimController3D {
         this.prediction.distance = bestDistance;
         this.prediction.ghost.copy(_ghost);
         this.prediction.objectDirection.copy(_objectDir);
+
+        // WS6: cue ball after contact, bent by the english the
+        // player has chosen; and the pocket the object ball is
+        // heading for, if the line is on one.
+        const after = cueAfterContact(
+            { x: _dir.x, z: _dir.z },
+            { x: _objectDir.x, z: _objectDir.z },
+            this.englishY
+        );
+
+        this.prediction.cueAfterDirection.set(after.x, 0, after.z);
+        this.prediction.cueAfterSpeed = after.speed;
+
+        const pocket = pocketForShot(
+            { x: p.x, z: p.z },
+            { x: _objectDir.x, z: _objectDir.z }
+        );
+
+        this.prediction.objectPocket =
+            pocket ? pocket.index : null;
+        this.prediction.objectPocketDistance =
+            pocket ? pocket.distance : Infinity;
 
         return this.prediction;
 
@@ -412,6 +642,23 @@ export default class AimController3D {
         this.contactRing.visible = hasBall;
         this.objectLine.visible = hasBall;
 
+        // WS6 guides: the cue ball's departure and the pocket
+        // ring. Both follow the same hasBall gate as the ghost:
+        // with no ball hit there is no contact to depart from
+        // and no pocket to name.
+        const after = this.prediction.cueAfterDirection;
+        const hasAfter = hasBall &&
+            (after.x !== 0 || after.z !== 0);
+
+        this.cueAfterLine.visible = hasAfter;
+
+        const pocketIndex = this.pocketPreview
+            ? this.prediction.objectPocket
+            : null;
+
+        this.pocketRing.visible =
+            hasBall && pocketIndex !== null && pocketIndex !== undefined;
+
         if (!hasBall) {
             return;
         }
@@ -438,6 +685,39 @@ export default class AimController3D {
         this.objectLine.position.copy(_mid);
         this.objectLine.quaternion.copy(_quat);
         this.objectLine.scale.set(1, 1, 1.1);
+
+        if (hasAfter) {
+
+            _quat.setFromUnitVectors(
+                new THREE.Vector3(0, 0, 1),
+                _dir.copy(after)
+            );
+
+            this.cueAfterLine.position.copy(_ghost);
+            this.cueAfterLine.quaternion.copy(_quat);
+
+            // Longer when the cue ball keeps more of its speed:
+            // a stun stop is a dot, a thin cut runs on.
+            const afterLength = 0.25 +
+                0.75 * this.prediction.cueAfterSpeed;
+
+            this.cueAfterLine.scale.set(1, 1, afterLength);
+
+        }
+
+        if (this.pocketRing.visible) {
+
+            const pockets = pocketPositions();
+
+            const pocket = pockets[pocketIndex];
+
+            this.pocketRing.position.set(
+                pocket.x,
+                0.004,
+                pocket.z
+            );
+
+        }
 
     }
 

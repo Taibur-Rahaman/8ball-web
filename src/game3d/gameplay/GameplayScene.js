@@ -23,6 +23,13 @@ import TurnController3D, {
 import InputController3D from "./InputController3D.js";
 import RollingModel from "./RollingModel.js";
 import {
+    resolveShootPower,
+    canShootInput,
+    MIN_SHOT_POWER
+} from "./ShotInput.js";
+import CushionEnglishApplier from "../physics/CushionEnglish.js";
+import { pocketPositions } from "../table/PoolTable.js";
+import {
     validatePocketGeometry,
     testPocketApproach
 } from "./PocketDiagnostics.js";
@@ -58,6 +65,7 @@ import GameplayCamera from "../camera/GameplayCamera.js";
 import { CameraModes } from "../camera/CameraModes.js";
 
 import AimPowerUI from "../ui/AimPowerUI.js";
+import ShootButton from "../ui/ShootButton.js";
 import CueBallEnglishUI from "../ui/CueBallEnglishUI.js";
 import PocketCallUI from "../ui/PocketCallUI.js";
 import GameplayHUD from "../ui/GameplayHUD.js";
@@ -217,6 +225,10 @@ export default class GameplayScene {
             // before the shot starts.
             if (this.turn.isBallsMoving()) {
                 this.contacts.update();
+                // WS6: side-spin grip on a cushion touch, once
+                // per touch. Same gate as the contact observation
+                // above, so a resting ball is never nudged.
+                this.cushionEnglish.apply(this.rack.balls);
             }
 
             this.pockets.detect();
@@ -303,6 +315,25 @@ export default class GameplayScene {
         this.powerUI = container
             ? new AimPowerUI(container)
             : null;
+
+        // WS6 P0: the SHOOT button - the backup to drag that is
+        // visible before any gesture. Wired in _wire(), next to
+        // the power meter, to the same _fireShot() the drag
+        // release uses.
+        this.shootButton = container
+            ? new ShootButton(container)
+            : null;
+
+        // WS6: side spin off a cushion, applied once per touch.
+        // Pure state + Rapier queries, no DOM: safe headless.
+        this.cushionEnglish = new CushionEnglishApplier(
+            physicsWorld
+        );
+
+        // WS6: zoomed pocket view (FineAim ZOOM). Null while off;
+        // a THREE.Vector3 over the pocket while on.
+        this._zoomPocket = null;
+        this._zoomPrevMode = null;
 
         this.englishUI = container
             ? new CueBallEnglishUI(container)
@@ -3168,111 +3199,7 @@ export default class GameplayScene {
         };
 
         this.input.onRelease = (power) => {
-
-            if (!this._humanMayAct()) {
-                return;
-            }
-
-            if (this.ballInHand.active) {
-                return;
-            }
-
-            // ---- THE 8 MUST BE CALLED ----
-            //
-            // Placed before _releasePowerUI() and before either
-            // branch below, so the shot simply does not happen:
-            // nothing is sent, nothing is struck, and the turn
-            // machine is left where it was. See
-            // _refuseUncalledEight() for why the test lives there
-            // rather than inline.
-            //
-            // The charge is unwound here because this path had
-            // one; breakRack() refuses the same question without
-            // touching the power state, because it does not.
-            if (this._refuseUncalledEight()) {
-
-                this.turn.cancelPowering();
-
-                this._releasePowerUI();
-
-                return;
-
-            }
-
-            this._releasePowerUI();
-
-            // ---- NETWORK MATCH ----
-            //
-            // The stroke becomes a request, not an outcome. Only
-            // direction and power leave the client; the server
-            // decides everything else.
-            //
-            // Note there is no takeShot() on this branch and no
-            // fallback below it. That is the whole safety
-            // property: if the send does not happen, no shot
-            // happens at all.
-            if (this.isNetworkMatch) {
-
-                // Nothing local is started on this branch, so the
-                // turn machine must not be left sitting in
-                // POWERING - that state hides the aim guides and
-                // would strand the player after a refused shot.
-                // Same call the existing onCancel handler uses.
-                this.turn.cancelPowering();
-
-                if (!this.canPlayerShoot()) {
-                    return;
-                }
-
-                // A snapshot, not the live aim vector. The
-                // adapter keeps the object in pendingShot, and the
-                // shared vector keeps mutating as the player aims.
-                const direction = {
-                    x: this.aim.direction.x,
-                    z: this.aim.direction.z
-                };
-
-                // sendShot() owns the duplicate-shot lock: it sets
-                // pendingShot before emitting, so a second release
-                // fails canShoot() until the server replies. No
-                // second de-duplication scheme here.
-                // Read at RELEASE, exactly like direction above.
-                // The controller holds the normalised offset, so
-                // what is sent is what the widget clamped and what
-                // the local strike would have used.
-                const sentShotId = this.net.sendShot({
-                    direction,
-                    power,
-                    englishX: this.shot.englishX,
-                    englishY: this.shot.englishY,
-                    calledPocket: this.shot.calledPocket
-                });
-
-                // ---- CP530E: THE WAIT STARTS HERE, NOT EARLIER ----
-                //
-                // sendShot() returns the clientShotId it generated,
-                // or null when canShoot() refused. Keying the wait
-                // on the RETURN value means a refused release shows
-                // nothing - the player is not told to wait for an
-                // answer to a shot that was never sent.
-                //
-                // That id is the same one the server echoes back as
-                // `shotId` on a result and `clientShotId` on a
-                // rejection (CP530B), so the tracker correlates on
-                // exactly what the adapter correlates on.
-                if (sentShotId) {
-                    this._waiting.shotSent(sentShotId);
-                }
-
-                return;
-
-            }
-
-            // ---- OFFLINE ---- unchanged.
-            this.shot.setPower(power);
-
-            this.takeShot();
-
+            this._fireShot(power);
         };
 
         this.input.onOrbit = (delta) => {
@@ -3299,6 +3226,293 @@ export default class GameplayScene {
             this.powerUI.onCancel = this.input.onCancel;
 
         }
+
+        // ---- WS6: THE SHOOT BUTTON, THIRD SOURCE, SAME SHOT ----
+        //
+        // Bound to shootFromButton() rather than to a parallel
+        // implementation: the button, the meter and the canvas
+        // drag all arrive at _fireShot(), so the network branch,
+        // the 8-ball call gate, ball-in-hand and the duplicate
+        // lock are identical on all three by construction.
+        if (this.shootButton) {
+
+            this.shootButton.onShoot = () => this.shootFromButton();
+
+        }
+
+    }
+
+    // --------------------------------------------------------
+    // WS6: firing a shot, from any input source
+    // --------------------------------------------------------
+    //
+    // This is the body the drag release used to own, moved here
+    // so the SHOOT button and the drag share it exactly. Nothing
+    // about the shot changed: the same guards, in the same
+    // order, and the same two branches.
+    //
+    // The one addition is the power resolution at the top:
+    // resolveShootPower() returns a dragged charge unchanged and
+    // falls back to DEFAULT_SHOOT_POWER only when nothing usable
+    // is charged - which is exactly the button's case, and a
+    // no-op for a drag release (a release below MIN_SHOT_POWER
+    // never reaches here; it is onCancel).
+    //
+    // @param {number} power - charged power, 0..1
+    // @returns {boolean} whether a shot was sent / struck
+    _fireShot(power) {
+
+        if (!this._humanMayAct()) {
+            return false;
+        }
+
+        if (this.ballInHand.active) {
+            return false;
+        }
+
+        const resolved = resolveShootPower(power);
+
+        this.shot.setPower(resolved);
+
+        // ---- THE 8 MUST BE CALLED ----
+        //
+        // Placed before _releasePowerUI() and before either
+        // branch below, so the shot simply does not happen:
+        // nothing is sent, nothing is struck, and the turn
+        // machine is left where it was. See
+        // _refuseUncalledEight() for why the test lives there
+        // rather than inline.
+        //
+        // The charge is unwound here because this path had
+        // one; breakRack() refuses the same question without
+        // touching the power state, because it does not.
+        if (this._refuseUncalledEight()) {
+
+            this.turn.cancelPowering();
+
+            this._releasePowerUI();
+
+            return false;
+
+        }
+
+        this._releasePowerUI();
+
+        // ---- NETWORK MATCH ----
+        //
+        // The stroke becomes a request, not an outcome. Only
+        // direction and power leave the client; the server
+        // decides everything else.
+        //
+        // Note there is no takeShot() on this branch and no
+        // fallback below it. That is the whole safety
+        // property: if the send does not happen, no shot
+        // happens at all.
+        if (this.isNetworkMatch) {
+
+            // Nothing local is started on this branch, so the
+            // turn machine must not be left sitting in
+            // POWERING - that state hides the aim guides and
+            // would strand the player after a refused shot.
+            // Same call the existing onCancel handler uses.
+            this.turn.cancelPowering();
+
+            if (!this.canPlayerShoot()) {
+                return false;
+            }
+
+            // A snapshot, not the live aim vector. The
+            // adapter keeps the object in pendingShot, and the
+            // shared vector keeps mutating as the player aims.
+            const direction = {
+                x: this.aim.direction.x,
+                z: this.aim.direction.z
+            };
+
+            // sendShot() owns the duplicate-shot lock: it sets
+            // pendingShot before emitting, so a second release
+            // fails canShoot() until the server replies. No
+            // second de-duplication scheme here.
+            // Read at RELEASE, exactly like direction above.
+            // The controller holds the normalised offset, so
+            // what is sent is what the widget clamped and what
+            // the local strike would have used.
+            const sentShotId = this.net.sendShot({
+                direction,
+                power: resolved,
+                englishX: this.shot.englishX,
+                englishY: this.shot.englishY,
+                calledPocket: this.shot.calledPocket
+            });
+
+            // ---- CP530E: THE WAIT STARTS HERE, NOT EARLIER ----
+            //
+            // sendShot() returns the clientShotId it generated,
+            // or null when canShoot() refused. Keying the wait
+            // on the RETURN value means a refused release shows
+            // nothing - the player is not told to wait for an
+            // answer to a shot that was never sent.
+            //
+            // That id is the same one the server echoes back as
+            // `shotId` on a result and `clientShotId` on a
+            // rejection (CP530B), so the tracker correlates on
+            // exactly what the adapter correlates on.
+            if (sentShotId) {
+                this._waiting.shotSent(sentShotId);
+            }
+
+            return Boolean(sentShotId);
+
+        }
+
+        // ---- OFFLINE ----
+        //
+        // A drag release arrives here already POWERING (its
+        // press began the charge); a SHOOT tap arrives in
+        // AIMING, with no charge to have begun it. beginShot()
+        // inside takeShot() only fires from POWERING, so the
+        // tap begins it here - a no-op for the drag, which is
+        // already there.
+        this.turn.beginPowering();
+
+        return this.takeShot();
+
+    }
+
+    /**
+     * The SHOOT button's tap: fire with the charged power, or
+     * with DEFAULT_SHOOT_POWER when nothing is charged.
+     *
+     * @returns {boolean} whether a shot was sent / struck
+     */
+    shootFromButton() {
+
+        if (!this._humanMayAct()) {
+            return false;
+        }
+
+        if (this.ballInHand.active) {
+            return false;
+        }
+
+        return this._fireShot(this.shot.getPower());
+
+    }
+
+    /**
+     * Keeps the shot controls visible and honest, every frame.
+     *
+     * WS6 P0: the power bar and the SHOOT button are ALWAYS
+     * visible while the player may aim - they are how the
+     * player knows how to shoot, and hiding them until a drag
+     * is under way was the defect. They hide only when there
+     * is no shot to take (balls moving, ball in hand, not this
+     * player's turn), and the button disables itself rather
+     * than swallowing a tap when a shot cannot fire yet.
+     *
+     * Also keeps the aim preview's spin in step with the tip
+     * offset the player has chosen.
+     */
+    _syncShotControls() {
+
+        const aiming = this.turn.canAim() &&
+            !this.ballInHand.active &&
+            this._humanMayAct() &&
+            !this._isVisualShotActive();
+
+        if (this.powerUI) {
+
+            this.powerUI.setVisible(aiming);
+
+            if (aiming) {
+                this.powerUI.update(this.shot.getPower());
+            }
+
+        }
+
+        if (this.shootButton) {
+
+            this.shootButton.setVisible(aiming);
+
+            this.shootButton.setEnabled(aiming && canShootInput({
+                hasFired: this.shot.hasFired,
+                cueResting: this.rack.cueBall
+                    ? this.rack.cueBall.isResting()
+                    : false,
+                ballInHand: this.ballInHand.active,
+                turnCanAim: this.turn.canAim(),
+                humanMayAct: this._humanMayAct()
+            }));
+
+            this.shootButton.setCharged(
+                this.shot.getPower() >= MIN_SHOT_POWER
+            );
+
+        }
+
+        if (this.aim) {
+            this.aim.englishY = this.shot.englishY;
+        }
+
+    }
+
+    /**
+     * FineAim ZOOM: look down at the pocket the object ball is
+     * heading for, and back again.
+     *
+     * A toggle. Zooming in switches the camera to TOP_DOWN and
+     * points its follow at the predicted pocket; zooming out
+     * restores the previous mode. With no pocket predicted
+     * (nothing hit, or the line names no pocket) there is
+     * nothing to zoom to, and the toggle does nothing rather
+     * than swinging the camera at the table centre.
+     *
+     * @returns {boolean} whether the zoomed view is now on
+     */
+    togglePocketZoom() {
+
+        if (!this.gameplayCamera) {
+            return false;
+        }
+
+        if (this._zoomPocket) {
+
+            this._zoomPocket = null;
+
+            this.gameplayCamera.setMode(
+                this._zoomPrevMode || CameraModes.THREE_D
+            );
+
+            this._zoomPrevMode = null;
+
+            return false;
+
+        }
+
+        const index = this.aim &&
+            this.aim.prediction
+            ? this.aim.prediction.objectPocket
+            : null;
+
+        if (index === null || index === undefined) {
+            return false;
+        }
+
+        const pocket = pocketPositions()[index];
+
+        if (!pocket) {
+            return false;
+        }
+
+        this._zoomPrevMode = this.gameplayCamera.mode;
+
+        this._zoomPocket = new THREE.Vector3(
+            pocket.x, 0, pocket.z
+        );
+
+        this.gameplayCamera.setMode(CameraModes.TOP_DOWN);
+
+        return true;
 
     }
 
@@ -4176,12 +4390,19 @@ export default class GameplayScene {
 
         if (this.gameplayCamera) {
 
+            // WS6 zoom: while the pocket view is on, the camera
+            // follows the pocket instead of the cue ball.
             this.gameplayCamera.update(
                 delta,
-                this.turn.isBallsMoving() ? null : _cueBallPos
+                this._zoomPocket ??
+                    (this.turn.isBallsMoving() ? null : _cueBallPos)
             );
 
         }
+
+        // WS6 P0: power bar + SHOOT button, always visible while
+        // aiming. Runs every frame, like the HUD below.
+        this._syncShotControls();
 
         // After the camera has moved, so the rings sit on the
         // pockets as this frame draws them. A no-op while hidden,
@@ -5268,6 +5489,10 @@ export default class GameplayScene {
 
         if (this.powerUI) {
             this.powerUI.dispose();
+        }
+
+        if (this.shootButton) {
+            this.shootButton.dispose();
         }
 
         if (this.englishUI) {

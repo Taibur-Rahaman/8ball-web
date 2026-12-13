@@ -410,8 +410,11 @@ section("E. graceful shutdown");
         /stopServer\(\{[\s\S]{0,140}\}\)\s*\n\s*\.then\(\(\) => \{[\s\S]{0,220}process\.exitCode = 0/
             .test(server));
 
+    // 2026-12-12 (ShotStatsFeed): the call now passes the merged
+    // options object - { ...(options || {}), shotFeed } - rather
+    // than the bare `options` name, so the shape accepts either.
     check("E16 settlements are counted around the transaction",
-        /inFlightSettlements \+= 1;[\s\S]{0,200}settleMatch\(matchId, winnerId(?:, options)?\)[\s\S]{0,120}inFlightSettlements -= 1/
+        /inFlightSettlements \+= 1;[\s\S]{0,200}settleMatch\(matchId, winnerId(?:, options|, \{[^}]*\})?\)[\s\S]{0,120}inFlightSettlements -= 1/
             .test(server));
 
     check("E17 the count is decremented in a finally",

@@ -1,0 +1,209 @@
+// ============================================================
+// SHOOT BUTTON (WS6, 2026-12-12)
+// ============================================================
+//
+// The P0 backup to drag-to-shoot: a big, always-visible SHOOT
+// button while aiming. DOM overlay, for the reasons AimPowerUI
+// already sets out.
+//
+// ---- WHY A BUTTON, NOT A BETTER DRAG ----
+// The drag path has three silent failure modes (see
+// ShotInput.js): a hidden power meter, a touch canvas that only
+// aims, and the break grab that eats the first press. A button
+// has none of them: it is visible before any gesture, it fires
+// on one tap, and it never goes through the canvas pointer
+// handlers at all. It does not replace the drag - a charged drag
+// still fires on release, at the charged power - it is the path
+// a player can find without being told.
+//
+// ---- NO GAMEPLAY LOGIC LIVES HERE ----
+// It reports a tap and nothing else. GameplayScene owns the
+// power it fires with (ShotInput.resolveShootPower), the gates
+// (canShootInput) and the shot itself (_fireShot, shared with
+// the drag release). A tap while disabled is ignored here and
+// never reaches the scene.
+//
+// Only classList.toggle is used (never add/remove): the
+// headless DOM stub in the tests implements toggle/contains
+// only, and this file must stay constructible under it.
+
+const STYLE_ID = "pool3d-shoot-style";
+
+const CSS = `
+/* Bottom-centre, clear of the power meter (bottom-right) and
+   the english disc (bottom-left). Large enough for a thumb:
+   44px is the floor, this is bigger on purpose. */
+.p3d-shoot {
+    position: absolute;
+    left: 50%;
+    bottom: calc(28px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 6;
+    min-width: 120px;
+    min-height: 56px;
+    padding: 0 28px;
+    border-radius: 999px;
+    border: 1px solid rgba(198, 255, 90, 0.65);
+    background: rgba(20, 28, 14, 0.92);
+    color: #C6FF5A;
+    font: 800 20px/1 "Barlow Condensed", system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.p3d-shoot:active {
+    background: rgba(198, 255, 90, 0.25);
+}
+/* Charged power shows on the button itself, so the tap that
+   fires a dragged charge says what it is about to do. */
+.p3d-shoot--charged {
+    background: rgba(64, 84, 24, 0.95);
+}
+/* Hidden means unreachable, not just invisible (CP309-B): the
+   compound selector outranks the base pointer-events rule. */
+.p3d-shoot.p3d-hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+.p3d-shoot--disabled {
+    opacity: 0.45;
+}
+@media (max-width: 900px) {
+    .p3d-shoot {
+        min-width: 104px;
+        min-height: 52px;
+        font-size: 18px;
+        bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+}
+`;
+
+function ensureStyle(doc) {
+
+    if (!doc || !doc.head || doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+export default class ShootButton {
+
+    /**
+     * @param {HTMLElement} container
+     */
+    constructor(container) {
+
+        // Guarded so the gameplay layer can be constructed in
+        // headless tests without a DOM.
+        this.available = typeof document !== "undefined";
+
+        this.enabled = true;
+        this.onShoot = null;
+
+        if (!this.available) {
+            return;
+        }
+
+        ensureStyle(document);
+
+        this.container = container;
+
+        this.root = document.createElement("button");
+        this.root.type = "button";
+        this.root.className = "p3d-shoot";
+        this.root.textContent = "SHOOT";
+
+        if (typeof this.root.setAttribute === "function") {
+            this.root.setAttribute("aria-label", "Shoot with the current power");
+        }
+
+        this._onClick = (event) => {
+
+            if (event && typeof event.preventDefault === "function") {
+                event.preventDefault();
+            }
+
+            if (event && typeof event.stopPropagation === "function") {
+                event.stopPropagation();
+            }
+
+            if (!this.enabled) {
+                return;
+            }
+
+            if (typeof this.onShoot === "function") {
+                this.onShoot();
+            }
+
+        };
+
+        this.root.addEventListener("click", this._onClick);
+
+        container.appendChild(this.root);
+
+        this.setVisible(false);
+
+    }
+
+    setVisible(visible) {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.root.classList.toggle("p3d-hidden", !visible);
+
+    }
+
+    setEnabled(enabled) {
+
+        this.enabled = Boolean(enabled);
+
+        if (!this.available) {
+            return;
+        }
+
+        this.root.classList.toggle(
+            "p3d-shoot--disabled", !this.enabled);
+
+    }
+
+    /** Shows whether a dragged charge is behind this tap. */
+    setCharged(charged) {
+
+        if (!this.available) {
+            return;
+        }
+
+        this.root.classList.toggle(
+            "p3d-shoot--charged", Boolean(charged));
+
+    }
+
+    dispose() {
+
+        if (!this.available) {
+            return;
+        }
+
+        if (typeof this.root.removeEventListener === "function") {
+            this.root.removeEventListener("click", this._onClick);
+        }
+
+        if (typeof this.root.remove === "function") {
+            this.root.remove();
+        }
+
+    }
+
+}

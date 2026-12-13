@@ -16,7 +16,7 @@
 //      timer left behind; refused while a real match holds the table
 //   D  the HUD: PLAY AGAIN and LOBBY, a free exit, YOU WIN /
 //      COMPUTER WINS, and every word put back afterwards
-//   E  the lobby: three level buttons that ask for practice and
+//   E  the lobby: level buttons that ask for practice and
 //      nothing else
 //   F  main3d: a real match takes the table back first; the module
 //      stays out of the first download; the username comes from
@@ -480,7 +480,7 @@ console.log("\n  -- E. the lobby --");
     view.onPlay = () => { played += 1; };
     view.onTournamentPlay = () => { played += 1; };
 
-    check("E1 the mode step has a practice row with the three levels, in order",
+    check("E1 the mode step has a practice row with the levels, in order",
         view.practiceEl && [...view.practiceButtons.keys()].join(",") ===
         PRACTICE_LEVELS.map((l) => l.id).join(","));
 
@@ -489,10 +489,10 @@ console.log("\n  -- E. the lobby --");
     }
 
     check("E2 each asks for practice at its level, and nothing else",
-        asked.join(",") === "EASY,MEDIUM,HARD" && played === 0);
+        asked.join(",") === PRACTICE_LEVELS.map((l) => l.id).join(",") && played === 0);
 
-    check("E3 a level that is not one of the three asks for nothing",
-        view._onPracticeClicked("HARDEST") === false && asked.length === 3);
+    check("E3 a level that is not one of the listed levels asks for nothing",
+        view._onPracticeClicked("HARDEST") === false && asked.length === PRACTICE_LEVELS.length);
 
     view.selectMode("2x");
     const hiddenOnVenues = view.practiceEl.style.display === "none";

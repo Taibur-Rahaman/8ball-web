@@ -25,10 +25,20 @@
 /** Most watchers one match may have. */
 export const MAX_WATCHERS = 20;
 
+/**
+ * The entry fee, in smallest units, from which a match counts
+ * as high-stake and may be watched by anyone (WS5, 2026-12-12).
+ * 1 USDT = 1,000,000 smallest units, so this is 100 USDT -
+ * the Diamond tier floor (plan §3: Diamond 101+ USDT).
+ * Below it, watching stays friends-only.
+ */
+export const HIGH_STAKE_MIN_ENTRY = 100_000_000;
+
 export const WATCH_REFUSED = Object.freeze({
     INVALID_PLAYER: "INVALID_PLAYER",
     NOT_FRIENDS: "NOT_FRIENDS",
     NOT_PLAYING: "NOT_PLAYING",
+    NOT_HIGH_STAKE: "NOT_HIGH_STAKE",
     YOUR_OWN_MATCH: "YOUR_OWN_MATCH",
     IN_A_MATCH: "IN_A_MATCH",
     FULL: "FULL",
@@ -122,6 +132,60 @@ export function watchVerdict(watcherId, targetId, live) {
 
     if (session.players.some((p) => p && p.userId === watcherId)) {
         return { ok: false, reason: WATCH_REFUSED.YOUR_OWN_MATCH };
+    }
+
+    return { ok: true, session };
+
+}
+
+/** True when a session's entry fee reaches the high-stake floor. */
+export function isHighStakeSession(session) {
+
+    return Boolean(session) &&
+        Number.isFinite(session.entryFee) &&
+        session.entryFee >= HIGH_STAKE_MIN_ENTRY;
+
+}
+
+/**
+ * Watching a HIGH-STAKE match (WS5, plan §9): a live match
+ * anyone may watch, no friendship needed - the point is
+ * public proof that the match is real. The watcher still
+ * cannot be seated anywhere, still cannot be a player in
+ * the match, and still sees only what publicSeat shows: no
+ * stake and no payout. A match below the floor is
+ * refused NOT_HIGH_STAKE here; the friends-only verdict
+ * above is the one that admits it.
+ *
+ * @param {string} watcherId - the verified socket's user
+ * @param {*} targetId - from the request
+ * @param {{paidGameSessions: Map, poolGames: Map}} live
+ * @returns {{ok: true, session: object}|{ok: false, reason: string}}
+ */
+export function highStakeWatchVerdict(watcherId, targetId, live) {
+
+    if (typeof watcherId !== "string" || typeof targetId !== "string" ||
+        targetId === "" || targetId === watcherId) {
+        return { ok: false, reason: WATCH_REFUSED.INVALID_PLAYER };
+    }
+
+    // Someone with a live match of their own has a table to be at.
+    if (findLiveMatchOf(watcherId, live)) {
+        return { ok: false, reason: WATCH_REFUSED.IN_A_MATCH };
+    }
+
+    const session = findLiveMatchOf(targetId, live);
+
+    if (!session) {
+        return { ok: false, reason: WATCH_REFUSED.NOT_PLAYING };
+    }
+
+    if (session.players.some((p) => p && p.userId === watcherId)) {
+        return { ok: false, reason: WATCH_REFUSED.YOUR_OWN_MATCH };
+    }
+
+    if (!isHighStakeSession(session)) {
+        return { ok: false, reason: WATCH_REFUSED.NOT_HIGH_STAKE };
     }
 
     return { ok: true, session };

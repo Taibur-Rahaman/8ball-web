@@ -1204,7 +1204,27 @@ const EXPECTED_MIGRATIONS = [
     // Account recovery (AccountRecoveryService): password reset
     // links and email verification codes, stored as hashes, and
     // two timestamps on users. No money table is touched.
-    "041_account_recovery.sql"
+    "041_account_recovery.sql",
+    // ---- RE-BASELINED 2026-12-13 (Worker B) ----
+    //
+    // Migrations 042-052 arrived legitimately after this pin was
+    // written, each from a verified feature. The inventory is
+    // still exact: a new file still fails here with its name.
+    // 042 friendships; 043 Facebook sign-in; 044 18+ confirmation;
+    // 045 cue skins; 046 fair play; 047 league/streak; 048 Google
+    // sign-in; 049 challenges; 050 hidden skill point; 051 global
+    // chat; 052 rewards economy.
+    "042_friendships.sql",
+    "043_facebook_login.sql",
+    "044_age_confirmation.sql",
+    "045_cue_skins.sql",
+    "046_fair_play.sql",
+    "047_league_streak.sql",
+    "048_google_login.sql",
+    "049_challenges.sql",
+    "050_skill_point.sql",
+    "051_global_chat.sql",
+    "052_rewards_economy.sql"
 ];
 
 const actualMigrations =

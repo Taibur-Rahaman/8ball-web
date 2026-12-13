@@ -55,7 +55,23 @@ console.log("C. what a watcher is told about a seat");
     check("C1 a name and a look", s.userId === "a" && s.seatNumber === 1 && s.username === "A" && s.avatar === "crown" && s.cueSkin === "neon" && s.rating === 1200);
     check("C2 exactly six fields: no socket id, no money", Object.keys(s).sort().join() === "avatar,cueSkin,rating,seatNumber,userId,username");
     check("C3 odd values become nothing, not a guess", publicSeat({ userId: "a", seatNumber: 1, username: 5, rating: "x" }).username === null && publicSeat({ userId: "a", seatNumber: 1, rating: "x" }).rating === null);
-    check("C4 the module has no socket, database or money in it", !/^import /m.test(module_) && !/pgPool|\.query\(|socket\.|entryFee|balance/.test(module_.replace(/\/\/.*$/gm, "")));
+    // C4, WS5 (2026-12-12): the module has no socket, database
+    // or balance in it. The ONE money word allowed is entryFee,
+    // and only inside isHighStakeSession - read to decide
+    // whether a match is high-stake enough to watch without
+    // friendship. It is never sent to a watcher (C2 pins
+    // publicSeat to six fields with no money).
+    const stripped = module_.replace(/\/\/.*$/gm, "");
+    const feeStart = stripped.indexOf("export function isHighStakeSession");
+    const feeEnd = stripped.indexOf("export function highStakeWatchVerdict");
+    const feeBody = feeStart >= 0 && feeEnd > feeStart
+        ? stripped.slice(feeStart, feeEnd) : "";
+    check("C4 the module has no socket, database or money in it - except the high-stake floor, read only to admit a watcher",
+        !/^import /m.test(module_) &&
+        !/pgPool|\.query\(|socket\.|balance/.test(stripped) &&
+        (stripped.match(/entryFee/g) || []).length ===
+            (feeBody.match(/entryFee/g) || []).length &&
+        (feeBody.match(/entryFee/g) || []).length > 0);
 }
 
 console.log("D. the server's two handlers");

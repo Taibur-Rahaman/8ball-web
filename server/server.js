@@ -44,18 +44,44 @@ import matchRoutes from "./routes/match.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import profileRoutes from "./routes/profile.routes.js";
 import tournamentRoutes from "./routes/tournament.routes.js";
+import { createChallengeRouter } from "./routes/challenge.routes.js";
 import { createLobbyRouter } from "./routes/lobby.routes.js";
 import { createFriendsRouter } from "./routes/friends.routes.js";
+import { createChatRouter } from "./routes/chat.routes.js";
+import ChatService, { PostgresChatStore } from "./services/ChatService.js";
+import { bind as bindChatNotifier } from "./net/chatNotifier.js";
+import { registerChatSocket } from "./socket/chatSocket.js";
 import { createFairPlayRouter } from "./routes/fairplay.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
 import { findEmote, emoteAllowed } from "../shared/constants/Emotes.js";
 import FriendshipService from "./services/FriendshipService.js";
 import {
-    MAX_WATCHERS, WATCH_REFUSED, watchVerdict, isPlayingLive, publicSeat
+    MAX_WATCHERS, WATCH_REFUSED, watchVerdict, isPlayingLive, publicSeat,
+    isHighStakeSession
 } from "./net/spectate.js";
+import { CoinsLedger } from "./services/CoinsService.js";
+import MissionService from "./services/MissionService.js";
+import ClubService from "./services/ClubService.js";
+import ReplayService from "./services/ReplayService.js";
+import DrillService from "./services/DrillService.js";
+import { tableSnapshotForGame } from "./services/tableSnapshot.js";
+import { createSeasonsRouter } from "./routes/seasons.routes.js";
+import { createMissionsRouter } from "./routes/missions.routes.js";
+import { createClubsRouter } from "./routes/clubs.routes.js";
+import {
+    createReplaysRouter, createCoachRouter
+} from "./routes/replays.routes.js";
+import { createDrillsRouter } from "./routes/drills.routes.js";
 import FairPlayService from "./services/FairPlayService.js";
 import ShotRecorder from "./services/ShotRecorder.js";
+// The ONE shot-stats feed (2026-12-12, cross-workstream
+// issue 7): settlePaidMatch summarises the recorder through
+// this, and the drill feed's consumer lives in
+// SkillPointService.
+import { summarizeMatchShots } from "./services/ShotStatsFeed.js";
+import { recordDrillResult } from "./services/SkillPointService.js";
 import { createCuesRouter } from "./routes/cues.routes.js";
+import { createRewardsRouter } from "./routes/rewards.routes.js";
 import CueSkinService from "./services/CueSkinService.js";
 import { DEFAULT_CUE_SKIN, findCueSkin } from "./config/cueSkins.js";
 import { createFacebookAuthRouter } from "./routes/facebookAuth.routes.js";
@@ -1161,6 +1187,56 @@ export const SHUTDOWN_PRESENCE_DRAIN_MS = 5_000;
 // neither function below can throw into a match.
 const shotRecorder = new ShotRecorder();
 
+// ---- WS5 (2026-12-12): seasons, missions, clubs, replays, drills ----
+//
+// Missions, clubs, replays and drills keep their own stores
+// in memory for the skeleton (v1); each service's file says
+// what its durable table looks like when it lands. Coins are
+// NOT in-memory: they live in Postgres (coin_balances /
+// coin_transactions) behind a CoinsLedger over CoinsService,
+// so a restart keeps every balance. None of them touches
+// money: Coins are the only currency here, and the ledger
+// has no wallet, no USDT and no conversion.
+const coinService = new CoinsLedger(pgPool);
+const missionService = new MissionService({ coins: coinService });
+const replayService = new ReplayService();
+const drillService = new DrillService({
+    coins: coinService,
+    // ---- THE DRILL-FEED CONSUMER (2026-12-12,
+    // cross-workstream issue 7) ----
+    //
+    // Each completed drill's feed record is applied to the
+    // player's practice-band hidden point (sub-scores only -
+    // a drill never moves the point, the match counts or a
+    // streak; see SkillPointService.recordDrillResult).
+    // Best-effort and un-awaited: the drill is already
+    // scored and paid by the time this runs, and a
+    // statistics write must never fail it or undo its Coins.
+    onFeedRecord: (record) => {
+        recordDrillResult(pgPool, {
+            userId: record.userId,
+            record
+        }).catch((error) => {
+            console.error(
+                "[skill-point] drill feed failed for " +
+                `${record.userId}: ` + (error && error.message));
+        });
+    }
+});
+const clubService = new ClubService({
+    // The same users row PostgresChatStore reads for Global
+    // Chat (username, created_at, matches_played) - no email,
+    // no balance, nothing from the wallet.
+    getAccount: async (userId) => {
+        const { rows } = await pgPool.query(
+            `SELECT username, created_at, matches_played
+               FROM users WHERE id = $1`,
+            [userId]
+        );
+        return rows[0] || null;
+    }
+});
+
 function keepShotRecord(matchId) {
 
     try {
@@ -1170,6 +1246,16 @@ function keepShotRecord(matchId) {
         if (!shots || shots.length === 0) {
             return;
         }
+
+        // WS5: the replay keeps the same shots (shot-by-shot,
+        // with the pre-shot tables the coach plans on), and
+        // the missions count the pots. Neither can throw into
+        // a teardown, and neither touches money.
+        replayService.recordMatch(matchId, {
+            players: paidGameSessions.get(matchId)?.players || [],
+            shots
+        });
+        missionService.recordShots(shots);
 
         // Not awaited: a teardown never waits on this write, and
         // saveShotRecord catches its own failures.
@@ -1315,6 +1401,49 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
 
     }
 
+    // WS5: the seats as they stand before settlement, for the
+    // mission record. Copied here because settlement drops the
+    // match; the .then below only knows the winner.
+    const seatedUserIds = [...(poolGames.get(matchId)?.userIds || [])];
+
+    // ---- THE SHOT-STATS FEED (2026-12-12,
+    // cross-workstream issue 7) ----
+    //
+    // ONE feed from the ShotRecorder into settlement. The
+    // recorder is PEEKED, not taken: the teardown still takes
+    // the shots (keepShotRecord, on poolGames.delete below),
+    // so a settlement that throws leaves the shots here for
+    // the retry, and a settlement that commits still writes
+    // them once. The summary rides into settleMatch as
+    // options.shotFeed, where the settlement transaction
+    // consumes the per-player stats (hidden-point sub-scores)
+    // and, after COMMIT, the loser's rated shots (best-shot
+    // prize). A peek or a summary that fails is not a
+    // settlement failure: the feed is null and settlement
+    // proceeds exactly as it did before the feed existed
+    // (win/loss only, no prize attempt).
+    let shotFeed = null;
+
+    try {
+
+        const recorded = shotRecorder.peek(matchId);
+
+        if (recorded && recorded.length > 0) {
+            shotFeed = summarizeMatchShots(recorded, {
+                winnerUserId: winnerId
+            });
+        }
+
+    } catch (error) {
+
+        console.error(
+            `[settle] shot feed skipped match=${matchId}: ` +
+            (error && error.message));
+
+        shotFeed = null;
+
+    }
+
     // ---- COUNTED FOR SHUTDOWN ----
     //
     // settleMatch owns the transaction that moves real USDT. A
@@ -1338,7 +1467,7 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
     inFlightSettlements += 1;
 
     return MatchSettlementService
-        .settleMatch(matchId, winnerId, options)
+        .settleMatch(matchId, winnerId, { ...(options || {}), shotFeed })
         .finally(() => {
 
             inFlightSettlements -= 1;
@@ -1350,6 +1479,24 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
                 `[settle] match=${matchId} winner=${winnerId} ` +
                 `pot=${outcome.totalPot} settled.`
             );
+
+            // WS5: missions, after the money settled - a duel
+            // win, and a bracket match for everyone seated.
+            // Never throws into a settlement.
+            try {
+                missionService.recordMatchEnd({
+                    matchId,
+                    winnerId,
+                    playerUserIds: seatedUserIds,
+                    kind: outcome.status === "TOURNAMENT_ADVANCE"
+                        ? "bracket"
+                        : "duel"
+                });
+            } catch (error) {
+                console.error(
+                    `[missions] match end skipped match=${matchId}: ` +
+                    (error && error.message));
+            }
 
             // ---- TOURNAMENT BRACKET MATCH ----
             //
@@ -1842,6 +1989,16 @@ app.use(
     createCuesRouter()
 );
 
+// Rewards + economy (2026-12-12, plan §12/§13): Coins (free,
+// never USDT), daily rewards, temporary skins, board designs.
+// Mounted beside the cue shop; the routes never touch a wallet
+// except a board-design purchase, which uses the same pattern
+// as the cue shop.
+app.use(
+    "/api/rewards",
+    createRewardsRouter()
+);
+
 // Player-facing tournament routes: list, detail, my-match and
 // registration. Lifecycle operations - start, finalize, cancel -
 // are deliberately NOT routed. There is no admin role to guard
@@ -1869,6 +2026,16 @@ app.use(
     })
 );
 
+// Global Chat (2026-12-12, Phase 1). One instance serves the
+// REST router below and the socket handler in the connection
+// block, so a message is judged by the same service whichever
+// way it arrives. The store is the production pool; the
+// service's rate state is per-process, the mutes persist in
+// chat_mutes (migration 051).
+const chatService = new ChatService({
+    store: new PostgresChatStore(pgPool)
+});
+
 // Friends (2026-12-07). Online status comes from the same live
 // socket map, and the router shows it for accepted friends only.
 app.use(
@@ -1885,6 +2052,22 @@ app.use(
     })
 );
 
+// Global Chat (2026-12-12, Phase 1): one channel, text only,
+// rate-limited and muted server-side in ChatService. The
+// broadcast to the room goes through chatNotifier, bound to
+// `io` below; unbound it is a silent no-op, so a message the
+// REST route accepted is still stored even if no socket is
+// listening. See server/routes/chat.routes.js.
+app.use("/api/chat", createChatRouter({ chatService }));
+
+// Challenges (2026-12-12, WS1): CoC-style challenge board -
+// create / join / escrow / start / result / rematch. Lifecycle
+// settlement stays server-internal in ChallengeService; see
+// server/routes/challenge.routes.js for what is not routed.
+// The router gets the SAME chatService as /api/chat (Worker D):
+// a posted challenge gets its Global Chat card from it.
+app.use("/api/challenges", createChallengeRouter({ chatService }));
+
 // Fair play (2026-12-08): a player reports a match they were
 // seated in. Reports are read by staff through /api/admin; this
 // router only receives them.
@@ -1893,6 +2076,17 @@ app.use("/api/fairplay", createFairPlayRouter());
 // The weekly league and the daily streak (2026-12-08). Both give a
 // cue skin and nothing else; neither route reads or moves money.
 app.use("/api/league", createLeagueRouter());
+
+// Seasons, missions, clubs, replays, drills, shot coach (WS5,
+// 2026-12-12). Coins are the only currency here - never USDT,
+// never a wallet. Rollover is a scheduled job, not a route:
+// there is no admin role to guard it with.
+app.use("/api/seasons", createSeasonsRouter());
+app.use("/api/missions", createMissionsRouter({ missions: missionService }));
+app.use("/api/clubs", createClubsRouter({ clubs: clubService }));
+app.use("/api/replays", createReplaysRouter({ replays: replayService }));
+app.use("/api/coach", createCoachRouter({ replays: replayService }));
+app.use("/api/drills", createDrillsRouter({ drills: drillService }));
 
 // Responsible play: the player's own deposit limit (enforced where
 // deposits are created, DepositIntentService.createIntent) and the
@@ -2146,6 +2340,11 @@ const io = new Server(server, {
 // is a silent no-op, so importing the routes in a test emits
 // nothing and crashes on nothing.
 bindTournamentNotifier(io);
+
+// Same seam for chat: the REST route announces accepted
+// messages to the room through this, and the socket handler
+// below does too. Unbound it is a silent no-op.
+bindChatNotifier(io);
 
 function createPaidGameSession(match, players) {
 
@@ -3944,6 +4143,21 @@ io.on("connection", (socket) => {
             // Containment belongs where the context is.
             let result;
 
+            // WS5: the table as it stood BEFORE this shot, for
+            // the replay and the shot coach. Taken here - after
+            // beginShot admitted the shot and before resolveShot
+            // moves a ball - so it is the table the shooter
+            // aimed at. A snapshot that cannot be built degrades
+            // to null; a null table means that shot has no coach
+            // line, not a failed shot.
+            let preShotTable = null;
+
+            try {
+                preShotTable = tableSnapshotForGame(game);
+            } catch {
+                preShotTable = null;
+            }
+
             try {
 
                 result = game.resolveShot(
@@ -4057,7 +4271,10 @@ io.on("connection", (socket) => {
                 power,
                 english,
                 calledPocket,
-                result
+                result,
+                // WS5: the pre-shot table, for the replay and
+                // the shot coach. Null when it could not be built.
+                table: preShotTable
             });
 
             io.to(`match:${matchId}`).emit(
@@ -4690,8 +4907,12 @@ io.on("connection", (socket) => {
                 return refuse(first.reason);
             }
 
-            if (!(await FriendshipService.areFriends(
-                pgPool, watcherId, targetId))) {
+            // WS5: a high-stake match is public proof - anyone
+            // may watch it, no friendship needed. Below the
+            // floor, the friends-only rule still applies.
+            if (!isHighStakeSession(first.session) &&
+                !(await FriendshipService.areFriends(
+                    pgPool, watcherId, targetId))) {
                 return refuse(WATCH_REFUSED.NOT_FRIENDS);
             }
 
@@ -4943,6 +5164,12 @@ io.on("connection", (socket) => {
         });
 
     });
+
+    // Global Chat (2026-12-12, Phase 1). Joins the global
+    // room and binds chat:join / chat:send. Identity is the
+    // verified handshake (socket.data.userId), never the
+    // payload. See server/socket/chatSocket.js.
+    registerChatSocket(socket, { chatService });
 
     socket.on(
         "paidMatch:ready",

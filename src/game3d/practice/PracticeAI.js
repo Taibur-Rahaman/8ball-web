@@ -128,6 +128,24 @@ export const LEVEL_TUNING = Object.freeze({
         pick: "best",
         thinkMs: Object.freeze([800, 1300]),
         breakPower: 0.95
+    }),
+    // PRO (2026-12-12, Phase 0): no intentional error at all. The
+    // hand is exact (execute() below returns the plan unchanged);
+    // the 0.2° in rankSigmaDeg is only the uncertainty the Monte
+    // Carlo chance node assumes when it replays a shot, not an
+    // error the hand adds. Chosen by planShotPro(), not by the
+    // scoreCandidates() path, so pick/thinkMs here are for
+    // placement and the break only.
+    [PRACTICE_LEVEL.PRO]: Object.freeze({
+        aimSigmaDeg: 0,
+        powerSigma: 0,
+        throw: true,
+        scratch: true,
+        position: true,
+        rankSigmaDeg: 0.2,
+        pick: "best",
+        thinkMs: Object.freeze([900, 1500]),
+        breakPower: 0.95
     })
 });
 
@@ -977,6 +995,271 @@ function pickCandidate(candidates, tuning, random) {
 }
 
 // ============================================================
+// PRO (2026-12-12, Phase 0) - MONTE CARLO + DEPTH-2 EXPECTIMAX
+// ============================================================
+//
+// The other levels score a shot once, from its geometry, and look
+// one shot ahead at most. PRO replays each shortlisted shot many
+// times through the same analytic model the geometry above is
+// built on (ghost-ball contact, pocket window, cueAfter for where
+// the cue ball ends up), with a small execution error drawn each
+// time, and averages what happens. That is the chance node: the
+// shot may go in, may miss, may scratch. Then it asks what the
+// opponent does best from where the cue ball ends up - the
+// depth-2 reply, a max over the opponent's shots, a min for us -
+// and picks the shot with the best expected value.
+//
+// Why not the full physics engine here: ServerPoolSimulation is
+// Rapier, it cannot run inside this file without breaking the
+// practice isolation (section G of PracticeAITest.js: this file
+// reaches only the table, the physics constants and the rules).
+// The Monte Carlo below is therefore through the analytic model,
+// not a Rapier step; the real-physics check for PRO lives in the
+// tests (section H), which play its exact plans on the simulation
+// and count the pots. No neural network yet - that is Phase 1/2.
+
+/** Candidates kept for the Expectimax search (task: 5-8). */
+export const PRO_SHORTLIST = 6;
+
+/** Noisy replays per candidate (task: 20-50 where feasible). */
+export const PRO_MONTE_CARLO_SAMPLES = 24;
+
+/** Execution uncertainty assumed by the chance node, degrees. */
+export const PRO_CHANCE_SIGMA_DEG = 0.2;
+
+/** The balls the opponent may aim at after our shot. */
+export function opponentTargets(table) {
+
+    const onTable = new Set(table.balls.map((b) => b.number));
+    const SOLIDS = [1, 2, 3, 4, 5, 6, 7];
+    const STRIPES = [9, 10, 11, 12, 13, 14, 15];
+
+    const ours = table.group === "SOLIDS" ? SOLIDS
+        : table.group === "STRIPES" ? STRIPES
+        : (table.targets || []).filter((n) => n !== 8);
+    const oursAreSolids = ours.length > 0
+        ? ours.every((n) => n < 8)
+        : (table.targets || []).every((n) => n < 8);
+
+    const theirs = (oursAreSolids ? STRIPES : SOLIDS)
+        .filter((n) => onTable.has(n));
+
+    return theirs.length > 0 ? theirs : (onTable.has(8) ? [8] : []);
+
+}
+
+/** The shortlist: the best-scoring candidates, plain-scored. */
+export function shortlistCandidates(table, cx, cz, limit = PRO_SHORTLIST) {
+
+    const tuning = tuningFor(PRACTICE_LEVEL.PRO);
+    const scored = scoreCandidates(table, cx, cz, { ...tuning, position: false });
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, Math.max(1, limit));
+
+}
+
+/**
+ * One noisy replay of `candidate` through the analytic model.
+ * Returns whether the object ball went in, whether the cue ball
+ * scratched, where the cue ball ended, and the best next shot
+ * from there if it went in.
+ */
+export function simulateOneShot(table, candidate, random = Math.random,
+    sigmaDeg = PRO_CHANCE_SIGMA_DEG) {
+
+    const object = table.balls.find((b) => b.number === candidate.number);
+    const cue = table.cue;
+
+    if (!object) {
+        return { potted: false, scratched: false, end: { ...cue }, nextBest: 0 };
+    }
+
+    const turned = rotate(candidate.direction.x, candidate.direction.z,
+        gaussian(random) * sigmaDeg * DEG);
+    const len = Math.hypot(turned.x, turned.z) || 1;
+    const dir = { x: turned.x / len, z: turned.z / len };
+    const ghost = {
+        x: cue.x + dir.x * candidate.d1,
+        z: cue.z + dir.z * candidate.d1
+    };
+
+    // The line of centres at contact, after the wander.
+    let ox = object.x - ghost.x;
+    let oz = object.z - ghost.z;
+    const oLen = Math.hypot(ox, oz) || 1;
+    ox /= oLen;
+    oz /= oLen;
+
+    const line = pocketLine(POCKETS[candidate.pocket], object.x, object.z);
+    let potted = false;
+
+    if (line) {
+        const angle = Math.abs(Math.atan2(ox * line.dz - oz * line.dx,
+            ox * line.dx + oz * line.dz));
+        const eps = Math.atan(line.w / Math.max(line.dist, 0.05));
+        potted = angle <= eps;
+    }
+
+    const after = cueAfter(
+        { ...candidate, direction: dir, ghost },
+        candidate.englishY || 0);
+    const scratched = scratchRisk(after.points) >= 1;
+
+    let nextBest = 0;
+
+    if (potted) {
+        const rest = {
+            ...table,
+            balls: table.balls.filter((b) => b.number !== candidate.number)
+        };
+        const next = nextTargets(table, candidate.number);
+        if (next.length > 0) {
+            for (const n of potCandidates(rest, after.end.x, after.end.z, {
+                sigmaDeg: PRO_CHANCE_SIGMA_DEG,
+                throwComp: true,
+                targets: next
+            })) {
+                nextBest = Math.max(nextBest, n.chance);
+            }
+        } else {
+            nextBest = 1;
+        }
+    }
+
+    return { potted, scratched, end: after.end, nextBest };
+
+}
+
+/**
+ * Monte Carlo over `samples` replays of one candidate.
+ * All rates are 0..1; avgNextBest averages only the trials that
+ * potted, and is 0 when none did.
+ */
+export function monteCarloScore(table, candidate, {
+    samples = PRO_MONTE_CARLO_SAMPLES,
+    random = Math.random,
+    sigmaDeg = PRO_CHANCE_SIGMA_DEG
+} = {}) {
+
+    const n = Math.max(1, Math.floor(samples));
+    let potted = 0;
+    let scratched = 0;
+    let nextSum = 0;
+    let endX = 0;
+    let endZ = 0;
+
+    for (let i = 0; i < n; i += 1) {
+        const trial = simulateOneShot(table, candidate, random, sigmaDeg);
+        if (trial.potted) {
+            potted += 1;
+            nextSum += trial.nextBest;
+        }
+        if (trial.scratched) {
+            scratched += 1;
+        }
+        endX += trial.end.x;
+        endZ += trial.end.z;
+    }
+
+    return {
+        samples: n,
+        potRate: potted / n,
+        scratchRate: scratched / n,
+        avgNextBest: potted > 0 ? nextSum / potted : 0,
+        meanEnd: { x: endX / n, z: endZ / n }
+    };
+
+}
+
+/** The opponent's best shot from where our cue ball ends up. */
+export function opponentBestChance(table, candidate) {
+
+    const after = cueAfter(candidate, candidate.englishY || 0);
+    const targets = opponentTargets(table);
+
+    if (targets.length === 0) {
+        return 0;
+    }
+
+    let best = 0;
+
+    for (const c of potCandidates(table, after.end.x, after.end.z, {
+        sigmaDeg: PRO_CHANCE_SIGMA_DEG,
+        throwComp: true,
+        targets
+    })) {
+        best = Math.max(best, c.chance);
+    }
+
+    return best;
+
+}
+
+/**
+ * Depth-2 Expectimax value of one candidate, from its Monte Carlo
+ * result and the opponent's best reply. Making the ball and
+ * leaving a next shot is good; a miss hands the opponent a shot;
+ * a scratch hands them ball in hand, so it is punished hardest.
+ * A shot that breaks a cluster out (another ball touching the
+ * target) earns a small bonus, and on the 8 a risky pot is
+ * punished - losing on the 8 ends the game.
+ */
+export function expectimaxValue(table, candidate, mc, opponentBest) {
+
+    const object = table.balls.find((b) => b.number === candidate.number);
+    let value = mc.potRate * (0.55 + 0.45 * mc.avgNextBest)
+        - (1 - mc.potRate) * 0.45 * opponentBest
+        - mc.scratchRate * 0.85;
+
+    if (object) {
+        const clustered = table.balls.some((b) => b.number !== candidate.number &&
+            Math.hypot(b.x - object.x, b.z - object.z) < 3 * R + 0.05);
+        if (clustered) {
+            value += 0.03 * mc.potRate;
+        }
+    }
+
+    if (candidate.number === 8 && mc.potRate < 0.85) {
+        value -= (0.85 - mc.potRate) * 1.5;
+    }
+
+    return value;
+
+}
+
+/**
+ * PRO's choice: shortlist, Monte Carlo each, depth-2 reply, pick
+ * the best expected value. Returns null when nothing pots.
+ */
+export function planShotPro(table, {
+    random = Math.random,
+    samples = PRO_MONTE_CARLO_SAMPLES,
+    shortlist = PRO_SHORTLIST
+} = {}) {
+
+    const { cue } = table;
+    const candidates = shortlistCandidates(table, cue.x, cue.z, shortlist);
+
+    if (candidates.length === 0) {
+        return null;
+    }
+
+    let best = null;
+
+    for (const candidate of candidates) {
+        const mc = monteCarloScore(table, candidate, { samples, random });
+        const opponentBest = opponentBestChance(table, candidate);
+        const value = expectimaxValue(table, candidate, mc, opponentBest);
+        if (!best || value > best.value) {
+            best = { candidate, value, mc, opponentBest };
+        }
+    }
+
+    return best;
+
+}
+
+// ============================================================
 // WHEN NOTHING GOES IN
 // ============================================================
 
@@ -1268,26 +1551,53 @@ export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.r
 
     }
 
-    const candidates = scoreCandidates(table, cue.x, cue.z, tuning);
-    const choice = pickCandidate(candidates, tuning, random);
+    // PRO: Monte Carlo + depth-2 Expectimax, exact execution.
+    if (level === PRACTICE_LEVEL.PRO) {
+        const pro = planShotPro(table, { random });
+        if (pro && pro.value >= 0.02 && pro.mc.potRate >= 0.05) {
+            const choice = pro.candidate;
+            return {
+                kind: "POT",
+                number: choice.number,
+                pocket: choice.pocket,
+                chance: pro.mc.potRate,
+                direction: { ...choice.direction },
+                power: choice.power,
+                englishX: 0,
+                englishY: choice.englishY || 0,
+                calledPocket: choice.pocket,
+                pro: {
+                    value: pro.value,
+                    potRate: pro.mc.potRate,
+                    scratchRate: pro.mc.scratchRate,
+                    opponentBest: pro.opponentBest,
+                    samples: pro.mc.samples
+                }
+            };
+        }
+        // Falls through to the contact fallback below.
+    } else {
+        const candidates = scoreCandidates(table, cue.x, cue.z, tuning);
+        const choice = pickCandidate(candidates, tuning, random);
 
-    // Hard gives up on a long shot it would probably miss and just
-    // makes a legal hit; the others go for it.
-    const floor = level === PRACTICE_LEVEL.HARD ? 0.12 : 0.02;
+        // Hard gives up on a long shot it would probably miss and just
+        // makes a legal hit; the others go for it.
+        const floor = level === PRACTICE_LEVEL.HARD ? 0.12 : 0.02;
 
-    if (choice && choice.score >= floor) {
-        return {
-            kind: "POT",
-            number: choice.number,
-            pocket: choice.pocket,
-            chance: choice.chance,
-            direction: { ...choice.direction },
-            power: choice.power,
-            englishX: 0,
-            englishY: choice.englishY || 0,
-            // Every shot names its pocket (call-shot, 2026-12-08).
-            calledPocket: choice.pocket
-        };
+        if (choice && choice.score >= floor) {
+            return {
+                kind: "POT",
+                number: choice.number,
+                pocket: choice.pocket,
+                chance: choice.chance,
+                direction: { ...choice.direction },
+                power: choice.power,
+                englishX: 0,
+                englishY: choice.englishY || 0,
+                // Every shot names its pocket (call-shot, 2026-12-08).
+                calledPocket: choice.pocket
+            };
+        }
     }
 
     const fallback = contactShot(table, cue.x, cue.z) || {
@@ -1324,8 +1634,9 @@ export function execute(plan, { level = PRACTICE_LEVEL.MEDIUM, random = Math.ran
     let powerSigma = tuning.powerSigma;
 
     if (plan.kind === "BREAK") {
-        sigma = 0.6;
-        powerSigma = 0.03;
+        // PRO breaks exactly too: no intentional error in this mode.
+        sigma = level === PRACTICE_LEVEL.PRO ? 0 : 0.6;
+        powerSigma = level === PRACTICE_LEVEL.PRO ? 0 : 0.03;
     } else if (level === PRACTICE_LEVEL.EASY && random() < 0.15) {
         sigma *= 3;
     }

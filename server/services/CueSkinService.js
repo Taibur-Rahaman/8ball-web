@@ -1,6 +1,8 @@
 import {
     CUE_SKINS, DEFAULT_CUE_SKIN, findCueSkin, isFreeSkin, isEarnedSkin
 } from "../config/cueSkins.js";
+import { TEMP_SKIN_DURATIONS } from "../config/rewards.js";
+import TemporarySkinService from "./TemporarySkinService.js";
 
 // ============================================================
 // CUE SKINS: WHAT A PLAYER OWNS, BUYS AND PLAYS WITH (2026-12-08)
@@ -58,12 +60,19 @@ export default class CueSkinService {
      */
     static async list(db, userId) {
 
-        const [owned, granted, user] = await Promise.all([
+        const [owned, granted, temp, user] = await Promise.all([
             db.query(
                 "SELECT skin_id FROM cue_skin_purchases WHERE user_id = $1",
                 [userId]),
             db.query(
                 "SELECT skin_id FROM cue_skin_grants WHERE user_id = $1",
+                [userId]),
+            // Temporary skins (2026-12-12, plan §12): only
+            // unexpired rows count. An expired row is gone from
+            // the inventory the moment it expires — no sweeper.
+            db.query(
+                `SELECT skin_id, expires_at FROM temporary_skins
+                 WHERE user_id = $1 AND expires_at > NOW()`,
                 [userId]),
             db.query(
                 "SELECT cue_skin FROM users WHERE id = $1",
@@ -72,10 +81,18 @@ export default class CueSkinService {
 
         const boughtIds = new Set(owned.rows.map((row) => row.skin_id));
         const grantedIds = new Set(granted.rows.map((row) => row.skin_id));
+        const tempById = new Map(temp.rows.map((row) => [
+            row.skin_id,
+            row.expires_at instanceof Date
+                ? row.expires_at.toISOString()
+                : String(row.expires_at)
+        ]));
 
         // A bought cue is owned by its purchase; an earned cue only
-        // by its grant. Neither list can stand in for the other.
+        // by its grant; a temporary cue only while its grant is
+        // unexpired. Neither list can stand in for the other.
         const has = (skin) => isFreeSkin(skin) ||
+            tempById.has(skin.id) ||
             (isEarnedSkin(skin)
                 ? grantedIds.has(skin.id)
                 : boughtIds.has(skin.id));
@@ -103,6 +120,15 @@ export default class CueSkinService {
                 // on a cue that is free or for sale.
                 ...(isEarnedSkin(skin)
                     ? { earned: { by: skin.earnedBy, needs: skin.needs } }
+                    : {}),
+                // A temporary cue carries its expiry, so the
+                // inventory can show the countdown (plan §12).
+                ...(tempById.has(skin.id)
+                    ? { temporary: {
+                        expiresAt: tempById.get(skin.id),
+                        secondsLeft: Math.max(0, Math.floor(
+                            (Date.parse(tempById.get(skin.id)) - Date.now()) / 1000))
+                    } }
                     : {})
             }))
         };
@@ -144,7 +170,12 @@ export default class CueSkinService {
                 EXISTS (
                     SELECT 1 FROM cue_skin_grants g
                     WHERE g.user_id = u.id AND g.skin_id = u.cue_skin
-                ) AS granted
+                ) AS granted,
+                EXISTS (
+                    SELECT 1 FROM temporary_skins t
+                    WHERE t.user_id = u.id AND t.skin_id = u.cue_skin
+                    AND t.expires_at > NOW()
+                ) AS temp
             FROM users u
             WHERE u.id = ANY($1::uuid[])
             `,
@@ -156,6 +187,7 @@ export default class CueSkinService {
             const skin = findCueSkin(row.cue_skin);
 
             const has = isFreeSkin(skin) ||
+                row.temp === true ||
                 (isEarnedSkin(skin)
                     ? row.granted === true
                     : row.owned === true);
@@ -332,6 +364,44 @@ export default class CueSkinService {
     }
 
     /**
+     * Grants a season-end tier cue skin (2026-12-13, season
+     * rollover job). Best-effort by design: the caller catches a
+     * failure and still pays the Coins and resets the rating.
+     *
+     * ---- WHY A TEMPORARY SKIN, NOT A GRANT ROW ----
+     * The tier skins (midnight / royal-gold / neon) are FOR-SALE
+     * catalog skins, not earned ones: a cue_skin_grants row for
+     * one would neither show as owned in list() (grants are only
+     * consulted for earned skins) nor pass that table's source
+     * CHECK, which allows only STREAK / LEAGUE. temporary_skins
+     * is the table that accepts source 'SEASON', and the reward
+     * duration is TEMP_SKIN_DURATIONS.SEASON_REWARD (7 days).
+     * While unexpired, list() and equip() treat the skin as
+     * owned exactly like any other temporary skin.
+     *
+     * A skin id that is not a for-sale catalog skin (the free cue,
+     * an earned cue, an unknown id) is refused: a bad reward table
+     * must not write a grant the inventory cannot show.
+     *
+     * @param {{query: Function}} db
+     * @param {string} userId
+     * @param {string} skinId
+     */
+    static async grantSeasonSkin(db, userId, skinId, options = {}) {
+
+        const skin = findCueSkin(skinId);
+
+        if (!skin || isFreeSkin(skin) || isEarnedSkin(skin)) {
+            return fail(CUE_ERROR.UNKNOWN_SKIN);
+        }
+
+        return TemporarySkinService.grant(
+            db, userId, skin.id,
+            TEMP_SKIN_DURATIONS.SEASON_REWARD, "SEASON", options);
+
+    }
+
+    /**
      * Chooses the skin to play with. Only one the player owns.
      *
      * @param {{query: Function}} db
@@ -348,9 +418,10 @@ export default class CueSkinService {
 
         // One statement: the choice is written only if the skin is
         // the free one, or a purchase row exists at that moment, or
-        // (for an earned cue) a grant row does. $4 says which of the
-        // two tables may answer, so a grant can never stand in for a
-        // purchase or the other way round.
+        // (for an earned cue) a grant row does, or an UNEXPIRED
+        // temporary grant does (2026-12-12, plan §12). $4 says
+        // which of the two tables may answer, so a grant can never
+        // stand in for a purchase or the other way round.
         const result = await db.query(
             `
             UPDATE users
@@ -366,6 +437,11 @@ export default class CueSkinService {
                     SELECT 1 FROM cue_skin_grants
                     WHERE user_id = $1 AND skin_id = $2
                 ))
+                OR EXISTS (
+                    SELECT 1 FROM temporary_skins
+                    WHERE user_id = $1 AND skin_id = $2
+                    AND expires_at > NOW()
+                )
             )
             RETURNING id
             `,

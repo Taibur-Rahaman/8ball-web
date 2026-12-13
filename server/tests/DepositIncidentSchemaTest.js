@@ -84,6 +84,9 @@ let appPool = null;
 let scratchCleanup = { dropped: false };
 let poolEndedBeforeDrop = null;
 
+// CP534X.33: the stand-in's module, on the no-opt-in path only.
+let injection = null;
+
 // ------------------------------------------------------------
 // helpers (all take appPool lazily; none run without a database)
 // ------------------------------------------------------------
@@ -1820,6 +1823,17 @@ try {
             // SEVERED, so nothing below can reach any server: the
             // application pool is never even imported on this path.
             Object.assign(process.env, SEVERED_CONNECTION);
+
+            // CP534X.33: NO REDIRECT, SO NO REAL POOL. Without the
+            // opt-in the redirect above never runs, and the
+            // config/database.js import below would evaluate the
+            // application pool from the inherited DB_* (.env's
+            // server and role). The sever above replaces every
+            // DB_*, and the hook below answers every import of
+            // config/database.js with the in-process stand-in, so
+            // no pg.Pool is built at all. Same pattern as
+            // TournamentPlayabilityTest.
+            injection = await import("./support/injectRejectingDatabase.js");
 
             console.log("  no scratch database: " + permission.reason);
             console.log("  the database claims will be SKIPPED, not passed.");

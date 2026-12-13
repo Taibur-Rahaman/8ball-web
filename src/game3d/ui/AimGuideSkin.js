@@ -99,6 +99,12 @@ export default class AimGuideSkin {
         set(aim.contactRing, 0xffffff, 0.95);
         set(aim.objectLine, LIME, 0.85);
 
+        // WS6: the cue ball's departure, in its own colour so it
+        // cannot be read as the object ball's path, and the
+        // pocket ring in the same lime as the object line.
+        set(aim.cueAfterLine, 0x9fd8ff, 0.75);
+        set(aim.pocketRing, LIME, 0.9);
+
         if (aim.objectLine && aim.objectLine.material && this.dash) {
             aim.objectLine.material.alphaMap = this.dash;
             aim.objectLine.material.needsUpdate = true;

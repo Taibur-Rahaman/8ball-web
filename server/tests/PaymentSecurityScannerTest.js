@@ -211,7 +211,21 @@ const consoleArguments = (source) =>
  * means, and training people to ignore the result.
  */
 const SENSITIVE_IN_LOG =
-    /reference|secret|signature|rawBody|raw body|req\.body/i;
+    /\breference\b|secret|signature|rawBody|raw body|req\.body/i;
+
+// ---- 2026-12-13: `reference` carries a word boundary ----
+//
+// The bare /reference/i matched the substring inside
+// "preference" - SkillPointService.js logs "[skill-point]
+// auto-match preference unreadable", which logs no payment
+// reference at all, and D6/E1 failed on it. The \b on both
+// sides matches the whole word only: a genuine `reference`
+// variable or string still trips it (E4 proves that), while
+// "preference", "references" as prose, "reference_hash" and
+// "referenceId" do not. That last pair is deliberate: a hash
+// is not a plaintext reference (D3), and an id is not one
+// either. Same M6 lesson as the token/payload removal above:
+// flag the thing, not a substring of a word.
 
 const leakyLogFiles = (sources, scope) =>
     [...sources.entries()]
@@ -243,6 +257,28 @@ const REVIEWED_CREDIT_CALLERS = [
 
 /** Every file permitted to write the money ledger. */
 const REVIEWED_LEDGER_WRITERS = [
+    // 2026-12-13, board designs: BoardDesignService.purchase
+    // debits the player's own available balance for a board
+    // design and appends the PURCHASE row in the same
+    // transaction as the wallet lock and the purchase record.
+    // Same pattern as CueSkinService.purchase beside it: it
+    // only ever lowers a balance, by a price from
+    // server/config/rewards.js (BOARD_DESIGNS), once per (user, design)
+    // by a unique index, with balance_before/after chained
+    // from the ledger head. Wired into server/routes/
+    // rewards.routes.js.
+    "server/services/BoardDesignService.js",
+    // 2026-12-13, Challenges (CoC-style, professional plan):
+    // PostgresChallengeStore writes CHALLENGE_ENTRY when an
+    // entry fee moves available -> locked, CHALLENGE_REFUND
+    // when a LOCKED escrow is refunded, and CHALLENGE_WIN (+
+    // CHALLENGE_STREAK) when the escrowed pot settles to the
+    // winner. Every write is inside the caller's transaction
+    // with the wallet row FOR UPDATE, and settlement refuses
+    // when netPayout + streakBonus exceeds the escrowed
+    // gross, so no row ever creates money. Wired into
+    // server/routes/challenge.routes.js.
+    "server/services/ChallengeService.js",
     // 2026-12-08, the cue shop: CueSkinService.purchase debits the
     // player's own available balance for a cue skin and appends the
     // PURCHASE row in the same transaction as the wallet lock and
@@ -673,13 +709,13 @@ section("B. the ledger writer inventory");
 
 const writers = ledgerWriters(sources);
 
-check("B1 exactly the eight reviewed writers exist",
+check("B1 exactly the ten reviewed writers exist",
     JSON.stringify(writers) ===
         JSON.stringify(REVIEWED_LEDGER_WRITERS),
     `found ${JSON.stringify(writers)}`);
 
 check("B2 the extraction is not vacuous",
-    writers.length === 8, String(writers.length));
+    writers.length === 10, String(writers.length));
 
 check("B3 no payment-layer module writes the ledger directly",
     !writers.some(PAYMENT_LAYER),
@@ -815,10 +851,10 @@ check("D6 no production file logs a plaintext reference",
     [...sources.entries()]
         .every(([, source]) =>
             !consoleArguments(source)
-                .some((argument) => /reference/i.test(argument))),
+                .some((argument) => /\breference\b/i.test(argument))),
     JSON.stringify([...sources.entries()]
         .filter(([, s]) => consoleArguments(s)
-            .some((a) => /reference/i.test(a)))
+            .some((a) => /\breference\b/i.test(a)))
         .map(([f]) => f)));
 
 // ============================================================
@@ -883,6 +919,36 @@ for (const [label, statement] of [
         "flagged",
         !leakyLogFiles(commented, () => true)
             .includes("server/payments/Noted.js"));
+
+    // ---- 2026-12-13: the "preference" false positive ----
+    //
+    // The bare /reference/i matched the substring inside
+    // "preference" and failed D6/E1 on SkillPointService's
+    // "[skill-point] auto-match preference unreadable" line,
+    // which logs no payment reference. The word boundary in
+    // SENSITIVE_IN_LOG must keep that line clean while E4
+    // above still catches a genuine `reference`.
+    const preference = new Map(sources);
+
+    preference.set("server/services/SkillPointLike.js",
+        "console.warn(\n" +
+        "    \"[skill-point] auto-match preference unreadable \" +\n" +
+        "    `(${error.message}) - defaulting to ON`\n" +
+        ");\n");
+
+    check("E7 a log of a 'preference' is NOT flagged",
+        !leakyLogFiles(preference, () => true)
+            .includes("server/services/SkillPointLike.js"),
+        "the scanner is matching a substring of 'preference'");
+
+    check("E8 but a log of a genuine `reference` still IS - the " +
+        "boundary did not weaken the scanner",
+        SENSITIVE_IN_LOG.test("console.log('ref', reference);") &&
+        SENSITIVE_IN_LOG.test("reference") &&
+        !SENSITIVE_IN_LOG.test("preference") &&
+        !SENSITIVE_IN_LOG.test("reference_hash") &&
+        !SENSITIVE_IN_LOG.test("referenceId"),
+        "the boundary must admit the word and refuse its neighbours");
 }
 
 // ============================================================
