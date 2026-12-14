@@ -119,6 +119,7 @@ const EXPECTED_TABLES = [
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
     // decision #13): 057 claim rows, one per user per
     // window. Reward ships disabled; no money table.
     "deposit_window_skin_grants",
@@ -277,6 +278,11 @@ const EXPECTED_TABLES = [
     "tournament_players",
     "tournaments",
     "user_authorities",
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4):
+    // 061 badge + avatar ownership. Cosmetic only; no money
+    // table.
+    "user_avatars",
+    "user_badges",
     "users",
     "wallet_transactions",
     "wallets",
@@ -615,7 +621,9 @@ const MIGRATIONS = [
     // 058 claim table + temporary_skins source. No money table.
     "058_rare_skin_auto_grant.sql",
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
-    "060_affiliate_tracking.sql"
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    "060_affiliate_tracking.sql",
+    "061_badges_avatars.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1265,7 +1273,13 @@ try {
         "idx_affiliate_events_referrer",
         "idx_referrals_device_hash",
         "idx_referrals_ip_hash",
-        "idx_referrals_referrer"
+        "idx_referrals_referrer",
+        // RE-BASELINED 2026-12-15 (badges/avatars, plan
+        // §3/§4): 061 - the two idx_% indexes it creates
+        // (the featured-slot partial unique is not idx_%
+        // named).
+        "idx_user_avatars_user",
+        "idx_user_badges_user"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

@@ -806,6 +806,10 @@ try {
         "chat.routes.js POST /blocks",
         "chat.routes.js POST /global",
         "chat.routes.js POST /global/:messageId/report",
+        // ---- 15 Dec 2026: winning card in Global Chat (Wave 2
+        // §6). Authenticated, winner-only, server re-derives the
+        // match/amount; posts a chat line only - no money moves.
+        "chat.routes.js POST /global/winning-card",
         // ---- 13 Dec 2026: clubs.
         "clubs.routes.js GET /:id",
         "clubs.routes.js GET /:id/chat",
