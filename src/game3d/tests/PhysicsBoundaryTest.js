@@ -280,13 +280,21 @@ const EXPECTED = Object.freeze({
     // (slow-motion cap, pocket rattle cooldown) and Step 28
     // masking touched GameplayScene text. Run 7 predated
     // Step 25. Collider digest unchanged.
+    // Re-baselined 15 Dec 2026 (Wave 3, venue strictness
+    // section 5): AimController3D gained the guide ladder
+    // (full/short/cue-only/none, default full = today) and
+    // ShotInput gained the strictPocketReady term (default
+    // true). Both are presentation/input in text scope;
+    // PHYSICS-CONST and COLLIDER are unchanged, and the
+    // config ships disabled (null thresholds), so no shot
+    // resolves differently. VenueStrictnessTest pins it.
     // Re-baselined again 14 Dec 2026 (game-feel P1, run 13):
     // cloth rolling decel 0.2->0.1, cushion restitution
     // 0.72->0.84, power curve p^2->p^1.5, MIN_SPEED
     // 3.5->2.0 and settle snap-stop deliberately move TEXT
     // and CONST; collider digest unchanged again.
     physicsText:
-        "5edbb93fb4441b73149d47c705d403fb33ae36f40973f07ad93278dbbc8dfc97",
+        "2aa56f21c0dab8fc55cd7bfbdf1d93431766f896c3356b1b3d6cf3b592b909f7",
     physicsConstants:
         "bffa63afb386ed79ef28ce9afb6f1541fbb7efc7d5548ec7eab86061d3eec119",
     collider:

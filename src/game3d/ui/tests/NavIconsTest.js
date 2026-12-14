@@ -130,7 +130,11 @@ const LABELS = {
     // client changes §7) is a real screen now, with its own
     // nav entry and icon. The label is INVITE - what the
     // screen does - while the id stays affiliate.
-    affiliate: "INVITE"
+    affiliate: "INVITE",
+    // 2026-12-15: SETTINGS (SettingsView, client changes
+    // section 2 + 9) is a real screen now, with its own
+    // nav entry and icon.
+    settings: "SETTINGS"
 };
 
 // ============================================================
@@ -142,7 +146,9 @@ section("A. every entry has one icon, and keeps its name");
 
     // RE-BASELINED 2026-12-15 (affiliate §7): INVITE joined
     // last, thirteen entries now, exact order preserved.
-    check("A1 the thirteen entries are still there, in order",
+    // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
+    // SETTINGS joined last, fourteen entries now.
+    check("A1 the fourteen entries are still there, in order",
         ids.join() === Object.keys(LABELS).join(), ids.join());
 
     for (const id of ids) {
@@ -199,8 +205,10 @@ section("B. the icons are static drawings and nothing more");
     // the menu with its own bell icon.
     // RE-BASELINED 2026-12-15 (affiliate §7): thirteen
     // entries, thirteen different drawings.
-    check("B4 thirteen different drawings",
-        new Set(icons).size === 13);
+    // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
+    // fourteen entries, fourteen different drawings.
+    check("B4 fourteen different drawings",
+        new Set(icons).size === 14);
 
     const source = read("LobbyView.js");
 

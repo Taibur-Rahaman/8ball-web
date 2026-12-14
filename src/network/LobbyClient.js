@@ -1,4 +1,6 @@
 import { API_BASE } from "./apiConfig.js";
+import { validateVenueStrictness }
+    from "../../shared/venue/venueRules.js";
 import AuthClient from "./AuthClient.js";
 
 // ============================================================
@@ -76,6 +78,29 @@ export function toPlatformFee(payload) {
 
 }
 
+/**
+ * The venue-strictness answer, or null. Null config is the
+ * disabled state (the shipped one) and is a valid answer;
+ * an object must pass the shared validation whole - a
+ * malformed config is refused, never guessed at, and the
+ * caller keeps today's rules at every venue.
+ */
+export function toVenueStrictness(payload) {
+
+    if (!payload || payload.success !== true ||
+        !Object.hasOwn(payload, "venueStrictness")) {
+        return null;
+    }
+
+    const checked =
+        validateVenueStrictness(payload.venueStrictness);
+
+    return checked.ok
+        ? { venueStrictness: checked.value }
+        : null;
+
+}
+
 /** The money-rails answer, or null: success plus two booleans. */
 export function toMoneyRails(payload) {
 
@@ -103,6 +128,22 @@ let feePending = null;
 export function resetPlatformFeeCache() {
     feeCache = null;
     feePending = null;
+}
+
+// Venue strictness, cached like the fee: it changes only
+// when an admin changes it, and a reload re-reads it. The
+// cache holds the config itself (null = disabled), so a
+// separate loaded flag distinguishes "disabled" from
+// "not fetched yet". A failed fetch is NOT cached.
+let venueRulesCache = null;
+let venueRulesLoaded = false;
+let venueRulesPending = null;
+
+/** Test seam: forget the cached venue rules. */
+export function resetVenueRulesCache() {
+    venueRulesCache = null;
+    venueRulesLoaded = false;
+    venueRulesPending = null;
 }
 
 const LobbyClient = {
@@ -238,6 +279,91 @@ const LobbyClient = {
             }
 
         }
+
+    },
+
+    /**
+     * The venue-strictness thresholds (2026-12-15, section
+     * 5): GET /api/lobby/venue-rules, public - the rules are
+     * advertised on the venue card before entry. Null =
+     * disabled (the shipped state). Never blocks gameplay:
+     * every failure is { ok: false } and the caller keeps
+     * today's rules.
+     */
+    async getVenueStrictness() {
+
+        if (venueRulesLoaded) {
+            return { ok: true, venueStrictness: venueRulesCache };
+        }
+
+        if (venueRulesPending) {
+            return venueRulesPending;
+        }
+
+        venueRulesPending = (async () => {
+
+            const controller =
+                typeof AbortController !== "undefined"
+                    ? new AbortController()
+                    : null;
+
+            const timer = controller
+                ? setTimeout(
+                    () => controller.abort(), REQUEST_TIMEOUT_MS)
+                : null;
+
+            try {
+
+                const response = await fetch(
+                    `${API_BASE}/lobby/venue-rules`, {
+                        method: "GET",
+                        signal: controller
+                            ? controller.signal : undefined
+                    });
+
+                const payload = await response.json()
+                    .catch(() => null);
+                const rules = response.ok
+                    ? toVenueStrictness(payload) : null;
+
+                if (!rules) {
+                    return {
+                        ok: false,
+                        reason: "UNAVAILABLE",
+                        status: response.status
+                    };
+                }
+
+                venueRulesCache = rules.venueStrictness;
+                venueRulesLoaded = true;
+
+                return {
+                    ok: true,
+                    venueStrictness: rules.venueStrictness
+                };
+
+            } catch (error) {
+
+                return {
+                    ok: false,
+                    reason: error && error.name === "AbortError"
+                        ? "TIMEOUT"
+                        : "NETWORK"
+                };
+
+            } finally {
+
+                if (timer) {
+                    clearTimeout(timer);
+                }
+
+                venueRulesPending = null;
+
+            }
+
+        })();
+
+        return venueRulesPending;
 
     },
 

@@ -407,10 +407,13 @@ section("D. wiring: views, menus, main3d");
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
     // INVITE is last in the lobby menu now; NOTIFICATIONS
     // still follows REPLAYS, in the same order.
+    // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
+    // SETTINGS is last now; NOTIFICATIONS still follows
+    // REPLAYS, before INVITE, in the same order.
     check("D4 the lobby menu carries it after REPLAYS, before INVITE",
-        ids[ids.length - 1] === "affiliate" &&
-        ids.slice(-5).join() ===
-            "seasons,clubs,replays,notifications,affiliate",
+        ids[ids.length - 1] === "settings" &&
+        ids.slice(-6).join() ===
+            "seasons,clubs,replays,notifications,affiliate,settings",
         ids.join());
     check("D5 it navigates with one click handler",
         lobby.navEls.notifications.listenerCount("click") === 1);

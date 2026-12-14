@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { TABLE, pocketPositions } from "../table/PoolTable.js";
 import { BALL_RADIUS } from "../physics/PhysicsConstants.js";
+import { GUIDE_LEVELS } from "../../../shared/venue/venueRules.js";
 
 // ============================================================
 // AIM CONTROLLER
@@ -75,6 +76,30 @@ export const POCKET_AIM_TOLERANCE = 0.30;
 
 /** How far follow/draw bends the cue ball's departure from the pure tangent, as a fraction of the line of centres. */
 export const ENGLISH_AFTER_BEND = 0.5;
+
+// ============================================================
+// VENUE STRICTNESS GUIDE LADDER (§5, config-disabled)
+// ============================================================
+//
+// venueRules() (shared/venue/venueRules.js) decides the
+// level from the entry fee; this controller only renders
+// it. The default is "full" and, while the platform config
+// is null (the shipped state), every venue is "full" - the
+// rendering below is then exactly what it always was.
+//
+//   full     cue line to contact + ghost + contact ring +
+//            object line + cue-after line + pocket ring
+//   short    cue line capped at SHORT_GUIDE_MAX_LENGTH +
+//            ghost + contact ring; no object / after /
+//            pocket preview
+//   cue-only the cue line alone, full length to contact;
+//            no ghost, ring, object, after or pocket
+//   none     no guide meshes at all (aim direction still
+//            tracked; prediction still computed for the
+//            shot itself, it is just not drawn)
+
+/** Cap on the cue line at the "short" guide level, table units. */
+export const SHORT_GUIDE_MAX_LENGTH = 1.2;
 
 /**
  * Cue-ball departure after contact, as a pure function.
@@ -196,6 +221,11 @@ export default class AimController3D {
 
         // WS6: pocket highlight on/off (see POCKET_PREVIEW_DEFAULT).
         this.pocketPreview = POCKET_PREVIEW_DEFAULT;
+
+        // §5 venue strictness: full until a strict profile is
+        // handed in via setGuideLevel(). Practice and every
+        // venue while the config is disabled stay full.
+        this.guideLevel = "full";
 
         this._geometries = [];
         this._materials = [];
@@ -607,6 +637,26 @@ export default class AimController3D {
     }
 
     /**
+     * Adopt a venueRules() guide level. An unknown level is
+     * refused and the current level kept - a malformed
+     * profile must never strip (or restore) assistance by
+     * accident.
+     *
+     * @param {string} level one of GUIDE_LEVELS
+     * @returns {boolean} whether the level was adopted
+     */
+    setGuideLevel(level) {
+
+        if (!GUIDE_LEVELS.includes(level)) {
+            return false;
+        }
+
+        this.guideLevel = level;
+        return true;
+
+    }
+
+    /**
      * Positions the guides. Call after predict().
      */
     updateGuides(cueBallPosition) {
@@ -621,10 +671,21 @@ export default class AimController3D {
             cueBallPosition.z
         );
 
+        const level = this.guideLevel;
+
         const distance = Math.max(
             0.001,
-            Math.min(this.prediction.distance, 40)
+            Math.min(
+                level === "short"
+                    ? Math.min(this.prediction.distance,
+                        SHORT_GUIDE_MAX_LENGTH)
+                    : this.prediction.distance,
+                40)
         );
+
+        // "none" draws nothing; the other levels all draw
+        // the cue line itself.
+        this.line.visible = level !== "none";
 
         // Orient the travel line along the aim direction.
         _quat.setFromUnitVectors(
@@ -638,28 +699,33 @@ export default class AimController3D {
 
         const hasBall = this.prediction.ball !== null;
 
-        this.ghost.visible = hasBall;
-        this.contactRing.visible = hasBall;
-        this.objectLine.visible = hasBall;
+        // Ghost + contact ring survive at full and short;
+        // the object line is full-only.
+        const showGhost = hasBall &&
+            (level === "full" || level === "short");
+
+        this.ghost.visible = showGhost;
+        this.contactRing.visible = showGhost;
+        this.objectLine.visible = hasBall && level === "full";
 
         // WS6 guides: the cue ball's departure and the pocket
         // ring. Both follow the same hasBall gate as the ghost:
         // with no ball hit there is no contact to depart from
         // and no pocket to name.
         const after = this.prediction.cueAfterDirection;
-        const hasAfter = hasBall &&
+        const hasAfter = hasBall && level === "full" &&
             (after.x !== 0 || after.z !== 0);
 
         this.cueAfterLine.visible = hasAfter;
 
-        const pocketIndex = this.pocketPreview
+        const pocketIndex = this.pocketPreview && level === "full"
             ? this.prediction.objectPocket
             : null;
 
         this.pocketRing.visible =
             hasBall && pocketIndex !== null && pocketIndex !== undefined;
 
-        if (!hasBall) {
+        if (!hasBall || level === "cue-only" || level === "none") {
             return;
         }
 

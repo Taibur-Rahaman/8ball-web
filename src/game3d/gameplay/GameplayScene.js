@@ -41,6 +41,10 @@ import { createShotResult } from "../game/ShotResult.js";
 import { GAME_STATE } from "../game/GameState.js";
 
 import { netGain } from "../../shared/money.js";
+import {
+    venueRules,
+    pocketPreconditionGate
+} from "../../../shared/venue/venueRules.js";
 
 /**
  * How near the cue ball a press must land to pick it up for the
@@ -306,6 +310,14 @@ export default class GameplayScene {
         );
 
         this.aim = new AimController3D(scene);
+
+        // §5 venue strictness profile for this match. The
+        // disabled default (full guide, no precondition) is
+        // today's behaviour; main3d hands the real profile
+        // in via setVenueStrictness() once the config is
+        // fetched. Both seats derive the same profile from
+        // the same entry fee - never per-player.
+        this.venueProfile = venueRules(0, null);
 
         // The design board's look for the aim guides (ARENA). In a
         // browser only - the headless server simulation draws
@@ -3890,6 +3902,53 @@ export default class GameplayScene {
     }
 
     /**
+     * Adopt this match's venue-strictness profile (§5).
+     *
+     * Derived from the entry fee alone, so a challenge at
+     * the same fee is as strict as the venue, and both
+     * seats get the identical profile. Practice is always
+     * the full guide. While the platform config is null
+     * (the shipped state) this resolves to full guide / no
+     * precondition at every fee, whatever is passed.
+     *
+     * @param {number} entryFeeUnits smallest units
+     * @param {object|null} config venue strictness config
+     * @param {object} [options] { practice }
+     * @returns {object} the adopted profile
+     */
+    setVenueStrictness(entryFeeUnits, config, options = {}) {
+
+        this.venueProfile = venueRules(
+            entryFeeUnits, config, options);
+
+        if (this.aim) {
+            this.aim.setGuideLevel(this.venueProfile.guideLevel);
+        }
+
+        return this.venueProfile;
+
+    }
+
+    /**
+     * The strict-venue pocket precondition for the local
+     * shot right now: ready unless a strict venue owes a
+     * pocket selection that has not been made. Break and
+     * open-table shots stay exempt, exactly as the call
+     * rule already exempts them.
+     */
+    _strictPocketGate() {
+
+        return pocketPreconditionGate({
+            profile: this.venueProfile,
+            mustCallPocket: this._localMustCallPocket(),
+            calledPocket: this.shot.calledPocket,
+            isBreak: this.rules.state === GAME_STATE.BREAK,
+            openTable: this.rules.openTable === true
+        });
+
+    }
+
+    /**
      * Keeps the shot controls visible and honest, every frame.
      *
      * WS6 P0: the power bar and the SHOOT button are ALWAYS
@@ -3940,6 +3999,8 @@ export default class GameplayScene {
 
         if (this.shootButton) {
 
+            const strictGate = this._strictPocketGate();
+
             this.shootButton.setVisible(aiming);
 
             this.shootButton.setEnabled(aiming && canShootInput({
@@ -3954,8 +4015,20 @@ export default class GameplayScene {
                 // ready, however live the button looks.
                 pocketReady: !this._localMustCallPocket() ||
                     this.shot.calledPocket !== null,
-                networkReady
+                networkReady,
+                // §5: at a strict venue SHOOT additionally
+                // waits for the pocket selection. Always
+                // ready while strictness is config-disabled.
+                strictPocketReady: strictGate.ready
             }));
+
+            // Name the hold on the button ("Select pocket
+            // first") instead of a silently dimmed SHOOT.
+            if (typeof this.shootButton.setBlockedReason ===
+                "function") {
+                this.shootButton.setBlockedReason(
+                    aiming ? strictGate.reason : null);
+            }
 
             this.shootButton.setCharged(
                 this.shot.getPower() >= MIN_SHOT_POWER

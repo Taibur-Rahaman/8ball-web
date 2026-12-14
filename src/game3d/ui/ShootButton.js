@@ -71,6 +71,14 @@ const CSS = `
 .p3d-shoot--disabled {
     opacity: 0.45;
 }
+/* Held by a named precondition (venue strictness: "Select
+   pocket first"): the reason replaces the label, smaller so
+   it fits the pill. Never shown while strictness is off. */
+.p3d-shoot--blocked {
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
 @media (max-width: 900px) {
     .p3d-shoot {
         min-width: 104px;
@@ -109,6 +117,7 @@ export default class ShootButton {
 
         this.enabled = true;
         this.onShoot = null;
+        this.blockedReason = null;
 
         if (!this.available) {
             return;
@@ -175,6 +184,41 @@ export default class ShootButton {
 
         this.root.classList.toggle(
             "p3d-shoot--disabled", !this.enabled);
+
+    }
+
+    /**
+     * Name why SHOOT is held, on the button itself (§5 venue
+     * strictness: "Select pocket first"), or clear it back
+     * to the plain SHOOT label with null. A held button that
+     * only looks dimmed is the silent-refusal defect again;
+     * the reason is the point. Display only - the gate is
+     * canShootInput's strictPocketReady term.
+     */
+    setBlockedReason(reason) {
+
+        const next = typeof reason === "string" && reason
+            ? reason : null;
+
+        if (this.blockedReason === next) {
+            return;
+        }
+
+        this.blockedReason = next;
+
+        if (!this.available) {
+            return;
+        }
+
+        this.root.textContent = next || "SHOOT";
+        this.root.classList.toggle(
+            "p3d-shoot--blocked", next !== null);
+
+        if (typeof this.root.setAttribute === "function") {
+            this.root.setAttribute("aria-label", next
+                ? `${next} before shooting`
+                : "Shoot with the current power");
+        }
 
     }
 

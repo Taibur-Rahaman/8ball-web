@@ -512,11 +512,14 @@ section("E. it is not a view, and does not become one");
     // 2026-12-15: AFFILIATE (the INVITE screen, client
     // changes §7) - a legitimate lobby-reachable view with
     // nothing to do with tournaments, not an overlay view.
+    // 2026-12-15: SETTINGS (orientation/sound/vibration/
+    // watch opt-out, client changes section 2) - same.
     const KNOWN_VIEWS = [
         "LOGIN", "LOBBY", "SEARCHING", "MATCH", "RESULT",
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
         "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
-        "SEASONS", "CLUBS", "REPLAYS", "NOTIFICATIONS", "AFFILIATE"
+        "SEASONS", "CLUBS", "REPLAYS", "NOTIFICATIONS", "AFFILIATE",
+        "SETTINGS"
     ];
 
     const unexpected = viewNames.filter(
@@ -617,8 +620,14 @@ section("F. live events while the board is open");
         /if \(tournamentOverlay &&\s*\n?\s*tournamentOverlay\.isOpen\(\)\)/
             .test(main));
 
+    // RE-BASELINED 2026-12-15 (Wave 3, section 2): main3d's
+    // one interval is the presentation-switch recheck, not
+    // tournament polling; a second interval, or a timeout
+    // driving the overlay, still fails here.
     check("F9 no polling was introduced",
-        !/setInterval|setTimeout\([\s\S]{0,40}tournamentOverlay/
+        (main.match(/setInterval/g) || []).length === 1 &&
+        /presentationTimer = setInterval/.test(main) &&
+        !/setTimeout\([\s\S]{0,40}tournamentOverlay/
             .test(main));
 }
 

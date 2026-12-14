@@ -1,7 +1,12 @@
 import { modeArtSvg } from "./modeArt.js";
 import { formatUsdt } from "../../shared/money.js";
 
-import { venueArt, venueCardCss } from "./venueArt.js";
+import {
+    venueArt,
+    venueCardCss,
+    venueCardRuleLabel,
+    VENUE_RULE_LABEL_CSS
+} from "./venueArt.js";
 
 import { ensureTokens } from "./designTokens.js";
 
@@ -203,6 +208,12 @@ const NAV_ITEMS = [
     // backed by /api/affiliate), tracking only - no reward is
     // promised on it, so it is `active` like the others.
     { id: "affiliate", label: "INVITE", active: true,
+        navigates: true },
+    // 2026-12-15: SETTINGS is a real screen now (SettingsView,
+    // client changes §2 + §9): orientation, sound, vibration
+    // and allow-friends-to-watch, so it is `active` like the
+    // others.
+    { id: "settings", label: "SETTINGS", active: true,
         navigates: true }
 ];
 
@@ -232,7 +243,10 @@ export const NAV_ICONS = Object.freeze({
     notifications: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>',
     // 2026-12-15: INVITE (AffiliateView, /api/affiliate), same
     // static line drawing as the rest - a share/link glyph.
-    affiliate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>'
+    affiliate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>',
+    // 2026-12-15: SETTINGS (SettingsView, §2 + §9), same
+    // static line drawing as the rest - a gear.
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>'
 });
 
 const CSS = `
@@ -508,6 +522,7 @@ const CSS = `
 /* One rule per venue: the little table's cloth and rail, the glow
  * the scene throws, and the gold frame the top venues wear. */
 ${venueCardCss()}
+${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__header {
     display: flex;
     align-items: center;
@@ -2246,6 +2261,16 @@ export default class LobbyView {
             el("div", "p3d-room__subtitle", tier.subtitle)
         );
 
+        // Venue strictness (section 5): the rule line exists
+        // only when the config gives this venue stricter
+        // rules than today - advertised before entry, never
+        // discovered after paying. Empty (and unpainted)
+        // while the config is disabled, the shipped state;
+        // setVenueStrictness() fills it when the fetch lands.
+        const rules = el("div", "p3d-room__rules", "");
+        rules.hidden = true;
+        card.appendChild(rules);
+
         // Who is at this venue in the chosen mode. Empty - and
         // hidden - until the server's counts arrive.
         const live = el("div", "p3d-room__live", "");
@@ -2288,6 +2313,7 @@ export default class LobbyView {
             feeEl: fee,
             prizeEl: prize,
             prizeLabelEl: prizeLabel,
+            rulesEl: rules,
             liveEl: live,
             button,
             lockEl: lock,
@@ -2666,6 +2692,30 @@ export default class LobbyView {
         };
 
         this._applyPlayAgain();
+
+    }
+
+    /**
+     * Venue strictness (section 5, 2026-12-15): paint each
+     * card's rule line from the fetched config. Null (the
+     * shipped disabled state) leaves every card exactly as
+     * today - no label element shown anywhere.
+     */
+    setVenueStrictness(config) {
+
+        this.venueStrictness = config || null;
+
+        for (const room of this.rooms.values()) {
+
+            if (!room.rulesEl) continue;
+
+            const label = venueCardRuleLabel(
+                room.tier.entryFeeUnits, this.venueStrictness);
+
+            room.rulesEl.textContent = label || "";
+            room.rulesEl.hidden = !label;
+
+        }
 
     }
 

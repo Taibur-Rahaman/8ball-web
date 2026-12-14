@@ -86,7 +86,13 @@ export const VIEW = Object.freeze({
     // 2026-12-15. Affiliate / invite (client changes §7):
     // own code, link and invited-friends activity, tracking
     // only. Reachable only from the lobby, like the others.
-    AFFILIATE: "AFFILIATE"
+    AFFILIATE: "AFFILIATE",
+
+    // 2026-12-15. Settings (client changes §2 + §9):
+    // orientation, sound, vibration, allow-friends-to-watch.
+    // Reachable only from the lobby, like the others; the
+    // orientation it sets applies in the lobby and the match.
+    SETTINGS: "SETTINGS"
 });
 
 /** True for a name that is one of the known views. */

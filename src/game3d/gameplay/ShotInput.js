@@ -107,6 +107,14 @@ export function resolveShootPower(chargedPower) {
  *   connected, my turn, no shot already in flight (2026-12-14:
  *   the button read local facts only, so it looked live on the
  *   opponent's turn and while reconnecting)
+ * @param {boolean} [state.strictPocketReady] - venue
+ *   strictness (§5): at a strict venue a pocket must be
+ *   selected before SHOOT enables. Defaults true and is
+ *   true for every venue while the strictness config is
+ *   disabled, so this term changes nothing until Sir / the
+ *   client activate it. Computed by pocketPreconditionGate
+ *   (shared/venue/venueRules.js), which keeps the break /
+ *   open-table exemption.
  * @returns {boolean}
  */
 export function canShootInput({
@@ -116,7 +124,8 @@ export function canShootInput({
     turnCanAim,
     humanMayAct,
     pocketReady = true,
-    networkReady = true
+    networkReady = true,
+    strictPocketReady = true
 }) {
 
     return (
@@ -126,7 +135,8 @@ export function canShootInput({
         turnCanAim === true &&
         humanMayAct === true &&
         pocketReady === true &&
-        networkReady === true
+        networkReady === true &&
+        strictPocketReady === true
     );
 
 }

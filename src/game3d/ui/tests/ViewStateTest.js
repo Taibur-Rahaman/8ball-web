@@ -221,9 +221,12 @@ section("8. unknown / unregistered views are safe");
     // Registered-but-unknown, and known-but-unregistered.
     const partial = new ViewState();
 
+    // RE-BASELINED 2026-12-15 (Settings, section 2 + 9):
+    // SETTINGS is a real view now, so the unknown-name
+    // example is a name that is still not a view.
     check(
         "8c register() refuses an unknown name",
-        hush(() => partial.register("SETTINGS", fakeElement("x")))
+        hush(() => partial.register("PREFERENCES", fakeElement("x")))
             === false
     );
 
@@ -241,7 +244,8 @@ section("8. unknown / unregistered views are safe");
     check(
         "8f isView() guards the vocabulary",
         isView("LOGIN") === true &&
-        isView("SETTINGS") === false &&
+        isView("SETTINGS") === true &&
+        isView("PREFERENCES") === false &&
         isView("toString") === false
     );
 }

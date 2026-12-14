@@ -36,6 +36,8 @@
 // The lower middle of every scene is open water, sand, cloud or a
 // floor, because that is where the card puts the little table.
 
+import { venueRules } from "../../../shared/venue/venueRules.js";
+
 const W = 320;
 const H = 180;
 
@@ -1098,3 +1100,35 @@ export function venueCardCss() {
         (gold ? " --p3d-room-frame: rgba(247, 210, 80, 0.55); --p3d-room-active: #f7d250;" : "") +
         " }").join("\n");
 }
+
+/**
+ * The strictness rule line for a venue card, shown BEFORE
+ * entry (§5: strictness discovered after paying feels like
+ * a trap; advertised before entry it is prestige). Null
+ * while the strictness config is disabled - the shipped
+ * state - and for any venue the config leaves at today's
+ * rules, so cards render exactly as they do now. The lobby
+ * inserts the returned text in a .p3d-room__rules element
+ * (styled by VENUE_RULE_LABEL_CSS, which the lobby sheet
+ * includes) only when it is non-null. Kept out of
+ * venueCardCss: that sheet is custom-properties-only by
+ * pinned design.
+ *
+ * @param {number} entryFeeUnits the venue's entry fee
+ * @param {object|null} [config] venue strictness config
+ * @returns {string|null}
+ */
+export function venueCardRuleLabel(entryFeeUnits, config = null) {
+    return venueRules(entryFeeUnits, config).label;
+}
+
+/**
+ * Style for the §5 strictness label element. The element
+ * exists only when venueCardRuleLabel() returns text, so
+ * this rule is inert while the config is disabled.
+ */
+export const VENUE_RULE_LABEL_CSS =
+    ".p3d-room__rules { font: 700 11px/1.3 " +
+    "\"Barlow Condensed\", system-ui, sans-serif;" +
+    " letter-spacing: 0.08em; text-transform: uppercase;" +
+    " color: var(--p3d-room-active, #f7d250); }";

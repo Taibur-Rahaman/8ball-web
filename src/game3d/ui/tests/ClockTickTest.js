@@ -62,7 +62,14 @@ console.log("B. the sound");
     check("B3 silent when muted", SoundEngine.prototype.tick.call(fake, 3) === false && calls.length === 0);
 }
 check("B4 the app plays it through the game's sound engine", /gameplay\.hud\.onClockTick = \(seconds\) => \{\s*if \(gameSound\) \{\s*gameSound\.tick\(seconds\);/.test(main));
-check("B5 no timer was added for it", !/setInterval/.test(main));
+// RE-BASELINED 2026-12-15 (Wave 3, section 2): main3d now
+// holds exactly one interval - the presentation-switch
+// recheck (presentationTimer, 250 ms, only while a switch
+// is deferred). The clock tick still adds no timer of its
+// own; any second interval fails here.
+check("B5 no timer was added for it",
+    (main.match(/setInterval/g) || []).length === 1 &&
+    /presentationTimer = setInterval/.test(main));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

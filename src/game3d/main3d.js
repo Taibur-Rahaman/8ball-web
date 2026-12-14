@@ -60,6 +60,23 @@ import NotificationClient from "../network/NotificationClient.js";
 import AffiliateView from "./ui/AffiliateView.js";
 import AffiliateClient from "../network/AffiliateClient.js";
 import { clearStoredRef } from "../network/affiliateRef.js";
+// Settings (2026-12-15, client changes section 2 + 9):
+// orientation, sound, vibration, allow-friends-to-watch.
+// The view reports one-field patches; persistence and the
+// forced presentation are wired below.
+import SettingsView from "./ui/SettingsView.js";
+import PreferencesClient from "../network/PreferencesClient.js";
+import {
+    applyPresentationClasses,
+    attemptOrientationLock,
+    presentationSwitchDeferred,
+    readDeviceFacts
+} from "./camera/presentationOrientation.js";
+import {
+    normalizePreferences,
+    resolvePreferences,
+    PREFERENCES_STORAGE_KEY
+} from "../../shared/preferences/preferences.js";
 import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
 import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafeArea.js";
 // ImpactListener, BallReturn, CueSkin and the CUE sizes are loaded
@@ -532,6 +549,34 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
  * is drawn first. Cosmetic: the venue actually used is still the
  * one the server's entry fee names at the start of the match.
  */
+// Venue strictness config (section 5): null = disabled,
+// the shipped state. Set by the boot fetch; read at match
+// start so the scene plays the rules the card advertised.
+let venueStrictnessConfig = null;
+
+/**
+ * Hand the current match's fee + strictness config to the
+ * scene. Practice (fee 0) is always full guide. A no-op
+ * while the config is disabled beyond recording today's
+ * profile, and safe before the scene exists.
+ */
+function applyVenueStrictness() {
+
+    try {
+        if (gameplay &&
+            typeof gameplay.setVenueStrictness === "function") {
+            gameplay.setVenueStrictness(
+                network.matchEntryFee,
+                venueStrictnessConfig,
+                { practice: !network.matchEntryFee });
+        }
+    } catch (error) {
+        console.warn(
+            "[venue] could not apply strictness", error);
+    }
+
+}
+
 function prepareVenue(entryFeeUnits) {
 
     setTimeout(() => {
@@ -554,6 +599,287 @@ let matchResultView = null;
 // use checks.
 let gameSound = null;
 let viewState = null;
+
+// ============================================================
+// SETTINGS + FORCED PRESENTATION (2026-12-15, section 2 + 9)
+// ============================================================
+//
+// Read order per field: account (users.preferences, migration
+// 063) then this device (localStorage) then the default -
+// portrait on touch/phone, landscape on desktop, sound and
+// vibration on, friends may watch. The vocabulary and the
+// resolution live in shared/preferences; this block is the
+// wiring: storage, the account sync, applying the forced
+// presentation to the camera and the page classes, and the
+// sound/haptics engines.
+//
+// A presentation switch applies at once in the lobby and
+// between shots or turns in a match. Mid-shot it is held and
+// re-checked on a short timer, so the table never rotates
+// under moving balls.
+
+let gameHaptics = null;
+let soundToggle = null;
+let settingsView = null;
+let accountPreferences = null;
+let localPreferences = null;
+let effectivePreferences = null;
+let appliedOrientation = null;
+let pendingOrientation = null;
+let presentationTimer = null;
+
+function readLocalPreferences() {
+
+    let stored = null;
+
+    try {
+        const raw = localStorage.getItem(PREFERENCES_STORAGE_KEY);
+        stored = raw ? JSON.parse(raw) : null;
+    } catch {
+        stored = null;
+    }
+
+    const local = normalizePreferences(stored);
+
+    // Choices made before Settings existed live in the old
+    // per-engine keys. They seed the device copy once, so a
+    // player who muted the table last week opens Settings
+    // and sees sound off, not a reset.
+    try {
+        if (local.sound === null) {
+            const sound = localStorage.getItem("arena.sound");
+            if (sound === "off" || sound === "on") {
+                local.sound = sound === "on";
+            }
+        }
+        if (local.haptics === null) {
+            const haptics = localStorage.getItem("arena.haptics");
+            if (haptics === "off" || haptics === "on") {
+                local.haptics = haptics === "on";
+            }
+        }
+    } catch {
+        // Private window: defaults carry the visit.
+    }
+
+    return local;
+
+}
+
+function writeLocalPreferences() {
+
+    try {
+        localStorage.setItem(
+            PREFERENCES_STORAGE_KEY,
+            JSON.stringify(normalizePreferences(localPreferences)));
+    } catch {
+        // Remembered for this visit only.
+    }
+
+}
+
+function shotStateNow() {
+
+    try {
+        if (gameplay && gameplay.turn &&
+            typeof gameplay.turn.getState === "function") {
+            return gameplay.turn.getState();
+        }
+    } catch {
+        return null;
+    }
+
+    return null;
+
+}
+
+function applyOrientationNow(orientation) {
+
+    appliedOrientation = orientation;
+    pendingOrientation = null;
+
+    const app = document.getElementById("app");
+    const width = (app && app.clientWidth) || window.innerWidth || 1;
+    const height = (app && app.clientHeight) || window.innerHeight || 1;
+
+    applyPresentationClasses(app, orientation, width, height, document);
+
+    if (gameplay && gameplay.gameplayCamera) {
+
+        gameplay.gameplayCamera.setPresentationOrientation(orientation);
+
+        // The safe area follows the forced case at once, not
+        // at the next resize.
+        gameplay.gameplayCamera.setSafeArea(
+            tableSafeArea(width, height, readDeviceInsets(document),
+                orientation),
+            width, height);
+
+    }
+
+}
+
+function requestOrientation(orientation, options = {}) {
+
+    if (orientation === appliedOrientation && !pendingOrientation) {
+        return;
+    }
+
+    const deferred = presentationSwitchDeferred({
+        view: viewState ? viewState.getCurrentView() : null,
+        shotState: shotStateNow()
+    });
+
+    if (deferred && options.force !== true) {
+
+        pendingOrientation = orientation;
+
+        if (!presentationTimer) {
+            presentationTimer = setInterval(() => {
+                if (!pendingOrientation) {
+                    clearInterval(presentationTimer);
+                    presentationTimer = null;
+                    return;
+                }
+                const stillDeferred = presentationSwitchDeferred({
+                    view: viewState
+                        ? viewState.getCurrentView() : null,
+                    shotState: shotStateNow()
+                });
+                if (!stillDeferred) {
+                    const next = pendingOrientation;
+                    clearInterval(presentationTimer);
+                    presentationTimer = null;
+                    applyOrientationNow(next);
+                }
+            }, 250);
+        }
+
+        return;
+
+    }
+
+    applyOrientationNow(orientation);
+
+}
+
+function applyEffectivePreferences(options = {}) {
+
+    if (!localPreferences) {
+        localPreferences = readLocalPreferences();
+    }
+
+    effectivePreferences = resolvePreferences({
+        account: accountPreferences,
+        local: localPreferences,
+        device: readDeviceFacts(window)
+    });
+
+    requestOrientation(effectivePreferences.orientation, options);
+
+    if (gameSound &&
+        gameSound.muted === effectivePreferences.sound) {
+        gameSound.setMuted(!effectivePreferences.sound);
+    }
+
+    if (soundToggle) {
+        soundToggle.render();
+    }
+
+    if (gameHaptics &&
+        gameHaptics.enabled !== effectivePreferences.haptics) {
+        gameHaptics.setEnabled(effectivePreferences.haptics);
+    }
+
+    if (settingsView) {
+        settingsView.setPreferences(effectivePreferences);
+    }
+
+    return effectivePreferences;
+
+}
+
+/**
+ * One Settings change: device copy at once, account sync
+ * behind it, presentation and engines applied live. A failed
+ * account sync is named on the Settings screen and the
+ * device copy stays in charge.
+ */
+function changePreference(patch) {
+
+    if (!localPreferences) {
+        localPreferences = readLocalPreferences();
+    }
+
+    localPreferences = normalizePreferences({
+        ...localPreferences, ...patch
+    });
+    writeLocalPreferences();
+
+    // The account copy would otherwise win the read order
+    // with the old value until the sync answers.
+    if (accountPreferences) {
+        accountPreferences = normalizePreferences({
+            ...accountPreferences, ...patch
+        });
+    }
+
+    applyEffectivePreferences();
+
+    if (patch && patch.orientation) {
+        // Opportunistic device lock; a refusal is fine, the
+        // forced render branch carries the choice.
+        attemptOrientationLock(patch.orientation);
+    }
+
+    if (!AuthClient.accessToken) {
+        if (settingsView) {
+            settingsView.setStatus(
+                "Saved on this device. Sign in to keep it " +
+                "on your account.");
+        }
+        return;
+    }
+
+    PreferencesClient.patch(patch).then((result) => {
+
+        if (result && result.ok) {
+            accountPreferences =
+                normalizePreferences(result.preferences);
+            applyEffectivePreferences();
+            if (settingsView) {
+                settingsView.setStatus("Saved to your account.");
+            }
+        } else if (settingsView) {
+            settingsView.setStatus(
+                "Saved on this device. Account sync will " +
+                "retry next sign-in.");
+        }
+
+    }).catch(() => {});
+
+}
+
+/** Fetches the account copy after sign-in or refresh. */
+function refreshAccountPreferences() {
+
+    if (!AuthClient.accessToken) {
+        return Promise.resolve(null);
+    }
+
+    return PreferencesClient.get().then((result) => {
+
+        if (result && result.ok) {
+            accountPreferences =
+                normalizePreferences(result.preferences);
+            applyEffectivePreferences();
+        }
+
+        return result;
+
+    }).catch(() => null);
+
+}
 
 // Held at module scope because the socket handlers below are
 // bound before the views are built, and a tournament event may
@@ -691,6 +1017,7 @@ let spectatorResultView = null;
 const WATCH_REFUSAL_WORDS = Object.freeze({
     NOT_PLAYING: "That match has just ended.",
     NOT_FRIENDS: "You can only watch a friend's match.",
+    WATCH_DISABLED: "That player has turned off friend watching.",
     IN_A_MATCH: "You have a match of your own in progress.",
     YOUR_OWN_MATCH: "That's your own match.",
     FULL: "That match has as many watchers as it can take.",
@@ -1055,6 +1382,12 @@ function startNetworkMatch() {
         pool.applyEnvironmentForEntryFee(network.matchEntryFee);
 
     }
+
+    // Venue strictness (section 5): the rules follow the
+    // fee the SERVER reported, like the venue above, so
+    // both seats play the same profile and a reconnecting
+    // player lands on it too.
+    applyVenueStrictness();
 
     // ---- WHAT IS AT STAKE, ON THE TABLE (ARENA) ----
     //
@@ -1518,6 +1851,20 @@ async function startEngine(container) {
         const seedHeight =
             container.clientHeight || window.innerHeight || 1;
 
+        // Settings presentation (2026-12-15): the forced branch
+        // is seeded before the first frame, from the device
+        // copy and defaults; the account copy re-applies when
+        // it answers after sign-in.
+        if (!effectivePreferences) {
+            applyEffectivePreferences({ force: true });
+        }
+
+        gameplay.gameplayCamera.setPresentationOrientation(
+            appliedOrientation ||
+            (effectivePreferences &&
+                effectivePreferences.orientation) ||
+            null);
+
         gameplay.gameplayCamera.setAspect(seedWidth / seedHeight);
 
         // ---- THE ARENA HUD'S RESERVED EDGES (2026-12) ----
@@ -1526,9 +1873,12 @@ async function startEngine(container) {
         // so the HUD never sits on a rail or a pocket. On a phone
         // held upright the table now fills that space down to the
         // bottom and over to the left edge (2026-12-07): see
-        // camera/hudSafeArea.js.
+        // camera/hudSafeArea.js. The forced orientation rides
+        // along so the letterbox and pillarbox cases reserve
+        // the right edges (2026-12-15).
         const hudSafeArea = (width, height) =>
-            tableSafeArea(width, height, readDeviceInsets(document));
+            tableSafeArea(width, height, readDeviceInsets(document),
+                appliedOrientation);
 
         gameplay.gameplayCamera.setSafeArea(
             hudSafeArea(seedWidth, seedHeight), seedWidth, seedHeight);
@@ -1559,6 +1909,14 @@ async function startEngine(container) {
             const h = container.clientHeight || window.innerHeight || 1;
 
             gameplay.gameplayCamera.setSafeArea(hudSafeArea(w, h), w, h);
+
+            // Rotating the device can move the forced case
+            // between native, letterbox and pillarbox; the
+            // page classes follow the same measurement.
+            if (appliedOrientation) {
+                applyPresentationClasses(
+                    container, appliedOrientation, w, h, document);
+            }
 
         };
 
@@ -1599,7 +1957,10 @@ async function startEngine(container) {
             });
             // Haptics: a buzz on every pot (double for a scratch) and a
             // faint tap on the strike, where the phone can vibrate.
+            // Module scope since Settings (2026-12-15): the
+            // vibration switch drives this same object.
             const haptics = new Haptics();
+            gameHaptics = haptics;
             // No visual on a pot: the ring of light out of the pocket
             // (ui/PocketFlash.js) was taken off on the owner's call
             // the same day it went on, 2026-12-07.
@@ -1614,8 +1975,36 @@ async function startEngine(container) {
             // Audio starts in a tap. On an iPhone only a finished tap
             // counts (2026-12-07): the engine listens for all of them.
             gameSound.listenForGestures(window);
+
+            // The table sound button and the Settings switch
+            // are two doors to the same choice (2026-12-15):
+            // toggling here updates the device copy and the
+            // Settings screen; toggling there re-renders this
+            // button through applyEffectivePreferences.
+            gameSound.onChange = (muted) => {
+                if (!localPreferences) {
+                    localPreferences = readLocalPreferences();
+                }
+                if (localPreferences.sound !== !muted) {
+                    localPreferences = normalizePreferences({
+                        ...localPreferences, sound: !muted
+                    });
+                    writeLocalPreferences();
+                }
+                if (settingsView && effectivePreferences) {
+                    settingsView.setPreferences({
+                        ...effectivePreferences, sound: !muted
+                    });
+                }
+            };
+
+            // Sound and vibration follow the resolved
+            // preferences (account, device, default).
+            applyEffectivePreferences();
+
             if (gameplay.hud && gameplay.hud.root) {
-                new SoundToggle({ sound: gameSound }).mount(gameplay.hud.root);
+                soundToggle = new SoundToggle({ sound: gameSound });
+                soundToggle.mount(gameplay.hud.root);
 
                 // QUICK CHAT (2026-12-08). The button hands on a
                 // phrase's id; the server checks the sender is
@@ -2165,6 +2554,25 @@ async function boot() {
             })
             .catch(() => {});
 
+        // Venue strictness (section 5, 2026-12-15): fetched
+        // once like the fee, never awaited. Null = disabled
+        // (the shipped state): no card label, today's rules
+        // at every venue. When a config lands it paints the
+        // cards and is handed to the scene at match start
+        // (applyVenueStrictness below); a failure keeps
+        // today's rules.
+        LobbyClient.getVenueStrictness()
+            .then((result) => {
+                if (result && result.ok) {
+                    venueStrictnessConfig =
+                        result.venueStrictness;
+                    lobbyView.setVenueStrictness(
+                        venueStrictnessConfig);
+                    applyVenueStrictness();
+                }
+            })
+            .catch(() => {});
+
         // MATCH is the live 3D table: no overlay of its own, so
         // an empty div keeps the state machine total. The HUD
         // owns the in-match UI. RESULT is now a real overlay -
@@ -2463,6 +2871,31 @@ async function boot() {
             affiliateCard.appendChild(affiliateView.element);
         }
         affiliatePage.appendChild(affiliateCard);
+
+        // Settings (2026-12-15, section 2 + 9). Same page
+        // shape as Invite: a section in the standard overlay
+        // and card, behind the SETTINGS menu entry. The view
+        // reports patches; changePreference persists and
+        // applies them. Resolved preferences render on entry.
+        settingsView = new SettingsView({
+            onChange: (patch) => changePreference(patch),
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
+        const settingsPage = document.createElement("div");
+        settingsPage.className = "p3d-over p3d-over--show p3d-settings-page";
+        const settingsCard = document.createElement("div");
+        settingsCard.className = "p3d-over__card";
+        if (settingsView.element) {
+            settingsCard.appendChild(settingsView.element);
+        }
+        settingsPage.appendChild(settingsCard);
+
+        // First paint already honours the device copy and the
+        // default, in the lobby as much as the match; the
+        // account copy joins after sign-in.
+        applyEffectivePreferences({ force: true });
+        refreshAccountPreferences();
 
         // Where the watching flow says what happened: the friends
         // page's own status line, and a fresh list under it.
@@ -3143,6 +3576,7 @@ async function boot() {
         tournamentDetailView.mount(container);
         matchResultView.mount(container);
         container.appendChild(affiliatePage);
+        container.appendChild(settingsPage);
 
         // How long OPPONENT FOUND may sit before CANCEL comes back
         // (see setFound), and the timer that brings it back.
@@ -3371,6 +3805,7 @@ async function boot() {
         viewState.register(
             VIEW.NOTIFICATIONS, notificationsView.element);
         viewState.register(VIEW.AFFILIATE, affiliatePage);
+        viewState.register(VIEW.SETTINGS, settingsPage);
         viewState.register(
             VIEW.TOURNAMENT, tournamentLobbyView.element);
         viewState.register(
@@ -3457,6 +3892,13 @@ async function boot() {
                 return;
             }
 
+            if (id === "settings") {
+                viewState.show(VIEW.SETTINGS);
+                applyEffectivePreferences();
+                refreshAccountPreferences();
+                return;
+            }
+
         };
 
         // ---- THE MENU ON EVERY PAGE (2026-12-08) ----
@@ -3492,7 +3934,8 @@ async function boot() {
             [VIEW.CLUBS]: "clubs",
             [VIEW.REPLAYS]: "replays",
             [VIEW.NOTIFICATIONS]: "notifications",
-            [VIEW.AFFILIATE]: "affiliate"
+            [VIEW.AFFILIATE]: "affiliate",
+            [VIEW.SETTINGS]: "settings"
         };
 
         // The menu replaces BACK TO LOBBY on these pages. The buttons
@@ -3776,6 +4219,9 @@ async function boot() {
         // whether the address is confirmed; the wallet shows the
         // CONFIRM EMAIL line while it is not.
         AuthClient.onTokenRefreshed((_token, result) => {
+            // The account preferences join the read order as
+            // soon as a session exists (2026-12-15).
+            refreshAccountPreferences();
             const user = result && result.user;
             if (user && typeof user.emailVerified === "boolean") {
                 knownEmail = typeof user.email === "string"

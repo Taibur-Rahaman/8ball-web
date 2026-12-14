@@ -858,9 +858,11 @@ section("G. wiring: views, menus, main3d");
     // REPLAYS. RE-BASELINED 2026-12-15 (affiliate tracking,
     // plan §7): INVITE joined last, so the WS5 three are the
     // five-from-last now, same order.
+    // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
+    // SETTINGS joined last, six-from-last now, same order.
     check("G4 the lobby menu carries them after CHALLENGES",
-        ids.slice(-5).join() ===
-            "seasons,clubs,replays,notifications,affiliate",
+        ids.slice(-6).join() ===
+            "seasons,clubs,replays,notifications,affiliate,settings",
         ids.join());
     check("G5 each navigates with one click handler",
         ["seasons", "clubs", "replays"].every((id) =>

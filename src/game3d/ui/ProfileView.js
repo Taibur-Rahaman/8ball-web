@@ -6,6 +6,9 @@ import CueShop from "./CueShop.js";
 import RewardsView from "./RewardsView.js";
 import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
+import {
+    partnerBadgeLabel
+} from "../../../shared/identity/partnerBadge.js";
 
 // ============================================================
 // PROFILE VIEW
@@ -158,6 +161,18 @@ const CSS = `
     font: 700 clamp(9px, 0.85vw, 11px)/1.6 system-ui, sans-serif;
     letter-spacing: 0.1em;
     border: 1px solid currentColor;
+}
+.p3d-profile__partner-badge {
+    display: inline-block;
+    margin-top: 6px;
+    margin-left: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font: 800 clamp(9px, 0.85vw, 11px)/1.6 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #ffb042;
+    border: 1px solid rgba(255, 176, 66, 0.65);
 }
 .p3d-profile__meta {
     margin-top: 6px;
@@ -738,6 +753,21 @@ export default class ProfileView {
             "div", "p3d-profile__name", p.username || "Player");
 
         info.appendChild(this.nameEl);
+
+        // Partner mark (plan §8): a marked account shows
+        // its badge beside its name - the badge is partial
+        // disclosure, never hidden. Ordinary players get
+        // no chip at all.
+        this.partnerBadgeEl = null;
+
+        const partnerLabel = partnerBadgeLabel(p);
+
+        if (partnerLabel) {
+            this.partnerBadgeEl = el(
+                "span", "p3d-profile__partner-badge",
+                partnerLabel);
+            info.appendChild(this.partnerBadgeEl);
+        }
 
         // Rank name and colour come from the shared ladder, so
         // the badge cannot disagree with the leaderboard.

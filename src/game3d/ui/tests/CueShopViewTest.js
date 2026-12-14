@@ -291,7 +291,11 @@ section("D. in the profile, and on the table");
         /net\.currentPlayerId === net\.localPlayerId\) \{\s*return equippedCue;/.test(main) &&
         /p\.userId === net\.currentPlayerId/.test(main) &&
         /shooter\.cueSkin/.test(main) && /skinFor: cueSkinForTurn/.test(main) &&
-        !/setInterval/.test(main));
+        // RE-BASELINED 2026-12-15 (Wave 3, section 2): the
+        // one interval in main3d is the presentation-switch
+        // recheck, not a cue poll; a second one fails here.
+        (main.match(/setInterval/g) || []).length === 1 &&
+        /presentationTimer = setInterval/.test(main));
 
     // the cue asks whose it is as it is drawn, and keeps each painting
     let whose = "classic";

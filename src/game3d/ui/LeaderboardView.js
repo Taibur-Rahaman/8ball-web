@@ -1,5 +1,8 @@
 import { paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
+import {
+    partnerBadgeLabel
+} from "../../../shared/identity/partnerBadge.js";
 import RankManager from "../../ranking/RankManager.js";
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 
@@ -332,6 +335,16 @@ const CSS = `
 .p3d-board__names { min-width: 0; }
 .p3d-board__name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .p3d-board__featured-badge { width: 20px; height: 20px; flex: 0 0 auto; }
+.p3d-board__partner-badge {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 176, 66, 0.65);
+    color: #ffb042;
+    font: 800 9px/1.4 var(--lb-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
 .p3d-board__player {
     font: 700 14px/1.2 var(--lb-body);
     color: #fff;
@@ -1218,6 +1231,18 @@ export default class LeaderboardView {
 
         }
 
+        // Partner mark (plan §8): partner accounts are
+        // excluded from this board server-side; the chip
+        // is defensive so a partner row can never render
+        // unmarked if the exclusion is ever relaxed.
+        const partnerLabel = partnerBadgeLabel(entry);
+
+        if (partnerLabel) {
+            step.appendChild(el(
+                "div", "p3d-board__partner-badge",
+                partnerLabel));
+        }
+
         const tier = tierOf(entry);
 
         const sub = el("div", "p3d-board__step-sub",
@@ -1282,6 +1307,14 @@ export default class LeaderboardView {
                 nameRow.appendChild(chip);
             }
 
+        }
+
+        const partnerLabel = partnerBadgeLabel(entry);
+
+        if (partnerLabel) {
+            nameRow.appendChild(el(
+                "span", "p3d-board__partner-badge",
+                partnerLabel));
         }
 
         names.appendChild(nameRow);

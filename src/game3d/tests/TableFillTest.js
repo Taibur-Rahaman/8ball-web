@@ -162,8 +162,11 @@ console.log("\n  -- C. the wiring --");
 
 {
     const main = fs.readFileSync(path.join(ROOT, "src/game3d/main3d.js"), "utf8");
+    // RE-BASELINED 2026-12-15 (Wave 3, section 2): the call
+    // gains the forced presentation orientation as its last
+    // argument; insets still come from the device.
     check("C1 main3d frames the table with these insets and the device's own",
-        /tableSafeArea\(width, height, readDeviceInsets\(document\)\)/.test(main) &&
+        /tableSafeArea\(width, height, readDeviceInsets\(document\),\s*orientation\)/.test(main) &&
         !/top: 150, right: 48, bottom: 70, left: 8/.test(main));
 }
 
