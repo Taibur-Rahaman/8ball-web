@@ -119,6 +119,43 @@ export default class GameplayCamera {
         // right (bottom), 0.5 centred. See setSafeArea.
         this.align = { x: 0.5, y: 0.5 };
 
+        // Forced presentation orientation (§2, 2026-12-15):
+        // "portrait" | "landscape" | null. Null derives the
+        // branch from the measured aspect, as before; a value
+        // forces that branch whatever shape the viewport is,
+        // and the fit letterboxes (landscape table in a tall
+        // viewport) or pillarboxes (portrait table in a wide
+        // one) around it. Set through
+        // setPresentationOrientation, never mid-shot - the
+        // caller (main3d) holds a switch until between shots.
+        this.presentationOrientation = null;
+
+    }
+
+    /**
+     * Forces the presentation branch, or clears the force
+     * with null. Re-applies the yaw and the view offset at
+     * once; the next update() reframes at the new fit.
+     *
+     * @param {"portrait"|"landscape"|null} orientation
+     * @returns {boolean} whether the branch changed
+     */
+    setPresentationOrientation(orientation) {
+
+        const next = orientation === "portrait" ||
+            orientation === "landscape" ? orientation : null;
+
+        if (next === this.presentationOrientation) {
+            return false;
+        }
+
+        this.presentationOrientation = next;
+
+        this._applyViewYaw();
+        this._applyViewOffset();
+
+        return true;
+
     }
 
     // --------------------------------------------------------
@@ -288,13 +325,30 @@ export default class GameplayCamera {
     }
 
     /**
-     * True when the viewport is taller than it is wide.
+     * True when the table presents portrait: the length runs
+     * down the screen.
      *
-     * Derived from the measured aspect, never from a device list -
-     * no resolution appears anywhere in this file.
+     * Normally derived from the measured aspect, never from a
+     * device list - no resolution appears anywhere in this
+     * file. A forced presentationOrientation (§2) overrides
+     * the derivation: the branch is the player choice, and
+     * the fit maths below letterboxes the table into whatever
+     * viewport shape it finds. Every consumer of isPortrait
+     * (yaw, extents, ball return, shadows) follows the forced
+     * branch together, which is what keeps them agreeing.
      */
     get isPortrait() {
+
+        if (this.presentationOrientation === "portrait") {
+            return true;
+        }
+
+        if (this.presentationOrientation === "landscape") {
+            return false;
+        }
+
         return this.aspect < 1;
+
     }
 
     /**

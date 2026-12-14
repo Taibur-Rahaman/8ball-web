@@ -67,12 +67,57 @@ const PROBE_ID = "p3d-safe-probe";
  * @param {number} height
  * @param {{top?: number, right?: number, bottom?: number, left?: number}} [device]
  *   the device's own safe-area insets (readDeviceInsets)
+ * @param {"portrait"|"landscape"|null} [forcedOrientation]
+ *   the Settings presentation choice (§2, 2026-12-15). When it
+ *   disagrees with the viewport shape the letterbox rules
+ *   below apply; when it agrees (or is null) the layout is
+ *   exactly the aspect-derived one.
  * @returns {{top: number, right: number, bottom: number, left: number,
  *   alignX?: number, alignY?: number}}
  */
-export function hudSafeArea(width, height, device = {}) {
+export function hudSafeArea(width, height, device = {},
+    forcedOrientation = null) {
 
     const inset = (side) => Math.max(0, Number(device && device[side]) || 0);
+
+    // ---- FORCED COMBINATIONS (§2) ----
+    //
+    // Landscape table in a tall viewport (letterbox): the
+    // table lies in a centred band. The portrait HUD bars own
+    // the room above (cards, clock, EXIT, sound) and below
+    // (spin, shoot, fine aim), so the reserved edges are top
+    // and bottom bars - NOT the landscape side columns, which
+    // would crush a narrow screen table to a sliver. The
+    // power bar is shortened into the bottom bar by the
+    // presentation CSS (camera/presentationOrientation.js).
+    if (forcedOrientation === "landscape" && height > width) {
+        return {
+            top: 112 + Math.max(0, inset("top") - HUD_TOP),
+            right: 4 + inset("right"),
+            bottom: 112 + inset("bottom"),
+            left: 4 + inset("left"),
+            alignX: 0.5,
+            alignY: 0.5,
+            tight: true
+        };
+    }
+
+    // Portrait table in a wide viewport (pillarbox): the
+    // table stands in a centred column. The portrait insets
+    // still describe the HUD (cards above, controls column on
+    // the right of the table), but the spare room is split
+    // either side - alignX 0.5, not the phone alignX 0 - so
+    // the column sits in the middle of the wide screen.
+    if (forcedOrientation === "portrait" && width >= height) {
+        return {
+            top: PORTRAIT_INSETS.top + Math.max(0, inset("top") - HUD_TOP),
+            right: PORTRAIT_INSETS.right + Math.max(0, inset("right") - HUD_RIGHT),
+            bottom: PORTRAIT_INSETS.bottom + inset("bottom"),
+            left: PORTRAIT_INSETS.left + inset("left"),
+            alignX: 0.5,
+            alignY: 0.5
+        };
+    }
 
     if (height > width) {
         return {

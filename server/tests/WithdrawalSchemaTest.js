@@ -1759,8 +1759,17 @@ try {
     "058_rare_skin_auto_grant.sql",
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
+    "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
-        "061_badges_avatars.sql"
+        "061_badges_avatars.sql",
+            // RE-BASELINED 2026-12-15 (Wave 3 merge): 062
+            // influencer (disabled-first), 063 preferences,
+            // 064 venue-strictness key. No withdrawals column
+            // or constraint touched by any of them.
+            "062_influencer_accounts.sql",
+            "063_user_preferences.sql",
+            "064_venue_strictness_config.sql"
         ]),
         JSON.stringify(migrationFiles));
 
@@ -2052,9 +2061,12 @@ try {
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
     // affiliate.routes.js is the 31st route file (3 read-only
     // GETs, none matching /withdraw/i; I3 unchanged).
+    // RE-BASELINED 2026-12-15 (Wave 3): adminInfluencer +
+    // preferences are the 32nd/33rd route files (179 routes;
+    // none matching /withdraw/i; I3 unchanged).
     check("I8 the route extraction is not vacuous",
         declaredRoutes.includes("/intents") &&
-        routeFiles.length === 31 &&
+        routeFiles.length === 33 &&
         routeFiles.includes("reconciliation.routes.js"),
         `${declaredRoutes.length} routes in ` +
         `${routeFiles.length} files`);

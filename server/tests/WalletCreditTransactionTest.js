@@ -756,6 +756,23 @@ try {
         // migration 039) plus the providers list. Same admin
         // gate; the file header names it the ONE place in the
         // admin surface that moves money.
+        // ---- 15 Dec 2026 (Wave 3, plan section 8): partner
+        // accounts admin surface, registered inside the
+        // PLATFORM_ADMIN admin router; program ships disabled
+        // (kill-switch off, cap null, nobody marked).
+        // InfluencerAccountsTest pins gate + audit + promo
+        // ledger separation. No wallet money moves.
+        "adminInfluencer.routes.js GET /influencers",
+        "adminInfluencer.routes.js GET /influencers/:id",
+        "adminInfluencer.routes.js GET /influencers/config",
+        "adminInfluencer.routes.js GET /influencers/config/audit",
+        "adminInfluencer.routes.js POST /influencers/:id/boost-suspended",
+        "adminInfluencer.routes.js POST /influencers/:id/grant",
+        "adminInfluencer.routes.js POST /influencers/:id/mark",
+        "adminInfluencer.routes.js POST /influencers/:id/revoke",
+        "adminInfluencer.routes.js POST /influencers/:id/unmark",
+        "adminInfluencer.routes.js PUT /influencers/:id/override",
+        "adminInfluencer.routes.js PUT /influencers/config",
         "adminWithdrawals.routes.js GET /providers",
         "adminWithdrawals.routes.js POST /:id/failed",
         "adminWithdrawals.routes.js POST /:id/paid",
@@ -826,6 +843,10 @@ try {
         "cues.routes.js GET /",
         "cues.routes.js POST /:skinId/equip",
         "cues.routes.js POST /:skinId/purchase",
+        // 15 Dec 2026 (Wave 3, section 8): promo-ledger cue
+        // purchase - separate ledger, allowlist empty while
+        // disabled; never a wallet debit.
+        "cues.routes.js POST /:skinId/purchase-promo",
         // ---- 13 Dec 2026: payout destinations and the
         // player's own withdrawals list (CP180.1).
         "destinations.routes.js DELETE /destinations/:id",
@@ -870,6 +891,10 @@ try {
         // read-only, two booleans derived from the enforced
         // allowlists - no network names, no money moves.
         "lobby.routes.js GET /money-rails",
+        // 15 Dec 2026 (Wave 3, section 5): public venue
+        // strictness thresholds for card labels; null =
+        // disabled, the shipped state. Read-only.
+        "lobby.routes.js GET /venue-rules",
         "match.routes.js GET /:matchId",
         "match.routes.js POST /:matchId/test-add-player",
         "match.routes.js POST /:matchId/test-paid-join",
@@ -889,6 +914,10 @@ try {
         "paymentIntents.routes.js GET /intents/:id",
         "paymentIntents.routes.js POST /intents",
         "payments.routes.js POST /",
+        // ---- 15 Dec 2026 (Wave 3, sections 2+9): own
+        // Settings preferences behind authenticate; no money.
+        "preferences.routes.js GET /me",
+        "preferences.routes.js PATCH /me",
         "profile.routes.js GET /:userId",
         "profile.routes.js GET /history",
         "profile.routes.js GET /leaderboard",
@@ -942,6 +971,9 @@ try {
         "rewards.routes.js GET /boards",
         "rewards.routes.js GET /me",
         "rewards.routes.js POST /boards/:designId/purchase",
+        // 15 Dec 2026 (Wave 3, section 8): promo-ledger board
+        // purchase, same separation as cues above.
+        "rewards.routes.js POST /boards/:designId/purchase-promo",
         "rewards.routes.js POST /boards/contest",
         "rewards.routes.js POST /boards/contest/:entryId/vote",
         "rewards.routes.js POST /coins/spend",

@@ -120,6 +120,7 @@ const EXPECTED_TABLES = [
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // decision #13): 057 claim rows, one per user per
     // window. Reward ships disabled; no money table.
     "deposit_window_skin_grants",
@@ -134,6 +135,13 @@ const EXPECTED_TABLES = [
     // 043: pairs a player took apart, which Facebook sync leaves be.
     "friendship_dismissals",
     "friendships",
+    // RE-BASELINED 2026-12-15 (Wave 3, plan section 8): 062
+    // partner profiles / settings / audit / match log.
+    // Ships disabled; promo money never mixes with real.
+    "influencer_audit",
+    "influencer_match_log",
+    "influencer_profiles",
+    "influencer_settings",
     // 047: one row per finished league week.
     "league_weeks",
     "match_players",
@@ -247,6 +255,10 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 claim rows, one per user per rarity tier. Cosmetic
     // only; no money table.
+    // RE-BASELINED 2026-12-15 (Wave 3, plan section 8): 062
+    // separate promo ledger - no withdraw/convert/transfer.
+    "promo_transactions",
+    "promo_wallets",
     "rare_skin_grants",
     "reconciliation_discrepancies",
 
@@ -279,6 +291,7 @@ const EXPECTED_TABLES = [
     "tournaments",
     "user_authorities",
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4):
+    // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // 061 badge + avatar ownership. Cosmetic only; no money
     // table.
     "user_avatars",
@@ -622,8 +635,13 @@ const MIGRATIONS = [
     "058_rare_skin_auto_grant.sql",
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
+    "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
-    "061_badges_avatars.sql"
+    "061_badges_avatars.sql",
+    "062_influencer_accounts.sql",
+    "063_user_preferences.sql",
+    "064_venue_strictness_config.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1279,7 +1297,15 @@ try {
         // (the featured-slot partial unique is not idx_%
         // named).
         "idx_user_avatars_user",
-        "idx_user_badges_user"
+        "idx_user_badges_user",
+        // RE-BASELINED 2026-12-15 (Wave 3, plan section 8):
+        // 062 - the four idx_% indexes it creates (partner
+        // partial index on users, audit/match-log/promo
+        // per-user lookups). 059/063/064 create none.
+        "idx_users_influencer",
+        "idx_influencer_audit_user",
+        "idx_influencer_match_log_user",
+        "idx_promo_transactions_user"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);
