@@ -560,7 +560,8 @@ try {
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
-    check("P0-5 there are FIFTY-EIGHT migrations, 058 is the "
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+    check("P0-5 there are FIFTY-NINE migrations, 060 is the "
         + "last, 033 is still the deposit disposition migration, "
         + "and 009 is still deliberately absent",
         (() => {
@@ -571,11 +572,11 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 58 &&
+            return files.length === 59 &&
                 files[32].startsWith("033_") &&
                 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                files[files.length - 1].startsWith("058_") &&
+                files[files.length - 1].startsWith("060_") &&
                 !files.some((n) => n.startsWith("009"));
         })());
 
@@ -3172,13 +3173,14 @@ await pool.end();
         // disposition migration, in its same position ([32]).
         // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
         // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-        check("SC1 ALL FIFTY-EIGHT MIGRATIONS APPLIED, in "
+        check("SC1 ALL FIFTY-NINE MIGRATIONS APPLIED, in "
             + "order, to a database created seconds ago - and "
             + "009 is still deliberately absent",
-            SC.migrations.length === 58 &&
+            SC.migrations.length === 59 &&
             SC.migrations[0].name.startsWith("000_") &&
             SC.migrations[32].name.startsWith("033_") &&
             SC.migrations[57].name.startsWith("058_") &&
+            SC.migrations[58].name.startsWith("060_") &&
             !SC.migrations.some((m) => m.name.startsWith("009")));
 
         check("SC2 THE FOUR LIFECYCLE TABLES AND THEIR FOUR "

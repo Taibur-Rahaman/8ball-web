@@ -361,13 +361,14 @@ check("B7 the predicate is parameterised, never interpolated",
 // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
 // 058 added deliberately; count/highest re-pointed 57 -> 58,
 // 009 still the only gap.
+// RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
 check("B8 no migration was added for this BY CP256 - 033 is "
     + "CP257's disposition subject",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 58 &&
+        return files.length === 59 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 
@@ -1014,7 +1015,7 @@ section("F. deduplication and recurrence");
             const files = fs
                 .readdirSync(path.join(ROOT, "database/migrations"))
                 .filter((f2) => f2.endsWith(".sql")).sort();
-            return files.length === 58 &&
+            return files.length === 59 &&
                 files[32] ===
                     "033_deposit_disposition_subject.sql";
         })());

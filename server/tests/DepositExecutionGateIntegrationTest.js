@@ -2741,9 +2741,10 @@ check("M8d the posture is derived, not a literal",
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
-    check("M12 fifty-eight migrations, CP252 added none and "
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+    check("M12 fifty-nine migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 58, String(migrations.n));
+        migrations.n === 59, String(migrations.n));
 }
 
 
