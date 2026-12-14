@@ -849,6 +849,10 @@ try {
         "league.routes.js POST /streak",
         // Lobby activity counts: read-only, no money.
         "lobby.routes.js GET /activity",
+        // ---- 14 Dec 2026: the configured platform fee for
+        // display (migration 056 follow-up). Public, read-only,
+        // fee bps only - no win-target bands, no money moves.
+        "lobby.routes.js GET /fee",
         "match.routes.js GET /:matchId",
         "match.routes.js POST /:matchId/test-add-player",
         "match.routes.js POST /:matchId/test-paid-join",

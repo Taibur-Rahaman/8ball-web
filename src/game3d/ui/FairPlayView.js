@@ -17,8 +17,9 @@
 //                                pool:shot in server/server.js
 //   entry locked, server pays    server/wallet/EscrowService.js,
 //                                server/services/MatchSettlementService.js
-//   the fee                      PLATFORM_FEE_BPS (StakeConfig.js, and
-//                                the server's settlement)
+//   the fee                      the configured fee (migration 056,
+//                                fetched as display fee; default
+//                                PLATFORM_FEE_BPS, StakeConfig.js)
 //   who you are matched with     MatchmakingService.join1v1:
 //                                ORDER BY m.created_at ASC, no rating
 //   30 seconds, 3 timeouts       server/net/ShotClock.js
@@ -39,7 +40,8 @@ import {
     potUnits,
     platformFeeUnits,
     winnerPrizeUnits,
-    platformFeePercentText
+    platformFeePercentText,
+    getDisplayFeeBps
 } from "../../match/StakeConfig.js";
 import { formatUsdt } from "../../shared/money.js";
 
@@ -193,6 +195,7 @@ export default class FairPlayView {
         this.doc = doc;
         this.host = host;
         this.element = null;
+        this._builtFeeBps = null;
         this.isOpen = false;
         this._returnFocus = null;
         this._onKey = (event) => {
@@ -286,12 +289,25 @@ export default class FairPlayView {
 
         const host = this.host || doc.body;
         host.appendChild(root);
+        this._builtFeeBps = getDisplayFeeBps();
 
     }
 
     open() {
 
         if (!this.doc) return false;
+        // The fee figure is the configured fee (2026-12-14):
+        // if it arrived after this page was first built,
+        // rebuild so the page never quotes the stale default.
+        if (this.element &&
+            this._builtFeeBps !== getDisplayFeeBps()) {
+            if (typeof this.element.remove === "function") {
+                this.element.remove();
+            } else if (this.element.parentNode) {
+                this.element.parentNode.removeChild(this.element);
+            }
+            this.element = null;
+        }
         if (!this.element) this._build();
 
         this._returnFocus = this.doc.activeElement || null;

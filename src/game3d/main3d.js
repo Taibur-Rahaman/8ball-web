@@ -80,7 +80,9 @@ import RealityCheck from "./ui/RealityCheck.js";
 import FairPlayView from "./ui/FairPlayView.js";
 import StreakChip from "./ui/StreakChip.js";
 import EmoteBar from "./ui/EmoteBar.js";
-import { winnerPrizeUnits, platformFeePercentText } from "../match/StakeConfig.js";
+import {
+    winnerPrizeUnits, platformFeePercentText, setDisplayFeeBps
+} from "../match/StakeConfig.js";
 import InstallPrompt from "./ui/InstallPrompt.js";
 import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
 import AccountClient from "../network/AccountClient.js";
@@ -1991,6 +1993,20 @@ async function boot() {
             onDeposit: (info) => { openDepositFromLobby(info); },
             onFairPlay: () => { fairPlay.open(); }
         });
+
+        // The configured platform fee, for display (2026-12-14):
+        // fetched once, never awaited - the lobby paints at the
+        // 1000 bps default and repaints when the answer lands;
+        // a failure leaves the default. Settlement already
+        // honours the configured fee, so the cards must too.
+        LobbyClient.getPlatformFee()
+            .then((result) => {
+                if (result && result.ok &&
+                    setDisplayFeeBps(result.feeBps)) {
+                    lobbyView.refreshFeeDisplays();
+                }
+            })
+            .catch(() => {});
 
         // MATCH is the live 3D table: no overlay of its own, so
         // an empty div keeps the state machine total. The HUD

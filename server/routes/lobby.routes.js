@@ -6,6 +6,8 @@ import {
     ALLOWED_SIZES,
     QUICK_JOIN_MIN_TIME_LEFT
 } from "../services/TournamentService.js";
+import { readPlatformFeeBps }
+    from "../services/PlatformConfigService.js";
 
 // ============================================================
 // LOBBY ACTIVITY - how many people are at the tables
@@ -192,6 +194,45 @@ export function createLobbyRouter({
 } = {}) {
 
     const router = express.Router();
+
+    // ---- THE PLATFORM FEE, FOR DISPLAY (2026-12-14) ----
+    //
+    //   GET /api/lobby/fee -> { success: true, feeBps }
+    //
+    // Public, deliberately: the fee is printed on every venue
+    // card, so it is not a secret, and the lobby must show the
+    // configured figure (migration 056) rather than the old
+    // hardcoded 10% - settlement honours an admin change
+    // immediately, so the display must too. ONLY the fee bps
+    // leaves here: the win-target bands in the same config are
+    // admin-only and never reach a player payload (decision
+    // #9), and GET /api/admin/config stays admin-gated.
+    // Resolution (unset / malformed / pre-056 -> 1000) is
+    // PlatformConfigService's, the same read settlement uses.
+    router.get("/fee", async (req, res) => {
+
+        res.set("Cache-Control", "no-store");
+
+        try {
+
+            const feeBps = await readPlatformFeeBps(db);
+
+            return res.json({ success: true, feeBps });
+
+        } catch (error) {
+
+            console.error(
+                "[lobby] fee read failed: " +
+                (error && error.message));
+
+            return res.status(503).json({
+                success: false,
+                error: "UNAVAILABLE"
+            });
+
+        }
+
+    });
 
     router.use(authenticate);
 

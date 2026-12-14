@@ -1416,6 +1416,11 @@ export default class LobbyView {
         this._activityTick = null;
         this.modeLiveEls = new Map();
 
+        // Mode-card fee figures, kept so refreshFeeDisplays()
+        // can repaint them when the configured fee arrives
+        // (2026-12-14): id -> { prizeEl, subEl }.
+        this.modeFeeEls = new Map();
+
         // Shared in-flight promise. A second refreshBalance()
         // while one is running returns the SAME promise rather
         // than issuing a second request.
@@ -1752,11 +1757,12 @@ export default class LobbyView {
             card.appendChild(art);
 
             const info = el("span", "p3d-lobby__mode-info");
-            info.appendChild(el("span", "p3d-lobby__mode-prize",
-                `WIN ${modeWinnerMultiple(mode.size)}`));
+            const modePrize = el("span", "p3d-lobby__mode-prize",
+                `WIN ${modeWinnerMultiple(mode.size)}`);
+            info.appendChild(modePrize);
             info.appendChild(
                 el("span", "p3d-lobby__mode-name", mode.title));
-            info.appendChild(el("span", "p3d-lobby__mode-sub",
+            const modeSub = el("span", "p3d-lobby__mode-sub",
                 // Plain words (2026-12-08): "Pot 2× · winner 1.8×"
                 // needed working out. The figure is the same one,
                 // from the same function.
@@ -1767,7 +1773,10 @@ export default class LobbyView {
                 // The fee is said on the card (2026-12-08): 1.8x is
                 // what is left of a 2x pot, and a player should not
                 // have to work out where the rest went.
-                `of your entry · after ${platformFeePercentText()} fee`));
+                `of your entry · after ${platformFeePercentText()} fee`);
+            info.appendChild(modeSub);
+            this.modeFeeEls.set(mode.id,
+                { prizeEl: modePrize, subEl: modeSub });
 
             // Who is in this mode right now, from the server's
             // counts. Empty - and hidden - until they arrive.
@@ -2089,12 +2098,14 @@ export default class LobbyView {
 
         card.appendChild(live);
 
-        card.appendChild(
-            // "after 10% fee" (2026-12-08): the figure under this
-            // label is the pot less the fee, and now says so.
-            el("div", "p3d-room__prize-label",
-                `WINNER GETS · AFTER ${platformFeePercentText()} FEE`)
-        );
+        // "after 10% fee" (2026-12-08): the figure under this
+        // label is the pot less the fee, and now says so. The
+        // percent is the configured fee once it has been
+        // fetched (2026-12-14); refreshFeeDisplays repaints it.
+        const prizeLabel = el("div", "p3d-room__prize-label",
+            `WINNER GETS · AFTER ${platformFeePercentText()} FEE`);
+
+        card.appendChild(prizeLabel);
 
         const prize = el(
             "div",
@@ -2122,6 +2133,7 @@ export default class LobbyView {
             cardEl: card,
             feeEl: fee,
             prizeEl: prize,
+            prizeLabelEl: prizeLabel,
             liveEl: live,
             button,
             lockEl: lock,
@@ -3044,6 +3056,41 @@ export default class LobbyView {
         } else {
             host.children = nodes;
         }
+
+    }
+
+    /**
+     * Repaints every fee figure at the current display fee
+     * (StakeConfig.setDisplayFeeBps, fed by GET /api/lobby/fee
+     * at startup): mode cards, venue prize labels and prizes,
+     * the mode summary and PLAY AGAIN. Text only; called once
+     * the fetch lands, never blocks play (2026-12-14).
+     */
+    refreshFeeDisplays() {
+
+        for (const mode of LOBBY_MODES) {
+            const els = this.modeFeeEls.get(mode.id);
+            if (!els) continue;
+            els.prizeEl.textContent =
+                `WIN ${modeWinnerMultiple(mode.size)}`;
+            els.subEl.textContent =
+                `of your entry · after ${platformFeePercentText()} fee`;
+        }
+
+        for (const room of this.rooms.values()) {
+            if (room.prizeLabelEl) {
+                room.prizeLabelEl.textContent =
+                    `WINNER GETS · AFTER ${platformFeePercentText()} FEE`;
+            }
+            this._paintPrize(room);
+        }
+
+        const mode = this.currentMode();
+        if (mode) {
+            this._applyMode(mode);
+        }
+
+        this._applyPlayAgain();
 
     }
 

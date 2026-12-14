@@ -2036,7 +2036,9 @@ try {
     // destinations, drills, Facebook/Google sign-in, fairplay,
     // friends, league, missions, notifications, replays,
     // rewards, seasons, and the tournament/challenge additions).
-    // The extraction now reads 153 routes in 30 files, and N8b
+    // The extraction now reads 154 routes in 30 files (the
+    // 154th is lobby GET /fee, 14 Dec 2026, reviewed in N8b),
+    // and N8b
     // pins that table whole - a new route file still fails
     // there, and a file removed here still fails this check.
     check("I8 the route extraction is not vacuous",

@@ -57,7 +57,120 @@ export function toActivity(payload) {
 
 }
 
+/**
+ * The public fee answer, or null. Exactly the documented
+ * shape: success plus an integer fee inside the admin bounds
+ * (0-5000 bps, PlatformConfigService). Anything else - a
+ * string, a float, a fee outside the bounds - is refused
+ * whole, and the caller keeps the 1000 display default.
+ */
+export function toPlatformFee(payload) {
+
+    if (!payload || payload.success !== true ||
+        !Number.isInteger(payload.feeBps) ||
+        payload.feeBps < 0 || payload.feeBps > 5000) {
+        return null;
+    }
+
+    return { feeBps: payload.feeBps };
+
+}
+
+// The configured fee, fetched once and cached for the page:
+// it changes only when an admin changes it, and a reload
+// re-reads it. A failed fetch is NOT cached - the next call
+// asks again - but concurrent calls share one request.
+let feeCache = null;
+let feePending = null;
+
+/** Test seam: forget the cached fee. */
+export function resetPlatformFeeCache() {
+    feeCache = null;
+    feePending = null;
+}
+
 const LobbyClient = {
+
+    /**
+     * The platform fee the lobby displays (2026-12-14):
+     * GET /api/lobby/fee, public, fee bps only. Never blocks
+     * gameplay - every failure comes back { ok: false } and
+     * the display keeps its 1000 bps default.
+     *
+     * @returns {Promise<{ok: true, feeBps: number} |
+     *                    {ok: false, reason: string}>}
+     */
+    async getPlatformFee() {
+
+        if (feeCache !== null) {
+            return { ok: true, feeBps: feeCache };
+        }
+
+        if (feePending) {
+            return feePending;
+        }
+
+        feePending = (async () => {
+
+            const controller = typeof AbortController !== "undefined"
+                ? new AbortController()
+                : null;
+
+            const timer = controller
+                ? setTimeout(
+                    () => controller.abort(), REQUEST_TIMEOUT_MS)
+                : null;
+
+            try {
+
+                const response = await fetch(
+                    `${API_BASE}/lobby/fee`, {
+                        method: "GET",
+                        signal: controller
+                            ? controller.signal : undefined
+                    });
+
+                const payload = await response.json()
+                    .catch(() => null);
+                const fee = response.ok
+                    ? toPlatformFee(payload) : null;
+
+                if (!fee) {
+                    return {
+                        ok: false,
+                        reason: "UNAVAILABLE",
+                        status: response.status
+                    };
+                }
+
+                feeCache = fee.feeBps;
+
+                return { ok: true, feeBps: fee.feeBps };
+
+            } catch (error) {
+
+                return {
+                    ok: false,
+                    reason: error && error.name === "AbortError"
+                        ? "TIMEOUT"
+                        : "NETWORK"
+                };
+
+            } finally {
+
+                if (timer) {
+                    clearTimeout(timer);
+                }
+
+                feePending = null;
+
+            }
+
+        })();
+
+        return feePending;
+
+    },
 
     /** @returns {Promise<{ok: true, asOf, tables} | {ok: false, reason}>} */
     async getActivity() {

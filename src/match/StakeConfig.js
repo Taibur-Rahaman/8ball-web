@@ -56,6 +56,59 @@ export const PLATFORM_FEE_BPS = 1000;
 
 const BPS_DIVISOR = 10_000;
 
+// ---- THE DISPLAYED FEE (2026-12-14) ----
+//
+// Since migration 056 the fee settlement charges is
+// admin-configurable (PlatformConfigService, default 1000,
+// bounds 0-5000). The figures in this file are DISPLAY only,
+// so they must follow the configured value or the lobby
+// advertises a prize settlement will not pay. main3d fetches
+// the public fee (GET /api/lobby/fee, fee bps only - the
+// win-target bands never leave the server, decision #9) once
+// at startup and hands it to setDisplayFeeBps(); every helper
+// below then works at that fee. Until the fetch lands - and
+// forever if it fails - the display fee is the 1000 default,
+// and nothing blocks on the fetch.
+export const DISPLAY_FEE_BPS_MIN = 0;
+export const DISPLAY_FEE_BPS_MAX = 5000;
+
+let displayFeeBps = PLATFORM_FEE_BPS;
+
+/** The fee every display figure below is worked out at. */
+export function getDisplayFeeBps() {
+    return displayFeeBps;
+}
+
+/**
+ * Adopt the server's configured fee for display. Only an
+ * integer inside the admin bounds (0-5000, the same bounds
+ * PlatformConfigService enforces) is accepted; anything else
+ * leaves the current display fee untouched.
+ *
+ * @returns {boolean} whether the value was adopted
+ */
+export function setDisplayFeeBps(bps) {
+    if (!Number.isInteger(bps) ||
+        bps < DISPLAY_FEE_BPS_MIN || bps > DISPLAY_FEE_BPS_MAX) {
+        return false;
+    }
+    displayFeeBps = bps;
+    return true;
+}
+
+/** Back to the 1000 default (tests, and a fresh page). */
+export function resetDisplayFeeBps() {
+    displayFeeBps = PLATFORM_FEE_BPS;
+}
+
+/** A caller-supplied fee, or the display fee when unusable. */
+function feeOrDisplay(bps) {
+    return Number.isInteger(bps) &&
+        bps >= DISPLAY_FEE_BPS_MIN && bps <= DISPLAY_FEE_BPS_MAX
+        ? bps
+        : displayFeeBps;
+}
+
 /**
  * Two players, one pot.
  *
@@ -285,11 +338,11 @@ export function potUnits(tier) {
  * @param {object} tier
  * @returns {number} smallest units
  */
-export function platformFeeUnits(tier) {
+export function platformFeeUnits(tier, feeBps) {
 
     const pot = potUnits(tier);
 
-    return Math.floor((pot * PLATFORM_FEE_BPS) / BPS_DIVISOR);
+    return Math.floor((pot * feeOrDisplay(feeBps)) / BPS_DIVISOR);
 
 }
 
@@ -302,8 +355,8 @@ export function platformFeeUnits(tier) {
  * @param {object} tier
  * @returns {number} smallest units
  */
-export function winnerPrizeUnits(tier) {
-    return potUnits(tier) - platformFeeUnits(tier);
+export function winnerPrizeUnits(tier, feeBps) {
+    return potUnits(tier) - platformFeeUnits(tier, feeBps);
 }
 
 // ============================================================
@@ -338,12 +391,12 @@ export function findMode(id) {
  * server floors it (MatchSettlementService / netPoolUnits).
  * Display only - the server computes the real payout.
  */
-export function modePrizeUnits(entryFeeUnits, size) {
+export function modePrizeUnits(entryFeeUnits, size, feeBps) {
     if (!Number.isInteger(entryFeeUnits) || !Number.isInteger(size)) {
         return 0;
     }
     const pot = entryFeeUnits * size;
-    return pot - Math.floor((pot * PLATFORM_FEE_BPS) / BPS_DIVISOR);
+    return pot - Math.floor((pot * feeOrDisplay(feeBps)) / BPS_DIVISOR);
 }
 
 /**
@@ -351,15 +404,25 @@ export function modePrizeUnits(entryFeeUnits, size) {
  * PLATFORM_FEE_BPS every prize figure here is worked out with, so
  * the words and the numbers cannot disagree (2026-12-08).
  */
-export function platformFeePercentText() {
-    const percent = PLATFORM_FEE_BPS / 100;
-    return `${Number.isInteger(percent) ? percent : percent.toFixed(2)}%`;
+export function platformFeePercentText(feeBps) {
+    const percent = feeOrDisplay(feeBps) / 100;
+    const text = Number.isInteger(percent)
+        ? String(percent)
+        : percent.toFixed(2).replace(/0$/, "");
+    return `${text}%`;
 }
 
 /** "1.8×", "3.6×" ... the winner's multiple of the entry. */
-export function modeWinnerMultiple(size) {
-    const multiple = (size * (BPS_DIVISOR - PLATFORM_FEE_BPS)) / BPS_DIVISOR;
-    return `${Number.isInteger(multiple) ? multiple : multiple.toFixed(1)}×`;
+export function modeWinnerMultiple(size, feeBps) {
+    const multiple =
+        (size * (BPS_DIVISOR - feeOrDisplay(feeBps))) / BPS_DIVISOR;
+    // Exact to 4dp (size x bps); trailing zeros trimmed so the
+    // default still reads "1.8x" and a 250 bps fee reads "1.95x",
+    // never a rounded "2.0x" the pot does not pay.
+    const text = Number.isInteger(multiple)
+        ? String(multiple)
+        : multiple.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+    return `${text}×`;
 }
 
 /**
@@ -413,7 +476,7 @@ export function shortfallUnits(tier, balanceUnits) {
  * @param {number} balanceUnits - may be non-integer/unknown.
  * @returns {Array<object>}
  */
-export function describeStakes(balanceUnits) {
+export function describeStakes(balanceUnits, feeBps) {
 
     return STAKE_TIERS.map((tier) => {
 
@@ -424,7 +487,7 @@ export function describeStakes(balanceUnits) {
             id: tier.id,
             entryFeeUnits: tier.entryFeeUnits,
             potUnits: potUnits(tier),
-            prizeUnits: winnerPrizeUnits(tier),
+            prizeUnits: winnerPrizeUnits(tier, feeBps),
             environment: tier.environment,
 
             // null means "balance unknown" - render it playable
