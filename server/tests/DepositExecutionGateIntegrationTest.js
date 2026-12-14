@@ -2742,9 +2742,10 @@ check("M8d the posture is derived, not a literal",
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
-    check("M12 fifty-nine migrations, CP252 added none and "
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    check("M12 sixty migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 59, String(migrations.n));
+        migrations.n === 60, String(migrations.n));
 }
 
 

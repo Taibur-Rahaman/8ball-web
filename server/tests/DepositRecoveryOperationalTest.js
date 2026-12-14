@@ -2417,14 +2417,15 @@ check("T5 the retryable and terminal sets are unchanged",
 // 058 added deliberately; count/highest re-pointed 57 -> 58,
 // 009 still the only gap.
 // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+// RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
 check("T6 no migration was added BY CP255 - the count is "
-    + "fifty-nine, and 033 is CP257's; 034-055 were added by "
+    + "sixty, and 033 is CP257's; 034-055 were added by "
     + "later work",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 59 &&
+        return files.length === 60 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 

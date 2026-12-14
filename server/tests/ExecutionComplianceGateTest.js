@@ -2070,9 +2070,10 @@ if (!permission.ok) {
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
-    check("S1 fifty-nine migrations, CP250 added none and "
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    check("S1 sixty migrations, CP250 added none and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 59, String(migrations.rows[0].n));
+        migrations.rows[0].n === 60, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2188,9 +2189,9 @@ if (!permission.ok) {
     // by later work (latest: 053, 054, 055).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S14 fifty-nine migration files, highest is 060",
-        migrationFiles.length === 59 &&
-        numbers[numbers.length - 1] === 60);
+    check("S14 sixty migration files, highest is 061",
+        migrationFiles.length === 60 &&
+        numbers[numbers.length - 1] === 61);
 
     check("S15 009 is still the only gap",
         [...Array(34).keys()].filter(

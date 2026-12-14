@@ -443,6 +443,7 @@ check("A9 commerciallyMoneyRailReady is false",
 // 058 added deliberately; count/highest re-pointed 57 -> 58,
 // 009 still the only gap.
 // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+// RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
 check("A10 isAnyMoneyMovementEnabled() is false",
     rails.isAnyMoneyMovementEnabled() === false);
 
@@ -453,12 +454,12 @@ check("A10 isAnyMoneyMovementEnabled() is false",
 // in its same position (files[32]); 009 is still absent.
 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-check("A11 fifty-nine migrations, and 009 is still absent",
+check("A11 sixty migrations, and 009 is still absent",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 59 &&
+        return files.length === 60 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => f.startsWith("009"));
     })());
@@ -466,11 +467,11 @@ check("A11 fifty-nine migrations, and 009 is still absent",
 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 
 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-check("A12 a FRESH scratch database applied all fifty-nine "
+check("A12 a FRESH scratch database applied all sixty "
     + "in order - the upgraded and fresh schemas agree",
     await count(
         `SELECT count(*)::int AS n FROM schema_migrations`)
-        === 59);
+        === 60);
 
 check("A13 and this fresh database holds NO real deposits",
     await count(`SELECT count(*)::int AS n FROM payment_events`)
@@ -2434,9 +2435,9 @@ section("M. Phase 10 - the database constraints");
     // CP258 itself still added no migration, which is the claim.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("M10 CP258 added NO migration - fifty-nine now",
+    check("M10 CP258 added NO migration - sixty now",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 59);
+            .filter((f) => f.endsWith(".sql")).length === 60);
 }
 
 
