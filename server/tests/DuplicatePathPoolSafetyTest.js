@@ -1983,9 +1983,10 @@ section("L. Phase 19/21 - posture, security, and what CP265 "
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     check("L8 migrations = 55 and CP265 added none",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 60);
+            .filter((f) => f.endsWith(".sql")).length === 64);
 
     // ---- SECURITY GATE ON THE CHANGED PATH ----
 

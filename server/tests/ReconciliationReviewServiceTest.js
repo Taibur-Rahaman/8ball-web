@@ -709,8 +709,14 @@ check("Z4 the reconciliation operator surface is its own router; the "
     // separately gated PLATFORM_ADMIN (AffiliateTrackingTest
     // H3-H5). Not the reconciliation operator surface, which
     // is unchanged.
+    // 31 -> 33 (2026-12-15, Wave 3): adminInfluencer.routes.js
+    // (partner accounts, registered inside the PLATFORM_ADMIN
+    // admin router, ships disabled) and preferences.routes.js
+    // (own Settings copy behind authenticate). Neither is
+    // the reconciliation operator surface, which is
+    // unchanged.
     fs.readdirSync(path.join(REPO_ROOT, "server/routes"))
-        .filter((n) => n.endsWith(".js")).length === 31 &&
+        .filter((n) => n.endsWith(".js")).length === 33 &&
     fs.existsSync(path.join(REPO_ROOT,
         "server/routes/reconciliation.routes.js")) &&
     !/reconciliation/i.test(read("server/routes/admin.routes.js")));

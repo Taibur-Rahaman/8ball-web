@@ -328,8 +328,11 @@ await withScratchDatabase(async (name) => {
             roundedWinningsUnits(-9) === 0 &&
             roundedWinningsUnits("junk") === 0);
 
-        check("E11 account-type exclusion is a stub until 062",
-            LEADERBOARD_EXCLUDED_ACCOUNT_TYPES.length === 0);
+        // 062 landed (Wave 3): the stub is active and
+        // partner accounts are excluded from the board.
+        check("E11 account-type exclusion active since 062",
+            JSON.stringify(LEADERBOARD_EXCLUDED_ACCOUNT_TYPES) ===
+                JSON.stringify(["influencer"]));
 
         section("F. prize winnings reach total_winnings");
 
