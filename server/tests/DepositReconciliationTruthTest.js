@@ -434,12 +434,13 @@ section("A. Phase 0 - the frozen baseline, re-measured");
 // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
 // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
 // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
-check("A1 sixty-four migrations, and CP259 added none",
+// RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
+check("A1 sixty-five migrations, and CP259 added none",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 64 &&
+        return files.length === 65 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => f.startsWith("009")) &&
             // 13 Dec 2026 RE-BASELINE (cluster A): re-pointed
@@ -450,7 +451,7 @@ check("A1 sixty-four migrations, and CP259 added none",
             // 14 Dec 2026 RE-BASELINE (deposit-window skins,
             // decision #13): 057 exists deliberately, guard
             // re-points at 058.
-            !files.some((f) => f.startsWith("065"));
+            !files.some((f) => f.startsWith("066"));
     })());
 
 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
@@ -459,7 +460,7 @@ check("A1 sixty-four migrations, and CP259 added none",
 check("A2 the fresh scratch applied the whole chain",
     await count(
         `SELECT count(*)::int AS n FROM schema_migrations`)
-        === 64);
+        === 65);
 
 check("A3 and it is genuinely FRESH - no rows of any "
     + "provenance: not production data, not a fixture, not a "
@@ -2606,7 +2607,7 @@ section("N. Phase 13 - database truth on a fresh chain");
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("N7 CP259 added NO migration",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 64);
+            .filter((f) => f.endsWith(".sql")).length === 65);
 }
 
 
@@ -2776,7 +2777,7 @@ check("P7 financial disposition = "
             .filter((f) => f.endsWith(".js")).length === 18 &&
         Object.keys(contract).length === 26 &&
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 64);
+            .filter((f) => f.endsWith(".sql")).length === 65);
 
 check("P9 CP259 cannot CREDIT, REFUND or PAYOUT - all three "
     + "are refused acts with named grounds",
