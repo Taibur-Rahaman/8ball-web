@@ -22,7 +22,8 @@
 
 import GlobalChatView, {
     shouldAutoScroll,
-    escapeHtml
+    escapeHtml,
+    isWinningCardMessage
 } from "../ui/GlobalChatView.js";
 import { makeDocument, findByClass } from "../ui/tests/ProgressionUiTestSupport.js";
 
@@ -324,6 +325,73 @@ section("E report / block / hidden");
     check("E16 a live hide removes the message",
         liveView.messages.length === 0 &&
         liveView.listEl.children.length === 0);
+}
+
+// ---- F: winning cards, kind 'winning' + legacy system ----
+
+section("F winning cards");
+
+{
+    const view = new GlobalChatView({
+        document: makeDocument(),
+        chatClient: {
+            listRecent: async () => ({ messages: [] }),
+            listBlocks: async () => ({ blocks: [] })
+        },
+        getSocket: () => null
+    });
+    const winning = {
+        id: "w1", username: "RahimRocks42",
+        body: "RahimRocks42 beat Kar### and won 1.8 USDT — " +
+            "share your own winning card after a match.",
+        kind: "winning",
+        createdAt: new Date().toISOString()
+    };
+    const legacy = {
+        id: "w0", username: "OldWinner",
+        body: "WINNER: OldWinner beat Kar### — " +
+            "share your own winning card after a match.",
+        kind: "system",
+        createdAt: new Date().toISOString()
+    };
+    const plainSystem = {
+        id: "s1", username: null, body: "Slow mode is on.",
+        kind: "system",
+        createdAt: new Date().toISOString()
+    };
+    const forged = {
+        id: "m9", username: "Cheat",
+        body: "WINNER: Cheat beat everyone",
+        kind: "message",
+        createdAt: new Date().toISOString()
+    };
+
+    check("F1 kind winning is a winning card",
+        isWinningCardMessage(winning) === true);
+    check("F2 legacy system/WINNER row still is",
+        isWinningCardMessage(legacy) === true);
+    check("F3 plain system and player WINNER text are not",
+        isWinningCardMessage(plainSystem) === false &&
+        isWinningCardMessage(forged) === false &&
+        isWinningCardMessage(null) === false);
+
+    const node = view._messageNode(winning);
+    check("F4 winning kind renders the gold card, body only",
+        /p3d-chat__msg--winning/.test(node.className) &&
+        !/p3d-chat__msg--system/.test(node.className) &&
+        node.textContent === winning.body &&
+        findByClass(node, "p3d-chat__mini").length === 0,
+        node.className);
+    const legacyNode = view._messageNode(legacy);
+    check("F5 legacy row renders the same gold card",
+        /p3d-chat__msg--winning/.test(legacyNode.className) &&
+        legacyNode.textContent === legacy.body,
+        legacyNode.className);
+
+    view.messages = [winning];
+    view._renderStrip();
+    check("F6 winning card keeps the strip slot system had",
+        view.stripEl.textContent === winning.body);
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

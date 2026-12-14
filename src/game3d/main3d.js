@@ -205,6 +205,11 @@ function paintSeatAvatars(players) {
             typeof gameplay.hud.setSeatAvatars === "function") {
             gameplay.hud.setSeatAvatars(players);
         }
+        // Partner chips (§8, Wave 4) ride the same roster.
+        if (gameplay && gameplay.hud &&
+            typeof gameplay.hud.setSeatPartnerBadges === "function") {
+            gameplay.hud.setSeatPartnerBadges(players);
+        }
     } catch (error) {
         console.error("[avatar] cards failed:", error && error.message);
     }

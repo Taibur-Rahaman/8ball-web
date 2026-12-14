@@ -35,9 +35,23 @@ export function isPartnerAccount(subject) {
         return false;
     }
 
-    return subject.accountType === ACCOUNT_TYPE_INFLUENCER ||
-        subject.account_type === ACCOUNT_TYPE_INFLUENCER ||
-        Boolean(subject.partnerBadge);
+    // Wave 4 merge fix (2026-12-15): an explicit account type
+    // decides. The configured badge LABEL is fetched for every
+    // seat in a match, so its mere presence must not mark an
+    // ordinary player as a partner (ShotClock 5c.6 caught
+    // player seats carrying "Partner"). Only a payload with
+    // no type at all may infer partnership from a badge.
+    const type = typeof subject.accountType === "string"
+        ? subject.accountType
+        : typeof subject.account_type === "string"
+            ? subject.account_type
+            : null;
+
+    if (type !== null) {
+        return type === ACCOUNT_TYPE_INFLUENCER;
+    }
+
+    return Boolean(subject.partnerBadge);
 
 }
 

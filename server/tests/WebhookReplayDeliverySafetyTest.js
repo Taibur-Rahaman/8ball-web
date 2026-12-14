@@ -2983,10 +2983,11 @@ section("R. Phase 18 - is a new replay contract justified?");
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
+    // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
     check("R7 CP264 ADDED NO MIGRATION - the count is "
-        + "sixty-four after later work, and 009 is still absent",
+        + "sixty-five after later work, and 009 is still absent",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 64 &&
+            .filter((f) => f.endsWith(".sql")).length === 65 &&
         !fs.readdirSync(path.join(ROOT, "database/migrations"))
             .some((f) => f.startsWith("009")));
 

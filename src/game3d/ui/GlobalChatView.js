@@ -1,4 +1,5 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import { paintBadge } from "./badges.js";
 
 // ============================================================
 // GLOBAL CHAT VIEW (2026-12-12, Phase 1)
@@ -118,8 +119,9 @@ const CSS = `
     border-left: 2px solid var(--ch-gold);
     padding-left: 8px;
 }
-/* §6 winning card: a system line the server posted for a
-   verified win (WINNER: prefix) - gold card, not italic dim. */
+/* §6 winning card: kind 'winning' since migration 065 (the
+   legacy system/WINNER: rows render the same) - gold card,
+   not italic dim. */
 .p3d-chat__msg--winning {
     border-left: 2px solid var(--ch-gold);
     padding: 6px 8px;
@@ -130,6 +132,13 @@ const CSS = `
 .p3d-chat__name {
     color: var(--ch-lime);
     font-weight: 700;
+}
+.p3d-chat__featured-badge {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-right: 5px;
+    vertical-align: -4px;
 }
 .p3d-chat__time {
     color: var(--ch-dim);
@@ -280,6 +289,17 @@ export function escapeHtml(text) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+}
+
+/** §6 winning card, either era: kind 'winning' (065), or a
+ * legacy Wave 2 system row recognised by its WINNER: prefix
+ * (gone within the 24h retention). Pure, for the suite. */
+export function isWinningCardMessage(message) {
+    return Boolean(message) && (
+        message.kind === "winning" ||
+        (message.kind === "system" &&
+            typeof message.body === "string" &&
+            message.body.startsWith("WINNER: ")));
 }
 
 export default class GlobalChatView {
@@ -756,7 +776,10 @@ export default class GlobalChatView {
                 "p3d-chat__strip p3d-chat__strip--challenge";
             return;
         }
-        const system = this.messages.filter((m) => m.kind === "system");
+        // Winning cards shared the system strip slot when they
+        // rode kind 'system'; kind 'winning' keeps that place.
+        const system = this.messages.filter(
+            (m) => m.kind === "system" || m.kind === "winning");
         const latest = system[system.length - 1];
         this.stripEl.textContent = latest
             ? latest.body
@@ -770,7 +793,9 @@ export default class GlobalChatView {
         if (this.messages.length > 50) {
             this.messages.splice(0, this.messages.length - 50);
         }
-        if (message.kind === "system" || message.kind === "challenge") {
+        if (message.kind === "system" ||
+            message.kind === "challenge" ||
+            message.kind === "winning") {
             this._renderStrip();
         }
         if (!this.listEl) {
@@ -803,24 +828,33 @@ export default class GlobalChatView {
     }
 
     _messageNode(message) {
-        // §6: winning cards ride kind 'system' (a distinct kind
-        // needs a migration) and are recognised by the server's
-        // WINNER: prefix for card styling only.
-        const isWinningCard = message.kind === "system" &&
-            typeof message.body === "string" &&
-            message.body.startsWith("WINNER: ");
+        // §6: kind 'winning' since 065; legacy system/WINNER:
+        // rows render as the same gold card (isWinningCardMessage).
+        const isWinningCard = isWinningCardMessage(message);
         const node = this._el("div",
             "p3d-chat__msg" +
             (message.kind === "system" ? " p3d-chat__msg--system" : "") +
             (message.kind === "challenge" ? " p3d-chat__msg--challenge" : "") +
             (isWinningCard ? " p3d-chat__msg--winning" : ""));
-        if (message.kind === "system") {
+        if (message.kind === "system" || message.kind === "winning") {
             node.textContent = message.body;
             return node;
         }
         const name = this._el("span", "p3d-chat__name",
             `${message.username || "Player"}: `);
         const body = this._el("span", null, message.body);
+        // Featured badge chip beside the name (plan §3,
+        // Wave 4): the author's slot-1 badge, cosmetic;
+        // absent/unknown draws nothing. Player speech only -
+        // system lines returned above, challenge cards are
+        // server speech with a null badge.
+        if (message.kind === "message" && message.featuredBadge) {
+            const chip = this._el(
+                "span", "p3d-chat__featured-badge");
+            if (paintBadge(chip, message.featuredBadge)) {
+                node.append(chip);
+            }
+        }
         node.append(name, body);
         if (message.createdAt) {
             const time = new Date(message.createdAt);
@@ -831,8 +865,9 @@ export default class GlobalChatView {
                     })));
             }
         }
-        // Player speech only: system lines and challenge cards
-        // are server speech and cannot be reported or blocked.
+        // Player speech only: system lines, challenge cards and
+        // winning cards are server speech and cannot be
+        // reported or blocked.
         // The view does not know who the signed-in player is,
         // so it offers the actions on every player message and
         // lets the server refuse your own - the status line

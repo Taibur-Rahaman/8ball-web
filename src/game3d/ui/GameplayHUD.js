@@ -1,5 +1,8 @@
 import { paintAvatar } from "./avatars.js";
 import {
+    partnerBadgeLabel
+} from "../../../shared/identity/partnerBadge.js";
+import {
     buildHudModel,
     buildShotMessage
 } from "./HudModel.js";
@@ -117,6 +120,19 @@ const CSS = `
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+.p3d-player__partner-badge {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 176, 66, 0.65);
+    color: #ffb042;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.p3d-player__partner-badge--off { display: none; }
 
 .p3d-player__turn {
     flex: 0 0 100%;
@@ -1151,9 +1167,14 @@ export default class GameplayHUD {
 
             const avatar = el("div", "p3d-player__avatar", `P${id}`);
             const name = el("div", "p3d-player__name", `Player ${id}`);
+            // Partner mark (§8, Wave 4) beside the seat name;
+            // hidden until setSeatPartnerBadges marks a seat.
+            const partner = el("span",
+                "p3d-player__partner-badge " +
+                "p3d-player__partner-badge--off", "");
             const turn = el("div", "p3d-player__turn", "YOUR TURN");
 
-            top.append(avatar, name, turn);
+            top.append(avatar, name, partner, turn);
 
             const row = el("div", "p3d-player__row");
 
@@ -1185,8 +1206,8 @@ export default class GameplayHUD {
             this.playersEl.appendChild(panel);
 
             return {
-                panel, avatar, name, turn, dot, groupText, balls, eight,
-                status, chips, chipsKey: null
+                panel, avatar, name, partner, turn, dot, groupText,
+                balls, eight, status, chips, chipsKey: null
             };
 
         });
@@ -1221,6 +1242,46 @@ export default class GameplayHUD {
             if (panel && panel.avatar) {
                 paintAvatar(panel.avatar, bySeat.get(index + 1), `P${index + 1}`);
             }
+        });
+
+    }
+
+    /**
+     * Partner chip beside each seat name (plan §8, Wave 4).
+     * Display only, from the same match roster as the avatars
+     * ({seatNumber, accountType, partnerBadge}); a watcher
+     * sees it beside the masked seat name, a seated player
+     * beside both names. Ordinary seats - and an empty list,
+     * the reset - show nothing. Inert while nobody is marked.
+     */
+    setSeatPartnerBadges(players = []) {
+
+        if (!Array.isArray(this.panels)) {
+            return;
+        }
+
+        const bySeat = new Map();
+
+        for (const entry of Array.isArray(players) ? players : []) {
+            if (entry && Number.isInteger(entry.seatNumber)) {
+                bySeat.set(entry.seatNumber,
+                    partnerBadgeLabel(entry));
+            }
+        }
+
+        this.panels.forEach((panel, index) => {
+
+            if (!panel || !panel.partner) {
+                return;
+            }
+
+            const label = bySeat.get(index + 1) || null;
+
+            panel.partner.textContent = label || "";
+            panel.partner.className =
+                "p3d-player__partner-badge" +
+                (label ? "" : " p3d-player__partner-badge--off");
+
         });
 
     }
