@@ -222,9 +222,12 @@ await withScratchDatabase(async (name) => {
         // 2026-12-08: `playing` - true while the friend is seated at
         // a live match, so the list can offer WATCH. A yes or no
         // from the server's memory; nothing about the match itself.
+        // Wave 4 (2026-12-15) re-baseline: + featuredBadge
+        // (slot-1 badge beside the lobby name; null, no shelf).
         check("E3 cards hold public fields only",
             Object.keys(annList.friends[0]).sort().join(",") ===
-                "avatar,fromFacebook,id,level,online,playing,rank,rating,username" &&
+                "avatar,featuredBadge,fromFacebook,id,level,online,playing,rank,rating,username" &&
+            annList.friends[0].featuredBadge === null &&
             annList.friends[0].playing === false);
 
         const order = await FriendshipService.list(db, dan.id, {

@@ -362,7 +362,10 @@ section("C. the client walks into the EXISTING gameplay");
         + "beginWatching");
 
     check("C3 the table still opens on paidGame:started",
-        /onPaidGameStarted = \(\) => startNetworkMatch\(\)/
+        // Step 28 (decision #4): handler holds only a rejoinable
+        // live match behind the lobby card; all other starts
+        // still open the table on paidGame:started.
+        /onPaidGameStarted = \(\) => \{[\s\S]{0,400}startNetworkMatch\(\);\s*\};/
             .test(main));
 
     check("C4 a bracket game-over returns to the tournament",
@@ -667,8 +670,12 @@ section("D. against real PostgreSQL");
             // branches on is the one just satisfied above:
             // allPlayersReady, which was false forever while the
             // seat limit said 8.
+            // RE-BASELINED 2026-12-15 (Wave 4 badge chips): the
+            // best-effort partner-label fetch sits in this branch
+            // before createPaidGameSession, so the source window
+            // widens 900 -> 1600; the claim is unchanged.
             check("D2b paidGame:started fires on allPlayersReady",
-                /if \(result\.allPlayersReady\)[\s\S]{0,900}createPaidGameSession/
+                /if \(result\.allPlayersReady\)[\s\S]{0,1600}createPaidGameSession/
                     .test(serverSrc) &&
                 /paidGame:started/.test(serverSrc),
                 "the branch this ready-up just entered");

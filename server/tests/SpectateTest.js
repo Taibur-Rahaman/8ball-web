@@ -55,7 +55,10 @@ console.log("C. what a watcher is told about a seat");
 {
     const s = publicSeat(seat("a", 1));
     check("C1 a masked name and a look (both seats are opponents to a watcher)", s.userId === "a" && s.seatNumber === 1 && s.username === "A###" && s.avatar === "crown" && s.cueSkin === "neon" && s.rating === 1200 && publicSeat(seat("rahimrocks42", 2)).username === "RAH###");
-    check("C2 exactly six fields: no socket id, no money", Object.keys(s).sort().join() === "avatar,cueSkin,rating,seatNumber,userId,username");
+    // Wave 4 (2026-12-15) re-baseline: + accountType/partnerBadge
+    // (plan §8 partner mark beside the masked seat; inert
+    // player/null while nobody is marked). Still no socket/money.
+    check("C2 exactly eight fields: no socket id, no money", Object.keys(s).sort().join() === "accountType,avatar,cueSkin,partnerBadge,rating,seatNumber,userId,username" && s.accountType === "player" && s.partnerBadge === null);
     check("C3 odd values become nothing, not a guess", publicSeat({ userId: "a", seatNumber: 1, username: 5, rating: "x" }).username === null && publicSeat({ userId: "a", seatNumber: 1, rating: "x" }).rating === null);
     // C4, WS5 + §9 (2026-12-15): the module has no socket,
     // database or balance in it, and its one import is the
@@ -69,9 +72,14 @@ console.log("C. what a watcher is told about a seat");
         .slice(0, stripped.indexOf("export function isHighStakeSession")) +
         stripped.slice(stripped.indexOf("export function highStakeWatchVerdict"),
             stripped.indexOf("export function publicWatchMatch"));
-    check("C4 no socket/database/balance; one mask import; the fee is read only to admit and list",
-        (module_.match(/^import .*$/gm) || []).join() ===
-            'import { maskUsername } from "../../shared/identity/maskUsername.js";' &&
+    // Wave 4 re-baseline: second import is the partner-badge
+    // label resolver (shared, pure) beside the mask.
+    check("C4 no socket/database/balance; mask + partner-label imports; the fee is read only to admit and list",
+        (module_.match(/^import .*$/gm) || []).join("") ===
+            'import { maskUsername } from "../../shared/identity/maskUsername.js";import {' &&
+        module_.includes(
+            '} from "../../shared/identity/partnerBadge.js";') &&
+        /partnerBadgeLabel/.test(module_) &&
         !/pgPool|\.query\(|socket\.|balance/.test(stripped) &&
         !/entryFee/.test(withoutFeeReaders) &&
         /entryFee/.test(stripped));

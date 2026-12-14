@@ -491,11 +491,12 @@ section("A. Phase 0 - database provenance freeze");
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
+    // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
     check("A4 the full migration chain really ran - all 55 "
         + "migrations are present on disk and the fifth "
         + "subject column exists in the live schema",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 64 &&
+            .filter((f) => f.endsWith(".sql")).length === 65 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -2985,7 +2986,7 @@ section("R. Phase 17 - production posture, unchanged");
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("R12 migrations = 55, unchanged by CP260",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 64);
+            .filter((f) => f.endsWith(".sql")).length === 65);
 }
 
 // ============================================================

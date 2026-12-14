@@ -125,6 +125,11 @@ async function runPure() {
             accountType: "influencer", partnerBadge: "Creator"
         }) === "Creator" &&
         badge.partnerBadgeLabel({ accountType: "player" }) === null &&
+        // Wave 4 merge: the configured label rides every seat;
+        // it must not mark an ordinary player as a partner.
+        badge.partnerBadgeLabel({
+            accountType: "player", partnerBadge: "Partner"
+        }) === null &&
         badge.isPartnerAccount("influencer") === true &&
         badge.isPartnerAccount({ account_type: "player" }) === false);
 

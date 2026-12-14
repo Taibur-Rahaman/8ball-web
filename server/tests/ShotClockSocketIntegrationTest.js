@@ -574,10 +574,16 @@ try {
             check("5c.5 A's friend is admitted to A's match",
                 joined.matchId === m2.matchId && joined.players.length === 2);
 
+            // RE-BASELINED 2026-12-15 (Wave 4 badge chips): seats
+            // also carry accountType + partnerBadge (partial
+            // disclosure, plan §8); ordinary seats must read
+            // player / null - no chip for unmarked accounts.
             check("5c.6 each seat is a name and a look: no socket id, no stake, no balance",
                 joined.players.every((seat) =>
                     JSON.stringify(Object.keys(seat).sort()) ===
-                    '["avatar","cueSkin","rating","seatNumber","userId","username"]') &&
+                    '["accountType","avatar","cueSkin","partnerBadge","rating","seatNumber","userId","username"]' &&
+                    seat.accountType === "player" &&
+                    seat.partnerBadge === null) &&
                 !/entryFee|stake|balance|socketId/i.test(JSON.stringify(joined)),
                 JSON.stringify(joined));
 
