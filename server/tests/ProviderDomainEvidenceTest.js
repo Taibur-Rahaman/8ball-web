@@ -535,10 +535,11 @@ section("A. Phase 0 - database provenance");
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     check("A4 all 55 migrations are present and the chain ran "
         + "- the fifth discrepancy subject exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 58 &&
+            .filter((f) => f.endsWith(".sql")).length === 59 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -2946,7 +2947,7 @@ section("S. Phase 18 - production fail-closed, re-measured");
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("S11 migrations = 55, unchanged by CP261",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 58);
+            .filter((f) => f.endsWith(".sql")).length === 59);
 
     check("S12 and NO new persisted financial state exists - "
         + "no column anywhere in the schema matches "
@@ -3987,7 +3988,7 @@ section("T. the twelve questions, answered by assertion");
         + "no migration, no new state, no provider, no "
         + "credit path",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 58 &&
+            .filter((f) => f.endsWith(".sql")).length === 59 &&
         contract.FINANCIAL_DISPOSITION.configured === false);
 
     check("T11 Is the money rail still closed?  YES",

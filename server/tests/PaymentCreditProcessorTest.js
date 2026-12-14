@@ -1163,12 +1163,23 @@ try {
             // No wallet, escrow, settlement, withdrawal or deposit
             // state is touched. Any further /admin or /payout path
             // still fails this check.
+            // RE-BASELINED 2026-12-15 (affiliate tracking,
+            // plan §7): /admin/top-referrers and
+            // /admin/cluster-flags join the reviewed set on
+            // the same terms: read-only GETs in
+            // server/routes/affiliate.routes.js behind
+            // authenticate + PLATFORM_ADMIN, selecting only
+            // affiliate tracking aggregates/flags. No wallet,
+            // escrow, settlement, withdrawal or deposit state
+            // is touched, and no benefit/money is defined.
             const reviewed = new Set([
                 "/withdrawals",
                 "/withdrawals/:id/cancel",
                 "/admin/slow-mode",
                 "/admin/mute",
-                "/admin/unmute"
+                "/admin/unmute",
+                "/admin/top-referrers",
+                "/admin/cluster-flags"
             ]);
 
             return declared.length > 10 &&

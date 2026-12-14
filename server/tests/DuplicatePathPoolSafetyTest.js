@@ -1981,9 +1981,10 @@ section("L. Phase 19/21 - posture, security, and what CP265 "
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     check("L8 migrations = 55 and CP265 added none",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 58);
+            .filter((f) => f.endsWith(".sql")).length === 59);
 
     // ---- SECURITY GATE ON THE CHANGED PATH ----
 

@@ -703,8 +703,14 @@ check("Z4 the reconciliation operator surface is its own router; the "
     // 29 -> 30 (2026-12-13): notifications.routes.js (plan P5,
     // in-app notifications) - a player route behind
     // authenticate, not an operator or admin surface.
+    // 30 -> 31 (2026-12-15, affiliate tracking plan §7):
+    // affiliate.routes.js - own invite stats behind
+    // authenticate, plus two read-only admin aggregates
+    // separately gated PLATFORM_ADMIN (AffiliateTrackingTest
+    // H3-H5). Not the reconciliation operator surface, which
+    // is unchanged.
     fs.readdirSync(path.join(REPO_ROOT, "server/routes"))
-        .filter((n) => n.endsWith(".js")).length === 30 &&
+        .filter((n) => n.endsWith(".js")).length === 31 &&
     fs.existsSync(path.join(REPO_ROOT,
         "server/routes/reconciliation.routes.js")) &&
     !/reconciliation/i.test(read("server/routes/admin.routes.js")));

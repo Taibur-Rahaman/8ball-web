@@ -25,7 +25,11 @@ import { readFileSync } from "node:fs";
 import { withScratchDatabase, scratchPool } from
     "./support/scratchDatabase.js";
 
-import RankingService from "../services/RankingService.js";
+import RankingService, {
+    LEADERBOARD_EXCLUDED_ACCOUNT_TYPES,
+    normalizeLeaderboardSort,
+    roundedWinningsUnits
+} from "../services/RankingService.js";
 
 let passed = 0;
 let failed = 0;
@@ -66,12 +70,19 @@ section("A. the route asks only for the caller's own place");
 
     check("A2 the position is counted for req.userId - the token's "
         + "subject",
-        /getLeaderboardPosition\(\s*pool,\s*req\.userId\s*\)/
+        /getLeaderboardPosition\(\s*pool,\s*req\.userId\b/
             .test(handler));
 
+    check("A2b the board's viewer is the token's subject too, "
+        + "so starring is decided server-side",
+        /viewerId:\s*req\.userId/.test(handler));
+
+    // The sort may come from the query (whitelisted in the
+    // service); the ID may not.
     check("A3 never for an id taken from the query or the body",
-        !/getLeaderboardPosition\([^)]*req\.(query|body|params)/
-            .test(handler));
+        !/getLeaderboardPosition\(\s*pool,\s*req\.(query|body|params)/
+            .test(handler) &&
+        !/viewerId:\s*req\.(query|body|params)/.test(handler));
 
     check("A4 and it is sent as `me` beside the page",
         /\.\.\.board,\s*me\b/.test(handler));
@@ -212,6 +223,149 @@ await withScratchDatabase(async (name) => {
                 === null &&
             await RankingService.getLeaderboardPosition(db, "")
                 === null);
+
+        section("E. Top winners: order, starring, rounding (plan §1)");
+
+        const stamp = String(Date.now() % 100000).padStart(5, "0");
+        const mk = async (name, rating, winnings) => {
+            const made = await db.query(
+                `INSERT INTO users
+                     (username, email, password_hash, rating,
+                      total_winnings)
+                 VALUES ($1, $2, 'not-a-real-hash', $3, $4)
+                 RETURNING id`,
+                [name, `${name}_${stamp}@test.local`, rating,
+                    winnings]);
+            return made.rows[0].id;
+        };
+
+        const viewerId = await mk(
+            `ViewerPerson${stamp}`, 1000, 7_600_000);
+        const friendId = await mk(
+            `FriendPerson${stamp}`, 1000, 5_400_000);
+        const strangerId = await mk(
+            `StrangerPerson${stamp}`, 1000, 12_345_678_901);
+        const pendingId = await mk(
+            `PendingPerson${stamp}`, 1000, 9_000_000);
+
+        await db.query(
+            `INSERT INTO friendships
+                 (requester_id, addressee_id, status, accepted_at)
+             VALUES ($1, $2, 'ACCEPTED', NOW()),
+                    ($1, $3, 'PENDING', NULL)`,
+            [viewerId, friendId, pendingId]);
+
+        const winners = await RankingService.getLeaderboard(db, {
+            page: 1, pageSize: 50, sort: "winnings", viewerId
+        });
+
+        const rowOf = (id) =>
+            winners.entries.find((e) => e.id === id);
+
+        check("E1 the winnings order is total_winnings DESC",
+            winners.sort === "winnings" &&
+            rowOf(strangerId).position < rowOf(pendingId).position &&
+            rowOf(pendingId).position < rowOf(viewerId).position &&
+            rowOf(viewerId).position < rowOf(friendId).position,
+            winners.entries.slice(0, 6)
+                .map((e) => `${e.position}:${e.username}`).join(" "));
+
+        check("E2 a stranger's name crosses the wire starred only",
+            rowOf(strangerId).username ===
+                `Str***${String(stamp).slice(-3)}` &&
+            rowOf(strangerId).usernameStarred === true &&
+            !JSON.stringify(winners.entries)
+                .includes(`StrangerPerson${stamp}`),
+            rowOf(strangerId).username);
+
+        check("E3 the viewer's own row stays full",
+            rowOf(viewerId).username === `ViewerPerson${stamp}` &&
+            rowOf(viewerId).usernameStarred === false);
+
+        check("E4 an accepted friend stays full",
+            rowOf(friendId).username === `FriendPerson${stamp}` &&
+            rowOf(friendId).usernameStarred === false);
+
+        check("E5 a pending request is still a stranger",
+            rowOf(pendingId).usernameStarred === true &&
+            !rowOf(pendingId).username.includes("PendingPerson"),
+            rowOf(pendingId).username);
+
+        check("E6 winnings are rounded to whole USDT on the wire",
+            rowOf(strangerId).totalWinningsUnits ===
+                12_346_000_000 &&
+            rowOf(viewerId).totalWinningsUnits === 8_000_000 &&
+            rowOf(friendId).totalWinningsUnits === 5_000_000,
+            String(rowOf(strangerId).totalWinningsUnits));
+
+        check("E7 no viewer means every name is starred",
+            (await RankingService.getLeaderboard(db, {
+                page: 1, pageSize: 50, sort: "winnings"
+            })).entries.every((e) => e.usernameStarred));
+
+        check("E8 an unknown sort falls back to the rating ladder",
+            normalizeLeaderboardSort("wins") === "rating" &&
+            normalizeLeaderboardSort(undefined) === "rating" &&
+            (await RankingService.getLeaderboard(db, {
+                page: 1, pageSize: 3, sort: "wins; DROP TABLE users"
+            })).sort === "rating");
+
+        const myWinningsPlace =
+            await RankingService.getLeaderboardPosition(
+                db, viewerId, { sort: "winnings" });
+
+        check("E9 the pinned place matches the winnings pages",
+            myWinningsPlace.position ===
+                rowOf(viewerId).position &&
+            myWinningsPlace.username ===
+                `ViewerPerson${stamp}` &&
+            myWinningsPlace.totalWinningsUnits === 8_000_000);
+
+        check("E10 rounding helper: whole USDT, never negative",
+            roundedWinningsUnits(1_499_999) === 1_000_000 &&
+            roundedWinningsUnits(1_500_000) === 2_000_000 &&
+            roundedWinningsUnits(0) === 0 &&
+            roundedWinningsUnits(-9) === 0 &&
+            roundedWinningsUnits("junk") === 0);
+
+        check("E11 account-type exclusion is a stub until 062",
+            LEADERBOARD_EXCLUDED_ACCOUNT_TYPES.length === 0);
+
+        section("F. prize winnings reach total_winnings");
+
+        const before = await db.query(
+            "SELECT total_winnings, rating, wins FROM users " +
+            "WHERE id = $1", [friendId]);
+
+        const client = await db.connect();
+        try {
+            await client.query("BEGIN");
+            const ok = await RankingService.recordPrizeWinnings(
+                client, friendId, 3_250_000);
+            await client.query("COMMIT");
+            check("F1 a prize increments lifetime winnings",
+                ok === true);
+        } finally {
+            client.release();
+        }
+
+        const after = await db.query(
+            "SELECT total_winnings, rating, wins FROM users " +
+            "WHERE id = $1", [friendId]);
+
+        check("F2 exactly the prize amount, nothing else moves",
+            Number(after.rows[0].total_winnings) ===
+                Number(before.rows[0].total_winnings) + 3_250_000 &&
+            after.rows[0].rating === before.rows[0].rating &&
+            after.rows[0].wins === before.rows[0].wins);
+
+        check("F3 zero, negative and missing prizes are refused",
+            await RankingService.recordPrizeWinnings(
+                db, friendId, 0) === false &&
+            await RankingService.recordPrizeWinnings(
+                db, friendId, -100) === false &&
+            await RankingService.recordPrizeWinnings(
+                db, null, 100) === false);
 
     } finally {
 
