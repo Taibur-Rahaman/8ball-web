@@ -118,6 +118,15 @@ const CSS = `
     border-left: 2px solid var(--ch-gold);
     padding-left: 8px;
 }
+/* §6 winning card: a system line the server posted for a
+   verified win (WINNER: prefix) - gold card, not italic dim. */
+.p3d-chat__msg--winning {
+    border-left: 2px solid var(--ch-gold);
+    padding: 6px 8px;
+    color: var(--ch-gold);
+    font-style: normal;
+    font-weight: 700;
+}
 .p3d-chat__name {
     color: var(--ch-lime);
     font-weight: 700;
@@ -794,10 +803,17 @@ export default class GlobalChatView {
     }
 
     _messageNode(message) {
+        // §6: winning cards ride kind 'system' (a distinct kind
+        // needs a migration) and are recognised by the server's
+        // WINNER: prefix for card styling only.
+        const isWinningCard = message.kind === "system" &&
+            typeof message.body === "string" &&
+            message.body.startsWith("WINNER: ");
         const node = this._el("div",
             "p3d-chat__msg" +
             (message.kind === "system" ? " p3d-chat__msg--system" : "") +
-            (message.kind === "challenge" ? " p3d-chat__msg--challenge" : ""));
+            (message.kind === "challenge" ? " p3d-chat__msg--challenge" : "") +
+            (isWinningCard ? " p3d-chat__msg--winning" : ""));
         if (message.kind === "system") {
             node.textContent = message.body;
             return node;

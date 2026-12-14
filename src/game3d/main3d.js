@@ -3129,6 +3129,16 @@ async function boot() {
         spectatorResultView.mount(container);
         globalChatView.mount(container);
         challengesBoard.mount(container);
+        // WS5 + notifications (2026-12-15 fix): these four were
+        // built, registered with ViewState, routed from both
+        // menus and refetched on entry, but never mounted - so
+        // show() flipped display on elements that were not in
+        // the document and the pages were unreachable. Mounting
+        // here, with every other page, is the whole fix.
+        seasonsView.mount(container);
+        clubsView.mount(container);
+        replaysView.mount(container);
+        notificationsView.mount(container);
         tournamentLobbyView.mount(container);
         tournamentDetailView.mount(container);
         matchResultView.mount(container);

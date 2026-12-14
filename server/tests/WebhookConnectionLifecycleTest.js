@@ -2910,9 +2910,10 @@ section("S. Phase 17 - production closure re-audit");
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
     check("S9 NO MIGRATION was added - still 55",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 59);
+            .filter((f) => f.endsWith(".sql")).length === 60);
 
     check("S10 REPLAY DETECTION IS STILL NOT PRESENT - measured "
         + "over the delivery path; the payout subtree's "

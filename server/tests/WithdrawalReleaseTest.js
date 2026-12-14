@@ -576,7 +576,9 @@ function staticAssertions() {
     // 058 claim table + temporary_skins source. No money table.
     "058_rare_skin_auto_grant.sql",
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
-    "060_affiliate_tracking.sql"
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    "060_affiliate_tracking.sql",
+    "061_badges_avatars.sql"
     ];
 
     const releaseMigrations =

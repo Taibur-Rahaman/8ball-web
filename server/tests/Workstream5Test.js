@@ -291,8 +291,18 @@ console.log("B. missions grant Coins only");
         missions.list(U2).find((m) => m.id === "play-a-bracket").completed);
     const claim2 = await missions.claim(U1, "win-2-duels");
     const claim3 = await missions.claim(U1, "play-a-bracket");
-    check("B8 all three claims land in Coins, total 600",
-        claim2.ok && claim3.ok && (await coins.balance(U1)) === 600);
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3): the
+    // weekly claim also opens the weekly box (shared roller),
+    // so the balance is the 600 mission Coins plus whatever
+    // Coins the box rolled (a badge/avatar/skin adds none;
+    // on this fake ledger a non-Coin prize reports boxError
+    // instead of granting). The mission Coins themselves are
+    // still exactly 100 + 200 + 300.
+    check("B8 all three claims land in Coins, total 600 + box",
+        claim2.ok && claim3.ok &&
+        claim3.rewardCoins === 300 &&
+        (claim3.box || claim3.boxError) &&
+        (await coins.balance(U1)) >= 600);
     check("B9 windows: a new day starts clean",
         dayKey(new Date("2026-12-12T23:59:00Z")) === "2026-12-12" &&
         dayKey(new Date("2026-12-13T00:01:00Z")) === "2026-12-13" &&

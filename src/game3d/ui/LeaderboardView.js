@@ -1,4 +1,5 @@
 import { paintAvatar } from "./avatars.js";
+import { paintBadge } from "./badges.js";
 import RankManager from "../../ranking/RankManager.js";
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 
@@ -329,6 +330,8 @@ const CSS = `
     min-width: 0;
 }
 .p3d-board__names { min-width: 0; }
+.p3d-board__name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.p3d-board__featured-badge { width: 20px; height: 20px; flex: 0 0 auto; }
 .p3d-board__player {
     font: 700 14px/1.2 var(--lb-body);
     color: #fff;
@@ -1200,8 +1203,20 @@ export default class LeaderboardView {
 
         step.appendChild(this._avatar(entry, PODIUM_TONES[place]));
 
-        step.appendChild(el(
-            "div", "p3d-board__step-name", entry.username || "—"));
+        const stepName = el(
+            "div", "p3d-board__step-name", entry.username || "—");
+
+        step.appendChild(stepName);
+
+        if (entry.featuredBadge) {
+
+            const chip = el("div", "p3d-board__featured-badge");
+
+            if (paintBadge(chip, entry.featuredBadge)) {
+                step.appendChild(chip);
+            }
+
+        }
 
         const tier = tierOf(entry);
 
@@ -1252,8 +1267,24 @@ export default class LeaderboardView {
 
         const names = el("div", "p3d-board__names");
 
-        names.appendChild(el(
+        // One featured badge beside the name (plan §3), when
+        // the server sent one. Cosmetic only.
+        const nameRow = el("div", "p3d-board__name-row");
+
+        nameRow.appendChild(el(
             "div", "p3d-board__player", label));
+
+        if (entry.featuredBadge) {
+
+            const chip = el("div", "p3d-board__featured-badge");
+
+            if (paintBadge(chip, entry.featuredBadge)) {
+                nameRow.appendChild(chip);
+            }
+
+        }
+
+        names.appendChild(nameRow);
 
         const tier = tierOf(entry);
 
