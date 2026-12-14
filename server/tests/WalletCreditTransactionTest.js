@@ -760,6 +760,14 @@ try {
         "adminWithdrawals.routes.js POST /:id/failed",
         "adminWithdrawals.routes.js POST /:id/paid",
         "adminWithdrawals.routes.js POST /:id/take",
+        // ---- 15 Dec 2026: affiliate tracking (plan §7).
+        // Read-only GETs: own stats (authenticate, referred
+        // names starred, no balances) and two PLATFORM_ADMIN
+        // aggregates/flags. No money moves; tracking writes
+        // happen inside signup/settlement/deposit txs only.
+        "affiliate.routes.js GET /admin/cluster-flags",
+        "affiliate.routes.js GET /admin/top-referrers",
+        "affiliate.routes.js GET /me",
         "auth.routes.js GET /me",
         // Account recovery: reset links (public) and email
         // verification (authenticated). No money moves.

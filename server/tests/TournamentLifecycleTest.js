@@ -1844,6 +1844,25 @@ try {
                 after.ledger.length === 5,
                 JSON.stringify(after.ledger));
 
+            // Plan §1 (2026-12-15): the prize is gross money won
+            // and must reach lifetime winnings (the Total won
+            // board), exactly the prize amount, champion only.
+            const winnings = await db.query(
+                "SELECT id, total_winnings FROM users " +
+                "WHERE id = ANY($1::uuid[])",
+                [players.map((pl) => pl.id ?? pl)]);
+            const winningsOf = (id) => Number(
+                winnings.rows.find((r) => r.id === id)
+                    ?.total_winnings);
+            check("H12.11 the champion prize reached total_winnings; " +
+                "nobody else's moved",
+                winningsOf(places.championId) ===
+                    Number(C2_CHAMPION_PRIZE) &&
+                winningsOf(places.runnerUpId) === 0 &&
+                places.semiLoserIds.every(
+                    (id) => winningsOf(id) === 0),
+                JSON.stringify(winnings.rows));
+
             // ---- H13: a second finalize pays nobody ----
             const second = await TournamentService.finalize(
                 tournament.id, { db });

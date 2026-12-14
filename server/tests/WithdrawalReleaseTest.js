@@ -574,7 +574,9 @@ function staticAssertions() {
     "057_deposit_window_skins.sql",
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 claim table + temporary_skins source. No money table.
-    "058_rare_skin_auto_grant.sql"
+    "058_rare_skin_auto_grant.sql",
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+    "060_affiliate_tracking.sql"
     ];
 
     const releaseMigrations =

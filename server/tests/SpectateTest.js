@@ -5,7 +5,9 @@
 
 import { readFileSync } from "node:fs";
 import {
-    MAX_WATCHERS, WATCH_REFUSED, findLiveMatchOf, isPlayingLive, publicSeat, watchVerdict
+    MAX_WATCHERS, WATCH_REFUSED, findLiveMatchOf, isPlayingLive, publicSeat,
+    watchVerdict, watchMatchVerdict, listPublicWatchMatches, countWatchers,
+    SPECTATE_BROADCAST_DELAY, broadcastDelaySeconds, MAX_PUBLIC_WATCH_MATCHES
 } from "../net/spectate.js";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -52,26 +54,27 @@ check("B6 the verdict says nothing about friendship: that is the database's answ
 console.log("C. what a watcher is told about a seat");
 {
     const s = publicSeat(seat("a", 1));
-    check("C1 a name and a look", s.userId === "a" && s.seatNumber === 1 && s.username === "A" && s.avatar === "crown" && s.cueSkin === "neon" && s.rating === 1200);
+    check("C1 a masked name and a look (both seats are opponents to a watcher)", s.userId === "a" && s.seatNumber === 1 && s.username === "A###" && s.avatar === "crown" && s.cueSkin === "neon" && s.rating === 1200 && publicSeat(seat("rahimrocks42", 2)).username === "RAH###");
     check("C2 exactly six fields: no socket id, no money", Object.keys(s).sort().join() === "avatar,cueSkin,rating,seatNumber,userId,username");
     check("C3 odd values become nothing, not a guess", publicSeat({ userId: "a", seatNumber: 1, username: 5, rating: "x" }).username === null && publicSeat({ userId: "a", seatNumber: 1, rating: "x" }).rating === null);
-    // C4, WS5 (2026-12-12): the module has no socket, database
-    // or balance in it. The ONE money word allowed is entryFee,
-    // and only inside isHighStakeSession - read to decide
-    // whether a match is high-stake enough to watch without
-    // friendship. It is never sent to a watcher (C2 pins
-    // publicSeat to six fields with no money).
-    const stripped = module_.replace(/\/\/.*$/gm, "");
-    const feeStart = stripped.indexOf("export function isHighStakeSession");
-    const feeEnd = stripped.indexOf("export function highStakeWatchVerdict");
-    const feeBody = feeStart >= 0 && feeEnd > feeStart
-        ? stripped.slice(feeStart, feeEnd) : "";
-    check("C4 the module has no socket, database or money in it - except the high-stake floor, read only to admit a watcher",
-        !/^import /m.test(module_) &&
+    // C4, WS5 + §9 (2026-12-15): the module has no socket,
+    // database or balance in it, and its one import is the
+    // username mask. entryFee is read only to admit/list a
+    // high-stake match (isHighStakeSession, publicWatchMatch,
+    // listPublicWatchMatches); publicSeat itself - what a
+    // watcher is told about a seat - carries no money (C2).
+    const stripped = module_.replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\/\/.*$/gm, "");
+    const withoutFeeReaders = stripped
+        .slice(0, stripped.indexOf("export function isHighStakeSession")) +
+        stripped.slice(stripped.indexOf("export function highStakeWatchVerdict"),
+            stripped.indexOf("export function publicWatchMatch"));
+    check("C4 no socket/database/balance; one mask import; the fee is read only to admit and list",
+        (module_.match(/^import .*$/gm) || []).join() ===
+            'import { maskUsername } from "../../shared/identity/maskUsername.js";' &&
         !/pgPool|\.query\(|socket\.|balance/.test(stripped) &&
-        (stripped.match(/entryFee/g) || []).length ===
-            (feeBody.match(/entryFee/g) || []).length &&
-        (feeBody.match(/entryFee/g) || []).length > 0);
+        !/entryFee/.test(withoutFeeReaders) &&
+        /entryFee/.test(stripped));
 }
 
 console.log("D. the server's two handlers");
@@ -80,7 +83,7 @@ console.log("D. the server's two handlers");
     const join = server.slice(i, server.indexOf('socket.on("spectate:leave"', i));
     const leave = server.slice(server.indexOf('socket.on("spectate:leave"'), server.indexOf("// ---- QUICK CHAT", i));
     check("D1 the watcher is the verified socket's user", /const watcherId = socket\.data\.userId;/.test(join));
-    check("D2 the friendship is asked of the database, as accepted friends", /await FriendshipService\.areFriends\(\s*pgPool, watcherId, targetId\)/.test(join) && /WHERE status = 'ACCEPTED'/.test(friends.slice(friends.indexOf("static async areFriends"))));
+    check("D2 the friendship is asked of the database, as accepted friends (either seat by match)", /FriendshipService\.areFriends\(\s*pgPool, watcherId, id\)/.test(join) && /answers\.some\(Boolean\)/.test(join) && /WHERE status = 'ACCEPTED'/.test(friends.slice(friends.indexOf("static async areFriends"))));
     check("D3 the verdict is taken again after the await", (join.match(/watchVerdict\(\s*watcherId, targetId, \{ paidGameSessions, poolGames \}\)/g) || []).length === 2 && join.indexOf("areFriends") < join.lastIndexOf("watchVerdict("));
     check("D4 a match takes a limited number of watchers", MAX_WATCHERS === 20 && />= MAX_WATCHERS/.test(join));
     check("D5 the answer carries the seats through publicSeat, and no stake", /players: session\.players\.map\(publicSeat\)/.test(join) && !/entryFee|session\.players,/.test(join.slice(join.indexOf('socket.emit("spectate:joined"'))));
@@ -95,7 +98,7 @@ console.log("E. the board, for a watcher");
     const sync = server.slice(i, server.indexOf("clearPlayerLeft(game.matchId", i));
     const watcher = sync.slice(sync.indexOf("if (socket.data.watching === game.matchId) {"), sync.indexOf('reason: "NOT_A_PLAYER"'));
     const helper = server.slice(server.indexOf("function sendBoardToWatcher(socket, game) {"), server.indexOf("function recordMatchActivity(matchId) {"));
-    check("E1 only a socket admitted to THIS match is sent the board", /if \(socket\.data\.watching === game\.matchId\) \{\s*sendBoardToWatcher\(socket, game\);\s*return;/.test(sync) && /\.\.\.game\.toSyncState\(\)/.test(helper));
+    check("E1 only a socket admitted to THIS match is sent the board, shot clock included", /if \(socket\.data\.watching === game\.matchId\) \{\s*sendBoardToWatcher\(socket, game\);\s*return;/.test(sync) && /\.\.\.game\.toSyncState\(\)/.test(helper) && /turnDeadlinePayload\(game\.matchId\)/.test(helper));
     check("E2 and then nothing that is done for a player happens", !/markConnected|playerGrace|noteTableReady|socket\.join|clearPlayerLeft|await /.test((watcher + helper).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")));
     check("E3 the watcher branch comes before a player is marked connected", sync.indexOf("socket.data.watching === game.matchId") < sync.indexOf("game.markConnected(socket.data.userId)"));
     check("E4 anyone else is still refused", /reason: "NOT_A_PLAYER"/.test(sync));
@@ -104,6 +107,38 @@ console.log("E. the board, for a watcher");
         return /isPlayer\(|validateShot\(socket\.data\.userId|validatePlacement\(\s*socket\.data\.userId|canRematch\(socket\.data\.userId/.test(server.slice(j, j + 9000));
     }));
     check("E6 the friends list is told who is at a live table, from memory", /isPlaying: \(userId\) =>\s*isPlayingLive\(String\(userId\), \{ paidGameSessions, poolGames \}\)/.test(server));
+}
+
+console.log("F. the public strip, by-match join, count and delay (§9)");
+{
+    const highLive = () => ({
+        paidGameSessions: new Map([
+            ["m-high", { matchId: "m-high", mode: "1V1", entryFee: 512_000_000, players: [seat("g", 1), seat("h", 2)], currentTurn: "g" }],
+            ["m-floor", { matchId: "m-floor", mode: "1V1", entryFee: 100_000_000, players: [seat("i", 1), seat("j", 2)], currentTurn: "i" }],
+            ["m-low", { matchId: "m-low", mode: "1V1", entryFee: 2_000_000, players: [seat("k", 1), seat("l", 2)], currentTurn: "k" }],
+            ["m-over", { matchId: "m-over", mode: "1V1", entryFee: 512_000_000, players: [seat("m", 1), seat("n", 2)], currentTurn: "m" }]
+        ]),
+        poolGames: new Map([
+            ["m-high", { matchId: "m-high", rules: { gameOver: false } }],
+            ["m-floor", { matchId: "m-floor", rules: { gameOver: false } }],
+            ["m-low", { matchId: "m-low", rules: { gameOver: false } }],
+            ["m-over", { matchId: "m-over", rules: { gameOver: true } }]
+        ])
+    });
+    const list = listPublicWatchMatches(highLive(), new Map([["m-high", 3]]));
+    check("F1 only live matches at/above 100 USDT are listed, biggest first", list.map((m) => m.matchId).join() === "m-high,m-floor" && MAX_PUBLIC_WATCH_MATCHES === 12);
+    check("F2 a listed match is masked seats, the venue fee and the count - no balance/payout", list[0].entryFeeUnits === 512_000_000 && list[0].watcherCount === 3 && list[0].full === false && list[0].players.every((x) => x.username.endsWith("###")) && !/balance|payout|socketId/.test(JSON.stringify(list)));
+    check("F3 a full match says so", listPublicWatchMatches(highLive(), new Map([["m-high", MAX_WATCHERS]]))[0].full === true);
+    check("F4 join by match id: outsider in, seated/in-a-match/unknown refused", watchMatchVerdict("w", "m-low", highLive()).ok === true && watchMatchVerdict("g", "m-high", highLive()).reason === WATCH_REFUSED.IN_A_MATCH && watchMatchVerdict("w", "m-over", highLive()).reason === WATCH_REFUSED.NOT_PLAYING && watchMatchVerdict("w", 42, highLive()).reason === WATCH_REFUSED.INVALID_PLAYER);
+    check("F5 the count counts watchers of this match only", countWatchers([{ data: { watching: "m-high" } }, { data: { watching: "m-low" } }, { data: {} }, null], "m-high") === 1 && countWatchers(null, "m-high") === 0);
+    check("F6 broadcast delay config is present and OFF (flagged default)", SPECTATE_BROADCAST_DELAY.enabled === false && broadcastDelaySeconds() === 0);
+    const i = server.indexOf('socket.on("spectate:list"');
+    const listHandler = server.slice(i, server.indexOf('socket.on("spectate:join"', i));
+    check("F7 spectate:list answers the asker only, from the pure list", /socket\.emit\("spectate:live"/.test(listHandler) && /listPublicWatchMatches\(/.test(listHandler) && !/io\.to\(/.test(listHandler));
+    check("F8 join/leave/disconnect all re-tell the room the count", (server.match(/broadcastWatcherCount\(/g) || []).length >= 5 && /emit\("spectate:watchers"/.test(server));
+    const e = server.indexOf('socket.on("pool:emote"');
+    const emote = server.slice(e, server.indexOf('socket.on("pool:rematch"', e));
+    check("F9 a watcher may emote (flagged), a stranger may not; no free text", /const seated = game\.isPlayer\(userId\);/.test(emote) && /socket\.data\.watching === game\.matchId/.test(emote) && /watcher: !seated/.test(emote) && !/data\.text|\.message/.test(emote));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -69,6 +69,12 @@ function section(t) {
 // schema drift this suite exists to catch. Two entries were
 // added when tournaments landed in 004.
 const EXPECTED_TABLES = [
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
+    // 060 codes / events / cluster flags. Tracking only; no
+    // money table.
+    "affiliate_cluster_flags",
+    "affiliate_codes",
+    "affiliate_events",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 best-shot prizes.
     "best_shot_prizes",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 board contest entries.
@@ -112,6 +118,7 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     // decision #13): 057 claim rows, one per user per
     // window. Reward ships disabled; no money table.
     "deposit_window_skin_grants",
@@ -255,6 +262,9 @@ const EXPECTED_TABLES = [
     // numeric column counts findings, never money.
     "reconciliation_runs",
 
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
+    // 060 immutable one-time attribution.
+    "referrals",
     "refresh_tokens",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 reward entitlements.
     "reward_entitlements",
@@ -603,7 +613,9 @@ const MIGRATIONS = [
     "057_deposit_window_skins.sql",
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 claim table + temporary_skins source. No money table.
-    "058_rare_skin_auto_grant.sql"
+    "058_rare_skin_auto_grant.sql",
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+    "060_affiliate_tracking.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1243,7 +1255,17 @@ try {
         // RE-BASELINED 2026-12-14 (rare-skin auto-grant,
         // plan §12): 058 - the per-user newest-first index is
         // the only idx_% index 058 creates.
-        "idx_rare_skin_grants_user"
+        "idx_rare_skin_grants_user",
+        // RE-BASELINED 2026-12-15 (affiliate tracking,
+        // plan §7): 060 - the six idx_% indexes it creates
+        // (users_total_winnings_idx and the two affiliate
+        // unique indexes are not idx_% named).
+        "idx_affiliate_cluster_flags_referrer",
+        "idx_affiliate_events_referred",
+        "idx_affiliate_events_referrer",
+        "idx_referrals_device_hash",
+        "idx_referrals_ip_hash",
+        "idx_referrals_referrer"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

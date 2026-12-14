@@ -138,8 +138,9 @@ try {
         "pool:turnChanged", "pool:syncState", "pool:gameOver",
         // quick chat (2026-12-08)
         "pool:emote",
-        // watching a friend's match (2026-12-08)
-        "spectate:joined", "spectate:refused"
+        // watching a friend's match (2026-12-08; §9 count/list)
+        "spectate:joined", "spectate:refused", "spectate:watchers",
+        "spectate:live"
     ];
 
     function connect(user) {
@@ -474,8 +475,9 @@ try {
             check("5b.1 a phrase reaches both players at the table",
                 emotes(m2.sa).length === 1 && emotes(m2.sb).length === 1);
 
-            check("5b.2 it carries the match, the real sender and the id - nothing else",
-                JSON.stringify(Object.keys(emotes(m2.sb)[0]).sort()) === '["id","matchId","userId"]' &&
+            check("5b.2 it carries match, real sender, id and watcher:false - nothing else",
+                JSON.stringify(Object.keys(emotes(m2.sb)[0]).sort()) === '["id","matchId","userId","watcher"]' &&
+                emotes(m2.sb)[0].watcher === false &&
                 emotes(m2.sb)[0].userId === m2.a.id && emotes(m2.sb)[0].id === "gl" &&
                 emotes(m2.sb)[0].matchId === m2.matchId,
                 JSON.stringify(emotes(m2.sb)[0]));
@@ -506,7 +508,7 @@ try {
         }
 
         // ====================================================
-        section("5c. a friend watches, and can do nothing");
+        section("5c. a friend watches; emote-only, counted, nothing else");
         // ====================================================
         //
         // 2026-12-08. W is A's accepted friend; S is nobody's. W is
@@ -588,6 +590,23 @@ try {
                 Array.isArray(sw.seen["pool:syncState"][0].p.balls) ||
                 typeof sw.seen["pool:syncState"][0].p === "object");
 
+            check("5c.7b both seats masked for the watcher; count and delay-off stated (§9)",
+                joined.players.every(
+                    (seat) => seat.username.endsWith("###")) &&
+                joined.watcherCount === 1 &&
+                joined.broadcastDelaySeconds === 0,
+                JSON.stringify(joined));
+
+            // The public strip lists high-stake only: this 2 USDT
+            // match must not appear on a stranger's list.
+            ss.emit("spectate:list");
+            await until("live list", () =>
+                ss.seen["spectate:live"].length >= 1, 8_000);
+            check("5c.7c spectate:list never lists a below-floor match",
+                ss.seen["spectate:live"][0].p.matches.every(
+                    (m) => m.matchId !== m2.matchId &&
+                        m.entryFeeUnits >= 100_000_000));
+
             // everything a watcher could try
             sw.emit("pool:shot", breakShot(m2.matchId));
             sw.emit("pool:cueBallPlaced", { matchId: m2.matchId, position: { x: 0, z: 2 } });
@@ -597,10 +616,12 @@ try {
 
             await quiet(900);
 
-            check("5c.8 a watcher's shot, placement, forfeit, chat and rematch change nothing",
+            check("5c.8 a watcher's shot/placement/forfeit/rematch change nothing; the emote is relayed flagged (§9)",
                 m2.sa.seen["pool:shotResult"].length === 1 &&
                 m2.sa.seen["pool:gameOver"].length === 0 &&
-                m2.sa.seen["pool:emote"].length === 2 &&
+                m2.sa.seen["pool:emote"].length === 3 &&
+                m2.sa.seen["pool:emote"][2].p.watcher === true &&
+                m2.sa.seen["pool:emote"][2].p.userId === w.id &&
                 sw.seen["pool:shotResult"].length === 0,
                 JSON.stringify({
                     results: m2.sa.seen["pool:shotResult"].length,
@@ -608,9 +629,11 @@ try {
                     emotes: m2.sa.seen["pool:emote"].length
                 }));
 
-            check("5c.9 the players were told nothing about the watcher: no new turn, no re-sync",
+            check("5c.9 the players are told a count (§9), nothing else: no new turn, no re-sync",
                 m2.sa.seen["pool:turnChanged"].length === turnsBefore &&
-                m2.sa.seen["pool:syncState"].length === syncBefore,
+                m2.sa.seen["pool:syncState"].length === syncBefore &&
+                m2.sa.seen["spectate:watchers"].some(
+                    (e) => e.p.matchId === m2.matchId && e.p.count === 1),
                 `${m2.sa.seen["pool:turnChanged"].length}/${turnsBefore} ` +
                 `${m2.sa.seen["pool:syncState"].length}/${syncBefore}`);
 
@@ -618,6 +641,19 @@ try {
                 "SELECT status FROM matches WHERE id = $1", [m2.matchId])).rows[0];
 
             check("5c.10 the match is still being played", row.status === "PLAYING");
+
+            // Leave and rejoin the same live match (§9).
+            sw.emit("spectate:leave");
+            await until("count back to zero", () =>
+                m2.sa.seen["spectate:watchers"].some(
+                    (e) => e.p.matchId === m2.matchId && e.p.count === 0),
+                8_000);
+            sw.emit("spectate:join", { userId: m2.a.id });
+            await until("rejoined", () =>
+                sw.seen["spectate:joined"].length >= 2, 8_000);
+            check("5c.10b leave drops the count; rejoining the same match works",
+                sw.seen["spectate:joined"][1].p.matchId === m2.matchId &&
+                sw.seen["spectate:joined"][1].p.watcherCount === 1);
         }
 
         // ====================================================

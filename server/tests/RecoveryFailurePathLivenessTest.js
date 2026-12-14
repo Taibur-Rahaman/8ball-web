@@ -671,13 +671,14 @@ section("A. Phases 1 & 5 - the fix is in the tree");
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
     check("A12 THE STATE VOCABULARY IS UNTOUCHED: four states, "
         + "no new retry state, no migration added by this work",
         recovery.RETRYABLE_STATUSES.length === 2 &&
         recovery.TERMINAL_STATUSES.length === 2 &&
         !/'EXHAUSTED'/.test(rec) &&
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 58);
+            .filter((f) => f.endsWith(".sql")).length === 59);
 
     check("A13 NO REPLAY PROTECTION was added",
         !/replay|nonce/i.test(rec));
