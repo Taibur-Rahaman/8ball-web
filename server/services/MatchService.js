@@ -940,9 +940,11 @@ static async readyAndCheckMatch(
         // (2026-12-08) is public in the same way, for the same cards.
         // So is the rating (2026-12-08): the leaderboard prints it, and
         // each player is shown the other's before the first shot.
+        // account_type (Wave 4) is the partner mark (§8): public
+        // partial disclosure, chipped beside the seat name.
         const result = await pool.query(
             `
-            SELECT mp.*, u.username, u.avatar, u.rating
+            SELECT mp.*, u.username, u.avatar, u.rating, u.account_type
             FROM match_players mp
             JOIN users u ON u.id = mp.user_id
             WHERE mp.match_id = $1

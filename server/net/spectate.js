@@ -31,6 +31,9 @@
 // SPECTATE_BROADCAST_DELAY below.
 
 import { maskUsername } from "../../shared/identity/maskUsername.js";
+import {
+    partnerBadgeLabel
+} from "../../shared/identity/partnerBadge.js";
 
 /** Most watchers one match may have. */
 export const MAX_WATCHERS = 20;
@@ -146,7 +149,14 @@ export function publicSeat(player) {
         username: maskUsername(player.username) || null,
         avatar: typeof player.avatar === "string" ? player.avatar : null,
         cueSkin: typeof player.cueSkin === "string" ? player.cueSkin : null,
-        rating: Number.isInteger(player.rating) ? player.rating : null
+        rating: Number.isInteger(player.rating) ? player.rating : null,
+        // Partner mark (plan §8, Wave 4): partial disclosure
+        // beside the masked seat name. Inert while nobody is
+        // marked - ordinary seats read player / null, no chip.
+        accountType: player.accountType === "influencer"
+            ? "influencer"
+            : "player",
+        partnerBadge: partnerBadgeLabel(player)
     };
 
 }

@@ -45,6 +45,10 @@
 //   system line is server speech, and a challenge card is a
 //   server-verified announcement about a public board - there
 //   is no player speech in either to report.
+//   WINNING: kind 'winning' (065) is the winner's card -
+//   server speech like system/challenge, not reportable, not
+//   block-filtered, and 1 per match by a unique partial index
+//   on match_id (see postWinningCardMessage).
 //   BLOCK: a player blocks another by username (usernames are
 //   unique case-insensitively, users_username_lower_key, so no
 //   id ever has to cross the wire). A blocked author's
@@ -83,9 +87,12 @@
 // createdAt} every other message shows.
 //
 // ---- WHAT A MESSAGE SHOWS ----
-// The public shape is {id, username, body, kind, createdAt}.
-// No user id ever leaves the server in a chat payload: other
-// players see a name, not an account.
+// The public shape is {id, username, body, kind, createdAt,
+// featuredBadge}. No user id ever leaves the server in a chat
+// payload: other players see a name, not an account. The
+// featuredBadge (plan §3, Wave 4) is the author's slot-1 badge
+// id or null - cosmetic, chipped beside the name; system and
+// challenge cards carry null (they are server speech).
 //
 // ---- HISTORY ----
 // Join returns the last 50 messages, newest at the bottom.
@@ -153,7 +160,9 @@ function isNewAccount(account, nowMs) {
         Number(account.matches_played || 0) < CHAT_NEW_ACCOUNT_MIN_MATCHES;
 }
 
-/** The public shape: a name, not an account. */
+/** The public shape: a name, not an account. match_id (065)
+ * is deliberately absent - it is the dedupe key, not
+ * something every chat viewer needs. */
 function publicMessage(row) {
     return {
         id: row.id,
@@ -162,7 +171,15 @@ function publicMessage(row) {
         kind: row.kind || "message",
         createdAt: row.created_at instanceof Date
             ? row.created_at.toISOString()
-            : row.created_at
+            : row.created_at,
+        // Wave 4: slot-1 featured badge id, or null. Rows from
+        // a store that does not join it (tests, pre-061) read
+        // as null - no chip, never a guess.
+        featuredBadge: typeof row.featured_badge === "string"
+            ? row.featured_badge
+            : typeof row.featuredBadge === "string"
+                ? row.featuredBadge
+                : null
     };
 }
 
@@ -218,11 +235,12 @@ export function formatChallengeChatLine(challenge, username, event = "created") 
  * is the server's own MATCH_WIN figure or null when the winner
  * hid it. No balance, no wallet data, no link: the template
  * passes validateBody() on its own unless a display name trips
- * a content rule (handled by the caller's fallback). The
- * "WINNER: " prefix is how the client styles the card; the row
- * kind stays 'system' (server speech, not reportable, not
- * block-filtered) because a distinct kind needs a migration -
- * 061 is badges', so that waits (flagged in the §6 summary).
+ * a content rule (handled by the caller's fallback). Since
+ * migration 065 the row kind is 'winning' and the body carries
+ * no prefix - the kind is how the client styles the card.
+ * WINNING_CARD_CHAT_PREFIX survives only so the legacy
+ * system-kind cards Wave 2 posted (recognised by that prefix,
+ * gone within the 24h retention) stay named in one place.
  */
 export const WINNING_CARD_CHAT_PREFIX = "WINNER: ";
 
@@ -234,7 +252,7 @@ export function formatWinningCardChatLine({
     const won = Number.isFinite(amountUnits) && amountUnits > 0
         ? ` and won ${formatUsdt(amountUnits, { group: true })}`
         : "";
-    return `${WINNING_CARD_CHAT_PREFIX}${name} beat ${opp}${won} — ` +
+    return `${name} beat ${opp}${won} — ` +
         "share your own winning card after a match.";
 }
 
@@ -255,10 +273,13 @@ export class ChatService {
         // userId -> { times: number[], lastBody, lastBodyCount }
         this._rate = new Map();
 
-        // Winning cards posted this process: matchId set, the
-        // 1-per-match rate limit (§6). In memory like the
-        // per-minute window: a restart forgets it, and the 24h
-        // chat retention bounds the replay value of that.
+        // Winning cards posted this process: a fast-path
+        // matchId set in front of the durable limit - the
+        // unique partial index on (match_id) WHERE kind =
+        // 'winning' (065), which is what survives a restart
+        // and binds every instance. The set only spares the
+        // common repeat a database round trip; the insert's
+        // ON CONFLICT is the authority.
         this._winningCardMatches = new Set();
     }
 
@@ -347,7 +368,8 @@ export class ChatService {
      * @param {string} args.userId - from the verified token only
      * @param {string} args.text
      * @param {string} [args.kind] - 'message' (default) or
-     *   'challenge'; 'system' is never accepted from a player
+     *   'challenge'; 'system' and 'winning' are never accepted
+     *   from a player (server speech only)
      * @param {number} [args.nowMs]
      * @returns {Promise<{ok:true,message}|{ok:false,error,
      *   retryAfterMs?}>}
@@ -456,6 +478,12 @@ export class ChatService {
             body,
             kind
         });
+        // Wave 4: the live broadcast chips the author's
+        // featured badge without a second lookup - the account
+        // read already joined it (null pre-061 / no shelf).
+        if (row && row.featured_badge === undefined) {
+            row.featured_badge = account.featured_badge ?? null;
+        }
         await this.store.pruneOlderThan(
             new Date(nowMs - CHAT_RETENTION_HOURS * 60 * 60 * 1000)
         );
@@ -546,8 +574,12 @@ export class ChatService {
      * worst re-announce a win that really happened. Like a
      * challenge card it is server speech: not rate-limited by
      * the message rules, not muted, not new-account-gated -
-     * its own limit is one per match. A match the server has
-     * no FINISHED row for (practice, unsettled) is refused.
+     * its own limit is one per match, durable since 065: the
+     * row is kind 'winning' carrying match_id, and the unique
+     * partial index refuses a second card for the match
+     * across restarts and instances (the in-process set is
+     * only a fast path). A match the server has no FINISHED
+     * row for (practice, unsettled) is refused.
      *
      * @param {object} args
      * @param {string} args.userId - from the verified token only
@@ -605,8 +637,18 @@ export class ChatService {
                 userId: null,
                 username: winnerName,
                 body,
-                kind: "system"
+                kind: "winning",
+                matchId
             });
+            // No row back means the unique partial index
+            // (065) already holds a card for this match -
+            // posted before a restart, or by another instance
+            // racing this one. That is the durable form of
+            // the same refusal the set gives above; the slot
+            // stays claimed either way.
+            if (!row) {
+                return { ok: false, error: "ALREADY_POSTED" };
+            }
             return { ok: true, message: publicMessage(row) };
         } catch (error) {
             this._winningCardMatches.delete(matchId);
@@ -621,8 +663,9 @@ export class ChatService {
      * with ALREADY_REPORTED, not counted twice. Your own
      * message cannot be reported (CANNOT_REPORT_OWN - a player
      * must not be able to hide their own message by reporting
-     * it, nor pad a count), and system / challenge cards cannot
-     * be reported (CANNOT_REPORT - neither is player speech).
+     * it, nor pad a count), and system / challenge / winning
+     * cards cannot be reported (CANNOT_REPORT - none is
+     * player speech).
      * A report on an already-hidden message is still recorded
      * (the reporter spoke; the count is the count) but changes
      * nothing: hidden stays true, newlyHidden stays false.
@@ -816,6 +859,13 @@ export default ChatService;
 // shows (username, created_at, matches_played) - no email, no
 // balance, nothing from the wallet.
 
+/** user_badges (migration 061) not there yet. */
+function isMissingBadgesTable(error) {
+    return Boolean(error) &&
+        (error.code === "42P01" ||
+            /user_badges/.test(String(error.message || "")));
+}
+
 export class PostgresChatStore {
 
     constructor(db) {
@@ -823,37 +873,106 @@ export class PostgresChatStore {
     }
 
     async getAccount(userId) {
+        try {
+            const { rows } = await this.db.query(
+                `SELECT u.username, u.created_at, u.matches_played,
+                        fb.featured_badge
+                   FROM users u
+                   LEFT JOIN LATERAL (
+                       SELECT badge_id AS featured_badge
+                         FROM user_badges
+                        WHERE user_id = u.id
+                          AND featured_position = 1
+                        LIMIT 1
+                   ) fb ON TRUE
+                  WHERE u.id = $1`,
+                [userId]
+            );
+            return rows[0] || null;
+        } catch (error) {
+            // Pre-061 database: chat must not die for a chip.
+            if (!isMissingBadgesTable(error)) {
+                throw error;
+            }
+            const { rows } = await this.db.query(
+                `SELECT username, created_at, matches_played
+                   FROM users WHERE id = $1`,
+                [userId]
+            );
+            return rows[0]
+                ? { ...rows[0], featured_badge: null }
+                : null;
+        }
+    }
+
+    /**
+     * One row. For kind 'winning' the matchId rides along and
+     * the insert is ON CONFLICT against the 065 unique
+     * partial index: a second card for the match inserts
+     * nothing and returns null, which the service turns into
+     * ALREADY_POSTED. Every other kind has match_id NULL, so
+     * the conflict target can never fire for it - and the
+     * 065 equivalence CHECK refuses a match_id on any other
+     * kind, so no player row can squat a card slot.
+     */
+    async insertMessage({ userId, username, body, kind, matchId }) {
         const { rows } = await this.db.query(
-            `SELECT username, created_at, matches_played
-               FROM users WHERE id = $1`,
-            [userId]
+            `INSERT INTO chat_messages
+                    (channel, user_id, username, body, kind, match_id)
+             VALUES ('global', $1, $2, $3, $4, $5)
+             ON CONFLICT (match_id)
+                 WHERE kind = 'winning' AND match_id IS NOT NULL
+                 DO NOTHING
+             RETURNING id, user_id, username, body, kind,
+                       match_id, created_at`,
+            [userId, username, body, kind, matchId || null]
         );
         return rows[0] || null;
     }
 
-    async insertMessage({ userId, username, body, kind }) {
-        const { rows } = await this.db.query(
-            `INSERT INTO chat_messages
-                    (channel, user_id, username, body, kind)
-             VALUES ('global', $1, $2, $3, $4)
-             RETURNING id, user_id, username, body, kind, created_at`,
-            [userId, username, body, kind]
-        );
-        return rows[0];
-    }
-
     async listRecent(limit) {
-        const { rows } = await this.db.query(
-            `SELECT id, user_id, username, body, kind, created_at
-               FROM chat_messages
-              WHERE channel = 'global'
-                AND created_at > NOW() - INTERVAL '24 hours'
-                AND hidden_at IS NULL
-              ORDER BY created_at DESC, id DESC
-              LIMIT $1`,
-            [limit]
-        );
-        return rows.reverse();
+        // Wave 4 merge: featured-badge chip (slot 1 by author)
+        // AND match_id (065; server-internal, stripped by
+        // publicMessage) ride the same history read.
+        try {
+            const { rows } = await this.db.query(
+                `SELECT cm.id, cm.user_id, cm.username, cm.body,
+                        cm.kind, cm.match_id, cm.created_at,
+                        fb.featured_badge
+                   FROM chat_messages cm
+                   LEFT JOIN LATERAL (
+                       SELECT badge_id AS featured_badge
+                         FROM user_badges
+                        WHERE user_id = cm.user_id
+                          AND featured_position = 1
+                        LIMIT 1
+                   ) fb ON TRUE
+                  WHERE cm.channel = 'global'
+                    AND cm.created_at > NOW() - INTERVAL '24 hours'
+                    AND cm.hidden_at IS NULL
+                  ORDER BY cm.created_at DESC, cm.id DESC
+                  LIMIT $1`,
+                [limit]
+            );
+            return rows.reverse();
+        } catch (error) {
+            // Pre-061 database: history without chips.
+            if (!isMissingBadgesTable(error)) {
+                throw error;
+            }
+            const { rows } = await this.db.query(
+                `SELECT id, user_id, username, body, kind, match_id,
+                        created_at
+                   FROM chat_messages
+                  WHERE channel = 'global'
+                    AND created_at > NOW() - INTERVAL '24 hours'
+                    AND hidden_at IS NULL
+                  ORDER BY created_at DESC, id DESC
+                  LIMIT $1`,
+                [limit]
+            );
+            return rows.reverse();
+        }
     }
 
     /**
@@ -887,8 +1006,8 @@ export class PostgresChatStore {
 
     async getMessage(messageId) {
         const { rows } = await this.db.query(
-            `SELECT id, user_id, username, body, kind, created_at,
-                    hidden_at
+            `SELECT id, user_id, username, body, kind, match_id,
+                    created_at, hidden_at
                FROM chat_messages WHERE id = $1`,
             [messageId]
         );

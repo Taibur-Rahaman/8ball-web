@@ -66,6 +66,10 @@ import { createFairPlayRouter } from "./routes/fairplay.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
 import { findEmote, emoteAllowed } from "../shared/constants/Emotes.js";
 import FriendshipService from "./services/FriendshipService.js";
+import { getInfluencerConfig } from "./services/InfluencerService.js";
+import {
+    partnerBadgeLabel
+} from "../shared/identity/partnerBadge.js";
 import {
     MAX_WATCHERS, WATCH_REFUSED, watchVerdict, watchMatchVerdict,
     isPlayingLive, publicSeat, isHighStakeSession,
@@ -95,6 +99,10 @@ import ShotRecorder from "./services/ShotRecorder.js";
 // this, and the drill feed's consumer lives in
 // SkillPointService.
 import { summarizeMatchShots } from "./services/ShotStatsFeed.js";
+// Wave 4: score / opponentScore / bestShotImageUrl for the
+// settled pool:gameOver payload (the §6 winning card).
+import { buildWinningCardFields }
+    from "./services/WinningCardPayload.js";
 import { recordDrillResult } from "./services/SkillPointService.js";
 import { createCuesRouter } from "./routes/cues.routes.js";
 import { createRewardsRouter } from "./routes/rewards.routes.js";
@@ -1534,10 +1542,12 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
     // proceeds exactly as it did before the feed existed
     // (win/loss only, no prize attempt).
     let shotFeed = null;
+    let recordedShots = null;
 
     try {
 
         const recorded = shotRecorder.peek(matchId);
+        recordedShots = recorded;
 
         if (recorded && recorded.length > 0) {
             shotFeed = summarizeMatchShots(recorded, {
@@ -1554,6 +1564,22 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
         shotFeed = null;
 
     }
+
+    // ---- WINNING-CARD FIELDS (Wave 4) ----
+    //
+    // Score and the best-shot still for the settled payload,
+    // derived NOW while the live game and the recorder still
+    // hold the match - settlement deletes both. Pure report
+    // of the server's own record; buildWinningCardFields
+    // never throws and degrades to nulls, so a match with no
+    // recorded shots settles exactly as before.
+    const winningCardFields = buildWinningCardFields({
+        winnerId,
+        seatedUserIds,
+        game: poolGames.get(matchId) || null,
+        recordedShots: recordedShots || [],
+        shotFeed
+    });
 
     // ---- COUNTED FOR SHUTDOWN ----
     //
@@ -1640,7 +1666,10 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
                     totalPot: 0,
                     winnerStake: 0,
                     loserStake: 0,
-                    progression: outcome.progression || null
+                    progression: outcome.progression || null,
+
+                    // §6 winning card: score + best-shot still.
+                    ...winningCardFields
                 });
 
                 poolGames.delete(matchId);
@@ -1692,7 +1721,11 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
                 // the whole room; each client picks its own by id.
                 // The shape is toPublicProfile(), so it carries
                 // no email, hash or token.
-                progression: outcome.progression || null
+                progression: outcome.progression || null,
+
+                // §6 winning card: score + best-shot still,
+                // from the server's shot record (Wave 4).
+                ...winningCardFields
             });
 
             // ---- cleanup, ONLY after the money is safe ----
@@ -2568,6 +2601,21 @@ function createPaidGameSession(match, players) {
                 ? player.rating
                 : null,
 
+            // Partner mark (plan §8, Wave 4): display only,
+            // beside the seat name for players and watchers
+            // alike. Inert while nobody is marked. The label
+            // is the configured one when the ready handler
+            // fetched it, else the shared default.
+            accountType: player.account_type === "influencer"
+                ? "influencer"
+                : "player",
+            partnerBadge: partnerBadgeLabel({
+                accountType: player.account_type,
+                partnerBadge: typeof player.partner_badge_label === "string"
+                    ? player.partner_badge_label
+                    : null
+            }),
+
             socketId: null
         })),
 
@@ -2908,7 +2956,19 @@ const matchAbandonment = new MatchAbandonmentService({
             // The durable sweep settles through the identical
             // MatchSettlementService transaction, so this is the
             // same object from the same write.
-            progression: outcome.progression || null
+            progression: outcome.progression || null,
+
+            // §6 winning card fields, as on the live path.
+            // After a restart the recorder and the live game
+            // are gone, so this degrades to nulls and the card
+            // omits score / still - it never invents them.
+            ...buildWinningCardFields({
+                winnerId,
+                seatedUserIds:
+                    [...(poolGames.get(matchId)?.userIds || [])],
+                game: poolGames.get(matchId) || null,
+                recordedShots: shotRecorder.peek(matchId) || []
+            })
         });
 
         // Same cleanup semantics as settlePaidMatch: the live
@@ -3166,13 +3226,60 @@ async function reportTerminalOutcome(socket, matchId) {
 
         if (status === "FINISHED") {
 
+            // §6 winning-card fields from the durable shot
+            // record (Wave 4): a winner who reconnects after
+            // the finish still gets score + best-shot still.
+            // Best-effort - a missing record (or a failed
+            // read) emits the payload exactly as before.
+            let winningCardFields = {
+                score: null,
+                opponentScore: null,
+                bestShotImageUrl: null
+            };
+
+            try {
+
+                const record = await pgPool.query(
+                    `
+                    SELECT
+                        (SELECT r.shots FROM match_shot_records r
+                          WHERE r.match_id = $1) AS shots,
+                        (SELECT ARRAY_AGG(mp.user_id)
+                           FROM match_players mp
+                          WHERE mp.match_id = $1) AS seated
+                    `,
+                    [matchId]
+                );
+
+                let shots = record.rows[0]?.shots;
+                if (typeof shots === "string") {
+                    shots = JSON.parse(shots);
+                }
+
+                winningCardFields = buildWinningCardFields({
+                    winnerId,
+                    seatedUserIds: record.rows[0]?.seated || [],
+                    recordedShots:
+                        Array.isArray(shots) ? shots : []
+                });
+
+            } catch (error) {
+
+                console.error(
+                    "[socket] winning-card fields skipped for " +
+                    `match=${matchId}: ${error.message}`
+                );
+
+            }
+
             // Already-known protocol. The client's existing
             // game-over handler takes it from here.
             socket.emit("pool:gameOver", {
                 matchId,
                 winnerId,
                 settled: true,
-                status: "SETTLED"
+                status: "SETTLED",
+                ...winningCardFields
             });
 
         }
@@ -5740,6 +5847,29 @@ io.on("connection", (socket) => {
 
                         console.error(
                             "[cues] skins unavailable " +
+                            `match=${matchId}: ${error.message}`
+                        );
+
+                    }
+
+                    // The configured partner badge label (§8),
+                    // best-effort like the cues: a failed read
+                    // falls back to the shared default label in
+                    // createPaidGameSession, never blocks a match.
+                    try {
+
+                        const config =
+                            await getInfluencerConfig(pgPool);
+
+                        for (const p of players) {
+                            p.partner_badge_label =
+                                config.badgeLabel || null;
+                        }
+
+                    } catch (error) {
+
+                        console.error(
+                            "[partner] badge label unavailable " +
                             `match=${matchId}: ${error.message}`
                         );
 

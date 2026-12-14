@@ -69,6 +69,21 @@ const CARD_COLUMNS = `
     u.best_streak, u.total_winnings, u.highest_stake, u.created_at
 `;
 
+// First featured badge (plan §3, Wave 4): slot 1 only, read
+// the same way RankingService reads it for the leaderboard,
+// so the lobby player list can chip it beside the name.
+// Cosmetic only; user_badges is migration 061, deployed with
+// this code (the leaderboard join already assumes it).
+const FEATURED_BADGE_JOIN = `
+    LEFT JOIN LATERAL (
+        SELECT badge_id AS featured_badge
+        FROM user_badges
+        WHERE user_id = u.id
+          AND featured_position = 1
+        LIMIT 1
+    ) fb ON TRUE
+`;
+
 /** The few fields a friends list shows. */
 function card(row) {
 
@@ -80,7 +95,9 @@ function card(row) {
         avatar: p.avatar,
         rating: p.rating,
         rank: p.rank,
-        level: p.level
+        level: p.level,
+        // Wave 4: beside the name in the lobby player list.
+        featuredBadge: p.featuredBadge ?? null
     };
 
 }
@@ -114,12 +131,13 @@ export default class FriendshipService {
         const result = await db.query(
             `
             SELECT f.status, f.requester_id, f.created_at AS since,
-                   f.accepted_at, f.source, ${CARD_COLUMNS}
+                   f.accepted_at, f.source, ${CARD_COLUMNS}, fb.featured_badge
             FROM friendships f
             JOIN users u ON u.id = CASE
                 WHEN f.requester_id = $1 THEN f.addressee_id
                 ELSE f.requester_id
             END
+            ${FEATURED_BADGE_JOIN}
             WHERE f.requester_id = $1 OR f.addressee_id = $1
             ORDER BY u.username ASC
             LIMIT $2
@@ -230,8 +248,9 @@ export default class FriendshipService {
 
         const result = await db.query(
             `
-            SELECT ${CARD_COLUMNS}, f.status, f.requester_id
+            SELECT ${CARD_COLUMNS}, fb.featured_badge, f.status, f.requester_id
             FROM users u
+            ${FEATURED_BADGE_JOIN}
             LEFT JOIN friendships f
                 ON LEAST(f.requester_id, f.addressee_id) =
                        LEAST(u.id, $1::uuid)
