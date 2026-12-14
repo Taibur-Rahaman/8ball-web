@@ -362,6 +362,40 @@ const CSS = `
     animation: p3d-turnclock-pulse 1s ease-in-out infinite;
 }
 
+/* ---- spectator / watcher-count pill (§9, 2026-12-15) ----
+   Bottom-left: the strip owns bottom-centre, EXIT top-left, the
+   clock top-right, the seats top-centre. For a watcher it says
+   LIVE · WATCHING; for a seated player it appears only while
+   somebody is actually watching ("3 watching" - a count, never
+   who). Hidden otherwise, so an unwatched match looks as it
+   always has. */
+.p3d-spectator {
+    position: absolute;
+    left: var(--pad);
+    bottom: calc(var(--pad) + 4px);
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(10, 13, 9, 0.88);
+    border: 1px solid rgba(255, 77, 77, 0.4);
+    font-size: clamp(10px, 0.9vw, 13px);
+    letter-spacing: 0.10em;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+}
+.p3d-spectator::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff4d4d;
+}
+.p3d-spectator--off { display: none; }
+
 /* ---- tournament button ----
    Top-left, clear of the centred player panels and clear of the
    bottom strip, so it covers no existing gameplay control. On
@@ -1086,6 +1120,7 @@ export default class GameplayHUD {
         this._buildGroupCall();
         this._buildStrip();
         this._buildMatchInfo();
+        this._buildSpectator();
         this._buildTurnClock();
         this._buildTournamentButton();
         this._buildExit();
@@ -1581,6 +1616,12 @@ export default class GameplayHUD {
         this._matchInfo = tag ? { tag } : null;
         this.matchTag.textContent = tag ? `${tag} · ` : "";
 
+        // A new match line is a new match: last match's watcher
+        // count must not sit on this table. The server re-feeds
+        // it (spectate:joined / spectate:watchers) if anyone is
+        // watching this one.
+        this.setWatcherCount(0);
+
         this.prizeLabel.textContent = label;
         this.prizeAmount.textContent = amount;
         this.prizeEl.style.display = label && amount ? "" : "none";
@@ -1589,6 +1630,50 @@ export default class GameplayHUD {
         if (this._cache) {
             delete this._cache.matchLine;
         }
+
+    }
+
+    _buildSpectator() {
+
+        this.spectatorEl = el(
+            "div", "p3d-spectator p3d-spectator--off", "");
+        this.spectatorEl.setAttribute?.("role", "status");
+        this._watcherCount = 0;
+        this.root.appendChild(this.spectatorEl);
+
+    }
+
+    /**
+     * How many are watching this match, from the server
+     * (spectate:watchers / spectate:joined). Shown to the
+     * seated players and the watchers alike; a watcher also
+     * gets the LIVE · WATCHING words. Zero or nonsense hides
+     * it for a seated player - never a remembered count.
+     */
+    setWatcherCount(count) {
+
+        this._watcherCount = Number.isInteger(count) && count > 0
+            ? count
+            : 0;
+
+        this._renderSpectator();
+
+    }
+
+    _renderSpectator() {
+
+        if (!this.spectatorEl) {
+            return;
+        }
+
+        const n = this._watcherCount || 0;
+        const text = this._watching
+            ? (n > 0 ? `LIVE · WATCHING · ${n} watching` : "LIVE · WATCHING")
+            : (n > 0 ? `${n} watching` : "");
+
+        this.spectatorEl.textContent = text;
+        this.spectatorEl.className = "p3d-spectator" +
+            (text ? "" : " p3d-spectator--off");
 
     }
 
@@ -1613,7 +1698,9 @@ export default class GameplayHUD {
         if (model.gameOver) {
             turn = "";
         } else if (!turn) {
-            turn = mine
+            turn = this._watching
+                ? "SHOOTING"
+                : mine
                 ? "YOUR SHOT"
                 // Decision #9 (2026-12-13): a bot match must never
                 // disclose COMPUTER; only solo practice the player
@@ -1902,6 +1989,12 @@ export default class GameplayHUD {
 
         this.root?.classList?.toggle("p3d-hud--watching", this._watching);
 
+        if (!this._watching) {
+            this._watcherCount = 0;
+        }
+
+        this._renderSpectator();
+
     }
 
     /** True while this client is only watching the table. */
@@ -2107,7 +2200,9 @@ export default class GameplayHUD {
             // original wording is kept, because there "your
             // turn" is true of whichever seat is active.
             this._set(`turnLabel${id}`,
-                Number.isInteger(model.localSeat)
+                this._watching
+                    ? (active ? "SHOOTING" : "WAITING")
+                    : Number.isInteger(model.localSeat)
                     ? (model.localSeat === id
                         ? "YOUR TURN"
                         : "THEIR TURN")

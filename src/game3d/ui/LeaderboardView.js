@@ -1,5 +1,6 @@
 import { paintAvatar } from "./avatars.js";
 import RankManager from "../../ranking/RankManager.js";
+import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
@@ -36,13 +37,22 @@ import { initialsFor } from "./initials.js";
 // row's own position. A position is never worked out here.
 //
 // ---- TABS ----
-// Only RATING is offered, because rating is the only ordering
-// GET /api/profile/leaderboard implements. WINS and WIN RATE that
-// re-sorted the current page client-side would be a lie: they
-// would sort twenty rows out of thousands and present it as a
-// global ranking. They stay visible, badged SOON, aria-disabled,
-// with no listener, and become real when the endpoint accepts a
-// sort parameter.
+// Every tab is a server ordering: RATING (the ladder), THIS
+// WEEK (the league) and TOP WINNERS (lifetime gross winnings,
+// plan §1 2026-12-15). A tab that re-sorted the current page
+// client-side would be a lie - it would sort twenty rows out
+// of thousands and present it as a global ranking - so there
+// is no such tab. (The old WINS / WIN RATE SOON placeholders
+// retired when TOP WINNERS landed; three real tabs fit a
+// phone, five did not.)
+//
+// ---- TOTAL WON ----
+// Every rating/winnings row, the podium and the pinned "you"
+// bar show TOTAL WON: gross lifetime payout, rounded to whole
+// USDT by the server, labelled "Total won" and never "profit"
+// (it includes the player's own returned stakes). Names
+// arrive already starred for strangers ("Rah***s42"); this
+// view never stars or un-stars anything itself.
 //
 // ---- STYLE ORDER ----
 // The shared overlay primitive (.p3d-scrim / .p3d-panel) is
@@ -275,9 +285,16 @@ const CSS = `
 .p3d-board__list .p3d-board__row,
 .p3d-board__you {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 66px 74px;
+    grid-template-columns: 44px minmax(0, 1fr) 58px 104px 74px;
     align-items: center;
     gap: 10px;
+}
+/* THIS WEEK carries no winnings figure, so its rows keep the
+   four-column shape instead of a column of dashes. */
+.p3d-board__body--week .p3d-board__headrow,
+.p3d-board__body--week .p3d-board__list .p3d-board__row,
+.p3d-board__youslot--week .p3d-board__you {
+    grid-template-columns: 44px minmax(0, 1fr) 66px 74px;
 }
 .p3d-board__headrow {
     padding: 0 14px 8px;
@@ -286,7 +303,8 @@ const CSS = `
     color: var(--lb-dim);
 }
 .p3d-board__headrow > :nth-child(3),
-.p3d-board__headrow > :nth-child(4) { text-align: right; }
+.p3d-board__headrow > :nth-child(4),
+.p3d-board__headrow > :nth-child(5) { text-align: right; }
 .p3d-board__list .p3d-board__row {
     min-height: 58px;
     padding: 8px 14px;
@@ -338,6 +356,19 @@ const CSS = `
     text-align: right;
     font: 800 17px/1 var(--lb-display);
     color: #fff;
+    white-space: nowrap;
+}
+.p3d-board__won {
+    text-align: right;
+    font: 700 13px/1 var(--lb-body);
+    color: var(--lb-gold);
+    white-space: nowrap;
+}
+.p3d-board__step-won {
+    margin-top: 3px;
+    font: 700 10px/1 var(--lb-body);
+    letter-spacing: 0.06em;
+    color: var(--lb-gold);
     white-space: nowrap;
 }
 
@@ -410,9 +441,16 @@ const CSS = `
     .p3d-board__headrow,
     .p3d-board__list .p3d-board__row,
     .p3d-board__you {
-        grid-template-columns: 34px minmax(0, 1fr) 46px 56px;
+        grid-template-columns: 34px minmax(0, 1fr) 40px 78px 50px;
         gap: 8px;
     }
+    .p3d-board__body--week .p3d-board__headrow,
+    .p3d-board__body--week .p3d-board__list .p3d-board__row,
+    .p3d-board__youslot--week .p3d-board__you {
+        grid-template-columns: 34px minmax(0, 1fr) 46px 56px;
+    }
+    .p3d-board__won { font-size: 11px; }
+    .p3d-board__tab { font-size: 11px; letter-spacing: 0.06em; }
     .p3d-board__headrow { padding: 0 10px 8px; }
     .p3d-board__list .p3d-board__row,
     .p3d-board__you { padding: 8px 10px; }
@@ -454,9 +492,9 @@ function ensureStyle(doc) {
 }
 
 /**
- * Only RATING is real. The other two are declared here so the
- * intent is visible and so a future endpoint parameter has an
- * obvious place to land.
+ * Every tab is a real server ordering. A tab with no endpoint
+ * behind it would be a client-side re-sort of one page dressed
+ * as a global ranking, so none is offered.
  */
 export const TABS = Object.freeze([
     Object.freeze({ id: "rating", label: "RATING", enabled: true }),
@@ -464,9 +502,34 @@ export const TABS = Object.freeze([
     // since Monday 00:00 UTC. Real - the server reads it from the
     // week's settled matches (LeagueService).
     Object.freeze({ id: "week", label: "THIS WEEK", enabled: true }),
-    Object.freeze({ id: "wins", label: "WINS", enabled: false }),
-    Object.freeze({ id: "winrate", label: "WIN RATE", enabled: false })
+    // TOP WINNERS (plan §1, 2026-12-15): lifetime gross winnings
+    // DESC, ordered and paginated by the server like the ladder.
+    Object.freeze({ id: "winnings", label: "TOP WINNERS", enabled: true })
 ]);
+
+/**
+ * "12,345 USDT": a row's Total won, whole USDT only. The
+ * server already rounds; rounding again here is defence so an
+ * older payload can never print a fractional lifetime total.
+ * Gross winnings - never labelled profit. Pure.
+ */
+export function formatTotalWon(units) {
+
+    if (units === null || units === undefined || units === "") {
+        return "—";
+    }
+
+    const n = Number(units);
+
+    if (!Number.isFinite(n) || n < 0) {
+        return "—";
+    }
+
+    return formatUsdt(
+        Math.round(n / UNITS_PER_USDT) * UNITS_PER_USDT,
+        { group: true });
+
+}
 
 /** Podium ring colours, by place. */
 const PODIUM_TONES = Object.freeze(["#F7D250", "#cfd6dd", "#d58f58"]);
@@ -560,7 +623,7 @@ export default class LeaderboardView {
         this.leagueClient = leagueClient;
         this.now = now;
 
-        /** "rating" (all time) or "week" (the league). */
+        /** "rating", "week" (the league) or "winnings". */
         this.mode = "rating";
         this.league = null;
 
@@ -756,15 +819,18 @@ export default class LeaderboardView {
         if (this.eyebrowEl) {
             this.eyebrowEl.textContent = this.mode === "week"
                 ? "THIS WEEK · BY RATING GAINED"
-                : "GLOBAL · BY RATING";
+                : this.mode === "winnings"
+                    ? "GLOBAL · BY TOTAL WON"
+                    : "GLOBAL · BY RATING";
         }
 
     }
 
-    /** Switches between the all-time ladder and this week's league. */
+    /** Switches between the ladder, the league and Top winners. */
     setMode(mode) {
 
-        if (mode !== "rating" && mode !== "week") {
+        if (mode !== "rating" && mode !== "week" &&
+            mode !== "winnings") {
             return null;
         }
 
@@ -888,16 +954,19 @@ export default class LeaderboardView {
 
         }
 
+        const requestedMode = this.mode;
+
         this._pending = (async () => {
 
             try {
 
                 const result = await this.profileClient
-                    .getLeaderboard(page, this.pageSize);
+                    .getLeaderboard(page, this.pageSize, requestedMode);
 
-                // The player moved to THIS WEEK while this was in
-                // flight: the answer belongs to a tab that is gone.
-                if (this.mode !== "rating") {
+                // The player moved to another tab while this was
+                // in flight: the answer belongs to a tab that is
+                // gone.
+                if (this.mode !== requestedMode) {
                     return null;
                 }
 
@@ -927,8 +996,10 @@ export default class LeaderboardView {
 
             } catch {
 
-                this.state = "error";
-                this._renderError();
+                if (this.mode === requestedMode) {
+                    this.state = "error";
+                    this._renderError();
+                }
 
                 return null;
 
@@ -995,6 +1066,12 @@ export default class LeaderboardView {
 
         const week = this.mode === "week";
 
+        // The week table has no TOTAL WON column (see the CSS).
+        this.bodyEl.className = "p3d-board__body" +
+            (week ? " p3d-board__body--week" : "");
+        this.youSlot.className = "p3d-board__youslot" +
+            (week ? " p3d-board__youslot--week" : "");
+
         if (week) {
             this.bodyEl.appendChild(this._buildLeagueNote());
         }
@@ -1041,7 +1118,11 @@ export default class LeaderboardView {
 
             const header = el("div", "p3d-board__headrow");
 
-            for (const label of ["#", "PLAYER", "W–L", week ? "WEEK" : "RATING"]) {
+            const labels = week
+                ? ["#", "PLAYER", "W–L", "WEEK"]
+                : ["#", "PLAYER", "W–L", "TOTAL WON", "RATING"];
+
+            for (const label of labels) {
                 header.appendChild(el("div", null, label));
             }
 
@@ -1145,6 +1226,14 @@ export default class LeaderboardView {
                     : `${formatNumber(entry.rating)} RATING`)
         );
 
+        // Total won on the podium too (plan §1) - gross, whole
+        // USDT, never "profit". The week table has no figure.
+        if (this.mode !== "week") {
+            block.appendChild(el(
+                "div", "p3d-board__step-won",
+                `Total won ${formatTotalWon(entry.totalWinningsUnits)}`));
+        }
+
         step.appendChild(block);
 
         return this._track(step, entry, myId);
@@ -1187,6 +1276,14 @@ export default class LeaderboardView {
         node.appendChild(el(
             "div", "p3d-board__wl",
             `${entry.wins ?? 0}–${entry.losses ?? 0}`));
+
+        // TOTAL WON (plan §1): gross lifetime payout, whole
+        // USDT. The pinned "you" bar goes through here too.
+        if (this.mode !== "week") {
+            node.appendChild(el(
+                "div", "p3d-board__won",
+                formatTotalWon(entry.totalWinningsUnits)));
+        }
 
         node.appendChild(el(
             "div", "p3d-board__rating",

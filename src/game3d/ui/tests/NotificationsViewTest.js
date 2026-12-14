@@ -379,10 +379,13 @@ section("D. wiring: views, menus, main3d");
 }
 
 {
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
+    // INVITE joined the bottom menu after NOTIFICATIONS; the
+    // exact-list intent is preserved with affiliate last.
     check("D3 the bottom menu carries it, with its icon",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
             "play,leaderboard,profile,wallet,tournament,friends," +
-            "challenges,seasons,clubs,replays,notifications" &&
+            "challenges,seasons,clubs,replays,notifications,affiliate" &&
         typeof NAV_ICONS.notifications === "string" &&
         NAV_ICONS.notifications.startsWith("<svg"));
 }
@@ -401,9 +404,13 @@ section("D. wiring: views, menus, main3d");
         onNavigate: () => {}
     });
     const ids = Object.keys(lobby.navEls);
-    check("D4 the lobby menu carries it last, after REPLAYS",
-        ids[ids.length - 1] === "notifications" &&
-        ids.slice(-4).join() === "seasons,clubs,replays,notifications",
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
+    // INVITE is last in the lobby menu now; NOTIFICATIONS
+    // still follows REPLAYS, in the same order.
+    check("D4 the lobby menu carries it after REPLAYS, before INVITE",
+        ids[ids.length - 1] === "affiliate" &&
+        ids.slice(-5).join() ===
+            "seasons,clubs,replays,notifications,affiliate",
         ids.join());
     check("D5 it navigates with one click handler",
         lobby.navEls.notifications.listenerCount("click") === 1);

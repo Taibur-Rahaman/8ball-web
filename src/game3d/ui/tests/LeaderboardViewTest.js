@@ -10,7 +10,7 @@
 
 import { readFileSync } from "node:fs";
 
-import LeaderboardView, { TABS } from "../LeaderboardView.js";
+import LeaderboardView, { TABS, formatTotalWon } from "../LeaderboardView.js";
 
 import {
     makeDocument, allText, findByClass, makeProfileClient,
@@ -343,21 +343,23 @@ section("C. the ORDER is the server's");
     // 2026-12-08: THIS WEEK joined it - the league, ordered by the
     // server from the week's settled matches (LeagueService). Still
     // no tab re-sorts a page locally.
-    check("C5 only tabs with a server ordering are enabled: RATING and THIS WEEK",
-        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "rating,week");
+    // 2026-12-15 (plan §1): TOP WINNERS joined them - lifetime
+    // gross winnings DESC, ordered by the server. The WINS /
+    // WIN RATE SOON placeholders retired; every tab is real.
+    check("C5 only tabs with a server ordering are enabled: RATING, THIS WEEK and TOP WINNERS",
+        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "rating,week,winnings");
 
-    check("C6 the other tabs exist but are inert",
-        view.tabEls.wins.className.includes("--off") &&
-        view.tabEls.winrate.className.includes("--off") &&
-        view.tabEls.wins.listenerCount("click") === 0 &&
-        view.tabEls.winrate.listenerCount("click") === 0);
+    check("C6 no inert placeholder tab remains",
+        TABS.every((t) => t.enabled) &&
+        !view.tabEls.wins && !view.tabEls.winrate &&
+        view.tabEls.winnings.listenerCount("click") === 1);
 
     check("C7 the rating tab is marked active",
         view.tabEls.rating.className.includes("--on"));
 }
 
 // ============================================================
-section("C-HONEST. the unavailable tabs say so");
+section("C-HONEST. every tab is a real server ordering");
 // ============================================================
 //
 // CP169. C6 proved the tabs were INERT. It could not prove they
@@ -433,51 +435,34 @@ section("C-HONEST. the unavailable tabs say so");
         allText(view.element).includes("2,184"),
         allText(view.element).slice(0, 80));
 
-    // ---- WINS and WIN RATE: unavailable, in words ----
-    for (const id of ["wins", "winrate"]) {
+    // ---- TOP WINNERS: real, labelled, no SOON badge ----
+    {
+        const tab = view.tabEls.winnings;
 
-        const tab = view.tabEls[id];
+        check("C9 TOP WINNERS is visible with its label",
+            Boolean(tab) && allText(tab).includes("TOP WINNERS"),
+            tab ? allText(tab) : "missing");
 
-        check(`C9 ${id} is still visible, not hidden`,
-            Boolean(tab) && allText(tab).length > 0,
-            allText(tab));
+        check("C9b it carries no SOON badge - the endpoint orders it",
+            !allText(tab).includes("SOON"), allText(tab));
 
-        check(`C9b ${id} says SOON in words, not just opacity`,
-            allText(tab).includes("SOON"), allText(tab));
-
-        check(`C9c ${id} is aria-disabled for anyone who cannot `
-            + "see the opacity",
-            tab.getAttribute("aria-disabled") === "true",
+        check("C9c it is not aria-disabled",
+            tab.getAttribute("aria-disabled") === null,
             String(tab.getAttribute("aria-disabled")));
 
-        check(`C9d ${id} refuses the pointer`,
-            tab.className.includes("p3d-board__tab--soon"),
+        check("C9d it does not refuse the pointer",
+            !tab.className.includes("p3d-board__tab--soon"),
             tab.className);
-
-        check(`C9e ${id} keeps its --off class - C6 still holds`,
-            tab.className.includes("--off"), tab.className);
-
-        check(`C9f ${id} keeps its label for anything matching `
-            + "on text",
-            allText(tab).includes(
-                id === "wins" ? "WINS" : "WIN RATE"),
-            allText(tab));
-
     }
 
     // ---- no behaviour was invented ----
     const callsBefore = view.profileClient.leaderboardCalls;
 
-    view.tabEls.wins.click();
-    view.tabEls.winrate.click();
     view.tabEls.rating.click();
 
     // 2026-12-08: RATING now has a listener (it switches back from
     // THIS WEEK), but a tap on the tab already showing does nothing.
-    check("C10 clicking an unbuilt tab, or the tab already showing, "
-        + "changes nothing - no listener on WINS or WIN RATE",
-        view.tabEls.wins.listenerCount("click") === 0 &&
-        view.tabEls.winrate.listenerCount("click") === 0 &&
+    check("C10 clicking the tab already showing changes nothing",
         view.mode === "rating");
 
     check("C10b and fires no new request",
@@ -489,10 +474,9 @@ section("C-HONEST. the unavailable tabs say so");
         allText(view.element).includes("Alpha"),
         allText(view.element).slice(0, 80));
 
-    check("C11 still no data source invented for WINS or WIN RATE: "
-        + "the enabled tabs are the two the server orders",
-        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "rating,week" &&
-        TABS.filter((t) => !t.enabled).map((t) => t.id).join() === "wins,winrate");
+    check("C11 the enabled tabs are exactly the three the server orders",
+        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "rating,week,winnings" &&
+        TABS.filter((t) => !t.enabled).length === 0);
 
     // ---- C11b: THE HELPER MATCHES SUBSTRINGS ----
     //
@@ -520,16 +504,15 @@ section("C-HONEST. the unavailable tabs say so");
         if (hasClass(n, "p3d-board__tab")) { tabNodes.push(n); }
     });
 
-    check("C11b exactly FOUR tabs carry the base class as a "
+    check("C11b exactly THREE tabs carry the base class as a "
         + "whole token",
-        tabNodes.length === 4, String(tabNodes.length));
+        tabNodes.length === 3, String(tabNodes.length));
 
-    check("C11c and they are exactly the four the view exposes",
-        Object.keys(view.tabEls).length === 4 &&
+    check("C11c and they are exactly the three the view exposes",
+        Object.keys(view.tabEls).length === 3 &&
         tabNodes.includes(view.tabEls.rating) &&
         tabNodes.includes(view.tabEls.week) &&
-        tabNodes.includes(view.tabEls.wins) &&
-        tabNodes.includes(view.tabEls.winrate),
+        tabNodes.includes(view.tabEls.winnings),
         JSON.stringify(Object.keys(view.tabEls)));
 
     check("C11d the SOON badges are NOT tabs - the honesty markup "
@@ -568,8 +551,8 @@ section("C-HONEST. the unavailable tabs say so");
     // Non-vacuity: the decorated document really does record
     // attributes, or every aria assertion above is meaningless.
     check("C12 the local document records attributes at all",
-        view.tabEls.wins.getAttribute("aria-disabled") !== null &&
-        view.tabEls.wins.getAttribute("nonexistent") === null);
+        view.tabEls.rating.getAttribute("aria-current") !== null &&
+        view.tabEls.rating.getAttribute("nonexistent") === null);
 }
 
 // ============================================================
@@ -852,6 +835,91 @@ section("G. no private data, mobile-safe structure");
 
     check("G7 mobile touch targets are at least 44px",
         /min-height: 44px/.test(source));
+}
+
+// ============================================================
+section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
+// ============================================================
+
+{
+    check("H1 formatTotalWon rounds to whole USDT, grouped",
+        formatTotalWon(12_345_678_901) === "12,346 USDT" &&
+        formatTotalWon(1_499_999) === "1 USDT" &&
+        formatTotalWon(1_500_000) === "2 USDT" &&
+        formatTotalWon(0) === "0 USDT",
+        formatTotalWon(12_345_678_901));
+
+    check("H2 a missing figure is a dash, never NaN or a guess",
+        formatTotalWon(undefined) === "—" &&
+        formatTotalWon(null) === "—" &&
+        formatTotalWon(-5) === "—");
+
+    const sorts = [];
+    const rows = [
+        entry(1, "u1", "Rah***s42", 2184,
+            { totalWinningsUnits: 50_000_000, usernameStarred: true }),
+        entry(2, "u2", "PlayerTwo", 2041,
+            { totalWinningsUnits: 40_000_000 }),
+        entry(3, "u3", "PlayerThree", 1988,
+            { totalWinningsUnits: 30_000_000 }),
+        entry(4, "u4", "PlayerFour", 1912,
+            { totalWinningsUnits: 12_345_000_000 })
+    ];
+    const view = new LeaderboardView({
+        profileClient: {
+            async getLeaderboard(page, pageSize, sort) {
+                sorts.push(sort);
+                return {
+                    ok: true, page, pageSize, hasMore: false,
+                    sort, entries: rows,
+                    me: entry(9, "me-1", "MyPlayer", 1500,
+                        { totalWinningsUnits: 7_000_000 })
+                };
+            }
+        },
+        document: makeDocument()
+    });
+
+    await view.refresh();
+
+    const text = allText(view.element);
+
+    check("H3 the column is labelled TOTAL WON",
+        text.includes("TOTAL WON"));
+
+    check("H4 list rows show whole-USDT totals",
+        text.includes("12,345 USDT"), text.slice(0, 200));
+
+    check("H5 the podium shows Total won too",
+        text.includes("Total won 50 USDT"));
+
+    check("H6 the pinned you-row carries its total",
+        Boolean(view.youEl) &&
+        allText(view.youEl).includes("7 USDT") &&
+        allText(view.youEl).includes("MyPlayer"));
+
+    check("H7 a starred name renders as sent - the view does "
+        + "not un-star or re-star",
+        text.includes("Rah***s42"));
+
+    check("H8 never labelled profit",
+        !/profit/i.test(text));
+
+    check("H9 the rating tab asked the server for rating order",
+        sorts.join() === "rating", sorts.join());
+
+    await view.setMode("winnings");
+    await view._pending;
+
+    check("H10 TOP WINNERS asks the server for winnings order",
+        sorts.join() === "rating,winnings" &&
+        view.mode === "winnings", sorts.join());
+
+    check("H11 the eyebrow says BY TOTAL WON on that tab",
+        allText(view.element).includes("GLOBAL · BY TOTAL WON"));
+
+    check("H12 an unknown mode is still refused",
+        view.setMode("wins") === null && view.mode === "winnings");
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

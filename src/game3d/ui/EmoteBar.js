@@ -15,6 +15,13 @@
 // (or a changed app) sends can put its own words on another
 // player's screen.
 //
+// ---- WATCHERS (§9, 2026-12-15) ----
+// An admitted watcher gets this same bar: fixed phrases only,
+// never free text. The server flags a watcher's phrase
+// (watcher: true) and the bubble says "Watcher" - the watcher's
+// name is nobody at the table's business. A seated player's
+// bubble keeps the masked seat name, as before.
+//
 // ---- MUTE ----
 // One switch in the list: with it on, the other player's phrases are
 // not shown. It is kept for this device (storage is wrapped - it can
@@ -132,6 +139,7 @@ export default class EmoteBar {
             : (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
 
         this.active = false;
+        this.watcherMode = false;
         this.open = false;
         this.muted = this._readMuted();
 
@@ -245,10 +253,27 @@ export default class EmoteBar {
 
     _labelMute() {
         if (this.muteButton) {
-            this.muteButton.textContent = this.muted
-                ? "Show opponent's chat"
-                : "Mute opponent's chat";
+            this.muteButton.textContent = this.watcherMode
+                ? (this.muted ? "Show table emotes" : "Mute table emotes")
+                : (this.muted
+                    ? "Show opponent's chat"
+                    : "Mute opponent's chat");
         }
+    }
+
+    /** Watching, not seated: same phrases, watcher words. */
+    setWatcherMode(on) {
+
+        this.watcherMode = on === true;
+
+        if (this.button) {
+            this.button.setAttribute("aria-label", this.watcherMode
+                ? "Watcher emotes"
+                : "Quick chat");
+        }
+
+        this._labelMute();
+
     }
 
     _paint() {
@@ -401,9 +426,12 @@ export default class EmoteBar {
             return false;
         }
 
-        let name = mine ? "You" : null;
+        // A watcher's phrase is labelled as a watcher's, never
+        // with a name the table was not sent.
+        let name = mine ? "You" : (message.watcher === true ? "Watcher" : null);
 
-        if (!mine && typeof nameOf === "function") {
+        if (!mine && message.watcher !== true &&
+            typeof nameOf === "function") {
             const given = nameOf(message.userId);
             // Decision 12: quick chat is in-match, so the other
             // player's bubble carries the same masked name as

@@ -81,7 +81,12 @@ export const VIEW = Object.freeze({
     // 2026-12-13. Notifications (plan P5): the in-app list
     // (NotificationService + NotificationsView). Reachable only
     // from the lobby, like CHALLENGES.
-    NOTIFICATIONS: "NOTIFICATIONS"
+    NOTIFICATIONS: "NOTIFICATIONS",
+
+    // 2026-12-15. Affiliate / invite (client changes §7):
+    // own code, link and invited-friends activity, tracking
+    // only. Reachable only from the lobby, like the others.
+    AFFILIATE: "AFFILIATE"
 });
 
 /** True for a name that is one of the known views. */

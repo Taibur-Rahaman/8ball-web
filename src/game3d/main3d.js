@@ -36,6 +36,7 @@ import ProfileView from "./ui/ProfileView.js";
 import WalletPanel from "./ui/WalletPanel.js";
 import LeaderboardView from "./ui/LeaderboardView.js";
 import FriendsView from "./ui/FriendsView.js";
+import SpectatorResultView from "./ui/SpectatorResultView.js";
 import GlobalChatView from "./ui/GlobalChatView.js";
 import ChatClient from "../network/ChatClient.js";
 import ChallengesBoard from "./ui/ChallengesBoard.js";
@@ -53,6 +54,12 @@ import Ws5Client from "../network/Ws5Client.js";
 // notifications routes were built with.
 import NotificationsView from "./ui/NotificationsView.js";
 import NotificationClient from "../network/NotificationClient.js";
+// Affiliate / invite (2026-12-15, client changes §7): own code,
+// link and invited-friends activity from /api/affiliate.
+// Tracking only - no reward is promised anywhere on it.
+import AffiliateView from "./ui/AffiliateView.js";
+import AffiliateClient from "../network/AffiliateClient.js";
+import { clearStoredRef } from "../network/affiliateRef.js";
 import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
 import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafeArea.js";
 // ImpactListener, BallReturn, CueSkin and the CUE sizes are loaded
@@ -638,29 +645,47 @@ function matchUsername(userId) {
  * existing adapter when the matchId is unchanged.
  */
 // ============================================================
-// WATCHING A FRIEND'S MATCH (2026-12-08)
+// WATCHING A MATCH (2026-12-08; §9 finish 2026-12-15)
 // ============================================================
 //
-// The friends list offers WATCH on a friend the server says is at a
-// live table. A tap asks the server (spectate:join); the server
-// checks the friendship and the match and answers spectate:joined
-// with the two seats, or spectate:refused with a reason.
+// Two entry points ask the server (spectate:join): the friends
+// list's LIVE · WATCH on a friend at a live table (by userId,
+// any stake), and the lobby Watch strip's WATCH on a public
+// high-stake match (by matchId, list from spectate:list). The
+// server checks friendship-or-floor and the match, and answers
+// spectate:joined with the two masked seats, or
+// spectate:refused with a reason.
 //
 // A watched match runs through the SAME scene and adapter a played
 // one does, with this client's own user id - which is in neither
 // seat. So the adapter's isMyTurn is never true, nothing can be
-// aimed, placed or shot, and the board simply follows the server.
-// The server, for its part, answers only seated players.
+// aimed, placed or shot, and the board simply follows the server
+// (shot clock included). The server answers only seated players
+// at the table; a watcher's one send is a fixed-phrase emote.
 //
-// What is different is owned here: the words on the exit sheet, the
-// controls put away, and the way back - to the friends list, with
-// no result card, because a watcher has no result.
+// What is different is owned here: the words on the exit sheet,
+// the controls put away, the watcher count on the HUD, the
+// spectator result card at the end (no money on it), and the
+// way back - to wherever the watcher came from, so rejoining a
+// still-live match is one more tap.
 
-/** { matchId } while this client is only watching; otherwise null. */
+/** { matchId, origin, players } while only watching; else null. */
 let watching = null;
+
+/** Where the pending spectate:join came from: "friends"|"lobby". */
+let pendingWatchOrigin = "friends";
 
 /** (text, kind) => void: a line on the friends page. Set by boot. */
 let watchNotice = null;
+
+/** (text) => void: a line on the lobby. Set by boot. */
+let watchLobbyNotice = null;
+
+/** (matches) => void: the lobby Watch strip's list. Set by boot. */
+let watchListSink = null;
+
+/** The watched-match result card. Built by boot. */
+let spectatorResultView = null;
 
 /** Why the server refused, in a player's words. */
 const WATCH_REFUSAL_WORDS = Object.freeze({
@@ -689,7 +714,7 @@ function setWatchingUi(on) {
 
 }
 
-/** A tap on WATCH: asks the server. Nothing changes until it answers. */
+/** A tap on LIVE · WATCH: asks. Nothing changes until it answers. */
 function requestWatch(friend) {
 
     if (!friend || typeof friend.id !== "string" || !network.socket ||
@@ -703,7 +728,40 @@ function requestWatch(friend) {
     // before ever playing needs them bound here.
     bindTerminalReturn();
 
+    pendingWatchOrigin = "friends";
     network.socket.emit("spectate:join", { userId: friend.id });
+
+    return true;
+
+}
+
+/** A tap on the lobby strip's WATCH: asks by match id (§9). */
+function requestWatchMatch(match) {
+
+    if (!match || typeof match.matchId !== "string" ||
+        !network.socket || watching || !gameplay ||
+        gameplay.isNetworkMatch) {
+        return false;
+    }
+
+    bindTerminalReturn();
+
+    pendingWatchOrigin = "lobby";
+    network.socket.emit("spectate:join", { matchId: match.matchId });
+
+    return true;
+
+}
+
+/** The lobby poll wants the public watch list (§9). */
+function requestWatchList() {
+
+    if (!network.socket || watching) {
+        return false;
+    }
+
+    bindTerminalReturn();
+    network.socket.emit("spectate:list");
 
     return true;
 
@@ -753,12 +811,18 @@ function beginWatching(payload) {
 
     }
 
-    watching = { matchId: payload.matchId };
+    watching = {
+        matchId: payload.matchId,
+        origin: pendingWatchOrigin === "lobby" ? "lobby" : "friends",
+        players: payload.players
+    };
 
     paintSeatAvatars(network.matchPlayers);
 
+    // Emote-only watchers (§9): the fixed phrases, no free text.
     if (emoteBar) {
-        emoteBar.setActive(false);
+        emoteBar.setWatcherMode(true);
+        emoteBar.setActive(true);
     }
 
     setWatchingUi(true);
@@ -770,6 +834,8 @@ function beginWatching(payload) {
         gameplay.hud.setMatchInfo({
             tag: "WATCHING", prizeLabel: null, prizeText: null
         });
+        // After setMatchInfo, which clears the last match's count.
+        gameplay.hud.setWatcherCount(payload.watcherCount);
     }
 
     viewState.show(VIEW.MATCH);
@@ -792,10 +858,21 @@ function stopWatching(text, { toFriends = true } = {}) {
         return false;
     }
 
+    const origin = watching.origin === "lobby" ? "lobby" : "friends";
+
     watching = null;
+
+    if (spectatorResultView) {
+        spectatorResultView.hide();
+    }
 
     if (network.socket) {
         network.socket.emit("spectate:leave");
+    }
+
+    if (emoteBar) {
+        emoteBar.setWatcherMode(false);
+        emoteBar.setActive(false);
     }
 
     if (gameplay) {
@@ -813,11 +890,19 @@ function stopWatching(text, { toFriends = true } = {}) {
 
     if (toFriends) {
 
+        // Back where the watcher came from (§9 leave/rejoin):
+        // the friends list's LIVE button or the lobby strip is
+        // right there for one more tap into a still-live match.
         if (viewState) {
-            viewState.show(VIEW.FRIENDS);
+            viewState.show(origin === "lobby" ? VIEW.LOBBY : VIEW.FRIENDS);
         }
 
-        if (typeof watchNotice === "function") {
+        if (origin === "lobby") {
+            if (text && typeof watchLobbyNotice === "function") {
+                watchLobbyNotice(text);
+            }
+            requestWatchList();
+        } else if (typeof watchNotice === "function") {
             watchNotice(text || "");
         }
 
@@ -906,6 +991,7 @@ function startNetworkMatch() {
 
     // Quick chat is for a table with another person at it.
     if (emoteBar) {
+        emoteBar.setWatcherMode(false);
         emoteBar.setActive(true);
     }
 
@@ -1045,6 +1131,7 @@ function bindTerminalReturn() {
     const backToLobby = () => {
 
         if (emoteBar) {
+            emoteBar.setWatcherMode(false);
             emoteBar.setActive(false);
         }
 
@@ -1109,9 +1196,12 @@ function bindTerminalReturn() {
 
     network.socket.on("pool:gameOver", (payload) => {
 
-        // A match this client was only WATCHING ends on the friends
-        // list with one line, never on a result card: the watcher
-        // won and lost nothing.
+        // A match this client was only WATCHING ends on the
+        // spectator result card (§9): who won and the two masked
+        // seats, no money - the watcher won and lost nothing.
+        // The card's back tap is what leaves the room and goes
+        // back where the watcher came from. Without a card (boot
+        // race), the old one-line return stands.
         if (watching) {
 
             if (payload && payload.matchId === watching.matchId &&
@@ -1119,9 +1209,21 @@ function bindTerminalReturn() {
 
                 const winner = matchUsername(payload.winnerId);
 
-                stopWatching(winner
-                    ? `${winner} won the match you were watching.`
-                    : "The match you were watching has ended.");
+                if (spectatorResultView && spectatorResultView.show({
+                    winnerName: winner,
+                    players: watching.players,
+                    backLabel: watching.origin === "lobby"
+                        ? "BACK TO LOBBY"
+                        : "BACK TO FRIENDS"
+                })) {
+                    if (emoteBar) {
+                        emoteBar.setActive(false);
+                    }
+                } else {
+                    stopWatching(winner
+                        ? `${winner} won the match you were watching.`
+                        : "The match you were watching has ended.");
+                }
 
             }
 
@@ -1229,7 +1331,19 @@ function bindTerminalReturn() {
 
             if (!payload || !payload.matchId ||
                 payload.matchId === watching.matchId) {
-                stopWatching("The match you were watching was cancelled.");
+                if (!(spectatorResultView &&
+                    spectatorResultView.show({
+                        cancelled: true,
+                        players: watching.players,
+                        backLabel: watching.origin === "lobby"
+                            ? "BACK TO LOBBY"
+                            : "BACK TO FRIENDS"
+                    }))) {
+                    stopWatching(
+                        "The match you were watching was cancelled.");
+                } else if (emoteBar) {
+                    emoteBar.setActive(false);
+                }
             }
 
             return;
@@ -1247,12 +1361,44 @@ function bindTerminalReturn() {
 
     network.socket.on("spectate:refused", (payload) => {
 
-        if (typeof watchNotice === "function") {
-            watchNotice(
-                WATCH_REFUSAL_WORDS[payload && payload.reason] ||
-                WATCH_REFUSAL_WORDS.UNAVAILABLE,
-                "bad");
+        const words =
+            WATCH_REFUSAL_WORDS[payload && payload.reason] ||
+            WATCH_REFUSAL_WORDS.UNAVAILABLE;
+
+        if (pendingWatchOrigin === "lobby") {
+            if (typeof watchLobbyNotice === "function") {
+                watchLobbyNotice(words);
+            }
+            requestWatchList();
+        } else if (typeof watchNotice === "function") {
+            watchNotice(words, "bad");
         }
+
+    });
+
+    // The lobby strip's list (§9), answered to this socket only.
+    network.socket.on("spectate:live", (payload) => {
+
+        if (typeof watchListSink === "function") {
+            watchListSink(payload && Array.isArray(payload.matches)
+                ? payload.matches
+                : []);
+        }
+
+    });
+
+    // "N watching", for the seated players and watchers alike.
+    // Only the match on screen: a count for a table this client
+    // has left must not paint over the one it is at.
+    network.socket.on("spectate:watchers", (payload) => {
+
+        if (!payload || payload.matchId !== network.matchId ||
+            !gameplay || !gameplay.hud ||
+            typeof gameplay.hud.setWatcherCount !== "function") {
+            return;
+        }
+
+        gameplay.hud.setWatcherCount(payload.count);
 
     });
 
@@ -1990,6 +2136,17 @@ async function boot() {
             // The FRIENDS strip above CHOOSE A MATCH: names and who
             // is online, from GET /api/friends.
             friendsClient: FriendsClient,
+
+            // WATCH strip (§9): public high-stake live matches.
+            // A tap asks the server by match id; the poll asks
+            // for the fresh list over the same socket.
+            onWatchMatch: (match) => {
+                if (!requestWatchMatch(match)) {
+                    lobbyView.setStatus(
+                        WATCH_REFUSAL_WORDS.UNAVAILABLE);
+                }
+            },
+            onWatchRefresh: () => { requestWatchList(); },
             onDeposit: (info) => { openDepositFromLobby(info); },
             onFairPlay: () => { fairPlay.open(); }
         });
@@ -2289,6 +2446,24 @@ async function boot() {
             onBack: () => viewState.show(VIEW.LOBBY)
         });
 
+        // Affiliate / invite (2026-12-15, §7). AffiliateView is a
+        // section component (like RewardsView inside the profile),
+        // so the shell wraps it in the standard overlay + card to
+        // give it a page of its own behind the INVITE menu entry.
+        // Display-only; load() refetches on every entry.
+        const affiliateView = new AffiliateView({
+            affiliateClient: AffiliateClient
+        });
+
+        const affiliatePage = document.createElement("div");
+        affiliatePage.className = "p3d-over p3d-over--show p3d-affiliate-page";
+        const affiliateCard = document.createElement("div");
+        affiliateCard.className = "p3d-over__card";
+        if (affiliateView.element) {
+            affiliateCard.appendChild(affiliateView.element);
+        }
+        affiliatePage.appendChild(affiliateCard);
+
         // Where the watching flow says what happened: the friends
         // page's own status line, and a fresh list under it.
         watchNotice = (text, kind = "good") => {
@@ -2297,6 +2472,21 @@ async function boot() {
                 friendsView._status(text, kind);
             }
         };
+
+        // The lobby side of watching (§9): refusals as a lobby
+        // status line, the strip's list, and the result card
+        // whose back tap leaves and returns to the origin.
+        watchLobbyNotice = (text) => {
+            if (text) {
+                lobbyView.setStatus(text);
+            }
+        };
+        watchListSink = (matches) => {
+            lobbyView.setWatchMatches(matches);
+        };
+        spectatorResultView = new SpectatorResultView({
+            onClose: () => { stopWatching(""); }
+        });
 
         // ---- WALLET (CP215) ----
         //
@@ -2936,11 +3126,13 @@ async function boot() {
         profileView.mount(container);
         leaderboardView.mount(container);
         friendsView.mount(container);
+        spectatorResultView.mount(container);
         globalChatView.mount(container);
         challengesBoard.mount(container);
         tournamentLobbyView.mount(container);
         tournamentDetailView.mount(container);
         matchResultView.mount(container);
+        container.appendChild(affiliatePage);
 
         // How long OPPONENT FOUND may sit before CANCEL comes back
         // (see setFound), and the timer that brings it back.
@@ -3168,6 +3360,7 @@ async function boot() {
         viewState.register(VIEW.REPLAYS, replaysView.element);
         viewState.register(
             VIEW.NOTIFICATIONS, notificationsView.element);
+        viewState.register(VIEW.AFFILIATE, affiliatePage);
         viewState.register(
             VIEW.TOURNAMENT, tournamentLobbyView.element);
         viewState.register(
@@ -3248,6 +3441,12 @@ async function boot() {
                 return;
             }
 
+            if (id === "affiliate") {
+                viewState.show(VIEW.AFFILIATE);
+                affiliateView.load();
+                return;
+            }
+
         };
 
         // ---- THE MENU ON EVERY PAGE (2026-12-08) ----
@@ -3282,7 +3481,8 @@ async function boot() {
             [VIEW.SEASONS]: "seasons",
             [VIEW.CLUBS]: "clubs",
             [VIEW.REPLAYS]: "replays",
-            [VIEW.NOTIFICATIONS]: "notifications"
+            [VIEW.NOTIFICATIONS]: "notifications",
+            [VIEW.AFFILIATE]: "affiliate"
         };
 
         // The menu replaces BACK TO LOBBY on these pages. The buttons
@@ -3837,6 +4037,13 @@ function startFacebookSignIn(loginView, signedIn) {
 
     const FACEBOOK_RESULTS = facebookResults();
 
+    if (word === "new") {
+        // Affiliate (§7, 2026-12-15): a brand-new OAuth account has
+        // consumed any captured invite code server-side; drop the
+        // landing copy so it cannot attribute a later signup.
+        clearStoredRef();
+    }
+
     if (word === "ok" || word === "new" || word === "linked") {
         AuthClient.refresh()
             .then(() => signedIn())
@@ -3935,6 +4142,13 @@ function startGoogleSignIn(loginView, signedIn) {
         window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
 
     const GOOGLE_RESULTS = googleResults();
+
+    if (word === "new") {
+        // Affiliate (§7, 2026-12-15): a brand-new OAuth account has
+        // consumed any captured invite code server-side; drop the
+        // landing copy so it cannot attribute a later signup.
+        clearStoredRef();
+    }
 
     if (word === "ok" || word === "new" || word === "linked") {
         AuthClient.refresh()

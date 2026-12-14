@@ -509,11 +509,14 @@ section("E. it is not a view, and does not become one");
     // with nothing to do with tournaments. None of the four is
     // an overlay view: each is a lobby-reachable screen on the
     // same running scene, like CHALLENGES (ViewState.js).
+    // 2026-12-15: AFFILIATE (the INVITE screen, client
+    // changes §7) - a legitimate lobby-reachable view with
+    // nothing to do with tournaments, not an overlay view.
     const KNOWN_VIEWS = [
         "LOGIN", "LOBBY", "SEARCHING", "MATCH", "RESULT",
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
         "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
-        "SEASONS", "CLUBS", "REPLAYS", "NOTIFICATIONS"
+        "SEASONS", "CLUBS", "REPLAYS", "NOTIFICATIONS", "AFFILIATE"
     ];
 
     const unexpected = viewNames.filter(

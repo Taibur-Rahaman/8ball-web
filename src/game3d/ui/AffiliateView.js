@@ -1,0 +1,359 @@
+// ============================================================
+// AFFILIATE VIEW - invite code + own stats
+// (client changes 14 Dec §7, 2026-12-15)
+// ============================================================
+//
+// The player's invite code/link and what their invited
+// friends have done: joined, played, and activity totals by
+// kind. Display only - everything shown comes from
+// GET /api/affiliate/me and is drawn as sent; referred
+// players arrive STARRED from the server (Rah***man) and no
+// balance is ever in the payload.
+//
+// Tracking only, and the view says so: no reward, rate or
+// payout is promised anywhere on this screen, because none
+// exists yet. If benefits launch later, this is where they
+// would be announced - not before.
+//
+// WIRING (done at Wave 1 coordinator merge, 2026-12-15):
+// main3d.js constructs this view with AffiliateClient, wraps
+// the section element in the standard overlay + card, and
+// load() runs on every entry via the INVITE entry in the
+// lobby menu / PageNav (VIEW.AFFILIATE). Server wiring:
+// app.use("/api/affiliate", createAffiliateRouter()) in
+// server.js.
+
+import { formatUsdt } from "../../shared/money.js";
+
+const STYLE_ID = "pool3d-affiliate-style";
+
+const CSS = `
+.p3d-affiliate__note {
+    font-size: clamp(11px, 0.95vw, 13px);
+    opacity: 0.7;
+    margin: -4px 0 10px;
+}
+.p3d-affiliate__code {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+}
+.p3d-affiliate__code strong {
+    font-size: clamp(16px, 1.6vw, 22px);
+    letter-spacing: 0.12em;
+}
+.p3d-affiliate__link {
+    font-size: clamp(11px, 0.95vw, 13px);
+    opacity: 0.85;
+    word-break: break-all;
+    margin-bottom: 12px;
+}
+.p3d-affiliate__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(8px, 1vw, 12px);
+    margin-bottom: 12px;
+}
+.p3d-affiliate__card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    min-width: 0;
+}
+.p3d-affiliate__card strong { font-size: 1.3em; }
+.p3d-affiliate__card span {
+    font-size: clamp(11px, 0.95vw, 13px);
+    opacity: 0.75;
+}
+.p3d-affiliate__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: clamp(12px, 1vw, 14px);
+}
+.p3d-affiliate__empty, .p3d-affiliate__message {
+    font-size: clamp(12px, 1vw, 14px);
+    opacity: 0.8;
+    margin: 8px 0;
+}
+`;
+
+function ensureStyle(doc) {
+
+    if (!doc || typeof doc.getElementById !== "function" ||
+        doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (doc.head || doc.body).appendChild(style);
+
+}
+
+const KIND_LABELS = [
+    ["signup", "Joined"],
+    ["first_match", "Played first match"],
+    ["deposit", "Deposits"],
+    ["wager", "Wagered"],
+    ["rake_generated", "Rake generated"]
+];
+
+export default class AffiliateView {
+
+    /**
+     * @param {object} [options]
+     * @param {object} [options.affiliateClient] - injected;
+     *   getStats() -> {ok, code, invitePath, ...}
+     * @param {object} [options.document]
+     * @param {string} [options.origin] - invite link origin;
+     *   defaults to the page origin
+     * @param {object} [options.navigator] - for share/clipboard
+     */
+    constructor(options = {}) {
+
+        const {
+            affiliateClient = null,
+            document: doc = (typeof document !== "undefined"
+                ? document : null),
+            origin = (typeof window !== "undefined" &&
+                window.location ? window.location.origin : ""),
+            navigator: nav = (typeof navigator !== "undefined"
+                ? navigator : null)
+        } = options;
+
+        this.affiliateClient = affiliateClient;
+        this.doc = doc;
+        this.origin = origin;
+        this.nav = nav;
+        this.stats = null;
+        this.state = "idle";
+        this.message = "";
+
+        this.element = null;
+
+        if (this.doc) {
+            ensureStyle(this.doc);
+            this.element = this._el(
+                "div", "p3d-section p3d-affiliate");
+            this._render();
+        }
+
+    }
+
+    _el(tag, className, text) {
+
+        const node = this.doc.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+
+    }
+
+    inviteLink() {
+
+        if (!this.stats || !this.stats.invitePath) {
+            return "";
+        }
+
+        return `${this.origin}${this.stats.invitePath}`;
+
+    }
+
+    async load() {
+
+        if (!this.affiliateClient ||
+            typeof this.affiliateClient.getStats !== "function") {
+            this.state = "error";
+            this.message = "Invite stats are not available yet.";
+            this._render();
+            return null;
+        }
+
+        this.state = "loading";
+        this._render();
+
+        const result = await this.affiliateClient.getStats();
+
+        if (!result || !result.ok) {
+            this.state = "error";
+            this.message =
+                "Could not load your invite stats. Try again.";
+            this._render();
+            return null;
+        }
+
+        this.stats = result;
+        this.state = "ready";
+        this.message = "";
+        this._render();
+        return result;
+
+    }
+
+    async _copyLink() {
+
+        const link = this.inviteLink();
+
+        if (!link) {
+            return;
+        }
+
+        try {
+
+            if (this.nav && this.nav.clipboard &&
+                typeof this.nav.clipboard.writeText === "function") {
+                await this.nav.clipboard.writeText(link);
+                this.message = "Invite link copied.";
+            } else if (this.nav &&
+                typeof this.nav.share === "function") {
+                await this.nav.share({
+                    title: "8BallX",
+                    text: "Play 8-ball with me on 8BallX",
+                    url: link
+                });
+                this.message = "";
+            } else {
+                this.message = link;
+            }
+
+        } catch {
+            // Share sheet dismissed: not an error worth naming.
+            this.message = "";
+        }
+
+        this._render();
+
+    }
+
+    _render() {
+
+        if (!this.element) {
+            return;
+        }
+
+        this.element.replaceChildren();
+        this.element.appendChild(
+            this._el("h3", "p3d-affiliate__title", "Invite friends"));
+        this.element.appendChild(this._el(
+            "p", "p3d-affiliate__note",
+            "Share your code or link. Friends who join with it " +
+            "are counted here."));
+
+        if (this.state === "loading" || this.state === "idle") {
+            this.element.appendChild(this._el(
+                "p", "p3d-affiliate__empty",
+                "Loading your invite stats…"));
+            return;
+        }
+
+        if (this.state === "error" || !this.stats) {
+            this.element.appendChild(this._el(
+                "p", "p3d-affiliate__message", this.message));
+            return;
+        }
+
+        const stats = this.stats;
+
+        const codeRow = this._el("div", "p3d-affiliate__code");
+        codeRow.appendChild(
+            this._el("span", null, "Your code"));
+        codeRow.appendChild(
+            this._el("strong", "p3d-affiliate__code-value",
+                stats.code || ""));
+
+        const copyButton = this._el(
+            "button", "p3d-btn p3d-affiliate__copy",
+            "COPY INVITE LINK");
+        copyButton.type = "button";
+        copyButton.addEventListener("click", () => this._copyLink());
+        codeRow.appendChild(copyButton);
+        this.element.appendChild(codeRow);
+
+        this.element.appendChild(this._el(
+            "div", "p3d-affiliate__link", this.inviteLink()));
+
+        const grid = this._el("div", "p3d-affiliate__grid");
+
+        for (const [value, label] of [
+            [stats.invitesJoined ?? stats.signups ?? 0,
+                "Friends joined"],
+            [stats.activeReferred ?? 0, "Played a match"],
+            [(stats.totalsByKind &&
+                stats.totalsByKind.wager &&
+                stats.totalsByKind.wager.count) || 0,
+                "Matches wagered"]
+        ]) {
+
+            const card = this._el("div", "p3d-affiliate__card");
+            card.appendChild(
+                this._el("strong", null, String(value)));
+            card.appendChild(this._el("span", null, label));
+            grid.appendChild(card);
+
+        }
+
+        this.element.appendChild(grid);
+
+        for (const [kind, label] of KIND_LABELS) {
+
+            const total = (stats.totalsByKind &&
+                stats.totalsByKind[kind]) ||
+                { count: 0, amountUnits: 0 };
+
+            const row = this._el("div", "p3d-affiliate__row");
+            row.appendChild(this._el("span", null, label));
+            row.appendChild(this._el("span", null,
+                total.amountUnits > 0
+                    ? `${total.count} · ` +
+                        `${formatUsdt(total.amountUnits)}`
+                    : String(total.count)));
+            this.element.appendChild(row);
+
+        }
+
+        const referred = Array.isArray(stats.referred)
+            ? stats.referred : [];
+
+        if (referred.length) {
+
+            this.element.appendChild(this._el(
+                "h4", "p3d-affiliate__subtitle", "Your invites"));
+
+            for (const friend of referred) {
+
+                const row = this._el("div", "p3d-affiliate__row");
+                row.appendChild(
+                    this._el("span", null, friend.name || ""));
+                row.appendChild(this._el("span", null,
+                    friend.hasPlayed ? "Playing" : "Joined"));
+                this.element.appendChild(row);
+
+            }
+
+        }
+
+        if (this.message) {
+            this.element.appendChild(this._el(
+                "p", "p3d-affiliate__message", this.message));
+        }
+
+    }
+
+}

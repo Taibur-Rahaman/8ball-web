@@ -22,6 +22,10 @@
 // never logged, never put in a URL. Tokens are not read here at
 // all - AuthClient owns storage.
 
+import {
+    captureRefFromLocation, clearStoredRef
+} from "../../network/affiliateRef.js";
+
 const STYLE_ID = "pool3d-login-style";
 
 // Deliberately generic. A message distinguishing "no such user"
@@ -540,6 +544,24 @@ export default class LoginView {
         const confirmField = field("confirm", "Repeat password",
             this.regConfirmInput);
 
+        // Invite code (plan §7): optional, prefilled from an
+        // invite link (?ref=CODE captured before this form
+        // opened, surviving an OAuth detour), editable for a
+        // code typed by hand. The server attributes once at
+        // account creation; an unknown code never blocks
+        // signup.
+        this.regReferralInput = el("input", "p3d-login__input");
+        this.regReferralInput.type = "text";
+        this.regReferralInput.name = "referral-code";
+        this.regReferralInput.placeholder = "e.g. ABCD2345";
+        this.regReferralInput.autocomplete = "off";
+        this.regReferralInput.value =
+            captureRefFromLocation() || "";
+
+        const referralField = field("referral",
+            "Invite code (optional)", this.regReferralInput,
+            "From a friend's invite link or code");
+
         // One SHOW/HIDE for both password boxes, inside the first.
         // Words rather than an eye icon: nothing is drawn or loaded
         // on this screen (LoginViewRegisterTest H3), and SHOW says
@@ -592,6 +614,7 @@ export default class LoginView {
             emailField,
             passwordField,
             confirmField,
+            referralField,
             ageField,
             this.registerButton
         );
@@ -1130,8 +1153,18 @@ export default class LoginView {
 
         try {
 
+            const referralCode = (this.regReferralInput
+                ? this.regReferralInput.value : "").trim();
+
             const result = await this.authClient.register(
-                username, email, password, { ageConfirmed: true });
+                username, email, password, {
+                    ageConfirmed: true,
+                    referralCode: referralCode || null
+                });
+
+            // Consumed: the stored invite code has done its
+            // one job (attribution is immutable server-side).
+            clearStoredRef();
 
             succeeded = true;
             this._setMessage("", "");

@@ -93,7 +93,10 @@ export const PAGE_NAV_ITEMS = Object.freeze([
     // (NotificationsView, backed by /api/notifications +
     // the socket), so it is in the menu like the others.
     // Eleven entries now.
-    Object.freeze({ id: "notifications", label: "NOTIFICATIONS" })
+    Object.freeze({ id: "notifications", label: "NOTIFICATIONS" }),
+    // 2026-12-15: INVITE is a real screen now (AffiliateView,
+    // backed by /api/affiliate). Twelve entries now.
+    Object.freeze({ id: "affiliate", label: "INVITE" })
 ]);
 
 function ensureStyle(doc) {

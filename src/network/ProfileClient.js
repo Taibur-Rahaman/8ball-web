@@ -99,13 +99,16 @@ const ProfileClient = {
 
     /**
      * A page of the ladder. The ORDER is the server's; this only
-     * asks for a page and renders what comes back in the order
-     * it arrives.
+     * asks for a page (and one of the server's two orderings:
+     * "rating" or "winnings" Top winners) and renders what
+     * comes back in the order it arrives. Names arrive already
+     * starred for strangers; nothing is masked here.
      */
-    getLeaderboard(page = 1, pageSize = 20) {
+    getLeaderboard(page = 1, pageSize = 20, sort = "rating") {
         return request(
             `/profile/leaderboard?page=${Number(page) || 1}` +
-            `&pageSize=${Number(pageSize) || 20}`
+            `&pageSize=${Number(pageSize) || 20}` +
+            `&sort=${sort === "winnings" ? "winnings" : "rating"}`
         );
     },
 

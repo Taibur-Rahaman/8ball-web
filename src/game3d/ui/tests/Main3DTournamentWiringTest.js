@@ -1726,10 +1726,15 @@ const TID_B2 = "77777777-2222-4333-8444-555555555555";
     // to watch a friend's match are bound beside them, inside the
     // same guard: five in all. Still no tournament event, still
     // bound once.
+    // 2026-12-14 Step 28 (decision #4): match:liveMatch bound
+    // beside them in the same guard: six in all.
+    // 2026-12-15 §9: spectate:live (lobby strip list) and
+    // spectate:watchers (the count) bound in the same guard:
+    // eight in all. Still no tournament event, still once.
     check("V15b the only listeners are the terminal-return pair and the table's own extras",
-        socketBinds === 5 &&
+        socketBinds === 8 &&
         main.indexOf('network.socket.on("pool:emote"') > main.indexOf("function bindTerminalReturn()") &&
-        main.indexOf('network.socket.on("pool:emote"') < main.indexOf("network.onPaidGameStarted = () => startNetworkMatch();"),
+        main.indexOf('network.socket.on("pool:emote"') < main.indexOf("network.onPaidGameStarted = () => {"),
         `found ${socketBinds}`);
 
     check("V15c and they are bound exactly once",

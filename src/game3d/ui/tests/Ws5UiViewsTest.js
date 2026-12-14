@@ -827,11 +827,13 @@ section("G. wiring: views, menus, main3d");
 
 {
     // 2026-12-13: NOTIFICATIONS joined the bottom menu after
-    // REPLAYS, so the full list is eleven now; the three WS5
-    // entries are still there, in order, each with its icon.
+    // REPLAYS, so the full list was eleven then. RE-BASELINED
+    // 2026-12-15 (affiliate tracking, plan §7): INVITE joined
+    // last, twelve now; the three WS5 entries are still
+    // there, in order, each with its icon.
     check("G3 the bottom menu carries all three, each with its icon",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,notifications" &&
+            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,notifications,affiliate" &&
         ["seasons", "clubs", "replays"].every((id) =>
             typeof NAV_ICONS[id] === "string" &&
             NAV_ICONS[id].startsWith("<svg")));
@@ -853,9 +855,12 @@ section("G. wiring: views, menus, main3d");
     });
     const ids = Object.keys(lobby.navEls);
     // 2026-12-13: NOTIFICATIONS joined the lobby menu after
-    // REPLAYS, so the WS5 three are the four-from-last now.
+    // REPLAYS. RE-BASELINED 2026-12-15 (affiliate tracking,
+    // plan §7): INVITE joined last, so the WS5 three are the
+    // five-from-last now, same order.
     check("G4 the lobby menu carries them after CHALLENGES",
-        ids.slice(-4).join() === "seasons,clubs,replays,notifications",
+        ids.slice(-5).join() ===
+            "seasons,clubs,replays,notifications,affiliate",
         ids.join());
     check("G5 each navigates with one click handler",
         ["seasons", "clubs", "replays"].every((id) =>

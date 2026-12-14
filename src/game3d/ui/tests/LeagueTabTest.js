@@ -101,7 +101,9 @@ console.log("D. nothing is decided here");
 check("D1 the view never orders or scores a row itself", !/\.sort\(/.test(view) && !/rating_after|ratingAfter - /.test(view));
 check("D2 the client sends no body: nothing to forge", !/body:/.test(client) && /request\("\/league\/streak", \{ method: "POST" \}\)/.test(client));
 check("D3 main3d hands the league client to the leaderboard", /leagueClient: LeagueClient,/.test(main));
-check("D4 WINS and WIN RATE are still not built, and still say so", TABS.filter((t) => !t.enabled).length === 2);
+// 2026-12-15 (plan §1): the WINS/WIN RATE SOON placeholders
+// retired when TOP WINNERS landed - every tab is server-ordered.
+check("D4 every tab is a real server ordering, no SOON placeholder", TABS.filter((t) => !t.enabled).length === 0 && TABS.map((t) => t.id).join() === "rating,week,winnings");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

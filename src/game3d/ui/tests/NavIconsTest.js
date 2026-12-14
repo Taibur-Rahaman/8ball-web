@@ -125,7 +125,12 @@ const LABELS = {
     // 2026-12-13: NOTIFICATIONS (NotificationsView,
     // /api/notifications) is a real screen now, with its own
     // nav entry and icon.
-    notifications: "NOTIFICATIONS"
+    notifications: "NOTIFICATIONS",
+    // 2026-12-15: INVITE (AffiliateView, /api/affiliate,
+    // client changes §7) is a real screen now, with its own
+    // nav entry and icon. The label is INVITE - what the
+    // screen does - while the id stays affiliate.
+    affiliate: "INVITE"
 };
 
 // ============================================================
@@ -135,7 +140,9 @@ section("A. every entry has one icon, and keeps its name");
 {
     const ids = Object.keys(lobby.navEls);
 
-    check("A1 the twelve entries are still there, in order",
+    // RE-BASELINED 2026-12-15 (affiliate §7): INVITE joined
+    // last, thirteen entries now, exact order preserved.
+    check("A1 the thirteen entries are still there, in order",
         ids.join() === Object.keys(LABELS).join(), ids.join());
 
     for (const id of ids) {
@@ -190,8 +197,10 @@ section("B. the icons are static drawings and nothing more");
 
     // 2026-12-13: twelve drawings now - NOTIFICATIONS joined
     // the menu with its own bell icon.
-    check("B4 twelve different drawings",
-        new Set(icons).size === 12);
+    // RE-BASELINED 2026-12-15 (affiliate §7): thirteen
+    // entries, thirteen different drawings.
+    check("B4 thirteen different drawings",
+        new Set(icons).size === 13);
 
     const source = read("LobbyView.js");
 

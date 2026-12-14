@@ -1,0 +1,238 @@
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
+import { ensureOverlayStyles } from "./overlayPrimitive.js";
+
+// ============================================================
+// SPECTATOR RESULT CARD (§9 finish, 2026-12-15)
+// ============================================================
+//
+// The end of a watched match, said properly: who won, the two
+// seats, and one way back. Before this a watcher was dropped
+// on the friends list with a single status line.
+//
+// ---- WHAT IT NEVER SHOWS ----
+// Money. A watcher has no result, no stake and no payout, and
+// neither seat's money is theirs to read - so no pot, no prize,
+// no balance, ever. Names are masked (decision #12: to a
+// watcher both seats are opponents); the server already masks
+// them, and masking again here is idempotent, so a future
+// caller handing over a full name still cannot print one.
+//
+// Display only: showing, hiding and the back tap. The caller
+// (main3d) owns leaving the room and where "back" goes - the
+// friends list or the lobby, whichever the watcher came from,
+// so rejoining a still-live match is one more tap there.
+
+const STYLE_ID = "pool3d-watchresult-style";
+
+const CSS = `
+.p3d-watchresult {
+    --wr-lime: var(--arena-lime, #C6FF5A);
+    --wr-text: var(--arena-text, #EDEFE8);
+    --wr-dim: rgba(237, 239, 232, 0.55);
+    --wr-display: var(--arena-font-display, system-ui, sans-serif);
+    --wr-body: var(--arena-font-body, system-ui, sans-serif);
+    background: rgba(6, 8, 10, 0.62);
+    display: none;
+}
+.p3d-watchresult--show { display: grid; }
+.p3d-watchresult__card {
+    width: min(420px, 94vw);
+    padding: clamp(18px, 3vw, 28px);
+    border-radius: 16px;
+    background: rgba(20, 15, 12, 0.96);
+    color: var(--wr-text);
+    text-align: center;
+}
+.p3d-watchresult__eyebrow {
+    font: 700 11px/1 var(--wr-body);
+    letter-spacing: 0.22em;
+    color: #ff8a7a;
+    margin-bottom: 8px;
+}
+.p3d-watchresult__title {
+    font: italic 800 clamp(28px, 6vw, 40px)/1 var(--wr-display);
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+.p3d-watchresult__seats {
+    margin: 14px 0 4px;
+    font: 700 15px/1.4 var(--wr-body);
+    color: var(--wr-text);
+    overflow-wrap: anywhere;
+}
+.p3d-watchresult__note {
+    margin-top: 6px;
+    font: 600 12px/1.5 var(--wr-body);
+    color: var(--wr-dim);
+}
+.p3d-watchresult__back {
+    margin-top: 18px;
+    min-height: 46px;
+    padding: 0 22px;
+    font-size: 12px;
+}
+`;
+
+function ensureStyle(doc) {
+
+    ensureOverlayStyles(doc);
+
+    if (doc.getElementById(STYLE_ID)) {
+        return;
+    }
+
+    const style = doc.createElement("style");
+
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+
+    doc.head.appendChild(style);
+
+}
+
+export default class SpectatorResultView {
+
+    /**
+     * @param {object} [options]
+     * @param {Function} [options.onClose] - the back tap
+     * @param {Document} [options.document]
+     */
+    constructor(options = {}) {
+
+        const {
+            onClose = null,
+            document: doc =
+                (typeof document !== "undefined" ? document : null)
+        } = options;
+
+        this.onClose = onClose;
+        this.doc = doc;
+        this.visible = false;
+        this.element = null;
+
+        if (this.doc) {
+            this._build();
+        }
+
+    }
+
+    _el(tag, className, text) {
+
+        const node = this.doc.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+
+    }
+
+    _build() {
+
+        ensureStyle(this.doc);
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        this.element = el("div", "p3d-scrim p3d-watchresult");
+        this.element.setAttribute?.("role", "dialog");
+        this.element.setAttribute?.("aria-modal", "true");
+        this.element.setAttribute?.(
+            "aria-label", "Result of the match you were watching");
+
+        const card = el("div", "p3d-panel p3d-watchresult__card");
+
+        this.eyebrowEl = el(
+            "div", "p3d-watchresult__eyebrow", "MATCH OVER");
+        this.titleEl = el("div", "p3d-watchresult__title", "");
+        this.seatsEl = el("div", "p3d-watchresult__seats", "");
+        this.noteEl = el("div", "p3d-watchresult__note",
+            "You were only watching - nothing was won or lost by you.");
+
+        this.backButton = el(
+            "button", "p3d-btn p3d-watchresult__back", "BACK");
+        this.backButton.type = "button";
+        this.backButton.addEventListener("click", () => {
+            if (typeof this.onClose === "function") {
+                this.onClose();
+            }
+        });
+
+        card.append(this.eyebrowEl, this.titleEl, this.seatsEl,
+            this.noteEl, this.backButton);
+        this.element.appendChild(card);
+
+    }
+
+    mount(parent) {
+
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+
+        return this.element;
+
+    }
+
+    /**
+     * @param {object} result
+     * @param {string|null} [result.winnerName] - masked or not;
+     *        masked here either way
+     * @param {Array<{username?: string|null}>} [result.players]
+     * @param {boolean} [result.cancelled]
+     * @param {string} [result.backLabel]
+     */
+    show({ winnerName = null, players = [], cancelled = false,
+        backLabel = "BACK" } = {}) {
+
+        if (!this.element) {
+            return false;
+        }
+
+        const seats = (Array.isArray(players) ? players : [])
+            .map((p) => maskUsername(p && p.username) || "Player");
+
+        this.eyebrowEl.textContent = cancelled
+            ? "MATCH CANCELLED"
+            : "MATCH OVER";
+
+        const winner = maskUsername(winnerName);
+
+        this.titleEl.textContent = cancelled
+            ? "No result"
+            : winner
+                ? `${winner} wins`
+                : "Match ended";
+
+        this.seatsEl.textContent = seats.length === 2
+            ? `${seats[0]} vs ${seats[1]}`
+            : "";
+
+        this.backButton.textContent =
+            typeof backLabel === "string" && backLabel
+                ? backLabel
+                : "BACK";
+
+        this.visible = true;
+        this.element.className =
+            "p3d-scrim p3d-watchresult p3d-watchresult--show";
+
+        return true;
+
+    }
+
+    hide() {
+
+        this.visible = false;
+
+        if (this.element) {
+            this.element.className = "p3d-scrim p3d-watchresult";
+        }
+
+    }
+
+}

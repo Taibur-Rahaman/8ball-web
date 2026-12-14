@@ -1756,7 +1756,9 @@ try {
     "057_deposit_window_skins.sql",
     // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
     // 058 claim table + temporary_skins source. No money table.
-    "058_rare_skin_auto_grant.sql"
+    "058_rare_skin_auto_grant.sql",
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
+    "060_affiliate_tracking.sql"
         ]),
         JSON.stringify(migrationFiles));
 
@@ -2045,9 +2047,12 @@ try {
     // and N8b
     // pins that table whole - a new route file still fails
     // there, and a file removed here still fails this check.
+    // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
+    // affiliate.routes.js is the 31st route file (3 read-only
+    // GETs, none matching /withdraw/i; I3 unchanged).
     check("I8 the route extraction is not vacuous",
         declaredRoutes.includes("/intents") &&
-        routeFiles.length === 30 &&
+        routeFiles.length === 31 &&
         routeFiles.includes("reconciliation.routes.js"),
         `${declaredRoutes.length} routes in ` +
         `${routeFiles.length} files`);

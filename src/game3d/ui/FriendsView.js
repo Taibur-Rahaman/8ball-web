@@ -185,6 +185,13 @@ const CSS = `
     padding: 0 12px;
     font-size: 11px;
 }
+.p3d-friends__live {
+    border: 1px solid rgba(255, 77, 77, 0.55);
+    background: rgba(255, 77, 77, 0.14);
+    color: #fff;
+    box-shadow: none;
+}
+.p3d-friends__sub--live { color: #ff8a7a; }
 .p3d-friends__ghost {
     background: transparent;
     border: 1px solid rgba(237, 239, 232, 0.18);
@@ -659,10 +666,11 @@ export default class FriendsView {
     // Rendering
     // --------------------------------------------------------
 
-    _button(label, onClick, ghost = false) {
+    _button(label, onClick, ghost = false, extraClass = "") {
 
         const b = this._el("button",
-            "p3d-btn p3d-friends__act" + (ghost ? " p3d-friends__ghost" : ""),
+            "p3d-btn p3d-friends__act" + (ghost ? " p3d-friends__ghost" : "") +
+                (extraClass ? ` ${extraClass}` : ""),
             label);
 
         b.type = "button";
@@ -673,7 +681,7 @@ export default class FriendsView {
 
     }
 
-    _row(player, { online = null, sub = null, actions = [] } = {}) {
+    _row(player, { online = null, sub = null, actions = [], live = false } = {}) {
 
         const el = (t, c, x) => this._el(t, c, x);
 
@@ -695,7 +703,9 @@ export default class FriendsView {
         who.appendChild(el("div", "p3d-friends__name", player.username || "—"));
 
         who.appendChild(el("div",
-            "p3d-friends__sub" + (online ? " p3d-friends__sub--on" : ""),
+            "p3d-friends__sub" + (live
+                ? " p3d-friends__sub--live"
+                : online ? " p3d-friends__sub--on" : ""),
             sub || `LV ${player.level ?? 1} · ${tier.name} · ` +
                 `${Number(player.rating || 0).toLocaleString("en-US")}`));
 
@@ -810,16 +820,23 @@ export default class FriendsView {
 
         }
 
-        // In the server's order: online first, then by name.
-        for (const f of friends) {
+        // Playing friends first (§9: the LIVE entry point is the
+        // point of this list while a match is on), then the
+        // server's order - online first, then by name. Stable:
+        // nobody else moves relative to anyone else.
+        const ordered = [...friends].sort((a, b) =>
+            (b.playing === true) - (a.playing === true));
+
+        for (const f of ordered) {
             const tier = tierOf(f);
             const rating = Number(f.rating || 0).toLocaleString("en-US");
             const playing = f.playing === true;
 
             this.bodyEl.appendChild(this._row(f, {
                 online: f.online === true,
+                live: playing,
                 sub: (playing
-                    ? `PLAYING NOW · ${rating}`
+                    ? `LIVE NOW · ${rating}`
                     : f.online
                     ? `ONLINE · ${rating}`
                     : `LV ${f.level ?? 1} · ${tier.name} · ${rating}`) +
@@ -830,7 +847,9 @@ export default class FriendsView {
                             () => this.onChallenge(f))]
                         : []),
                     ...(playing && typeof this.onWatch === "function"
-                        ? [this._button("WATCH", () => this.onWatch(f))]
+                        ? [this._button("LIVE · WATCH",
+                            () => this.onWatch(f), false,
+                            "p3d-friends__live")]
                         : []),
                     this._button("REMOVE", () => this._confirmRemove(f), true)
                 ]

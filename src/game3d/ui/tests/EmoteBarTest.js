@@ -72,6 +72,7 @@ console.log("C. the bubble");
     // Decision 12 re-baseline: in-match quick chat masks the opponent.
     check("C2 the other player's shows their name masked", m.b.receive({ userId: "them", id: "gg" }, who) && m.b.bubbleText === "Raf###: Good game");
     check("C3 with no name it says Opponent", m.b.receive({ userId: "x", id: "gl" }, who) && m.b.bubbleText === "Opponent: Good luck");
+    check("C3b a watcher's phrase says Watcher, never a name (§9)", m.b.receive({ userId: "w1", id: "nice", watcher: true }, who) && m.b.bubbleText === "Watcher: Nice shot");
     const before = m.b.bubbleText;
     check("C4 an id that is not on the list shows nothing", m.b.receive({ userId: "them", id: "you are bad" }, who) === false && m.b.bubbleText === before);
     check("C5 words in the payload are never shown", m.b.receive({ userId: "them", id: "gg", text: "<img src=x>" }, who) && m.b.bubbleText === "Raf###: Good game" && !/payload\.text|message\.text/.test(bar));
@@ -102,24 +103,24 @@ console.log("E. the server's relay");
 {
     const i = server.indexOf('socket.on("pool:emote"');
     const body = server.slice(i, server.indexOf('socket.on("pool:rematch"', i));
-    check("E1 only a seated player of a live match", /const game = getPoolGame\(\(data \|\| \{\}\)\.matchId\);/.test(body) && /if \(!game \|\| !game\.isPlayer\(userId\)\) \{\s*return;/.test(body));
+    check("E1 a seated player, or an admitted watcher of this match (§9 emote-only)", /const game = getPoolGame\(\(data \|\| \{\}\)\.matchId\);/.test(body) && /const seated = game\.isPlayer\(userId\);/.test(body) && /socket\.data\.watching === game\.matchId/.test(body) && /if \(!seated && !watchingThis\) \{\s*return;/.test(body));
     check("E2 the sender is the verified socket's user", /const userId = socket\.data\.userId;/.test(body) && !/[^.]data\.userId|\(data \|\| \{\}\)\.userId/.test(body));
     check("E3 only an id on the list", /const emote = findEmote\(\(data \|\| \{\}\)\.id\);\s*if \(!emote\) \{\s*return;/.test(body));
     check("E4 at most one per cooldown, kept on the socket", /if \(!emoteAllowed\(socket\.data\.lastEmoteAt, now\)\) \{\s*return;/.test(body) && /socket\.data\.lastEmoteAt = now;/.test(body));
-    check("E5 what is relayed is the match, the sender and the list's own id - no payload string", /io\.to\(`match:\$\{game\.matchId\}`\)\.emit\("pool:emote", \{\s*matchId: game\.matchId,\s*userId,\s*id: emote\.id\s*\}\);/.test(body));
+    check("E5 what is relayed is match, sender, list id and the watcher flag - no payload string", /io\.to\(`match:\$\{game\.matchId\}`\)\.emit\("pool:emote", \{\s*matchId: game\.matchId,\s*userId,\s*id: emote\.id,\s*watcher: !seated\s*\}\);/.test(body));
     check("E6 it touches no game state, clock or money", !/game\.(rules|validateShot|beginShot|resolveShot)|armNextTurn|recordMatchActivity|settlePaidMatch|pgPool|wallet/i.test(body.replace(/\/\/.*$/gm, "")));
 }
 
 console.log("F. wired into the table");
 check("F1 the button sends only the id, for the match on screen", /network\.socket\.emit\("pool:emote", \{\s*matchId: network\.matchId,\s*id\s*\}\);/.test(main));
 check("F2 a relayed phrase for another match is ignored", /payload\.matchId !== network\.matchId/.test(main));
-// Re-baselined 2026-12-13 (bot matchmaking, 12:35 push): a bot
-// table has nobody to talk to, so startBotMatch() in main3d.js
-// turns the bar off too - the fourth setActive(false), next to
-// startPractice, watching, and the end-of-match return to the
-// lobby. The count is now 4; the behaviour is unchanged: emotes
-// are on only at a live online table with another person at it.
-check("F3 on at the start of an online match; off at its end, in practice and while watching", /emoteBar\.setActive\(true\);/.test(main) && (main.match(/emoteBar\.setActive\(false\);/g) || []).length === 4);
+// Re-baselined 2026-12-15 (§9 spectate finish): watching now
+// turns the bar ON in watcher mode (emote-only watchers), and
+// off again when the watching ends or the result card shows.
+// setActive(true): seated start + beginWatching. setActive
+// (false): practice, bot, back-to-lobby, stopWatching, and the
+// two result-card shows.
+check("F3 on seated and watching (watcher mode); off everywhere else", (main.match(/emoteBar\.setActive\(true\);/g) || []).length === 2 && (main.match(/emoteBar\.setActive\(false\);/g) || []).length === 6 && /emoteBar\.setWatcherMode\(true\);/.test(main));
 check("F4 hidden with the rest of the table off the table", /#app\.p3d-off-table \.p3d-emote,/.test(theme));
 check("F5 practice code never learns about chat", !/emote/i.test(read("../../practice/PracticeMatch.js")));
 

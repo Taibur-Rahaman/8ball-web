@@ -691,7 +691,7 @@ console.log("I. server wiring (read as text)");
         /table: preShotTable/.test(server));
     check("I6 a high-stake match skips the friendship check",
         /isHighStakeSession\(first\.session\)/.test(server) &&
-        /if \(!isHighStakeSession\(first\.session\) &&/.test(server));
+        /if \(!isHighStakeSession\(first\.session\)\) \{/.test(server));
     check("I7 the mission hooks cannot throw into money or a teardown",
         (server.match(/missionService\.recordMatchEnd/g) || []).length === 1 &&
         /catch \(error\) \{\s*console\.error\(\s*`\[missions\] match end skipped/.test(server));

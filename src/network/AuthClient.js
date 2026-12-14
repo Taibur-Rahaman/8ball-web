@@ -26,6 +26,7 @@
 // server/middleware/csrf.js for why both are needed.
 
 import { API_BASE } from "./apiConfig.js";
+import { storedRef, deviceId } from "./affiliateRef.js";
 
 export default class AuthClient {
 
@@ -535,6 +536,9 @@ export default class AuthClient {
      * @param {boolean} [options.ageConfirmed] - the create-account
      *   form's "I'm 18 or older" box. The server refuses the account
      *   unless this is exactly true.
+     * @param {string} [options.referralCode] - invite code typed
+     *   at signup (plan §7); falls back to the code captured
+     *   from an invite link. Attribution only, never money.
      */
     static async register(username, email, password, options = {}) {
 
@@ -544,7 +548,10 @@ export default class AuthClient {
                 username,
                 email,
                 password,
-                ageConfirmed: Boolean(options && options.ageConfirmed === true)
+                ageConfirmed: Boolean(options && options.ageConfirmed === true),
+                referralCode: (options && options.referralCode) ||
+                    storedRef() || undefined,
+                deviceId: deviceId() || undefined
             }
         );
 

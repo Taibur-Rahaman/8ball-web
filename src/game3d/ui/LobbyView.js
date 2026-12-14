@@ -198,6 +198,11 @@ const NAV_ITEMS = [
     // (NotificationsView, backed by /api/notifications), so
     // it is `active` and `navigates` like the others.
     { id: "notifications", label: "NOTIFICATIONS", active: true,
+        navigates: true },
+    // 2026-12-15: INVITE is a real screen now (AffiliateView,
+    // backed by /api/affiliate), tracking only - no reward is
+    // promised on it, so it is `active` like the others.
+    { id: "affiliate", label: "INVITE", active: true,
         navigates: true }
 ];
 
@@ -224,7 +229,10 @@ export const NAV_ICONS = Object.freeze({
     replays: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>',
     // 2026-12-13: NOTIFICATIONS (NotificationsView,
     // /api/notifications), same static line drawing as the rest.
-    notifications: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>'
+    notifications: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>',
+    // 2026-12-15: INVITE (AffiliateView, /api/affiliate), same
+    // static line drawing as the rest - a share/link glyph.
+    affiliate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>'
 });
 
 const CSS = `
@@ -1258,6 +1266,94 @@ ${venueCardCss()}
     text-align: left;
     cursor: pointer;
 }
+/* ---- WATCH strip (§9 finish, 2026-12-15) ----
+   Public high-stake live matches (server: spectate:live, entry
+   fee at or above 100 USDT), masked seats, one WATCH tap each.
+   Hidden entirely when the server lists none - an empty strip
+   promising a match that is not there helps nobody. */
+.p3d-lobby__watch {
+    padding: 12px 12px 10px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 77, 77, 0.28);
+    background: linear-gradient(90deg, rgba(255, 77, 77, 0.07), rgba(255, 255, 255, 0.02));
+}
+.p3d-lobby__watch--off { display: none; }
+.p3d-lobby__watch-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.p3d-lobby__watch-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: italic 800 17px/1 var(--arena-font-display, system-ui, sans-serif);
+    letter-spacing: 0.06em;
+    color: #fff;
+}
+.p3d-lobby__watch-title::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff4d4d;
+    box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.6);
+    animation: p3d-lobby-live 1.6s ease-out infinite;
+}
+.p3d-lobby__watch-meta {
+    font: 800 10px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.16em;
+    color: rgba(237, 239, 232, 0.55);
+}
+.p3d-lobby__watch-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.p3d-lobby__watch-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 8px 6px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(237, 239, 232, 0.08);
+    background: rgba(255, 255, 255, 0.025);
+}
+.p3d-lobby__watch-who { flex: 1 1 auto; min-width: 0; }
+.p3d-lobby__watch-names {
+    font: 700 14px/1.2 var(--arena-font-body, system-ui, sans-serif);
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.p3d-lobby__watch-sub {
+    margin-top: 3px;
+    font: 700 10px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.08em;
+    color: rgba(237, 239, 232, 0.55);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.p3d-lobby__watch-btn {
+    flex: none;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 77, 77, 0.55);
+    background: rgba(255, 77, 77, 0.14);
+    color: #fff;
+    font: 800 11px/1 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.12em;
+    cursor: pointer;
+}
+.p3d-lobby__watch-btn[disabled] { opacity: 0.45; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+    .p3d-lobby__watch-title::before { animation: none; }
+}
 @media (max-width: 900px) {
     /* 2026-12-08: LIVE NOW and FRIENDS used to be pulled to the top
      * here (order: -1), ahead of the match modes. They now keep
@@ -1327,6 +1423,8 @@ export default class LobbyView {
             onFairPlay = null,
             activityClient = null,
             friendsClient = null,
+            onWatchMatch = null,
+            onWatchRefresh = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -1417,6 +1515,13 @@ export default class LobbyView {
         // Friends for the strip above CHOOSE A MATCH: the server's
         // {friends, incoming} or null for "not known yet".
         this.friendsClient = friendsClient;
+        // WATCH strip (§9): (match) => void on a WATCH tap, and
+        // () => void when the lobby's own poll wants the server's
+        // fresh list (main3d asks over the socket; this view has
+        // no socket of its own, as ever).
+        this.onWatchMatch = onWatchMatch;
+        this.onWatchRefresh = onWatchRefresh;
+        this._watchMatches = null;
         this._friends = null;
         this._friendsPending = null;
         this._activityPending = null;
@@ -3282,6 +3387,9 @@ export default class LobbyView {
                 askedAt = at;
                 this.refreshActivity();
                 this.refreshFriends();
+                if (typeof this.onWatchRefresh === "function") {
+                    this.onWatchRefresh();
+                }
             }
 
         };
@@ -3309,6 +3417,9 @@ export default class LobbyView {
 
         this._friends = null;
         this._renderFriends();
+
+        this._watchMatches = null;
+        this._renderWatch();
 
     }
 
@@ -3556,14 +3667,106 @@ export default class LobbyView {
 
         this.friendsEl = friends;
 
-        social.append(pulse, friends);
+        // ---- WATCH (§9): public high-stake live matches ----
+        const watch = el("div", "p3d-lobby__watch p3d-lobby__watch--off");
+
+        const watchHead = el("div", "p3d-lobby__watch-head");
+        watchHead.append(
+            el("span", "p3d-lobby__watch-title", "WATCH LIVE"),
+            el("span", "p3d-lobby__watch-meta", "100+ USDT TABLES"));
+
+        this.watchListEl = el("div", "p3d-lobby__watch-list");
+        watch.append(watchHead, this.watchListEl);
+        this.watchEl = watch;
+
+        social.append(pulse, watch, friends);
 
         this.socialEl = social;
 
         this._renderPulse();
+        this._renderWatch();
         this._renderFriends();
 
         return social;
+
+    }
+
+    /**
+     * The server's public watch list (spectate:live), or null
+     * for "not known". Only matches at or above the 100 USDT
+     * floor are ever drawn - the server already filters, and
+     * this view refuses to advertise a table below it even if
+     * handed one. Names arrive masked from the server.
+     */
+    setWatchMatches(matches) {
+
+        this._watchMatches = Array.isArray(matches)
+            ? matches.filter((m) => m &&
+                typeof m.matchId === "string" && m.matchId &&
+                Number.isFinite(m.entryFeeUnits) &&
+                m.entryFeeUnits >= 100_000_000 &&
+                Array.isArray(m.players) && m.players.length === 2)
+            : null;
+
+        this._renderWatch();
+
+    }
+
+    _renderWatch() {
+
+        if (!this.watchEl || !this.watchListEl) {
+            return;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const list = this.watchListEl;
+
+        if (typeof list.replaceChildren === "function") {
+            list.replaceChildren();
+        } else {
+            list.children = [];
+        }
+
+        const matches = typeof this.onWatchMatch === "function"
+            ? (this._watchMatches || [])
+            : [];
+
+        this.watchEl.className = "p3d-lobby__watch" +
+            (matches.length ? "" : " p3d-lobby__watch--off");
+
+        for (const m of matches) {
+
+            const names = m.players
+                .map((player) => (player && player.username) || "Player")
+                .join(" vs ");
+            const watching = Number.isInteger(m.watcherCount) &&
+                m.watcherCount > 0
+                ? ` · ${m.watcherCount} watching`
+                : "";
+
+            const who = el("div", "p3d-lobby__watch-who");
+            who.append(
+                el("div", "p3d-lobby__watch-names", names),
+                el("div", "p3d-lobby__watch-sub",
+                    `${money(m.entryFeeUnits)} table${watching}`));
+
+            const button = el("button", "p3d-lobby__watch-btn",
+                m.full ? "FULL" : "WATCH");
+            button.type = "button";
+            button.disabled = m.full === true;
+            button.setAttribute?.("aria-label",
+                `Watch ${names}, ${money(m.entryFeeUnits)} table`);
+            button.addEventListener("click", () => {
+                if (typeof this.onWatchMatch === "function") {
+                    this.onWatchMatch(m);
+                }
+            });
+
+            const row = el("div", "p3d-lobby__watch-row");
+            row.append(who, button);
+            list.appendChild(row);
+
+        }
 
     }
 
