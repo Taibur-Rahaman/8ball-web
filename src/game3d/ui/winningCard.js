@@ -35,6 +35,9 @@
 import { formatUsdt } from "../../shared/money.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { AVATARS, isAvatar } from "./avatars.js";
+import {
+    partnerBadgeLabel
+} from "../../../shared/identity/partnerBadge.js";
 
 export const WINNING_CARD_WIDTH = 1080;
 export const WINNING_CARD_HEIGHT = 1350;
@@ -113,6 +116,12 @@ export function buildWinningCardModel(payload, opts = {}) {
         avatarId: isAvatar(winner.avatar) ? winner.avatar : null,
         level: num(winner.level),
         featuredBadge: featuredBadgeOf(payload, winner),
+        // Partner mark (plan §8, Wave 4): the winner's own
+        // accountType/partnerBadge from the settled payload
+        // (progression winner carries both). Null - and no
+        // chip on the card - while nobody is marked.
+        partnerBadge: partnerBadgeLabel(winner) ||
+            partnerBadgeLabel(payload),
         opponentMasked,
         score,
         opponentScore,
@@ -144,6 +153,9 @@ export function winningCardLines(model) {
     }
     if (model.featuredBadge) {
         lines.push(model.featuredBadge);
+    }
+    if (model.partnerBadge) {
+        lines.push(model.partnerBadge);
     }
     lines.push(`vs ${model.opponentMasked}`);
     if (model.score !== null) {
@@ -265,7 +277,8 @@ export function renderWinningCard(canvas, model, images = {}) {
 
     const sub = [
         model.level !== null ? `LEVEL ${model.level}` : null,
-        model.featuredBadge
+        model.featuredBadge,
+        model.partnerBadge
     ].filter(Boolean).join("  ·  ");
     if (sub) {
         ctx.fillStyle = "#f0d79a";

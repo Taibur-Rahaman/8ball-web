@@ -1,4 +1,7 @@
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
+import {
+    partnerBadgeLabel
+} from "../../../shared/identity/partnerBadge.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 // ============================================================
@@ -59,6 +62,18 @@ const CSS = `
     font: 700 15px/1.4 var(--wr-body);
     color: var(--wr-text);
     overflow-wrap: anywhere;
+}
+.p3d-watchresult__partner-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 176, 66, 0.65);
+    color: #ffb042;
+    font: 800 9px/1.4 var(--wr-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: 2px;
 }
 .p3d-watchresult__note {
     margin-top: 6px;
@@ -193,7 +208,9 @@ export default class SpectatorResultView {
             return false;
         }
 
-        const seats = (Array.isArray(players) ? players : [])
+        const el = (t, c, x) => this._el(t, c, x);
+        const seatList = Array.isArray(players) ? players : [];
+        const seats = seatList
             .map((p) => maskUsername(p && p.username) || "Player");
 
         this.eyebrowEl.textContent = cancelled
@@ -208,9 +225,36 @@ export default class SpectatorResultView {
                 ? `${winner} wins`
                 : "Match ended";
 
-        this.seatsEl.textContent = seats.length === 2
-            ? `${seats[0]} vs ${seats[1]}`
-            : "";
+        // Partner mark (§8, Wave 4) beside a masked seat
+        // name; built with textContent spans, masking as
+        // before. Inert while nobody is marked.
+        if (typeof this.seatsEl.replaceChildren === "function") {
+            this.seatsEl.replaceChildren();
+        } else {
+            this.seatsEl.children = [];
+            this.seatsEl.textContent = "";
+        }
+        if (seats.length === 2 &&
+            !seatList.some((p) => partnerBadgeLabel(p))) {
+            // Unmarked seats: one text node, as before.
+            this.seatsEl.textContent =
+                `${seats[0]} vs ${seats[1]}`;
+        } else if (seats.length === 2) {
+            seatList.forEach((p, i) => {
+                if (i > 0) {
+                    this.seatsEl.appendChild(
+                        el("span", null, " vs "));
+                }
+                this.seatsEl.appendChild(
+                    el("span", null, seats[i]));
+                const label = partnerBadgeLabel(p);
+                if (label) {
+                    this.seatsEl.appendChild(el(
+                        "span",
+                        "p3d-watchresult__partner-badge", label));
+                }
+            });
+        }
 
         this.backButton.textContent =
             typeof backLabel === "string" && backLabel

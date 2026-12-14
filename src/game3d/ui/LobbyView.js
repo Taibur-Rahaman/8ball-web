@@ -15,6 +15,10 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { uiTicker } from "./uiTicker.js";
 
 import { initialsFor } from "./initials.js";
+import { paintBadge } from "./badges.js";
+import {
+    partnerBadgeLabel
+} from "../../../shared/identity/partnerBadge.js";
 
 import { PRACTICE_LEVELS } from "../practice/practiceLevels.js";
 
@@ -1261,6 +1265,28 @@ ${VENUE_RULE_LABEL_CSS}
     background: var(--arena-lime, #C6FF5A);
 }
 .p3d-lobby__friend--more .p3d-lobby__friend-ava { font-size: 13px; }
+.p3d-lobby__friend-name-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 58px;
+}
+.p3d-lobby__featured-badge {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+}
+.p3d-lobby__partner-badge {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 176, 66, 0.65);
+    color: #ffb042;
+    font: 800 9px/1.4 var(--arena-font-body, system-ui, sans-serif);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: 2px;
+}
 .p3d-lobby__friend-name {
     max-width: 58px;
     font: 700 10px/1.1 var(--arena-font-body, system-ui, sans-serif);
@@ -3789,14 +3815,36 @@ export default class LobbyView {
             const names = m.players
                 .map((player) => (player && player.username) || "Player")
                 .join(" vs ");
+            // Partner mark (§8, Wave 4) beside a masked seat
+            // name; inert while nobody is marked.
+            const partnerLabels = m.players
+                .map((player) => partnerBadgeLabel(player));
             const watching = Number.isInteger(m.watcherCount) &&
                 m.watcherCount > 0
                 ? ` · ${m.watcherCount} watching`
                 : "";
 
             const who = el("div", "p3d-lobby__watch-who");
+            const namesEl = el("div", "p3d-lobby__watch-names");
+            if (!partnerLabels.some(Boolean)) {
+                // Unmarked seats: one text node, as before.
+                namesEl.textContent = names;
+            } else m.players.forEach((player, i) => {
+                if (i > 0) {
+                    namesEl.appendChild(
+                        el("span", null, " vs "));
+                }
+                namesEl.appendChild(el("span", null,
+                    (player && player.username) || "Player"));
+                if (partnerLabels[i]) {
+                    namesEl.appendChild(el("span", null, " "));
+                    namesEl.appendChild(el(
+                        "span", "p3d-lobby__partner-badge",
+                        partnerLabels[i]));
+                }
+            });
             who.append(
-                el("div", "p3d-lobby__watch-names", names),
+                namesEl,
                 el("div", "p3d-lobby__watch-sub",
                     `${money(m.entryFeeUnits)} table${watching}`));
 
@@ -3896,8 +3944,22 @@ export default class LobbyView {
 
             ava.appendChild(el("span", "p3d-lobby__friend-dot"));
 
-            chip.append(ava, el("span", "p3d-lobby__friend-name",
+            // Featured badge chip beside the name (plan §3,
+            // Wave 4): slot 1 only, cosmetic; unknown ids and
+            // an empty shelf draw nothing.
+            const nameRow = el(
+                "span", "p3d-lobby__friend-name-row");
+            nameRow.appendChild(el(
+                "span", "p3d-lobby__friend-name",
                 f.username || "—"));
+            if (f.featuredBadge) {
+                const badgeChip = el(
+                    "span", "p3d-lobby__featured-badge");
+                if (paintBadge(badgeChip, f.featuredBadge)) {
+                    nameRow.appendChild(badgeChip);
+                }
+            }
+            chip.append(ava, nameRow);
 
             list.appendChild(chip);
 
