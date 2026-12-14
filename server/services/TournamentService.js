@@ -169,7 +169,10 @@ export const REGISTRATION = Object.freeze({
     FULL: "TOURNAMENT_FULL",
     ALREADY_REGISTERED: "ALREADY_REGISTERED",
     INSUFFICIENT_FUNDS: "INSUFFICIENT_FUNDS",
-    NO_WALLET: "NO_WALLET"
+    NO_WALLET: "NO_WALLET",
+    // Partner ("influencer") accounts never enter paid
+    // tournaments against real players (plan §8).
+    PARTNER_ACCOUNT: "PARTNER_ACCOUNT"
 });
 
 /**
@@ -364,6 +367,30 @@ export default class TournamentService {
             // the caller. There is no parameter through which a
             // client could name an amount.
             const entryFee = Number(tournament.entry_fee);
+
+            // Partner accounts never enter paid tournaments
+            // against real players (plan §8). Checked
+            // inside the tournament lock, before any wallet
+            // movement; quickJoin delegates here, so this
+            // one guard covers both entry paths. A free
+            // tournament (fee 0) stays open.
+            if (entryFee > 0) {
+                const account = await client.query(
+                    `
+                    SELECT account_type FROM users
+                    WHERE id = $1
+                    `,
+                    [userId]
+                );
+                if (account.rows[0]?.account_type ===
+                    "influencer") {
+                    await client.query("ROLLBACK");
+                    return {
+                        success: false,
+                        reason: REGISTRATION.PARTNER_ACCOUNT
+                    };
+                }
+            }
 
             const walletResult = await client.query(
                 `

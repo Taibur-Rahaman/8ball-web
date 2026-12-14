@@ -3,6 +3,8 @@ import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
 import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
 import FairPlayService from "../services/FairPlayService.js";
+import { registerInfluencerAdminRoutes }
+    from "./adminInfluencer.routes.js";
 import {
     getPlatformConfig,
     updatePlatformConfig,
@@ -541,6 +543,18 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         if (Object.hasOwn(body, "aiWinTargetBands")) {
             change.aiWinTargetBands = body.aiWinTargetBands;
         }
+        // Level tiers (#3/#5): Sir's cutoffs + enable land
+        // here, audited by PlatformConfigService. Ships
+        // disabled with null cutoffs until he supplies them.
+        if (Object.hasOwn(body, "levelTierConfig")) {
+            change.levelTierConfig = body.levelTierConfig;
+        }
+        // Venue strictness (section 5): thresholds or null
+        // (disabled, the shipped state) land here, audited by
+        // PlatformConfigService; migration 064 admits the key.
+        if (Object.hasOwn(body, "venueStrictness")) {
+            change.venueStrictness = body.venueStrictness;
+        }
         const result = await updatePlatformConfig(
             db, change, req.userId);
         if (!result.ok) {
@@ -565,6 +579,14 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
             db, req.query.limit);
         res.json({ success: true, audit });
     }));
+
+    // ---- partner ("influencer") accounts (plan §8) ----
+    // Behind the same authenticate + PLATFORM_ADMIN gate
+    // as the whole router. Ships disabled: config reports
+    // programEnabled false / cap null until Sir answers
+    // cap + disclosure and an admin enables it with a
+    // reason. See adminInfluencer.routes.js.
+    registerInfluencerAdminRoutes(router, { db, safe });
 
     return router;
 }

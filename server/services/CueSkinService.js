@@ -3,6 +3,7 @@ import {
 } from "../config/cueSkins.js";
 import { TEMP_SKIN_DURATIONS } from "../config/rewards.js";
 import TemporarySkinService from "./TemporarySkinService.js";
+import { debitPromoForShopItem } from "./InfluencerService.js";
 import RareSkinService from "./RareSkinService.js";
 
 // ============================================================
@@ -212,7 +213,8 @@ export default class CueSkinService {
      */
     static async purchase(pool, userId, skinId, {
         rareSkinGrant = (db, args) =>
-            RareSkinService.grantForLifetimeSpend(db, args)
+            RareSkinService.grantForLifetimeSpend(db, args),
+        paymentSource = "wallet"
     } = {}) {
 
         const skin = findCueSkin(skinId);
@@ -234,6 +236,15 @@ export default class CueSkinService {
         }
 
         const price = skin.priceUnits;
+
+        // Partner promo branch (plan §8): promo balance is
+        // shop-spendable on config-gated items only, in its
+        // own ledger - the wallet path below is untouched
+        // and no wallet/ledger row is written for promo.
+        if (paymentSource === "promo") {
+            return CueSkinService._purchaseWithPromo(
+                pool, userId, skin);
+        }
 
         const client = await pool.connect();
 
@@ -366,6 +377,82 @@ export default class CueSkinService {
                 skinId: skin.id,
                 priceUnits: price,
                 availableUnits: Number(updated.rows[0].available_balance)
+            };
+
+        } catch (error) {
+
+            try {
+                await client.query("ROLLBACK");
+            } catch {
+                // the connection is gone; the transaction went with it
+            }
+
+            throw error;
+
+        } finally {
+
+            client.release();
+
+        }
+
+    }
+
+    /**
+     * Buys one skin from the partner promo balance
+     * (plan §8). Same one-transaction shape as purchase():
+     * insert the purchase row (unique - a repeat is
+     * ALREADY_OWNED before any balance moves), debit the
+     * promo ledger via InfluencerService (which checks
+     * program-on + marked account + item allowlist), then
+     * commit. No wallet row, no wallet_transactions row,
+     * and no rare-skin lifetime-spend grant: promo spend
+     * is not real spend.
+     */
+    static async _purchaseWithPromo(pool, userId, skin) {
+
+        const price = skin.priceUnits;
+        const client = await pool.connect();
+
+        try {
+
+            await client.query("BEGIN");
+
+            const inserted = await client.query(
+                `
+                INSERT INTO cue_skin_purchases (user_id, skin_id, price_units)
+                VALUES ($1, $2, $3)
+                ON CONFLICT (user_id, skin_id) DO NOTHING
+                RETURNING id
+                `,
+                [userId, skin.id, price]
+            );
+
+            if (inserted.rows.length === 0) {
+                await client.query("ROLLBACK");
+                return fail(CUE_ERROR.ALREADY_OWNED);
+            }
+
+            const debited = await debitPromoForShopItem(client, {
+                userId,
+                itemKey: `cue:${skin.id}`,
+                priceUnits: price,
+                referenceId: inserted.rows[0].id
+            });
+
+            if (!debited.ok) {
+                await client.query("ROLLBACK");
+                return debited;
+            }
+
+            await client.query("COMMIT");
+
+            return {
+                ok: true,
+                rareSkins: [],
+                skinId: skin.id,
+                priceUnits: price,
+                paymentSource: "promo",
+                promoBalanceUnits: debited.promoBalanceUnits
             };
 
         } catch (error) {

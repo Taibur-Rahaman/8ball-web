@@ -46,6 +46,7 @@
 
 import { BOARD_DESIGNS, findBoardDesign, isFreeBoardDesign } from "../config/rewards.js";
 import RareSkinService from "./RareSkinService.js";
+import { debitPromoForShopItem } from "./InfluencerService.js";
 
 export const BOARD_ERROR = Object.freeze({
     UNKNOWN_DESIGN: "UNKNOWN_DESIGN",
@@ -165,7 +166,8 @@ export default class BoardDesignService {
      */
     static async purchase(pool, userId, designId, {
         rareSkinGrant = (db, args) =>
-            RareSkinService.grantForLifetimeSpend(db, args)
+            RareSkinService.grantForLifetimeSpend(db, args),
+        paymentSource = "wallet"
     } = {}) {
 
         const design = findBoardDesign(designId);
@@ -179,6 +181,15 @@ export default class BoardDesignService {
         }
 
         const price = design.priceUnits;
+
+        // Partner promo branch (plan §8): config-gated
+        // items only, promo ledger only - see
+        // CueSkinService._purchaseWithPromo.
+        if (paymentSource === "promo") {
+            return BoardDesignService._purchaseWithPromo(
+                pool, userId, design);
+        }
+
         const client = await pool.connect();
 
         try {
@@ -302,6 +313,79 @@ export default class BoardDesignService {
                 await client.query("ROLLBACK");
             } catch {
                 // the connection is gone; the transaction went with it
+            }
+
+            throw error;
+
+        } finally {
+
+            client.release();
+
+        }
+
+    }
+
+    /**
+     * Buys one board design from the partner promo
+     * balance (plan §8): insert purchase row, debit promo
+     * ledger (program/marked/allowlist checked in
+     * InfluencerService), commit. No wallet or
+     * wallet_transactions row; no lifetime-spend grant.
+     */
+    static async _purchaseWithPromo(pool, userId, design) {
+
+        const price = design.priceUnits;
+        const client = await pool.connect();
+
+        try {
+
+            await client.query("BEGIN");
+
+            const inserted = await client.query(
+                `
+                INSERT INTO board_design_purchases
+                    (user_id, design_id, price_units, source)
+                VALUES ($1, $2, $3, 'PURCHASE')
+                ON CONFLICT (user_id, design_id) DO NOTHING
+                RETURNING id
+                `,
+                [userId, design.id, price]
+            );
+
+            if (inserted.rows.length === 0) {
+                await client.query("ROLLBACK");
+                return fail(BOARD_ERROR.ALREADY_OWNED);
+            }
+
+            const debited = await debitPromoForShopItem(client, {
+                userId,
+                itemKey: `board:${design.id}`,
+                priceUnits: price,
+                referenceId: inserted.rows[0].id
+            });
+
+            if (!debited.ok) {
+                await client.query("ROLLBACK");
+                return debited;
+            }
+
+            await client.query("COMMIT");
+
+            return {
+                ok: true,
+                rareSkins: [],
+                designId: design.id,
+                priceUnits: price,
+                paymentSource: "promo",
+                promoBalanceUnits: debited.promoBalanceUnits
+            };
+
+        } catch (error) {
+
+            try {
+                await client.query("ROLLBACK");
+            } catch {
+                // the connection is gone
             }
 
             throw error;

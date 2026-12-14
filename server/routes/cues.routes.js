@@ -22,7 +22,12 @@ const STATUS = Object.freeze({
     NOT_OWNED: 403,
     NOT_FOR_SALE: 409,
     WALLET_NOT_FOUND: 404,
-    INSUFFICIENT_BALANCE: 402
+    INSUFFICIENT_BALANCE: 402,
+    // Partner promo branch (plan §8)
+    PROGRAM_DISABLED: 409,
+    ITEM_NOT_PROMO_ELIGIBLE: 403,
+    NOT_INFLUENCER: 403,
+    INSUFFICIENT_PROMO: 402
 });
 
 function reply(res, result) {
@@ -80,6 +85,15 @@ export function createCuesRouter({ db = pool, limiter = null } = {}) {
 
     router.post("/:skinId/purchase", ...writes, guarded((req) =>
         CueSkinService.purchase(db, req.userId, req.params.skinId)));
+
+    // Partner promo purchase (plan §8): spends the promo
+    // balance on config-gated items only. A separate route
+    // rather than a body flag, so this file still reads no
+    // price, amount or user id from the request.
+    router.post("/:skinId/purchase-promo", ...writes, guarded((req) =>
+        CueSkinService.purchase(db, req.userId, req.params.skinId, {
+            paymentSource: "promo"
+        })));
 
     router.post("/:skinId/equip", ...writes, guarded((req) =>
         CueSkinService.equip(db, req.userId, req.params.skinId)));

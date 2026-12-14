@@ -57,10 +57,36 @@ import { PLATFORM_FEE_BPS } from "../../shared/constants/PlatformFee.js";
 import {
     DEFAULT_AI_WIN_TARGET_BANDS
 } from "../../src/game3d/bots/hiddenPoint.js";
+import {
+    validateVenueStrictness,
+    DEFAULT_VENUE_STRICTNESS
+} from "../../shared/venue/venueRules.js";
+
+export { validateVenueStrictness };
+// Level tiers (decisions #3/#5): cutoffs are Sir's, shipped
+// disabled with null cutoffs; see shared/tiers/playerTier.js.
+import {
+    DEFAULT_LEVEL_TIER_CONFIG,
+    cloneLevelTierConfig,
+    validateLevelTierConfig
+} from "../../shared/tiers/playerTier.js";
+
+export { validateLevelTierConfig };
 
 export const CONFIG_KEYS = Object.freeze({
     PLATFORM_FEE_BPS: "platform_fee_bps",
-    AI_WIN_TARGET_BANDS: "ai_win_target_bands"
+    AI_WIN_TARGET_BANDS: "ai_win_target_bands",
+    LEVEL_TIER_CONFIG: "level_tier_config",
+    // §5 venue strictness thresholds. Default null =
+    // disabled = today's behaviour at every venue; see
+    // shared/venue/venueRules.js. NOTE: migration 056's
+    // CHECK constraints enumerate earlier keys only, so
+    // storing this key needs a CHECK-widening migration at
+    // merge time (deliberately not added here - Wave 3
+    // ships the mechanism inert, and the read path is safe
+    // before that migration: no row can exist yet, so the
+    // null default stands).
+    VENUE_STRICTNESS: "venue_strictness"
 });
 
 /** Sane fee range: 0% (free) to 50%. Decided value: 1000. */
@@ -75,7 +101,9 @@ const UUID_SHAPE =
 
 export const DEFAULT_PLATFORM_CONFIG = Object.freeze({
     platformFeeBps: PLATFORM_FEE_BPS,
-    aiWinTargetBands: DEFAULT_AI_WIN_TARGET_BANDS
+    aiWinTargetBands: DEFAULT_AI_WIN_TARGET_BANDS,
+    levelTierConfig: DEFAULT_LEVEL_TIER_CONFIG,
+    venueStrictness: DEFAULT_VENUE_STRICTNESS
 });
 
 // ---- validation (pure; the admin routes and the DB CHECKs
@@ -173,7 +201,10 @@ async function settingsTableExists(db) {
 export async function getPlatformConfig(db) {
     const config = {
         platformFeeBps: DEFAULT_PLATFORM_CONFIG.platformFeeBps,
-        aiWinTargetBands: cloneBands(DEFAULT_AI_WIN_TARGET_BANDS)
+        aiWinTargetBands: cloneBands(DEFAULT_AI_WIN_TARGET_BANDS),
+        levelTierConfig: cloneLevelTierConfig(
+            DEFAULT_LEVEL_TIER_CONFIG),
+        venueStrictness: DEFAULT_VENUE_STRICTNESS
     };
     if (!(await settingsTableExists(db))) {
         return config;
@@ -182,7 +213,9 @@ export async function getPlatformConfig(db) {
         `SELECT key, value FROM platform_settings
           WHERE key = ANY($1::text[])`,
         [[CONFIG_KEYS.PLATFORM_FEE_BPS,
-          CONFIG_KEYS.AI_WIN_TARGET_BANDS]]);
+          CONFIG_KEYS.AI_WIN_TARGET_BANDS,
+          CONFIG_KEYS.LEVEL_TIER_CONFIG,
+          CONFIG_KEYS.VENUE_STRICTNESS]]);
     for (const row of rows) {
         if (row.key === CONFIG_KEYS.PLATFORM_FEE_BPS) {
             const v = validatePlatformFeeBps(row.value);
@@ -190,6 +223,16 @@ export async function getPlatformConfig(db) {
         } else if (row.key === CONFIG_KEYS.AI_WIN_TARGET_BANDS) {
             const v = validateAiWinTargetBands(row.value);
             if (v.ok) config.aiWinTargetBands = v.value;
+        } else if (row.key === CONFIG_KEYS.VENUE_STRICTNESS) {
+            // A malformed stored value resolves to disabled,
+            // never to a guessed strictness.
+            const v = validateVenueStrictness(row.value);
+            if (v.ok) config.venueStrictness = v.value;
+        } else if (row.key === CONFIG_KEYS.LEVEL_TIER_CONFIG) {
+            // Malformed stored value -> disabled defaults,
+            // never a guessed cutoff.
+            const v = validateLevelTierConfig(row.value);
+            if (v.ok) config.levelTierConfig = v.value;
         }
     }
     return config;
@@ -200,9 +243,25 @@ export async function readPlatformFeeBps(db) {
     return (await getPlatformConfig(db)).platformFeeBps;
 }
 
+/** The level-tier config matching must use right now. */
+export async function readLevelTierConfig(db) {
+    return (await getPlatformConfig(db)).levelTierConfig;
+}
+
 /** The win-target bands bot assignment must use right now. */
 export async function readAiWinTargetBands(db) {
     return (await getPlatformConfig(db)).aiWinTargetBands;
+}
+
+/**
+ * The venue-strictness thresholds right now, or null while
+ * disabled (the shipped state). Unlike the win-target
+ * bands this value is NOT secret: the venue cards must
+ * advertise the rules before entry, so it may be served to
+ * clients once Sir / the client activate it.
+ */
+export async function readVenueStrictness(db) {
+    return (await getPlatformConfig(db)).venueStrictness;
 }
 
 // ---- writes (admin only - the routes enforce the gate;
@@ -217,7 +276,9 @@ export async function readAiWinTargetBands(db) {
  * audit row.
  *
  * @param {object} db pool (a client with .connect)
- * @param {object} change { platformFeeBps?, aiWinTargetBands? }
+ * @param {object} change { platformFeeBps?, aiWinTargetBands?,
+ *   levelTierConfig?, venueStrictness? }
+ *   (venueStrictness: null disables strictness)
  * @param {string} changedBy admin user id (uuid)
  * @returns {Promise<{ok:true, config, changed:string[]} |
  *                    {ok:false, error, detail}>}
@@ -250,11 +311,30 @@ export async function updatePlatformConfig(
             value: v.value
         });
     }
+    if (change && Object.hasOwn(change, "levelTierConfig")) {
+        const v = validateLevelTierConfig(change.levelTierConfig);
+        if (!v.ok) return v;
+        updates.push({
+            key: CONFIG_KEYS.LEVEL_TIER_CONFIG,
+            field: "levelTierConfig",
+            value: v.value
+        });
+    }
+    if (change && Object.hasOwn(change, "venueStrictness")) {
+        const v = validateVenueStrictness(change.venueStrictness);
+        if (!v.ok) return v;
+        updates.push({
+            key: CONFIG_KEYS.VENUE_STRICTNESS,
+            field: "venueStrictness",
+            value: v.value
+        });
+    }
     if (updates.length === 0) {
         return {
             ok: false,
             error: "EMPTY_CONFIG_CHANGE",
-            detail: "Supply platformFeeBps and/or aiWinTargetBands."
+            detail: "Supply platformFeeBps, aiWinTargetBands, " +
+                "levelTierConfig and/or venueStrictness."
         };
     }
 
@@ -324,9 +404,13 @@ export default {
     DEFAULT_PLATFORM_CONFIG,
     validatePlatformFeeBps,
     validateAiWinTargetBands,
+    validateVenueStrictness,
+    validateLevelTierConfig,
     getPlatformConfig,
     readPlatformFeeBps,
     readAiWinTargetBands,
+    readVenueStrictness,
+    readLevelTierConfig,
     updatePlatformConfig,
     listPlatformConfigAudit
 };

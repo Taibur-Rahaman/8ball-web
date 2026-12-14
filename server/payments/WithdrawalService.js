@@ -169,6 +169,15 @@ export const WITHDRAWAL_ERROR = Object.freeze({
     MISSING_IDEMPOTENCY_KEY: "MISSING_IDEMPOTENCY_KEY",
     IDEMPOTENCY_KEY_TOO_LONG: "IDEMPOTENCY_KEY_TOO_LONG",
     WALLET_NOT_FOUND: "WALLET_NOT_FOUND",
+
+    // ---- Partner accounts (plan §8, migration 062) ----
+    // A marked influencer account can never withdraw -
+    // promo balance has no withdraw path at all, and even
+    // a real USDT balance on the account is refused while
+    // it is marked, so promo and real money can never be
+    // confused at the payout boundary.
+    PARTNER_ACCOUNT_NOT_WITHDRAWABLE:
+        "PARTNER_ACCOUNT_NOT_WITHDRAWABLE",
     INSUFFICIENT_FUNDS: "INSUFFICIENT_FUNDS",
     TOO_MANY_ACTIVE_WITHDRAWALS: "TOO_MANY_ACTIVE_WITHDRAWALS",
 
@@ -472,6 +481,34 @@ export async function reserveWithdrawal(userId, request, {
             return {
                 success: false,
                 reason: WITHDRAWAL_ERROR.WALLET_NOT_FOUND
+            };
+
+        }
+
+        // ---- partner accounts never withdraw (plan §8) ----
+        // Inside the wallet lock, before any reservation
+        // row or balance movement: a marked influencer
+        // account is refused outright. Defence in depth -
+        // the promo ledger has no withdraw route, and this
+        // closes the real-wallet side while marked.
+        const account = await client.query(
+            `
+            SELECT account_type
+            FROM users
+            WHERE id = $1
+            `,
+            [userId]
+        );
+
+        if (account.rows[0]?.account_type === "influencer") {
+
+            await client.query("ROLLBACK");
+
+            return {
+                success: false,
+                reason:
+                    WITHDRAWAL_ERROR
+                        .PARTNER_ACCOUNT_NOT_WITHDRAWABLE
             };
 
         }

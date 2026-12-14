@@ -98,6 +98,7 @@ tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
     <button data-tab="matches">Matches</button>
     <button data-tab="fairplay">Fair play <span class="pill" id="pillFair">–</span></button>
     <button data-tab="fees">Platform fees</button>
+    <button data-tab="partners">Partners</button>
     <div class="me"><b id="meName"></b><span id="meEnv"></span><br><a href="#" id="logout">Sign out</a></div>
   </nav>
   <main id="main"></main>
@@ -452,6 +453,108 @@ views.fees = async () => {
     {h:"Gross pot", r:1, f:x=>`<span class="usdt">${usdt(x.gross)}</span>`}, {h:"Fee", r:1, f:x=>`<span class="usdt">${usdt(x.fee)}</span>`}, {h:"Rate", f:x=>`${x.feeBps/100}%`}
   ], f.recent)}</div>`;
   $("#fd").onchange = () => { state.fees.days = Number($("#fd").value); render(); };
+};
+
+
+// ---------- partners ("influencer" accounts, plan §8) ----------
+// Ships DISABLED: program off (kill-switch), win-target cap
+// null, no promo shop items - until Sir answers cap +
+// disclosure and an admin enables it here with a reason.
+// Every mutation asks for a reason and is audited server-side.
+async function partnerAction(path, body, method="POST"){
+  const reason = prompt("Reason (required, audited):");
+  if (!reason || reason.trim().length < 3) { toast("Reason required."); return; }
+  try {
+    await api(path, { method, body: JSON.stringify({ ...body, reason: reason.trim() }) });
+    toast("Done."); render(true);
+  } catch (err) { toast(err.message); }
+}
+window.partnerGrant = (id) => {
+  const amt = prompt("Promo grant amount (USDT units, e.g. 10 = 10000000):");
+  const units = Number(amt);
+  if (!Number.isSafeInteger(units) || units <= 0) { toast("Invalid amount."); return; }
+  partnerAction(`/admin/influencers/${id}/grant`, { amountUnits: units });
+};
+window.partnerOverride = (id) => {
+  const raw = prompt('Win-target band vs AI/bot only, as min,max (e.g. 0.55,0.65). Empty clears:');
+  if (raw === null) return;
+  if (!raw.trim()) { partnerAction(`/admin/influencers/${id}/override`, { override: null }, "PUT"); return; }
+  const [min, max] = raw.split(",").map(Number);
+  partnerAction(`/admin/influencers/${id}/override`, { override: { min, max } }, "PUT");
+};
+window.partnerSuspend = (id, suspended) =>
+  partnerAction(`/admin/influencers/${id}/boost-suspended`, { suspended });
+window.partnerUnmark = (id) => {
+  if (confirm("Unmark this partner account? Override is cleared, boost suspended, promo balance becomes unspendable (never withdrawable)."))
+    partnerAction(`/admin/influencers/${id}/unmark`, {});
+};
+window.partnerDetail = async (id) => {
+  try {
+    const d = await api(`/admin/influencers/${id}`);
+    const el = $("#partnerDetail");
+    el.innerHTML = `<h3>${esc(d.influencer.username || id)} — promo ledger / matches / audit</h3>
+      <div style="padding:12px 16px" class="mono">${esc(JSON.stringify({ promoHistory: d.promoHistory, matches: d.matches, audit: d.audit }, null, 1)).replace(/\n/g, "<br>")}</div>`;
+    el.scrollIntoView({ behavior: "smooth" });
+  } catch (err) { toast(err.message); }
+};
+views.partners = async () => {
+  const r = await api("/admin/influencers");
+  const c = r.config;
+  main.innerHTML = `<div class="head"><div><h2>Partners</h2>
+    <div class="sub">Influencer accounts · promo balance is shop-spendable only, never withdrawable · boost vs AI/bot fills only, never vs real players · excluded from the public board</div></div></div>
+  <div class="grid">
+    <div class="tile"><div class="k">Program</div><div class="v ${c.programEnabled ? "lime" : ""}">${c.programEnabled ? "ON" : "OFF"}</div><div class="s">${c.programEnabled ? "kill-switch: turn off below to suspend boost + promo instantly" : "disabled-first: nothing marked, boost inert"}</div></div>
+    <div class="tile"><div class="k">Win-target cap</div><div class="v">${c.winTargetCap === null ? "—" : c.winTargetCap}</div><div class="s">${c.winTargetCap === null ? "not set: overrides refused" : "override max must be at or below this"}</div></div>
+    <div class="tile"><div class="k">Badge label</div><div class="v">${esc(c.badgeLabel)}</div><div class="s">shown beside the name everywhere</div></div>
+    <div class="tile"><div class="k">Marked accounts</div><div class="v">${r.influencers.length}</div><div class="s">promo shop items: ${c.promoShopItems.length ? esc(c.promoShopItems.join(", ")) : "none"}</div></div>
+  </div>
+  <div class="card"><h3>Program config (audited, reason required)</h3>
+    <div style="padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+      <div><label>Program enabled (kill-switch)</label>
+        <select id="pcEnabled"><option value="false" ${!c.programEnabled ? "selected" : ""}>OFF — disabled</option><option value="true" ${c.programEnabled ? "selected" : ""}>ON</option></select></div>
+      <div><label>Win-target cap (empty = none)</label>
+        <input id="pcCap" type="text" placeholder="e.g. 0.70" value="${c.winTargetCap === null ? "" : c.winTargetCap}"></div>
+      <div><label>Badge label</label>
+        <input id="pcLabel" type="text" value="${esc(c.badgeLabel)}"></div>
+      <div><label>Promo shop items (comma list)</label>
+        <input id="pcItems" type="text" placeholder="cue:midnight, board:walnut" value="${esc(c.promoShopItems.join(", "))}"></div>
+    </div>
+    <div style="padding:0 16px 16px"><button class="btn sm" id="pcSave">Save config</button></div>
+  </div>
+  <div class="card"><h3>Mark a partner account</h3>
+    <div class="tools" style="padding:14px 16px">
+      <input id="pmUserId" type="text" placeholder="User ID (UUID)" style="min-width:320px">
+      <button class="btn sm" id="pmMark">Mark as partner</button>
+      <span style="color:var(--ink3)">Refused while the program is OFF.</span>
+    </div>
+  </div>
+  <div class="card"><h3>Marked accounts</h3>${table([
+    {h:"Player", f:x=>`<b>${esc(x.username || "?")}</b> ${short(x.userId)}`},
+    {h:"Promo balance", r:1, f:x=>`<span class="usdt">${usdt(x.promoBalanceUnits)}</span>`},
+    {h:"Override (AI/bot only)", f:x=>x.winTargetOverride ? `${x.winTargetOverride.min}–${x.winTargetOverride.max}` : "—"},
+    {h:"Boost", f:x=>x.boostSuspended ? tag("SUSPENDED") : tag("ACTIVE")},
+    {h:"Marked", f:x=>when(x.markedAt)},
+    {h:"Actions", f:x=>`<button class="btn ghost sm" onclick="partnerGrant('${x.userId}')">Grant</button>
+      <button class="btn ghost sm" onclick="partnerOverride('${x.userId}')">Override</button>
+      <button class="btn ghost sm" onclick="partnerSuspend('${x.userId}', ${!x.boostSuspended})">${x.boostSuspended ? "Resume" : "Suspend"}</button>
+      <button class="btn ghost sm" onclick="partnerDetail('${x.userId}')">Ledger</button>
+      <button class="btn danger sm" onclick="partnerUnmark('${x.userId}')">Unmark</button>`}
+  ], r.influencers, "No partner accounts marked.")}</div>
+  <div class="card" id="partnerDetail"></div>`;
+  $("#pcSave").onclick = () => {
+    const capRaw = $("#pcCap").value.trim();
+    partnerAction("/admin/influencers/config", {
+      programEnabled: $("#pcEnabled").value === "true",
+      winTargetCap: capRaw === "" ? null : Number(capRaw),
+      badgeLabel: $("#pcLabel").value.trim(),
+      promoShopItems: $("#pcItems").value.split(",").map(x=>x.trim()).filter(Boolean)
+    }, "PUT");
+  };
+  $("#pmMark").onclick = () => {
+    const id = $("#pmUserId").value.trim();
+    if (!id) { toast("User ID required."); return; }
+    partnerAction(`/admin/influencers/${id}/mark`, {});
+  };
 };
 
 if (session.token) boot().catch(()=>signOut());

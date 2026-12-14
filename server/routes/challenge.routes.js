@@ -80,7 +80,8 @@ const STATUS_FOR_REASON = Object.freeze({
     NOT_ENOUGH_PLAYERS: 409,
     NOT_COMPLETED: 409,
     START_FAILED: 502,
-    NO_SHOW_NOT_DUE: 409
+    NO_SHOW_NOT_DUE: 409,
+    PARTNER_ACCOUNT: 403
 });
 
 function sendOutcome(res, outcome) {

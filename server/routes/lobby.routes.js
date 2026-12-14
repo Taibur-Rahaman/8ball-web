@@ -6,8 +6,10 @@ import {
     ALLOWED_SIZES,
     QUICK_JOIN_MIN_TIME_LEFT
 } from "../services/TournamentService.js";
-import { readPlatformFeeBps }
-    from "../services/PlatformConfigService.js";
+import {
+    readPlatformFeeBps,
+    readVenueStrictness
+} from "../services/PlatformConfigService.js";
 import { SUPPORTED_DEPOSIT_NETWORKS }
     from "../config/deposits.js";
 import { SUPPORTED_PAYOUT_NETWORKS }
@@ -227,6 +229,45 @@ export function createLobbyRouter({
 
             console.error(
                 "[lobby] fee read failed: " +
+                (error && error.message));
+
+            return res.status(503).json({
+                success: false,
+                error: "UNAVAILABLE"
+            });
+
+        }
+
+    });
+
+    // ---- VENUE STRICTNESS RULES, FOR DISPLAY (2026-12-15) ----
+    //
+    //   GET /api/lobby/venue-rules
+    //   -> { success: true, venueStrictness }
+    //
+    // Public, like /fee: strictness must be advertised on the
+    // venue card BEFORE entry (section 5), so the thresholds
+    // are not a secret - unlike the win-target bands in the
+    // same config, which never leave the admin gate. Null =
+    // disabled (the shipped state): cards show no rule label
+    // and every venue plays exactly as today. Resolution
+    // (unset / malformed / pre-064 -> null) is
+    // PlatformConfigService's.
+    router.get("/venue-rules", async (req, res) => {
+
+        res.set("Cache-Control", "no-store");
+
+        try {
+
+            const venueStrictness =
+                await readVenueStrictness(db);
+
+            return res.json({ success: true, venueStrictness });
+
+        } catch (error) {
+
+            console.error(
+                "[lobby] venue-rules read failed: " +
                 (error && error.message));
 
             return res.status(503).json({

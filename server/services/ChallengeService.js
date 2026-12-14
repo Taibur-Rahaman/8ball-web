@@ -180,7 +180,19 @@ import { announceNotification } from "../net/notificationNotifier.js";
 // Co-founder decision #6: the platform fee is admin-changeable;
 // the Postgres store reads the configured value inside the
 // settlement transaction (default 1000 bps = the decided 10%).
-import { readPlatformFeeBps } from "./PlatformConfigService.js";
+import {
+    readPlatformFeeBps,
+    readLevelTierConfig
+} from "./PlatformConfigService.js";
+// Level tiers (#3/#5): join guard, inert while the config
+// is disabled / cutoffs null (Sir's numbers). See
+// shared/tiers/playerTier.js.
+import {
+    DEFAULT_LEVEL_TIER_CONFIG,
+    cloneLevelTierConfig,
+    isLevelTierConfigActive,
+    matchEligibility
+} from "../../shared/tiers/playerTier.js";
 
 export const LEDGER_CHALLENGE_ENTRY = "CHALLENGE_ENTRY";
 export const LEDGER_CHALLENGE_REFUND = "CHALLENGE_REFUND";
@@ -193,6 +205,8 @@ export const CHALLENGE_REASONS = Object.freeze({
     BAD_SIZE: "BAD_SIZE",
     BAD_FEE: "BAD_FEE",
     TIER_LOCK: "TIER_LOCK",
+    LEVEL_WINDOW: "LEVEL_WINDOW",
+    TIER_BLOCKED: "TIER_BLOCKED",
     TOO_MANY_OPEN: "TOO_MANY_OPEN",
     NOT_OPEN: "NOT_OPEN",
     FULL: "FULL",
@@ -207,7 +221,10 @@ export const CHALLENGE_REASONS = Object.freeze({
     NOT_ENOUGH_PLAYERS: "NOT_ENOUGH_PLAYERS",
     NOT_COMPLETED: "NOT_COMPLETED",
     START_FAILED: "START_FAILED",
-    NO_SHOW_NOT_DUE: "NO_SHOW_NOT_DUE"
+    NO_SHOW_NOT_DUE: "NO_SHOW_NOT_DUE",
+    // Partner ("influencer") accounts never enter paid
+    // challenges against real players (plan §8).
+    PARTNER_ACCOUNT: "PARTNER_ACCOUNT"
 });
 
 const fail = (reason, extra = {}) => ({ ok: false, reason, ...extra });
@@ -233,6 +250,9 @@ export class MemoryChallengeStore {
         // Admin-configured platform fee (decision #6); the
         // memory twin of platform_settings. Default = 10%.
         this.platformFeeBps = 1000;
+        // Level-tier config twin; disabled/null by default.
+        this.levelTierConfig = cloneLevelTierConfig(
+            DEFAULT_LEVEL_TIER_CONFIG);
         this._seq = 0;
         // Monotonic stamp clock (see _stamp): the database
         // stamps now() per statement at microsecond
@@ -264,12 +284,17 @@ export class MemoryChallengeStore {
         bestStreak = 0,
         totalWinnings = 0,
         highestStake = 0,
-        exp = 0
+        exp = 0,
+        level = null
     } = {}) {
         this.wallets.set(userId, {
             available, locked: 0, rating, lastIp, lastUserAgent,
             wins, losses, matchesPlayed, currentStreak, bestStreak,
-            totalWinnings, highestStake, exp
+            totalWinnings, highestStake, exp,
+            // Server-stored level; derived from exp when a
+            // fixture does not pin it (one source, as live).
+            level: level === null
+                ? XpSystem.levelForXp(exp) : level
         });
     }
 
@@ -293,7 +318,8 @@ export class MemoryChallengeStore {
             // {} - so the guard set travels as an array and is
             // rebuilt on restore, or a rolled-back transaction
             // would silently lose the exactly-once record.
-            appliedRatings: [...this.appliedRatings]
+            appliedRatings: [...this.appliedRatings],
+            levelTierConfig: this.levelTierConfig
         });
         try {
             return await fn(this);
@@ -306,6 +332,9 @@ export class MemoryChallengeStore {
             this.ledger = s.ledger;
             this.matches = new Map(s.matches);
             this.appliedRatings = new Set(s.appliedRatings || []);
+            if (s.levelTierConfig) {
+                this.levelTierConfig = s.levelTierConfig;
+            }
             throw error;
         }
     }
@@ -313,8 +342,14 @@ export class MemoryChallengeStore {
     async getPlayer(_tx, userId) {
         const w = this.wallets.get(userId);
         if (!w) return null;
-        return { id: userId, rating: w.rating, available: w.available,
-            locked: w.locked, lastIp: w.lastIp, lastUserAgent: w.lastUserAgent };
+        return { id: userId, rating: w.rating, level: w.level,
+            available: w.available,
+            locked: w.locked, lastIp: w.lastIp, lastUserAgent: w.lastUserAgent,
+            accountType: w.accountType || "player" };
+    }
+
+    async getLevelTierConfig(_tx) {
+        return cloneLevelTierConfig(this.levelTierConfig);
     }
 
     async updateLastSeen(_tx, userId, { ipAddress, userAgent }) {
@@ -662,7 +697,9 @@ export class PostgresChallengeStore {
 
     async getPlayer(tx, userId) {
         const user = await tx.query(
-            "SELECT id, rating FROM users WHERE id = $1", [userId]);
+            `SELECT id, rating, level, account_type FROM users
+              WHERE id = $1`,
+            [userId]);
         if (user.rows.length === 0) return null;
         const wallet = await tx.query(
             `SELECT available_balance, locked_balance FROM wallets
@@ -679,12 +716,14 @@ export class PostgresChallengeStore {
         return {
             id: user.rows[0].id,
             rating: Number(user.rows[0].rating),
+            level: Number(user.rows[0].level),
             available: wallet.rows.length
                 ? Number(wallet.rows[0].available_balance) : 0,
             locked: wallet.rows.length
                 ? Number(wallet.rows[0].locked_balance) : 0,
             lastIp: seen.rows.length ? seen.rows[0].ip_address : null,
-            lastUserAgent: seen.rows.length ? seen.rows[0].user_agent : null
+            lastUserAgent: seen.rows.length ? seen.rows[0].user_agent : null,
+            accountType: user.rows[0].account_type || "player"
         };
     }
 
@@ -783,6 +822,10 @@ export class PostgresChallengeStore {
 
     async getPlatformFeeBps(tx) {
         return readPlatformFeeBps(tx);
+    }
+
+    async getLevelTierConfig(tx) {
+        return readLevelTierConfig(tx);
     }
 
     async lockFee(tx, userId, amount, challengeId) {
@@ -1434,6 +1477,13 @@ export default class ChallengeService {
         return this.store.withTransaction(async (tx) => {
             const creator = await this.store.getPlayer(tx, creatorId);
             if (!creator) return fail(CHALLENGE_REASONS.NOT_FOUND);
+            // Partner accounts never create paid challenges
+            // against real players (plan §8); free/practice
+            // challenges stay open to them.
+            if (entryFeeUnits > 0 &&
+                creator.accountType === "influencer") {
+                return fail(CHALLENGE_REASONS.PARTNER_ACCOUNT);
+            }
             if (!tierLockAllows(creator.rating, entryFeeUnits)) {
                 return fail(CHALLENGE_REASONS.TIER_LOCK, {
                     playerTier: tierForRating(creator.rating),
@@ -1514,11 +1564,53 @@ export default class ChallengeService {
             }
             const joiner = await this.store.getPlayer(tx, userId);
             if (!joiner) return fail(CHALLENGE_REASONS.NOT_FOUND);
+            // Partner accounts never join paid challenges
+            // against real players (plan §8).
+            if (challenge.entry_fee > 0 &&
+                joiner.accountType === "influencer") {
+                return fail(CHALLENGE_REASONS.PARTNER_ACCOUNT);
+            }
             if (!tierLockAllows(joiner.rating, challenge.entry_fee)) {
                 return fail(CHALLENGE_REASONS.TIER_LOCK, {
                     playerTier: tierForRating(joiner.rating),
                     challengeTier: challenge.tier
                 });
+            }
+            // Level tiers (#3/#5, paid only): the joiner must
+            // be within +/-matchLevelWindow levels of EVERY
+            // seated player (brackets: all seats) and never a
+            // Bronze vs Diamond/Titanium pair. Inert while the
+            // config is disabled / cutoffs null - today's
+            // behaviour exactly. Checked before lockFee, so a
+            // refusal moves no escrow. Practice (0) is exempt;
+            // create has no opponent and is unchanged; King
+            // defence / rematch re-enter through this same
+            // join, so eligibility is re-checked each time and
+            // a seated champion is never evicted retroactively.
+            if (challenge.entry_fee > 0 &&
+                typeof this.store.getLevelTierConfig ===
+                    "function") {
+                const levelTierConfig =
+                    await this.store.getLevelTierConfig(tx);
+                if (isLevelTierConfigActive(levelTierConfig)) {
+                    for (const seated of players) {
+                        const other = await this.store.getPlayer(
+                            tx, seated.userId || seated.user_id);
+                        if (!other) continue;
+                        const verdict = matchEligibility(
+                            joiner, other, levelTierConfig);
+                        if (!verdict.ok) {
+                            return fail(
+                                CHALLENGE_REASONS[verdict.reason], {
+                                    playerTier: verdict.playerTier,
+                                    opponentTier:
+                                        verdict.opponentTier,
+                                    playerLevel: joiner.level,
+                                    opponentLevel: other.level
+                                });
+                        }
+                    }
+                }
             }
             // Anti-collusion (paid only): same last-known IP or
             // user-agent as anyone already seated. Either side
@@ -1529,6 +1621,14 @@ export default class ChallengeService {
                     const other = await this.store.getPlayer(tx,
                         seated.userId || seated.user_id);
                     if (!other) continue;
+                    // Defence in depth: an account marked
+                    // AFTER seating in a paid challenge must
+                    // not end up playing a real player for
+                    // money (plan §8).
+                    if (other.accountType === "influencer") {
+                        return fail(
+                            CHALLENGE_REASONS.PARTNER_ACCOUNT);
+                    }
                     const sameIp = ipAddress && other.lastIp &&
                         ipAddress === other.lastIp;
                     const sameUa = userAgent && other.lastUserAgent &&

@@ -104,6 +104,10 @@ import { createFacebookAuthRouter } from "./routes/facebookAuth.routes.js";
 import { createGoogleAuthRouter } from "./routes/googleAuth.routes.js";
 import { createResponsibleRouter } from "./routes/responsible.routes.js";
 import { createAffiliateRouter } from "./routes/affiliate.routes.js";
+import { createPreferencesRouter }
+    from "./routes/preferences.routes.js";
+import PreferencesService
+    from "./services/PreferencesService.js";
 import paymentsRoutes from "./routes/payments.routes.js";
 import paymentIntentRoutes
     from "./routes/paymentIntents.routes.js";
@@ -2225,6 +2229,12 @@ app.use("/api/drills", createDrillsRouter({ drills: drillService }));
 // benefits, no money; attribution/events are recorded inside
 // signup/settlement/deposit transactions, never via HTTP writes.
 app.use("/api/affiliate", createAffiliateRouter());
+
+// Settings preferences (2026-12-15, client changes section 2
+// + section 9): own account copy of orientation/sound/
+// vibration/allow-watch (migration 063). Authenticated; acts
+// for the token's player only; moves no money.
+app.use("/api/preferences", createPreferencesRouter());
 
 // Responsible play: the player's own deposit limit (enforced where
 // deposits are created, DepositIntentService.createIntent) and the
@@ -5285,6 +5295,21 @@ io.on("connection", (socket) => {
 
                 if (!answers.some(Boolean)) {
                     return refuse(WATCH_REFUSED.NOT_FRIENDS);
+                }
+
+                // Section 9 opt-out (2026-12-15): either seat's
+                // explicit allowWatch:false closes FRIEND
+                // watching. Public high-stake admission above is
+                // unchanged. Default ON; a read failure answers
+                // allowed (PreferencesService) rather than
+                // locking friends out on a database hiccup.
+                const seatedIds = first.session.players
+                    .map((player) => player && player.userId)
+                    .filter((id) => typeof id === "string");
+                const watchAllowed = await PreferencesService
+                    .watchAllowedFor(pgPool, seatedIds);
+                if (!watchAllowed) {
+                    return refuse(WATCH_REFUSED.WATCH_DISABLED);
                 }
 
             }

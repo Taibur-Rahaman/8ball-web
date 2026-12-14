@@ -43,6 +43,10 @@ const STATUS = Object.freeze({
     WALLET_NOT_FOUND: 404,
     INSUFFICIENT_BALANCE: 402,
     INSUFFICIENT_COINS: 402,
+    PROGRAM_DISABLED: 409,
+    ITEM_NOT_PROMO_ELIGIBLE: 403,
+    NOT_INFLUENCER: 403,
+    INSUFFICIENT_PROMO: 402,
     INVALID_AMOUNT: 400,
     INVALID_SOURCE: 400,
     INVALID_USE: 400,
@@ -232,6 +236,12 @@ export function createRewardsRouter({ db = pool, limiter = null } = {}) {
 
     router.post("/boards/:designId/purchase", ...writes, guarded((req) =>
         BoardDesignService.purchase(db, req.userId, req.params.designId)));
+
+    // Partner promo purchase (plan §8), as in cues.routes.
+    router.post("/boards/:designId/purchase-promo", ...writes, guarded((req) =>
+        BoardDesignService.purchase(db, req.userId, req.params.designId, {
+            paymentSource: "promo"
+        })));
 
     router.post("/boards/contest", ...writes, guarded((req) =>
         BoardDesignService.submitContestEntry(db, req.userId, {

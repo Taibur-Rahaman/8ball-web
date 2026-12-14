@@ -76,6 +76,10 @@ export const MAX_PUBLIC_WATCH_MATCHES = 12;
 export const WATCH_REFUSED = Object.freeze({
     INVALID_PLAYER: "INVALID_PLAYER",
     NOT_FRIENDS: "NOT_FRIENDS",
+    // Section 9 opt-out (2026-12-15): a seated player turned
+    // "Allow friends to watch" off in Settings. Friend
+    // admission only; public high-stake listing unchanged.
+    WATCH_DISABLED: "WATCH_DISABLED",
     NOT_PLAYING: "NOT_PLAYING",
     NOT_HIGH_STAKE: "NOT_HIGH_STAKE",
     YOUR_OWN_MATCH: "YOUR_OWN_MATCH",

@@ -5,6 +5,13 @@ import {
 import pool from "../config/database.js";
 import MatchService from "./MatchService.js";
 import { isAutoMatchEnabled } from "./SkillPointService.js";
+import { readLevelTierConfig } from "./PlatformConfigService.js";
+import {
+    isLevelTierConfigActive,
+    tierForLevel
+} from "../../shared/tiers/playerTier.js";
+import { routeForQueue }
+    from "./InfluencerService.js";
 
 // ============================================================
 // MATCHMAKING SERVICE
@@ -130,6 +137,30 @@ export default class MatchmakingService {
             return MatchmakingService.joinPracticeQueue(userId);
         }
 
+        // ---- Partner accounts (section 8, disabled-first) ----
+        // A marked partner's PAID queue is BOT_FILL_ONLY: never
+        // seated opposite a real player, either way round
+        // (InfluencerService.routeForQueue / pairingAllowed).
+        // Paid bot fills do not exist - they are firm-OFF
+        // without a house bankroll (botMatchmaking header) -
+        // so there is no honest seat to offer yet: refuse
+        // BEFORE any transaction, wallet lock or escrow, in
+        // words the socket handler can show. Nobody is marked
+        // while the program is disabled, so this is inert
+        // until Sir's cap/disclosure answers land; the
+        // candidate query below additionally excludes
+        // partner-seated WAITING matches, so a real seeker
+        // can never be seated opposite a partner who queued
+        // before being marked.
+        const partnerRoute = await routeForQueue(
+            pool, userId, { entryFeeUnits: entryFee });
+        if (partnerRoute.route === "BOT_FILL_ONLY") {
+            throw new Error(
+                "Partner accounts cannot enter paid matches " +
+                "against real players."
+            );
+        }
+
         console.log(
             `[matchmaking] request user=${userId} ` +
             `mode=1V1 entryFee=${entryFee}`
@@ -159,6 +190,87 @@ export default class MatchmakingService {
             // ORDER BY created_at ASC is deliberate: FIFO, the
             // longest-waiting player gets matched first.
 
+            // ---- Level tiers (#3/#5, inert while disabled) ----
+            // Ships enabled:false with null cutoffs (Sir's
+            // numbers), so this read resolves to the disabled
+            // default and the candidate query below is exactly
+            // today's FIFO exact-stake search. Only an active
+            // config (admin PUT with all cutoffs) adds the
+            // seated-player predicate: every seated player
+            // within +/-matchLevelWindow levels of the seeker
+            // and no Bronze vs blocked-tier pair. Practice
+            // (entryFee 0) returned above and is exempt. No
+            // eligible candidate -> the seeker waits, as today;
+            // the window never widens on its own.
+            const levelTierConfig =
+                await readLevelTierConfig(client);
+            const levelTierActive =
+                isLevelTierConfigActive(levelTierConfig);
+            const candidateParams = [entryFee, userId];
+            let onlineClause = "";
+            if (onlineUserIds) {
+                candidateParams.push(onlineUserIds);
+                onlineClause = `AND EXISTS (
+                    SELECT 1
+                    FROM match_players mp3
+                    WHERE mp3.match_id = m.id
+                    AND mp3.user_id = ANY($${candidateParams.length}::uuid[])
+                )`;
+            }
+            let levelTierClause = "";
+            if (levelTierActive) {
+                const seeker = await client.query(
+                    "SELECT level FROM users WHERE id = $1",
+                    [userId]);
+                if (seeker.rows.length === 0) {
+                    throw new Error("User not found.");
+                }
+                const seekerLevel = Number(seeker.rows[0].level);
+                const seekerTier =
+                    tierForLevel(seekerLevel, levelTierConfig);
+                const { cutoffs, bronzeBlockedVs,
+                    matchLevelWindow } = levelTierConfig;
+                candidateParams.push(
+                    seekerLevel, matchLevelWindow, seekerTier,
+                    bronzeBlockedVs, cutoffs.SILVER, cutoffs.GOLD,
+                    cutoffs.DIAMOND, cutoffs.TITANIUM);
+                const b = candidateParams.length - 8;
+                // Seated tier derived in SQL from the same
+                // cutoffs tierForLevel uses; NOT EXISTS over
+                // all seats, so a bracket-shaped WAITING match
+                // can never slip an ineligible seat through.
+                levelTierClause = `AND EXISTS (
+                    SELECT 1 FROM match_players mp4
+                    WHERE mp4.match_id = m.id
+                ) AND NOT EXISTS (
+                    SELECT 1
+                    FROM match_players mp5
+                    JOIN users u ON u.id = mp5.user_id
+                    WHERE mp5.match_id = m.id
+                    AND (
+                        ABS(u.level - $${b + 1}) > $${b + 2}
+                        OR (
+                            $${b + 3} = 'BRONZE'
+                            AND (CASE
+                                WHEN u.level >= $${b + 8}
+                                    THEN 'TITANIUM'
+                                WHEN u.level >= $${b + 7}
+                                    THEN 'DIAMOND'
+                                WHEN u.level >= $${b + 6}
+                                    THEN 'GOLD'
+                                WHEN u.level >= $${b + 5}
+                                    THEN 'SILVER'
+                                ELSE 'BRONZE' END)
+                                = ANY($${b + 4}::text[])
+                        )
+                        OR (
+                            u.level < $${b + 5}
+                            AND $${b + 3} = ANY($${b + 4}::text[])
+                        )
+                    )
+                )`;
+            }
+
             const matchResult = await client.query(
                 `
                 SELECT m.*
@@ -178,19 +290,20 @@ export default class MatchmakingService {
                     WHERE mp.match_id = m.id
                     AND mp.user_id = $2
                 )
-                ${onlineUserIds ? `AND EXISTS (
+                ${onlineClause}
+                ${levelTierClause}
+                AND NOT EXISTS (
                     SELECT 1
-                    FROM match_players mp3
-                    WHERE mp3.match_id = m.id
-                    AND mp3.user_id = ANY($3::uuid[])
-                )` : ""}
+                    FROM match_players mp6
+                    JOIN users u6 ON u6.id = mp6.user_id
+                    WHERE mp6.match_id = m.id
+                    AND u6.account_type = 'influencer'
+                )
                 ORDER BY m.created_at ASC
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
                 `,
-                onlineUserIds
-                    ? [entryFee, userId, onlineUserIds]
-                    : [entryFee, userId]
+                candidateParams
             );
 
             // -------------------------------------------------

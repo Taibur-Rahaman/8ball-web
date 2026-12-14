@@ -3,6 +3,14 @@ import XpSystem from "../../src/ranking/XpSystem.js";
 import RankManager from "../../src/ranking/RankManager.js";
 import { recordMatchResults } from "./SkillPointService.js";
 import { starUsername } from "../../shared/identity/starUsername.js";
+import {
+    PARTNER_BADGE_LABEL
+} from "../../shared/identity/partnerBadge.js";
+import { getInfluencerConfig } from "./InfluencerService.js";
+import { readLevelTierConfig }
+    from "./PlatformConfigService.js";
+import { playerTierLabel }
+    from "../../shared/tiers/playerTier.js";
 
 // ============================================================
 // RANKING SERVICE - server authoritative
@@ -64,6 +72,7 @@ const PUBLIC_COLUMNS = `
     best_streak,
     total_winnings,
     highest_stake,
+    account_type,
     created_at
 `;
 
@@ -99,16 +108,20 @@ const UNITS_PER_USDT = 1_000_000;
 export const LEADERBOARD_SORTS = Object.freeze(["rating", "winnings"]);
 
 /**
- * Account types kept off the public winnings board (plan §1/§8,
- * 2026-12-15). STUB: users.account_type does not exist until
- * migration 062 (influencer accounts), so this list is empty
- * and the filter below adds no SQL. When 062 lands, adding
- * "influencer" here is the whole exclusion - promo winnings
- * must never rank beside real-money winnings unmarked. Do not
- * populate this list before the column exists: the query would
- * fail loudly, by design, rather than silently rank them.
+ * Account types kept off the public board (plan §1/§8,
+ * 2026-12-15). Migration 062 landed users.account_type, so
+ * the Wave 1 stub is now active: partner ("influencer")
+ * accounts are excluded from BOTH orderings - promo
+ * winnings must never rank beside real-money winnings, and
+ * a boosted rating must not rank on the ladder either.
+ * Their own pinned position still resolves (the filter
+ * counts only who is ahead), but they never appear in a
+ * page of entries. A separate labelled partner showcase,
+ * if Sir/client want one, is a different query - never a
+ * silent relaxation of this list.
  */
-export const LEADERBOARD_EXCLUDED_ACCOUNT_TYPES = Object.freeze([]);
+export const LEADERBOARD_EXCLUDED_ACCOUNT_TYPES =
+    Object.freeze(["influencer"]);
 
 function accountTypeFilter(alias = "") {
 
@@ -211,7 +224,7 @@ export default class RankingService {
             `
             SELECT id, rating, exp, wins, losses, matches_played,
                    current_streak, best_streak, total_winnings,
-                   highest_stake
+                   highest_stake, account_type
             FROM users
             WHERE id = ANY($1::uuid[])
             ORDER BY id
@@ -384,7 +397,14 @@ export default class RankingService {
                 won ? 0 : 1,
                 currentStreak,
                 bestStreak,
-                Math.max(0, Math.trunc(winnings)),
+                // Partner accounts (plan §8): promo wins
+                // credit the promo ledger, never lifetime
+                // winnings - total_winnings stays a
+                // real-money statistic even if a partner
+                // seat somehow reaches this settlement.
+                row.account_type === "influencer"
+                    ? 0
+                    : Math.max(0, Math.trunc(winnings)),
                 Math.max(0, Math.trunc(stake))
             ]
         );
@@ -438,9 +458,16 @@ export default class RankingService {
             [userId]
         );
 
-        return result.rows.length
-            ? RankingService.toPublicProfile(result.rows[0])
-            : null;
+        if (!result.rows.length) {
+            return null;
+        }
+
+        return RankingService.toPublicProfile(result.rows[0], {
+            partnerBadgeLabel:
+                await RankingService._partnerBadgeLabel(db),
+            levelTierConfig:
+                await RankingService._levelTierConfig(db)
+        });
 
     }
 
@@ -506,6 +533,12 @@ export default class RankingService {
         const friendIds = await RankingService._friendIds(
             db, viewerId);
 
+        const partnerBadgeLabel =
+            await RankingService._partnerBadgeLabel(db);
+
+        const levelTierConfig =
+            await RankingService._levelTierConfig(db);
+
         return {
             page: index,
             pageSize: size,
@@ -513,7 +546,8 @@ export default class RankingService {
             sort: order,
             entries: page_.map((row, i) =>
                 RankingService._leaderboardRow(
-                    row, offset + i + 1, viewerId, friendIds))
+                    row, offset + i + 1, viewerId, friendIds,
+                    partnerBadgeLabel, levelTierConfig))
         };
 
     }
@@ -525,9 +559,14 @@ export default class RankingService {
      * friend's. `usernameStarred` says which happened, so the
      * client never has to guess (or star again).
      */
-    static _leaderboardRow(row, position, viewerId, friendIds) {
+    static _leaderboardRow(
+        row, position, viewerId, friendIds, partnerBadgeLabel,
+        levelTierConfig = null) {
 
-        const profile = RankingService.toPublicProfile(row);
+        const profile = RankingService.toPublicProfile(row, {
+            partnerBadgeLabel,
+            levelTierConfig
+        });
 
         const full = Boolean(viewerId) &&
             (row.id === viewerId || friendIds.has(row.id));
@@ -666,7 +705,8 @@ export default class RankingService {
         const row = result.rows[0];
 
         return RankingService._leaderboardRow(
-            row, Number(row.ladder_position), userId, new Set());
+            row, Number(row.ladder_position), userId, new Set(),
+            await RankingService._partnerBadgeLabel(db));
 
     }
 
@@ -707,6 +747,7 @@ export default class RankingService {
             SET total_winnings = total_winnings + $2,
                 updated_at = NOW()
             WHERE id = $1
+            AND account_type <> 'influencer'
             `,
             [userId, amount]
         );
@@ -811,6 +852,12 @@ export default class RankingService {
 
         const decided = wins + losses;
 
+        // partnerBadgeLabel is an input to the shaping
+        // below, not a payload field of its own.
+        const {
+            partnerBadgeLabel, levelTierConfig, ...restExtra
+        } = extra;
+
         return {
             id: row.id,
             username: row.username,
@@ -839,6 +886,24 @@ export default class RankingService {
             totalWinningsUnits: Number(row.total_winnings || 0),
             highestStakeUnits: Number(row.highest_stake || 0),
 
+            // Partner mark (plan §8): the badge is partial
+            // disclosure, shown wherever the name is. Null
+            // for ordinary players - no mark, no empty chip.
+            // Level tier (decisions #3/#5): derived from the
+            // server-stored level; null while the tier config
+            // is disabled (the shipped state - Sir's cutoffs
+            // pending), never read as Bronze.
+            tierLabel: playerTierLabel(
+                Number.isInteger(row.level)
+                    ? row.level
+                    : XpSystem.levelForXp(xp),
+                levelTierConfig || null),
+
+            accountType: row.account_type || "player",
+            partnerBadge: row.account_type === "influencer"
+                ? (partnerBadgeLabel || PARTNER_BADGE_LABEL)
+                : null,
+
             createdAt: row.created_at,
 
             // The first featured badge (plan §3), only when
@@ -849,9 +914,39 @@ export default class RankingService {
                 ? { featuredBadge: row.featured_badge || null }
                 : {}),
 
-            ...extra
+            ...restExtra
         };
 
+    }
+
+    /**
+     * The configured partner badge label (plan §8; default
+     * "Partner", flagged for Sir/client). Best-effort: a
+     * config read failure falls back to the default label
+     * rather than failing the board - the mark itself must
+     * never disappear because a settings read did.
+     */
+    /**
+     * The level-tier config for tierLabel, best-effort like
+     * _partnerBadgeLabel: a read failure resolves to null,
+     * which playerTierLabel reads as disabled (label null) -
+     * a settings read must never fail the board.
+     */
+    static async _levelTierConfig(db) {
+        try {
+            return await readLevelTierConfig(db);
+        } catch {
+            return null;
+        }
+    }
+
+    static async _partnerBadgeLabel(db) {
+        try {
+            const config = await getInfluencerConfig(db);
+            return config.badgeLabel || PARTNER_BADGE_LABEL;
+        } catch {
+            return PARTNER_BADGE_LABEL;
+        }
     }
 
     static _clampPageSize(value) {

@@ -174,7 +174,11 @@ router.post("/withdrawals", authenticate, requireSendCapability,
                         : outcome.reason ===
                             WITHDRAWAL_ERROR.WALLET_NOT_FOUND
                             ? 404
-                            : 400;
+                            : outcome.reason ===
+                                WITHDRAWAL_ERROR
+                                    .PARTNER_ACCOUNT_NOT_WITHDRAWABLE
+                                ? 403
+                                : 400;
 
             return res.status(status).json({
                 success: false,

@@ -85,6 +85,17 @@ import { createWinRatioController } from "../../src/game3d/bots/winRatioControll
 // at fill time; the client payload below never carries them
 // (decision #9).
 import { readAiWinTargetBands } from "../services/PlatformConfigService.js";
+// Partner accounts (section 8, disabled-first): the
+// win-target override applies ONLY vs an AI/bot fill, and
+// this practice fill is the one bot fill that exists. Null
+// while the program is disabled / nobody is marked, so the
+// assignment below is today's exactly. Importing the
+// service is pool-free (it takes db as an argument), so
+// this module stays importable by pure tests.
+import {
+    effectiveWinTarget,
+    recordInfluencerMatch
+} from "../services/InfluencerService.js";
 
 /** A queued practice match waits at least this long before a bot may fill it. */
 export const BOT_FILL_WAIT_MS = 30_000;
@@ -308,6 +319,27 @@ export async function fillWaitingMatchWithBot(pool, {
         winTargetBands = null;
     }
 
+    // Partner override (section 8): when every gate is green
+    // the override band replaces every stake band for this
+    // fill. A read failure keeps the normal bands - a fill
+    // is never blocked by the partner program, and the
+    // override can never apply vs a real player because
+    // this path only ever seats a bot.
+    let partnerOverride = null;
+    try {
+        const boost = await effectiveWinTarget(
+            pool, humanUserId, { opponentKind: "BOT" });
+        if (boost && boost.override) {
+            partnerOverride = boost.override;
+            winTargetBands = Object.fromEntries(
+                ["PRACTICE", "BRONZE", "SILVER", "GOLD",
+                 "DIAMOND"].map((id) =>
+                    [id, { ...partnerOverride }]));
+        }
+    } catch {
+        partnerOverride = null;
+    }
+
     const assignment = assignBotForPlayer({
         skillRow, rating, tier: null, stakeUsdt: 0, winTargetBands
     });
@@ -434,6 +466,10 @@ export async function fillWaitingMatchWithBot(pool, {
             // Server-only record of the target band this fill
             // used (decision #8 audit); never sent to a client.
             targetPlayerWin: assignment.targetPlayerWin,
+            // Section 8 audit: the override this fill used, or
+            // null (the shipped state). Server-only, like
+            // targetPlayerWin above.
+            partnerOverride,
             levelNudge: nudge,
             auditSeq: null,
             status: "CREATED",
@@ -777,6 +813,29 @@ export async function finishBotMatch(pool, {
             }
         } catch (error) {
             console.error(`[bot-match] audit result missed match=${matchId}: ${error && error.message}`);
+        }
+
+        // Partner audit (section 8): every partner match is
+        // logged append-only. Best-effort after COMMIT, like
+        // the bot audit above; recordInfluencerMatch itself
+        // refuses non-partners, so ordinary practice matches
+        // write nothing. Promo stake/payout stay 0 here -
+        // practice is free, and paid partner matches cannot
+        // exist while paid bot fills are off and paid entry
+        // vs real players is refused.
+        try {
+            await recordInfluencerMatch(pool, {
+                userId: entry.humanUserId,
+                matchId,
+                opponentKind: "BOT",
+                winTargetOverride: entry.partnerOverride || null,
+                aiLevel: entry.aiLevel ?? null,
+                result: result === "PLAYER_WIN" ? "WIN" : "LOSS",
+                promoStakeUnits: 0,
+                promoPayoutUnits: 0
+            });
+        } catch (error) {
+            console.error(`[bot-match] partner match log missed match=${matchId}: ${error && error.message}`);
         }
 
         console.log(`[bot-match] finished match=${matchId} result=${result}`);
