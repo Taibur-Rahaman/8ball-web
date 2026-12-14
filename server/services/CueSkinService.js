@@ -3,6 +3,7 @@ import {
 } from "../config/cueSkins.js";
 import { TEMP_SKIN_DURATIONS } from "../config/rewards.js";
 import TemporarySkinService from "./TemporarySkinService.js";
+import RareSkinService from "./RareSkinService.js";
 
 // ============================================================
 // CUE SKINS: WHAT A PLAYER OWNS, BUYS AND PLAYS WITH (2026-12-08)
@@ -209,7 +210,10 @@ export default class CueSkinService {
      * @param {string} userId - from the verified token
      * @param {string} skinId
      */
-    static async purchase(pool, userId, skinId) {
+    static async purchase(pool, userId, skinId, {
+        rareSkinGrant = (db, args) =>
+            RareSkinService.grantForLifetimeSpend(db, args)
+    } = {}) {
 
         const skin = findCueSkin(skinId);
 
@@ -336,10 +340,29 @@ export default class CueSkinService {
                 ]
             );
 
+
+            // Rare-skin auto-grant (2026-12-14, plan §12):
+            // best-effort behind a SAVEPOINT — a grant fault
+            // rolls back only the claim/grant, never the
+            // purchase or its ledger row. The claim is not
+            // burned, so the next purchase retries naturally.
+            let rareSkins = [];
+            await client.query("SAVEPOINT rare_skin_grant");
+            try {
+                const reward = await rareSkinGrant(client, { userId });
+                rareSkins = reward.granted || [];
+                await client.query("RELEASE SAVEPOINT rare_skin_grant");
+            } catch {
+                await client.query(
+                    "ROLLBACK TO SAVEPOINT rare_skin_grant");
+                await client.query("RELEASE SAVEPOINT rare_skin_grant");
+            }
+
             await client.query("COMMIT");
 
             return {
                 ok: true,
+                rareSkins,
                 skinId: skin.id,
                 priceUnits: price,
                 availableUnits: Number(updated.rows[0].available_balance)

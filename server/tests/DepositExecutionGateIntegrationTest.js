@@ -2738,9 +2738,12 @@ check("M8d the posture is derived, not a literal",
     // exactly one (033).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("M12 fifty-seven migrations, CP252 added none and "
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 added deliberately; count/highest re-pointed 57 -> 58,
+    // 009 still the only gap.
+    check("M12 fifty-eight migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 57, String(migrations.n));
+        migrations.n === 58, String(migrations.n));
 }
 
 

@@ -557,7 +557,10 @@ try {
     // position (files[32]).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("P0-5 there are FIFTY-SEVEN migrations, 057 is the "
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 added deliberately; count/highest re-pointed 57 -> 58,
+    // 009 still the only gap.
+    check("P0-5 there are FIFTY-EIGHT migrations, 058 is the "
         + "last, 033 is still the deposit disposition migration, "
         + "and 009 is still deliberately absent",
         (() => {
@@ -568,11 +571,11 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 57 &&
+            return files.length === 58 &&
                 files[32].startsWith("033_") &&
                 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                files[files.length - 1].startsWith("057_") &&
+                files[files.length - 1].startsWith("058_") &&
                 !files.some((n) => n.startsWith("009"));
         })());
 
@@ -3169,13 +3172,13 @@ await pool.end();
         // disposition migration, in its same position ([32]).
         // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
         // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-        check("SC1 ALL FIFTY-SEVEN MIGRATIONS APPLIED, in "
+        check("SC1 ALL FIFTY-EIGHT MIGRATIONS APPLIED, in "
             + "order, to a database created seconds ago - and "
             + "009 is still deliberately absent",
-            SC.migrations.length === 57 &&
+            SC.migrations.length === 58 &&
             SC.migrations[0].name.startsWith("000_") &&
             SC.migrations[32].name.startsWith("033_") &&
-            SC.migrations[56].name.startsWith("057_") &&
+            SC.migrations[57].name.startsWith("058_") &&
             !SC.migrations.some((m) => m.name.startsWith("009")));
 
         check("SC2 THE FOUR LIFECYCLE TABLES AND THEIR FOUR "

@@ -1251,7 +1251,10 @@ const EXPECTED_MIGRATIONS = [
     // RE-BASELINED 2026-12-14 (deposit-window
     // skins, decision #13): 057 claim table +
     // temporary_skins source. No money table touched.
-    "057_deposit_window_skins.sql"
+    "057_deposit_window_skins.sql",
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 claim table + temporary_skins source. No money table.
+    "058_rare_skin_auto_grant.sql"
 ];
 
 const actualMigrations =

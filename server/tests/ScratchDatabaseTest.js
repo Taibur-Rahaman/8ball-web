@@ -109,6 +109,9 @@ const EXPECTED_TABLES = [
     // 040: the player's own deposit limit.
     "deposit_limits",
     // RE-BASELINED 2026-12-14 (deposit-window skins,
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 added deliberately; count/highest re-pointed 57 -> 58,
+    // 009 still the only gap.
     // decision #13): 057 claim rows, one per user per
     // window. Reward ships disabled; no money table.
     "deposit_window_skin_grants",
@@ -233,6 +236,10 @@ const EXPECTED_TABLES = [
     "production_approval_provisioning_audit",
     "production_approval_provisioning_authorities",
 
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 claim rows, one per user per rarity tier. Cosmetic
+    // only; no money table.
+    "rare_skin_grants",
     "reconciliation_discrepancies",
 
     // CP195 / migration 018. Append-only history of OPERATOR
@@ -593,7 +600,10 @@ const MIGRATIONS = [
     // RE-BASELINED 2026-12-14 (deposit-window skins,
     // decision #13): 057 claim table + temporary_skins
     // source. No money table touched.
-    "057_deposit_window_skins.sql"
+    "057_deposit_window_skins.sql",
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 claim table + temporary_skins source. No money table.
+    "058_rare_skin_auto_grant.sql"
 ];
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1229,7 +1239,11 @@ try {
         // RE-BASELINED 2026-12-14 (deposit-window skins,
         // decision #13): 057 - the per-user newest-first
         // index is the only idx_% index 057 creates.
-        "idx_deposit_window_skin_grants_user"
+        "idx_deposit_window_skin_grants_user",
+        // RE-BASELINED 2026-12-14 (rare-skin auto-grant,
+        // plan §12): 058 - the per-user newest-first index is
+        // the only idx_% index 058 creates.
+        "idx_rare_skin_grants_user"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

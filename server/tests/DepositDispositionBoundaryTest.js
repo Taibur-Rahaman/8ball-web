@@ -2512,13 +2512,16 @@ section("Q. the migration, and the four subject shapes");
     // exactly one: 033 exists, in its same position.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 added deliberately; count/highest re-pointed 57 -> 58,
+    // 009 still the only gap.
     check("Q1 migration 033 exists and is the only one CP257 "
         + "added",
         (() => {
             const files = fs
                 .readdirSync(path.join(ROOT, "database", "migrations"))
                 .filter((f) => f.endsWith(".sql")).sort();
-            return files.length === 57 &&
+            return files.length === 58 &&
                 files[32] === "033_deposit_disposition_subject.sql";
         })());
 

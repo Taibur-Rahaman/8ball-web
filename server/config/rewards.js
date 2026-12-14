@@ -120,11 +120,12 @@ export const TEMP_SKIN_DURATIONS = Object.freeze({
 });
 
 /** Sources a temporary_skins row may carry (migration 052 CHECK,
- *  extended by migration 057 with DEPOSIT_WINDOW). */
+ *  extended by migration 057 with DEPOSIT_WINDOW and by 058
+ *  with SPEND_RARITY). */
 export const TEMP_SKIN_SOURCES = Object.freeze([
     "DAILY_REWARD", "MATCH_WIN", "WIN_STREAK", "TOURNAMENT",
     "SEASON", "MISSION", "BEST_SHOT", "SKIN_RENTAL", "MYSTERY_BOX",
-    "DEPOSIT_WINDOW"
+    "DEPOSIT_WINDOW", "SPEND_RARITY"
 ]);
 
 // ------------------------------------------------------------
@@ -137,6 +138,9 @@ export const TEMP_SKIN_SOURCES = Object.freeze([
 // A spend skin is granted once, the first time the player crosses
 // its threshold, as a TEMPORARY skin (7 days) — permanent rare
 // skins are not promised anywhere in the plan.
+// WIRED 2026-12-14: RareSkinService.grantForLifetimeSpend runs
+// behind a SAVEPOINT in both shop purchase paths; claim rows in
+// rare_skin_grants (migration 058) enforce once per tier, ever.
 
 export const RARITY_TIERS = Object.freeze([
     Object.freeze({ tier: "common", minSpendUnits: 0, skinId: "classic" }),

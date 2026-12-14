@@ -92,6 +92,7 @@ class FakeDb {
         this.wallets = new Map();
         this.walletTx = [];
         this.entrySeq = 0;
+        this.rareSkinGrants = new Set();
         // match_shot_records, as FairPlayService writes them:
         // { match_id, user_id, shots } with shots the raw
         // recorded entries (the feed rates them on read).
@@ -257,6 +258,33 @@ class FakeDb {
                 .reverse()
                 .map((r) => ({ shots: r.shots }));
             return { rows, rowCount: rows.length };
+        }
+
+        // ---- rare-skin auto-grant (2026-12-14, plan §12) ----
+        // The purchase hook runs behind a SAVEPOINT; the fake
+        // has no transaction to roll back, so these are no-ops.
+        if (q.startsWith("SAVEPOINT") ||
+            q.startsWith("RELEASE SAVEPOINT") ||
+            q.startsWith("ROLLBACK TO SAVEPOINT")) {
+            return { rows: [], rowCount: 0 };
+        }
+        if (q.includes("AS spend_units")) {
+            let spend = 0;
+            for (const [key, row] of this.boardPurchases.entries()) {
+                if (key.startsWith(`${params[0]}|`) &&
+                    row.source === "PURCHASE") {
+                    spend += row.price_units;
+                }
+            }
+            return { rows: [{ spend_units: spend }], rowCount: 1 };
+        }
+        if (q.includes("INSERT INTO rare_skin_grants")) {
+            const key = `${params[0]}|${params[1]}`;
+            if (this.rareSkinGrants.has(key)) {
+                return { rows: [], rowCount: 0 };
+            }
+            this.rareSkinGrants.add(key);
+            return { rows: [{ id: `rare-${this.rareSkinGrants.size}` }], rowCount: 1 };
         }
 
         // ---- boards ----

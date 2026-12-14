@@ -45,6 +45,7 @@
 // criteria and frequency.
 
 import { BOARD_DESIGNS, findBoardDesign, isFreeBoardDesign } from "../config/rewards.js";
+import RareSkinService from "./RareSkinService.js";
 
 export const BOARD_ERROR = Object.freeze({
     UNKNOWN_DESIGN: "UNKNOWN_DESIGN",
@@ -162,7 +163,10 @@ export default class BoardDesignService {
      * purchase (unique — a repeat is ALREADY_OWNED before any
      * balance moves), debit, ledger row, one transaction.
      */
-    static async purchase(pool, userId, designId) {
+    static async purchase(pool, userId, designId, {
+        rareSkinGrant = (db, args) =>
+            RareSkinService.grantForLifetimeSpend(db, args)
+    } = {}) {
 
         const design = findBoardDesign(designId);
 
@@ -264,10 +268,29 @@ export default class BoardDesignService {
                     inserted.rows[0].id, `Board design: ${design.name}`]
             );
 
+
+            // Rare-skin auto-grant (2026-12-14, plan §12):
+            // best-effort behind a SAVEPOINT — a grant fault
+            // rolls back only the claim/grant, never the
+            // purchase or its ledger row. The claim is not
+            // burned, so the next purchase retries naturally.
+            let rareSkins = [];
+            await client.query("SAVEPOINT rare_skin_grant");
+            try {
+                const reward = await rareSkinGrant(client, { userId });
+                rareSkins = reward.granted || [];
+                await client.query("RELEASE SAVEPOINT rare_skin_grant");
+            } catch {
+                await client.query(
+                    "ROLLBACK TO SAVEPOINT rare_skin_grant");
+                await client.query("RELEASE SAVEPOINT rare_skin_grant");
+            }
+
             await client.query("COMMIT");
 
             return {
                 ok: true,
+                rareSkins,
                 designId: design.id,
                 priceUnits: price,
                 availableUnits: Number(updated.rows[0].available_balance)

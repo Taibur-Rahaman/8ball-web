@@ -485,11 +485,14 @@ section("A. Phase 0 - database provenance freeze");
     // (subject_payment_event_id, added by 033) is unchanged.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
+    // RE-BASELINED 2026-12-14 (rare-skin auto-grant, plan §12):
+    // 058 added deliberately; count/highest re-pointed 57 -> 58,
+    // 009 still the only gap.
     check("A4 the full migration chain really ran - all 55 "
         + "migrations are present on disk and the fifth "
         + "subject column exists in the live schema",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 57 &&
+            .filter((f) => f.endsWith(".sql")).length === 58 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -2979,7 +2982,7 @@ section("R. Phase 17 - production posture, unchanged");
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("R12 migrations = 55, unchanged by CP260",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 57);
+            .filter((f) => f.endsWith(".sql")).length === 58);
 }
 
 // ============================================================
