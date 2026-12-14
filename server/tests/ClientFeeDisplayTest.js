@@ -25,8 +25,11 @@
 //   * E  real Postgres (scratch, disposable): public fee is
 //        1000 unset, then 500 after an admin config write
 //
-// The DB section skips cleanly (exit 2) without a disposable
-// database; the Postgres claims are then NOT verified.
+// Sections C and E sit behind the scratch redirect (the lobby
+// router reaches config/database.js - see the note above
+// section D), so without a disposable database the suite
+// exits 2 after A, B and D; the C and Postgres claims are
+// then NOT verified.
 //
 // Run: node server/tests/ClientFeeDisplayTest.js
 
@@ -210,6 +213,81 @@ check("B1 shape validation: only integer 0-5000 bps",
 }
 
 // ============================================================
+// Section C runs AFTER the scratch redirect, inside the try
+// below (2026-12-14, full-suite run 11, ScratchIdentityGateTest
+// G2): lobby.routes.js statically imports config/database.js,
+// so importing it before the scratch redirect
+// builds the application pool from the inherited DB_* before
+// the redirect can re-point it. Sections A, B and D import
+// nothing that reaches the pool, so they still run (and exit 2
+// with the DB sections unverified) when no disposable database
+// is available; C and E both need the redirect first.
+// ============================================================
+
+// ============================================================
+section("D. source pins");
+// ============================================================
+
+{
+    const lobbyRoutes = read("server/routes/lobby.routes.js");
+    const adminRoutes = read("server/routes/admin.routes.js");
+    const main = read("src/game3d/main3d.js");
+    const fair = read("src/game3d/ui/FairPlayView.js");
+    const lobbyView = read("src/game3d/ui/LobbyView.js");
+
+    check("D1 /fee is registered before authenticate, " +
+        "/activity stays behind it",
+        lobbyRoutes.indexOf('router.get("/fee"') <
+            lobbyRoutes.indexOf("router.use(authenticate)") &&
+        lobbyRoutes.indexOf("router.use(authenticate)") <
+            lobbyRoutes.indexOf('router.get("/activity"'));
+    check("D2 the fee route reads only the fee, never bands",
+        /readPlatformFeeBps\(db\)/.test(lobbyRoutes) &&
+        !/aiWinTargetBands|readAiWinTargetBands/.test(lobbyRoutes));
+    check("D3 admin config is still admin-gated",
+        /PLATFORM_ADMIN/.test(adminRoutes) &&
+        /router\.get\("\/config"/.test(adminRoutes));
+    check("D4 main3d fetches once at startup and repaints",
+        /LobbyClient\.getPlatformFee\(\)/.test(main) &&
+        /setDisplayFeeBps\(result\.feeBps\)/.test(main) &&
+        /lobbyView\.refreshFeeDisplays\(\)/.test(main));
+    check("D5 the lobby repaints fee text via textContent",
+        /refreshFeeDisplays\(\)/.test(lobbyView) &&
+        /prizeLabelEl\.textContent/.test(lobbyView));
+    check("D6 FairPlayView still cannot fetch or reach money",
+        !/fetch\(|WalletClient|socket|localStorage/.test(fair));
+}
+
+let pool = null;
+
+{
+    const permission = await checkCreateDatabasePermission();
+    if (!permission.ok) {
+        console.log(
+            `\n  DB section SKIPPED - ${permission.reason}\n`);
+        console.log(
+            "  NOTE: sections C and E did not run - no disposable " +
+            "database was available, and the lobby router may only " +
+            "be imported after the scratch redirect (G2). The " +
+            "fake-db route claims and the Postgres claim (public " +
+            "fee after an admin write) are NOT verified by it.\n");
+        console.log(`${passed} passed, ${failed} failed`);
+        process.exit(failed ? 1 : 2);
+    }
+}
+
+const scratch = scratchDatabaseName();
+assertNotProduction(scratch);
+console.log(`  scratch database : ${scratch}`);
+
+await createScratchDatabase(scratch);
+
+try {
+
+    await migrateScratchDatabase(scratch);
+    redirectProcessToScratch(scratch);
+
+// ============================================================
 section("C. GET /api/lobby/fee (fake db)");
 // ============================================================
 
@@ -287,69 +365,8 @@ async function feeCall(db) {
 }
 
 // ============================================================
-section("D. source pins");
-// ============================================================
-
-{
-    const lobbyRoutes = read("server/routes/lobby.routes.js");
-    const adminRoutes = read("server/routes/admin.routes.js");
-    const main = read("src/game3d/main3d.js");
-    const fair = read("src/game3d/ui/FairPlayView.js");
-    const lobbyView = read("src/game3d/ui/LobbyView.js");
-
-    check("D1 /fee is registered before authenticate, " +
-        "/activity stays behind it",
-        lobbyRoutes.indexOf('router.get("/fee"') <
-            lobbyRoutes.indexOf("router.use(authenticate)") &&
-        lobbyRoutes.indexOf("router.use(authenticate)") <
-            lobbyRoutes.indexOf('router.get("/activity"'));
-    check("D2 the fee route reads only the fee, never bands",
-        /readPlatformFeeBps\(db\)/.test(lobbyRoutes) &&
-        !/aiWinTargetBands|readAiWinTargetBands/.test(lobbyRoutes));
-    check("D3 admin config is still admin-gated",
-        /PLATFORM_ADMIN/.test(adminRoutes) &&
-        /router\.get\("\/config"/.test(adminRoutes));
-    check("D4 main3d fetches once at startup and repaints",
-        /LobbyClient\.getPlatformFee\(\)/.test(main) &&
-        /setDisplayFeeBps\(result\.feeBps\)/.test(main) &&
-        /lobbyView\.refreshFeeDisplays\(\)/.test(main));
-    check("D5 the lobby repaints fee text via textContent",
-        /refreshFeeDisplays\(\)/.test(lobbyView) &&
-        /prizeLabelEl\.textContent/.test(lobbyView));
-    check("D6 FairPlayView still cannot fetch or reach money",
-        !/fetch\(|WalletClient|socket|localStorage/.test(fair));
-}
-
-// ============================================================
 section("E. real Postgres: admin set -> public fee");
 // ============================================================
-
-let pool = null;
-
-{
-    const permission = await checkCreateDatabasePermission();
-    if (!permission.ok) {
-        console.log(
-            `\n  DB section SKIPPED - ${permission.reason}\n`);
-        console.log(
-            "  NOTE: the DB section did not run - no disposable " +
-            "database was available. The Postgres claim (public " +
-            "fee after an admin write) is NOT verified by it.\n");
-        console.log(`${passed} passed, ${failed} failed`);
-        process.exit(failed ? 1 : 2);
-    }
-}
-
-const scratch = scratchDatabaseName();
-assertNotProduction(scratch);
-console.log(`  scratch database : ${scratch}`);
-
-await createScratchDatabase(scratch);
-
-try {
-
-    await migrateScratchDatabase(scratch);
-    redirectProcessToScratch(scratch);
 
     const { updatePlatformConfig } =
         await import("../services/PlatformConfigService.js");

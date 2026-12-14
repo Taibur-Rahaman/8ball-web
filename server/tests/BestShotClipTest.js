@@ -26,6 +26,16 @@
 // No database. Dummy token secrets in process env only.
 // Run: node server/tests/BestShotClipTest.js
 
+// 2026-12-14 (full-suite run 11, ApplicationPoolSeveranceTest R1):
+// SEVER THE APPLICATION DATABASE FIRST. This suite dynamically
+// imports services/routes whose closure reaches
+// server/config/database.js and creates no scratch database, so
+// without the sever its application pool was built from .env's
+// DB_* - which the runner hands every suite. No current path
+// queries it; severed, a future one fails locally instead of
+// reaching that server.
+import "./support/severApplicationDatabase.js";
+
 process.env.ACCESS_TOKEN_SECRET = "test-dummy-secret-123";
 process.env.REFRESH_TOKEN_SECRET = "test-dummy-refresh-123";
 
