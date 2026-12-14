@@ -162,9 +162,15 @@ router.get("/leaderboard", authenticate, async (req, res) => {
 
     try {
 
+        // sort is whitelisted in the service ("rating" ladder or
+        // "winnings" Top winners, plan §1); viewerId is the
+        // token's subject and decides whose names stay full -
+        // strangers are starred server-side.
         const board = await RankingService.getLeaderboard(pool, {
             page: req.query.page,
-            pageSize: req.query.pageSize
+            pageSize: req.query.pageSize,
+            sort: req.query.sort,
+            viewerId: req.userId
         });
 
         // The caller's own place, counted on the server with the
@@ -172,7 +178,7 @@ router.get("/leaderboard", authenticate, async (req, res) => {
         // when you are on another page. Always the token's
         // subject: there is no way to ask for someone else's.
         const me = await RankingService.getLeaderboardPosition(
-            pool, req.userId);
+            pool, req.userId, { sort: req.query.sort });
 
         return res.json({ success: true, ...board, me });
 

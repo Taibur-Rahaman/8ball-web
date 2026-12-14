@@ -535,6 +535,18 @@ export class MemoryChallengeStore {
                 ratingDelta: swing.loser.delta } };
     }
 
+    // Lifetime winnings for a prize with no decided match
+    // behind it (bracket champion paid after a forfeit/bye
+    // completion, plan §1 2026-12-15). Memory twin of
+    // RankingService.recordPrizeWinnings(): winnings only.
+    async recordPrizeWinnings(_tx, userId, amountUnits) {
+        const amount = Math.trunc(Number(amountUnits) || 0);
+        const w = this.wallets.get(userId);
+        if (!w || amount <= 0) return false;
+        w.totalWinnings += amount;
+        return true;
+    }
+
     // A decided table stops being a playable table. The
     // memory match is a plain object, so this is a field
     // write; the Postgres side is a guarded UPDATE.
@@ -986,6 +998,15 @@ export class PostgresChallengeStore {
             await tx.query("RELEASE SAVEPOINT challenge_rating");
             throw error;
         }
+    }
+
+    // Lifetime winnings for a prize with no decided match
+    // behind it (bracket champion paid after a forfeit/bye
+    // completion, plan §1 2026-12-15). Delegates to
+    // RankingService, inside the caller's transaction.
+    async recordPrizeWinnings(tx, userId, amountUnits) {
+        return RankingService.recordPrizeWinnings(
+            tx, userId, amountUnits);
     }
 
     // A decided table stops being a playable table: FINISHED
@@ -1821,10 +1842,20 @@ export default class ChallengeService {
                         const survivors = await this._bracketSurvivors(tx,
                             challenge.id);
                         const feeBps = await this._feeBps(tx);
+                        const championPayout = winnerPayoutUnits(
+                            challenge.entry_fee, survivors, feeBps);
                         await this.store.settleToWinner(tx, challenge.id,
-                            champion,
-                            winnerPayoutUnits(challenge.entry_fee,
-                                survivors, feeBps), 0);
+                            champion, championPayout, 0);
+                        // Lifetime winnings (plan §1, 2026-12-15):
+                        // this completion pays the champion with
+                        // no decided final behind it (forfeit/bye
+                        // cascade), so no applyMatchResult carries
+                        // the payout into total_winnings. Record
+                        // it here, same transaction. A played
+                        // final records it via _recordDecidedMatch
+                        // instead - never both.
+                        await this.store.recordPrizeWinnings(
+                            tx, champion, championPayout);
                     }
                 }
                 const after = await this.store.getPlayers(tx, challengeId);

@@ -1,0 +1,681 @@
+import crypto from "crypto";
+
+import pool from "../config/database.js";
+
+// ============================================================
+// AFFILIATE TRACKING (client changes 14 Dec §7, 2026-12-15)
+// ============================================================
+//
+// Tracking-first, NO benefits, NO money movement. This service
+// records attribution (who invited whom, once, immutably at
+// account creation) and append-only activity events
+// (signup / first_match / deposit / wager / rake_generated)
+// so that if benefits ever launch they can be computed from
+// history instead of starting blind. Nothing here credits a
+// wallet, a coin balance or total_winnings, and no rate is
+// defined anywhere.
+//
+// ---- FAILURE ISOLATION IS THE CONTRACT ----
+// Every hook that runs inside someone else's transaction
+// (signup, settlement, deposit credit) goes through a
+// SAVEPOINT wrapper below: a tracking fault rolls back only
+// the tracking rows, never the account, the payout or the
+// deposit. Callers outside a transaction (Google/Facebook
+// account creation, which is autocommit) use the plain
+// try/catch path - same guarantee, no savepoint to take.
+//
+// ---- PRIVACY ----
+// Raw IPs and device ids are never stored: only SHA-256
+// hashes land in referrals, for same-IP/device cluster flags.
+// Own-stats show referred players STARRED (Rah***man), never
+// balances, never emails. Admin views are behind
+// PLATFORM_ADMIN in the router, not here.
+
+export const AFFILIATE_EVENT_KINDS = Object.freeze([
+    "signup", "first_match", "deposit", "wager", "rake_generated"
+]);
+
+export const REFERRAL_SOURCES = Object.freeze([
+    "link", "manual", "google_oauth", "facebook"
+]);
+
+// No I/L/O/U/0/1: codes get read aloud, typed from a screenshot
+// and copied off a share card, so look-alikes are excluded.
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const CODE_LENGTH = 8;
+const CODE_PATTERN = /^[A-Z0-9]{6,12}$/;
+
+/**
+ * A presented code as the database stores it, or null.
+ * Case-insensitive, spaces/hyphens ignored (people type codes
+ * in groups). Anything else is not a code.
+ */
+export function normalizeReferralCode(raw) {
+
+    if (typeof raw !== "string") {
+        return null;
+    }
+
+    const clean = raw.toUpperCase().replace(/[\s-]/g, "");
+
+    return CODE_PATTERN.test(clean) ? clean : null;
+
+}
+
+export function generateReferralCode(
+    randomInt = (max) => crypto.randomInt(max)
+) {
+
+    let code = "";
+
+    for (let i = 0; i < CODE_LENGTH; i += 1) {
+        code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+    }
+
+    return code;
+
+}
+
+/** SHA-256 hex of a signal (IP, device id), or null. */
+export function hashSignal(value) {
+
+    if (typeof value !== "string" || value.trim() === "") {
+        return null;
+    }
+
+    return crypto.createHash("sha256")
+        .update(value.trim()).digest("hex");
+
+}
+
+/**
+ * Leaderboard-style starred name (plan §1 format (a)):
+ * "RahimRocks42" -> "Rah***s42"; short names (<= 6 graphemes)
+ * keep only first/last one. Server-side, so the full name of
+ * a referred player never crosses the wire to their referrer.
+ * (The leaderboard item owns the shared/identity sibling;
+ * this copy keeps affiliate scope disjoint - coordinator may
+ * dedupe at merge.)
+ */
+export function starUsername(name) {
+
+    if (typeof name !== "string" || name.trim() === "") {
+        return "";
+    }
+
+    const clean = name.trim();
+    let parts;
+
+    try {
+        parts = Array.from(
+            new Intl.Segmenter(undefined,
+                { granularity: "grapheme" }).segment(clean),
+            (part) => part.segment);
+    } catch {
+        parts = Array.from(clean);
+    }
+
+    if (parts.length <= 2) {
+        return `${parts[0]}***`;
+    }
+
+    if (parts.length <= 6) {
+        return `${parts[0]}***${parts[parts.length - 1]}`;
+    }
+
+    return parts.slice(0, 3).join("") + "***" +
+        parts.slice(-3).join("");
+
+}
+
+const num = (v) => (v === null || v === undefined ? 0 : Number(v));
+
+export default class AffiliateService {
+
+    /**
+     * The user's code, generated on first use. Existing
+     * players need no backfill: the dashboard asks, the code
+     * appears, and it is stable from then on.
+     */
+    static async ensureAffiliateCode(db, userId) {
+
+        const existing = await db.query(
+            "SELECT code FROM affiliate_codes WHERE user_id = $1",
+            [userId]);
+
+        if (existing.rows.length) {
+            return existing.rows[0].code;
+        }
+
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+
+            const inserted = await db.query(
+                `INSERT INTO affiliate_codes (user_id, code)
+                 VALUES ($1, $2)
+                 ON CONFLICT DO NOTHING
+                 RETURNING code`,
+                [userId, generateReferralCode()]);
+
+            if (inserted.rows.length) {
+                return inserted.rows[0].code;
+            }
+
+            // Lost a race with ourselves, or the generated
+            // code collided with someone else's. Re-read: if
+            // we now have a code, that is the answer.
+            const raced = await db.query(
+                "SELECT code FROM affiliate_codes WHERE user_id = $1",
+                [userId]);
+
+            if (raced.rows.length) {
+                return raced.rows[0].code;
+            }
+
+        }
+
+        throw new Error("Could not generate an affiliate code.");
+
+    }
+
+    /**
+     * Attribute a brand-new account to a referrer. Set once,
+     * immutable: a second attempt for the same referred user
+     * is a no-op, whoever asks. Self-referral is refused (and
+     * flagged). Unknown/absent codes attribute nothing and
+     * never fail the signup.
+     *
+     * THROWS on database faults - callers use the guarded
+     * wrapper below so a fault cannot take the signup with it.
+     *
+     * @returns {{attributed: boolean, reason?: string,
+     *   referrerUserId?: string, flags?: string[]}}
+     */
+    static async attributeReferral(db, {
+        referredUserId,
+        code,
+        source = "manual",
+        ipAddress = null,
+        deviceId = null
+    } = {}) {
+
+        const normalized = normalizeReferralCode(code);
+
+        if (!normalized || !referredUserId) {
+            return { attributed: false, reason: "NO_CODE" };
+        }
+
+        const owner = await db.query(
+            "SELECT user_id FROM affiliate_codes WHERE code = $1",
+            [normalized]);
+
+        if (!owner.rows.length) {
+            return { attributed: false, reason: "UNKNOWN_CODE" };
+        }
+
+        const referrerUserId = owner.rows[0].user_id;
+
+        if (referrerUserId === referredUserId) {
+
+            await db.query(
+                `INSERT INTO affiliate_cluster_flags
+                     (referred_user_id, referrer_user_id, flag)
+                 VALUES ($1, $2, 'self_referral_attempt')
+                 ON CONFLICT DO NOTHING`,
+                [referredUserId, referrerUserId]);
+
+            return { attributed: false, reason: "SELF_REFERRAL" };
+
+        }
+
+        const ipHash = hashSignal(ipAddress);
+        const deviceHash = hashSignal(deviceId);
+        const safeSource = REFERRAL_SOURCES.includes(source)
+            ? source : "manual";
+
+        const inserted = await db.query(
+            `INSERT INTO referrals (
+                 referred_user_id, referrer_user_id, code,
+                 source, signup_ip_hash, signup_device_hash
+             ) VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT (referred_user_id) DO NOTHING
+             RETURNING referred_user_id`,
+            [referredUserId, referrerUserId, normalized,
+                safeSource, ipHash, deviceHash]);
+
+        if (!inserted.rows.length) {
+            return { attributed: false, reason: "ALREADY_ATTRIBUTED" };
+        }
+
+        await AffiliateService._insertEvent(db, {
+            referrerUserId,
+            referredUserId,
+            kind: "signup",
+            amountUnits: null,
+            referenceId: null
+        });
+
+        const flags = await AffiliateService._clusterFlags(db, {
+            referredUserId,
+            referrerUserId,
+            ipAddress,
+            ipHash,
+            deviceHash
+        });
+
+        return { attributed: true, referrerUserId, flags };
+
+    }
+
+    /**
+     * Same-IP / same-device cluster detection. A flag is a
+     * question for admin review, never a refusal: attribution
+     * stands, enforcement policy belongs to whenever benefits
+     * launch.
+     */
+    static async _clusterFlags(db, {
+        referredUserId, referrerUserId,
+        ipAddress, ipHash, deviceHash
+    }) {
+
+        const flags = [];
+
+        if (ipHash) {
+
+            // Another referred account from this IP, OR the
+            // referrer themselves signing in from it
+            // (refresh_tokens keeps the raw address; it is
+            // compared, never copied into affiliate tables).
+            const sameIp = await db.query(
+                `SELECT 1 WHERE EXISTS (
+                     SELECT 1 FROM referrals
+                      WHERE signup_ip_hash = $1
+                        AND referred_user_id <> $2
+                 ) OR EXISTS (
+                     SELECT 1 FROM refresh_tokens
+                      WHERE user_id = $3
+                        AND ip_address = $4
+                 ) LIMIT 1`,
+                [ipHash, referredUserId, referrerUserId,
+                    ipAddress || ""]);
+
+            if (sameIp.rows.length) {
+                flags.push("same_ip");
+            }
+
+        }
+
+        if (deviceHash) {
+
+            const sameDevice = await db.query(
+                `SELECT 1 FROM referrals
+                  WHERE signup_device_hash = $1
+                    AND referred_user_id <> $2
+                  LIMIT 1`,
+                [deviceHash, referredUserId]);
+
+            if (sameDevice.rows.length) {
+                flags.push("same_device");
+            }
+
+        }
+
+        for (const flag of flags) {
+            await db.query(
+                `INSERT INTO affiliate_cluster_flags
+                     (referred_user_id, referrer_user_id, flag)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT DO NOTHING`,
+                [referredUserId, referrerUserId, flag]);
+        }
+
+        return flags;
+
+    }
+
+    static async _insertEvent(db, {
+        referrerUserId, referredUserId, kind,
+        amountUnits = null, referenceId = null
+    }) {
+
+        const inserted = await db.query(
+            `INSERT INTO affiliate_events (
+                 referrer_user_id, referred_user_id, kind,
+                 amount_units, reference_id
+             ) VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT DO NOTHING
+             RETURNING id`,
+            [referrerUserId, referredUserId, kind,
+                amountUnits, referenceId]);
+
+        return inserted.rows.length > 0;
+
+    }
+
+    /**
+     * Record one activity event for a referred player. A
+     * player with no referrer records nothing. Idempotent per
+     * the migration's unique indexes (signup/first_match once
+     * ever; the rest once per reference).
+     *
+     * THROWS on database faults - guarded wrapper below.
+     */
+    static async recordAffiliateEvent(db, {
+        referredUserId, kind,
+        amountUnits = null, referenceId = null
+    } = {}) {
+
+        if (!AFFILIATE_EVENT_KINDS.includes(kind) ||
+            !referredUserId) {
+            return false;
+        }
+
+        const referral = await db.query(
+            `SELECT referrer_user_id FROM referrals
+              WHERE referred_user_id = $1`,
+            [referredUserId]);
+
+        if (!referral.rows.length) {
+            return false;
+        }
+
+        const amount = amountUnits === null ||
+            amountUnits === undefined
+            ? null
+            : Math.max(0, Math.trunc(Number(amountUnits) || 0));
+
+        return AffiliateService._insertEvent(db, {
+            referrerUserId: referral.rows[0].referrer_user_id,
+            referredUserId,
+            kind,
+            amountUnits: amount,
+            referenceId
+        });
+
+    }
+
+    /**
+     * Settlement hook: for each seated player, first_match
+     * (once ever), wager (their stake) and rake_generated
+     * (their proportional share of the platform fee, computed
+     * by the caller so shares sum to the fee). Zero-amount
+     * wager/rake rows are not written - a free match is a
+     * first_match, not a wager.
+     */
+    static async recordMatchAffiliateEvents(db, {
+        matchId, players = []
+    } = {}) {
+
+        let recorded = 0;
+
+        for (const player of players) {
+
+            if (!player || !player.userId) {
+                continue;
+            }
+
+            if (await AffiliateService.recordAffiliateEvent(db, {
+                referredUserId: player.userId,
+                kind: "first_match",
+                referenceId: matchId || null
+            })) {
+                recorded += 1;
+            }
+
+            if (num(player.stakeUnits) > 0 &&
+                await AffiliateService.recordAffiliateEvent(db, {
+                    referredUserId: player.userId,
+                    kind: "wager",
+                    amountUnits: player.stakeUnits,
+                    referenceId: matchId || null
+                })) {
+                recorded += 1;
+            }
+
+            if (num(player.rakeShareUnits) > 0 &&
+                await AffiliateService.recordAffiliateEvent(db, {
+                    referredUserId: player.userId,
+                    kind: "rake_generated",
+                    amountUnits: player.rakeShareUnits,
+                    referenceId: matchId || null
+                })) {
+                recorded += 1;
+            }
+
+        }
+
+        return recorded;
+
+    }
+
+    // --------------------------------------------------------
+    // Guarded wrappers - the failure-isolation contract.
+    // `inTransaction` callers get a SAVEPOINT; autocommit
+    // callers get plain try/catch. Neither ever throws.
+    // --------------------------------------------------------
+
+    static async _guarded(client, inTransaction, work, fallback) {
+
+        if (!inTransaction) {
+
+            try {
+                return await work();
+            } catch {
+                return fallback;
+            }
+
+        }
+
+        await client.query("SAVEPOINT affiliate_tracking");
+
+        try {
+
+            const result = await work();
+            await client.query("RELEASE SAVEPOINT affiliate_tracking");
+            return result;
+
+        } catch {
+
+            await client.query(
+                "ROLLBACK TO SAVEPOINT affiliate_tracking");
+            await client.query("RELEASE SAVEPOINT affiliate_tracking");
+            return fallback;
+
+        }
+
+    }
+
+    static attributeReferralGuarded(client, options = {}) {
+
+        const { inTransaction = false, ...rest } = options;
+
+        return AffiliateService._guarded(
+            client, inTransaction,
+            () => AffiliateService.attributeReferral(client, rest),
+            { attributed: false, reason: "TRACKING_FAILED" });
+
+    }
+
+    static recordAffiliateEventGuarded(client, options = {}) {
+
+        const { inTransaction = false, ...rest } = options;
+
+        return AffiliateService._guarded(
+            client, inTransaction,
+            () => AffiliateService.recordAffiliateEvent(client, rest),
+            false);
+
+    }
+
+    static recordMatchAffiliateEventsGuarded(client, options = {}) {
+
+        const { inTransaction = false, ...rest } = options;
+
+        return AffiliateService._guarded(
+            client, inTransaction,
+            () => AffiliateService.recordMatchAffiliateEvents(
+                client, rest),
+            0);
+
+    }
+
+    // --------------------------------------------------------
+    // Reads
+    // --------------------------------------------------------
+
+    /**
+     * Own stats only. Referred players are starred, balances
+     * are never selected. `invitesJoined` is the joined count:
+     * invite-link clicks are not tracked in v1 (the landing
+     * page is the SPA root, no server hit to count honestly),
+     * so the dashboard says "friends joined", not "invites
+     * sent".
+     */
+    static async getAffiliateStats(db = pool, userId) {
+
+        const code = await AffiliateService.ensureAffiliateCode(
+            db, userId);
+
+        const [signups, active, totals, referred] =
+            await Promise.all([
+                db.query(
+                    `SELECT COUNT(*)::int AS n FROM referrals
+                      WHERE referrer_user_id = $1`, [userId]),
+                db.query(
+                    `SELECT COUNT(DISTINCT referred_user_id)::int AS n
+                       FROM affiliate_events
+                      WHERE referrer_user_id = $1
+                        AND kind IN ('first_match', 'wager')`,
+                    [userId]),
+                db.query(
+                    `SELECT kind, COUNT(*)::int AS n,
+                            COALESCE(SUM(amount_units), 0)::bigint
+                                AS amount
+                       FROM affiliate_events
+                      WHERE referrer_user_id = $1
+                      GROUP BY kind`, [userId]),
+                db.query(
+                    `SELECT u.username, r.attributed_at,
+                            EXISTS (
+                                SELECT 1 FROM affiliate_events e
+                                 WHERE e.referred_user_id =
+                                       r.referred_user_id
+                                   AND e.kind = 'first_match'
+                            ) AS has_played
+                       FROM referrals r
+                       JOIN users u
+                         ON u.id = r.referred_user_id
+                      WHERE r.referrer_user_id = $1
+                      ORDER BY r.attributed_at DESC
+                      LIMIT 50`, [userId])
+            ]);
+
+        const byKind = {};
+
+        for (const kind of AFFILIATE_EVENT_KINDS) {
+            byKind[kind] = { count: 0, amountUnits: 0 };
+        }
+
+        for (const row of totals.rows) {
+            byKind[row.kind] = {
+                count: num(row.n),
+                amountUnits: num(row.amount)
+            };
+        }
+
+        return {
+            code,
+            invitePath: `/?ref=${code}`,
+            invitesJoined: num(signups.rows[0].n),
+            signups: num(signups.rows[0].n),
+            activeReferred: num(active.rows[0].n),
+            totalsByKind: byKind,
+            referred: referred.rows.map((row) => ({
+                name: starUsername(row.username),
+                joinedAt: row.attributed_at,
+                hasPlayed: row.has_played === true
+            }))
+        };
+
+    }
+
+    /** Admin: top referrers by signups, with event totals. */
+    static async adminTopReferrers(db = pool, { limit = 50 } = {}) {
+
+        const capped = Math.min(200, Math.max(1,
+            Number.parseInt(limit, 10) || 50));
+
+        const { rows } = await db.query(
+            `SELECT r.referrer_user_id, u.username, c.code,
+                    COUNT(*)::int AS signups,
+                    (SELECT COUNT(*)::int FROM affiliate_events e
+                      WHERE e.referrer_user_id = r.referrer_user_id
+                        AND e.kind = 'first_match') AS activated,
+                    (SELECT COALESCE(SUM(amount_units), 0)::bigint
+                       FROM affiliate_events e
+                      WHERE e.referrer_user_id = r.referrer_user_id
+                        AND e.kind = 'deposit') AS deposit_units,
+                    (SELECT COALESCE(SUM(amount_units), 0)::bigint
+                       FROM affiliate_events e
+                      WHERE e.referrer_user_id = r.referrer_user_id
+                        AND e.kind = 'wager') AS wager_units,
+                    (SELECT COALESCE(SUM(amount_units), 0)::bigint
+                       FROM affiliate_events e
+                      WHERE e.referrer_user_id = r.referrer_user_id
+                        AND e.kind = 'rake_generated')
+                        AS rake_units,
+                    (SELECT COUNT(*)::int
+                       FROM affiliate_cluster_flags f
+                      WHERE f.referrer_user_id = r.referrer_user_id)
+                        AS flag_count
+               FROM referrals r
+               JOIN users u ON u.id = r.referrer_user_id
+               LEFT JOIN affiliate_codes c
+                 ON c.user_id = r.referrer_user_id
+              GROUP BY r.referrer_user_id, u.username, c.code
+              ORDER BY signups DESC, rake_units DESC
+              LIMIT $1`,
+            [capped]);
+
+        return rows.map((row) => ({
+            userId: row.referrer_user_id,
+            username: row.username,
+            code: row.code,
+            signups: num(row.signups),
+            activated: num(row.activated),
+            depositUnits: num(row.deposit_units),
+            wagerUnits: num(row.wager_units),
+            rakeUnits: num(row.rake_units),
+            flagCount: num(row.flag_count)
+        }));
+
+    }
+
+    /** Admin: cluster flags, newest first, names full (admin). */
+    static async adminClusterFlags(db = pool, { limit = 100 } = {}) {
+
+        const capped = Math.min(200, Math.max(1,
+            Number.parseInt(limit, 10) || 100));
+
+        const { rows } = await db.query(
+            `SELECT f.flag, f.created_at,
+                    f.referred_user_id, ru.username AS referred_name,
+                    f.referrer_user_id, fu.username AS referrer_name
+               FROM affiliate_cluster_flags f
+               JOIN users ru ON ru.id = f.referred_user_id
+               JOIN users fu ON fu.id = f.referrer_user_id
+              ORDER BY f.created_at DESC
+              LIMIT $1`,
+            [capped]);
+
+        return rows.map((row) => ({
+            flag: row.flag,
+            createdAt: row.created_at,
+            referredUserId: row.referred_user_id,
+            referredName: row.referred_name,
+            referrerUserId: row.referrer_user_id,
+            referrerName: row.referrer_name
+        }));
+
+    }
+
+}

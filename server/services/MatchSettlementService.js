@@ -30,6 +30,11 @@ import {
 // (default 1000 bps = the decided 10% when never changed).
 import { readPlatformFeeBps } from "./PlatformConfigService.js";
 
+// Affiliate tracking (plan §7): first_match / wager /
+// rake_generated events inside the settlement transaction,
+// behind a SAVEPOINT - tracking never blocks a payout.
+import AffiliateService from "./AffiliateService.js";
+
 /**
  * The only match status a settlement may run against.
  *
@@ -587,6 +592,16 @@ export default class MatchSettlementService {
                         }
                     );
 
+                await AffiliateService
+                    .recordMatchAffiliateEventsGuarded(client, {
+                        inTransaction: true,
+                        matchId,
+                        players: [
+                            { userId: winnerUserId },
+                            { userId: loserUserId }
+                        ]
+                    });
+
                 await client.query("COMMIT");
 
                 await MatchSettlementService._grantMatchRewards({
@@ -1042,6 +1057,36 @@ export default class MatchSettlementService {
                     }
                 }
             );
+
+            // Affiliate tracking (plan §7), same transaction,
+            // SAVEPOINT-guarded: a tracking fault rolls back
+            // only the events, never the payout above. Rake is
+            // split by stake share so the two players' shares
+            // sum to the platform fee exactly (loser floored,
+            // winner takes the remainder).
+            const loserRakeShare = totalPot > 0
+                ? Math.floor(
+                    platformFee * loserAmount / totalPot)
+                : 0;
+
+            await AffiliateService
+                .recordMatchAffiliateEventsGuarded(client, {
+                    inTransaction: true,
+                    matchId,
+                    players: [
+                        {
+                            userId: winnerUserId,
+                            stakeUnits: winnerAmount,
+                            rakeShareUnits:
+                                platformFee - loserRakeShare
+                        },
+                        {
+                            userId: loserEscrow.user_id,
+                            stakeUnits: loserAmount,
+                            rakeShareUnits: loserRakeShare
+                        }
+                    ]
+                });
 
             await client.query("COMMIT");
 

@@ -13,6 +13,7 @@ import {
 // transaction (default 1000 bps = the decided 10%).
 import { readPlatformFeeBps } from "./PlatformConfigService.js";
 import MatchService from "./MatchService.js";
+import RankingService from "./RankingService.js";
 
 import {
     distribute,
@@ -1570,6 +1571,16 @@ export default class TournamentService {
                             `${payout.placement}.`
                         ]
                     );
+
+                    // Lifetime winnings (plan §1, 2026-12-15):
+                    // a placement prize is gross money won and
+                    // belongs in total_winnings beside match
+                    // payouts. Same transaction, so it commits
+                    // or rolls back with the prize itself; no
+                    // rating/XP/win moves - a placing is not a
+                    // match win.
+                    await RankingService.recordPrizeWinnings(
+                        client, payout.playerId, payout.amount);
 
                 }
 

@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import pool from "../config/database.js";
 import AuthService from "./AuthService.js";
 import WalletService from "./WalletService.js";
+import AffiliateService from "./AffiliateService.js";
 import FriendshipService, { FACEBOOK_ID_PATTERN } from "./FriendshipService.js";
 
 // ============================================================
@@ -303,7 +304,12 @@ export default class FacebookAuthService {
      *        from Graph /me
      * @returns {{ok: true, userId, created: boolean} | {ok: false, error}}
      */
-    static async signIn(profile, { db = pool } = {}) {
+    static async signIn(profile, {
+        db = pool,
+        referralCode = null,
+        ipAddress = null,
+        deviceId = null
+    } = {}) {
 
         const facebookId = String(profile && profile.id || "");
 
@@ -365,6 +371,18 @@ export default class FacebookAuthService {
             if (made.rows.length) {
 
                 await WalletService.createWallet(made.rows[0].id);
+
+                // Affiliate attribution (plan §7), as Google:
+                // ref captured before the OAuth redirect,
+                // consumed at creation, guarded.
+                await AffiliateService.attributeReferralGuarded(
+                    db, {
+                        referredUserId: made.rows[0].id,
+                        code: referralCode,
+                        source: "facebook",
+                        ipAddress,
+                        deviceId
+                    });
 
                 return { ok: true, userId: made.rows[0].id, created: true };
 

@@ -21,6 +21,16 @@
 // seats. It has no sockets and no database, so it runs in a test
 // with two Maps. server.js does the friendship check (the database)
 // and the room join (the socket).
+//
+// §9 FINISH (2026-12-15): the lobby's public Watch strip lists
+// live high-stake matches from here (listPublicWatchMatches), a
+// watcher may join by matchId as well as by a friend's userId,
+// both seats are masked for a watcher (decision #12: to a watcher
+// BOTH seats are opponents, so the full name never crosses the
+// wire), and the broadcast-delay config is present but OFF - see
+// SPECTATE_BROADCAST_DELAY below.
+
+import { maskUsername } from "../../shared/identity/maskUsername.js";
 
 /** Most watchers one match may have. */
 export const MAX_WATCHERS = 20;
@@ -33,6 +43,35 @@ export const MAX_WATCHERS = 20;
  * Below it, watching stays friends-only.
  */
 export const HIGH_STAKE_MIN_ENTRY = 100_000_000;
+
+/**
+ * Broadcast delay for watched paid matches (anti-ghosting).
+ *
+ * DEFAULT (flagged for Sir, 2026-12-15): present but OFF.
+ * Delaying is not a config flip today: a watcher joins the
+ * match's own room and hears every resolved shot the instant
+ * the players do, so a real delay needs a separate watcher
+ * room plus a queued re-emit of every match event (shots,
+ * turns, clock, result) - a buffer that must never reorder or
+ * drop a terminal event. That is its own build, not a stub
+ * pretending to delay. Until Sir decides, seconds stays 0 and
+ * spectate:joined says so honestly (broadcastDelaySeconds: 0);
+ * turning this on without the buffer would be a lie on screen.
+ */
+export const SPECTATE_BROADCAST_DELAY = Object.freeze({
+    enabled: false,
+    seconds: 0
+});
+
+/** The delay a watcher is actually under right now, in seconds. */
+export function broadcastDelaySeconds() {
+    return SPECTATE_BROADCAST_DELAY.enabled
+        ? SPECTATE_BROADCAST_DELAY.seconds
+        : 0;
+}
+
+/** Most matches the lobby's public Watch strip lists at once. */
+export const MAX_PUBLIC_WATCH_MATCHES = 12;
 
 export const WATCH_REFUSED = Object.freeze({
     INVALID_PLAYER: "INVALID_PLAYER",
@@ -96,7 +135,11 @@ export function publicSeat(player) {
     return {
         userId: player.userId,
         seatNumber: player.seatNumber,
-        username: typeof player.username === "string" ? player.username : null,
+        // Masked here, server-side (decision #12): to a watcher
+        // both seats are opponents, so neither full name is sent.
+        // A friend watching a friend sees the same masked seat;
+        // the friends list itself keeps full names, as before.
+        username: maskUsername(player.username) || null,
         avatar: typeof player.avatar === "string" ? player.avatar : null,
         cueSkin: typeof player.cueSkin === "string" ? player.cueSkin : null,
         rating: Number.isInteger(player.rating) ? player.rating : null
@@ -189,5 +232,137 @@ export function highStakeWatchVerdict(watcherId, targetId, live) {
     }
 
     return { ok: true, session };
+
+}
+
+/**
+ * The live session with this match id, or null. Same "live"
+ * rule as findLiveMatchOf: the board is held and not over.
+ */
+export function findLiveSessionById(matchId, { paidGameSessions, poolGames } = {}) {
+
+    if (typeof matchId !== "string" || matchId === "" ||
+        !(paidGameSessions instanceof Map) || !(poolGames instanceof Map)) {
+        return null;
+    }
+
+    const session = paidGameSessions.get(matchId);
+
+    if (!session || !Array.isArray(session.players) ||
+        session.players.length !== 2) {
+        return null;
+    }
+
+    const game = poolGames.get(session.matchId);
+
+    if (!game || (game.rules && game.rules.gameOver === true)) {
+        return null;
+    }
+
+    return session;
+
+}
+
+/**
+ * Watching by match id - the lobby Watch strip's way in. The
+ * friendship question is still the database's (server.js asks
+ * it of either seat below the high-stake floor); everything
+ * decidable from memory is decided here, exactly as
+ * watchVerdict decides it for a friend's userId.
+ */
+export function watchMatchVerdict(watcherId, matchId, live) {
+
+    if (typeof watcherId !== "string" || typeof matchId !== "string" ||
+        matchId === "") {
+        return { ok: false, reason: WATCH_REFUSED.INVALID_PLAYER };
+    }
+
+    if (findLiveMatchOf(watcherId, live)) {
+        return { ok: false, reason: WATCH_REFUSED.IN_A_MATCH };
+    }
+
+    const session = findLiveSessionById(matchId, live);
+
+    if (!session) {
+        return { ok: false, reason: WATCH_REFUSED.NOT_PLAYING };
+    }
+
+    if (session.players.some((p) => p && p.userId === watcherId)) {
+        return { ok: false, reason: WATCH_REFUSED.YOUR_OWN_MATCH };
+    }
+
+    return { ok: true, session };
+
+}
+
+/**
+ * How many of these sockets are watching this match. Pure over
+ * the socket-shaped objects server.js fetches from the room;
+ * a seated player's socket carries no `watching`, so players
+ * never count themselves.
+ */
+export function countWatchers(sockets, matchId) {
+
+    if (!Array.isArray(sockets) || typeof matchId !== "string") {
+        return 0;
+    }
+
+    return sockets.filter((s) =>
+        s && s.data && s.data.watching === matchId).length;
+
+}
+
+/**
+ * One match as the lobby's public Watch strip is told it:
+ * the masked seats, the venue's entry fee (the public figure
+ * printed on every venue card - it is what makes the match
+ * listable at all, and it is neither a balance nor a payout),
+ * and how many are already watching. Nothing else.
+ */
+export function publicWatchMatch(session, watcherCount = 0) {
+
+    return {
+        matchId: session.matchId,
+        mode: typeof session.mode === "string" ? session.mode : null,
+        entryFeeUnits: Number.isFinite(session.entryFee)
+            ? session.entryFee
+            : null,
+        players: session.players.map(publicSeat),
+        watcherCount: Number.isInteger(watcherCount) && watcherCount > 0
+            ? watcherCount
+            : 0,
+        full: watcherCount >= MAX_WATCHERS
+    };
+
+}
+
+/**
+ * The lobby strip's list: live matches at or above the
+ * high-stake floor, biggest table first, capped. Below the
+ * floor a match is friends-only and is NEVER listed - listing
+ * it would advertise a table a stranger may not watch, and
+ * name its seats to people with no right to them.
+ *
+ * @param {{paidGameSessions: Map, poolGames: Map}} live
+ * @param {Map<string, number>} [watcherCounts] - matchId -> watchers
+ */
+export function listPublicWatchMatches(live, watcherCounts = new Map()) {
+
+    if (!live || !(live.paidGameSessions instanceof Map)) {
+        return [];
+    }
+
+    const counts = watcherCounts instanceof Map
+        ? watcherCounts
+        : new Map();
+
+    return [...live.paidGameSessions.values()]
+        .filter((session) => session &&
+            isHighStakeSession(session) &&
+            findLiveSessionById(session.matchId, live) === session)
+        .sort((a, b) => b.entryFee - a.entryFee)
+        .slice(0, MAX_PUBLIC_WATCH_MATCHES)
+        .map((session) => publicWatchMatch(
+            session, counts.get(session.matchId) || 0));
 
 }

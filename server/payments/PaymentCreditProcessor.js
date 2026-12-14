@@ -3,6 +3,9 @@ import WalletService from "../services/WalletService.js";
 import DepositWindowRewardService
     from "../services/DepositWindowRewardService.js";
 
+import AffiliateService
+    from "../services/AffiliateService.js";
+
 import { hashReference } from "./DepositIntentService.js";
 
 import { OUTCOME } from "./PaymentEventRecovery.js";
@@ -701,6 +704,22 @@ export async function creditPaymentEvent(event, client, {
         reward = { granted: false, reason: "REWARD_FAILED" };
 
     }
+
+    // ---- 8. affiliate tracking (plan §7) ----
+    //
+    // Same shape as the reward above: only a CREDITED deposit
+    // records a deposit event, behind its own SAVEPOINT, so a
+    // tracking fault can never roll back the credit. The
+    // payment event id is the reference, making a retried
+    // sweep record nothing twice. Deposits are OFF today, so
+    // this simply does not fire until they are enabled.
+    await AffiliateService.recordAffiliateEventGuarded(client, {
+        inTransaction: true,
+        referredUserId: intent.user_id,
+        kind: "deposit",
+        amountUnits: amount,
+        referenceId: event.id
+    });
 
     // The sweep writes the event's terminal state - it owns the
     // event state machine. This hands it the two facts only

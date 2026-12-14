@@ -563,6 +563,10 @@ section("service: bracket both-absent is a double forfeit + bye");
     check("V18 money is conserved: wallets sum to 39.6 USDT, fee kept 0.4 USDT",
         ["p1", "p2", "p3", "p4"].reduce((s, id) =>
             s + store.wallets.get(id).available, 0) === 39600000);
+    check("V20 the champion prize reached lifetime winnings "
+        + "(plan §1: Total won must not undercount a bye cup)",
+        store.wallets.get("p2").totalWinnings === 3600000,
+        `got ${store.wallets.get("p2").totalWinnings}`);
     check("V19 the played semi moved rating; the void moved none",
         store.wallets.get("p2").rating > 1000 &&
         store.wallets.get("p3").rating < 1000 &&
@@ -933,6 +937,49 @@ section("service: rematch and board");
     check("H6 a non-participant cannot rematch",
         !stranger.ok && stranger.reason === "NOT_PARTICIPANT",
         stranger.reason || "");
+}
+
+{
+    // Plan §1 (2026-12-15): a cup completed BY the no-show
+    // resolution itself - one semi voided (both absent), the
+    // other won by forfeit, champion by bye - pays the
+    // champion with no decided final. The payout must still
+    // reach lifetime winnings, exactly once.
+    section("service: no-show champion prize reaches total winnings");
+    const { store, service } = setup();
+    const ids = ["p1", "p2", "p3", "p4"];
+    for (const [i, id] of ids.entries()) {
+        seed(store, id, { ip: `10.0.2.${i + 1}`, ua: `ua-${id}` });
+    }
+    const created = await service.create({
+        creatorId: "p1", category: CATEGORIES.BRACKET,
+        entryFeeUnits: 2 * U, size: 4, now: NOW
+    });
+    for (const id of ["p2", "p3", "p4"]) {
+        await service.join({
+            challengeId: created.challenge.id, userId: id,
+            ipAddress: `10.0.2.${ids.indexOf(id) + 1}`,
+            userAgent: `ua-${id}`, now: NOW
+        });
+    }
+    // Only p2 enters: p1/p4 void their semi, p3 forfeits.
+    await service.enterTable({
+        challengeId: created.challenge.id, userId: "p2", now: NOW });
+    const resolved = await service.resolveNoShow({
+        challengeId: created.challenge.id, now: NOW + 121_000 });
+    check("Z1 the no-show resolution completes the cup",
+        resolved.ok &&
+        resolved.challenge.status === "COMPLETED",
+        JSON.stringify(resolved.challenge.status));
+    check("Z2 champion p2 holds 11.6 USDT (surviving 2-player pot)",
+        store.wallets.get("p2").available === 11600000,
+        `got ${store.wallets.get("p2").available}`);
+    check("Z3 and the 3.6 USDT prize is in lifetime winnings, once",
+        store.wallets.get("p2").totalWinnings === 3600000,
+        `got ${store.wallets.get("p2").totalWinnings}`);
+    check("Z4 nobody else's winnings moved",
+        ["p1", "p3", "p4"].every((id) =>
+            store.wallets.get(id).totalWinnings === 0));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

@@ -105,8 +105,20 @@ export default class AuthController {
                 email,
                 password,
                 country,
-                ageConfirmed
+                ageConfirmed,
+                referralCode,
+                deviceId
             } = req.body || {};
+
+            // Invite link capture: the aff_ref cookie set by
+            // the client on landing is the fallback when the
+            // form carried no code (plan §7).
+            const cookieRef = parseCookies(
+                req.get ? req.get("cookie") : undefined).aff_ref;
+            const presentedRef =
+                typeof referralCode === "string" &&
+                referralCode.trim() !== ""
+                    ? referralCode : cookieRef;
 
             const result = await AuthService.register({
                 username,
@@ -116,6 +128,12 @@ export default class AuthController {
                 // The 18+ box. Only a JSON true counts; AuthService
                 // refuses the account otherwise.
                 ageConfirmed: ageConfirmed === true,
+                referralCode: presentedRef || null,
+                referralSource: presentedRef === cookieRef &&
+                    presentedRef
+                    ? "link" : "manual",
+                deviceId: typeof deviceId === "string"
+                    ? deviceId.slice(0, 128) : null,
                 ...requestContext(req)
             });
 

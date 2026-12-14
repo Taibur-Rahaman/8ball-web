@@ -59,6 +59,37 @@ function nonceCookie(value, env, maxAgeSeconds) {
 
 }
 
+// Affiliate ref (plan §7): captured BEFORE the OAuth redirect
+// from ?ref=CODE or the landing page's aff_ref cookie, held
+// in an httpOnly cookie scoped to this router's path, and
+// consumed at account creation in the callback. Cleared on
+// every return to the app.
+const REF_COOKIE = "aff_ref";
+
+function refCookie(value, env, maxAgeSeconds) {
+
+    return serializeCookie(REF_COOKIE, value, {
+        httpOnly: true,
+        secure: useSecureCookies(env),
+        sameSite: "Lax",
+        path: NONCE_PATH,
+        maxAge: maxAgeSeconds
+    });
+
+}
+
+function presentedRef(req) {
+
+    const fromQuery = typeof req.query.ref === "string"
+        ? req.query.ref : null;
+    const fromCookie =
+        parseCookies(req.get("cookie"))[REF_COOKIE] || null;
+    const raw = fromQuery || fromCookie;
+
+    return raw && /^[A-Za-z0-9-]{6,14}$/.test(raw) ? raw : null;
+
+}
+
 /**
  * @param {object} [options]
  * @param {object} [options.env]
@@ -81,7 +112,7 @@ export function createGoogleAuthRouter({
     const back = (res, config, word, cookies = []) => {
 
         res.set("Cache-Control", "no-store");
-        res.setHeader("Set-Cookie", [nonceCookie("", env, 0), ...cookies]);
+        res.setHeader("Set-Cookie", [nonceCookie("", env, 0), refCookie("", env, 0), ...cookies]);
 
         return res.redirect(302, `${config ? config.appUrl : ""}/?google=${word}`);
 
@@ -127,7 +158,11 @@ export function createGoogleAuthRouter({
         const state = signState(config, { n: nonce, l: link, e: now() + STATE_TTL_MS });
 
         res.set("Cache-Control", "no-store");
-        res.setHeader("Set-Cookie", nonceCookie(nonce, env, STATE_TTL_MS / 1000));
+        const ref = presentedRef(req);
+        res.setHeader("Set-Cookie", [
+            nonceCookie(nonce, env, STATE_TTL_MS / 1000),
+            ...(ref ? [refCookie(ref, env, STATE_TTL_MS / 1000)] : [])
+        ]);
 
         return res.redirect(302, authUrl(config, state));
 
@@ -178,7 +213,10 @@ export function createGoogleAuthRouter({
 
             } else {
 
-                const signed = await service.signIn(profile);
+                const signed = await service.signIn(profile, {
+                    referralCode: cookies[REF_COOKIE] || null,
+                    ipAddress: req.ip || null
+                });
 
                 if (!signed.ok) {
                     return back(res, config,

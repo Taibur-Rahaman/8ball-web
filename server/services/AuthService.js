@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 
 import pool from "../config/database.js";
 import WalletService from "./WalletService.js";
+import AffiliateService from "./AffiliateService.js";
 
 import {
     ACCESS_TOKEN_SECRET,
@@ -245,7 +246,10 @@ export default class AuthService {
         country = null,
         ageConfirmed = false,
         userAgent = null,
-        ipAddress = null
+        ipAddress = null,
+        referralCode = null,
+        referralSource = "manual",
+        deviceId = null
     }) {
 
         if (!USERNAME_PATTERN.test(username || "")) {
@@ -341,6 +345,20 @@ export default class AuthService {
             );
 
             const user = userResult.rows[0];
+
+            // Affiliate attribution (plan §7): set once, here,
+            // at account creation, behind a SAVEPOINT so a
+            // tracking fault can never fail the signup. An
+            // absent/unknown/self code attributes nothing.
+            await AffiliateService.attributeReferralGuarded(
+                client, {
+                    inTransaction: true,
+                    referredUserId: user.id,
+                    code: referralCode,
+                    source: referralSource,
+                    ipAddress,
+                    deviceId
+                });
 
             const refresh =
                 await AuthService._issueRefreshToken(

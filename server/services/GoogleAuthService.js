@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import pool from "../config/database.js";
 import AuthService from "./AuthService.js";
 import WalletService from "./WalletService.js";
+import AffiliateService from "./AffiliateService.js";
 
 // ============================================================
 // GOOGLE SIGN-IN (2026-12-11)
@@ -373,7 +374,12 @@ export default class GoogleAuthService {
      *        emailVerified?: boolean}} profile from userinfo
      * @returns {{ok: true, userId, created: boolean} | {ok: false, error}}
      */
-    static async signIn(profile, { db = pool } = {}) {
+    static async signIn(profile, {
+        db = pool,
+        referralCode = null,
+        ipAddress = null,
+        deviceId = null
+    } = {}) {
 
         const googleId = String(profile && profile.id || "");
 
@@ -438,6 +444,19 @@ export default class GoogleAuthService {
             if (made.rows.length) {
 
                 await WalletService.createWallet(made.rows[0].id);
+
+                // Affiliate attribution (plan §7): the ref
+                // captured before the OAuth redirect, consumed
+                // only now that the account exists. Guarded -
+                // a tracking fault never fails sign-in.
+                await AffiliateService.attributeReferralGuarded(
+                    db, {
+                        referredUserId: made.rows[0].id,
+                        code: referralCode,
+                        source: "google_oauth",
+                        ipAddress,
+                        deviceId
+                    });
 
                 return { ok: true, userId: made.rows[0].id, created: true };
 

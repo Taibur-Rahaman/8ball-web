@@ -2,6 +2,7 @@ import EloSystem from "../../src/ranking/EloSystem.js";
 import XpSystem from "../../src/ranking/XpSystem.js";
 import RankManager from "../../src/ranking/RankManager.js";
 import { recordMatchResults } from "./SkillPointService.js";
+import { starUsername } from "../../shared/identity/starUsername.js";
 
 // ============================================================
 // RANKING SERVICE - server authoritative
@@ -12,12 +13,16 @@ import { recordMatchResults } from "./SkillPointService.js";
 //
 // ---- WHY THERE IS NO SETTER ----
 // There is deliberately no updateRating(), addWin() or setXp().
-// The single mutating entry point is applyMatchResult(), it
-// takes a match id and derives everything else from the database
-// itself, and it runs inside the caller's transaction. A route
-// handler therefore has nothing it could call with a number that
-// came off the wire - the shape of this class is the reason a
-// client cannot award itself a rating.
+// The mutating entry point for a decided match is
+// applyMatchResult(): it takes a match id and derives
+// everything else from the database itself, and it runs inside
+// the caller's transaction. The one narrower exception is
+// recordPrizeWinnings() (2026-12-15), which moves lifetime
+// winnings only, for prize payouts with no decided 1v1 behind
+// them (tournament placements, bracket champion by bye). A
+// route handler therefore has nothing it could call with a
+// number that came off the wire - the shape of this class is
+// the reason a client cannot award itself a rating.
 //
 // ---- EXACTLY ONCE ----
 // applyMatchResult() must be called from inside
@@ -66,6 +71,70 @@ const PUBLIC_COLUMNS = `
 export const MAX_PAGE_SIZE = 50;
 
 export const DEFAULT_PAGE_SIZE = 20;
+
+/** Smallest units per USDT (src/shared/money.js is the scale). */
+const UNITS_PER_USDT = 1_000_000;
+
+/**
+ * The orderings the leaderboard endpoint implements. Anything
+ * else a client asks for falls back to "rating" - the ORDER BY
+ * is chosen from this whitelist, never built from the query.
+ */
+export const LEADERBOARD_SORTS = Object.freeze(["rating", "winnings"]);
+
+/**
+ * Account types kept off the public winnings board (plan §1/§8,
+ * 2026-12-15). STUB: users.account_type does not exist until
+ * migration 062 (influencer accounts), so this list is empty
+ * and the filter below adds no SQL. When 062 lands, adding
+ * "influencer" here is the whole exclusion - promo winnings
+ * must never rank beside real-money winnings unmarked. Do not
+ * populate this list before the column exists: the query would
+ * fail loudly, by design, rather than silently rank them.
+ */
+export const LEADERBOARD_EXCLUDED_ACCOUNT_TYPES = Object.freeze([]);
+
+function accountTypeFilter(alias = "") {
+
+    if (LEADERBOARD_EXCLUDED_ACCOUNT_TYPES.length === 0) {
+        return "";
+    }
+
+    const types = LEADERBOARD_EXCLUDED_ACCOUNT_TYPES
+        .map((t) => `'${String(t).replace(/'/g, "''")}'`)
+        .join(", ");
+
+    return ` AND (${alias}account_type IS NULL` +
+        ` OR ${alias}account_type NOT IN (${types}))`;
+
+}
+
+/** The sort a request gets: whitelisted, "rating" by default. */
+export function normalizeLeaderboardSort(sort) {
+    return LEADERBOARD_SORTS.includes(sort) ? sort : "rating";
+}
+
+/**
+ * Lifetime winnings as the leaderboard may show them: rounded
+ * to whole USDT (plan §1). total_winnings is GROSS payout
+ * (stake back + profit, after fee), labelled "Total won" and
+ * never "profit"; rounding is done here, server-side, so the
+ * exact figure never crosses the wire to strangers either.
+ */
+export function roundedWinningsUnits(units) {
+
+    const n = Number(units);
+
+    if (!Number.isFinite(n) || n <= 0) {
+        return 0;
+    }
+
+    return Math.round(n / UNITS_PER_USDT) * UNITS_PER_USDT;
+
+}
+
+const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export default class RankingService {
 
@@ -360,31 +429,51 @@ export default class RankingService {
     /**
      * A page of the ladder, ordered by the SERVER.
      *
-     * The client cannot choose the sort. It may ask for a page,
-     * and the size is clamped here - an unbounded limit is how a
-     * leaderboard becomes a way to dump the whole user table.
+     * The client may ask for one of the whitelisted orderings
+     * (LEADERBOARD_SORTS: the rating ladder, or "Top winners" by
+     * lifetime gross winnings) and for a page; the size is
+     * clamped here - an unbounded limit is how a leaderboard
+     * becomes a way to dump the whole user table.
+     *
+     * Names are starred for strangers (plan §1, 2026-12-15):
+     * the viewer's own row and accepted friends stay full,
+     * everyone else crosses the wire only as "Rah***s42", so a
+     * winnings total cannot be linked to a searchable name.
+     * Winnings are rounded to whole USDT in the same shaping.
      *
      * @param {object} db
      * @param {object} [options]
      * @param {number} [options.page] - 1-based
      * @param {number} [options.pageSize]
+     * @param {string} [options.sort] - "rating" | "winnings"
+     * @param {string} [options.viewerId] - verified token subject;
+     *        decides whose names stay full. Absent = all starred.
      */
-    static async getLeaderboard(db, { page = 1, pageSize } = {}) {
+    static async getLeaderboard(db, {
+        page = 1, pageSize, sort, viewerId = null
+    } = {}) {
 
         const size = RankingService._clampPageSize(pageSize);
         const index = RankingService._clampPage(page);
+        const order = normalizeLeaderboardSort(sort);
 
         const offset = (index - 1) * size;
 
         // rating DESC, id ASC matches users_leaderboard_idx, and
         // the id tie-break makes page boundaries stable when two
-        // players share a rating.
+        // players share a rating. The winnings order breaks its
+        // (common, many-zero) ties by rating, then id, for the
+        // same stability; its index rides migration 060.
+        const orderBy = order === "winnings"
+            ? "total_winnings DESC, rating DESC, id ASC"
+            : "rating DESC, id ASC";
+
         const rows = await db.query(
             `
             SELECT ${PUBLIC_COLUMNS}
             FROM users
-            WHERE username IS NOT NULL
-            ORDER BY rating DESC, id ASC
+            WHERE username IS NOT NULL${accountTypeFilter()}
+            ORDER BY ${orderBy}
             LIMIT $1 OFFSET $2
             `,
             [size + 1, offset]
@@ -396,15 +485,86 @@ export default class RankingService {
 
         const page_ = rows.rows.slice(0, size);
 
+        const friendIds = await RankingService._friendIds(
+            db, viewerId);
+
         return {
             page: index,
             pageSize: size,
             hasMore,
-            entries: page_.map((row, i) => ({
-                position: offset + i + 1,
-                ...RankingService.toPublicProfile(row)
-            }))
+            sort: order,
+            entries: page_.map((row, i) =>
+                RankingService._leaderboardRow(
+                    row, offset + i + 1, viewerId, friendIds))
         };
+
+    }
+
+    /**
+     * One leaderboard row as it may cross the wire: public
+     * profile, winnings rounded to whole USDT, and the name
+     * starred unless the row is the viewer's own or an accepted
+     * friend's. `usernameStarred` says which happened, so the
+     * client never has to guess (or star again).
+     */
+    static _leaderboardRow(row, position, viewerId, friendIds) {
+
+        const profile = RankingService.toPublicProfile(row);
+
+        const full = Boolean(viewerId) &&
+            (row.id === viewerId || friendIds.has(row.id));
+
+        return {
+            position,
+            ...profile,
+            username: full
+                ? profile.username
+                : (starUsername(profile.username) ||
+                    profile.username),
+            usernameStarred: !full,
+            totalWinningsUnits:
+                roundedWinningsUnits(profile.totalWinningsUnits)
+        };
+
+    }
+
+    /**
+     * The viewer's accepted-friend ids, for the full-name rule
+     * above. A failure here stars everyone but the viewer -
+     * the privacy-safe direction - and never fails the board.
+     */
+    static async _friendIds(db, viewerId) {
+
+        if (typeof viewerId !== "string" ||
+            !UUID_PATTERN.test(viewerId)) {
+            return new Set();
+        }
+
+        try {
+
+            const result = await db.query(
+                `
+                SELECT CASE WHEN requester_id = $1
+                            THEN addressee_id
+                            ELSE requester_id END AS friend_id
+                FROM friendships
+                WHERE status = 'ACCEPTED'
+                AND (requester_id = $1 OR addressee_id = $1)
+                `,
+                [viewerId]
+            );
+
+            return new Set(result.rows.map((r) => r.friend_id));
+
+        } catch (error) {
+
+            console.error(
+                "[ranking] friend lookup for leaderboard failed, " +
+                "starring all but the viewer: " + error.message);
+
+            return new Set();
+
+        }
 
     }
 
@@ -424,15 +584,45 @@ export default class RankingService {
      * on the ladder yet (no username), exactly as the pages would
      * leave it out.
      *
+     * The count mirrors the requested ordering (rating ladder or
+     * Top winners) with the pages' own tie-breaks, so the pinned
+     * row's place is the place its page would give it on either
+     * tab. The pinned row is the viewer's own: full name, with
+     * winnings rounded to whole USDT like every board row (the
+     * exact total stays on their own profile).
+     *
      * @param {object} db
      * @param {string} userId - from the verified token, never a
      *        query parameter
+     * @param {object} [options]
+     * @param {string} [options.sort] - "rating" | "winnings"
      */
-    static async getLeaderboardPosition(db, userId) {
+    static async getLeaderboardPosition(db, userId, { sort } = {}) {
 
         if (typeof userId !== "string" || !userId) {
             return null;
         }
+
+        const order = normalizeLeaderboardSort(sort);
+
+        // "Ahead of you" under each ordering, spelled exactly as
+        // the page query's ORDER BY spells it.
+        const ahead = order === "winnings"
+            ? `(
+                        ahead.total_winnings > users.total_winnings
+                        OR (ahead.total_winnings =
+                                users.total_winnings
+                            AND ahead.rating > users.rating)
+                        OR (ahead.total_winnings =
+                                users.total_winnings
+                            AND ahead.rating = users.rating
+                            AND ahead.id < users.id)
+                    )`
+            : `(
+                        ahead.rating > users.rating
+                        OR (ahead.rating = users.rating
+                            AND ahead.id < users.id)
+                    )`;
 
         const result = await db.query(
             `
@@ -441,11 +631,8 @@ export default class RankingService {
                     SELECT COUNT(*)
                     FROM users ahead
                     WHERE ahead.username IS NOT NULL
-                    AND (
-                        ahead.rating > users.rating
-                        OR (ahead.rating = users.rating
-                            AND ahead.id < users.id)
-                    )
+                    ${accountTypeFilter("ahead.")}
+                    AND ${ahead}
                 ) + 1 AS ladder_position
             FROM users
             WHERE id = $1
@@ -460,10 +647,53 @@ export default class RankingService {
 
         const row = result.rows[0];
 
-        return {
-            position: Number(row.ladder_position),
-            ...RankingService.toPublicProfile(row)
-        };
+        return RankingService._leaderboardRow(
+            row, Number(row.ladder_position), userId, new Set());
+
+    }
+
+    /**
+     * Adds a prize payout to lifetime winnings (plan §1 verify,
+     * 2026-12-15).
+     *
+     * applyMatchResult() covers payouts tied to a decided 1v1
+     * (venue settlement, challenge duel/King/bracket final).
+     * Two prize paths pay without one and undercounted the
+     * board: tournament placements (TournamentService
+     * finalisation) and a bracket champion paid after a
+     * forfeit/bye completion (ChallengeService resolveNoShow).
+     * Those callers use this, inside their own settlement
+     * transaction, so the increment commits or rolls back with
+     * the payout and inherits its exactly-once guard.
+     *
+     * Winnings only: no rating, XP, win or streak moves here -
+     * a placement prize is not a match win.
+     *
+     * @param {object} client - open pg client, in transaction
+     * @param {string} userId
+     * @param {number} amountUnits - gross payout actually paid
+     * @returns {Promise<boolean>} true when a row was updated
+     */
+    static async recordPrizeWinnings(client, userId, amountUnits) {
+
+        const amount = Math.trunc(Number(amountUnits) || 0);
+
+        if (!client || typeof userId !== "string" || !userId ||
+            amount <= 0) {
+            return false;
+        }
+
+        const updated = await client.query(
+            `
+            UPDATE users
+            SET total_winnings = total_winnings + $2,
+                updated_at = NOW()
+            WHERE id = $1
+            `,
+            [userId, amount]
+        );
+
+        return updated.rowCount > 0;
 
     }
 

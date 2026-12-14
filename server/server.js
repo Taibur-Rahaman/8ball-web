@@ -67,8 +67,9 @@ import { createLeagueRouter } from "./routes/league.routes.js";
 import { findEmote, emoteAllowed } from "../shared/constants/Emotes.js";
 import FriendshipService from "./services/FriendshipService.js";
 import {
-    MAX_WATCHERS, WATCH_REFUSED, watchVerdict, isPlayingLive, publicSeat,
-    isHighStakeSession
+    MAX_WATCHERS, WATCH_REFUSED, watchVerdict, watchMatchVerdict,
+    isPlayingLive, publicSeat, isHighStakeSession,
+    listPublicWatchMatches, countWatchers, broadcastDelaySeconds
 } from "./net/spectate.js";
 import { CoinsLedger } from "./services/CoinsService.js";
 import MissionService from "./services/MissionService.js";
@@ -102,6 +103,7 @@ import { DEFAULT_CUE_SKIN, findCueSkin } from "./config/cueSkins.js";
 import { createFacebookAuthRouter } from "./routes/facebookAuth.routes.js";
 import { createGoogleAuthRouter } from "./routes/googleAuth.routes.js";
 import { createResponsibleRouter } from "./routes/responsible.routes.js";
+import { createAffiliateRouter } from "./routes/affiliate.routes.js";
 import paymentsRoutes from "./routes/payments.routes.js";
 import paymentIntentRoutes
     from "./routes/paymentIntents.routes.js";
@@ -1439,6 +1441,31 @@ function recordMatchActivity(matchId) {
 
 }
 
+/**
+ * Tells a match's room how many are watching it (§9 finish,
+ * 2026-12-15): the seated players see "N watching" and the
+ * watchers see the same number. A count only - never who.
+ * Fire-and-forget: a failed count must never disturb the
+ * match it describes. `io` is read at call time (handlers
+ * only), long after it is built below.
+ */
+function broadcastWatcherCount(matchId) {
+
+    if (typeof matchId !== "string" || matchId === "") {
+        return;
+    }
+
+    io.in(`match:${matchId}`).fetchSockets()
+        .then((sockets) => {
+            io.to(`match:${matchId}`).emit("spectate:watchers", {
+                matchId,
+                count: countWatchers(sockets, matchId)
+            });
+        })
+        .catch(() => {});
+
+}
+
 // options (P1F-96) is forwarded to MatchSettlementService.settleMatch
 // unchanged. Only the disconnect-grace wiring passes it; a normal
 // game over passes two arguments, so options is undefined and
@@ -2192,6 +2219,12 @@ app.use("/api/clubs", createClubsRouter({ clubs: clubService }));
 app.use("/api/replays", createReplaysRouter({ replays: replayService }));
 app.use("/api/coach", createCoachRouter({ replays: replayService }));
 app.use("/api/drills", createDrillsRouter({ drills: drillService }));
+
+// Affiliate tracking (2026-12-15, client changes §7): own invite
+// code/stats + admin read-only aggregates. Tracking only - no
+// benefits, no money; attribution/events are recorded inside
+// signup/settlement/deposit transactions, never via HTTP writes.
+app.use("/api/affiliate", createAffiliateRouter());
 
 // Responsible play: the player's own deposit limit (enforced where
 // deposits are created, DepositIntentService.createIntent) and the
@@ -3480,6 +3513,14 @@ io.on("connection", (socket) => {
     );
 
     socket.on("disconnect", (reason) => {
+
+        // A watcher who closes the page leaves the count too
+        // (§9): by 'disconnect' the socket is out of its rooms,
+        // so the room's next count no longer includes it.
+        if (socket.data.watching) {
+            broadcastWatcherCount(socket.data.watching);
+            socket.data.watching = null;
+        }
 
         // Delegated to handleSocketDisconnect so the decision can
         // be tested against real PoolMatchState instances - this
@@ -5142,7 +5183,7 @@ io.on("connection", (socket) => {
         }
     });
 
-    // ---- WATCHING A FRIEND'S MATCH (2026-12-08) ----
+    // ---- WATCHING A MATCH (2026-12-08; §9 finish 2026-12-15) ----
     //
     // See net/spectate.js for who may and what they are sent. Two
     // things are decided here because they need the database and
@@ -5150,21 +5191,75 @@ io.on("connection", (socket) => {
     //
     // The watcher joins the match's own room and so hears exactly
     // what the players hear. It can DO nothing there: every table
-    // handler above answers only a seated player.
+    // handler above answers only a seated player. The one thing a
+    // watcher may send is a fixed-phrase emote (pool:emote below) -
+    // never free text, so there is no coaching channel to police.
+    //
+    // Two ways in: { userId } - a friend at a live table, any
+    // stake - and { matchId } - the lobby Watch strip's public
+    // high-stake list. Below the floor the matchId way still
+    // needs friendship with a seat, so guessing a match id
+    // admits nobody the friends rule would refuse.
+
+    // The lobby strip's list. Answered to the asker only; the
+    // list itself is net/spectate.js's (high-stake, live, masked
+    // seats, watcher counts).
+    socket.on("spectate:list", async () => {
+
+        try {
+
+            const sockets = await io.fetchSockets();
+            const counts = new Map();
+
+            for (const s of sockets) {
+                const watching = s.data && s.data.watching;
+                if (typeof watching === "string" && watching) {
+                    counts.set(watching, (counts.get(watching) || 0) + 1);
+                }
+            }
+
+            socket.emit("spectate:live", {
+                matches: listPublicWatchMatches(
+                    { paidGameSessions, poolGames }, counts),
+                broadcastDelaySeconds: broadcastDelaySeconds()
+            });
+
+        } catch (error) {
+
+            console.error(
+                "[watch] list failed: " + (error && error.message));
+
+            socket.emit("spectate:live", {
+                matches: [],
+                broadcastDelaySeconds: broadcastDelaySeconds()
+            });
+
+        }
+
+    });
+
     socket.on("spectate:join", async (data) => {
 
         const watcherId = socket.data.userId;
         const targetId = (data || {}).userId;
+        const targetMatchId = (data || {}).matchId;
+        const byMatch = typeof targetMatchId === "string" &&
+            targetMatchId !== "";
 
         const refuse = (reason) => socket.emit("spectate:refused", {
             userId: typeof targetId === "string" ? targetId : null,
+            matchId: byMatch ? targetMatchId : null,
             reason
         });
 
         try {
 
-            const first = watchVerdict(
-                watcherId, targetId, { paidGameSessions, poolGames });
+            const first = byMatch
+                ? watchMatchVerdict(
+                    watcherId, targetMatchId,
+                    { paidGameSessions, poolGames })
+                : watchVerdict(
+                    watcherId, targetId, { paidGameSessions, poolGames });
 
             if (!first.ok) {
                 return refuse(first.reason);
@@ -5172,17 +5267,36 @@ io.on("connection", (socket) => {
 
             // WS5: a high-stake match is public proof - anyone
             // may watch it, no friendship needed. Below the
-            // floor, the friends-only rule still applies.
-            if (!isHighStakeSession(first.session) &&
-                !(await FriendshipService.areFriends(
-                    pgPool, watcherId, targetId))) {
-                return refuse(WATCH_REFUSED.NOT_FRIENDS);
+            // floor, the friends-only rule still applies: a
+            // friend of the named player, or (by match) a friend
+            // of either seat.
+            if (!isHighStakeSession(first.session)) {
+
+                const targets = byMatch
+                    ? first.session.players
+                        .map((player) => player && player.userId)
+                        .filter((id) => typeof id === "string" &&
+                            id !== watcherId)
+                    : [targetId];
+
+                const answers = await Promise.all(targets.map((id) =>
+                    FriendshipService.areFriends(
+                        pgPool, watcherId, id)));
+
+                if (!answers.some(Boolean)) {
+                    return refuse(WATCH_REFUSED.NOT_FRIENDS);
+                }
+
             }
 
             // Asked again AFTER the await: the match may have ended,
             // or the watcher been seated somewhere, in the meantime.
-            const verdict = watchVerdict(
-                watcherId, targetId, { paidGameSessions, poolGames });
+            const verdict = byMatch
+                ? watchMatchVerdict(
+                    watcherId, targetMatchId,
+                    { paidGameSessions, poolGames })
+                : watchVerdict(
+                    watcherId, targetId, { paidGameSessions, poolGames });
 
             if (!verdict.ok) {
                 return refuse(verdict.reason);
@@ -5203,11 +5317,20 @@ io.on("connection", (socket) => {
                 return refuse(WATCH_REFUSED.NOT_PLAYING);
             }
 
-            // One match at a time.
-            if (socket.data.watching &&
-                socket.data.watching !== session.matchId) {
-                socket.leave(`match:${socket.data.watching}`);
+            // One match at a time. Rejoining the SAME match (the
+            // leave-and-come-back path) is not a switch and does
+            // not double-count this socket.
+            const previous = socket.data.watching &&
+                socket.data.watching !== session.matchId
+                ? socket.data.watching
+                : null;
+
+            if (previous) {
+                socket.leave(`match:${previous}`);
             }
+
+            const alreadyWatching =
+                socket.data.watching === session.matchId;
 
             socket.data.watching = session.matchId;
             socket.join(room);
@@ -5216,8 +5339,19 @@ io.on("connection", (socket) => {
                 matchId: session.matchId,
                 mode: session.mode,
                 players: session.players.map(publicSeat),
-                currentTurn: session.currentTurn
+                currentTurn: session.currentTurn,
+                watcherCount: countWatchers(there, session.matchId) +
+                    (alreadyWatching ? 0 : 1),
+                broadcastDelaySeconds: broadcastDelaySeconds()
             });
+
+            // The seated players are told someone is watching -
+            // a count, never who.
+            broadcastWatcherCount(session.matchId);
+
+            if (previous) {
+                broadcastWatcherCount(previous);
+            }
 
             console.log(
                 `[watch] user=${watcherId} watching match=${session.matchId}`);
@@ -5249,14 +5383,19 @@ io.on("connection", (socket) => {
         // player out of their own match's room.
         socket.leave(`match:${matchId}`);
 
+        broadcastWatcherCount(matchId);
+
     });
 
-    // ---- QUICK CHAT (2026-12-08) ----
+    // ---- QUICK CHAT (2026-12-08; watcher emotes 2026-12-15) ----
     //
     // One of six fixed phrases, by id (shared/constants/Emotes.js).
-    // Only a seated player of a live match may send one, at most
-    // once every EMOTE_COOLDOWN_MS, and what is relayed is the id
-    // and the VERIFIED sender - never a string from the payload.
+    // A seated player of a live match may send one, and so may an
+    // ADMITTED watcher of that match (§9: emote-only watchers -
+    // fixed phrases, never free text, so no coaching channel), at
+    // most once every EMOTE_COOLDOWN_MS either way. What is
+    // relayed is the id, the VERIFIED sender and whether the
+    // sender is only watching - never a string from the payload.
     // Anything else is dropped without a reply: there is nothing a
     // client needs to be told about a phrase that was not sent.
     //
@@ -5267,7 +5406,14 @@ io.on("connection", (socket) => {
         const game = getPoolGame((data || {}).matchId);
         const userId = socket.data.userId;
 
-        if (!game || !game.isPlayer(userId)) {
+        if (!game) {
+            return;
+        }
+
+        const seated = game.isPlayer(userId);
+        const watchingThis = socket.data.watching === game.matchId;
+
+        if (!seated && !watchingThis) {
             return;
         }
 
@@ -5288,7 +5434,8 @@ io.on("connection", (socket) => {
         io.to(`match:${game.matchId}`).emit("pool:emote", {
             matchId: game.matchId,
             userId,
-            id: emote.id
+            id: emote.id,
+            watcher: !seated
         });
 
     });
