@@ -2705,9 +2705,10 @@ if (!permission.ok) {
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
-    check("S1 fifty-nine migrations - CP248 added none, and "
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    check("S1 sixty migrations - CP248 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 59,
+        migrations.rows[0].n === 60,
         String(migrations.rows[0].n));
 
     const tables = await db.query(
@@ -2780,8 +2781,8 @@ if (!permission.ok) {
     // as S1 - migrations 036-055 added deliberately by later work.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S11 fifty-nine migration files on disk",
-        migrationFiles.length === 59, String(migrationFiles.length));
+    check("S11 sixty migration files on disk",
+        migrationFiles.length === 60, String(migrationFiles.length));
 
     // S12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2818,8 +2819,8 @@ if (!permission.ok) {
     // reason as S1 - migrations 036-055 added deliberately.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S13 the highest migration number is 060",
-        highestMigration === 60, String(highestMigration));
+    check("S13 the highest migration number is 061",
+        highestMigration === 61, String(highestMigration));
 
     // MEASURED, after getting it wrong: the series starts at
     // 000, not 001, and 009 is DELIBERATELY absent. Asserting
@@ -2834,8 +2835,8 @@ if (!permission.ok) {
     // 000 to 055 - 009 is still the only gap, and deliberately so.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S14 the series runs 000 to 060",
-        numbers[0] === 0 && numbers[numbers.length - 1] === 60);
+    check("S14 the series runs 000 to 061",
+        numbers[0] === 0 && numbers[numbers.length - 1] === 61);
 
     check("S15 009 is absent, and deliberately so",
         !numbers.includes(9));

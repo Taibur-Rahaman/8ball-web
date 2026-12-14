@@ -29,9 +29,11 @@
 // reward cannot give USDT, because there is no path that could.
 
 import {
-    DAILY_REWARDS, DAILY_SKIN_POOL, MYSTERY_BOX,
+    DAILY_REWARDS, DAILY_SKIN_POOL,
     dailyRewardFor, cycleDayFor
 } from "../config/rewards.js";
+import { rollMysteryBox } from "../config/badges.js";
+import BadgeService from "./BadgeService.js";
 import { utcDay, daysBetween, liveStreak } from "./StreakService.js";
 import CoinsService from "./CoinsService.js";
 import TemporarySkinService from "./TemporarySkinService.js";
@@ -49,22 +51,18 @@ const fail = (error, extra = {}) => ({ ok: false, error, ...extra });
 
 const dayOf = (value) => String(value).slice(0, 10);
 
-/** Which mystery-box prize a roll picks. Pure, so tests can pin it. */
-export function mysteryBoxPrize(roll) {
-    // roll in [0, 1): first half Coins, second half a skin.
-    if (roll < 0.5) {
-        const index = Math.floor(roll / 0.5 * MYSTERY_BOX.COIN_OPTIONS.length);
-        return {
-            kind: "COINS",
-            coins: MYSTERY_BOX.COIN_OPTIONS[
-                Math.min(index, MYSTERY_BOX.COIN_OPTIONS.length - 1)]
-        };
-    }
-    const index = Math.floor(
-        (roll - 0.5) / 0.5 * MYSTERY_BOX.SKIN_OPTIONS.length);
-    const skin = MYSTERY_BOX.SKIN_OPTIONS[
-        Math.min(index, MYSTERY_BOX.SKIN_OPTIONS.length - 1)];
-    return { kind: "SKIN", skinId: skin.skinId, days: skin.days };
+/**
+ * Which mystery-box prize a roll picks. Pure, so tests can
+ * pin it. The roller itself is shared with the weekly box
+ * (server/config/badges.js rollMysteryBox): COINS 45% /
+ * SKIN 40% / BADGE 10% / AVATAR 5% (OPEN DEFAULT odds,
+ * published in the rewards UI). `subRoll` picks within the
+ * kind; omitted, it is derived from the roll's position
+ * in its slice, so a one-argument call stays deterministic
+ * with the pre-061 mapping.
+ */
+export function mysteryBoxPrize(roll, subRoll = null) {
+    return rollMysteryBox(roll, subRoll);
 }
 
 export default class DailyRewardsService {
@@ -207,25 +205,30 @@ export default class DailyRewardsService {
             }
 
             if (mysteryBox) {
-                if (mysteryBox.kind === "COINS") {
-                    const earned = await CoinsService.earn(
-                        client, userId, mysteryBox.coins,
-                        "MYSTERY_BOX", claimed.rows[0].id);
-                    if (!earned.ok) {
-                        await client.query("ROLLBACK");
-                        return fail(DAILY_ERROR.UNAVAILABLE, { streak });
-                    }
-                    granted.coinsBalance = earned.coins;
-                } else {
-                    const skin = await TemporarySkinService.grant(
-                        client, userId, mysteryBox.skinId, mysteryBox.days,
-                        "MYSTERY_BOX", { now });
-                    if (!skin.ok) {
-                        await client.query("ROLLBACK");
-                        return fail(DAILY_ERROR.UNAVAILABLE, { streak });
-                    }
-                    mysteryBox.expiresAt = skin.expiresAt;
+
+                // One applier for every prize kind (Coins /
+                // skin / badge / avatar, duplicates -> Coins),
+                // inside this claim transaction so the box
+                // grants exactly once with the claim row.
+                const applied = await BadgeService.applyBoxPrize(
+                    client, userId, mysteryBox, {
+                        source: "MYSTERY_BOX",
+                        referenceId: claimed.rows[0].id,
+                        now
+                    });
+
+                if (!applied.ok) {
+                    await client.query("ROLLBACK");
+                    return fail(DAILY_ERROR.UNAVAILABLE, { streak });
                 }
+
+                Object.assign(mysteryBox, applied);
+                delete mysteryBox.ok;
+
+                if (applied.coinsBalance !== undefined) {
+                    granted.coinsBalance = applied.coinsBalance;
+                }
+
             }
 
             await client.query("COMMIT");

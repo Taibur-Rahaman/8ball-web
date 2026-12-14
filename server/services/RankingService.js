@@ -67,6 +67,22 @@ const PUBLIC_COLUMNS = `
     created_at
 `;
 
+/**
+ * The player's first featured badge (plan §3), beside their
+ * name on the leaderboard and their public card. A lateral
+ * join, not a column: user_badges is migration 061, and the
+ * shelf is BadgeService's to write - this only reads slot 1.
+ */
+const FEATURED_BADGE_JOIN = `
+    LEFT JOIN LATERAL (
+        SELECT badge_id AS featured_badge
+        FROM user_badges
+        WHERE user_id = users.id
+          AND featured_position = 1
+        LIMIT 1
+    ) fb ON TRUE
+`;
+
 /** Hard ceiling on one leaderboard page. */
 export const MAX_PAGE_SIZE = 50;
 
@@ -416,7 +432,9 @@ export default class RankingService {
         }
 
         const result = await db.query(
-            `SELECT ${PUBLIC_COLUMNS} FROM users WHERE id = $1`,
+            `SELECT ${PUBLIC_COLUMNS}, fb.featured_badge
+             FROM users ${FEATURED_BADGE_JOIN}
+             WHERE users.id = $1`,
             [userId]
         );
 
@@ -470,8 +488,8 @@ export default class RankingService {
 
         const rows = await db.query(
             `
-            SELECT ${PUBLIC_COLUMNS}
-            FROM users
+            SELECT ${PUBLIC_COLUMNS}, fb.featured_badge
+            FROM users ${FEATURED_BADGE_JOIN}
             WHERE username IS NOT NULL${accountTypeFilter()}
             ORDER BY ${orderBy}
             LIMIT $1 OFFSET $2
@@ -626,7 +644,7 @@ export default class RankingService {
 
         const result = await db.query(
             `
-            SELECT ${PUBLIC_COLUMNS},
+            SELECT ${PUBLIC_COLUMNS}, fb.featured_badge,
                 (
                     SELECT COUNT(*)
                     FROM users ahead
@@ -634,8 +652,8 @@ export default class RankingService {
                     ${accountTypeFilter("ahead.")}
                     AND ${ahead}
                 ) + 1 AS ladder_position
-            FROM users
-            WHERE id = $1
+            FROM users ${FEATURED_BADGE_JOIN}
+            WHERE users.id = $1
             AND username IS NOT NULL
             `,
             [userId]
@@ -822,6 +840,14 @@ export default class RankingService {
             highestStakeUnits: Number(row.highest_stake || 0),
 
             createdAt: row.created_at,
+
+            // The first featured badge (plan §3), only when
+            // the query joined for it - a settlement
+            // progression row does not, and must not claim
+            // the player features nothing.
+            ...(row.featured_badge !== undefined
+                ? { featuredBadge: row.featured_badge || null }
+                : {}),
 
             ...extra
         };

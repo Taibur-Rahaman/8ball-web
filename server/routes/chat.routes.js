@@ -11,6 +11,8 @@ import { announceChatMessage, announceMessageHidden, announceSlowMode } from "..
 //
 //   GET  /api/chat/global          last 50 messages + slowMode
 //   POST /api/chat/global          { text } - post one message
+//   POST /api/chat/global/winning-card { matchId, hideAmount }
+//                                  - §6 winning card, winner-only
 //   POST /api/chat/global/:messageId/report { reason? }
 //   GET  /api/chat/blocks          my block list (usernames)
 //   POST /api/chat/blocks          { username } - block a player
@@ -65,6 +67,10 @@ const STATUS = Object.freeze({
     CANNOT_BLOCK_SELF: 400,
     INVALID_REASON: 400,
     INVALID_MUTE: 400,
+    INVALID_MATCH: 400,
+    MATCH_NOT_FOUND: 404,
+    NOT_WINNER: 403,
+    ALREADY_POSTED: 409,
     UNAVAILABLE: 503
 });
 
@@ -122,6 +128,24 @@ export function createChatRouter({ chatService, db = pool } = {}) {
         announceChatMessage(result.message, {
             authorUserId: req.userId
         });
+        res.set("Cache-Control", "no-store");
+        return res.json({ success: true, message: result.message });
+    }));
+
+    // §6 winning card: the winner posts their settled match to
+    // Global Chat, 1 per match. The body names only the match
+    // and the hide-amount choice - winner, masked opponent and
+    // amount are re-derived server-side in ChatService.
+    router.post("/global/winning-card", guarded(async (req, res) => {
+        const result = await chatService.postWinningCardMessage({
+            userId: req.userId,
+            matchId: req.body && req.body.matchId,
+            hideAmount: Boolean(req.body && req.body.hideAmount)
+        });
+        if (!result.ok) {
+            return refusal(res, result);
+        }
+        announceChatMessage(result.message, {});
         res.set("Cache-Control", "no-store");
         return res.json({ success: true, message: result.message });
     }));

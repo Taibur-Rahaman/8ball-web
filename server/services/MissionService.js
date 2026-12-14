@@ -26,8 +26,19 @@
 // pays through the Postgres Coins ledger only - the mission
 // never sees a wallet, and the reward constant is Coins, so
 // there is no code path that could pay USDT by mistake.
+//
+// A WEEKLY claim also opens the weekly box (plan §3: the
+// weekly-mission box and the 7-day-streak mystery box share
+// one roller - Coins / skin / badge / avatar, duplicates to
+// Coins, odds published in the rewards UI). The box opens
+// AFTER the mission Coins land and is best-effort: a box
+// fault is reported in the result, never un-claims the
+// mission. It needs a database handle, taken from the Coins
+// ledger the service was built with (CoinsLedger.db); a
+// ledger without one simply opens no box.
 
 import { COIN_REASONS } from "./CoinsService.js";
+import BadgeService from "./BadgeService.js";
 
 /** Daily missions. `target` is the count that completes it. */
 export const DAILY_MISSIONS = Object.freeze([
@@ -93,8 +104,12 @@ export default class MissionService {
      *   Postgres Coins ledger). Claims pay through it and
      *   through nothing else.
      * @param {() => number} [options.now]
+     * @param {() => number} [options.random] - weekly box
+     *   roller randomness (server-side only; tests pin it)
      */
-    constructor({ coins, now = () => Date.now() } = {}) {
+    constructor({
+        coins, now = () => Date.now(), random = Math.random
+    } = {}) {
 
         if (!coins) {
             throw new Error("MissionService needs a Coins ledger.");
@@ -102,6 +117,7 @@ export default class MissionService {
 
         this.coins = coins;
         this.now = now;
+        this.random = random;
 
         /**
          * userId -> missionId -> { window, progress, claimed }.
@@ -301,11 +317,49 @@ export default class MissionService {
 
         record.claimed = true;
 
-        return {
+        const result = {
             ok: true,
             rewardCoins: mission.rewardCoins,
             balance: granted.balance
         };
+
+        // The weekly box (see the header). Best-effort after
+        // the Coins: the claim stands whatever the box does.
+        if (mission.kind === "weekly" && this.coins &&
+            this.coins.db &&
+            typeof this.coins.db.query === "function") {
+
+            try {
+
+                const box = await BadgeService.openBox(
+                    this.coins.db, userId, {
+                        source: "WEEKLY_BOX",
+                        random: this.random,
+                        referenceId: `weekly:${mission.id}:${window}`
+                    });
+
+                if (box.ok) {
+                    const { ok, ...prize } = box;
+                    result.box = prize;
+                    if (box.coinsBalance !== undefined) {
+                        result.balance = box.coinsBalance;
+                    }
+                } else {
+                    result.boxError = box.error || "UNAVAILABLE";
+                }
+
+            } catch (error) {
+
+                console.error(
+                    "[missions] weekly box failed for " +
+                    `${userId}: ` + (error && error.message));
+                result.boxError = "UNAVAILABLE";
+
+            }
+
+        }
+
+        return result;
 
     }
 

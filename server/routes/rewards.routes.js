@@ -30,6 +30,7 @@ import DailyRewardsService from "../services/DailyRewardsService.js";
 import TemporarySkinService from "../services/TemporarySkinService.js";
 import BestShotService from "../services/BestShotService.js";
 import BoardDesignService from "../services/BoardDesignService.js";
+import { mysteryBoxOdds } from "../config/badges.js";
 
 const STATUS = Object.freeze({
     UNKNOWN_SKIN: 404,
@@ -124,6 +125,9 @@ export function createRewardsRouter({ db = pool, limiter = null } = {}) {
             todayReward: daily.todayReward,
             nextCycleDay: daily.nextCycleDay,
             mysteryBoxDue: daily.mysteryBoxDue,
+            // Published odds (plan §3): the box table is
+            // shown to the player before opening, never hidden.
+            mysteryBoxOdds: mysteryBoxOdds(),
             practiceTickets: daily.practiceTickets,
             freeChallengeEntries: daily.freeChallengeEntries,
             lastClaim: daily.lastClaim,

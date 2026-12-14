@@ -3865,7 +3865,8 @@ try {
     // 058 added deliberately; count/highest re-pointed 57 -> 58,
     // 009 still the only gap.
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7): 060 added deliberately (059 reserved for level tiers); count 58 -> 59 files, highest 58 -> 60, gaps 009 + 059.
-    check("S10 there are FIFTY-NINE migrations, 060 is the "
+    // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
+    check("S10 there are SIXTY migrations, 061 is the "
         + "highest, 033 is still the deposit disposition migration, "
         + "and there is still no 009",
         await (async () => {
@@ -3876,12 +3877,12 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 59 &&
+            return files.length === 60 &&
                 files[32].startsWith("033_deposit_disposition") &&
                 files[files.length - 1]
                     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                    .startsWith("060_affiliate_tracking") &&
+                    .startsWith("061_badges_avatars") &&
                 !files.some((f) => f.startsWith("009"));
         })());
 

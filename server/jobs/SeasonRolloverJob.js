@@ -25,6 +25,15 @@
 //     with source 'SEASON' (see that method for why it is not a
 //     cue_skin_grants row). Best-effort: a skin failure never
 //     blocks the Coins or the rating reset.
+//   Badge + avatars (plan §3/§4, 2026-12-15): the finishing
+//     tier band's season-stamped badge and the season's
+//     tier-gated avatars (server/config/badges.js), granted
+//     through BadgeService on BOTH the paid and the
+//     already-paid path - idempotent by UNIQUE, so a season
+//     rolled over before migration 061 still grants its
+//     badge on a re-run, and no re-run grants twice.
+//     Best-effort behind a SAVEPOINT in the transactional
+//     path: a badge fault never blocks Coins or the reset.
 //   Frame: the tier's frame id is recorded on the per-player
 //     result this job returns. There is no frame storage yet (no
 //     table, and no migration is in scope for this job), so a
@@ -72,6 +81,7 @@ import CueSkinService from "../services/CueSkinService.js";
 import {
     SEASON_BASE_RATING, seasonIdFor, rolloverPlayers
 } from "../services/SeasonService.js";
+import BadgeService from "../services/BadgeService.js";
 
 export const SEASON_ROLLOVER_ERROR = Object.freeze({
     INVALID_SEASON: "INVALID_SEASON",
@@ -180,7 +190,8 @@ export async function runSeasonRollover(db, {
                 [`season-rollover:${seasonId}`]);
 
             const result = await rolloverOn(client, {
-                seasonId, endsAt, now, coins, grantSeasonSkin
+                seasonId, endsAt, now, coins, grantSeasonSkin,
+                inTransaction: true
             });
 
             await client.query("COMMIT");
@@ -210,7 +221,8 @@ export async function runSeasonRollover(db, {
 }
 
 async function rolloverOn(handle, {
-    seasonId, endsAt, now, coins, grantSeasonSkin
+    seasonId, endsAt, now, coins, grantSeasonSkin,
+    inTransaction = false
 }) {
 
     const ledger = coins || new CoinsLedger(handle);
@@ -235,6 +247,28 @@ async function rolloverOn(handle, {
     const results = [];
     let paid = 0, alreadyPaid = 0, failed = 0;
     let skinsGranted = 0, skinsFailed = 0, totalCoins = 0;
+    let badgesGranted = 0, avatarsGranted = 0;
+
+    // Badge + seasonal avatars for one finisher (see header).
+    // Never throws; returns what was newly granted.
+    const grantCosmetics = async (plan) => {
+
+        const granted = await BadgeService.grantSeasonalGuarded(
+            handle, {
+                userId: plan.userId,
+                seasonId,
+                tier: plan.tier,
+                inTransaction
+            });
+
+        if (granted.badgeId) {
+            badgesGranted += 1;
+        }
+        avatarsGranted += granted.avatarIds.length;
+
+        return granted;
+
+    };
 
     for (const plan of planned) {
 
@@ -263,13 +297,20 @@ async function rolloverOn(handle, {
                 `,
                 [plan.userId, SEASON_BASE_RATING]);
 
+            // Coins were paid by an earlier run; the badge /
+            // avatars may not have been (a season rolled over
+            // before migration 061). Idempotent either way.
+            const cosmetics = await grantCosmetics(plan);
+
             alreadyPaid += 1;
 
             results.push({
                 ...plan,
                 status: "ALREADY_PAID",
                 coinsPaid: 0,
-                skinGranted: false
+                skinGranted: false,
+                badgeGranted: cosmetics.badgeId,
+                avatarsGranted: cosmetics.avatarIds
             });
 
             continue;
@@ -330,6 +371,10 @@ async function rolloverOn(handle, {
             skinsFailed += 1;
         }
 
+        // The tier band's badge + tier-gated seasonal
+        // avatars, best-effort like the skin above.
+        const cosmetics = await grantCosmetics(plan);
+
         // The visible rating resets. The hidden point is never
         // mentioned in any statement here — it is not selected,
         // not updated, not read.
@@ -349,6 +394,8 @@ async function rolloverOn(handle, {
             status: "PAID",
             coinsPaid: plan.reward.coins,
             skinGranted,
+            badgeGranted: cosmetics.badgeId,
+            avatarsGranted: cosmetics.avatarIds,
             ...(skinError ? { skinError } : {})
         });
 
@@ -363,6 +410,8 @@ async function rolloverOn(handle, {
         failed,
         skinsGranted,
         skinsFailed,
+        badgesGranted,
+        avatarsGranted,
         totalCoins,
         results
     };

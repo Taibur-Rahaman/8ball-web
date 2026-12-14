@@ -91,7 +91,11 @@ export const DAILY_SKIN_POOL = Object.freeze({
     7: Object.freeze(["streak-7"])
 });
 
-/** 7 days in a row = a mystery box: temporary skin or Coins, NEVER USDT. */
+/** 7 days in a row = a mystery box (the weekly-mission box
+ *  shares the roller): Coins, temporary skin, badge or
+ *  avatar - NEVER USDT. Odds + badge/avatar pools live in
+ *  server/config/badges.js (MYSTERY_BOX_ODDS, published in
+ *  the rewards UI); the Coin/skin options stay here. */
 export const MYSTERY_BOX = Object.freeze({
     COIN_OPTIONS: Object.freeze([250, 500, 1000]),
     SKIN_OPTIONS: Object.freeze([
@@ -125,7 +129,7 @@ export const TEMP_SKIN_DURATIONS = Object.freeze({
 export const TEMP_SKIN_SOURCES = Object.freeze([
     "DAILY_REWARD", "MATCH_WIN", "WIN_STREAK", "TOURNAMENT",
     "SEASON", "MISSION", "BEST_SHOT", "SKIN_RENTAL", "MYSTERY_BOX",
-    "DEPOSIT_WINDOW", "SPEND_RARITY"
+    "DEPOSIT_WINDOW", "SPEND_RARITY", "WEEKLY_BOX"
 ]);
 
 // ------------------------------------------------------------

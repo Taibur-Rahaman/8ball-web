@@ -35,6 +35,12 @@ import { readPlatformFeeBps } from "./PlatformConfigService.js";
 // behind a SAVEPOINT - tracking never blocks a payout.
 import AffiliateService from "./AffiliateService.js";
 
+// Badges + avatars (plan §3/§4): level-milestone badges
+// inside the settlement transaction behind a SAVEPOINT (a
+// badge fault never rolls back a payout), and the good-shot
+// avatar claim after COMMIT beside the other rewards.
+import BadgeService from "./BadgeService.js";
+
 /**
  * The only match status a settlement may run against.
  *
@@ -592,6 +598,23 @@ export default class MatchSettlementService {
                         }
                     );
 
+                // Level-milestone badges (plan §3), same
+                // transaction, SAVEPOINT-guarded like the
+                // affiliate events below.
+                await BadgeService.grantLevelMilestonesGuarded(
+                    client, [
+                        {
+                            userId: winnerUserId,
+                            level: progression.winner
+                                ? progression.winner.level : 0
+                        },
+                        {
+                            userId: loserUserId,
+                            level: progression.loser
+                                ? progression.loser.level : 0
+                        }
+                    ]);
+
                 await AffiliateService
                     .recordMatchAffiliateEventsGuarded(client, {
                         inTransaction: true,
@@ -616,7 +639,8 @@ export default class MatchSettlementService {
                     // passed for symmetry, the guard inside
                     // refuses it before any query runs.
                     loserStakeUnits: 0,
-                    loserShots: ratedShotsFor(loserUserId)
+                    loserShots: ratedShotsFor(loserUserId),
+                    winnerShots: ratedShotsFor(winnerUserId)
                 });
 
                 return {
@@ -1058,6 +1082,25 @@ export default class MatchSettlementService {
                 }
             );
 
+            // Level-milestone badges (plan §3), same
+            // transaction, SAVEPOINT-guarded: crossing (or
+            // having crossed) a milestone level grants its
+            // badge here, and a badge fault rolls back only
+            // the badges, never the payout above.
+            await BadgeService.grantLevelMilestonesGuarded(
+                client, [
+                    {
+                        userId: winnerUserId,
+                        level: progression.winner
+                            ? progression.winner.level : 0
+                    },
+                    {
+                        userId: loserEscrow.user_id,
+                        level: progression.loser
+                            ? progression.loser.level : 0
+                    }
+                ]);
+
             // Affiliate tracking (plan §7), same transaction,
             // SAVEPOINT-guarded: a tracking fault rolls back
             // only the events, never the payout above. Rake is
@@ -1098,7 +1141,8 @@ export default class MatchSettlementService {
                     ? progression.winner.currentStreak
                     : 0,
                 loserStakeUnits: loserAmount,
-                loserShots: ratedShotsFor(loserEscrow.user_id)
+                loserShots: ratedShotsFor(loserEscrow.user_id),
+                winnerShots: ratedShotsFor(winnerUserId)
             });
 
             return {
@@ -1154,7 +1198,7 @@ export default class MatchSettlementService {
     // attempted - the Coins and streak skin are unaffected.
     static async _grantMatchRewards({
         matchId, winnerUserId, loserUserId, winnerStreak = 0,
-        loserStakeUnits = 0, loserShots = [],
+        loserStakeUnits = 0, loserShots = [], winnerShots = [],
         db = pool
     } = {}) {
 
@@ -1225,6 +1269,35 @@ export default class MatchSettlementService {
                     console.error(
                         "[rewards] best-shot prize failed for match " +
                         `${matchId}: ` + (error && error.message));
+
+                }
+
+            }
+
+            // ---- GOOD-SHOT AVATAR (plan §4) ----
+            // Any settled match, win or lose, any stake: a
+            // shot at/above the measured threshold claims the
+            // shot avatar once, ever (UNIQUE is the guard).
+            // Both seats are checked - the winner's great
+            // shot counts exactly like the loser's. Without a
+            // feed there are no rated shots and nothing is
+            // attempted. Best-effort like everything here.
+            for (const [userId, shots] of [
+                [winnerUserId, winnerShots],
+                [loserUserId, loserShots]
+            ]) {
+
+                if (Array.isArray(shots) && shots.length > 0) {
+
+                    const claim = await BadgeService
+                        .claimGoodShotAvatar(db, userId, shots);
+
+                    if (claim.granted) {
+                        console.log(
+                            "[rewards] good-shot avatar for " +
+                            `${userId} match=${matchId} ` +
+                            `score=${claim.bestScore}`);
+                    }
 
                 }
 

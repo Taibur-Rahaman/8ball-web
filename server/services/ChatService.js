@@ -92,7 +92,8 @@
 // Only the last 24 hours are kept; older rows are deleted
 // whenever the service lists or posts.
 
-import { UNITS_PER_USDT } from "../../src/shared/money.js";
+import { UNITS_PER_USDT, formatUsdt } from "../../src/shared/money.js";
+import { maskUsername } from "../../shared/identity/maskUsername.js";
 
 export const CHAT_CHANNEL_GLOBAL = "global";
 export const CHAT_MAX_BODY = 200;
@@ -209,6 +210,34 @@ export function formatChallengeChatLine(challenge, username, event = "created") 
     return `${name} threw a ${feeUsdt} USDT ${label} challenge — join it from the CHALLENGES board.`;
 }
 
+/**
+ * One line of Global Chat for a winning card (§6, 2026-12-15).
+ * Pure. The opponent arrives ALREADY masked by the caller
+ * (postWinningCardMessage masks server-side - decision 12, the
+ * loser is never named on someone else's card) and the amount
+ * is the server's own MATCH_WIN figure or null when the winner
+ * hid it. No balance, no wallet data, no link: the template
+ * passes validateBody() on its own unless a display name trips
+ * a content rule (handled by the caller's fallback). The
+ * "WINNER: " prefix is how the client styles the card; the row
+ * kind stays 'system' (server speech, not reportable, not
+ * block-filtered) because a distinct kind needs a migration -
+ * 061 is badges', so that waits (flagged in the §6 summary).
+ */
+export const WINNING_CARD_CHAT_PREFIX = "WINNER: ";
+
+export function formatWinningCardChatLine({
+    winnerName, opponentMasked, amountUnits
+} = {}) {
+    const name = String(winnerName || "A player").slice(0, 32);
+    const opp = opponentMasked || "Opponent";
+    const won = Number.isFinite(amountUnits) && amountUnits > 0
+        ? ` and won ${formatUsdt(amountUnits, { group: true })}`
+        : "";
+    return `${WINNING_CARD_CHAT_PREFIX}${name} beat ${opp}${won} — ` +
+        "share your own winning card after a match.";
+}
+
 export class ChatService {
 
     /**
@@ -225,6 +254,12 @@ export class ChatService {
 
         // userId -> { times: number[], lastBody, lastBodyCount }
         this._rate = new Map();
+
+        // Winning cards posted this process: matchId set, the
+        // 1-per-match rate limit (§6). In memory like the
+        // per-minute window: a restart forgets it, and the 24h
+        // chat retention bounds the replay value of that.
+        this._winningCardMatches = new Set();
     }
 
     isSlowMode() {
@@ -502,6 +537,84 @@ export class ChatService {
     }
 
     /**
+     * A winning card in Global Chat (§6, 2026-12-15).
+     * Winner-only, 1 per match. The client sends ONLY a match
+     * id and its hide-amount choice: the server re-derives the
+     * winner, the opponent (masked HERE, never by the client)
+     * and the amount (the MATCH_WIN ledger figure, never a
+     * balance) from its own rows, so a forged request can at
+     * worst re-announce a win that really happened. Like a
+     * challenge card it is server speech: not rate-limited by
+     * the message rules, not muted, not new-account-gated -
+     * its own limit is one per match. A match the server has
+     * no FINISHED row for (practice, unsettled) is refused.
+     *
+     * @param {object} args
+     * @param {string} args.userId - from the verified token only
+     * @param {string} args.matchId
+     * @param {boolean} [args.hideAmount]
+     * @returns {Promise<{ok:true,message}|{ok:false,error}>}
+     */
+    async postWinningCardMessage({ userId, matchId, hideAmount }) {
+        if (typeof matchId !== "string" || matchId.trim() === "") {
+            return { ok: false, error: "INVALID_MATCH" };
+        }
+        if (this._winningCardMatches.has(matchId)) {
+            return { ok: false, error: "ALREADY_POSTED" };
+        }
+        const match = typeof this.store.getWinningCardMatch === "function"
+            ? await this.store.getWinningCardMatch(matchId)
+            : null;
+        if (!match || match.status !== "FINISHED" || !match.winner_id) {
+            return { ok: false, error: "MATCH_NOT_FOUND" };
+        }
+        if (match.winner_id !== userId) {
+            return { ok: false, error: "NOT_WINNER" };
+        }
+        // Claim the one-per-match slot synchronously after the
+        // checks above and before the insert await, so two
+        // concurrent posts for one match cannot both land.
+        if (this._winningCardMatches.has(matchId)) {
+            return { ok: false, error: "ALREADY_POSTED" };
+        }
+        this._winningCardMatches.add(matchId);
+
+        const account = await this.store.getAccount(userId);
+        let winnerName = account?.username || "A player";
+        const opponentMasked =
+            maskUsername(match.opponent_username || "") || "Opponent";
+        const amountUnits = hideAmount === true
+            ? null
+            : (Number.isFinite(Number(match.amount_units))
+                ? Number(match.amount_units) : null);
+        let body = formatWinningCardChatLine({
+            winnerName, opponentMasked, amountUnits
+        });
+        if (this.validateBody(body)) {
+            winnerName = "A player";
+            body = formatWinningCardChatLine({
+                winnerName, opponentMasked, amountUnits
+            });
+        }
+        if (this.validateBody(body)) {
+            this._winningCardMatches.delete(matchId);
+            return { ok: false, error: "INVALID_MESSAGE" };
+        }
+        try {
+            const row = await this.store.insertMessage({
+                userId: null,
+                username: winnerName,
+                body,
+                kind: "system"
+            });
+            return { ok: true, message: publicMessage(row) };
+        } catch (error) {
+            this._winningCardMatches.delete(matchId);
+            throw error;
+        }
+    }
+
+    /**
      * Report one chat message (2026-12-13, plan P5).
      *
      * One report per reporter per message: a repeat is refused
@@ -741,6 +854,35 @@ export class PostgresChatStore {
             [limit]
         );
         return rows.reverse();
+    }
+
+    /**
+     * The winning-card facts for one match (§6): status,
+     * winner, the other seat's username (masked by the
+     * service, never sent raw) and the MATCH_WIN amount the
+     * settlement credited. balance_before/after are NOT
+     * selected - no wallet data leaves this query.
+     */
+    async getWinningCardMatch(matchId) {
+        const { rows } = await this.db.query(
+            `SELECT m.status, m.winner_id,
+                    (SELECT u.username
+                       FROM match_players mp
+                       JOIN users u ON u.id = mp.user_id
+                      WHERE mp.match_id = m.id
+                        AND mp.user_id <> m.winner_id
+                      LIMIT 1) AS opponent_username,
+                    (SELECT wt.amount
+                       FROM wallet_transactions wt
+                      WHERE wt.reference_id = m.id
+                        AND wt.user_id = m.winner_id
+                        AND wt.type = 'MATCH_WIN'
+                      LIMIT 1) AS amount_units
+               FROM matches m
+              WHERE m.id = $1`,
+            [matchId]
+        );
+        return rows[0] || null;
     }
 
     async getMessage(messageId) {

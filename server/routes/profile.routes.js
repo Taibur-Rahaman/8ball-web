@@ -10,6 +10,9 @@ import {
 import RankingService, {
     MAX_PAGE_SIZE
 } from "../services/RankingService.js";
+import BadgeService, {
+    BADGE_ERROR
+} from "../services/BadgeService.js";
 
 // ============================================================
 // PROFILE / LEADERBOARD ROUTES
@@ -22,9 +25,18 @@ import RankingService, {
 // ---- WHAT CANNOT BE WRITTEN ----
 // There is no endpoint that accepts rating, xp, level, wins,
 // losses, streak, winnings or balance. Not "rejects" - does not
-// accept. PATCH /me names the two fields it will read and
-// ignores the rest of the body entirely, so a future field added
-// to users is not silently writable by an old client.
+// accept. PATCH /me names the fields it will read (username,
+// avatar, featuredBadges) and ignores the rest of the body
+// entirely, so a future field added to users is not silently
+// writable by an old client.
+//
+// Avatar + featured badges are ownership-checked server-side
+// (plan §3/§4, 2026-12-15): the original twelve avatars are
+// default-free, an earnable avatar the player does not own
+// is a 403 with the how-to-earn reason, and only owned
+// badges may be featured. Cosmetics are earned in play,
+// never set from a request body beyond choosing among what
+// is already owned.
 //
 // Statistics change in exactly one place: RankingService
 // .applyMatchResult(), inside MatchSettlementService's
@@ -99,13 +111,28 @@ router.get("/me", authenticate, async (req, res) => {
                 error.message);
         }
 
+        // Badges + avatar ownership for the shelf and picker
+        // (plan §3/§4). Beside the profile, like play above:
+        // a failed read leaves it off and the profile still
+        // loads (the picker then shows defaults only).
+        let cosmetics = null;
+
+        try {
+            cosmetics = await BadgeService.profileCosmetics(
+                pool, req.userId);
+        } catch (error) {
+            console.error("[profile] cosmetics read failed:",
+                error.message);
+        }
+
         return res.json({
             success: true,
             profile,
             ...(autoMatchEnabled !== undefined
                 ? { autoMatchEnabled }
                 : {}),
-            ...(play ? { play } : {})
+            ...(play ? { play } : {}),
+            ...(cosmetics ? { cosmetics } : {})
         });
 
     } catch (error) {
@@ -199,7 +226,11 @@ router.get("/leaderboard", authenticate, async (req, res) => {
 // PATCH /api/profile/me
 // ------------------------------------------------------------
 //
-// The ONLY mutating route, and it can reach exactly two columns.
+// The ONLY mutating route. It can reach two users columns
+// (username, avatar) plus the featured-badge shelf, and
+// every value is validated here: username by pattern, avatar
+// by pattern AND catalogue ownership, featured badges by
+// ownership. Nothing else in the body is read.
 
 router.patch("/me", authenticate, async (req, res) => {
 
@@ -247,22 +278,59 @@ router.patch("/me", authenticate, async (req, res) => {
 
     }
 
-    if (updates.length === 0) {
+    const wantsFeatured = body.featuredBadges !== undefined;
+
+    if (updates.length === 0 && !wantsFeatured) {
 
         return res.status(400).json({
             success: false,
             error: "NO_UPDATABLE_FIELDS",
-            message: "Only username and avatar may be changed."
+            message: "Only username, avatar and " +
+                "featuredBadges may be changed."
         });
 
     }
 
     try {
 
-        // Scoped to req.userId from the verified token. A body
-        // carrying someone else's id changes nothing, because no
-        // id from the body appears in this statement.
-        await pool.query(
+        // Avatar ownership (plan §4): a catalogue id the
+        // player has not earned is refused with the
+        // how-to-earn reason; an id outside the catalogue is
+        // refused outright. Checked before any write, so a
+        // refused avatar changes nothing else either.
+        if (typeof body.avatar === "string") {
+
+            const ownership = await BadgeService
+                .checkAvatarOwnership(pool, req.userId, body.avatar);
+
+            if (!ownership.ok) {
+
+                return res.status(
+                    ownership.error ===
+                        BADGE_ERROR.AVATAR_NOT_OWNED ? 403 : 400
+                ).json({
+                    success: false,
+                    error: ownership.error,
+                    message: ownership.reason ||
+                        "That avatar is not available.",
+                    ...(ownership.howToEarn
+                        ? { howToEarn: ownership.howToEarn }
+                        : {})
+                });
+
+            }
+
+        }
+
+        // Featured shelf (plan §3): owned badges only, up to
+        // the shelf limit. When the same request also writes
+        // username/avatar, both writes share ONE transaction:
+        // a taken username must not leave a changed shelf
+        // behind, and a refused shelf must not leave a
+        // changed name.
+        let featuredBadges;
+
+        const writeUsers = (handle) => handle.query(
             `
             UPDATE users
             SET ${updates.join(", ")}, updated_at = NOW()
@@ -271,11 +339,85 @@ router.patch("/me", authenticate, async (req, res) => {
             values
         );
 
+        const featuredRefusal = (featured) => res.status(
+            featured.error === BADGE_ERROR.BADGE_NOT_OWNED
+                ? 403 : 400
+        ).json({
+            success: false,
+            error: featured.error,
+            message: featured.reason ||
+                "Those badges cannot be featured."
+        });
+
+        if (wantsFeatured && updates.length > 0) {
+
+            const client = await pool.connect();
+
+            try {
+
+                await client.query("BEGIN");
+
+                // Scoped to req.userId from the verified
+                // token; no id from the body appears here.
+                await writeUsers(client);
+
+                const featured = await BadgeService
+                    .setFeaturedBadges(
+                        client, req.userId, body.featuredBadges,
+                        { inTransaction: true });
+
+                if (!featured.ok) {
+                    await client.query("ROLLBACK");
+                    return featuredRefusal(featured);
+                }
+
+                await client.query("COMMIT");
+                featuredBadges = featured.featuredBadges;
+
+            } catch (error) {
+
+                try {
+                    await client.query("ROLLBACK");
+                } catch {
+                    // Connection gone; transaction went with it.
+                }
+
+                throw error;
+
+            } finally {
+
+                client.release();
+
+            }
+
+        } else if (wantsFeatured) {
+
+            const featured = await BadgeService.setFeaturedBadges(
+                pool, req.userId, body.featuredBadges);
+
+            if (!featured.ok) {
+                return featuredRefusal(featured);
+            }
+
+            featuredBadges = featured.featuredBadges;
+
+        } else if (updates.length > 0) {
+
+            await writeUsers(pool);
+
+        }
+
         const profile = await RankingService.getProfile(
             pool, req.userId
         );
 
-        return res.json({ success: true, profile });
+        return res.json({
+            success: true,
+            profile,
+            ...(featuredBadges !== undefined
+                ? { featuredBadges }
+                : {})
+        });
 
     } catch (error) {
 
@@ -399,7 +541,25 @@ router.get("/:userId", authenticate, async (req, res) => {
             });
         }
 
-        return res.json({ success: true, profile });
+        // The public shelf: featured badge ids in shelf
+        // order (plan §3). A failed read leaves it off.
+        let featuredBadges;
+
+        try {
+            featuredBadges = await BadgeService
+                .featuredBadgesFor(pool, userId);
+        } catch (error) {
+            console.error("[profile] featured read failed:",
+                error.message);
+        }
+
+        return res.json({
+            success: true,
+            profile,
+            ...(featuredBadges !== undefined
+                ? { featuredBadges }
+                : {})
+        });
 
     } catch (error) {
 
