@@ -125,6 +125,8 @@ const Ws5Client = {
     getReplay: (matchId) => request(`/api/replays/${matchId}`),
     getSlowMoLastShot: (matchId) =>
         request(`/api/replays/${matchId}/slowmo`),
+    getShotClip: (matchId, shotNumber) =>
+        request(`/api/replays/${matchId}/clip/${shotNumber}`),
     shareReplay: (matchId) => request(`/api/replays/${matchId}/share`, {
         method: "POST"
     }),

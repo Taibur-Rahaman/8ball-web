@@ -34,6 +34,7 @@
 
 import { randomUUID } from "node:crypto";
 import { MAX_SHOTS } from "./ShotRecorder.js";
+import { buildShotClip } from "./BestShotClip.js";
 
 /** Most matches kept in memory. */
 export const MAX_REPLAYS = 200;
@@ -201,6 +202,36 @@ export default class ReplayService {
         }
 
         return this.getReplay(matchId);
+
+    }
+
+    /**
+     * Rendered clip spec for ONE recorded shot (the best-shot
+     * prize clip, or any shot a seated player picks): the
+     * deterministic frame sequence from BestShotClip, using the
+     * next shot's recorded table as post-shot endpoints when
+     * the replay has one.
+     */
+    clipForShot(matchId, shotNumber) {
+
+        const replay = this.replays.get(matchId);
+
+        if (!replay) {
+            return { ok: false, error: "REPLAY_NOT_FOUND" };
+        }
+
+        const index = replay.shots.findIndex(
+            (s) => s.n === shotNumber);
+
+        if (index === -1) {
+            return { ok: false, error: "CLIP_NOT_FOUND" };
+        }
+
+        return buildShotClip({
+            matchId,
+            shot: replay.shots[index],
+            nextShot: replay.shots[index + 1] || null
+        });
 
     }
 

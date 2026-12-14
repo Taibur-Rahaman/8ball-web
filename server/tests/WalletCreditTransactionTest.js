@@ -911,6 +911,9 @@ try {
         // extraction lists both. Each is a seated-player read.
         "replays.routes.js GET /:matchId",
         "replays.routes.js GET /:matchId",
+        // 14 Dec 2026: best-shot clip spec read, same seated
+        // guard as slowmo; positions/phases only, no money.
+        "replays.routes.js GET /:matchId/clip/:shotNumber",
         "replays.routes.js GET /:matchId/slowmo",
         "replays.routes.js GET /share/:token",
         "replays.routes.js POST /:matchId/share",

@@ -140,6 +140,32 @@ const CSS = `
     font-size: 14px;
     line-height: 1.5;
 }
+.p3d-replays__table {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 2;
+    max-height: 420px;
+    margin: 8px auto;
+    border: 1px solid var(--rp-line);
+    border-radius: 10px;
+    background: rgba(46, 90, 52, 0.55);
+    overflow: hidden;
+}
+.p3d-replays__ball {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: var(--rp-gold);
+    color: #141414;
+    font-family: var(--rp-body);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+}
+.p3d-replays__ball--cue { background: #F5F2EA; }
 .p3d-replays__status {
     min-height: 18px;
     font-family: var(--rp-body);
@@ -233,6 +259,33 @@ export function coachLineText(line) {
     return text;
 }
 
+/**
+ * Table position -> percent offsets on the clip table.
+ * Play area x in [-2.4, 2.4], z in [-4.8, 4.8] (ShotStatsFeed
+ * POCKETS geometry), clamped so a stray coordinate can never
+ * paint outside the cloth. Pure.
+ */
+export function ballPositionPercent(x, z) {
+    const clamp = (v) => Math.min(100, Math.max(0, v));
+    return {
+        left: clamp(((Number(x) || 0) + 2.4) / 4.8 * 100),
+        top: clamp(((Number(z) || 0) + 4.8) / 9.6 * 100)
+    };
+}
+
+/** One caption line for a clip frame. Pure. */
+export function clipFrameText(clip, frameIndex) {
+    const frames = clip && Array.isArray(clip.frames) ? clip.frames : [];
+    const frame = frames[frameIndex];
+    if (!frame) {
+        return "No clip frame.";
+    }
+    return `Shot ${clip.shotNumber ?? "—"} clip · frame ` +
+        `${frameIndex + 1} of ${frames.length} · ${frame.phase} · ` +
+        `${(frame.tMs / 1000).toFixed(2)}s of ` +
+        `${(clip.durationMs / 1000).toFixed(2)}s`;
+}
+
 export default class ReplaysView {
 
     /**
@@ -257,6 +310,9 @@ export default class ReplaysView {
         this.replay = null;
         this.coach = null;
         this.slowMo = null;
+        this.clip = null;
+        this.clipFrame = 0;
+        this._clipTimer = null;
         this.share = null;
         this.currentShot = 0;
         this.state = "idle";
@@ -406,6 +462,9 @@ export default class ReplaysView {
             this.replay = result.replay;
             this.coach = null;
             this.slowMo = null;
+            this._stopClip();
+            this.clip = null;
+            this.clipFrame = 0;
             this.share = null;
             this.currentShot = 0;
             this.state = "idle";
@@ -432,6 +491,81 @@ export default class ReplaysView {
             return;
         }
         this.slowMo = result;
+        this._render();
+    }
+
+    /**
+     * Loads the rendered clip spec for the currently selected
+     * shot (the best-shot prize clip is the same call with the
+     * prize's shot number) and shows its first frame.
+     */
+    async loadClip() {
+        if (!this.replay) {
+            return;
+        }
+        const shots = Array.isArray(this.replay.shots)
+            ? this.replay.shots : [];
+        const shot = shots[this.currentShot];
+        if (!shot || !Number.isInteger(shot.n)) {
+            this._status("No recorded shot to clip.", "bad");
+            return;
+        }
+        const result = await this._call(
+            () => this.ws5Client.getShotClip(this.matchId, shot.n));
+        if (!result || !result.ok || !result.clip) {
+            this._status(
+                `Clip could not be loaded: ${result && result.reason}`, "bad");
+            return;
+        }
+        this._stopClip();
+        this.clip = result.clip;
+        this.clipFrame = 0;
+        this._render();
+    }
+
+    _stopClip() {
+        if (this._clipTimer !== null) {
+            clearInterval(this._clipTimer);
+            this._clipTimer = null;
+        }
+    }
+
+    /** Plays/pauses the loaded clip frame sequence. */
+    toggleClipPlay() {
+        if (!this.clip || !Array.isArray(this.clip.frames) ||
+            this.clip.frames.length === 0) {
+            return;
+        }
+        if (this._clipTimer !== null) {
+            this._stopClip();
+            this._render();
+            return;
+        }
+        if (this.clipFrame >= this.clip.frames.length - 1) {
+            this.clipFrame = 0;
+        }
+        const fps = Number.isFinite(this.clip.fps) && this.clip.fps > 0
+            ? this.clip.fps : 12;
+        this._clipTimer = setInterval(() => {
+            if (this.clipFrame >= this.clip.frames.length - 1) {
+                this._stopClip();
+                this._render();
+                return;
+            }
+            this.clipFrame += 1;
+            this._render();
+        }, Math.round(1000 / fps));
+        this._render();
+    }
+
+    /** Steps the clip player one frame. */
+    stepClipFrame(delta) {
+        if (!this.clip || !Array.isArray(this.clip.frames)) {
+            return;
+        }
+        this._stopClip();
+        this.clipFrame = Math.max(0, Math.min(
+            this.clip.frames.length - 1, this.clipFrame + delta));
         this._render();
     }
 
@@ -605,6 +739,11 @@ export default class ReplaysView {
         const shareButton = el("button", "p3d-btn", "SHARE REPLAY");
         shareButton.type = "button";
         shareButton.addEventListener("click", () => this.shareReplay());
+        const clipButton = el("button", "p3d-btn", "PLAY SHOT CLIP");
+        clipButton.type = "button";
+        clipButton.disabled = shots.length === 0;
+        clipButton.addEventListener("click", () => this.loadClip());
+        actions.appendChild(clipButton);
         const coachButton = el("button", "p3d-btn", "SHOT COACH");
         coachButton.type = "button";
         coachButton.addEventListener("click", () => this.loadCoach());
@@ -624,6 +763,65 @@ export default class ReplaysView {
                     el("div", "p3d-replays__shot",
                         shotLine(this.slowMo.shot, (id) => this._nameOf(id))));
             }
+        }
+
+        // ---- rendered shot clip ----
+        if (this.clip && Array.isArray(this.clip.frames) &&
+            this.clip.frames.length > 0) {
+            const frame = this.clip.frames[
+                Math.min(this.clipFrame, this.clip.frames.length - 1)];
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__section", "SHOT CLIP"));
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__line",
+                    clipFrameText(this.clip, this.clipFrame)));
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__line p3d-replays__dim",
+                    this.clip.fidelity === "recorded-next-table"
+                        ? "Rendered from the recorded table before " +
+                          "and after the shot."
+                        : "Rendered from the recorded shot; ball " +
+                          "paths between recorded positions are " +
+                          "interpolated, not re-simulated."));
+            const table = el("div", "p3d-replays__table");
+            const place = (node, x, z) => {
+                const pos = ballPositionPercent(x, z);
+                node.style.left = `${pos.left}%`;
+                node.style.top = `${pos.top}%`;
+                table.appendChild(node);
+            };
+            if (frame.cue && frame.cue.visible) {
+                place(el("div",
+                    "p3d-replays__ball p3d-replays__ball--cue"),
+                    frame.cue.x, frame.cue.z);
+            }
+            for (const ball of frame.balls || []) {
+                if (!ball.visible ||
+                    !Number.isInteger(ball.number)) {
+                    continue;
+                }
+                place(el("div", "p3d-replays__ball",
+                    String(ball.number)), ball.x, ball.z);
+            }
+            this.bodyEl.appendChild(table);
+            const clipRow = el("div", "p3d-replays__row");
+            const play = el("button", "p3d-btn",
+                this._clipTimer !== null ? "PAUSE CLIP" : "PLAY CLIP");
+            play.type = "button";
+            play.addEventListener("click", () => this.toggleClipPlay());
+            const prevFrame = el("button", "p3d-btn", "◀ FRAME");
+            prevFrame.type = "button";
+            prevFrame.disabled = this.clipFrame <= 0;
+            prevFrame.addEventListener("click",
+                () => this.stepClipFrame(-1));
+            const nextFrame = el("button", "p3d-btn", "FRAME ▶");
+            nextFrame.type = "button";
+            nextFrame.disabled =
+                this.clipFrame >= this.clip.frames.length - 1;
+            nextFrame.addEventListener("click",
+                () => this.stepClipFrame(1));
+            clipRow.append(play, prevFrame, nextFrame);
+            this.bodyEl.appendChild(clipRow);
         }
 
         // ---- share link ----

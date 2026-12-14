@@ -4,6 +4,9 @@
 //
 //   GET  /api/replays/:matchId          shot-by-shot replay
 //   GET  /api/replays/:matchId/slowmo  slow-mo of the last shot
+//   GET  /api/replays/:matchId/clip/:shotNumber
+//                                       rendered clip spec for
+//                                       one shot (best-shot clip)
 //   POST /api/replays/:matchId/share   mint a share token
 //   GET  /api/replays/share/:token     the shared replay
 //   GET  /api/coach/:matchId           2-3 missed shots with
@@ -111,6 +114,28 @@ export function createReplaysRouter({ replays } = {}) {
         }
 
         return replays.slowMotionLastShot(req.params.matchId);
+
+    }));
+
+    router.get("/:matchId/clip/:shotNumber", guarded((req) => {
+
+        const replay = replays.getReplay(req.params.matchId);
+
+        if (!replay) {
+            return { ok: false, error: "REPLAY_NOT_FOUND" };
+        }
+
+        if (!seated(req, replay)) {
+            return { ok: false, error: "NOT_A_PLAYER" };
+        }
+
+        const shotNumber = Number(req.params.shotNumber);
+
+        if (!Number.isInteger(shotNumber) || shotNumber < 1) {
+            return { ok: false, error: "CLIP_NOT_FOUND" };
+        }
+
+        return replays.clipForShot(req.params.matchId, shotNumber);
 
     }));
 

@@ -21,11 +21,12 @@
 // A single lucky pot in an otherwise poor run wins nothing.
 //
 // ---- CLIP ----
-// The prize stores the match id + shot number, the reference the
-// client uses to show the replay of that shot. No video file is
-// rendered here: actual clip rendering is NOT built (see the
-// workstream summary) — the stored reference is what a replay /
-// clip player would play.
+// The prize stores the match id + shot number; the rendered
+// clip is the deterministic frame spec BestShotClip builds
+// from the recorded shot, fetched from the clip path in the
+// reference (GET /api/replays/:matchId/clip/:shotNumber) and
+// played by ReplaysView. No video file is encoded — see
+// BestShotClip's header for the honest fidelity limits.
 
 import { BEST_SHOT } from "../config/rewards.js";
 import TemporarySkinService from "./TemporarySkinService.js";
@@ -35,6 +36,7 @@ import TemporarySkinService from "./TemporarySkinService.js";
 // the same derivation as live match shots, so a prior match's
 // "good shot" means the same thing as this match's.
 import { summarizeMatchShots } from "./ShotStatsFeed.js";
+import { clipReference } from "./BestShotClip.js";
 
 export const BEST_SHOT_ERROR = Object.freeze({
     NOT_ELIGIBLE: "NOT_ELIGIBLE",
@@ -296,9 +298,9 @@ export default class BestShotService {
             skinDays: BEST_SHOT.SKIN_DAYS,
             expiresAt: granted.expiresAt,
             score: best.score,
-            // The clip reference: match + shot number, for the
-            // replay/clip player to show. No video is rendered here.
-            clip: { matchId, shotNumber: Number.isInteger(best.n) ? best.n : null }
+            // The clip reference: match + shot number + the
+            // path the rendered clip spec is fetched from.
+            clip: clipReference(matchId, best.n)
         };
 
     }
@@ -340,7 +342,7 @@ export default class BestShotService {
                 expiresAt: row.expires_at instanceof Date
                     ? row.expires_at.toISOString()
                     : String(row.expires_at),
-                clip: { matchId: row.match_id, shotNumber: row.shot_number }
+                clip: clipReference(row.match_id, row.shot_number)
             }
         };
 
