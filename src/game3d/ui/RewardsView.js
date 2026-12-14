@@ -460,7 +460,13 @@ export default class RewardsView {
                 card.appendChild(this._el("div", "p3d-rewards__name", design.name));
                 card.appendChild(this._el(
                     "div", "p3d-rewards__sub",
-                    design.owned ? "Owned — permanent" : formatUsdt(design.priceUnits)));
+                    // Contest winner on the main board (2026-12-14):
+                    // featured until the next winner is decided.
+                    design.featured
+                        ? "Contest winner — main board"
+                        : design.source === "CONTEST"
+                            ? "Contest winner — permanent"
+                            : design.owned ? "Owned — permanent" : formatUsdt(design.priceUnits)));
                 const action = this._el(
                     "button", "p3d-btn p3d-rewards__action",
                     design.owned ? "OWNED"

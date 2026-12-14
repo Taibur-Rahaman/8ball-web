@@ -19,6 +19,22 @@
 // plan (votes vs admin pick) — the code records the method used
 // on the winning entry, it does not settle the question.
 //
+// ---- CONTEST WINNER -> MAIN BOARD (2026-12-14) ----
+// pickWinner() now also puts the winning design on the main
+// board: in the same transaction it grants the winner a
+// board_design_purchases row (source CONTEST, price 0, design
+// id contestDesignId(entryId)) and list() serves every decided
+// winner as a permanent, free design for every player, with
+// the most recently decided winner flagged featured/mainBoard.
+// No wallet or ledger row is ever written — the grant is a
+// look, not money (deposits/payouts posture untouched).
+// PM DEFAULTS (2026-12-14, Sir has not set these): the featured
+// spot lasts until the next winner is decided (no fixed
+// duration); a superseded winner stays in the catalog as a
+// permanent free design but loses the featured flag. There is
+// still no artwork upload, so the featured design is its name
+// (+ contest entry reference), not rendered table art.
+//
 // ---- ELITE GIFT ----
 // A player who plays very well AND spends very well occasionally
 // gets a premium board free. grantEliteGift() records the gift
@@ -51,6 +67,25 @@ const isUser = (userId) =>
 
 const PURCHASE_LEDGER_TYPE = "PURCHASE";
 
+/**
+ * The main-board design id for a contest entry. Deterministic
+ * from the entry id, so re-deciding/replaying a winner always
+ * names the same design and the (user_id, design_id) unique
+ * guard makes the grant idempotent. "contest-" + 16 chars fits
+ * the board_design_purchases design check (^[a-z0-9-]{1,24}$).
+ */
+export function contestDesignId(entryId) {
+
+    if (typeof entryId !== "string") {
+        return null;
+    }
+
+    const slug = entryId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16);
+
+    return slug ? `contest-${slug}` : null;
+
+}
+
 export default class BoardDesignService {
 
     /** The catalog as this player sees it, with what they own. */
@@ -67,14 +102,56 @@ export default class BoardDesignService {
 
         const ownedIds = new Set(owned.rows.map((row) => row.design_id));
 
+        // Decided contest winners join the main-board catalog for
+        // every player (free, permanent). Most recently decided
+        // first: the winner's CONTEST grant row is written in the
+        // pickWinner transaction, so its created_at IS the
+        // decision time; the design id is recomputed in SQL the
+        // same way contestDesignId() derives it. A winner decided
+        // before this wiring has no grant row yet and sorts last
+        // until pickWinner is replayed for it (which heals it).
+        const winners = await db.query(
+            `
+            SELECT e.id, e.design_name, e.decided_by
+            FROM board_contest_entries e
+            LEFT JOIN board_design_purchases p
+                ON p.user_id = e.user_id
+                AND p.source = 'CONTEST'
+                AND p.design_id =
+                    'contest-' || substr(replace(e.id::text, '-', ''), 1, 16)
+            WHERE e.status = 'WINNER'
+            ORDER BY p.created_at DESC NULLS LAST, e.created_at DESC
+            `
+        );
+
+        const contestDesigns = winners.rows.map((row, index) => ({
+            id: contestDesignId(row.id),
+            name: row.design_name,
+            priceUnits: 0,
+            owned: true,
+            source: "CONTEST",
+            contestEntryId: row.id,
+            decidedBy: row.decided_by,
+            // PM DEFAULT (2026-12-14): only the latest winner is
+            // the featured main board, until the next decision.
+            featured: index === 0,
+            mainBoard: index === 0
+        }));
+
         return {
             ok: true,
-            designs: BOARD_DESIGNS.map((design) => ({
-                id: design.id,
-                name: design.name,
-                priceUnits: design.priceUnits,
-                owned: isFreeBoardDesign(design) || ownedIds.has(design.id)
-            }))
+            designs: [
+                ...BOARD_DESIGNS.map((design) => ({
+                    id: design.id,
+                    name: design.name,
+                    priceUnits: design.priceUnits,
+                    owned: isFreeBoardDesign(design) || ownedIds.has(design.id)
+                })),
+                ...contestDesigns
+            ],
+            mainBoardDesignId: contestDesigns.length > 0
+                ? contestDesigns[0].id
+                : null
         };
 
     }
@@ -285,16 +362,27 @@ export default class BoardDesignService {
     }
 
     /**
-     * Declares a contest winner. `method` is "VOTES" or
+     * Declares a contest winner AND puts the winning design on
+     * the main board (2026-12-14). `method` is "VOTES" or
      * "ADMIN_PICK" and is recorded on the entry — the plan leaves
      * which method decides OPEN, so the method is always visible.
-     * The winner's design becomes a purchase row with source
-     * CONTEST (price 0); making it "the main board" in the game
-     * is a separate, unbuilt step (see the summary).
+     *
+     * One transaction: mark WINNER + grant the winner the design
+     * (board_design_purchases, source CONTEST, price 0). list()
+     * then serves it to every player as the featured main-board
+     * design. No wallet/ledger write anywhere in this path.
+     *
+     * Idempotent: re-deciding an already-decided entry changes
+     * nothing (the first recorded method stands), replays the
+     * same deterministic design id, and the unique
+     * (user_id, design_id) guard keeps exactly one grant row.
+     * Replaying a winner decided before this wiring heals its
+     * missing grant row.
      */
     static async pickWinner(db, entryId, method = "VOTES") {
 
-        if (typeof entryId !== "string" || !entryId) {
+        if (typeof entryId !== "string" || !entryId ||
+            !contestDesignId(entryId)) {
             return fail(BOARD_ERROR.UNKNOWN_ENTRY);
         }
 
@@ -302,27 +390,97 @@ export default class BoardDesignService {
             return fail(BOARD_ERROR.INVALID_ENTRY);
         }
 
-        const entry = await db.query(
-            "SELECT id, user_id, design_name FROM board_contest_entries WHERE id = $1",
-            [entryId]
-        );
+        const designId = contestDesignId(entryId);
+        const client = typeof db.connect === "function"
+            ? await db.connect()
+            : null;
+        const query = client
+            ? (sql, params) => client.query(sql, params)
+            : (sql, params) => db.query(sql, params);
 
-        if (entry.rows.length === 0) {
-            return fail(BOARD_ERROR.UNKNOWN_ENTRY);
+        try {
+
+            if (client) {
+                await client.query("BEGIN");
+            }
+
+            const entry = await query(
+                "SELECT id, user_id, design_name, status, decided_by " +
+                "FROM board_contest_entries WHERE id = $1 FOR UPDATE",
+                [entryId]
+            );
+
+            if (entry.rows.length === 0) {
+                if (client) {
+                    await client.query("ROLLBACK");
+                }
+                return fail(BOARD_ERROR.UNKNOWN_ENTRY);
+            }
+
+            const row = entry.rows[0];
+            const alreadyDecided = row.status === "WINNER";
+            const decidedBy = alreadyDecided && row.decided_by
+                ? row.decided_by
+                : method;
+
+            if (!alreadyDecided) {
+                await query(
+                    "UPDATE board_contest_entries SET status = 'WINNER', decided_by = $2 WHERE id = $1",
+                    [entryId, method]
+                );
+            }
+
+            const granted = await query(
+                `
+                INSERT INTO board_design_purchases
+                    (user_id, design_id, price_units, source)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT (user_id, design_id) DO NOTHING
+                RETURNING id
+                `,
+                [row.user_id, designId, 0, "CONTEST"]
+            );
+
+            if (client) {
+                await client.query("COMMIT");
+            }
+
+            return {
+                ok: true,
+                entryId,
+                method: decidedBy,
+                winnerUserId: row.user_id,
+                designName: row.design_name,
+                designId,
+                // A fresh decision (or a healed legacy grant) is
+                // the featured main board now; replaying a
+                // superseded winner does not steal the spot back —
+                // list() is the authority on who is featured.
+                featured: !alreadyDecided || granted.rows.length > 0,
+                mainBoard: !alreadyDecided || granted.rows.length > 0,
+                alreadyDecided,
+                granted: granted.rows.length > 0
+            };
+
+        } catch (error) {
+
+            if (client) {
+                try {
+                    await client.query("ROLLBACK");
+                } catch {
+                    // the connection is gone; the transaction went with it
+                }
+            }
+
+            throw error;
+
+        } finally {
+
+            if (client) {
+                client.release();
+            }
+
         }
-
-        await db.query(
-            "UPDATE board_contest_entries SET status = 'WINNER', decided_by = $2 WHERE id = $1",
-            [entryId, method]
-        );
-
-        return {
-            ok: true,
-            entryId,
-            method,
-            winnerUserId: entry.rows[0].user_id,
-            designName: entry.rows[0].design_name
-        };
 
     }
 

@@ -167,6 +167,36 @@ section("B. the section draws what the server sent");
     view.destroy();
 }
 
+{
+    // 2026-12-14: contest winner featured on the main board.
+    const doc = makeDocument();
+    const client = makeClient(null, {
+        me: makeMe({
+            boards: [
+                { id: "classic-green", name: "Classic Green", priceUnits: 0, owned: true },
+                {
+                    id: "contest-abc123", name: "Dragon Wood", priceUnits: 0,
+                    owned: true, source: "CONTEST", featured: true, mainBoard: true
+                },
+                {
+                    id: "contest-def456", name: "Legacy Oak", priceUnits: 0,
+                    owned: true, source: "CONTEST", featured: false, mainBoard: false
+                }
+            ]
+        })
+    });
+    const view = new RewardsView({
+        rewardsClient: client, document: doc, ...noTimers
+    });
+    await view.refresh();
+    const text = allText(view.element);
+    check("B9 the contest winner is labelled as the main board",
+        text.includes("Dragon Wood") &&
+        text.includes("Contest winner — main board") &&
+        text.includes("Contest winner — permanent"), text);
+    view.destroy();
+}
+
 section("C. claimed today, and the two-tap board purchase");
 
 {

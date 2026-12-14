@@ -271,7 +271,12 @@ class FakeDb {
             if (this.boardPurchases.has(key)) {
                 return { rows: [], rowCount: 0 };
             }
-            this.boardPurchases.set(key, { price_units: params[2], source: params[3] });
+            this.boardPurchases.set(key, {
+                price_units: params[2], source: params[3],
+                // 2026-12-14: grant time orders contest winners
+                // (most recently decided = featured main board).
+                created_at: ++this.entrySeq
+            });
             return { rows: [{ id: `board-${this.boardPurchases.size}` }], rowCount: 1 };
         }
         if (q.includes("INSERT INTO board_contest_entries")) {
@@ -279,7 +284,8 @@ class FakeDb {
             const id = `entry-${this.entrySeq}`;
             this.contestEntries.set(id, {
                 id, user_id: params[0], design_name: params[1],
-                description: params[2], votes: 0, status: "SUBMITTED", decided_by: null
+                description: params[2], votes: 0, status: "SUBMITTED", decided_by: null,
+                created_at: this.entrySeq
             });
             return { rows: [{ id, design_name: params[1], description: params[2], votes: 0, status: "SUBMITTED" }], rowCount: 1 };
         }
@@ -297,6 +303,29 @@ class FakeDb {
                 entry.votes += 1;
             }
             return { rows: [], rowCount: 1 };
+        }
+        // 2026-12-14: decided winners for the main-board catalog
+        // (BoardDesignService.list). Most recently decided first:
+        // the winner's CONTEST grant time, nulls last.
+        if (q.includes("FROM board_contest_entries e")) {
+            const designIdOf = (id) =>
+                `contest-${String(id).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16)}`;
+            const grantAt = (e) => {
+                const grant = this.boardPurchases.get(`${e.user_id}|${designIdOf(e.id)}`);
+                return grant && grant.source === "CONTEST" ? grant.created_at : null;
+            };
+            const rows = [...this.contestEntries.values()]
+                .filter((e) => e.status === "WINNER")
+                .sort((a, b) => {
+                    const ga = grantAt(a);
+                    const gb = grantAt(b);
+                    if (ga === null && gb !== null) return 1;
+                    if (gb === null && ga !== null) return -1;
+                    if (ga !== null && gb !== null && ga !== gb) return gb - ga;
+                    return (b.created_at || 0) - (a.created_at || 0);
+                })
+                .map((e) => ({ id: e.id, design_name: e.design_name, decided_by: e.decided_by }));
+            return { rows, rowCount: rows.length };
         }
         if (q.includes("FROM board_contest_entries") && q.includes("ORDER BY")) {
             const rows = [...this.contestEntries.values()]
@@ -729,6 +758,40 @@ section("G. board designs: permanent purchase, contest, elite gift");
     const badGift = await BoardDesignService.grantEliteGift(db, CAT, "classic-green", "free board");
     check("G10 the free board cannot be an elite gift",
         !badGift.ok && badGift.error === "UNKNOWN_DESIGN");
+
+    // 2026-12-14: contest winner -> main board.
+    const bobBoards = await BoardDesignService.list(db, BOB);
+    const featured = bobBoards.designs.find((d) => d.featured);
+    check("G11 the winner is featured on the main board for every player",
+        winner.designId === featured.id && featured.name === "Dragon Wood" &&
+        featured.owned === true && featured.priceUnits === 0 &&
+        featured.mainBoard === true &&
+        bobBoards.mainBoardDesignId === winner.designId,
+        JSON.stringify(featured));
+
+    check("G12 the winner holds exactly one free CONTEST grant row",
+        [...db.boardPurchases.entries()].filter(([key, row]) =>
+            key === `${ANN}|${winner.designId}` &&
+            row.source === "CONTEST" && row.price_units === 0).length === 1);
+
+    const walletTxBefore = db.walletTx.length;
+    const replay = await BoardDesignService.pickWinner(db, entry.entry.id, "ADMIN_PICK");
+    check("G13 re-deciding is idempotent: same design, first method stands, no new grant",
+        replay.ok && replay.alreadyDecided === true &&
+        replay.designId === winner.designId && replay.method === "VOTES" &&
+        replay.granted === false &&
+        [...db.boardPurchases.keys()].filter((k) => k.endsWith(winner.designId)).length === 1 &&
+        db.walletTx.length === walletTxBefore,
+        JSON.stringify(replay));
+
+    const loser = await BoardDesignService.submitContestEntry(db, BOB, {
+        name: "Plain Pine", description: "Not picked."
+    });
+    const afterLoser = await BoardDesignService.list(db, CAT);
+    check("G14 a non-winner entry is never featured or listed as a design",
+        loser.ok &&
+        !afterLoser.designs.some((d) => d.name === "Plain Pine") &&
+        afterLoser.designs.filter((d) => d.featured).length === 1);
 }
 
 section("H. wiring: migration, routes, client");
