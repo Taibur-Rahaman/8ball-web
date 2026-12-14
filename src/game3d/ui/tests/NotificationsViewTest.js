@@ -435,6 +435,10 @@ section("D. wiring: views, menus, main3d");
         "BACK TO LOBBY button is hidden like the other pages",
         /\[VIEW\.NOTIFICATIONS\]: "notifications"/.test(main) &&
         /seasonsView, clubsView, replaysView, notificationsView\]\)/.test(main));
+    // 2026-12-15: registration without mounting shipped this
+    // page unreachable. Pin the mount itself.
+    check("D11 main3d mounts the view into the container",
+        /notificationsView\.mount\(container\);/.test(main));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

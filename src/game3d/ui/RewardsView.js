@@ -189,6 +189,34 @@ export function dailyRewardText(reward) {
 
 }
 
+/**
+ * The published box odds, one line (plan §3: mystery is not
+ * hidden odds). Rendered from the server's table, as sent.
+ * Pure.
+ */
+export function mysteryBoxOddsText(odds) {
+
+    if (!Array.isArray(odds) || odds.length === 0) {
+        return "";
+    }
+
+    const labels = {
+        COINS: "Coins", SKIN: "cue skin",
+        BADGE: "badge", AVATAR: "avatar"
+    };
+
+    const parts = odds
+        .filter((row) => row && labels[row.kind] &&
+            Number.isFinite(row.percent))
+        .map((row) => `${labels[row.kind]} ${row.percent}%`);
+
+    return parts.length > 0
+        ? `Mystery & weekly box odds: ${parts.join(" · ")}. ` +
+            "A duplicate badge or avatar becomes Coins."
+        : "";
+
+}
+
 export default class RewardsView {
 
     /**
@@ -398,6 +426,15 @@ export default class RewardsView {
         claim.disabled = Boolean(me.claimedToday || this.busy);
         claim.addEventListener("click", () => this._claim());
         daily.appendChild(claim);
+
+        // Published box odds, before opening (plan §3).
+        const oddsText = mysteryBoxOddsText(me.mysteryBoxOdds);
+
+        if (oddsText) {
+            daily.appendChild(this._el(
+                "div", "p3d-rewards__sub", oddsText));
+        }
+
         this.element.appendChild(daily);
 
         // ---- best-shot prize ----

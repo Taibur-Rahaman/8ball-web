@@ -2,9 +2,12 @@
 // CHOOSING AN AVATAR (2026-12-08)
 // ============================================================
 //
-// Twelve drawn avatars, picked in the profile, stored by the server
+// Drawn avatars, picked in the profile, stored by the server
 // as a short id, shown on the profile, the leaderboard and the
-// match cards.
+// match cards. RE-BASELINED 2026-12-15 (plan §4): the original
+// twelve are default-free forever; five earnable avatars joined
+// (2 seasonal, 2 box, 1 good-shot), shown locked with
+// how-to-earn until owned.
 //
 // Run: node src/game3d/ui/tests/AvatarTest.js
 
@@ -14,7 +17,7 @@ import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "../avatars.js";
 import ProfileView from "../ProfileView.js";
 
 import {
-    makeDocument, allText, makeProfileClient
+    makeDocument, allText, makeProfileClient, PROFILE
 } from "./ProgressionUiTestSupport.js";
 
 let passed = 0;
@@ -41,13 +44,16 @@ console.log("\nCHOOSING AN AVATAR\n");
 section("A. the set");
 
 {
-    check("A1 twelve avatars", AVATAR_IDS.length === 12);
+    check("A1 seventeen avatars: twelve default-free + five earnable",
+        AVATAR_IDS.length === 17 &&
+        AVATAR_IDS.filter((id) => AVATARS[id].tier === "default")
+            .length === 12);
     check("A2 every id is one the server accepts (PATCH /api/profile/me's pattern)",
         AVATAR_IDS.every((id) => /^[a-z0-9-]{1,24}$/.test(id)) &&
         /AVATAR_PATTERN = \/\^\[a-z0-9-\]\{1,24\}\$\//.test(read("../../../../server/routes/profile.routes.js")));
     check("A3 each has a name and its own drawing",
         AVATAR_IDS.every((id) => AVATARS[id].name.length > 2 && AVATARS[id].svg.startsWith("<svg")) &&
-        new Set(AVATAR_IDS.map((id) => AVATARS[id].svg)).size === 12);
+        new Set(AVATAR_IDS.map((id) => AVATARS[id].svg)).size === 17);
     check("A4 the drawings load nothing: no script, link, image or outside address",
         AVATAR_IDS.every((id) => !/<script|<image|href|url\(\s*["']?http|on\w+=/i.test(AVATARS[id].svg)));
     check("A5 only ids from the set count; object keys such as constructor do not",
@@ -106,8 +112,8 @@ section("C. picking one in the profile");
         Object.keys(view.avatarButtons).length === 0);
 
     view.avatarToggle.click();
-    check("C2 opening shows the twelve and an initials choice, each named for a screen reader",
-        Object.keys(view.avatarButtons).length === 13 && view.avatarButtons.initials &&
+    check("C2 opening shows the seventeen and an initials choice, each named for a screen reader",
+        Object.keys(view.avatarButtons).length === 18 && view.avatarButtons.initials &&
         view.avatarButtons.shark.getAttribute("aria-label") === "Shark" &&
         view.avatarToggle.textContent === "DONE");
 
@@ -171,6 +177,79 @@ section("D. where it is seen");
         /avatar: typeof player\.avatar === "string" &&\s*\/\^\[a-z0-9-\]\{1,24\}\$\/\.test\(player\.avatar\)\s*\? player\.avatar\s*: null/.test(server));
     check("D5 the gameplay code is untouched by avatars",
         !/avatar/i.test(read("../../gameplay/GameplayScene.js").replace(/\/\/.*$/gm, "")));
+}
+
+section("E. locked picker + badge shelf (plan §3/§4)");
+
+{
+    const cosmetics = {
+        badges: [
+            { id: "level-10", name: "Level 10", rarity: "common",
+                earnType: "level", seasonId: null,
+                featuredPosition: 1 },
+            { id: "season-gold-2026-12",
+                name: "Season Gold 2026-12", rarity: "epic",
+                earnType: "season", seasonId: "2026-12",
+                featuredPosition: null }
+        ],
+        featuredBadges: ["level-10"],
+        avatars: AVATAR_IDS.map((id) => ({
+            id,
+            name: AVATARS[id].name,
+            tier: AVATARS[id].tier,
+            howToEarn: AVATARS[id].howToEarn,
+            owned: AVATARS[id].tier === "default" ||
+                id === "season-laurel",
+            seasonId: id === "season-laurel" ? "2026-12" : null
+        }))
+    };
+
+    const saves = [];
+    const client = makeProfileClient({
+        profile: { ok: true, profile: PROFILE, cosmetics }
+    });
+    client.updateProfile = async (body) => {
+        saves.push(body);
+        return body.featuredBadges
+            ? { ok: true, featuredBadges: body.featuredBadges }
+            : { ok: true, profile: { avatar: body.avatar } };
+    };
+
+    const view = new ProfileView({
+        profileClient: client, document: makeDocument()
+    });
+    await view.refresh();
+    view.avatarToggle.click();
+
+    check("E1 locked avatars are greyed, disabled, explained",
+        view.avatarButtons["box-phoenix"].disabled === true &&
+        /locked/.test(view.avatarButtons["box-phoenix"]
+            .getAttribute("aria-label")) &&
+        /Mystery or weekly box/.test(allText(view.element)) &&
+        view.avatarButtons.crown.disabled === false);
+
+    check("E2 owned seasonal avatar keeps its season stamp",
+        view.avatarButtons["season-laurel"].disabled === false &&
+        /Season 2026-12/.test(allText(view.element)));
+
+    await view.chooseAvatar("box-phoenix");
+    check("E3 choosing a locked avatar sends nothing, explains",
+        saves.length === 0 &&
+        /Mystery or weekly box/.test(allText(view.element)));
+
+    check("E4 featured shelf shows under LEVEL/RATING/UID",
+        view.shelfEl && view.shelfEl.children.length === 3 &&
+        view.shelfEl.children[0].innerHTML.startsWith("<svg") &&
+        !view.shelfEl.children[1].innerHTML &&
+        /Level 10/.test(allText(view.element)) &&
+        /Season Gold 2026-12/.test(allText(view.element)));
+
+    await view.toggleFeaturedBadge("season-gold-2026-12");
+    check("E5 tapping an owned badge features it via the server",
+        JSON.stringify(saves[saves.length - 1]) ===
+            JSON.stringify({ featuredBadges:
+                ["level-10", "season-gold-2026-12"] }) &&
+        view.shelfEl.children[1].innerHTML.startsWith("<svg"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

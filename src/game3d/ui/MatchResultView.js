@@ -1,6 +1,10 @@
 import { formatUsdt } from "../../shared/money.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { playCoinFlow } from "./CoinFlow.js";
+import {
+    buildWinningCardModel, winningCardPngBlob, shareWinningCard,
+    downloadWinningCard, whatsAppShareUrl, facebookShareUrl
+} from "./winningCard.js";
 
 // ============================================================
 // MATCH RESULT VIEW
@@ -188,6 +192,21 @@ const CSS = `
 }
 .p3d-result__challenge-status--bad { color: #FF8A7A; opacity: 1; }
 .p3d-result__challenge-status--good { color: #C6FF5A; opacity: 1; }
+/* §6 winning card share: winner-only, settled-only. */
+.p3d-result__share { margin-top: 14px; }
+.p3d-result__share-toggle {
+    display: flex; gap: 8px; align-items: center;
+    justify-content: center; font-size: 13px; opacity: 0.85;
+    margin-top: 10px; cursor: pointer;
+}
+.p3d-result__share-row {
+    display: flex; gap: 8px; justify-content: center;
+    flex-wrap: wrap; margin-top: 10px;
+}
+.p3d-result__share-row .p3d-btn { min-height: 44px; }
+.p3d-result__share-status {
+    margin-top: 8px; min-height: 18px; font-size: 13px; opacity: 0.75;
+}
 @media (max-width: 900px) {
     .p3d-result .p3d-over__card {
         width: 100vw;
@@ -322,6 +341,15 @@ export default class MatchResultView {
         // was seated and who is reported.
         this.reportClient = options.reportClient || null;
         this._reportBusy = false;
+
+        // §6 WINNING CARD. { getInviteLink(), postToChat(matchId,
+        // hideAmount), openUrl(url), copyText(text) } or null to
+        // use the default network clients (loaded lazily so this
+        // view stays DOM/network-free in tests). Injectable so
+        // the suite drives every share path without a browser.
+        this.winningCardClient = options.winningCardClient || null;
+        this._shareBusy = false;
+        this._inviteLink = null;
 
         this.payload = null;
         this.won = false;
@@ -1111,6 +1139,255 @@ export default class MatchResultView {
 
     }
 
+    // ---------------------------------------------------------
+    // §6 WINNING CARD + SHARE (2026-12-15)
+    // ---------------------------------------------------------
+    //
+    // Winner-only and settled-only: the pending card and the
+    // loser's card never offer it (a card claiming a win the
+    // server has not settled, or someone else's win, is exactly
+    // what this must not produce). Amount shown by default with
+    // a per-share hide toggle (flagged default). The PNG is
+    // rendered on tap from winningCard.js; the invite link is
+    // the sharer's affiliate link, fetched once per card.
+
+    _canShareWinningCard() {
+        return this.won && !this.pending && Boolean(this.payload);
+    }
+
+    _buildShare() {
+
+        this.shareEl = null;
+        this.shareStatusEl = null;
+        this.hideAmountInput = null;
+        this._inviteLink = null;
+        this._shareBusy = false;
+
+        if (!this._canShareWinningCard()) {
+            return null;
+        }
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const wrap = el("div", "p3d-result__share");
+
+        this.shareButton = el(
+            "button", "p3d-btn p3d-result__share-main",
+            "SHARE WINNING CARD");
+        this.shareButton.type = "button";
+        this.shareButton.addEventListener("click", () => this._shareCard());
+        wrap.appendChild(this.shareButton);
+
+        // Hide-amount toggle: unchecked = amount shown (default).
+        const toggle = el("label", "p3d-result__share-toggle");
+        this.hideAmountInput = el("input", "p3d-result__hide-amount");
+        this.hideAmountInput.type = "checkbox";
+        this.hideAmountInput.checked = false;
+        toggle.append(
+            this.hideAmountInput,
+            el("span", null, "Hide amount on card"));
+        wrap.appendChild(toggle);
+
+        const row = el("div", "p3d-result__share-row");
+        const mk = (cls, label, fn) => {
+            const b = el("button", `p3d-btn p3d-btn--ghost ${cls}`, label);
+            b.type = "button";
+            b.addEventListener("click", fn);
+            row.appendChild(b);
+            return b;
+        };
+        this.downloadCardButton = mk(
+            "p3d-result__share-download", "DOWNLOAD PNG",
+            () => this._downloadCard());
+        this.copyLinkButton = mk(
+            "p3d-result__share-copy", "COPY INVITE LINK",
+            () => this._copyInviteLink());
+        this.whatsAppButton = mk(
+            "p3d-result__share-whatsapp", "WHATSAPP",
+            () => this._openSharer("whatsapp"));
+        this.facebookButton = mk(
+            "p3d-result__share-facebook", "FACEBOOK",
+            () => this._openSharer("facebook"));
+        this.chatCardButton = mk(
+            "p3d-result__share-chat", "POST TO GLOBAL CHAT",
+            () => this._postCardToChat());
+        wrap.appendChild(row);
+
+        this.shareStatusEl = el("div", "p3d-result__share-status", "");
+        wrap.appendChild(this.shareStatusEl);
+
+        this.shareEl = wrap;
+        return wrap;
+
+    }
+
+    _setShareStatus(text) {
+        if (this.shareStatusEl) {
+            this.shareStatusEl.textContent = text || "";
+        }
+    }
+
+    async _winningClient() {
+        if (this.winningCardClient) {
+            return this.winningCardClient;
+        }
+        if (!this._defaultWinningClient) {
+            const [{ default: AffiliateClient },
+                { default: ChatClient }] = await Promise.all([
+                import("../../network/AffiliateClient.js"),
+                import("../../network/ChatClient.js")
+            ]);
+            const origin = typeof location !== "undefined"
+                ? location.origin : "";
+            this._defaultWinningClient = {
+                async getInviteLink() {
+                    const stats = await AffiliateClient.getStats();
+                    return stats && stats.ok && stats.invitePath
+                        ? `${origin}${stats.invitePath}` : null;
+                },
+                postToChat: (matchId, hideAmount) =>
+                    ChatClient.postWinningCard(matchId, hideAmount),
+                openUrl: (url) => {
+                    if (typeof window !== "undefined") {
+                        window.open(url, "_blank", "noopener");
+                    }
+                },
+                copyText: (text) =>
+                    navigator.clipboard.writeText(text)
+            };
+        }
+        return this._defaultWinningClient;
+    }
+
+    async _cardModel() {
+        if (!this._inviteLink) {
+            try {
+                const client = await this._winningClient();
+                this._inviteLink = await client.getInviteLink();
+            } catch {
+                this._inviteLink = null;
+            }
+        }
+        return buildWinningCardModel(this.payload, {
+            hideAmount: Boolean(
+                this.hideAmountInput && this.hideAmountInput.checked),
+            inviteLink: this._inviteLink,
+            venue: this.playAgainInfo ? this.playAgainInfo.table : null
+        });
+    }
+
+    async _shareCard() {
+        if (this._shareBusy || !this._canShareWinningCard()) {
+            return false;
+        }
+        this._shareBusy = true;
+        try {
+            const model = await this._cardModel();
+            const blob = await winningCardPngBlob(model, { doc: this.doc });
+            const result = await shareWinningCard(model, blob);
+            if (result.ok) {
+                this._setShareStatus("Winning card shared.");
+            } else if (result.reason === "CANCELLED") {
+                this._setShareStatus("");
+            } else {
+                // No Web Share here: the fallback row below is
+                // the share path, say so instead of failing mute.
+                this._setShareStatus(
+                    "Sharing is not available here — download the " +
+                    "card or use WhatsApp / Facebook below.");
+            }
+            return result.ok;
+        } catch {
+            this._setShareStatus("The card could not be made. Try again.");
+            return false;
+        } finally {
+            this._shareBusy = false;
+        }
+    }
+
+    async _downloadCard() {
+        if (this._shareBusy || !this._canShareWinningCard()) {
+            return false;
+        }
+        this._shareBusy = true;
+        try {
+            const model = await this._cardModel();
+            const blob = await winningCardPngBlob(model, { doc: this.doc });
+            const ok = downloadWinningCard(blob, { doc: this.doc });
+            this._setShareStatus(ok
+                ? "Winning card downloaded."
+                : "The card could not be downloaded here.");
+            return ok;
+        } catch {
+            this._setShareStatus("The card could not be made. Try again.");
+            return false;
+        } finally {
+            this._shareBusy = false;
+        }
+    }
+
+    async _copyInviteLink() {
+        try {
+            const client = await this._winningClient();
+            if (!this._inviteLink) {
+                this._inviteLink = await client.getInviteLink();
+            }
+            if (!this._inviteLink) {
+                this._setShareStatus("Invite link is not available yet.");
+                return false;
+            }
+            await client.copyText(this._inviteLink);
+            this._setShareStatus("Invite link copied.");
+            return true;
+        } catch {
+            this._setShareStatus("The link could not be copied.");
+            return false;
+        }
+    }
+
+    async _openSharer(which) {
+        try {
+            const model = await this._cardModel();
+            const client = await this._winningClient();
+            client.openUrl(which === "whatsapp"
+                ? whatsAppShareUrl(model) : facebookShareUrl(model));
+            return true;
+        } catch {
+            this._setShareStatus("That share could not be opened.");
+            return false;
+        }
+    }
+
+    async _postCardToChat() {
+        if (this._shareBusy || !this._canShareWinningCard()) {
+            return false;
+        }
+        this._shareBusy = true;
+        const matchId = this.payload.matchId;
+        try {
+            const client = await this._winningClient();
+            const result = await client.postToChat(matchId, Boolean(
+                this.hideAmountInput && this.hideAmountInput.checked));
+            if (!this.payload || this.payload.matchId !== matchId) {
+                return false;
+            }
+            if (result && result.ok) {
+                this._setShareStatus("Posted to Global Chat.");
+                return true;
+            }
+            this._setShareStatus(
+                result && result.reason === "ALREADY_POSTED"
+                    ? "This win is already in Global Chat."
+                    : "The card could not be posted to Global Chat.");
+            return false;
+        } catch {
+            this._setShareStatus(
+                "The card could not be posted to Global Chat.");
+            return false;
+        } finally {
+            this._shareBusy = false;
+        }
+    }
+
     _buildButtons() {
 
         const el = (t, c, x) => this._el(t, c, x);
@@ -1180,6 +1457,12 @@ export default class MatchResultView {
             el("div", "p3d-result__challenge-status", "");
 
         wrap.append(this.tableEl, row, this.challengeStatusEl);
+
+        const share = this._buildShare();
+
+        if (share) {
+            wrap.append(share);
+        }
 
         const report = this._buildReport();
 

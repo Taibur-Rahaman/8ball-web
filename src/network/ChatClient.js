@@ -92,6 +92,17 @@ const ChatClient = {
         });
     },
 
+    /** §6 winning card: post my settled win to Global Chat.
+     *  Winner-only, 1 per match; the server re-derives the
+     *  masked opponent and amount - only the match id and the
+     *  hide-amount choice cross the wire. */
+    postWinningCard(matchId, hideAmount) {
+        return request("/chat/global/winning-card", {
+            method: "POST",
+            body: { matchId, hideAmount: Boolean(hideAmount) }
+        });
+    },
+
     /** Admin only: slow mode on/off. */
     setSlowMode(enabled) {
         return request("/chat/admin/slow-mode", {

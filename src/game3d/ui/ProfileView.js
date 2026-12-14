@@ -5,6 +5,7 @@ import XpSystem from "../../ranking/XpSystem.js";
 import CueShop from "./CueShop.js";
 import RewardsView from "./RewardsView.js";
 import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
+import { paintBadge } from "./badges.js";
 
 // ============================================================
 // PROFILE VIEW
@@ -100,6 +101,32 @@ const CSS = `
 }
 .p3d-avatars__choice:disabled { opacity: 0.5; cursor: default; }
 .p3d-avatars__message { min-height: 18px; margin-top: 8px; font-size: 13px; opacity: 0.8; }
+.p3d-avatars__cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.p3d-avatars__choice--locked { filter: grayscale(1); opacity: 0.45; cursor: default; }
+.p3d-avatars__how { font-size: 10px; line-height: 1.25; text-align: center; opacity: 0.72; }
+.p3d-badges__shelf { display: flex; gap: 8px; margin-top: 8px; min-height: 34px; }
+.p3d-badges__slot {
+    width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
+    border: 1px dashed rgba(255, 255, 255, 0.22);
+    display: flex; align-items: center; justify-content: center;
+}
+.p3d-badges__slot--filled { border-style: solid; border-color: rgba(233, 200, 119, 0.55); }
+.p3d-badges__grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 10px; max-width: 560px;
+}
+.p3d-badges__cell {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 4px; border-radius: 10px; cursor: pointer; color: inherit;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    font: inherit; min-height: 44px;
+}
+.p3d-badges__cell--featured { border-color: #C6FF5A; box-shadow: 0 0 0 2px rgba(198, 255, 90, 0.25); }
+.p3d-badges__art { width: 40px; height: 40px; }
+.p3d-badges__name { font-size: 10px; line-height: 1.25; text-align: center; }
+.p3d-badges__rarity { font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.66; }
+.p3d-badges__message { min-height: 18px; margin-top: 8px; font-size: 13px; opacity: 0.8; }
 .p3d-avatar {
     width: clamp(56px, 7vw, 84px);
     height: clamp(56px, 7vw, 84px);
@@ -368,6 +395,15 @@ export default class ProfileView {
         this.play = null;
         this.history = [];
 
+        // Badges + avatar ownership (plan §3/§4), beside the
+        // profile in GET /api/profile/me. Null when the
+        // server did not send it: the shelf is empty and the
+        // picker shows the default-free twelve as owned.
+        this.cosmetics = null;
+        this.badgeMessage = "";
+        this.badgeSaving = false;
+        this.badgeButtons = {};
+
         // "idle" | "loading" | "ready" | "error"
         this.state = "idle";
 
@@ -574,6 +610,11 @@ export default class ProfileView {
 
                 this.profile = profileResult.profile;
 
+                this.cosmetics = profileResult.cosmetics &&
+                    typeof profileResult.cosmetics === "object"
+                    ? profileResult.cosmetics
+                    : null;
+
                 // NET RESULT (2026-12-07): the server's own sum from
                 // this player's ledger, sent beside the profile by
                 // GET /api/profile/me. Shown as sent; null when the
@@ -664,6 +705,7 @@ export default class ProfileView {
         const p = this.profile || {};
 
         this.bodyEl.appendChild(this._buildIdentity(p));
+        this.bodyEl.appendChild(this._buildBadges(p));
         this.bodyEl.appendChild(this._buildRank(p));
 
         if (this.cueShop && this.cueShop.element) {
@@ -742,6 +784,31 @@ export default class ProfileView {
 
         }
 
+        // ---- featured badge shelf (plan §3) ----
+        // Up to three featured badges, under LEVEL/RATING/UID.
+        // Empty slots stay visible so the shelf reads as a
+        // shelf; tapping an owned badge in the BADGES section
+        // below features or unfeatures it.
+        this.shelfEl = el("div", "p3d-badges__shelf");
+
+        const featured = this._featuredBadgeIds();
+
+        for (let slot = 0; slot < 3; slot += 1) {
+
+            const badgeId = featured[slot] || null;
+            const cell = el("div", "p3d-badges__slot" +
+                (badgeId ? " p3d-badges__slot--filled" : ""));
+
+            if (badgeId) {
+                paintBadge(cell, badgeId);
+            }
+
+            this.shelfEl.appendChild(cell);
+
+        }
+
+        info.appendChild(this.shelfEl);
+
         // ---- XP bar ----
         const progression = p.progression ||
             XpSystem.describe(p.xp || 0);
@@ -791,9 +858,13 @@ export default class ProfileView {
     }
 
     /**
-     * CHANGE AVATAR, and under it the twelve emblems plus "initials".
-     * A tap asks the server to store the id (PATCH /api/profile/me);
-     * the avatar on screen changes when the server says it did.
+     * CHANGE AVATAR, and under it the emblems plus "initials".
+     * The original twelve are free for everyone; earnable
+     * avatars the player does not own are shown locked with
+     * how to earn them (plan §4). A tap asks the server to
+     * store the id (PATCH /api/profile/me, ownership-checked
+     * there); the avatar on screen changes when the server
+     * says it did.
      */
     _buildAvatarPicker(p) {
 
@@ -821,21 +892,52 @@ export default class ProfileView {
         const current = isAvatar(p.avatar) ? p.avatar : null;
         const grid = el("div", "p3d-avatars__grid");
 
-        const add = (id, label, paint) => {
+        // Ownership per avatar (plan §4): the server's
+        // cosmetics payload when it sent one; otherwise the
+        // default-free twelve are owned and the rest locked.
+        const ownership = new Map(
+            (this.cosmetics && Array.isArray(this.cosmetics.avatars)
+                ? this.cosmetics.avatars
+                : []).map((a) => [a.id, a]));
 
+        const add = (id, label, paint, state = null) => {
+
+            const locked = Boolean(state && !state.owned);
             const button = el("button", "p3d-avatars__choice" +
-                (current === id ? " p3d-avatars__choice--on" : ""));
+                (current === id ? " p3d-avatars__choice--on" : "") +
+                (locked ? " p3d-avatars__choice--locked" : ""));
 
             button.type = "button";
-            button.disabled = this.avatarSaving;
-            button.setAttribute("aria-label", label);
+            button.disabled = this.avatarSaving || locked;
+            button.setAttribute("aria-label", locked
+                ? `${label} — locked. ${state.howToEarn}`
+                : label);
             button.setAttribute("aria-pressed", current === id ? "true" : "false");
             paint(button);
             button.addEventListener("click", () => this.chooseAvatar(id));
 
             this.avatarButtons[id === null ? "initials" : id] = button;
 
-            grid.appendChild(button);
+            // Locked-and-explained, never locked-and-silent:
+            // the how-to-earn line sits under the emblem, and
+            // an owned seasonal avatar keeps its season stamp.
+            const caption = locked
+                ? state.howToEarn
+                : (state && state.seasonId
+                    ? `Season ${state.seasonId}`
+                    : null);
+
+            if (caption) {
+
+                const cell = el("div", "p3d-avatars__cell");
+                cell.appendChild(button);
+                cell.appendChild(
+                    el("div", "p3d-avatars__how", caption));
+                grid.appendChild(cell);
+
+            } else {
+                grid.appendChild(button);
+            }
 
         };
 
@@ -844,7 +946,16 @@ export default class ProfileView {
         });
 
         for (const id of AVATAR_IDS) {
-            add(id, AVATARS[id].name, (button) => paintAvatar(button, id));
+
+            const state = ownership.get(id) || {
+                owned: AVATARS[id].tier === "default",
+                howToEarn: AVATARS[id].howToEarn,
+                seasonId: null
+            };
+
+            add(id, AVATARS[id].name,
+                (button) => paintAvatar(button, id), state);
+
         }
 
         box.appendChild(grid);
@@ -873,6 +984,16 @@ export default class ProfileView {
 
         if (current === id) {
             return;
+        }
+
+        // Locked here, refused there too: never send an
+        // avatar the player has not earned; say how to earn it.
+        if (id !== null && !this._avatarOwned(id)) {
+
+            this.avatarMessage = AVATARS[id].howToEarn;
+            this._render();
+            return;
+
         }
 
         this.avatarSaving = true;
@@ -904,7 +1025,207 @@ export default class ProfileView {
             }
 
         } else {
-            this.avatarMessage = "Couldn't save your avatar. Try again.";
+            // The server's reason when it sent one (an unowned
+            // avatar's how-to-earn), never a bare failure.
+            this.avatarMessage = (result && result.message) ||
+                "Couldn't save your avatar. Try again.";
+        }
+
+        this._render();
+
+    }
+
+    /** Featured badge ids in shelf order, from the payload. */
+    _featuredBadgeIds() {
+
+        if (this.cosmetics &&
+            Array.isArray(this.cosmetics.featuredBadges)) {
+            return this.cosmetics.featuredBadges.slice(0, 3);
+        }
+
+        return [];
+
+    }
+
+    /** Owned badges from the payload, featured first. */
+    _ownedBadges() {
+
+        return this.cosmetics &&
+            Array.isArray(this.cosmetics.badges)
+            ? this.cosmetics.badges
+            : [];
+
+    }
+
+    /** May the player wear this avatar, per the payload? */
+    _avatarOwned(id) {
+
+        if (!isAvatar(id)) {
+            return false;
+        }
+
+        if (AVATARS[id].tier === "default") {
+            return true;
+        }
+
+        const entry = this.cosmetics &&
+            Array.isArray(this.cosmetics.avatars)
+            ? this.cosmetics.avatars.find((a) => a.id === id)
+            : null;
+
+        return Boolean(entry && entry.owned);
+
+    }
+
+    /**
+     * The badge collection (plan §3): every owned badge with
+     * its rarity, tap to feature/unfeature on the shelf
+     * (up to three). The server validates ownership again on
+     * PATCH; the shelf on screen changes when it answers.
+     */
+    _buildBadges(p) {
+
+        const el = (t, c, x) => this._el(t, c, x);
+
+        const section = el("div", "p3d-section");
+
+        section.appendChild(
+            el("div", "p3d-section__title", "BADGES"));
+
+        const owned = this._ownedBadges();
+        const featured = this._featuredBadgeIds();
+
+        this.badgeButtons = {};
+
+        if (owned.length === 0) {
+
+            const empty = el("div", "p3d-empty", "NO BADGES YET");
+
+            empty.appendChild(el(
+                "div",
+                "p3d-empty__hint",
+                "Earn badges from mystery and weekly boxes, " +
+                "season finishes, and level milestones " +
+                "(every 10 levels)."
+            ));
+
+            section.appendChild(empty);
+
+            return section;
+
+        }
+
+        const grid = el("div", "p3d-badges__grid");
+
+        for (const badge of owned) {
+
+            const isFeatured = featured.includes(badge.id);
+
+            const cell = el("button", "p3d-badges__cell" +
+                (isFeatured ? " p3d-badges__cell--featured" : ""));
+
+            cell.type = "button";
+            cell.disabled = this.badgeSaving;
+            cell.setAttribute("aria-pressed",
+                isFeatured ? "true" : "false");
+            cell.setAttribute("aria-label",
+                `${badge.name} (${badge.rarity})` +
+                (isFeatured ? " — featured" : ""));
+
+            const art = el("div", "p3d-badges__art");
+            paintBadge(art, badge.id);
+            cell.appendChild(art);
+
+            cell.appendChild(
+                el("div", "p3d-badges__name", badge.name));
+            cell.appendChild(el(
+                "div", "p3d-badges__rarity",
+                badge.seasonId
+                    ? `${badge.rarity} · ${badge.seasonId}`
+                    : badge.rarity));
+
+            cell.addEventListener("click",
+                () => this.toggleFeaturedBadge(badge.id));
+
+            this.badgeButtons[badge.id] = cell;
+            grid.appendChild(cell);
+
+        }
+
+        section.appendChild(grid);
+
+        this.badgeMessageEl = el(
+            "div", "p3d-badges__message", this.badgeMessage);
+        this.badgeMessageEl.setAttribute("role", "status");
+        section.appendChild(this.badgeMessageEl);
+
+        return section;
+
+    }
+
+    /**
+     * Features or unfeatures one owned badge. Never throws;
+     * the shelf changes only when the server confirms.
+     */
+    async toggleFeaturedBadge(badgeId) {
+
+        if (this.badgeSaving || !this.profileClient ||
+            typeof this.profileClient.updateProfile !== "function" ||
+            !this._ownedBadges().some((b) => b.id === badgeId)) {
+            return;
+        }
+
+        const featured = this._featuredBadgeIds();
+        const next = featured.includes(badgeId)
+            ? featured.filter((id) => id !== badgeId)
+            : [...featured, badgeId];
+
+        if (next.length > 3) {
+            this.badgeMessage =
+                "Your shelf holds three badges — unfeature one first.";
+            this._render();
+            return;
+        }
+
+        this.badgeSaving = true;
+        this.badgeMessage = "Saving…";
+        this._render();
+
+        let result = null;
+
+        try {
+            result = await this.profileClient.updateProfile(
+                { featuredBadges: next });
+        } catch {
+            result = null;
+        }
+
+        this.badgeSaving = false;
+
+        if (result && result.ok &&
+            Array.isArray(result.featuredBadges)) {
+
+            if (!this.cosmetics) {
+                this.cosmetics = { badges: [], avatars: [] };
+            }
+
+            this.cosmetics = {
+                ...this.cosmetics,
+                featuredBadges: result.featuredBadges,
+                badges: this._ownedBadges().map((b) => ({
+                    ...b,
+                    featuredPosition:
+                        result.featuredBadges.indexOf(b.id) >= 0
+                            ? result.featuredBadges.indexOf(b.id) + 1
+                            : null
+                }))
+            };
+
+            this.badgeMessage = "Saved.";
+
+        } else {
+            this.badgeMessage = (result && result.message) ||
+                "Couldn't update your shelf. Try again.";
         }
 
         this._render();

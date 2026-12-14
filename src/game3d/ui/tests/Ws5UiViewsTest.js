@@ -894,6 +894,14 @@ section("G. wiring: views, menus, main3d");
         /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
         /\[VIEW\.REPLAYS\]: "replays"/.test(main) &&
         /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, notificationsView\]\)/.test(main));
+
+    // 2026-12-15: registration without mounting shipped these
+    // pages unreachable (show() flipped display on elements
+    // outside the document). Pin the mounts themselves.
+    check("G10 main3d mounts the three views into the container",
+        /seasonsView\.mount\(container\);/.test(main) &&
+        /clubsView\.mount\(container\);/.test(main) &&
+        /replaysView\.mount\(container\);/.test(main));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

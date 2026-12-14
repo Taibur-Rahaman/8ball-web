@@ -54,7 +54,15 @@ async function request(path, { method = "GET", body } = {}) {
             return {
                 ok: false,
                 status: response.status,
-                reason: (payload && payload.error) || "REQUEST_FAILED"
+                reason: (payload && payload.error) || "REQUEST_FAILED",
+                // The server's human reason (e.g. an unowned
+                // avatar's how-to-earn), when it sent one.
+                ...((payload && payload.message)
+                    ? { message: payload.message }
+                    : {}),
+                ...((payload && payload.howToEarn)
+                    ? { howToEarn: payload.howToEarn }
+                    : {})
             };
 
         }
@@ -113,11 +121,12 @@ const ProfileClient = {
     },
 
     /**
-     * The only write. Username and avatar are the only fields
-     * the endpoint reads; anything else in this object is
-     * ignored server-side.
+     * The only write. Username, avatar and featuredBadges
+     * are the only fields the endpoint reads; anything else
+     * in this object is ignored server-side. Avatar and
+     * featured badges are ownership-checked server-side.
      */
-    updateProfile({ username, avatar } = {}) {
+    updateProfile({ username, avatar, featuredBadges } = {}) {
 
         const body = {};
 
@@ -127,6 +136,10 @@ const ProfileClient = {
 
         if (avatar !== undefined) {
             body.avatar = avatar;
+        }
+
+        if (featuredBadges !== undefined) {
+            body.featuredBadges = featuredBadges;
         }
 
         return request("/profile/me", {
