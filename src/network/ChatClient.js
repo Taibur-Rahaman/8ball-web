@@ -81,12 +81,12 @@ const ChatClient = {
 
     /** Last 50 messages of the last 24 hours, oldest first. */
     getHistory() {
-        return request("/api/chat/global");
+        return request("/chat/global");
     },
 
     /** Post one message. The server decides; see ChatService. */
     send(text) {
-        return request("/api/chat/global", {
+        return request("/chat/global", {
             method: "POST",
             body: { text }
         });
@@ -94,7 +94,7 @@ const ChatClient = {
 
     /** Admin only: slow mode on/off. */
     setSlowMode(enabled) {
-        return request("/api/chat/admin/slow-mode", {
+        return request("/chat/admin/slow-mode", {
             method: "POST",
             body: { enabled: Boolean(enabled) }
         });
@@ -105,7 +105,7 @@ const ChatClient = {
      *  reporters. `reason` is optional, max 200 characters. */
     reportMessage(messageId, reason) {
         return request(
-            `/api/chat/global/${encodeURIComponent(messageId)}/report`,
+            `/chat/global/${encodeURIComponent(messageId)}/report`,
             {
                 method: "POST",
                 body: reason ? { reason } : {}
@@ -115,7 +115,7 @@ const ChatClient = {
     /** Block a player by username (the name the chat shows).
      *  No user id ever crosses the wire for a block. */
     blockUser(username) {
-        return request("/api/chat/blocks", {
+        return request("/chat/blocks", {
             method: "POST",
             body: { username }
         });
@@ -124,13 +124,13 @@ const ChatClient = {
     /** Unblock a player by username. */
     unblockUser(username) {
         return request(
-            `/api/chat/blocks/${encodeURIComponent(username)}`,
+            `/chat/blocks/${encodeURIComponent(username)}`,
             { method: "DELETE" });
     },
 
     /** My block list: usernames only, newest first. */
     listBlocks() {
-        return request("/api/chat/blocks");
+        return request("/chat/blocks");
     }
 
 };

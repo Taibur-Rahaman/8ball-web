@@ -82,67 +82,67 @@ async function request(path, { method = "GET", body } = {}) {
 const Ws5Client = {
 
     // ---- Seasons ----
-    getSeason: () => request("/api/seasons"),
-    getMySeason: () => request("/api/seasons/me"),
+    getSeason: () => request("/seasons"),
+    getMySeason: () => request("/seasons/me"),
 
     // ---- Missions + Coins ----
-    getMissions: () => request("/api/missions"),
-    claimMission: (missionId) => request("/api/missions/claim", {
+    getMissions: () => request("/missions"),
+    claimMission: (missionId) => request("/missions/claim", {
         method: "POST", body: { missionId }
     }),
 
     // ---- Clubs ----
-    createClub: (name) => request("/api/clubs", {
+    createClub: (name) => request("/clubs", {
         method: "POST", body: { name }
     }),
-    getMyClub: () => request("/api/clubs/mine"),
-    getClubLeaderboard: () => request("/api/clubs/leaderboard"),
-    getClub: (clubId) => request(`/api/clubs/${clubId}`),
-    joinClub: (clubId) => request(`/api/clubs/${clubId}/join`, {
+    getMyClub: () => request("/clubs/mine"),
+    getClubLeaderboard: () => request("/clubs/leaderboard"),
+    getClub: (clubId) => request(`/clubs/${clubId}`),
+    joinClub: (clubId) => request(`/clubs/${clubId}/join`, {
         method: "POST"
     }),
-    leaveClub: (clubId) => request(`/api/clubs/${clubId}/leave`, {
+    leaveClub: (clubId) => request(`/clubs/${clubId}/leave`, {
         method: "POST"
     }),
-    getClubChat: (clubId) => request(`/api/clubs/${clubId}/chat`),
-    postClubChat: (clubId, text) => request(`/api/clubs/${clubId}/chat`, {
+    getClubChat: (clubId) => request(`/clubs/${clubId}/chat`),
+    postClubChat: (clubId, text) => request(`/clubs/${clubId}/chat`, {
         method: "POST", body: { text }
     }),
     throwClubChallenge: (clubId, toClubId, format) =>
-        request(`/api/clubs/${clubId}/challenge`, {
+        request(`/clubs/${clubId}/challenge`, {
             method: "POST", body: { toClubId, format }
         }),
     acceptClubChallenge: (challengeId) =>
-        request(`/api/clubs/challenges/${challengeId}/accept`, {
+        request(`/clubs/challenges/${challengeId}/accept`, {
             method: "POST"
         }),
     recordClubChallengeResult: (challengeId, winnerClubId) =>
-        request(`/api/clubs/challenges/${challengeId}/result`, {
+        request(`/clubs/challenges/${challengeId}/result`, {
             method: "POST", body: { winnerClubId }
         }),
 
     // ---- Replays + coach ----
-    getReplay: (matchId) => request(`/api/replays/${matchId}`),
+    getReplay: (matchId) => request(`/replays/${matchId}`),
     getSlowMoLastShot: (matchId) =>
-        request(`/api/replays/${matchId}/slowmo`),
+        request(`/replays/${matchId}/slowmo`),
     getShotClip: (matchId, shotNumber) =>
-        request(`/api/replays/${matchId}/clip/${shotNumber}`),
-    shareReplay: (matchId) => request(`/api/replays/${matchId}/share`, {
+        request(`/replays/${matchId}/clip/${shotNumber}`),
+    shareReplay: (matchId) => request(`/replays/${matchId}/share`, {
         method: "POST"
     }),
-    getSharedReplay: (token) => request(`/api/replays/share/${token}`),
-    getCoach: (matchId) => request(`/api/coach/${matchId}`),
+    getSharedReplay: (token) => request(`/replays/share/${token}`),
+    getCoach: (matchId) => request(`/coach/${matchId}`),
 
     // ---- Drills ----
-    getDrills: () => request("/api/drills"),
-    startDrill: (kind) => request("/api/drills/start", {
+    getDrills: () => request("/drills"),
+    startDrill: (kind) => request("/drills/start", {
         method: "POST", body: { kind }
     }),
     completeDrill: (drillId, results) =>
-        request(`/api/drills/${drillId}/complete`, {
+        request(`/drills/${drillId}/complete`, {
             method: "POST", body: { results }
         }),
-    getDrillFeed: () => request("/api/drills/feed")
+    getDrillFeed: () => request("/drills/feed")
 
 };
 

@@ -853,6 +853,11 @@ try {
         // display (migration 056 follow-up). Public, read-only,
         // fee bps only - no win-target bands, no money moves.
         "lobby.routes.js GET /fee",
+        // ---- 14 Dec 2026: money-rails state for honest
+        // DEPOSIT/WITHDRAW UI (live-check defect fix). Public,
+        // read-only, two booleans derived from the enforced
+        // allowlists - no network names, no money moves.
+        "lobby.routes.js GET /money-rails",
         "match.routes.js GET /:matchId",
         "match.routes.js POST /:matchId/test-add-player",
         "match.routes.js POST /:matchId/test-paid-join",

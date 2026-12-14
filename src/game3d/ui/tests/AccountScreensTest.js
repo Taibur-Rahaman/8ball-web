@@ -428,6 +428,11 @@ section("E. the doors in: login, wallet, withdraw");
         async listWithdrawals() { return { ok: true, withdrawals: [] }; }
     };
     const wallet = new WalletPanel({ doc: xdoc, client, onVerifyEmail: () => { wanted += 1; } });
+    // 14 Dec 2026 (live-check defect fix): openWithdraw now
+    // refuses while the server says payouts are off (unknown
+    // included). This section exercises the email gate on an
+    // OPEN rail, so state that explicitly.
+    wallet.setMoneyRails({ depositsEnabled: false, payoutsEnabled: true });
     wallet.setEmailVerified(false);
     wallet.render({ balance: { ok: false }, history: { ok: false } });
     const form = wallet.openWithdraw();

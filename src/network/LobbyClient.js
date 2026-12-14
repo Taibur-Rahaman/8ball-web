@@ -76,6 +76,22 @@ export function toPlatformFee(payload) {
 
 }
 
+/** The money-rails answer, or null: success plus two booleans. */
+export function toMoneyRails(payload) {
+
+    if (!payload || payload.success !== true ||
+        typeof payload.depositsEnabled !== "boolean" ||
+        typeof payload.payoutsEnabled !== "boolean") {
+        return null;
+    }
+
+    return {
+        depositsEnabled: payload.depositsEnabled,
+        payoutsEnabled: payload.payoutsEnabled
+    };
+
+}
+
 // The configured fee, fetched once and cached for the page:
 // it changes only when an admin changes it, and a reload
 // re-reads it. A failed fetch is NOT cached - the next call
@@ -169,6 +185,59 @@ const LobbyClient = {
         })();
 
         return feePending;
+
+    },
+
+    /**
+     * Whether the deposit/payout rails are open (2026-12-14):
+     * GET /api/lobby/money-rails, public, two booleans derived
+     * server-side from the enforced allowlists. Every failure
+     * is { ok: false } and the caller keeps DEPOSIT/WITHDRAW
+     * in their honest SOON state - a rail is only shown live
+     * when the server said so.
+     */
+    async getMoneyRails() {
+
+        const controller = typeof AbortController !== "undefined"
+            ? new AbortController()
+            : null;
+
+        const timer = controller
+            ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+            : null;
+
+        try {
+
+            const response = await fetch(
+                `${API_BASE}/lobby/money-rails`, {
+                    method: "GET",
+                    signal: controller ? controller.signal : undefined
+                });
+
+            const payload = await response.json().catch(() => null);
+            const rails = response.ok ? toMoneyRails(payload) : null;
+
+            return rails
+                ? { ok: true, ...rails }
+                : { ok: false, reason: "UNAVAILABLE",
+                    status: response.status };
+
+        } catch (error) {
+
+            return {
+                ok: false,
+                reason: error && error.name === "AbortError"
+                    ? "TIMEOUT"
+                    : "NETWORK"
+            };
+
+        } finally {
+
+            if (timer) {
+                clearTimeout(timer);
+            }
+
+        }
 
     },
 

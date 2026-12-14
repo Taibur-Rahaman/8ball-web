@@ -116,6 +116,12 @@ section("B. a loaded profile renders the server's figures");
     check("B12 the XP label shows current / required",
         view.xpLabelEl.textContent === "50 / 300",
         view.xpLabelEl.textContent);
+
+    // Owner order 2026-12-11: the UID is VISIBLE on the profile.
+    check("B13 the player's own UID renders, labelled",
+        Boolean(view.uidEl) &&
+        view.uidEl.textContent === "UID: me-1" &&
+        text.includes("UID: me-1"));
 }
 
 // ============================================================
@@ -430,6 +436,22 @@ section("G. resilience to missing fields");
         initialFor("") === "?" &&
         initialFor(null) === "?" &&
         initialFor(undefined) === "?");
+
+    // No id in the payload, no UID line - never an invented one.
+    const noId = make(makeProfileClient({
+        profile: {
+            ok: true,
+            profile: { username: "NoId", rating: 1000 }
+        },
+        history: { ok: true, history: [] }
+    }));
+
+    await noId.refresh();
+
+    check("G7 a missing id renders no UID line",
+        noId.state === "ready" &&
+        noId.uidEl === null &&
+        !allText(noId.element).includes("UID:"));
 }
 
 section("H. LOG OUT lives on the profile page");

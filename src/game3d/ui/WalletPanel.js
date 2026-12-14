@@ -60,12 +60,22 @@ export const PENDING_SURFACE = Object.freeze({
         id: "deposit",
         label: "DEPOSIT",
         badge: "SOON",
-        reason: "No payment rail is connected yet."
+        reason: "Deposits are not open yet."
     },
-    // WITHDRAW, PAYOUT ADDRESSES and WITHDRAWAL STATUS are no
-    // longer pending: the manual payout rail opened them (USDT on
-    // TRON, reviewed and sent by an operator). They live in
-    // WithdrawView, reached from the live WITHDRAW action below.
+    WITHDRAW: {
+        id: "withdraw",
+        label: "WITHDRAW",
+        badge: "SOON",
+        reason: "Withdrawals are not open yet."
+    }
+    // Which of these is pending is the SERVER's word, not this
+    // file's: main3d feeds setMoneyRails() from
+    // GET /api/lobby/money-rails, derived from the enforced
+    // allowlists. Until the server says a rail is open - and
+    // while it says off - the action is this pending surface:
+    // disabled, SOON, no listener (live-check defect
+    // 2026-12-14: bright DEPOSIT/WITHDRAW while both rails
+    // were off server-side).
 });
 
 export const STYLE_ID = "p3d-wallet";
@@ -351,6 +361,10 @@ export default class WalletPanel {
         // panel names no destination of its own.
         this.onBack = options.onBack || null;
 
+        // The server's word on the money rails (setMoneyRails).
+        // Null = not known yet; unknown renders SOON, never live.
+        this.moneyRails = null;
+
         // ---- TWO NODES, ON PURPOSE ----
         //
         // `element` is the stable overlay ViewState registers once
@@ -399,7 +413,31 @@ export default class WalletPanel {
      * styling or attributes were lost there is still nothing to
      * fire. There is no handler on this element at all.
      */
+    /** The server's word on the rails; only literal true is open. */
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? {
+                depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true
+            }
+            : null;
+        if (this.root && !this._deposit && !this._withdraw &&
+            !this._limits) {
+            this.render({
+                balance: this._balance, history: this._history
+            });
+        }
+    }
+
+    _railOpen(which) {
+        return Boolean(this.moneyRails) &&
+            this.moneyRails[which] === true;
+    }
+
     _depositAction() {
+        if (!this._railOpen("depositsEnabled")) {
+            return this._pendingAction(PENDING_SURFACE.DEPOSIT);
+        }
         const button = this._el("button", "p3d-wallet__action");
         button.type = "button";
         button.setAttribute("data-surface", "deposit");
@@ -417,7 +455,7 @@ export default class WalletPanel {
      * the balance. The view credits nothing itself.
      */
     openDeposit(options = {}) {
-        if (!this._body) {
+        if (!this._body || !this._railOpen("depositsEnabled")) {
             return null;
         }
         if (this._deposit) {
@@ -487,6 +525,9 @@ export default class WalletPanel {
     }
 
     _withdrawAction() {
+        if (!this._railOpen("payoutsEnabled")) {
+            return this._pendingAction(PENDING_SURFACE.WITHDRAW);
+        }
         const button = this._el("button", "p3d-wallet__action");
         button.type = "button";
         button.setAttribute("data-surface", "withdraw");
@@ -500,7 +541,7 @@ export default class WalletPanel {
 
     /** Swaps the panel body for the withdraw form and request list. */
     openWithdraw() {
-        if (!this._body) {
+        if (!this._body || !this._railOpen("payoutsEnabled")) {
             return null;
         }
         if (this._withdraw) {

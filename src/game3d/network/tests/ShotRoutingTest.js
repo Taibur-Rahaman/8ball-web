@@ -305,10 +305,17 @@ async function run() {
             );
         }
 
+        // Re-baselined 2026-12-14 (optimistic stroke): C1/C2
+        // used to pin "no local impulse, cue never moved" - the
+        // shooter waited for pool:shotAccepted. The stroke now
+        // strikes at release; what must still hold is that the
+        // payload stayed input-only (B7/B8) and exactly one
+        // impulse is applied locally.
         check(
-            "C1 no local impulse was applied",
-            scene.shot.impulseCount === 0,
-            `impulseCount=${scene.shot.impulseCount}`
+            "C1 optimistic stroke started at release",
+            scene.turn.getState() === "SHOOTING" ||
+            scene.turn.getState() === "BALLS_MOVING",
+            `state=${scene.turn.getState()}`
         );
 
         for (let i = 0; i < 120; i += 1) {
@@ -316,9 +323,11 @@ async function run() {
         }
 
         check(
-            "C2 cue ball never moved locally",
-            cueSpeed(scene) === 0,
-            `speed=${cueSpeed(scene)}`
+            "C2 cue ball struck locally, exactly one impulse",
+            cueSpeed(scene) > 0 &&
+            scene.shot.impulseCount === 1,
+            `speed=${cueSpeed(scene)} ` +
+            `impulses=${scene.shot.impulseCount}`
         );
     }
 

@@ -31,12 +31,22 @@ import {
 
 // Speed range in world units per second.
 //
-// A soft tap is around 1 m/s and a hard break around 11 m/s. At
-// 0.2646 m per unit that is roughly 3.8 to 41 u/s, so the range
-// below spans a realistic stroke without letting the player
-// exceed a physical break.
+// A soft tap is around 0.5 m/s and a hard break around 11 m/s.
+// At 0.2646 m per unit that is roughly 1.9 to 41 u/s, so the
+// range below spans a realistic stroke without letting the
+// player exceed a physical break.
+//
+// MIN_SPEED 2.0 (lowered from 3.5 on 2026-12-14, P1
+// recalibration). At 3.5 the softest shot the game could play
+// was 0.93 m/s - there was no truly soft shot, and position
+// play at the soft end was coarse (physics investigation,
+// issue 8). 2.0 u/s is 0.53 m/s, a real soft tap. It was
+// checked against the cloth recalibration in the same batch
+// (CLOTH_ROLLING_DECEL halved to 0.1 m/s^2): the minimum shot
+// still coasts past the 4.8u from cue-ball start to the rack,
+// so a soft break still arrives.
 export const SHOT = Object.freeze({
-    MIN_SPEED: 3.5,
+    MIN_SPEED: 2.0,
     MAX_SPEED: 42.0,
 
     // Power below this is treated as no shot at all, so a stray
@@ -157,10 +167,23 @@ export default class ShotController3D {
     }
 
     /**
-     * Maps normalised power onto a speed. Squared rather than
+     * Maps normalised power onto a speed. p^1.5 rather than
      * linear: it gives finer control at the soft end, where
      * position play needs it, and the top end still reaches a
      * full-blooded break.
+     *
+     * Was p^2 until 2026-12-14 (P1 recalibration). Squared
+     * made the table feel heavy: half power was already
+     * 3.5 m/s at the old MIN_SPEED, yet the bottom of the
+     * range could not play a soft shot at all, and mid-power
+     * shots started slow and died on the old cloth decel
+     * (physics investigation, issue 8). p^1.5 with the lowered
+     * MIN_SPEED spreads the usable range over the whole
+     * control: p=0.25 -> 7.0 u/s, p=0.5 -> 16.1 u/s,
+     * p=1 -> 42 u/s.
+     *
+     * PracticeAI carries the same curve and its inverse
+     * (speedForPower / powerForSpeed) - change both together.
      */
     powerToSpeed(power = this.power) {
 
@@ -168,7 +191,7 @@ export default class ShotController3D {
 
         return (
             SHOT.MIN_SPEED +
-            (SHOT.MAX_SPEED - SHOT.MIN_SPEED) * p * p
+            (SHOT.MAX_SPEED - SHOT.MIN_SPEED) * Math.pow(p, 1.5)
         );
 
     }

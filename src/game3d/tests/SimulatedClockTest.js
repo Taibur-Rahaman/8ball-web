@@ -112,6 +112,11 @@ function movingTurn() {
     // isolates exactly what this test is about.
     turn._allBallsResting = () => false;
 
+    // Above the creep tier too (2026-12-14): the empty rack's
+    // fastest speed is 0, which now creep-settles at CREEP_TIME
+    // and would end every scenario here at ~1s simulated.
+    turn._fastestBall = () => ({ ball: null, speed: 1 });
+
     turn.state = SHOT_STATE.BALLS_MOVING;
 
     return turn;

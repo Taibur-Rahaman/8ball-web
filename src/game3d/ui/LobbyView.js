@@ -1337,6 +1337,14 @@ export default class LobbyView {
         this.onLogout = onLogout;
         this.onDeposit = onDeposit;
 
+        // Whether the server says the deposit rail is open
+        // (GET /api/lobby/money-rails, fed by main3d). Null =
+        // not known yet, and unknown is drawn as SOON: a rail
+        // is only shown live when the server said so
+        // (live-check defect 2026-12-14 - bright DEPOSIT while
+        // deposits were off server-side).
+        this.moneyRails = null;
+
         // 4X / 8X / 16X. Receives { size, entryFeeUnits, tier,
         // mode }; the caller asks the server for a seat
         // (TournamentClient.quickJoin) and calls releasePlay() if
@@ -1546,37 +1554,78 @@ export default class LobbyView {
         // The wiring is unchanged and nothing new was built. When
         // onDeposit is supplied - a real deposit flow existing -
         // the button arms itself exactly as before.
-        const depositReady = typeof this.onDeposit === "function";
-
-        this.depositButton = el(
-            "button",
-            depositReady
-                ? "p3d-btn"
-                : "p3d-btn p3d-btn--disabled",
-            depositReady ? "DEPOSIT" : "DEPOSIT SOON"
-        );
-
+        //
+        // 2026-12-14: onDeposit existing is no longer enough.
+        // The flow exists but the rail is OFF server-side (empty
+        // allowlist, the owner's decision), and the button still
+        // shone bright. It now also needs the server's own word
+        // (moneyRails.depositsEnabled) before it arms; until
+        // then it is DEPOSIT SOON, disabled, with no listener.
+        this.depositButton = el("button", "p3d-btn p3d-btn--disabled",
+            "DEPOSIT SOON");
         this.depositButton.type = "button";
-        this.depositButton.disabled = !depositReady;
-
-        if (depositReady) {
-
-            this.depositButton.addEventListener("click", () => {
-                this.onDeposit();
-            });
-
-        } else {
-
-            this.depositButton.setAttribute?.(
-                "aria-disabled", "true");
-
-        }
+        this._syncDepositButton();
 
         wallet.append(block, this.depositButton);
 
         header.appendChild(wallet);
 
         return header;
+
+    }
+
+    /**
+     * The server's word on the money rails (main3d, from
+     * GET /api/lobby/money-rails). Only a literal true arms
+     * DEPOSIT; anything else - off, unknown, malformed - keeps
+     * it SOON.
+     */
+    setMoneyRails(rails) {
+
+        this.moneyRails = rails && typeof rails === "object"
+            ? {
+                depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true
+            }
+            : null;
+
+        this._syncDepositButton();
+
+    }
+
+    /** Arms DEPOSIT only when a flow exists AND the rail is open. */
+    _syncDepositButton() {
+
+        if (!this.depositButton) {
+            return;
+        }
+
+        const ready = typeof this.onDeposit === "function" &&
+            Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled === true;
+
+        this.depositButton.className = ready
+            ? "p3d-btn"
+            : "p3d-btn p3d-btn--disabled";
+        this.depositButton.textContent =
+            ready ? "DEPOSIT" : "DEPOSIT SOON";
+        this.depositButton.disabled = !ready;
+
+        if (ready) {
+            this.depositButton.removeAttribute?.("aria-disabled");
+            if (!this._depositArmed) {
+                this._depositArmed = true;
+                this.depositButton.addEventListener("click", () => {
+                    if (this.moneyRails &&
+                        this.moneyRails.depositsEnabled === true &&
+                        typeof this.onDeposit === "function") {
+                        this.onDeposit();
+                    }
+                });
+            }
+        } else {
+            this.depositButton.setAttribute?.("aria-disabled", "true");
+        }
 
     }
 
@@ -3761,7 +3810,18 @@ export default class LobbyView {
         this._popStatus(entry.tone === "busy");
 
         // Not enough funds, whether the lobby saw it first or the
-        // server refused: take the player to Deposit.
+        // server refused: take the player to Deposit - but only
+        // when the server says deposits are open. While the rail
+        // is off, the status line says so instead of opening a
+        // form that can only refuse (2026-12-14).
+        if (key === "INSUFFICIENT_BALANCE" &&
+            this.moneyRails &&
+            this.moneyRails.depositsEnabled !== true) {
+            this.statusEl.textContent =
+                text + " Deposits are coming soon.";
+            return this.statusEl.textContent;
+        }
+
         if (key === "INSUFFICIENT_BALANCE" &&
             typeof this.onDeposit === "function") {
             this.onDeposit({

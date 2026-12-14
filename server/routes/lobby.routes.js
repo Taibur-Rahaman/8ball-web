@@ -8,6 +8,10 @@ import {
 } from "../services/TournamentService.js";
 import { readPlatformFeeBps }
     from "../services/PlatformConfigService.js";
+import { SUPPORTED_DEPOSIT_NETWORKS }
+    from "../config/deposits.js";
+import { SUPPORTED_PAYOUT_NETWORKS }
+    from "../payments/PayoutProviderContract.js";
 
 // ============================================================
 // LOBBY ACTIVITY - how many people are at the tables
@@ -231,6 +235,34 @@ export function createLobbyRouter({
             });
 
         }
+
+    });
+
+    // ---- ARE THE MONEY RAILS OPEN? (2026-12-14) ----
+    //
+    //   GET /api/lobby/money-rails
+    //   -> { success: true, depositsEnabled, payoutsEnabled }
+    //
+    // Public, like /fee: whether deposits exist is printed on
+    // the lobby's own DEPOSIT button, so it is not a secret.
+    // The answer is DERIVED from the same allowlists the money
+    // paths enforce (server/config/deposits.js,
+    // PayoutProviderContract.js) - empty allowlist, rail off -
+    // so the button can never look live while the server would
+    // refuse the deposit. Live-check defect 2026-12-14: the
+    // lobby and wallet showed bright DEPOSIT/WITHDRAW while
+    // both allowlists were empty by the owner's decision.
+    // Only the two booleans leave here: no network names, no
+    // provider, nothing about how a rail would work.
+    router.get("/money-rails", async (req, res) => {
+
+        res.set("Cache-Control", "no-store");
+
+        return res.json({
+            success: true,
+            depositsEnabled: SUPPORTED_DEPOSIT_NETWORKS.length > 0,
+            payoutsEnabled: SUPPORTED_PAYOUT_NETWORKS.length > 0
+        });
 
     });
 

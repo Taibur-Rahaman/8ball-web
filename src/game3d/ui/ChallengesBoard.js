@@ -225,7 +225,13 @@ export default class ChallengesBoard {
             this.categorySelect, this.feeInput, this.sizeSelect,
             this.createButton);
 
-        this.card.append(head, this.status, form);
+        // Named-friend note (2026-12-14): set by openForFriend,
+        // cleared after a successful throw. It lives outside
+        // the status line so a refresh cannot erase it.
+        this.friendNote = el("div", "p3d-chal__meta", "");
+        this.friendNote.style.display = "none";
+
+        this.card.append(head, this.status, this.friendNote, form);
 
         this.openSection = el("div", "p3d-chal__section", "OPEN CHALLENGES");
         this.openGrid = el("div", "p3d-chal__grid");
@@ -291,6 +297,37 @@ export default class ChallengesBoard {
 
     }
 
+    /**
+     * Arrive from a friend's CHALLENGE button: compose a DUEL
+     * naming them. Nothing is posted by arriving. The note is
+     * honest about the server's shape: a thrown challenge is
+     * open - the first player to join takes the seat - so the
+     * friend must join it from this board; there is no private
+     * seat held for them yet.
+     */
+    openForFriend(username) {
+
+        const name = typeof username === "string" && username !== ""
+            ? username : null;
+
+        if (this.categorySelect) {
+            this.categorySelect.value = "DUEL";
+        }
+
+        if (this.friendNote) {
+            this.friendNote.textContent = name
+                ? `Challenging ${name}: set the entry and THROW ` +
+                  `CHALLENGE. It is open to everyone - the first ` +
+                  `to join takes the seat - so ask ${name} to ` +
+                  `join it here.`
+                : "";
+            this.friendNote.style.display = name ? "" : "none";
+        }
+
+        this._render();
+
+    }
+
     async _create() {
 
         if (!this.challengeClient) {
@@ -329,6 +366,10 @@ export default class ChallengesBoard {
         }
 
         this._setStatus("Challenge thrown — it is on the board.");
+        if (this.friendNote) {
+            this.friendNote.textContent = "";
+            this.friendNote.style.display = "none";
+        }
         await this.refresh();
 
     }

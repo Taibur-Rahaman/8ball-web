@@ -14,10 +14,14 @@ import { initialsFor } from "./initials.js";
 // from the top, full-screen on a phone.
 //
 // ---- WHAT IT DOES NOT DO ----
-// Nothing here starts a match or touches money. There is no
-// CHALLENGE button because there is no friend-challenge flow on
-// the server yet, and a button that looked like one would be a
-// promise the game cannot keep.
+// Nothing here starts a match or touches money. The CHALLENGE
+// button on a friend (2026-12-14, live-check defect: no entry
+// point existed) only opens the Challenges board's compose
+// with that friend named; posting is still the player's own
+// tap there, and the challenge itself is the open-board duel
+// the server runs - there is no private/targeted challenge on
+// the server yet, and the board says so plainly rather than
+// promising a seat only the friend can take.
 //
 // ---- THE SERVER DECIDES ----
 // Who is a friend, who asked whom and who is online all come from
@@ -306,6 +310,7 @@ export default class FriendsView {
             onBack = null,
             onChange = null,
             onWatch = null,
+            onChallenge = null,
             // How the browser is sent to connect Facebook. A test
             // passes a recorder; the page uses a real navigation.
             navigate = (url) => {
@@ -325,6 +330,11 @@ export default class FriendsView {
         // the SERVER says is seated at a live match; the server
         // decides again, at the tap, whether this player may watch.
         this.onWatch = onWatch;
+
+        // CHALLENGE (2026-12-14): (friend) => void. Opens the
+        // Challenges board compose naming this friend; sends
+        // nothing by itself.
+        this.onChallenge = onChallenge;
         this.navigate = navigate;
         this.doc = doc;
 
@@ -815,6 +825,10 @@ export default class FriendsView {
                     : `LV ${f.level ?? 1} · ${tier.name} · ${rating}`) +
                     (f.fromFacebook ? " · FACEBOOK" : ""),
                 actions: [
+                    ...(typeof this.onChallenge === "function"
+                        ? [this._button("CHALLENGE",
+                            () => this.onChallenge(f))]
+                        : []),
                     ...(playing && typeof this.onWatch === "function"
                         ? [this._button("WATCH", () => this.onWatch(f))]
                         : []),

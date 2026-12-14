@@ -434,10 +434,18 @@ for (let i = 0; i < SPEEDS.length; i += 1) {
         `${f(coasts[i])} vs ${f(quadratic)}`
     );
 
+    // Factor 0.6, was 0.5 until 2026-12-14: the cloth
+    // recalibration halved CLOTH_ROLLING_DECEL (0.2 -> 0.1
+    // m/s^2, real-cloth range), so every coast doubled and
+    // v=1 now reaches 52% of the old v/k distance instead of
+    // 26%. The assertion's point is the SHAPE - constant
+    // deceleration still kills a slow ball far sooner than
+    // velocity-proportional damping, whose coast is linear in
+    // v - and that still holds at every speed here.
     check(
         `A1.${i + 1}c coast at v=${SPEEDS[i]} is far short of ` +
         `the old v/k law (k=${LEGACY_DAMPING})`,
-        coasts[i] < (SPEEDS[i] / LEGACY_DAMPING) * 0.5,
+        coasts[i] < (SPEEDS[i] / LEGACY_DAMPING) * 0.6,
         `${f(coasts[i])} vs ${f(SPEEDS[i] / LEGACY_DAMPING)}`
     );
 

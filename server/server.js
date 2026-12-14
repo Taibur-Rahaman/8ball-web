@@ -77,6 +77,10 @@ import ReplayService from "./services/ReplayService.js";
 import DrillService from "./services/DrillService.js";
 import { tableSnapshotForGame } from "./services/tableSnapshot.js";
 import { createSeasonsRouter } from "./routes/seasons.routes.js";
+import {
+    startSeasonRolloverScheduler,
+    stopSeasonRolloverScheduler
+} from "./jobs/SeasonRolloverScheduler.js";
 import { createMissionsRouter } from "./routes/missions.routes.js";
 import { createClubsRouter } from "./routes/clubs.routes.js";
 import {
@@ -7121,6 +7125,29 @@ export function startServer(options = {}) {
     // reaper because it sweeps the same WAITING rows.
     startBotFillSweeper();
 
+    // Season rollover cadence (wired 2026-12-14; the scheduler
+    // and job predate this call and are unchanged). One tick a
+    // day rolls over the most recently finished season; the job
+    // is idempotent, so ticks after a season is paid are no-ops.
+    // Inside the sweeps block on purpose: startSweeps:false (the
+    // test harness) starts no cadence, exactly like the reaper
+    // and the bot-fill sweeper above. The scheduler refuses a
+    // second start and an overlapping tick itself, registers as
+    // a WorkerTracker worker for the shutdown drain, and reports
+    // instead of throwing - a boot that cannot take a rollover
+    // logs and keeps serving.
+    const seasonRollover = startSeasonRolloverScheduler({
+        configured: true,
+        db: pgPool
+    });
+
+    console.log(
+        "[season] rollover scheduler " +
+        (seasonRollover.started
+            ? "started (daily tick)"
+            : `not started: ${seasonRollover.reason}`)
+    );
+
     // ---- DURABLE PLAYING ABANDONMENT ----
     //
     // The first pass is scheduled for AFTER the boot grace rather
@@ -7303,6 +7330,12 @@ async function performShutdown({
         clearTimeout(abandonmentBootTimer);
         abandonmentBootTimer = null;
     }
+
+    // Season rollover cadence: stop the timer and refuse new
+    // ticks. An in-flight rollover is waited on by the existing
+    // WorkerTracker drain below (it registered as a worker), so
+    // this adds no second barrier.
+    stopSeasonRolloverScheduler();
 
     // Queued-search releases (armQueueRelease). Each already
     // checks isShuttingDown() when it fires; clearing them here

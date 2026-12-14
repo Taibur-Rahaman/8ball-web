@@ -240,6 +240,30 @@ section("F. no client, no crash");
         result.ok === false && result.reason === "NO_CLIENT");
 }
 
+section("G. arrive from a friend (2026-12-14)");
+
+{
+    const client = stubClient();
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument()
+    });
+    board.categorySelect.value = "KING";
+    board.openForFriend("OnlineOlly");
+
+    check("G1 compose is set to DUEL naming the friend",
+        board.categorySelect.value === "DUEL" &&
+        allText(board.element).includes("Challenging OnlineOlly"));
+    check("G2 the note is honest: open, first to join takes the seat",
+        allText(board.element).includes("first") &&
+        allText(board.element).includes("join it here"));
+    check("G3 arriving posts nothing",
+        client.calls.length === 0);
+
+    await board.refresh();
+    check("G4 the note survives a refresh",
+        allText(board.element).includes("Challenging OnlineOlly"));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;

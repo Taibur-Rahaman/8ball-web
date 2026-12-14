@@ -420,8 +420,26 @@ section("E. DEPOSIT stopped looking live");
 
     const lobby = makeLobby({ onDeposit: () => { deposits += 1; } });
 
-    check("E3 with a real deposit flow wired, it arms exactly as "
-        + "before",
+    // 2026-12-14: a wired flow is no longer enough - the rail
+    // must be open by the server's word. Unknown = SOON.
+    check("E3 flow wired but rails unknown: still DEPOSIT SOON",
+        lobby.depositButton.disabled === true &&
+        lobby.depositButton.textContent === "DEPOSIT SOON" &&
+        lobby.depositButton.listenerCount("click") === 0,
+        lobby.depositButton.textContent);
+
+    lobby.setMoneyRails({
+        depositsEnabled: false, payoutsEnabled: false
+    });
+    check("E3b server says off: still SOON, still no handler",
+        lobby.depositButton.disabled === true &&
+        lobby.depositButton.textContent === "DEPOSIT SOON" &&
+        lobby.depositButton.listenerCount("click") === 0);
+
+    lobby.setMoneyRails({
+        depositsEnabled: true, payoutsEnabled: false
+    });
+    check("E3c server says open: it arms exactly as before",
         lobby.depositButton.disabled === false &&
         lobby.depositButton.textContent === "DEPOSIT" &&
         lobby.depositButton.listenerCount("click") === 1,
@@ -429,8 +447,33 @@ section("E. DEPOSIT stopped looking live");
 
     lobby.depositButton.click();
 
-    check("E3b and calls through",
+    check("E3d and calls through",
         deposits === 1, String(deposits));
+
+    lobby.setMoneyRails({
+        depositsEnabled: false, payoutsEnabled: false
+    });
+    lobby.depositButton.disabled = false;
+    lobby.depositButton.click();
+    check("E3e rail closes again: force-enabled click calls nothing",
+        deposits === 1 &&
+        lobby.depositButton.textContent === "DEPOSIT SOON",
+        String(deposits));
+}
+
+{
+    // Insufficient balance while deposits are off must not open
+    // a deposit flow that can only refuse.
+    let deposits = 0;
+    const lobby = makeLobby({ onDeposit: () => { deposits += 1; } });
+    lobby.setMoneyRails({
+        depositsEnabled: false, payoutsEnabled: false
+    });
+    const text = lobby.showFeedback("INSUFFICIENT_BALANCE", {
+        shortfallUnits: 1_000_000, entryFeeUnits: 2_000_000
+    });
+    check("E4 insufficient + rails off: says coming soon, opens nothing",
+        deposits === 0 && text.includes("coming soon"), text);
 }
 
 // ============================================================

@@ -31,6 +31,28 @@ export const SHOT_STATE = Object.freeze({
 // the shot counts as settled.
 export const REST_STABLE_TIME = 0.28;
 
+// ---- CREEP TIER (2026-12-14) ----
+//
+// Settle used to have exactly one tier: every ball below
+// REST_SPEED (0.02 u/s) for REST_STABLE_TIME, or the 30s
+// watchdog force-completing on a moving table. Anything that
+// kept one ball at or above 0.02 - residual spin converting
+// through cloth friction, a cluster solver push, a slow roller
+// on a shallow cushion rebound - reset the rest timer forever,
+// and the turn tail stretched to the watchdog (physics
+// investigation, issue 5).
+//
+// The creep tier is the middle exit: every ball below
+// CREEP_SPEED sustained for CREEP_TIME settles the shot, and
+// _completeShot() snap-stops whatever residue is left. 0.05 u/s
+// is 1.3 cm/s - below anything a player can read as motion, and
+// a ball rolling truly at that speed would stop on its own in
+// well under a second at cloth decel; if it is still there
+// after a full second it is being re-energised, not rolling
+// out, and waiting longer only taxes the next player.
+export const CREEP_SPEED = 0.05;
+export const CREEP_TIME = 1;
+
 // Safety net: no shot runs forever. Generous - a full-power
 // break settles in well under this.
 export const MAX_SHOT_TIME = 30;
@@ -66,6 +88,7 @@ export default class TurnController3D {
         this.state = SHOT_STATE.WAITING;
 
         this.restTimer = 0;
+        this.creepTimer = 0;
         this.shotTimer = 0;
         this.shootingTimer = 0;
 
@@ -176,6 +199,7 @@ export default class TurnController3D {
 
         this.shotTimer = 0;
         this.restTimer = 0;
+        this.creepTimer = 0;
         this.shootingTimer = 0;
 
         return true;
@@ -230,6 +254,78 @@ export default class TurnController3D {
     }
 
     /**
+     * Fastest in-play ball, and which one it is. The creep tier
+     * and the force-complete log both read this; settle used to
+     * be a bare boolean, so a stalled shot could not say WHICH
+     * ball was holding the turn open.
+     */
+    _fastestBall() {
+
+        let fastest = null;
+        let speed = 0;
+
+        for (const ball of this.rack.balls) {
+
+            if (
+                this.pockets.isPocketed(ball) ||
+                this.pockets.isAnimating(ball)
+            ) {
+                continue;
+            }
+
+            const s = ball.getSpeed();
+
+            if (s > speed) {
+                speed = s;
+                fastest = ball;
+            }
+
+        }
+
+        return { ball: fastest, speed };
+
+    }
+
+    /**
+     * Zero every in-play ball's linear AND angular velocity.
+     *
+     * ---- SNAP-STOP AT SETTLE (2026-12-14) ----
+     *
+     * _completeShot() used to zero nothing. Balls settled below
+     * REST_SPEED kept their residue - up to 0.02 u/s linear and
+     * unbounded spin (settle never consulted spin; heavy side
+     * spin decays at 11 rad/s^2, so a stopped ball could turn
+     * in place for seconds, and an object ball's residual
+     * omegaY became a cushion-english kick next shot). Worse,
+     * the residue diverged by seat: clients reconcile by
+     * ball.stop(), the server's balls kept theirs frozen
+     * between shots, and the next strike woke the rack with
+     * the server's residue still in it (physics investigation,
+     * issue 5).
+     *
+     * This runs inside _completeShot(), which is the same code
+     * on the server simulation and both clients, so parity
+     * holds by construction: at the snapshot instant every
+     * in-play ball is at exactly zero everywhere.
+     */
+    _snapStopAll() {
+
+        for (const ball of this.rack.balls) {
+
+            if (
+                this.pockets.isPocketed(ball) ||
+                this.pockets.isAnimating(ball)
+            ) {
+                continue;
+            }
+
+            ball.stop();
+
+        }
+
+    }
+
+    /**
      * @param {number} delta - seconds
      */
     update(delta) {
@@ -272,10 +368,20 @@ export default class TurnController3D {
 
         this.shotTimer += delta;
 
-        if (
-            this._allBallsResting() &&
-            !this.pockets.hasPendingAnimation()
-        ) {
+        const animationPending =
+            this.pockets.hasPendingAnimation();
+
+        // ---- REST TIMER RUNS DURING THE DROP (2026-12-14) ----
+        //
+        // The stability window used to reset for as long as a
+        // pocket drop animation was pending, then need a fresh
+        // REST_STABLE_TIME after it - up to ~0.58s of dead time
+        // after the balls had already stopped, every potted
+        // ball, every shot. The balls being still is the fact
+        // the timer measures; the animation is presentation.
+        // So the timer accumulates on stillness alone, and the
+        // animation gates only the settle itself below.
+        if (this._allBallsResting()) {
 
             this.restTimer += delta;
 
@@ -286,7 +392,23 @@ export default class TurnController3D {
 
         }
 
-        const settled = this.restTimer >= REST_STABLE_TIME;
+        // Creep tier: see CREEP_SPEED. Sustained near-stillness
+        // that is not quite rest settles too, instead of holding
+        // the turn to the 30s watchdog.
+        if (this._fastestBall().speed < CREEP_SPEED) {
+
+            this.creepTimer += delta;
+
+        } else {
+
+            this.creepTimer = 0;
+
+        }
+
+        const settled =
+            !animationPending &&
+            (this.restTimer >= REST_STABLE_TIME ||
+                this.creepTimer >= CREEP_TIME);
         const timedOut = this.shotTimer >= MAX_SHOT_TIME;
 
         if (!settled && !timedOut) {
@@ -295,9 +417,18 @@ export default class TurnController3D {
 
         if (timedOut && !settled) {
 
+            const { ball, speed } = this._fastestBall();
+            const spin = ball
+                ? ball.getAngularVelocity()
+                : { x: 0, y: 0, z: 0 };
+
             console.warn(
                 "TurnController: shot exceeded " +
-                `${MAX_SHOT_TIME}s and was force-completed.`
+                `${MAX_SHOT_TIME}s and was force-completed. ` +
+                `Fastest ball ${ball ? ball.number : "none"} ` +
+                `at ${speed.toFixed(4)} u/s, spin ` +
+                `(${spin.x.toFixed(2)}, ${spin.y.toFixed(2)}, ` +
+                `${spin.z.toFixed(2)}) rad/s.`
             );
 
         }
@@ -307,6 +438,13 @@ export default class TurnController3D {
     }
 
     _completeShot() {
+
+        // Snap-stop BEFORE the summary and the callback: the
+        // server snapshots the board from inside onShotComplete
+        // (ServerPoolSimulation leaves its loop when the result
+        // lands), so the zeroing must already have happened or
+        // the snapshot carries the residue this exists to kill.
+        this._snapStopAll();
 
         this._setState(SHOT_STATE.SHOT_COMPLETE);
 
@@ -328,6 +466,7 @@ export default class TurnController3D {
 
         this.state = SHOT_STATE.WAITING;
         this.restTimer = 0;
+        this.creepTimer = 0;
         this.shotTimer = 0;
         this.shootingTimer = 0;
 

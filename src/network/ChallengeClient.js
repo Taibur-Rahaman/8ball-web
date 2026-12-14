@@ -92,63 +92,63 @@ async function request(path, { method = "GET", body = undefined } = {}) {
 const ChallengeClient = {
 
     list() {
-        return request("/api/challenges");
+        return request("/challenges");
     },
 
     mine() {
-        return request("/api/challenges/mine");
+        return request("/challenges/mine");
     },
 
     get(id) {
-        return request(`/api/challenges/${encodeURIComponent(id)}`);
+        return request(`/challenges/${encodeURIComponent(id)}`);
     },
 
     create({ category, entryFeeUnits, size = null }) {
-        return request("/api/challenges", {
+        return request("/challenges", {
             method: "POST",
             body: { category, entryFeeUnits, size }
         });
     },
 
     join(id) {
-        return request(`/api/challenges/${encodeURIComponent(id)}/join`, {
+        return request(`/challenges/${encodeURIComponent(id)}/join`, {
             method: "POST"
         });
     },
 
     cancel(id) {
-        return request(`/api/challenges/${encodeURIComponent(id)}/cancel`, {
+        return request(`/challenges/${encodeURIComponent(id)}/cancel`, {
             method: "POST"
         });
     },
 
     start(id) {
-        return request(`/api/challenges/${encodeURIComponent(id)}/start`, {
+        return request(`/challenges/${encodeURIComponent(id)}/start`, {
             method: "POST"
         });
     },
 
     enter(id) {
-        return request(`/api/challenges/${encodeURIComponent(id)}/enter`, {
+        return request(`/challenges/${encodeURIComponent(id)}/enter`, {
             method: "POST"
         });
     },
 
     result(id, { winnerId, bracketMatchId = null }) {
-        return request(`/api/challenges/${encodeURIComponent(id)}/result`, {
+        return request(`/challenges/${encodeURIComponent(id)}/result`, {
             method: "POST",
             body: { winnerId, bracketMatchId }
         });
     },
 
     noShow(id) {
-        return request(`/api/challenges/${encodeURIComponent(id)}/no-show`, {
+        return request(`/challenges/${encodeURIComponent(id)}/no-show`, {
             method: "POST"
         });
     },
 
     rematch(id) {
-        return request(`/api/challenges/${encodeURIComponent(id)}/rematch`, {
+        return request(`/challenges/${encodeURIComponent(id)}/rematch`, {
             method: "POST"
         });
     }

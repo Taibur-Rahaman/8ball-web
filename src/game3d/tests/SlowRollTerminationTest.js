@@ -477,10 +477,15 @@ section("E. vertical-axis spin is preserved, and moves nothing");
         `${f(spun.distance, 10)} vs ${f(spunBack.distance, 10)}`
     );
 
+    // Tolerance 5e-5, was 1e-5 until 2026-12-14: halving the
+    // cloth decel (P1 recalibration) doubled the roll-out, so
+    // the quaternion-integration offset above grew from 1.9e-6
+    // to 1.8e-5 u - still 5 microns, still symmetric in wy
+    // (E2a, the decisive sign test, is untouched).
     check(
         "E2b. and that distance matches the no-spin run to float " +
         "precision",
-        Math.abs(spun.distance - results[3].distance) < 1e-5,
+        Math.abs(spun.distance - results[3].distance) < 5e-5,
         `${f(spun.distance, 8)} vs ${f(results[3].distance, 8)}`
     );
 

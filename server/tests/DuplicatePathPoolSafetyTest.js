@@ -3439,12 +3439,18 @@ check("Z4 PHYSICS UNTOUCHED - CP265 changed one payments file "
         // game-feel P0 deliberately changed PhysicsConstants
         // and TurnController3D (shot-gating/watchdog); run 7
         // predated Step 25. ServerPoolSimulation unchanged.
+        // Re-baselined again 14 Dec 2026 (game-feel P1, run
+        // 13): cloth/cushion/power recalibration moved
+        // PhysicsConstants and settle snap-stop moved
+        // TurnController3D, both deliberate and reviewed in
+        // game-feel-p1-summary.md. ServerPoolSimulation
+        // unchanged again.
         return digest("src/game3d/physics/PhysicsConstants.js")
-            === "15510bf6c3695ddc2d754e4a27406f79a5e7f8861e874"
-            + "eb15f43dd797f4f243b" &&
+            === "c3ee53b5412354b2bc229c45e46520b040bec82bfd5dce"
+            + "8a42bb11a7be6896c5" &&
             digest("src/game3d/gameplay/TurnController3D.js")
-            === "c8f0a930ffc65aafb0f9721edba98bcce9004218b18dab"
-            + "9cbbee9183e4a0f6d0" &&
+            === "d6e3bb581d83fc43855edc0c6d26485d5d4ab2b6929935"
+            + "1581e94be4f29ba484" &&
             digest("server/game/ServerPoolSimulation.js")
             === "2babf34e42f43620cfba766ebcb911130a5f69cf33b8b8"
             + "8d6d4732e55278feae";

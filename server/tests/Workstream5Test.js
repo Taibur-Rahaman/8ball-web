@@ -855,6 +855,20 @@ console.log("J. season rollover job pays once, resets, never touches the hidden 
         startSeasonRolloverScheduler({ configured: true }).started === false &&
         stopSeasonRolloverScheduler().state === "STOPPED");
     __resetSeasonRolloverScheduler();
+
+    // Wired into server startup (2026-12-14): started with an
+    // explicit configured:true inside the sweeps block (so the
+    // startSweeps:false test harness starts no cadence) and
+    // stopped from the existing shutdown path.
+    const serverCode = stripComments(server);
+    const sweepsGate = serverCode.indexOf("if (!startSweeps)");
+    const seasonStart = serverCode.indexOf(
+        "startSeasonRolloverScheduler({");
+    check("J17 server.js wires the scheduler behind the sweeps gate",
+        sweepsGate !== -1 && seasonStart > sweepsGate &&
+        /startSeasonRolloverScheduler\(\{\s*configured: true,\s*db: pgPool\s*\}\)/
+            .test(serverCode) &&
+        serverCode.includes("stopSeasonRolloverScheduler();"));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

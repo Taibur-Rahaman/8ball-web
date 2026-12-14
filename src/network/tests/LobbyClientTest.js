@@ -167,6 +167,34 @@ globalThis.localStorage.setItem("accessToken", "tok-123");
         e.ok === false && e.reason === "TIMEOUT", JSON.stringify(e));
 }
 
+// ---- money rails (2026-12-14) ----
+{
+    answer = respond(200, {
+        success: true, depositsEnabled: false, payoutsEnabled: false
+    });
+    calls.length = 0;
+    const off = await LobbyClient.getMoneyRails();
+    check("R1 rails off is read exactly, from the public path",
+        off.ok === true && off.depositsEnabled === false &&
+        off.payoutsEnabled === false &&
+        calls.length === 1 &&
+        calls[0].url.endsWith("/api/lobby/money-rails"),
+        JSON.stringify(off) + " " + (calls[0] && calls[0].url));
+
+    answer = respond(200, {
+        success: true, depositsEnabled: "yes", payoutsEnabled: true
+    });
+    const bad = await LobbyClient.getMoneyRails();
+    check("R2 a non-boolean answer is refused whole",
+        bad.ok === false, JSON.stringify(bad));
+
+    answer = () => { throw new TypeError("Failed to fetch"); };
+    const down = await LobbyClient.getMoneyRails();
+    check("R3 a network failure is { ok: false }, never a guess",
+        down.ok === false && down.reason === "NETWORK",
+        JSON.stringify(down));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;

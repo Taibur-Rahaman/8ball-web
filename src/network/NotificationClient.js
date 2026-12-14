@@ -80,19 +80,19 @@ const NotificationClient = {
 
     /** Newest first, with the unread count for the badge. */
     list() {
-        return request("/api/notifications");
+        return request("/notifications");
     },
 
     /** Mark one notification read. */
     markRead(id) {
         return request(
-            `/api/notifications/${encodeURIComponent(id)}/read`,
+            `/notifications/${encodeURIComponent(id)}/read`,
             { method: "POST" });
     },
 
     /** Mark all of the player's notifications read. */
     markAllRead() {
-        return request("/api/notifications/read-all",
+        return request("/notifications/read-all",
             { method: "POST" });
     }
 

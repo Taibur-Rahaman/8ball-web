@@ -72,10 +72,14 @@ function put(ball, x, z) {
     ball.stop();
 }
 
-/** Launch speed (u/s) -> the power control. */
+/** Launch speed (u/s) -> the power control.
+ * Inverse of the p^1.5 curve (2026-12-14; was sqrt for p^2). */
 function power(speed) {
-    return Math.sqrt(Math.max(0, speed - SHOT.MIN_SPEED) / (SHOT.MAX_SPEED - SHOT.MIN_SPEED)) ||
-        SHOT.MIN_POWER;
+    return Math.pow(
+        Math.max(0, speed - SHOT.MIN_SPEED) /
+            (SHOT.MAX_SPEED - SHOT.MIN_SPEED),
+        2 / 3
+    ) || SHOT.MIN_POWER;
 }
 
 /**
@@ -103,7 +107,11 @@ function setup(objects, cue, state = "OPEN_TABLE") {
  * Plays one shot to the end. `listed` collects every ball the old
  * method (contactPairsWith alone) would have reported for the cue.
  */
-function shoot(dir, speed, frames = 240) {
+// Frames 900 (15s), was 240 until 2026-12-14: halving the
+// cloth decel doubled roll-out times, so shots were still
+// rolling when the old 4s cap expired and lastResult never
+// landed.
+function shoot(dir, speed, frames = 900) {
     const listed = new Set();
     const world = g.physicsWorld.world;
     const update = g.contacts.update.bind(g.contacts);
@@ -267,7 +275,10 @@ section("E. cushions");
         !resting.railBalls.includes(5));
 
     setup([], { x: 1.0, z: 0.5 });
-    const alone = shoot({ x: 1, z: 0.2 }, 3.6);
+    // Speed 2.6, was 3.6 until 2026-12-14: on the recalibrated
+    // cloth/cushions the firmer shot rebounded into the parked
+    // balls and made contact, which is not this scenario.
+    const alone = shoot({ x: 1, z: 0.2 }, 2.6);
     check("E3 driven into a cushion before any ball is hit, it does not count - " +
         "the rule wants one after the hit",
         alone.rail === false && alone.first === null &&
@@ -300,7 +311,8 @@ section("F. through the rules");
     check("F1 passing an opponent's ball on the way to your own is not a foul",
         run.listed.includes(9) && run.first === 3 &&
         run.result && run.result.foul === false,
-        run.result && `${run.result.foulReason} first ${run.first}`);
+        run.result && `${run.result.foulReason} first ${run.first} ` +
+        `listed ${run.listed} rail ${run.rail} pots ${run.pots}`);
 }
 
 sim.dispose();

@@ -137,6 +137,19 @@ const CSS = `
     font-size: clamp(10px, 0.95vw, 13px);
     opacity: 0.78;
 }
+/* The player's own UID, shown on their own profile (owner order
+   2026-12-11). Monospace and selectable so it can be copied for
+   support; wraps rather than truncates - a half-shown id is
+   useless. */
+.p3d-profile__uid {
+    margin-top: 4px;
+    font: 500 clamp(10px, 0.95vw, 12px)/1.4 ui-monospace, monospace;
+    letter-spacing: 0.04em;
+    opacity: 0.62;
+    overflow-wrap: anywhere;
+    user-select: all;
+    -webkit-user-select: all;
+}
 .p3d-bar {
     margin-top: 6px;
     height: 8px;
@@ -708,6 +721,26 @@ export default class ProfileView {
         );
 
         info.appendChild(this.metaEl);
+
+        // The player's own UID (owner order 2026-12-11: the UID
+        // must be VISIBLE on the profile). This view only ever
+        // renders the signed-in player's own /api/profile/me
+        // payload, whose id the server already sends; no other
+        // player's id is shown anywhere new. Absent id, no line -
+        // never an invented one.
+        this.uidEl = null;
+
+        if (typeof p.id === "string" && p.id.trim()) {
+
+            this.uidEl = el(
+                "div",
+                "p3d-profile__uid",
+                `UID: ${p.id.trim()}`
+            );
+
+            info.appendChild(this.uidEl);
+
+        }
 
         // ---- XP bar ----
         const progression = p.progression ||

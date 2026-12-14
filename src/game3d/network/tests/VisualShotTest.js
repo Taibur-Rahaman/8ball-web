@@ -226,8 +226,11 @@ async function run() {
     const shotRequest = sentShots[0].payload;
 
     check(
-        "N2 no local impulse before the server replied",
-        local.shot.impulseCount === 0
+        "N2 stroke started optimistically, impulse lands at " +
+        "cue contact (2026-12-14: was 'no local impulse before " +
+        "the server replied')",
+        local.shot.impulseCount === 0 &&
+        local.turn.getState() === "SHOOTING"
     );
 
     // ---- A. the REAL server validates and accepts ----
@@ -467,6 +470,12 @@ async function run() {
     }
 
     // ---- H. rejected shot ----
+    //
+    // Re-baselined 2026-12-14 (optimistic stroke): the release
+    // now strikes locally before any answer, and this rejection
+    // names a DIFFERENT shot ("whatever"), so it must not kill
+    // the live stroke. The matching-id rollback has its own
+    // suite (OptimisticShotTest).
     {
         const scene = await makeScene();
 
@@ -483,21 +492,27 @@ async function run() {
             });
         });
 
+        let sawMotion = false;
+
         hush(() => {
-            for (let i = 0; i < 60; i += 1) {
+            for (let i = 0; i < 120; i += 1) {
                 scene.step(1 / 60);
+                if (cueSpeed(scene) > 0) {
+                    sawMotion = true;
+                }
             }
         });
 
         check(
-            "H1 rejected shot applied NO impulse",
-            scene.shot.impulseCount === 0
+            "H1 optimistic impulse applied despite the " +
+            "unrelated rejection",
+            scene.shot.impulseCount === 1,
+            `impulses=${scene.shot.impulseCount}`
         );
 
         check(
-            "H2 rejected shot moved NO balls",
-            cueSpeed(scene) === 0,
-            `speed=${cueSpeed(scene)}`
+            "H2 balls moved",
+            sawMotion
         );
 
         check(
@@ -506,9 +521,12 @@ async function run() {
             scene.lastRejection.reason === "NOT_YOUR_TURN"
         );
 
+        const frames = hush(() => settle(scene));
+
         check(
-            "H4 aiming restored",
-            scene.turn.getState() === "AIMING"
+            "H4 shot settles back to AIMING",
+            frames > 0 && scene.turn.getState() === "AIMING",
+            `frames=${frames} state=${scene.turn.getState()}`
         );
     }
 

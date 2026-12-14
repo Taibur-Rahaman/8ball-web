@@ -217,8 +217,14 @@ try {
     const src = read("server/routes/lobby.routes.js");
     check("G1 the router writes nothing",
         !/\b(INSERT|UPDATE|DELETE)\b/.test(src.replace(/\/\/.*$/gm, "")));
+    // 2026-12-14: /money-rails derives two booleans from the
+    // allowlist constants (config/deposits.js,
+    // PayoutProviderContract.js) - read-only, moves nothing.
+    // The guard's intent stands: no money-moving SERVICE.
     check("G2 and imports no wallet, escrow, settlement or payout service",
-        !/WalletService|EscrowService|MatchSettlementService|WithdrawalService|PaymentCreditProcessor|payout/i.test(src));
+        !/WalletService|EscrowService|MatchSettlementService|WithdrawalService|PaymentCreditProcessor|WithdrawalSettlement|PayoutRecovery/.test(src) &&
+        /SUPPORTED_DEPOSIT_NETWORKS\.length > 0/.test(src) &&
+        /SUPPORTED_PAYOUT_NETWORKS\.length > 0/.test(src));
     check("G3 every route is behind authenticate",
         /router\.use\(authenticate\);[\s\S]*router\.get\("\/activity"/.test(src));
     const serverSrc = read("server/server.js");

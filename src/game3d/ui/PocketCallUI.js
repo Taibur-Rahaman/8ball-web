@@ -62,6 +62,12 @@ export const PROMPT_MS = 1000;
 /** The widget's own prompt waits this long, so whatever else is drawn that frame is known. */
 const PROMPT_DELAY_MS = 90;
 
+/** How long a gated prompt keeps waiting for the spot to free. */
+const PROMPT_WAIT_MS = 4000;
+
+/** Retry cadence while waiting. */
+const PROMPT_RETRY_MS = 250;
+
 const STYLE_ID = "pool3d-pocketcall-style";
 
 /** A marker is never smaller than a comfortable fingertip. */
@@ -595,15 +601,39 @@ export default class PocketCallUI {
      */
     _prompt() {
 
+        // 2026-12-14 (live-check defect): a prompt that found
+        // the gate closed - GROUPS DECIDED holding the middle
+        // of the screen on the very shot that set the groups -
+        // used to be dropped for good: rings on the pockets,
+        // no CALL YOUR POCKET, and nothing said why. It now
+        // waits, retrying while a call is still wanted and
+        // still unnamed, and says it when the spot frees.
+        // Bounded: a gate that never clears must not leave a
+        // timer running for the whole match.
+        const deadline = Date.now() + PROMPT_WAIT_MS;
+
         const say = () => {
+            if (!this.visible || this.previewing ||
+                this.selected !== null) {
+                return;
+            }
             let clear = true;
             try {
                 clear = typeof this.noteGate !== "function" || this.noteGate() !== false;
             } catch {
                 clear = true;
             }
-            if (clear && this.visible && !this.previewing) {
+            if (clear) {
                 this._flash();
+                return;
+            }
+            if (typeof setTimeout !== "function" ||
+                Date.now() >= deadline) {
+                return;
+            }
+            const timer = setTimeout(say, PROMPT_RETRY_MS);
+            if (timer && typeof timer.unref === "function") {
+                timer.unref();
             }
         };
 
@@ -778,6 +808,15 @@ export default class PocketCallUI {
         this.clearWarning();
 
         this._render();
+
+        // A continuation turn (potted, shoot again) never
+        // crosses the visible false->true edge, so without
+        // this the rings return with no CALL YOUR POCKET at
+        // all (2026-12-14). Still wanted, still unnamed: say
+        // it again.
+        if (this.visible && !this.previewing) {
+            this._prompt();
+        }
 
     }
 

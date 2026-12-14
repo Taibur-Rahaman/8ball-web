@@ -90,10 +90,14 @@ function put(ball, x, z) {
     ball.stop();
 }
 
-/** Launch speed (u/s) -> the power control. */
+/** Launch speed (u/s) -> the power control.
+ * Inverse of the p^1.5 curve (2026-12-14; was sqrt for p^2). */
 function power(speed) {
-    return Math.sqrt(Math.max(0, speed - SHOT.MIN_SPEED) / (SHOT.MAX_SPEED - SHOT.MIN_SPEED)) ||
-        SHOT.MIN_POWER;
+    return Math.pow(
+        Math.max(0, speed - SHOT.MIN_SPEED) /
+            (SHOT.MAX_SPEED - SHOT.MIN_SPEED),
+        2 / 3
+    ) || SHOT.MIN_POWER;
 }
 
 /** Named balls where given, the rest parked in a corner, the cue ball at `cue`. */
@@ -215,7 +219,11 @@ section("A. the cushion before the hit");
     const kick = { x: 0.45, z: LIM_Z - 1.0 };
 
     setup([{ n: 1, x: 0.9, z: 2.4 }], { x: 0, z: 1.0 });
-    const soft = shoot(kick, 10);
+    // Speed 7, was 10 until 2026-12-14: livelier cushions
+    // (0.72 -> 0.84) and halved cloth decel meant the 10 u/s
+    // kick now drove a ball to a cushion after contact - a
+    // legal shot, not the foul this section exists to pin.
+    const soft = shoot(kick, 7);
 
     check("A1 a kick that comes off a cushion and only just reaches its ball, with nothing " +
         "driven to a cushion after: foul - 'No rail after contact'",

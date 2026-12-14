@@ -2202,6 +2202,15 @@ async function boot() {
             onBack: () => viewState.show(VIEW.LOBBY),
             onChange: () => lobbyView.refreshFriends(),
 
+            // CHALLENGE (2026-12-14): opens the board compose
+            // naming the friend; posts nothing by itself.
+            onChallenge: (friend) => {
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.openForFriend(
+                    friend && friend.username);
+                challengesBoard.refresh();
+            },
+
             // WATCH (2026-12-08): asks the server; it decides.
             onWatch: (friend) => {
                 if (!requestWatch(friend)) {
@@ -2305,6 +2314,20 @@ async function boot() {
             limitsClient: ResponsibleClient,
             onBack: () => viewState.show(VIEW.LOBBY)
         });
+
+        // Are the money rails open? (2026-12-14) The server
+        // derives this from the enforced allowlists; until it
+        // answers, lobby DEPOSIT and wallet DEPOSIT/WITHDRAW
+        // stay in their honest SOON state. A failure leaves
+        // them SOON - never bright on a guess.
+        LobbyClient.getMoneyRails()
+            .then((result) => {
+                if (result && result.ok) {
+                    lobbyView.setMoneyRails(result);
+                    walletPanel.setMoneyRails(result);
+                }
+            })
+            .catch(() => {});
 
         // ---- TOURNAMENTS ----
         //

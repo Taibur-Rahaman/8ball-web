@@ -192,9 +192,17 @@ console.log("\nSHOOTING WATCHDOG\n");
 
 // BALLS_MOVING watchdog unchanged: force-complete at
 // MAX_SHOT_TIME when balls never rest.
+//
+// Re-baselined 2026-12-14 (P1 settle): the empty fake rack now
+// also satisfies the creep tier (fastest speed 0 < CREEP_SPEED),
+// so it settles on the first update instead of reaching the
+// watchdog. Stub _fastestBall above the creep tier so this
+// section still exercises the watchdog itself; the creep exit
+// has its own suite (SettleSnapStopTest).
 {
     const turn = makeTurn();
     turn._allBallsResting = () => false;
+    turn._fastestBall = () => ({ ball: null, speed: 1 });
     turn.beginShot();
     turn.ballsStruck();
 

@@ -89,6 +89,12 @@ const serverTx = (type, amount, extra = {}) => ({
 const panelFor = (balance, history) => {
     const doc = makeDocument();
     const panel = new WalletPanel({ doc });
+    // Rails OPEN, as the server would say when the allowlists
+    // are non-empty (2026-12-14): sections C/D pin the live
+    // shape; section N pins off/unknown.
+    panel.setMoneyRails({
+        depositsEnabled: true, payoutsEnabled: true
+    });
     const root = panel.render({ balance, history });
     return { doc, panel, root, text: allText(root) };
 };
@@ -766,6 +772,9 @@ check("L9 BACK, DEPOSIT and WITHDRAW are the only controls that do anything",
         let backs = 0;
 
         const panel = new WalletPanel({ doc, onBack: () => { backs += 1; } });
+        panel.setMoneyRails({
+            depositsEnabled: true, payoutsEnabled: true
+        });
 
         panel.render({
             balance: toBalanceModel(serverWallet(1, 0)),
@@ -822,6 +831,9 @@ for (const [label, open, key] of [
     ["withdraw", (p) => p.openWithdraw(), "_withdraw"]
 ]) {
     const panel = new WalletPanel({ doc: datasetDocument() });
+    panel.setMoneyRails({
+        depositsEnabled: true, payoutsEnabled: true
+    });
 
     panel.render({
         balance: toBalanceModel(serverWallet(5, 0)),
@@ -853,6 +865,66 @@ for (const [label, open, key] of [
     check(`M3 ${label} closed: BACK TO LOBBY is back`,
         panel[key] === null && shown());
 }
+
+// ============================================================
+section("N. rails off or unknown: SOON, disabled, no flow (2026-12-14)");
+// ============================================================
+//
+// Live-check defect: bright DEPOSIT/WITHDRAW while both rails
+// were off server-side. The server's word (setMoneyRails, from
+// GET /api/lobby/money-rails) is the only thing that arms them.
+
+for (const [label, rails] of [
+    ["unknown", null],
+    ["off", { depositsEnabled: false, payoutsEnabled: false }]
+]) {
+    const doc = makeDocument();
+    const panel = new WalletPanel({ doc });
+    if (rails) {
+        panel.setMoneyRails(rails);
+    }
+    const root = panel.render({
+        balance: toBalanceModel(serverWallet(5, 0)),
+        history: toHistoryModel([])
+    });
+    const text = allText(root);
+    const dep = findSurface(root, "deposit");
+    const wit = findSurface(root, "withdraw");
+
+    check(`N1 ${label}: DEPOSIT is SOON, disabled, listener-free`,
+        text.includes("SOON") && dep !== null &&
+        dep.disabled === true &&
+        dep.attributes["aria-disabled"] === "true" &&
+        !(dep.listeners && dep.listeners.click &&
+            dep.listeners.click.length));
+    check(`N2 ${label}: WITHDRAW is SOON, disabled, listener-free`,
+        wit !== null && wit.disabled === true &&
+        wit.attributes["aria-disabled"] === "true" &&
+        !(wit.listeners && wit.listeners.click &&
+            wit.listeners.click.length));
+    check(`N3 ${label}: openDeposit/openWithdraw refuse`,
+        panel.openDeposit() === null &&
+        panel.openWithdraw() === null &&
+        !panel._deposit && !panel._withdraw);
+}
+
+check("N4 server says open: actions arm on re-render",
+    (() => {
+        const doc = makeDocument();
+        const panel = new WalletPanel({ doc });
+        panel.render({
+            balance: toBalanceModel(serverWallet(5, 0)),
+            history: toHistoryModel([])
+        });
+        panel.setMoneyRails({
+            depositsEnabled: true, payoutsEnabled: false
+        });
+        const dep = findSurface(panel.root, "deposit");
+        const wit = findSurface(panel.root, "withdraw");
+        return dep.disabled !== true &&
+            dep.listeners.click.length === 1 &&
+            wit.disabled === true;
+    })());
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 

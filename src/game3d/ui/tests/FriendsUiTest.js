@@ -131,8 +131,12 @@ section("A. the friends screen: structure and honesty");
     const src = readFileSync(new URL("../FriendsView.js", import.meta.url), "utf8");
     const code = src.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
 
-    check("A4 no CHALLENGE control - there is no challenge flow to back it",
-        !/CHALLENGE/.test(code.replace(/\/\*[\s\S]*?\*\//g, "")));
+    // 2026-12-14: CHALLENGE exists now, but only as an entry
+    // the shell wires (onChallenge -> board compose). Unwired,
+    // no button; wired, it sends nothing by itself (section G).
+    check("A4 CHALLENGE only behind the wired onChallenge entry",
+        /onChallenge/.test(code) &&
+        !/challengeClient|createChallenge|joinMatch/.test(code));
 
     check("A5 no money words and no match start anywhere in the screen",
         !/stake|USDT|wallet|onPlay|joinMatch|entryFee/i.test(code));
@@ -526,6 +530,43 @@ section("F. Facebook (2026-12-07)");
     check("F8 Google settled off stays SOON and starts nothing",
         socials.length === 1 &&
         allText(login.socialButtons.google).includes("SOON"));
+}
+
+// ============================================================
+section("G. challenge a friend (2026-12-14)");
+// ============================================================
+
+{
+    const client = makeClient(LISTS);
+    const challenged = [];
+    const view = new FriendsView({
+        friendsClient: client,
+        document: makeDocument(),
+        onChallenge: (friend) => challenged.push(friend)
+    });
+    await view.refresh();
+
+    const challengeButtons = buttons(view.element)
+        .filter((b) => b.textContent === "CHALLENGE");
+    check("G1 one CHALLENGE per friend, none for requests/sent",
+        challengeButtons.length === 2,
+        String(challengeButtons.length));
+
+    const callsBefore = client.calls.length;
+    challengeButtons[0].click();
+    check("G2 a tap hands the friend to the shell, sends nothing",
+        challenged.length === 1 &&
+        challenged[0].username === "OnlineOlly" &&
+        client.calls.length === callsBefore);
+
+    const unwired = new FriendsView({
+        friendsClient: makeClient(LISTS),
+        document: makeDocument()
+    });
+    await unwired.refresh();
+    check("G3 unwired: no CHALLENGE button at all",
+        !buttons(unwired.element)
+            .some((b) => b.textContent === "CHALLENGE"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

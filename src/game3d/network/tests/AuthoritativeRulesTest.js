@@ -635,11 +635,14 @@ async function run() {
             // ILLEGAL_BREAK, ball in hand - and the staged shot
             // after it was refused. 0.7 is legal and pots nothing,
             // which is what 0.6 did with the smaller balls.
-            power: 0.7,
+            // 0.6 since 2026-12-14: the P1 recalibration (p^1.5
+            // curve, halved cloth decel, livelier cushions) made
+            // 0.7 pot a ball, and N11 needs all 15 on the board.
+            power: 0.6,
             clientShotId: "break"
         });
 
-        hush(() => st.resolveShot({ x: 0, z: -1 }, 0.7));
+        hush(() => st.resolveShot({ x: 0, z: -1 }, 0.6));
 
         check("J0 the table is still open after the break",
             st.rules.openTable === true);
@@ -1366,11 +1369,14 @@ async function run() {
             // ILLEGAL_BREAK, ball in hand - and the staged shot
             // after it was refused. 0.7 is legal and pots nothing,
             // which is what 0.6 did with the smaller balls.
-            power: 0.7,
+            // 0.6 since 2026-12-14: the P1 recalibration (p^1.5
+            // curve, halved cloth decel, livelier cushions) made
+            // 0.7 pot a ball, and N11 needs all 15 on the board.
+            power: 0.6,
             clientShotId: "n-break"
         });
 
-        hush(() => st.resolveShot({ x: 0, z: -1 }, 0.7));
+        hush(() => st.resolveShot({ x: 0, z: -1 }, 0.6));
 
         check("N0 the break resolved and the table is open",
             st.rules.openTable === true &&
@@ -1545,11 +1551,14 @@ async function run() {
             // ILLEGAL_BREAK, ball in hand - and the staged shot
             // after it was refused. 0.7 is legal and pots nothing,
             // which is what 0.6 did with the smaller balls.
-            power: 0.7,
+            // 0.6 since 2026-12-14: the P1 recalibration (p^1.5
+            // curve, halved cloth decel, livelier cushions) made
+            // 0.7 pot a ball, and N11 needs all 15 on the board.
+            power: 0.6,
             clientShotId: "n-pot-break"
         });
 
-        hush(() => st.resolveShot({ x: 0, z: -1 }, 0.7));
+        hush(() => st.resolveShot({ x: 0, z: -1 }, 0.6));
 
         parkAside(g);
 

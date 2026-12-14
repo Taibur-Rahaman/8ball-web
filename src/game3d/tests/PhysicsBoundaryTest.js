@@ -275,10 +275,20 @@ const EXPECTED = Object.freeze({
     //     contacts resolve differently. Still deterministic
     //     (C1/C2). ReconnectTest V3 pins the behaviour (52/52,
     //     was 51/1); Ws6PhysicsUiTest is still 76/76.
+    // Re-baselined 14 Dec 2026 (Step 28, run 8): Step 25
+    // game-feel P0 deliberately changed physics constants
+    // (slow-motion cap, pocket rattle cooldown) and Step 28
+    // masking touched GameplayScene text. Run 7 predated
+    // Step 25. Collider digest unchanged.
+    // Re-baselined again 14 Dec 2026 (game-feel P1, run 13):
+    // cloth rolling decel 0.2->0.1, cushion restitution
+    // 0.72->0.84, power curve p^2->p^1.5, MIN_SPEED
+    // 3.5->2.0 and settle snap-stop deliberately move TEXT
+    // and CONST; collider digest unchanged again.
     physicsText:
-        "1d2aeee6f9dd1d8cc46fbc79740fbb5b0fb7bb6afbf5d9a14f7ac0ff31454027",
+        "5edbb93fb4441b73149d47c705d403fb33ae36f40973f07ad93278dbbc8dfc97",
     physicsConstants:
-        "5a4f6b03f6eee686799038c1ebc9a0a3d890a1b756cf080f2ece84a0e1318484",
+        "bffa63afb386ed79ef28ce9afb6f1541fbb7efc7d5548ec7eab86061d3eec119",
     collider:
         "cb5d269c2c7beba6596d0f95e69961d44a5c6cefc7dbae0af316a1c8c4674f3c"
 });

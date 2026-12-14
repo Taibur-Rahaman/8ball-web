@@ -428,7 +428,14 @@ section("I/J/K/L. what it does on the table");
  * A real shot through the production path, on a clear lane with
  * every object ball parked against the far rail.
  */
-async function shoot(englishX, englishY, power = 0.3) {
+// Power 0.07, was 0.3 until 2026-12-14: the P1 recalibration
+// (p^1.5 curve, MIN_SPEED 2.0, cloth decel halved) made 0.3
+// launch at 8.57 u/s and every variant - centre, draw, follow
+// - ran the full table into the far cushion, so travel capped
+// at the table end and follow no longer beat centre. At 0.07
+// (2.74 u/s) centre stops on the cloth and the three shots
+// separate again: draw ~1.98, centre ~7.14, follow ~8.12.
+async function shoot(englishX, englishY, power = 0.07) {
 
     const gameplay = await hush(
         () => GameplayScene.create({ scene: new THREE.Scene() })
@@ -507,7 +514,7 @@ async function shoot(englishX, englishY, power = 0.3) {
     const rightSpin = await shoot(1, 0);
 
     console.log(
-        `\n    power 0.3, ${f(none.speed, 3)} u/s up the table\n` +
+        `\n    power 0.07, ${f(none.speed, 3)} u/s up the table\n` +
         `      none    travel ${f(none.travel, 4)}   ` +
         `wx ${f(none.launch.w.x, 2)}  wy ${f(none.launch.w.y, 2)}\n` +
         `      draw    travel ${f(draw.travel, 4)}   ` +

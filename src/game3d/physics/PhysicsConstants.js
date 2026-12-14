@@ -140,8 +140,18 @@ export const BALL_CCD = true;
 // Cushions
 // ------------------------------------------------------------
 // Rubber cushions absorb noticeably more energy than a ball.
-
-export const CUSHION_RESTITUTION = 0.72;
+//
+// 0.84 (raised from 0.72 on 2026-12-14, P1 recalibration).
+// The physics investigation called 0.72 "plausible but on the
+// dead side": real cushion restitution sits around 0.75-0.85,
+// and combined with the old cloth decel the rails played
+// noticeably deader than a real table - position play off a
+// rail died instead of running. 0.84 is near the lively end
+// of the real range without reaching pinball: rebound speed
+// rises ~17% over 0.72. The Min combine rule in
+// PhysicsWorld3D means this value IS the effective
+// restitution (min(ball 0.94, cushion)), not an average.
+export const CUSHION_RESTITUTION = 0.84;
 export const CUSHION_FRICTION = 0.22;
 
 // ------------------------------------------------------------
@@ -216,11 +226,25 @@ export const CLOTH_NORMAL_GRAVITY = 9.81 / METRES_PER_UNIT;
 // before was the MAGNITUDE at ordinary speeds, not the existence
 // of follow.
 //
-// 0.2 m/s^2 is the textbook figure for a rolling billiard ball on
-// cloth, converted through METRES_PER_UNIT like every other real
-// measurement here. Applied in RollingModel, which already owns
-// the cloth-substitute model.
-export const CLOTH_ROLLING_DECEL = 0.2 / METRES_PER_UNIT;
+// 0.1 m/s^2 (halved from 0.2 on 2026-12-14, P1
+// recalibration). The physics investigation (issue 8) found
+// 0.2 at the high end of published figures: rolling-resistance
+// mu of 0.005-0.01 - the range commonly quoted for real cloth -
+// is 0.05-0.10 m/s^2, and pooltool's measured model sits at
+// about half the old value. Balls died noticeably faster than
+// on real cloth, which read as a heavy table, especially
+// combined with the squared power curve (also recalibrated
+// 2026-12-14, see ShotController3D). 0.1 is the TOP of the
+// published range - the conservative end of the evidence, not
+// the slickest cloth anyone has measured.
+//
+// The coast arithmetic above was measured at 0.2 and is kept
+// as the record of why the LAW is constant-deceleration; at
+// 0.1 every coast distance there doubles. The minimum shot
+// still reaches the rack: MIN_SPEED was lowered in the same
+// recalibration, and the pair was checked together
+// (ClothRollingResistanceTest).
+export const CLOTH_ROLLING_DECEL = 0.1 / METRES_PER_UNIT;
 
 // ------------------------------------------------------------
 // World

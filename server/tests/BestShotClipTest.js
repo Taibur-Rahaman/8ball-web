@@ -305,8 +305,12 @@ section("E. ReplaysView clip player");
         view.clipFrame === clip.frames.length - 1);
     const clientSrc = fs.readFileSync(
         new URL("../../src/network/Ws5Client.js", import.meta.url), "utf8");
+    // Re-baselined 14 Dec 2026 (live-check defect fix): the
+    // /api prefix was stripped from Ws5Client paths because
+    // API_BASE already ends in /api (the double-prefix 404);
+    // the route reached is unchanged.
     check("E6 Ws5Client exposes getShotClip on the clip route",
-        /getShotClip: \(matchId, shotNumber\) =>\s*request\(`\/api\/replays\/\$\{matchId\}\/clip\/\$\{shotNumber\}`\)/
+        /getShotClip: \(matchId, shotNumber\) =>\s*request\(`\/replays\/\$\{matchId\}\/clip\/\$\{shotNumber\}`\)/
             .test(clientSrc));
 }
 

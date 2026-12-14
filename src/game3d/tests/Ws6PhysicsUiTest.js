@@ -534,7 +534,13 @@ async function straightShot(english) {
     await hush(() => g.resetGame());
     g.aim.direction.set(0, 0, -1);
     g.shot.setEnglish(english.x, english.y);
-    g.takeShotInstant(0.5);
+    // Power 0.43, was 0.5 until 2026-12-14: the P1 power-curve
+    // recalibration (p^2 -> p^1.5, MIN_SPEED 3.5 -> 2.0) made
+    // 0.5 launch at 16.1 u/s instead of 13.1, and on the
+    // halved cloth decel the draw shot no longer came back
+    // past the head spot. 0.43 restores the old launch speed;
+    // the ordering assertions below are unchanged.
+    g.takeShotInstant(0.43);
     settle(g);
     const p = g.rack.cueBall.getPosition();
     return { x: p.x, z: p.z };

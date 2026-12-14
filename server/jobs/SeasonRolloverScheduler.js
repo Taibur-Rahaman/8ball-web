@@ -24,13 +24,15 @@
 // rollover, and `stopSeasonRolloverScheduler()` is called from
 // the existing shutdown path.
 //
-// ---- NOT CONFIGURED, IN PRODUCTION ----
-// Nothing configures or starts this scheduler yet: there is no
-// start() call in server.js and no VM cron entry. That is the
-// production state on purpose — the job is exercised through
-// the CLI (scripts/run-season-rollover.mjs) until the deploy
-// step wires one of the two. start() with configured !== true
-// reports NOT_CONFIGURED and starts nothing.
+// ---- CONFIGURED AT THE CALL SITE ----
+// server.js wires this scheduler (2026-12-14) inside its sweeps
+// block, passing configured: true explicitly, and calls
+// stopSeasonRolloverScheduler() from the existing shutdown path.
+// The module default stays unconfigured on purpose: importing it
+// starts nothing, start() with configured !== true reports
+// NOT_CONFIGURED and starts nothing, and the test harness
+// (startSweeps: false) never reaches the start call. The CLI
+// (scripts/run-season-rollover.mjs) remains for manual runs.
 //
 // ---- CADENCE ----
 // A tick rolls over the most recently finished season. The job
@@ -70,7 +72,7 @@ export const SEASON_ROLLOVER_SCHEDULER_STATE = Object.freeze({
     DRAINING: "DRAINING"
 });
 
-/** Nothing has configured this scheduler yet (see the header). */
+/** Module default: unconfigured. server.js opts in explicitly. */
 export const SEASON_ROLLOVER_SCHEDULE_CONFIGURED = false;
 
 /** One tick a day: a season ends once a month. */

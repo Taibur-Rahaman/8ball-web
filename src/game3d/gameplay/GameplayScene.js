@@ -506,6 +506,26 @@ export default class GameplayScene {
         this._pendingServerResult = null;
         this._placementForHeldResult = null;
 
+        // ---- OPTIMISTIC STROKE (2026-12-14) ----
+        //
+        // The clientShotId of a shot this player sent AND struck
+        // locally before the server answered, or null. The
+        // shooter's stroke used to start only when
+        // pool:shotAccepted came back, so every shot paid a full
+        // round trip of dead cue before anything moved (physics
+        // investigation, issue 2c). Now _fireShot() strikes at
+        // release and pre-claims the id, so the accepted
+        // broadcast - which echoes the same direction, power and
+        // english the player just played - is recognised as the
+        // shot already on screen and does not strike twice.
+        //
+        // Authority is unchanged: nothing local is sent back,
+        // the result still reconciles the board at settle, and
+        // a rejection naming this id rolls the table back to
+        // the server's board (see _onShotRejected). Cleared by
+        // the result, the rejection, or match end.
+        this._optimisticShotId = null;
+
         // WALL-CLOCK time the held result has been waiting, used
         // only by _abandonStalledReplay(). Deliberately real time
         // and not simulated time: the question it answers is "has
@@ -797,12 +817,28 @@ export default class GameplayScene {
         //
         // `|| 0` keeps an older server, which broadcast no english
         // at all, rendering as centre-ball instead of NaN.
-        // The authoritative echo describes the shot that just happened.
-        // It must never become the next player's live English input.
         //
-        // Keep the echoed values in lastShotPayload/result for replay and
-        // diagnostics, but keep ShotController3D's live input at centre
-        // once the authoritative shot has been consumed.
+        // ---- APPLIED, NOT JUST RECORDED (2026-12-14) ----
+        //
+        // Until now this block only STORED the values in
+        // lastShotEnglish, which nothing ever read, and never
+        // called shot.setEnglish(). The shooter's replay was
+        // correct only by accident - their english was still set
+        // from aiming - while the opponent replayed every spin
+        // shot as centre-ball and then teleported to the server
+        // board at reconcile (physics investigation, issue 3).
+        // The comment above described the intent; the code did
+        // not do it. setEnglish() is the application.
+        //
+        // It cannot leak into the next player's input:
+        // shot.reset() clears english, and it runs on shot
+        // completion, on rejection, and on the SHOOTING
+        // watchdog - every path out of this stroke.
+        this.shot.setEnglish(
+            payload.englishX || 0,
+            payload.englishY || 0
+        );
+
         this.lastShotEnglish = {
             x: Number.isFinite(payload.englishX) ? payload.englishX : 0,
             y: Number.isFinite(payload.englishY) ? payload.englishY : 0
@@ -914,6 +950,65 @@ export default class GameplayScene {
 
         }
 
+        // ---- OPTIMISTIC ROLLBACK (2026-12-14) ----
+        //
+        // A rejection naming the shot this player struck
+        // optimistically means the balls on screen are rolling
+        // through a shot that never happened. The banner above
+        // says why; this puts the table back. The recovery is
+        // the same one the late-rejection path below uses -
+        // turn.reset() out of whatever state the stroke reached
+        // (SHOOTING, BALLS_MOVING, or already settled to
+        // AIMING), close the unjudged record so no local verdict
+        // is derived - plus a sync request, because a
+        // pre-accept rejection carries no board of its own. The
+        // syncState reply is the authoritative pre-shot table
+        // and applies immediately: reset() left the machine in
+        // WAITING, so _receiveAuthoritativeState does not hold
+        // it for a visual shot that is being abandoned.
+        //
+        // A rejection carrying a board falls through to the
+        // existing recovery below, which applies that board
+        // directly; only the flag is cleared here.
+        const optimisticRefused =
+            this._optimisticShotId !== null &&
+            payload &&
+            String(payload.clientShotId) ===
+                String(this._optimisticShotId);
+
+        if (optimisticRefused) {
+
+            this._optimisticShotId = null;
+
+            if (!payload.state) {
+
+                this._pendingServerResult = null;
+                this._placementForHeldResult = null;
+
+                this.turn.reset();
+                this.rules.closeUnjudgedShot();
+                this.shot.reset();
+                this._rearmEnglishUI();
+                this._rearmPocketCallUI();
+
+                if (this.powerUI) {
+                    this.powerUI.setVisible(false);
+                }
+
+                this.aim.setVisible(true);
+
+                // If the socket is gone this returns false and
+                // the board stays wrong until the reconnect
+                // sync - the same repair every other missed
+                // answer already relies on.
+                this.net.requestSync();
+
+                return;
+
+            }
+
+        }
+
         // ---- A REJECTION THAT ARRIVES TOO LATE ----
         //
         // A rejection carrying a board is one the server raised
@@ -996,6 +1091,19 @@ export default class GameplayScene {
         // duplicate id - reaches here. No impulse, no ball
         // movement, no turn change: the shot never started, so only
         // the local aiming state is restored.
+        //
+        // One exception since the optimistic stroke
+        // (2026-12-14): a rejection that does NOT name the shot
+        // currently struck on screen must not touch it. This
+        // tail resets the shot controller, which mid-stroke
+        // zeroes the power before cue contact and strands the
+        // machine in SHOOTING until the watchdog - a rejection
+        // about an older shot killing the live one. Correlation
+        // by id, the same rule _waiting.answered() applies.
+        if (this._optimisticShotId !== null) {
+            return;
+        }
+
         this.turn.cancelPowering();
 
         this.turn.ready();
@@ -1045,6 +1153,16 @@ export default class GameplayScene {
         // above: a redelivered result for an older shot must not
         // clear a newer shot's message.
         this._waiting.answered(payload.shotId);
+
+        // The optimistic stroke is confirmed by its result;
+        // from here the held-result machinery owns the board.
+        if (
+            this._optimisticShotId !== null &&
+            String(payload.shotId) ===
+                String(this._optimisticShotId)
+        ) {
+            this._optimisticShotId = null;
+        }
 
         this._receiveAuthoritativeState(payload);
 
@@ -2247,6 +2365,7 @@ export default class GameplayScene {
         // won rack, a disconnect forfeit, a timeout forfeit, a void
         // - and none of them leaves a shot worth waiting for.
         this._waiting.matchEnded();
+        this._optimisticShotId = null;
 
         // WHO WON comes from payload.winnerId - the server's own
         // verdict. Local GameRules is not consulted here: it may
@@ -2385,6 +2504,7 @@ export default class GameplayScene {
         // on a shot in the current one. Same reason the guards are
         // there at all.
         this._waiting.matchEnded();
+        this._optimisticShotId = null;
 
         this.lastGameOver = payload;
 
@@ -2573,6 +2693,7 @@ export default class GameplayScene {
         // property of the teardown rather than of which event
         // happened to fire.
         this._waiting.matchEnded();
+        this._optimisticShotId = null;
 
         this.shot.reset();
         this._rearmEnglishUI();
@@ -3597,21 +3718,34 @@ export default class GameplayScene {
 
         // ---- NETWORK MATCH ----
         //
-        // The stroke becomes a request, not an outcome. Only
+        // The stroke is a request, not an outcome. Only
         // direction and power leave the client; the server
         // decides everything else.
         //
-        // Note there is no takeShot() on this branch and no
-        // fallback below it. That is the whole safety
-        // property: if the send does not happen, no shot
-        // happens at all.
+        // ---- OPTIMISTIC STROKE (2026-12-14) ----
+        //
+        // This branch used to send and stop: the shooter's cue
+        // did not move until pool:shotAccepted returned, so
+        // every shot began with a round trip of dead time and
+        // then the full stroke theatre on top. Now a sent shot
+        // is struck locally at release, with exactly the
+        // direction/power/english that were sent. The id is
+        // pre-claimed so the accepted broadcast does not strike
+        // it a second time; the authoritative result still
+        // reconciles the board at settle, and a rejection
+        // naming this id rolls back to the server's board
+        // (_onShotRejected). If the local strike refuses (cue
+        // ball creeping), nothing is claimed and the accepted
+        // broadcast plays the shot exactly as before - the
+        // optimistic path is an optimisation, never a gate.
         if (this.isNetworkMatch) {
 
-            // Nothing local is started on this branch, so the
-            // turn machine must not be left sitting in
-            // POWERING - that state hides the aim guides and
-            // would strand the player after a refused shot.
-            // Same call the existing onCancel handler uses.
+            // Nothing local is started YET, so the turn machine
+            // must not be left sitting in POWERING while the
+            // gates below run - that state hides the aim guides
+            // and would strand the player after a refused shot.
+            // Same call the existing onCancel handler uses. The
+            // optimistic strike re-enters POWERING itself.
             this.turn.cancelPowering();
 
             if (!this.canPlayerShoot()) {
@@ -3655,7 +3789,47 @@ export default class GameplayScene {
             // rejection (CP530B), so the tracker correlates on
             // exactly what the adapter correlates on.
             if (sentShotId) {
+
                 this._waiting.shotSent(sentShotId);
+
+                // Strike now, reconcile later. takeShot() reads
+                // power/english/aim from the controllers, which
+                // still hold exactly what was sent - nothing has
+                // had a chance to overwrite them.
+                this.turn.beginPowering();
+
+                if (this.takeShot()) {
+
+                    // Pre-claim: the accepted broadcast for this
+                    // id is this shot, already on screen.
+                    this.net.claimShot(sentShotId);
+
+                    this._optimisticShotId = sentShotId;
+
+                    this.lastShotPayload = {
+                        shotId: sentShotId,
+                        direction,
+                        power: resolved,
+                        englishX: this.shot.englishX,
+                        englishY: this.shot.englishY,
+                        calledPocket: this.shot.calledPocket,
+                        optimistic: true
+                    };
+
+                    this.lastShotEnglish = {
+                        x: this.shot.englishX,
+                        y: this.shot.englishY
+                    };
+
+                } else {
+
+                    // Local strike refused; the shot is still
+                    // sent and unclaimed, so the accepted
+                    // broadcast plays it as it always did.
+                    this.turn.cancelPowering();
+
+                }
+
             } else {
                 // canShoot() refused inside the adapter (a shot
                 // already in flight): say so, never silent.

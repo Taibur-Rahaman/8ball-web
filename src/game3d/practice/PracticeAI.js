@@ -55,8 +55,17 @@ const HALF_L = TABLE.PLAY_LENGTH / 2;
 /** How far the mouth's centre sits inside a corner point. */
 const CORNER_HALF = TABLE_VISUAL.POCKET_MOUTH / Math.SQRT2;
 
-/** Rolling deceleration of a ball on this cloth, units/s². Measured. */
-export const ROLL_DECEL = 0.565;
+/** Rolling deceleration of a ball on this cloth, units/s². Measured.
+ *
+ * Halved 0.565 -> 0.283 on 2026-12-14 with the cloth
+ * recalibration (CLOTH_ROLLING_DECEL 0.2 -> 0.1 m/s^2): this
+ * figure was measured against the old cloth, and the analytic
+ * model has to track the simulation it plans for or every
+ * planned shot arrives hot. Scaled by the same factor rather
+ * than re-measured; PracticeAITest re-checks planned shots
+ * against the real engine.
+ */
+export const ROLL_DECEL = 0.283;
 
 /** A struck ball rolls at 5/7 of its launch speed once the skid ends. */
 const ROLL_SHARE = 5 / 7;
@@ -503,14 +512,22 @@ function gaussian(random) {
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-/** Launch speed -> the power control's 0..1. */
+/** Launch speed -> the power control's 0..1.
+ *
+ * Inverse of ShotController3D.powerToSpeed: p^1.5 since the
+ * 2026-12-14 recalibration (was p^2), so the inverse exponent
+ * is 2/3. Change both together.
+ */
 export function powerForSpeed(speed) {
 
     if (!(speed > SHOT.MIN_SPEED)) {
         return SHOT.MIN_POWER;
     }
 
-    const p = Math.sqrt((speed - SHOT.MIN_SPEED) / (SHOT.MAX_SPEED - SHOT.MIN_SPEED));
+    const p = Math.pow(
+        (speed - SHOT.MIN_SPEED) / (SHOT.MAX_SPEED - SHOT.MIN_SPEED),
+        2 / 3
+    );
 
     return Math.min(1, Math.max(SHOT.MIN_POWER, p));
 
@@ -518,7 +535,8 @@ export function powerForSpeed(speed) {
 
 export function speedForPower(power) {
     const p = Math.min(1, Math.max(0, power));
-    return SHOT.MIN_SPEED + (SHOT.MAX_SPEED - SHOT.MIN_SPEED) * p * p;
+    return SHOT.MIN_SPEED +
+        (SHOT.MAX_SPEED - SHOT.MIN_SPEED) * Math.pow(p, 1.5);
 }
 
 /** Rolling speed left after `distance`, from a launch at `speed`. */
