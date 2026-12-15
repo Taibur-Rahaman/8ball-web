@@ -341,6 +341,12 @@ export default class ReplaysView {
 
         this.matchId = "";
         this.matches = null;
+        // Durable-list paging: nextOffset is the server's
+        // cursor for LOAD MORE (null = no more pages / an
+        // older client that only ever returns page one).
+        this.matchesTotal = null;
+        this.matchesNextOffset = null;
+        this._loadingMoreMatches = false;
         this.replay = null;
         this.coach = null;
         this.slowMo = null;
@@ -465,8 +471,63 @@ export default class ReplaysView {
             Array.isArray(result.replays)
             ? result.replays
             : [];
+        this.matchesTotal = result && result.ok &&
+            Number.isInteger(result.total)
+            ? result.total
+            : null;
+        this.matchesNextOffset = result && result.ok &&
+            Number.isInteger(result.nextOffset)
+            ? result.nextOffset
+            : null;
         this._render();
         return result;
+    }
+
+    /**
+     * Appends the next page of the durable own-matches list.
+     * Rows already shown are not repeated (a match finishing
+     * between pages shifts every offset by one). Never
+     * throws; a failed page leaves the list as it was.
+     */
+    async loadMoreList() {
+        if (this._loadingMoreMatches ||
+            !Number.isInteger(this.matchesNextOffset) ||
+            !this.ws5Client ||
+            typeof this.ws5Client.getMyReplaysPage !== "function") {
+            return { ok: false, reason: "NO_MORE_PAGES" };
+        }
+        this._loadingMoreMatches = true;
+        try {
+            const result = await this._call(
+                () => this.ws5Client.getMyReplaysPage(
+                    20, this.matchesNextOffset));
+            if (!result || !result.ok ||
+                !Array.isArray(result.replays)) {
+                this._status(
+                    "More matches could not be loaded.", "bad");
+                return { ok: false,
+                    reason: (result && result.reason) ||
+                        "REQUEST_FAILED" };
+            }
+            const seen = new Set(
+                (this.matches || []).map((m) => m.matchId));
+            this.matches = [
+                ...(this.matches || []),
+                ...result.replays.filter(
+                    (m) => m && !seen.has(m.matchId))
+            ];
+            if (Number.isInteger(result.total)) {
+                this.matchesTotal = result.total;
+            }
+            this.matchesNextOffset =
+                Number.isInteger(result.nextOffset)
+                    ? result.nextOffset
+                    : null;
+            this._render();
+            return { ok: true };
+        } finally {
+            this._loadingMoreMatches = false;
+        }
     }
 
     /**
@@ -763,6 +824,22 @@ export default class ReplaysView {
                 }
                 node.appendChild(row);
                 this.bodyEl.appendChild(node);
+            }
+            if (Number.isInteger(this.matchesNextOffset)) {
+                const moreRow = el("div", "p3d-replays__row");
+                const more = el("button", "p3d-btn", "LOAD MORE");
+                more.type = "button";
+                more.addEventListener("click", () =>
+                    this.loadMoreList());
+                moreRow.appendChild(more);
+                if (Number.isInteger(this.matchesTotal)) {
+                    moreRow.appendChild(
+                        el("div",
+                            "p3d-replays__line p3d-replays__dim",
+                            `Showing ${this.matches.length} of ` +
+                            `${this.matchesTotal}`));
+                }
+                this.bodyEl.appendChild(moreRow);
             }
         }
 

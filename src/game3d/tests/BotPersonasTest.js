@@ -68,16 +68,19 @@ function straightTable() {
  * 0.6-degree ranking sigma): ball 3 far from the top-right
  * corner, cue ball far behind it and offset sideways, so the cut
  * is thin and both runs are long. At HARD's 0.2-degree sigma the
- * same geometry still rates ~0.79 — the engine's chance model is
- * generous at small sigma — so the Safe behaviour is checked at
- * EASY, where the base plan's own chance is 0.32.
+ * same geometry still rates far higher — the engine's chance
+ * model is generous at small sigma — so the Safe behaviour is
+ * checked at EASY, where the base plan's own chance is 0.22:
+ * below Safe's Wave 5 safetyChance of 0.25 (the previous
+ * geometry rated 0.32, under the old 0.45 line; the fixture was
+ * made harder on 2026-12-15 so A6/H4 keep testing a safety).
  */
 function hardPotTable() {
     const corner = POCKETS[5];
     const dir = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
-    const object = { number: 3, x: corner.mx - dir.x * 2.5, z: corner.mz - dir.z * 2.5 };
+    const object = { number: 3, x: corner.mx - dir.x * 3, z: corner.mz - dir.z * 3 };
     const px = -dir.z, pz = dir.x;
-    const cue = { x: object.x - dir.x * 3.5 + 1.2 * px, z: object.z - dir.z * 3.5 + 1.2 * pz };
+    const cue = { x: object.x - dir.x * 4 + 1.8 * px, z: object.z - dir.z * 4 + 1.8 * pz };
     const t = table({ cue, balls: [object] });
     const cands = potCandidates(t, cue.x, cue.z,
         { sigmaDeg: tuningFor(PRACTICE_LEVEL.EASY).rankSigmaDeg });
@@ -137,6 +140,27 @@ console.log("  -- A. personas differ at the same strength --");
         check("A7 the safety still names a pocket (every shot is called)",
             Number.isInteger(safeShot.calledPocket) && safeShot.calledPocket >= 0 && safeShot.calledPocket <= 5);
     }
+
+    // Wave 5 persona balance (2026-12-15): at MEDIUM vs Steady,
+    // Aggressive won 53/128 with adaptation (23/64 without) and
+    // Safe 51/128 (19/64 without) — personas were not the same
+    // strength. The calibrated magnitudes below are pinned so
+    // drifting back to the pre-Wave-5 values (Aggressive
+    // minPotChance 0.15 / missRate 0.10, Safe safetyChance
+    // 0.45) fails here. Identity is preserved: Aggressive still
+    // substitutes a hard pot, Safe still safeties hard pots,
+    // both still miss at least as often as Steady.
+    const aggStyle = personaStyle(BOT_PERSONA.AGGRESSIVE);
+    const safeStyle = personaStyle(BOT_PERSONA.SAFE);
+    const steadyStyle = personaStyle(BOT_PERSONA.STEADY);
+    check("A8 Aggressive's hard-pot floor is calibrated, not suicidal (Wave 5)",
+        aggStyle.minPotChance >= 0.3 && aggStyle.minPotChance < 0.5 &&
+        aggStyle.missRate >= steadyStyle.missRate && aggStyle.missRate <= 0.08,
+        `minPotChance ${aggStyle.minPotChance}, missRate ${aggStyle.missRate}`);
+    check("A9 Safe safeties only genuinely hard pots (Wave 5)",
+        safeStyle.safetyChance > 0 && safeStyle.safetyChance <= 0.3 &&
+        safeStyle.missRate <= steadyStyle.missRate,
+        `safetyChance ${safeStyle.safetyChance}, missRate ${safeStyle.missRate}`);
 }
 
 // ============================================================

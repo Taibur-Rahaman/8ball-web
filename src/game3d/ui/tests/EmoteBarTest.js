@@ -107,7 +107,10 @@ console.log("E. the server's relay");
     check("E2 the sender is the verified socket's user", /const userId = socket\.data\.userId;/.test(body) && !/[^.]data\.userId|\(data \|\| \{\}\)\.userId/.test(body));
     check("E3 only an id on the list", /const emote = findEmote\(\(data \|\| \{\}\)\.id\);\s*if \(!emote\) \{\s*return;/.test(body));
     check("E4 at most one per cooldown, kept on the socket", /if \(!emoteAllowed\(socket\.data\.lastEmoteAt, now\)\) \{\s*return;/.test(body) && /socket\.data\.lastEmoteAt = now;/.test(body));
-    check("E5 what is relayed is match, sender, list id and the watcher flag - no payload string", /io\.to\(`match:\$\{game\.matchId\}`\)\.emit\("pool:emote", \{\s*matchId: game\.matchId,\s*userId,\s*id: emote\.id,\s*watcher: !seated\s*\}\);/.test(body));
+    // Wave 5 re-baseline: relayed through emitToMatch (seated
+    // now, watchers on the broadcast delay) and a watcher's
+    // emote carries no user id.
+    check("E5 what is relayed is match, sender (seated only), list id and the watcher flag - no payload string", /emitToMatch\(game\.matchId, "pool:emote", \{\s*matchId: game\.matchId,\s*userId: seated \? userId : null,\s*id: emote\.id,\s*watcher: !seated\s*\}\);/.test(body));
     check("E6 it touches no game state, clock or money", !/game\.(rules|validateShot|beginShot|resolveShot)|armNextTurn|recordMatchActivity|settlePaidMatch|pgPool|wallet/i.test(body.replace(/\/\/.*$/gm, "")));
 }
 

@@ -52,15 +52,40 @@ export const BOT_PERSONAS = Object.freeze([
 export const PERSONA_STYLE = Object.freeze({
     [BOT_PERSONA.AGGRESSIVE]: Object.freeze({
         description: "Goes for hard pots other players would pass up; hits firm.",
-        minPotChance: 0.15, safetyChance: 0.0, powerBoost: 1.08, spin: 0.15,
+        // minPotChance 0.35 / missRate 0.08, retuned 2026-12-15
+        // (Wave 5 persona balance sim). At minPotChance 0.15 the
+        // hard-pot substitution in adaptiveBot picked a mean
+        // 0.33-chance pot on 192 random layouts (potted 43%,
+        // fouled 8.3%, vs Steady 82% / 2.1%), and Aggressive won
+        // only 53/128 games vs Steady at MEDIUM with adaptation
+        // (41%) and 23/64 without it (36%) — the Wave 4 n=12
+        // signal that it won games was noise. 0.35 keeps it the
+        // persona that goes for hard pots (window 0.35-0.50)
+        // without substituting a coin-flip-or-worse for a
+        // near-certain pot; missRate 0.08 stays above Steady's
+        // 0.06. See wave5-persona-balance-summary.md.
+        minPotChance: 0.35, safetyChance: 0.0, powerBoost: 1.08, spin: 0.15,
         thinkMs: Object.freeze([700, 1400]), pauseChance: 0.06, pauseMs: Object.freeze([1500, 3000]),
-        missRate: 0.10
+        missRate: 0.08
     }),
     [BOT_PERSONA.SAFE]: Object.freeze({
         description: "Plays safety, waits for the opponent's mistake; soft and patient.",
-        minPotChance: 0.45, safetyChance: 0.45, powerBoost: 0.95, spin: 0.1,
+        // safetyChance 0.25 / missRate 0.06, retuned 2026-12-15
+        // (Wave 5 persona balance sim). At safetyChance 0.45
+        // Safe turned ~2.2 pots a game into soft-contact
+        // safeties and won only 51/128 vs Steady at MEDIUM with
+        // adaptation (40%) and 19/64 without it (30%), despite
+        // near-Steady single-shot numbers on 192 layouts (78%
+        // pots, fewest fouls): conceding the turn that often to
+        // an opponent who pots ~80% of planned pots is a gift,
+        // and passing up a 40% pot for a safety with no snooker
+        // guarantee is poor 8-ball against a human too. 0.25
+        // still safeties genuinely hard pots; missRate now
+        // matches Steady (the safety, not the miss, is the
+        // persona). See wave5-persona-balance-summary.md.
+        minPotChance: 0.45, safetyChance: 0.25, powerBoost: 0.95, spin: 0.1,
         thinkMs: Object.freeze([1500, 2600]), pauseChance: 0.14, pauseMs: Object.freeze([2000, 4500]),
-        missRate: 0.07
+        missRate: 0.06
     }),
     [BOT_PERSONA.TRICKSTER]: Object.freeze({
         description: "Spin-heavy, fancy position play; likes a showy shot.",

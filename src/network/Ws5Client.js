@@ -122,6 +122,14 @@ const Ws5Client = {
 
     // ---- Replays + coach ----
     getMyReplays: () => request("/replays/mine"),
+    // Next pages of the durable own-matches list. The server
+    // clamps limit (1-50) and offset; nextOffset in the reply
+    // is the cursor to hand back here, null at the end.
+    getMyReplaysPage: (limit = 20, offset = 0) =>
+        request(`/replays/mine?limit=${
+            Math.max(1, Math.min(50,
+                Number.parseInt(limit, 10) || 20))}&offset=${
+            Math.max(0, Number.parseInt(offset, 10) || 0)}`),
     getBestShotClip: (matchId) =>
         request(`/replays/${matchId}/best-clip`),
     getReplay: (matchId) => request(`/replays/${matchId}`),

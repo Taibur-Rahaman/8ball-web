@@ -1763,6 +1763,21 @@ export default class GameplayHUD {
 
     }
 
+    /**
+     * The broadcast delay this watcher is under (Wave 5),
+     * from spectate:joined. Zero is live and the pill says
+     * LIVE; a delay must never be dressed as live, so the
+     * pill says DELAYED with the seconds instead.
+     */
+    setBroadcastDelay(seconds) {
+
+        this._broadcastDelaySeconds =
+            Number.isInteger(seconds) && seconds > 0 ? seconds : 0;
+
+        this._renderSpectator();
+
+    }
+
     _renderSpectator() {
 
         if (!this.spectatorEl) {
@@ -1770,8 +1785,12 @@ export default class GameplayHUD {
         }
 
         const n = this._watcherCount || 0;
+        const delay = this._broadcastDelaySeconds || 0;
+        const head = delay > 0
+            ? `DELAYED ${delay}s · WATCHING`
+            : "LIVE · WATCHING";
         const text = this._watching
-            ? (n > 0 ? `LIVE · WATCHING · ${n} watching` : "LIVE · WATCHING")
+            ? (n > 0 ? `${head} · ${n} watching` : head)
             : (n > 0 ? `${n} watching` : "");
 
         this.spectatorEl.textContent = text;
@@ -2096,6 +2115,7 @@ export default class GameplayHUD {
 
         if (!this._watching) {
             this._watcherCount = 0;
+            this._broadcastDelaySeconds = 0;
         }
 
         this._renderSpectator();

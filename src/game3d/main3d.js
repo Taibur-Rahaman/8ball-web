@@ -1168,6 +1168,12 @@ function beginWatching(payload) {
             tag: "WATCHING", prizeLabel: null, prizeText: null
         });
         // After setMatchInfo, which clears the last match's count.
+        // Wave 5: state the delay honestly on the pill -
+        // DELAYED Ns, never LIVE, while a delay is on.
+        if (typeof gameplay.hud.setBroadcastDelay === "function") {
+            gameplay.hud.setBroadcastDelay(
+                payload.broadcastDelaySeconds);
+        }
         gameplay.hud.setWatcherCount(payload.watcherCount);
     }
 
@@ -1215,6 +1221,9 @@ function stopWatching(text, { toFriends = true } = {}) {
 
         if (gameplay.hud && typeof gameplay.hud.setMatchInfo === "function") {
             gameplay.hud.setMatchInfo(null);
+            if (typeof gameplay.hud.setBroadcastDelay === "function") {
+                gameplay.hud.setBroadcastDelay(0);
+            }
         }
 
     }
