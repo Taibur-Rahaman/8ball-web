@@ -240,7 +240,7 @@ section("F. no client, no crash");
         result.ok === false && result.reason === "NO_CLIENT");
 }
 
-section("G. arrive from a friend (2026-12-14)");
+section("G. arrive from a friend (2026-12-14; private Wave 6)");
 
 {
     const client = stubClient();
@@ -248,14 +248,14 @@ section("G. arrive from a friend (2026-12-14)");
         challengeClient: client, document: makeDocument()
     });
     board.categorySelect.value = "KING";
-    board.openForFriend("OnlineOlly");
+    board.openForFriend("OnlineOlly", "olly-id");
 
     check("G1 compose is set to DUEL naming the friend",
         board.categorySelect.value === "DUEL" &&
         allText(board.element).includes("Challenging OnlineOlly"));
-    check("G2 the note is honest: open, first to join takes the seat",
-        allText(board.element).includes("first") &&
-        allText(board.element).includes("join it here"));
+    check("G2 the note is honest: private, only the friend joins",
+        allText(board.element).includes("private") &&
+        allText(board.element).includes("only OnlineOlly can"));
     check("G3 arriving posts nothing",
         client.calls.length === 0);
 
@@ -330,6 +330,63 @@ section("H. loading clears (2026-12-15 live sweep)");
     check("H6 loading clears into the error even if the client throws",
         r2.ok === false && thrown.state === "error" &&
         !thrown.status.textContent.includes("Loading"));
+}
+
+section("I. private compose + invitee card (Wave 6)");
+
+{
+    const client = stubClient({ open: [], mine: [] });
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument()
+    });
+    await board.refresh();
+    board.openForFriend("OnlineOlly", "olly-id");
+    board.feeInput.value = "3";
+    board.createButton.click();
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    check("I1 throw sends the invited friend id",
+        client.calls.length === 1 &&
+        client.calls[0][1].invitedUserId === "olly-id" &&
+        client.calls[0][1].category === "DUEL" &&
+        client.calls[0][1].entryFeeUnits === 3 * U,
+        JSON.stringify(client.calls));
+    check("I2 invite cleared after a successful throw",
+        board.pendingInvite === null);
+}
+
+{
+    // Invitee's MY CHALLENGES card: JOIN + DECLINE, no CANCEL.
+    const invite = openChallenge({
+        id: "ch-private", isPrivate: true, invitedUserId: "me",
+        viewerRole: "INVITEE", canJoin: true,
+        canCancel: false, canDecline: true
+    });
+    const calls = [];
+    const client = {
+        async list() { return { ok: true, challenges: [] }; },
+        async mine() { return { ok: true, challenges: [invite] }; },
+        async decline(id) {
+            calls.push(id);
+            return { ok: true, challenge: invite };
+        }
+    };
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument()
+    });
+    await board.refresh();
+    check("I3 invitee card is labelled PRIVATE + invited",
+        allText(board.element).includes("PRIVATE") &&
+        allText(board.element).includes("you are invited"));
+    check("I4 invitee gets JOIN and DECLINE, never CANCEL",
+        buttons(board, "JOIN").length === 1 &&
+        buttons(board, "DECLINE").length === 1 &&
+        buttons(board, "CANCEL").length === 0);
+    buttons(board, "DECLINE")[0].click();
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    check("I5 DECLINE calls the client with the challenge id",
+        calls.length === 1 && calls[0] === "ch-private");
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

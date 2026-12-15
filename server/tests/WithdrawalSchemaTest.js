@@ -1762,12 +1762,14 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
         "061_badges_avatars.sql",
             // RE-BASELINED 2026-12-15 (Wave 3 merge): 062
             // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
             // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
+            // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
             // influencer (disabled-first), 063 preferences,
             // 064 venue-strictness key. No withdrawals column
             // or constraint touched by any of them.
@@ -1775,7 +1777,10 @@ try {
             "063_user_preferences.sql",
             "064_venue_strictness_config.sql",
             "065_chat_winning_kind.sql",
-            "066_spectate_broadcast_delay_config.sql"
+            "066_spectate_broadcast_delay_config.sql",
+            "067_private_challenge_invite.sql",
+            "068_replay_share_tokens.sql",
+            "069_challenge_platform_fees.sql"
         ]),
         JSON.stringify(migrationFiles));
 

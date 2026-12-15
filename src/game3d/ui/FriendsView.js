@@ -18,10 +18,10 @@ import { initialsFor } from "./initials.js";
 // button on a friend (2026-12-14, live-check defect: no entry
 // point existed) only opens the Challenges board's compose
 // with that friend named; posting is still the player's own
-// tap there, and the challenge itself is the open-board duel
-// the server runs - there is no private/targeted challenge on
-// the server yet, and the board says so plainly rather than
-// promising a seat only the friend can take.
+// tap there. Since Wave 6 the thrown challenge is a true
+// private duel: only that friend can take the seat, it is
+// hidden from everyone else's board, and the friend is
+// notified (server-enforced; this view only passes the id).
 //
 // ---- THE SERVER DECIDES ----
 // Who is a friend, who asked whom and who is online all come from

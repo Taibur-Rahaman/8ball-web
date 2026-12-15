@@ -164,6 +164,7 @@ export function kindLabel(kind) {
     switch (kind) {
         case "CHALLENGE_JOINED": return "CHALLENGE JOINED";
         case "CHALLENGE_STARTING": return "CHALLENGE STARTING";
+        case "CHALLENGE_INVITED": return "PRIVATE CHALLENGE";
         case "YOUR_TURN": return "YOUR TURN";
         default: return "NOTIFICATION";
     }

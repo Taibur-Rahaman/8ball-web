@@ -2796,12 +2796,14 @@ async function boot() {
             onBack: () => viewState.show(VIEW.LOBBY),
             onChange: () => lobbyView.refreshFriends(),
 
-            // CHALLENGE (2026-12-14): opens the board compose
-            // naming the friend; posts nothing by itself.
+            // CHALLENGE (2026-12-14; private since Wave 6):
+            // opens the board compose for a private duel with
+            // this friend; posts nothing by itself.
             onChallenge: (friend) => {
                 viewState.show(VIEW.CHALLENGES);
                 challengesBoard.openForFriend(
-                    friend && friend.username);
+                    friend && friend.username,
+                    friend && friend.id);
                 challengesBoard.refresh();
             },
 

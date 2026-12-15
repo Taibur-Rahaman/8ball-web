@@ -323,7 +323,7 @@ export default class ReplaysView {
 
     /**
      * @param {object} options
-     * @param {object} options.ws5Client - getReplay()/getSlowMoLastShot()/shareReplay()/getCoach()
+     * @param {object} options.ws5Client - getReplay()/getSlowMoLastShot()/shareReplay()/revokeReplayShares()/getCoach()
      * @param {Function} [options.onBack]
      * @param {Document} [options.document]
      */
@@ -744,6 +744,28 @@ export default class ReplaysView {
         this._render();
     }
 
+    /** Revokes every live share link for the loaded replay. */
+    async stopSharing() {
+        if (!this.replay ||
+                typeof this.ws5Client.revokeReplayShares !==
+                    "function") {
+            return;
+        }
+        const result = await this._call(
+            () => this.ws5Client.revokeReplayShares(this.matchId));
+        if (!result || !result.ok) {
+            this._status(
+                `Could not stop sharing: ${result && result.reason}`,
+                "bad");
+            return;
+        }
+        this.share = null;
+        this._status(
+            "Sharing stopped — every share link for this match " +
+            "has been revoked.", "good");
+        this._render();
+    }
+
     /** The shot-coach lines for the loaded replay. */
     async loadCoach() {
         if (!this.replay) {
@@ -1058,6 +1080,23 @@ export default class ReplaysView {
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__line",
                     this.shareLink(this.share.token)));
+            if (this.share.expiresAt) {
+                this.bodyEl.appendChild(
+                    el("div", "p3d-replays__line p3d-replays__dim",
+                        `Link expires ${new Date(
+                            this.share.expiresAt).toLocaleDateString([], {
+                            day: "numeric", month: "short",
+                            year: "numeric"
+                        })}.`));
+            }
+            const stopButton = el(
+                "button", "p3d-btn", "STOP SHARING");
+            stopButton.type = "button";
+            stopButton.addEventListener(
+                "click", () => this.stopSharing());
+            const stopRow = el("div", "p3d-replays__row");
+            stopRow.appendChild(stopButton);
+            this.bodyEl.appendChild(stopRow);
         }
 
         // ---- shot coach ----

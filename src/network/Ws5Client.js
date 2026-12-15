@@ -137,9 +137,17 @@ const Ws5Client = {
         request(`/replays/${matchId}/slowmo`),
     getShotClip: (matchId, shotNumber) =>
         request(`/replays/${matchId}/clip/${shotNumber}`),
+    // Mints a persistent share link (30-day expiry; the reply
+    // carries expiresAt and persistent). Seated players only.
     shareReplay: (matchId) => request(`/replays/${matchId}/share`, {
         method: "POST"
     }),
+    // "Stop sharing this match": revokes every live link.
+    revokeReplayShares: (matchId) =>
+        request(`/replays/${matchId}/share`, { method: "DELETE" }),
+    // Revokes one link (its minter, or a seated player).
+    revokeShareToken: (token) =>
+        request(`/replays/share/${token}`, { method: "DELETE" }),
     getSharedReplay: (token) => request(`/replays/share/${token}`),
     getCoach: (matchId) => request(`/coach/${matchId}`),
 

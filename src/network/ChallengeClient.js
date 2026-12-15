@@ -103,15 +103,25 @@ const ChallengeClient = {
         return request(`/challenges/${encodeURIComponent(id)}`);
     },
 
-    create({ category, entryFeeUnits, size = null }) {
+    // invitedUserId (Wave 6): set = private friend challenge,
+    // only that friend may join; null = open board challenge.
+    // The server verifies friendship and every guard.
+    create({ category, entryFeeUnits, size = null,
+        invitedUserId = null }) {
         return request("/challenges", {
             method: "POST",
-            body: { category, entryFeeUnits, size }
+            body: { category, entryFeeUnits, size, invitedUserId }
         });
     },
 
     join(id) {
         return request(`/challenges/${encodeURIComponent(id)}/join`, {
+            method: "POST"
+        });
+    },
+
+    decline(id) {
+        return request(`/challenges/${encodeURIComponent(id)}/decline`, {
             method: "POST"
         });
     },

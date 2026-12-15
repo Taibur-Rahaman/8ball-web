@@ -137,6 +137,11 @@ export default class ChallengesBoard {
         // the server has replied.
         this._joining = new Set();
         this._acting = new Set();
+        // Private invite being composed (Wave 6): the friend
+        // whose CHALLENGE button brought the player here, or
+        // null for an open board challenge. Cleared on a
+        // successful throw; the server re-verifies friendship.
+        this.pendingInvite = null;
 
         this.element = null;
 
@@ -318,17 +323,20 @@ export default class ChallengesBoard {
     }
 
     /**
-     * Arrive from a friend's CHALLENGE button: compose a DUEL
-     * naming them. Nothing is posted by arriving. The note is
-     * honest about the server's shape: a thrown challenge is
-     * open - the first player to join takes the seat - so the
-     * friend must join it from this board; there is no private
-     * seat held for them yet.
+     * Arrive from a friend's CHALLENGE button: compose a
+     * private DUEL for them (Wave 6). Nothing is posted by
+     * arriving. Only that friend can take the seat - the
+     * challenge is hidden from everyone else's board and they
+     * get a notification. PRACTICE (free) may be chosen
+     * instead; BRACKET/KING cannot be private.
      */
-    openForFriend(username) {
+    openForFriend(username, friendId = null) {
 
         const name = typeof username === "string" && username !== ""
             ? username : null;
+
+        this.pendingInvite = friendId
+            ? { id: friendId, username: name } : null;
 
         if (this.categorySelect) {
             this.categorySelect.value = "DUEL";
@@ -337,9 +345,8 @@ export default class ChallengesBoard {
         if (this.friendNote) {
             this.friendNote.textContent = name
                 ? `Challenging ${name}: set the entry and THROW ` +
-                  `CHALLENGE. It is open to everyone - the first ` +
-                  `to join takes the seat - so ask ${name} to ` +
-                  `join it here.`
+                  `CHALLENGE. This is private - only ${name} can ` +
+                  `join it, and they will be notified.`
                 : "";
             this.friendNote.style.display = name ? "" : "none";
         }
@@ -355,6 +362,15 @@ export default class ChallengesBoard {
         }
 
         const category = this.categorySelect.value;
+        const invitedUserId = this.pendingInvite
+            ? this.pendingInvite.id : null;
+        if (invitedUserId && category !== "DUEL" &&
+                category !== "PRACTICE") {
+            this._setStatus(
+                "A private challenge is a Duel or Practice - " +
+                "pick one of those for your friend.");
+            return;
+        }
         // Whole USDT only: the server refuses fractional fees,
         // so a fractional input is corrected here, not sent.
         const feeUsdt = Math.max(0,
@@ -366,8 +382,10 @@ export default class ChallengesBoard {
 
         const result = await this.challengeClient.create({
             category,
-            entryFeeUnits: feeUsdt * UNITS_PER_USDT,
-            size
+            entryFeeUnits: category === "PRACTICE"
+                ? 0 : feeUsdt * UNITS_PER_USDT,
+            size,
+            invitedUserId
         });
 
         if (!result.ok) {
@@ -385,7 +403,11 @@ export default class ChallengesBoard {
             this.onMatchReady(result.challenge);
         }
 
-        this._setStatus("Challenge thrown — it is on the board.");
+        this._setStatus(result.challenge &&
+                result.challenge.isPrivate
+            ? "Private challenge sent — only your friend can join."
+            : "Challenge thrown — it is on the board.");
+        this.pendingInvite = null;
         if (this.friendNote) {
             this.friendNote.textContent = "";
             this.friendNote.style.display = "none";
@@ -481,6 +503,31 @@ export default class ChallengesBoard {
 
     }
 
+    async _decline(challenge) {
+
+        if (!this.challengeClient || this._acting.has(challenge.id) ||
+                typeof this.challengeClient.decline !== "function") {
+            return;
+        }
+
+        this._acting.add(challenge.id);
+        this._render();
+
+        const result = await this.challengeClient.decline(challenge.id);
+
+        this._acting.delete(challenge.id);
+
+        if (!result.ok) {
+            this._setStatus(`Could not decline: ${result.reason}`);
+            this._render();
+            return;
+        }
+
+        this._setStatus("Declined — the challenge is cancelled.");
+        await this.refresh();
+
+    }
+
     _setStatus(text) {
         this._loadingStatus = false;
         this.status.textContent = text;
@@ -509,6 +556,10 @@ export default class ChallengesBoard {
                 : ` · ${challenge.status}`) +
             (challenge.championStreak > 0
                 ? ` · Champion streak ${challenge.championStreak}` : "") +
+            (challenge.isPrivate ? " · PRIVATE" : "") +
+            (challenge.viewerRole === "INVITEE" &&
+                challenge.status === "OPEN"
+                ? " · you are invited" : "") +
             (challenge.winnerId
                 ? ` · Winner ${challenge.winnerId.slice(0, 8)}…` : ""));
 
@@ -517,7 +568,16 @@ export default class ChallengesBoard {
         const row = el("div", "p3d-chal__row");
         let hasButtons = false;
 
-        if (challenge.status === "OPEN") {
+        // Server viewer flags decide; a flagless fixture keeps
+        // the old board behaviour (JOIN on open, CANCEL in mine).
+        const canJoin = typeof challenge.canJoin === "boolean"
+            ? challenge.canJoin : challenge.status === "OPEN";
+        const canCancel = typeof challenge.canCancel === "boolean"
+            ? challenge.canCancel
+            : (mine && challenge.status === "OPEN");
+        const canDecline = challenge.canDecline === true;
+
+        if (canJoin) {
             const join = el("button", "p3d-btn", "JOIN");
             join.type = "button";
             join.disabled = this._joining.has(challenge.id);
@@ -526,7 +586,17 @@ export default class ChallengesBoard {
             hasButtons = true;
         }
 
-        if (mine && challenge.status === "OPEN") {
+        if (canDecline) {
+            const decline = el("button", "p3d-btn", "DECLINE");
+            decline.type = "button";
+            decline.disabled = this._acting.has(challenge.id);
+            decline.addEventListener("click",
+                () => this._decline(challenge));
+            row.appendChild(decline);
+            hasButtons = true;
+        }
+
+        if (canCancel) {
             const cancel = el("button", "p3d-btn", "CANCEL");
             cancel.type = "button";
             cancel.disabled = this._acting.has(challenge.id);
