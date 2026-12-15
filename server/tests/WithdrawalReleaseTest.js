@@ -585,6 +585,7 @@ function staticAssertions() {
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
     "061_badges_avatars.sql",
@@ -599,7 +600,8 @@ function staticAssertions() {
     "070_revoked_share_token_index.sql",
     "071_clubs_persistence.sql",
     "072_notification_producers_deep_links.sql",
-    "073_user_season_frames.sql"
+    "073_user_season_frames.sql",
+    "074_drills_persistence.sql"
     ]
 
     const releaseMigrations =

@@ -2990,10 +2990,11 @@ section("R. Phase 18 - is a new replay contract justified?");
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     check("R7 CP264 ADDED NO MIGRATION - the count is "
-        + "seventy-three after later work, and 009 is still absent",
+        + "seventy-four after later work, and 009 is still absent",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 73 &&
+            .filter((f) => f.endsWith(".sql")).length === 74 &&
         !fs.readdirSync(path.join(ROOT, "database/migrations"))
             .some((f) => f.startsWith("009")));
 
