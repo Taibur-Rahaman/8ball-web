@@ -109,6 +109,8 @@ import {
 import { createDrillsRouter } from "./routes/drills.routes.js";
 import FairPlayService from "./services/FairPlayService.js";
 import ShotRecorder from "./services/ShotRecorder.js";
+import { BoardSnapshotStore }
+    from "./services/BoardSnapshotService.js";
 // The ONE shot-stats feed (2026-12-12, cross-workstream
 // issue 7): settlePaidMatch summarises the recorder through
 // this, and the drill feed's consumer lives in
@@ -950,6 +952,11 @@ function onShotClockLapsed(matchId, turnNo) {
         return;
     }
 
+    // Wave 17: the streak (and, below the forfeit limit, the
+    // passed turn + ball in hand) is board state; persist
+    // it best-effort before either path announces anything.
+    void boardSnapshots.save(game, "timeout");
+
     if (!verdict.forfeit) {
 
         const passed = verdict.passed || {};
@@ -1026,6 +1033,10 @@ function onShotClockLapsed(matchId, turnNo) {
         }
 
         const passed = live.passTurnAfterTimeout() || {};
+
+        // Wave 17: forfeit refused, turn passed as a foul -
+        // persist the board the players continue from.
+        void boardSnapshots.save(live, "timeout-forfeit-refused");
 
         console.warn(
             `[clock] match=${matchId} timeout forfeit not ` +
@@ -1297,6 +1308,26 @@ export const SHUTDOWN_PRESENCE_DRAIN_MS = 5_000;
 // shot, move a turn or pay anyone - see ShotRecorder.js - and
 // neither function below can throw into a match.
 const shotRecorder = new ShotRecorder();
+
+// ---- BOARD SNAPSHOTS (Wave 17, 2026-12-15) ----
+// Server-restart board recovery, part (a): persistence only.
+// Every board mutation site below calls
+// boardSnapshots.save(game, reason) fire-and-forget after
+// the mutation completes: match start (paidMatch:ready),
+// shot resolve (including the error/throw paths, where
+// beginShot already consumed the shot id and sequence),
+// timeout pass and forfeit-refusal pass
+// (onShotClockLapsed), cue-ball placement
+// (pool:placeCueBall) and rematch. beginShot is NOT a hook
+// on purpose - a crash mid-shot must leave the pre-shot
+// snapshot standing so the in-flight shot id is not in the
+// restored ledger (see BoardSnapshotService). save() never
+// throws and is never awaited: a failed write (pre-075
+// table missing, database hiccup) loses restart recovery
+// for that mutation and nothing else - it must never block
+// or roll back gameplay or money. Nothing reads the table
+// yet; restore-on-rehydrate is part (b).
+const boardSnapshots = new BoardSnapshotStore(pgPool);
 
 // ---- WS5 (2026-12-12): seasons, missions, clubs, replays, drills ----
 //
@@ -4982,6 +5013,12 @@ io.on("connection", (socket) => {
                 // the new deadline rides along with the board.
                 armNextTurn(matchId, 0);
 
+                // Wave 17: beginShot consumed the shot id and
+                // sequence before the throw; persist that
+                // ledger state best-effort so a restart cannot
+                // re-admit the same id.
+                void boardSnapshots.save(game, "shot-failed");
+
                 emitToMatch(matchId, 
                     "pool:shotRejected",
                     {
@@ -5009,6 +5046,10 @@ io.on("connection", (socket) => {
                 // As above: a fresh clock for the turn still held.
                 armNextTurn(matchId, 0);
 
+                // Wave 17: same ledger-continuity write as the
+                // throw path above.
+                void boardSnapshots.save(game, "shot-failed");
+
                 emitToMatch(matchId, 
                     "pool:shotRejected",
                     {
@@ -5033,6 +5074,12 @@ io.on("connection", (socket) => {
             );
 
             recordMatchActivity(matchId);
+
+            // Wave 17: the resolved board is the restart
+            // recovery point. Best-effort and un-awaited -
+            // the result emit and any settlement below never
+            // wait on it.
+            void boardSnapshots.save(game, "shot-resolved");
 
             // The server's own account of this shot, for review
             // (ShotRecorder). After the result is final; cannot
@@ -5433,6 +5480,10 @@ io.on("connection", (socket) => {
         }
 
         const placed = game.applyPlacement({ x, z });
+
+        // Wave 17: cue-ball placement moves the board and
+        // clears ball-in-hand; persist best-effort.
+        void boardSnapshots.save(game, "cue-ball-placed");
 
         emitToMatch(matchId, 
             "pool:cueBallPlaced",
@@ -6022,10 +6073,18 @@ io.on("connection", (socket) => {
         // forfeit clock to run. If that ever changes, this must
         // become a real deadline - the sweep would already be
         // enforcing one.
+        const rematchState = game.rematch();
+
+        // Wave 17: a re-racked board replaces the snapshot
+        // (unreachable for paid matches today - canRematch
+        // refuses - but the hook keeps the invariant that
+        // every mutation site persists).
+        void boardSnapshots.save(game, "rematch");
+
         emitToMatch(game.matchId, 
             "pool:syncState",
             {
-                ...game.rematch(),
+                ...rematchState,
                 serverNow: Date.now(),
                 turnDeadline: null,
                 turnPhase: null
@@ -6385,6 +6444,14 @@ io.on("connection", (socket) => {
                                 ordered.map((p) => p.user_id)
                             )
                         );
+
+                        // Wave 17: the opening rack is the
+                        // first recovery point - a restart
+                        // before the break restores the rack
+                        // and seat order, not nothing.
+                        void boardSnapshots.save(
+                            poolGames.get(matchId),
+                            "match-start");
 
                         // ---- THE CLOCK STARTS HERE ----
                         //
