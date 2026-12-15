@@ -647,6 +647,66 @@ check("E12 and the runner WIRES it - arguments are validated, then "
                 src.indexOf("planRun(await discover(), ARGV)");
     })());
 
+// ---- F. NO ORPHAN SUITES (Wave 16, 2026-12-15) ----
+//
+// CueBallDotsTest sat in src/game3d/balls/tests, a directory in
+// no TEST_DIR, so the runner never discovered it and it never
+// ran (functional audit 2026-12-15, P2). It was the only orphan
+// *Test.js under src/ or server/. Adding its directory fixes
+// that one suite; this section fixes the class: every *Test.js
+// under src/ or server/ must live in a directory the runner
+// scans, parsed from the runner's own source so the two cannot
+// drift apart silently again.
+section("F. no orphan suites outside the runner's TEST_DIRS");
+
+{
+    const block = RUNNER_SOURCE.match(
+        /const TEST_DIRS = \[([\s\S]*?)\];/);
+    const dirs = block
+        ? [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+        : [];
+
+    const orphansOf = (files, scanned) => files.filter(
+        (f) => !scanned.includes(
+            f.slice(0, f.lastIndexOf("/"))));
+
+    const walk = (dir) => fs.readdirSync(dir, {
+        withFileTypes: true
+    }).flatMap((entry) => {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+            return entry.name === "node_modules"
+                ? [] : walk(rel);
+        }
+        return entry.name.endsWith("Test.js") ? [rel] : [];
+    });
+
+    const suites = [...walk("src"), ...walk("server")];
+    const orphans = orphansOf(suites, dirs);
+
+    check("F1 the runner declares a non-empty TEST_DIRS",
+        dirs.length > 0, JSON.stringify(dirs));
+
+    check("F2 every *Test.js under src/ and server/ is in a "
+        + "scanned directory",
+        orphans.length === 0, JSON.stringify(orphans));
+
+    check("F3 CueBallDotsTest is discovered, not orphaned",
+        suites.includes(
+            "src/game3d/balls/tests/CueBallDotsTest.js")
+        && dirs.includes("src/game3d/balls/tests"));
+
+    check("F4 NON-VACUITY: the orphan check bites on a suite "
+        + "in an unscanned directory",
+        orphansOf(
+            ["src/game3d/balls/tests/CueBallDotsTest.js",
+             "src/nowhere/tests/GhostTest.js"],
+            dirs).join(",")
+            === "src/nowhere/tests/GhostTest.js");
+
+    check("F5 the walk actually found the suite tree",
+        suites.length > 400, String(suites.length));
+}
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 

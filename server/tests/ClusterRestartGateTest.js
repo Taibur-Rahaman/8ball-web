@@ -479,7 +479,10 @@ const executable = (src) => src
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
+// Wave 16 (2026-12-15): + src/game3d/balls/tests, mirroring the
+// runner's TEST_DIRS - CueBallDotsTest was orphaned outside them.
 const TEST_DIRS = ["server/tests", "server/tests/support", "src/game3d/tests",
+    "src/game3d/balls/tests",
     "src/game3d/network/tests", "src/game3d/ui/tests", "src/network/tests",
     "src/match/tests", "src/game3d/table/tests", "src/ranking/tests",
     "src/tournament/tests", "e2e/support", "scripts"];

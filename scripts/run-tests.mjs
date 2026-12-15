@@ -76,6 +76,11 @@ const ROOT = path.resolve(
 const TEST_DIRS = [
     "server/tests",
     "src/game3d/tests",
+    // Wave 16 (2026-12-15): CueBallDotsTest lived here alone and
+    // was in no TEST_DIR, so it never ran (functional audit P2).
+    // It was the only orphan *Test.js under src/ or server/;
+    // TestRunnerParserTest section F now guards against a repeat.
+    "src/game3d/balls/tests",
     "src/game3d/network/tests",
     "src/game3d/ui/tests",
     "src/network/tests",

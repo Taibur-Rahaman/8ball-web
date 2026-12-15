@@ -57,7 +57,9 @@ const section = (title) => console.log(`\n  -- ${title} --`);
 console.log("\nAPPLICATION POOL SEVERANCE - CP534X.31\n");
 
 // The runner's own suite directories (scripts/run-tests.mjs TEST_DIRS).
-const TEST_DIRS = ["server/tests", "src/game3d/tests", "src/game3d/network/tests",
+// Wave 16 (2026-12-15): + src/game3d/balls/tests, mirroring the
+// runner - CueBallDotsTest was orphaned outside every TEST_DIR.
+const TEST_DIRS = ["server/tests", "src/game3d/tests", "src/game3d/balls/tests", "src/game3d/network/tests",
     "src/game3d/ui/tests", "src/network/tests", "src/match/tests",
     "src/game3d/table/tests", "src/ranking/tests", "src/tournament/tests"];
 const APP_DB = "server/config/database.js";
