@@ -1,6 +1,11 @@
 import crypto from "crypto";
 
 import pool from "../config/database.js";
+import {
+    NOTIFICATION_KINDS,
+    affiliateFirstMatchDedupeKey,
+    createNotificationGuarded
+} from "./NotificationService.js";
 
 // ============================================================
 // AFFILIATE TRACKING (client changes 14 Dec §7, 2026-12-15)
@@ -445,13 +450,90 @@ export default class AffiliateService {
             ? null
             : Math.max(0, Math.trunc(Number(amountUnits) || 0));
 
-        return AffiliateService._insertEvent(db, {
+        const inserted = await AffiliateService._insertEvent(db, {
             referrerUserId: referral.rows[0].referrer_user_id,
             referredUserId,
             kind,
             amountUnits: amount,
             referenceId
         });
+
+        // AFFILIATE_FIRST_MATCH notification (Wave 13): the
+        // referrer hears their invitee played a first match.
+        // Only on the once-ever insert, deduped per referred
+        // player, savepoint-guarded so a notification fault
+        // never rolls back the tracking row or the settlement
+        // around it, and never announced live - this runs
+        // inside the settlement transaction, and the lobby
+        // badge refetches the unread count on entry. The name
+        // is starred here, per this service's privacy rule:
+        // the referrer never receives the full username.
+        // Tracking only - no benefit exists, none is promised.
+        if (inserted && kind === "first_match") {
+
+            // The name lookup and the insert share one
+            // savepoint: a fault in either rolls back only
+            // the notification, never the tracking row above
+            // or the settlement around it.
+            let savepoint = false;
+
+            try {
+                await db.query("SAVEPOINT notification_lookup");
+                savepoint = true;
+            } catch {
+                savepoint = false;
+            }
+
+            try {
+
+                let actorName = null;
+
+                const named = await db.query(
+                    `SELECT username FROM users WHERE id = $1`,
+                    [referredUserId]);
+
+                if (named.rows.length) {
+                    actorName = starUsername(
+                        named.rows[0].username) || null;
+                }
+
+                await createNotificationGuarded(db, {
+                    userId: referral.rows[0].referrer_user_id,
+                    kind: NOTIFICATION_KINDS
+                        .AFFILIATE_FIRST_MATCH,
+                    actorName,
+                    targetId: referredUserId,
+                    dedupeKey: affiliateFirstMatchDedupeKey(
+                        referredUserId)
+                });
+
+                if (savepoint) {
+                    await db.query(
+                        "RELEASE SAVEPOINT notification_lookup")
+                        .catch(() => {});
+                }
+
+            } catch (error) {
+
+                if (savepoint) {
+                    await db.query(
+                        "ROLLBACK TO SAVEPOINT " +
+                        "notification_lookup").catch(() => {});
+                    await db.query(
+                        "RELEASE SAVEPOINT notification_lookup")
+                        .catch(() => {});
+                }
+
+                console.error(
+                    "[affiliate] first-match notification " +
+                    "failed - tracking stands: " +
+                    (error && error.message));
+
+            }
+
+        }
+
+        return inserted;
 
     }
 

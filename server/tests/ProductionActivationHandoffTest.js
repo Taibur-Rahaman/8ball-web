@@ -3238,7 +3238,7 @@ try {
                     `  "ProductionActivationService.js",`);
         })());
 
-    check("X19 PHASE 19: no migration INSERTs anything, and the "
+    check("X19 PHASE 19: no migration INSERTs anything, 072 backfills deep links only, and the "
         + "one write-shaped statement in 026 is a deliberate "
         + "no-op - `UPDATE ... WHERE false`",
         (() => {
@@ -3251,6 +3251,23 @@ try {
                     .replace(/--[^\n]*/g, " ");
                 if (/\bINSERT\s+INTO\b/i.test(sql)) {
                     writes.push(`INSERT:${name}`);
+                }
+                // 2026-12-15 (Wave 13 merge): 072 backfills
+                // notification deep links with exactly two
+                // UPDATEs, each guarded WHERE target_view IS
+                // NULL (idempotent, no figure touched). Those
+                // two, and only those, are admitted; any other
+                // write in any migration still fails here.
+                if (name.startsWith("072_")) {
+                    const updates = sql.match(
+                        /\bUPDATE\s+notifications\s+SET\b/gi) || [];
+                    const guards = sql.match(
+                        /WHERE\s+target_view\s+IS\s+NULL/gi) || [];
+                    if (updates.length !== 2 ||
+                        guards.length !== 2) {
+                        writes.push(`UPDATE:${name}`);
+                    }
+                    continue;
                 }
                 for (const m of sql.matchAll(
                     /\bUPDATE\s+\w+\s+SET\b[\s\S]{0,80}/gi)) {

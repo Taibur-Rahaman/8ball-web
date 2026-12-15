@@ -237,6 +237,20 @@ const NAV_ITEMS = [
 /** How many friends the lobby strip shows before "+N". */
 export const LOBBY_FRIENDS_SHOWN = 8;
 
+/**
+ * The unread-count badge text for the NOTIFICATIONS nav
+ * entry (Wave 13): "" when there is nothing unread (the
+ * badge hides), the count itself, capped at "99+" so a
+ * backlog cannot widen the rail. Pure.
+ */
+export function notificationBadgeText(count) {
+    const n = Number.isInteger(count) && count > 0 ? count : 0;
+    if (n === 0) {
+        return "";
+    }
+    return n > 99 ? "99+" : String(n);
+}
+
 // One small line icon per nav entry, drawn here rather than
 // loaded: no image request, no copied artwork, and currentColor
 // lets each icon follow its entry's idle / current colour. Static
@@ -650,6 +664,23 @@ ${VENUE_RULE_LABEL_CSS}
     border: 1px solid var(--p3d-hairline, rgba(255,255,255,0.12));
     opacity: 0.9;
 }
+
+/* ---- unread notifications (Wave 13) ----
+ * The count pill on the NOTIFICATIONS entry, fed by the
+ * server's unreadCount (refreshNotificationUnread). Hidden
+ * at zero: an always-on "0" would be decoration, and this
+ * rail does not do decoration that looks like information. */
+.p3d-lobby__nav-badge {
+    margin-left: auto;
+    font-size: clamp(8px, 0.7vw, 9px);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--p3d-gold, #e9c877);
+    color: #1a1206;
+}
+.p3d-lobby__nav-badge--hidden { display: none; }
 
 /* ---- each entry: icon, then its name ----
  * The icon is appended after the label text, so order: -1 brings
@@ -1489,6 +1520,7 @@ export default class LobbyView {
             onFairPlay = null,
             activityClient = null,
             friendsClient = null,
+            notificationsClient = null,
             onWatchMatch = null,
             onWatchRefresh = null,
             document: doc =
@@ -1583,6 +1615,13 @@ export default class LobbyView {
         // Friends for the strip above CHOOSE A MATCH: the server's
         // {friends, incoming} or null for "not known yet".
         this.friendsClient = friendsClient;
+        // Unread notifications for the nav badge (Wave 13):
+        // NotificationClient.list() -> unreadCount. Null =
+        // no badge is ever shown, never a guessed zero.
+        this.notificationsClient = notificationsClient;
+        this._notificationUnread = null;
+        this._notificationPending = null;
+        this.notificationBadgeEl = null;
         // WATCH strip (§9): (match) => void on a WATCH tap, and
         // () => void when the lobby's own poll wants the server's
         // fresh list (main3d asks over the socket; this view has
@@ -1860,6 +1899,18 @@ export default class LobbyView {
             if (item.soon) {
                 node.appendChild(el("span", "p3d-lobby__soon",
                     "SOON"));
+            }
+
+            // Unread count pill (Wave 13), NOTIFICATIONS
+            // only. Starts hidden; setNotificationUnread()
+            // shows it with the server's count.
+            if (item.id === "notifications") {
+                this.notificationBadgeEl = el("span",
+                    "p3d-lobby__nav-badge " +
+                    "p3d-lobby__nav-badge--hidden", "");
+                this.notificationBadgeEl.setAttribute?.(
+                    "aria-hidden", "true");
+                node.appendChild(this.notificationBadgeEl);
             }
 
             // The icon. Decorative: the label already names the
@@ -3513,6 +3564,7 @@ export default class LobbyView {
                 askedAt = at;
                 this.refreshActivity();
                 this.refreshFriends();
+                this.refreshNotificationUnread();
                 if (typeof this.onWatchRefresh === "function") {
                     this.onWatchRefresh();
                 }
@@ -3688,6 +3740,90 @@ export default class LobbyView {
      * Asks the server for the friends list. A failure clears the
      * strip back to "not known" rather than keeping an old list.
      */
+    /**
+     * Sets the NOTIFICATIONS unread badge from a count the
+     * server reported (Wave 13). Zero or unknown hides it.
+     */
+    setNotificationUnread(count) {
+
+        this._notificationUnread =
+            Number.isInteger(count) && count >= 0 ? count : null;
+
+        if (!this.notificationBadgeEl) {
+            return;
+        }
+
+        const text = notificationBadgeText(
+            this._notificationUnread);
+
+        this.notificationBadgeEl.textContent = text;
+        this.notificationBadgeEl.className =
+            "p3d-lobby__nav-badge" +
+            (text ? "" : " p3d-lobby__nav-badge--hidden");
+
+        const nav = this.navEls && this.navEls.notifications;
+
+        if (nav && typeof nav.setAttribute === "function") {
+            nav.setAttribute("aria-label", text
+                ? `NOTIFICATIONS, ${this._notificationUnread} unread`
+                : "NOTIFICATIONS");
+        }
+
+    }
+
+    /**
+     * Asks the server for the unread count and redraws the
+     * badge. Runs on the activity tick (lobby shown + poll),
+     * so a notification that arrived while the player was
+     * elsewhere badges within one poll of returning. A
+     * failure hides the badge rather than showing a stale
+     * count as current. One request at a time.
+     */
+    refreshNotificationUnread() {
+
+        const client = this.notificationsClient;
+
+        if (!client || typeof client.list !== "function") {
+            return Promise.resolve(null);
+        }
+
+        if (this._notificationPending) {
+            return this._notificationPending;
+        }
+
+        this._notificationPending = (async () => {
+
+            try {
+
+                const result = await client.list();
+
+                if (result && result.ok === true &&
+                    Number.isInteger(result.unreadCount)) {
+                    this.setNotificationUnread(
+                        result.unreadCount);
+                    return result.unreadCount;
+                }
+
+                this.setNotificationUnread(null);
+                return null;
+
+            } catch {
+
+                this.setNotificationUnread(null);
+                return null;
+
+            } finally {
+
+                this._notificationPending = null;
+
+            }
+
+        })();
+
+        return this._notificationPending;
+
+    }
+
     refreshFriends() {
 
         const client = this.friendsClient;
