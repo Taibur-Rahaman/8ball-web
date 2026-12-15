@@ -2747,9 +2747,10 @@ check("M8d the posture is derived, not a literal",
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
-    check("M12 sixty-nine migrations, CP252 added none and "
+    // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+    check("M12 seventy migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 69, String(migrations.n));
+        migrations.n === 70, String(migrations.n));
 }
 
 
