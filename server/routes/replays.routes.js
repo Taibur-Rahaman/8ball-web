@@ -2,7 +2,9 @@
 // REPLAY + COACH ROUTES (WS5, 2026-12-12)
 // ============================================================
 //
+//   GET  /api/replays/mine              own recorded matches
 //   GET  /api/replays/:matchId          shot-by-shot replay
+//   GET  /api/replays/:matchId/best-clip  own best-shot clip
 //   GET  /api/replays/:matchId/slowmo  slow-mo of the last shot
 //   GET  /api/replays/:matchId/clip/:shotNumber
 //                                       rendered clip spec for
@@ -70,6 +72,14 @@ export function createReplaysRouter({ replays } = {}) {
     const seated = (req, replay) =>
         replay && replay.players.some((p) => p.userId === req.userId);
 
+
+    // Own matches only, newest first. Registered before
+    // /:matchId so "mine" is never read as a match id.
+    router.get("/mine", guarded((req) => ({
+        ok: true,
+        replays: replays.listForUser(req.userId)
+    })));
+
     router.get("/share/:token", guarded((req) => {
 
         const replay = replays.resolveShareToken(req.params.token);
@@ -114,6 +124,23 @@ export function createReplaysRouter({ replays } = {}) {
         }
 
         return replays.slowMotionLastShot(req.params.matchId);
+
+    }));
+
+
+    router.get("/:matchId/best-clip", guarded((req) => {
+
+        const replay = replays.getReplay(req.params.matchId);
+
+        if (!replay) {
+            return { ok: false, error: "REPLAY_NOT_FOUND" };
+        }
+
+        if (!seated(req, replay)) {
+            return { ok: false, error: "NOT_A_PLAYER" };
+        }
+
+        return replays.bestClipFor(req.params.matchId, req.userId);
 
     }));
 

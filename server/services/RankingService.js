@@ -528,7 +528,20 @@ export default class RankingService {
         // next page" without a second COUNT over the whole table.
         const hasMore = rows.rows.length > size;
 
-        const page_ = rows.rows.slice(0, size);
+        // One row per user id. The query is one row per user
+        // today (username is unique; the featured-badge lateral
+        // join is LIMIT 1), so this only guards a future join
+        // multiplying rows. Distinct ids whose starred names
+        // collide (player_1234 / player_9234 -> "pla***234")
+        // are distinct players and both stay.
+        const seenIds = new Set();
+        const page_ = rows.rows.slice(0, size).filter((row) => {
+            if (seenIds.has(row.id)) {
+                return false;
+            }
+            seenIds.add(row.id);
+            return true;
+        });
 
         const friendIds = await RankingService._friendIds(
             db, viewerId);

@@ -35,6 +35,12 @@
 import { randomUUID } from "node:crypto";
 import { MAX_SHOTS } from "./ShotRecorder.js";
 import { buildShotClip } from "./BestShotClip.js";
+// Best-shot selection reuses the ONE difficulty derivation and
+// the ONE rating the prize already uses (ShotStatsFeed ->
+// BestShotService.rateShot), so "your best shot" on the replay
+// screen means the same thing as the prize's best shot.
+import { deriveShotDifficulty } from "./ShotStatsFeed.js";
+import { rateShot } from "./BestShotService.js";
 
 /** Most matches kept in memory. */
 export const MAX_REPLAYS = 200;
@@ -66,6 +72,7 @@ function publicShot(shot) {
         first: shot.first,
         potted: [...(shot.potted || [])],
         foul: shot.foul,
+        scratch: shot.scratch === true,
         reason: shot.reason,
         kept: shot.kept,
         over: shot.over,
@@ -232,6 +239,130 @@ export default class ReplayService {
             shot: replay.shots[index],
             nextShot: replay.shots[index + 1] || null
         });
+
+    }
+
+
+    /**
+     * The caller's OWN best shot in a recorded match: their
+     * highest-rated shot (deriveShotDifficulty + rateShot, the
+     * prize's own maths) that also has a recorded table, so a
+     * clip can actually be rendered from it. Null when no own
+     * shot can be rated - never a guess, never the opponent's.
+     */
+    bestShotFor(matchId, userId) {
+
+        const replay = this.replays.get(matchId);
+
+        if (!replay || typeof userId !== "string" || userId === "") {
+            return null;
+        }
+
+        let best = null;
+
+        for (const shot of replay.shots) {
+
+            if (shot.userId !== userId ||
+                !Number.isInteger(shot.n)) {
+                continue;
+            }
+
+            const rated = deriveShotDifficulty(shot);
+
+            if (!rated) {
+                continue;
+            }
+
+            const score = rateShot(rated);
+
+            if (score <= 0) {
+                continue;
+            }
+
+            if (!best || score > best.score) {
+                best = {
+                    shotNumber: shot.n,
+                    score,
+                    potted: [...(shot.potted || [])]
+                };
+            }
+
+        }
+
+        return best;
+
+    }
+
+    /**
+     * The rendered clip spec for the caller's best shot in a
+     * match (bestShotFor + clipForShot), with the score the
+     * clip was picked by. { ok:false, error:"NO_BEST_SHOT" }
+     * when nothing of theirs can be rated.
+     */
+    bestClipFor(matchId, userId) {
+
+        if (!this.replays.has(matchId)) {
+            return { ok: false, error: "REPLAY_NOT_FOUND" };
+        }
+
+        const best = this.bestShotFor(matchId, userId);
+
+        if (!best) {
+            return { ok: false, error: "NO_BEST_SHOT" };
+        }
+
+        const built = this.clipForShot(matchId, best.shotNumber);
+
+        if (!built.ok) {
+            return built;
+        }
+
+        return {
+            ok: true,
+            matchId,
+            shotNumber: best.shotNumber,
+            score: best.score,
+            clip: { ...built.clip, score: best.score, isBest: true }
+        };
+
+    }
+
+    /**
+     * The caller's own recorded matches, newest first - the
+     * replay list. Summaries only (players, shot count, when,
+     * own best shot); the shots themselves stay behind the
+     * seated-player replay read. A match the caller did not
+     * sit in never appears.
+     */
+    listForUser(userId, limit = 20) {
+
+        if (typeof userId !== "string" || userId === "") {
+            return [];
+        }
+
+        const cap = Number.isInteger(limit)
+            ? Math.max(1, Math.min(50, limit))
+            : 20;
+
+        // Newest first; recordedAt ties (same millisecond)
+        // break by record order, latest recorded first.
+        return [...this.replays.values()]
+            .map((replay, index) => ({ replay, index }))
+            .filter(({ replay }) =>
+                replay.players.some((p) => p.userId === userId))
+            .sort((a, b) =>
+                String(b.replay.recordedAt).localeCompare(
+                    String(a.replay.recordedAt)) ||
+                b.index - a.index)
+            .map(({ replay }) => replay)
+            .slice(0, cap)
+            .map((replay) => ({
+                matchId: replay.matchId,
+                players: replay.players.map((p) => ({ ...p })),
+                shotCount: replay.shotCount,
+                recordedAt: replay.recordedAt,
+                bestShot: this.bestShotFor(replay.matchId, userId)
+            }));
 
     }
 

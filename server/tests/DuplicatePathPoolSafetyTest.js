@@ -3449,9 +3449,14 @@ check("Z4 PHYSICS UNTOUCHED - CP265 changed one payments file "
         // TurnController3D, both deliberate and reviewed in
         // game-feel-p1-summary.md. ServerPoolSimulation
         // unchanged again.
+        // Re-baselined 15 Dec 2026 (fix-batch merge): Wave 4
+        // ball-ball friction 0.18->0.06 + cushion compensation
+        // 0.22->0.34 deliberately moved PhysicsConstants;
+        // PhysicsBoundaryTest pins CONST by value and
+        // BallBallFrictionTest pins the measured throw.
         return digest("src/game3d/physics/PhysicsConstants.js")
-            === "c3ee53b5412354b2bc229c45e46520b040bec82bfd5dce"
-            + "8a42bb11a7be6896c5" &&
+            === "e8260cd1816a3bbf716e5996f99db002eaf0beb18889951b"
+            + "c1c3cbdf1a5faa9c" &&
             digest("src/game3d/gameplay/TurnController3D.js")
             === "d6e3bb581d83fc43855edc0c6d26485d5d4ab2b6929935"
             + "1581e94be4f29ba484" &&

@@ -886,6 +886,25 @@ section("F/G. concurrency and the shot-resolution lock");
     check("G6 the lock is released after resolution",
         match.shotInProgress === false);
 
+    // 15 Dec 2026: under the calibrated ball-ball friction
+    // this break fouls, so the next player holds ball-in-hand
+    // and a shot is correctly refused until placement. Place
+    // legally first (grid search, zone-aware); G7's claim is
+    // that the lock no longer refuses the next shot.
+    if (match.rules.ballInHand) {
+        let placed = false;
+        for (let x = -1.8; x <= 1.8 && !placed; x += 0.3) {
+            for (let z = -3.6; z <= 3.6 && !placed; z += 0.3) {
+                if (match.validatePlacement(
+                    match.currentUserId, { x, z }).valid) {
+                    match.applyPlacement({ x, z });
+                    placed = true;
+                }
+            }
+        }
+        if (!placed) throw new Error("no legal placement found");
+    }
+
     check("G7 and a new shot is admitted afterwards",
         match.validateShot(match.currentUserId, {
             direction: { x: 0, z: -1 }, power: 0.4,
