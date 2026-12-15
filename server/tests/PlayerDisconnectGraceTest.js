@@ -1249,14 +1249,22 @@ section("37. P1F-96 - grace wiring and the settlePaidMatch catch");
             }
         };
 
+        // Wave 5 re-baseline: the catch emits through
+        // emitToMatch (seated now, watchers via the broadcast
+        // buffer); the stub records the seated emit in the
+        // same shape the io stub did.
+        const emitToMatch = (id, event, payload) =>
+            emits.push({ room: `match:${id}`, event, payload });
+
         const handler = new Function(
             "poolGames", "paidGameSessions", "forgetMatchTurnStamps",
             "io", "console", "matchId", "winnerId", "options",
+            "emitToMatch",
             `"use strict"; return (error) => ${catchBody};`
         )(
             poolGames, paidGameSessions,
             (id) => { stamps.push(id); },
-            io, logger, M1, BOB, options
+            io, logger, M1, BOB, options, emitToMatch
         );
 
         const error = message === null ? new Error() : new Error(message);

@@ -74,11 +74,17 @@ console.log("C. what a watcher is told about a seat");
             stripped.indexOf("export function publicWatchMatch"));
     // Wave 4 re-baseline: second import is the partner-badge
     // label resolver (shared, pure) beside the mask.
-    check("C4 no socket/database/balance; mask + partner-label imports; the fee is read only to admit and list",
+    // Wave 5 re-baseline: third import is the broadcast-delay
+    // resolution (net/spectateBroadcast.js, also pure - no
+    // socket/database in it either; SpectateBroadcastDelayTest
+    // owns the buffer). This file still decides admission only.
+    check("C4 no socket/database/balance; mask + partner-label + delay imports; the fee is read only to admit and list",
         (module_.match(/^import .*$/gm) || []).join("") ===
-            'import { maskUsername } from "../../shared/identity/maskUsername.js";import {' &&
+            'import { maskUsername } from "../../shared/identity/maskUsername.js";import {import {' &&
         module_.includes(
             '} from "../../shared/identity/partnerBadge.js";') &&
+        module_.includes(
+            '} from "./spectateBroadcast.js";') &&
         /partnerBadgeLabel/.test(module_) &&
         !/pgPool|\.query\(|socket\.|balance/.test(stripped) &&
         !/entryFee/.test(withoutFeeReaders) &&
@@ -96,7 +102,9 @@ console.log("D. the server's two handlers");
     check("D4 a match takes a limited number of watchers", MAX_WATCHERS === 20 && />= MAX_WATCHERS/.test(join));
     check("D5 the answer carries the seats through publicSeat, and no stake", /players: session\.players\.map\(publicSeat\)/.test(join) && !/entryFee|session\.players,/.test(join.slice(join.indexOf('socket.emit("spectate:joined"'))));
     check("D6 a failure inside says UNAVAILABLE and nothing about why", /refuse\(WATCH_REFUSED\.UNAVAILABLE\);/.test(join) && !/refuse\(error/.test(join));
-    check("D7 leaving only ever leaves a room joined as a watcher", /const matchId = socket\.data\.watching;\s*if \(!matchId\) \{\s*return;/.test(leave) && /socket\.leave\(`match:\$\{matchId\}`\);/.test(leave));
+    // Wave 5 re-baseline: the room left is the WATCHER room,
+    // never a match room (watchers no longer join one).
+    check("D7 leaving only ever leaves the watcher room joined as a watcher", /const matchId = socket\.data\.watching;\s*if \(!matchId\) \{\s*return;/.test(leave) && /socket\.leave\(watcherRoom\(matchId\)\);/.test(leave) && !/socket\.leave\(`match:/.test(leave));
     check("D8 neither handler touches the board, the clock, a seat or money", !/markConnected|playerGrace|noteTableReady|clearPlayerLeft|armNextTurn|settlePaidMatch|wallet|escrow/i.test((join + leave).replace(/\/\/.*$/gm, "")));
 }
 
@@ -106,7 +114,10 @@ console.log("E. the board, for a watcher");
     const sync = server.slice(i, server.indexOf("clearPlayerLeft(game.matchId", i));
     const watcher = sync.slice(sync.indexOf("if (socket.data.watching === game.matchId) {"), sync.indexOf('reason: "NOT_A_PLAYER"'));
     const helper = server.slice(server.indexOf("function sendBoardToWatcher(socket, game) {"), server.indexOf("function recordMatchActivity(matchId) {"));
-    check("E1 only a socket admitted to THIS match is sent the board, shot clock included", /if \(socket\.data\.watching === game\.matchId\) \{\s*sendBoardToWatcher\(socket, game\);\s*return;/.test(sync) && /\.\.\.game\.toSyncState\(\)/.test(helper) && /turnDeadlinePayload\(game\.matchId\)/.test(helper));
+    // Wave 5 re-baseline: the helper serves the live board at
+    // delay 0 and the delayed snapshot under a delay
+    // (SpectateBroadcastDelayTest E owns the timing).
+    check("E1 only a socket admitted to THIS match is sent the board, shot clock included", /if \(socket\.data\.watching === game\.matchId\) \{\s*sendBoardToWatcher\(socket, game\);\s*return;/.test(sync) && /\.\.\.game\.toSyncState\(\)/.test(helper) && /turnDeadlinePayload\(matchId\)/.test(helper) && /snapshotFor\(matchId\)/.test(helper));
     check("E2 and then nothing that is done for a player happens", !/markConnected|playerGrace|noteTableReady|socket\.join|clearPlayerLeft|await /.test((watcher + helper).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")));
     check("E3 the watcher branch comes before a player is marked connected", sync.indexOf("socket.data.watching === game.matchId") < sync.indexOf("game.markConnected(socket.data.userId)"));
     check("E4 anyone else is still refused", /reason: "NOT_A_PLAYER"/.test(sync));
@@ -139,7 +150,10 @@ console.log("F. the public strip, by-match join, count and delay (§9)");
     check("F3 a full match says so", listPublicWatchMatches(highLive(), new Map([["m-high", MAX_WATCHERS]]))[0].full === true);
     check("F4 join by match id: outsider in, seated/in-a-match/unknown refused", watchMatchVerdict("w", "m-low", highLive()).ok === true && watchMatchVerdict("g", "m-high", highLive()).reason === WATCH_REFUSED.IN_A_MATCH && watchMatchVerdict("w", "m-over", highLive()).reason === WATCH_REFUSED.NOT_PLAYING && watchMatchVerdict("w", 42, highLive()).reason === WATCH_REFUSED.INVALID_PLAYER);
     check("F5 the count counts watchers of this match only", countWatchers([{ data: { watching: "m-high" } }, { data: { watching: "m-low" } }, { data: {} }, null], "m-high") === 1 && countWatchers(null, "m-high") === 0);
-    check("F6 broadcast delay config is present and OFF (flagged default)", SPECTATE_BROADCAST_DELAY.enabled === false && broadcastDelaySeconds() === 0);
+    // Wave 5 re-baseline: the delay is real (buffer in
+    // net/spectateBroadcast.js) and the shipped config is
+    // still OFF for paid, practice and friendly tables.
+    check("F6 broadcast delay config is present and OFF (flagged default)", SPECTATE_BROADCAST_DELAY.seconds === 0 && SPECTATE_BROADCAST_DELAY.practiceSeconds === 0 && SPECTATE_BROADCAST_DELAY.friendlySeconds === 0 && broadcastDelaySeconds() === 0 && broadcastDelaySeconds({ seconds: 30 }, { entryFee: 2_000_000, mode: "1V1" }) === 30);
     const i = server.indexOf('socket.on("spectate:list"');
     const listHandler = server.slice(i, server.indexOf('socket.on("spectate:join"', i));
     check("F7 spectate:list answers the asker only, from the pure list", /socket\.emit\("spectate:live"/.test(listHandler) && /listPublicWatchMatches\(/.test(listHandler) && !/io\.to\(/.test(listHandler));

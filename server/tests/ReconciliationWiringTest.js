@@ -1259,13 +1259,15 @@ const EXPECTED_MIGRATIONS = [
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
     "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
     "061_badges_avatars.sql",
     "062_influencer_accounts.sql",
     "063_user_preferences.sql",
     "064_venue_strictness_config.sql",
-    "065_chat_winning_kind.sql"
+    "065_chat_winning_kind.sql",
+    "066_spectate_broadcast_delay_config.sql"
 ];
 
 const actualMigrations =

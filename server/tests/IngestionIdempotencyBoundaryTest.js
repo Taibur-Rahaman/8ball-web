@@ -494,9 +494,10 @@ section("A. Phase 0 - the CP261 baseline, and the REAL path");
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
     check("A3 migrations = 55",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 65);
+            .filter((f) => f.endsWith(".sql")).length === 66);
 
     // ---- CP261's four identity findings, RE-MEASURED ----
     const src = withoutComments(read(INGEST));
@@ -2686,7 +2687,7 @@ section("S. Phase 18 - database integrity, by layer");
         + "measured here demonstrated a database integrity "
         + "gap that a constraint would close",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 65);
+            .filter((f) => f.endsWith(".sql")).length === 66);
 }
 
 

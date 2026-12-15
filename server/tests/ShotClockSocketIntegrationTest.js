@@ -512,8 +512,10 @@ try {
         // ====================================================
         //
         // 2026-12-08. W is A's accepted friend; S is nobody's. W is
-        // admitted to the match's room and hears what the players
-        // hear. Every way W could try to act is refused or dropped,
+        // admitted to the watcher room (Wave 5; the match room
+        // before) and hears what the players hear, live while
+        // the broadcast delay is OFF. Every way W could try to
+        // act is refused or dropped,
         // and the match's clock, turn and seats never notice W.
         let watcherSocket = null;
 
@@ -627,7 +629,10 @@ try {
                 m2.sa.seen["pool:gameOver"].length === 0 &&
                 m2.sa.seen["pool:emote"].length === 3 &&
                 m2.sa.seen["pool:emote"][2].p.watcher === true &&
-                m2.sa.seen["pool:emote"][2].p.userId === w.id &&
+                // Wave 5 re-baseline: a watcher's emote carries
+                // NO user id - the count says how many watch,
+                // never who.
+                m2.sa.seen["pool:emote"][2].p.userId === null &&
                 sw.seen["pool:shotResult"].length === 0,
                 JSON.stringify({
                     results: m2.sa.seen["pool:shotResult"].length,
@@ -660,6 +665,103 @@ try {
             check("5c.10b leave drops the count; rejoining the same match works",
                 sw.seen["spectate:joined"][1].p.matchId === m2.matchId &&
                 sw.seen["spectate:joined"][1].p.watcherCount === 1);
+        }
+
+
+        // ====================================================
+        section("5d. broadcast delay ON: the watcher is behind (Wave 5)");
+        // ====================================================
+        //
+        // A paid match created while the config says 3s: the
+        // watcher joins the watcher room, is told the delay,
+        // is handed the delayed board, and hears the shot,
+        // the count and the result only after the delay -
+        // while the seated players hear everything now. The
+        // stored config key needs the CHECK-widening
+        // migration, so the delay is armed through the
+        // test-only internals before the match is created
+        // (the delay is fixed at session creation) and reset
+        // to OFF immediately after.
+        {
+            const internals = serverModule.__testInternals();
+            internals.setSpectateBroadcastDelayConfig(
+                { seconds: 3 });
+            const m3 = await pair("clk3");
+            internals.setSpectateBroadcastDelayConfig(null);
+
+            const w3 = await makeUser("clk3_w");
+            await db.query(
+                `INSERT INTO friendships (requester_id, addressee_id, status, accepted_at)
+                 VALUES ($1, $2, 'ACCEPTED', now())`, [w3.id, m3.a.id]);
+            const sw3 = await connect(w3);
+
+            m3.sa.emit("pool:syncState", { matchId: m3.matchId });
+            m3.sb.emit("pool:syncState", { matchId: m3.matchId });
+            sw3.emit("spectate:join", { userId: m3.a.id });
+            await until("delayed watcher joined", () =>
+                sw3.seen["spectate:joined"].length >= 1, 8_000);
+
+            const joined3 = sw3.seen["spectate:joined"][0].p;
+            check("5d.1 joined states the 3s delay honestly",
+                joined3.broadcastDelaySeconds === 3 &&
+                joined3.matchId === m3.matchId,
+                JSON.stringify(joined3));
+
+            sw3.emit("pool:syncState", { matchId: m3.matchId });
+            m3.sa.emit("pool:emote", { matchId: m3.matchId, id: "gl" });
+            const shotAt = Date.now();
+            m3.sa.emit("pool:shot", breakShot(m3.matchId));
+            await until("seated shot resolved", () =>
+                m3.sa.seen["pool:shotResult"].length >= 1, 8_000);
+
+            await quiet(1_200);
+            check("5d.2 the watcher has heard nothing live: no shot, no emote, no count",
+                sw3.seen["pool:shotResult"].length === 0 &&
+                sw3.seen["pool:emote"].length === 0 &&
+                sw3.seen["spectate:watchers"].length === 0,
+                JSON.stringify({
+                    shot: sw3.seen["pool:shotResult"].length,
+                    emote: sw3.seen["pool:emote"].length,
+                    count: sw3.seen["spectate:watchers"].length
+                }));
+
+            await until("delayed board arrives", () =>
+                sw3.seen["pool:syncState"].length >= 1, 8_000);
+            const board3 = sw3.seen["pool:syncState"][0];
+            check("5d.3 the join board is the delayed snapshot, not the live table",
+                board3.at - board3.p.serverNow >= 2_400,
+                `board age ${board3.at - board3.p.serverNow}ms`);
+
+            await until("delayed shot arrives", () =>
+                sw3.seen["pool:shotResult"].length >= 1, 8_000);
+            check("5d.4 the shot crosses only after the delay",
+                sw3.seen["pool:shotResult"][0].at - shotAt >= 2_400,
+                `shot lag ${sw3.seen["pool:shotResult"][0].at - shotAt}ms`);
+            await until("delayed count arrives", () =>
+                sw3.seen["spectate:watchers"].some(
+                    (e) => e.p.count === 1), 8_000);
+            check("5d.5 the watcher count is delayed with everything else",
+                sw3.seen["pool:emote"].length >= 1);
+
+            const forfeitAt = Date.now();
+            m3.sb.emit("pool:forfeit", { matchId: m3.matchId });
+            await until("seated result now", () =>
+                m3.sa.seen["pool:gameOver"].some(
+                    (e) => e.p.settled === true), 15_000);
+            await quiet(1_200);
+            check("5d.6 the result does not leak early to the watcher",
+                sw3.seen["pool:gameOver"].length === 0);
+            await until("delayed result arrives", () =>
+                sw3.seen["pool:gameOver"].some(
+                    (e) => e.p.settled === true), 10_000);
+            const over3 = sw3.seen["pool:gameOver"]
+                .find((e) => e.p.settled === true);
+            check("5d.7 the delayed result arrives, winner only, no money",
+                over3.at - forfeitAt >= 2_400 &&
+                over3.p.winnerId === m3.a.id &&
+                !/totalPot|winnerPayout|platformFee|progression/
+                    .test(JSON.stringify(over3.p)),
+                JSON.stringify(over3.p));
         }
 
         // ====================================================
@@ -695,6 +797,19 @@ try {
                 watcherSocket !== null &&
                 (await until("watcher saw it end", () =>
                     watcherSocket.seen["pool:gameOver"].length >= 1, 8_000)));
+
+            // Wave 5: the settled payload the SEATED client got
+            // carries the pot; the watcher's copy never does.
+            const watcherOver =
+                watcherSocket.seen["pool:gameOver"]
+                    .map((e) => e.p)
+                    .find((p) => p.settled === true);
+            check("5c.11b the watcher's result carries no money (Wave 5)",
+                Boolean(watcherOver) &&
+                watcherOver.winnerId === m2.a.id &&
+                !/totalPot|winnerStake|loserStake|winnerPayout|platformFee|progression/
+                    .test(JSON.stringify(watcherOver)),
+                JSON.stringify(watcherOver));
 
             check("6.1 the match's shots were written when its board left memory",
                 record !== null && record.shot_count >= 1,
