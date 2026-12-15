@@ -1547,6 +1547,8 @@ try {
                 polls: 0,
                 proven: false,
                 extraConnects: 0,
+                lockConnects: 0,
+                lockReleases: 0,
                 firstRejection: null,
                 secondRejection: null,
                 errors: []
@@ -1608,11 +1610,31 @@ try {
 
             };
 
-            const wrap = (target, me) => new Proxy(target, {
+            // Roles are assigned by first query, not connect
+            // order: reconcileMatch checks out a presence-lock
+            // client (pg_advisory_lock) before its settlement
+            // client. Lock clients pass through counted in the
+            // barrier; the first two settlement clients take
+            // the first/second roles in claim order.
+            let settlementIndex = 0;
+
+            const wrap = (target) => {
+
+                let me = null;
+                let role = null;
+
+                return new Proxy(target, {
                 get(obj, prop) {
 
                     if (prop === "release") {
                         return (...args) => {
+                            if (role === "lock") {
+                                barrier.lockReleases += 1;
+                                return obj.release(...args);
+                            }
+                            if (!me) {
+                                return obj.release(...args);
+                            }
                             if (me.forceReleased) {
                                 // Already returned (destroyed) by the
                                 // race timeout - never release twice.
@@ -1638,6 +1660,53 @@ try {
                             ? params
                             : (sql && Array.isArray(sql.values)
                                 ? sql.values : []);
+
+                        if (role === null &&
+                            /^\s*BEGIN\s*$/i.test(text)) {
+                            role = "pending";
+                            return obj.query(sql, params);
+                        }
+
+                        if (role === null || role === "pending") {
+
+                            if (/pg_advisory_(xact_)?lock/
+                                .test(text)) {
+                                role = "lock";
+                                barrier.lockConnects += 1;
+                                return obj.query(sql, params);
+                            }
+
+                            if (settlementIndex > 1) {
+                                role = "extra";
+                                barrier.extraConnects += 1;
+                                return params === undefined
+                                    ? obj.query(sql)
+                                    : obj.query(sql, params);
+                            }
+
+                            role = "settlement";
+                            me = roles[settlementIndex];
+                            settlementIndex += 1;
+                            me.connects += 1;
+                            me.client = obj;
+                            obj.query(
+                                "SELECT pg_backend_pid() AS pid"
+                            ).then((r) => {
+                                me.pid = Number(r.rows[0].pid);
+                            }).catch(() => {});
+
+                            if (me === first) {
+                                barrier.firstConnected = true;
+                                signalFirstConnected(true);
+                            }
+
+                        } else if (role !== "settlement") {
+
+                            return params === undefined
+                                ? obj.query(sql)
+                                : obj.query(sql, params);
+
+                        }
 
                         if (!I15_SETTLE_LOCK.test(text) ||
                             String(values[0]) !== String(matchId)) {
@@ -1684,7 +1753,9 @@ try {
                     };
 
                 }
-            });
+                });
+
+            };
 
             // The exact function reference in effect before the race,
             // and the exact wrapper installed for it - .10 checks the
@@ -1693,7 +1764,6 @@ try {
             const hadOwnConnect = Object.prototype.hasOwnProperty.call(
                 appPool, "connect");
             let installedWrapper = null;
-            let connectIndex = 0;
             let settled = null;
             let raceTimer = null;
             let timedOut = false;
@@ -1710,44 +1780,10 @@ try {
 
                     return (async () => {
 
-                        const index = connectIndex;
-                        connectIndex += 1;
+                        const client =
+                            await originalConnect.call(appPool);
 
-                        if (index > 1) {
-                            barrier.extraConnects += 1;
-                            return originalConnect.call(appPool);
-                        }
-
-                        const me = roles[index];
-                        me.connects += 1;
-
-                        const client = await originalConnect.call(appPool);
-
-                        me.client = client;
-
-                        try {
-                            me.pid = Number((await client.query(
-                                "SELECT pg_backend_pid() AS pid"))
-                                .rows[0].pid);
-                        } catch (error) {
-                            // The race timeout may already have
-                            // destroyed this client; never release the
-                            // same raw client twice.
-                            if (me.forceReleased) {
-                                me.lateReleases += 1;
-                            } else {
-                                me.releases += 1;
-                                client.release(error);
-                            }
-                            throw error;
-                        }
-
-                        if (index === 0) {
-                            barrier.firstConnected = true;
-                            signalFirstConnected(true);
-                        }
-
-                        return wrap(client, me);
+                        return wrap(client);
 
                     })();
 
@@ -1919,7 +1955,8 @@ try {
         const i15Release = (label, race) => {
             const [first, second] = race.roles;
             check(`${label}.10 each settlement client was checked out and ` +
-                "released exactly once, none force-released, no other " +
+                "released exactly once, none force-released, the " +
+                "presence-lock client (if any) released, no other " +
                 "application connect occurred, appPool.connect is exactly " +
                 "the original function again, and the pool is idle",
                 first.connects === 1 && first.releases === 1 &&
@@ -1928,6 +1965,9 @@ try {
                 first.lateReleases === 0 && second.lateReleases === 0 &&
                 race.timedOut === false &&
                 race.barrier.extraConnects === 0 &&
+                race.barrier.lockConnects <= 1 &&
+                race.barrier.lockReleases ===
+                    race.barrier.lockConnects &&
                 typeof race.originalConnect === "function" &&
                 typeof race.installedWrapper === "function" &&
                 race.installedWrapper !== race.originalConnect &&

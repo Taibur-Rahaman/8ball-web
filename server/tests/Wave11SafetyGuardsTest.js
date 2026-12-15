@@ -399,9 +399,17 @@ if (!dbFailed) {
     } catch (error) {
         settleError = error;
     }
-    check("settleMatch refuses a PLAYING challenge match",
+    // Wave 12 (P0-1): settleMatch now DELEGATES challenge
+    // matches to ChallengeService.recordMatchResult before
+    // BEGIN. This fixture's challenge has no participants, so
+    // delegation refuses NOT_PARTICIPANT and nothing settles
+    // here - the Wave 11 "challenge settlement owns it"
+    // refusal is superseded by delegation (real challenge
+    // settlement is pinned by ChallengePlayLoopTest).
+    check("settleMatch delegates a PLAYING challenge match " +
+        "(refused by challenge settlement, not settled here)",
         settleError !== null &&
-        /challenge settlement owns it/.test(settleError.message),
+        /Refusing to settle challenge match/.test(settleError.message),
         settleError ? settleError.message : "no error");
     check("the refusal is not phrased as a benign repeat",
         settleError !== null && !/already/i.test(settleError.message));
@@ -420,8 +428,22 @@ if (!dbFailed) {
     } catch (error) {
         repeatError = error;
     }
-    check("FINISHED challenge match still reads as already-settled",
-        repeatError !== null && /already/i.test(repeatError.message));
+    // Wave 12 (P0-1): FINISHED challenge matches also delegate
+    // (recordMatchResult is idempotent on replay for real
+    // challenges); this participant-less fixture refuses the
+    // same way instead of reading as already-settled.
+    // Delegation is idempotent on a FINISHED match: it
+    // returns the already-recorded outcome (no error, no
+    // second payout) rather than throwing.
+    const finishedRow = await matchRow(challengeMatch);
+    check("FINISHED challenge match delegates idempotently " +
+        "(no double settle, winner unchanged)",
+        (repeatError === null ||
+            /Refusing to settle challenge match/
+                .test(repeatError.message)) &&
+        finishedRow.status === "FINISHED" &&
+        finishedRow.winner_id === alice,
+        repeatError ? repeatError.message : "idempotent ok");
 
     // Normal paid 1v1 settlement still pays the pot minus fee.
     await makeWallet(alice, 8_000_000, STAKE);

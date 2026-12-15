@@ -812,7 +812,9 @@ try {
         "challenge.routes.js POST /:id/join",
         "challenge.routes.js POST /:id/no-show",
         "challenge.routes.js POST /:id/rematch",
-        "challenge.routes.js POST /:id/result",
+        // 15 Dec 2026 (P0-1): POST /:id/result REMOVED - the
+        // winner is the server match engine's, never a
+        // participant claim that could steal the pot.
         "challenge.routes.js POST /:id/start",
         // ---- 13 Dec 2026: global chat (migration 051) and
         // moderation (055: report, blocks, admin mute and
@@ -978,6 +980,9 @@ try {
         "replays.routes.js GET /:matchId/slowmo",
         "replays.routes.js GET /mine",
         "replays.routes.js GET /share/:token",
+        // Wave 12 (P1-4): recipient clip + slow-mo reads.
+        "replays.routes.js GET /share/:token/clip/:shotNumber",
+        "replays.routes.js GET /share/:token/slowmo",
         "replays.routes.js POST /:matchId/share",
         // The player's own deposit limit and session numbers.
         "responsible.routes.js GET /limits",
