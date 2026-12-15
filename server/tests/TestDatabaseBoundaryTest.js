@@ -501,6 +501,12 @@ check("D3 the remaining static binders are INVENTORIED, so the "
             "TournamentEscrowSecurityTest.js",
             "TournamentLifecycleTest.js",
             "TournamentLiveLifecycleTest.js",
+            // 2026-12-15 (Wave 11 merge verification):
+            // WinningCardPayloadTest statically imports
+            // MatchSettlementService (featured-badge attach,
+            // injected fake db only) and now severs first;
+            // no DB-backed assertions to skip.
+            "WinningCardPayloadTest.js",
             "databaseTest.js"
         ];
 
@@ -516,10 +522,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
     })(),
     JSON.stringify(staticPoolBinders));
 
-check("D4 NON-VACUITY: the detector still finds the twenty "
+check("D4 NON-VACUITY: the detector still finds the twenty-one "
     + "remaining binders, so it is not returning an empty set "
     + "because it stopped working",
-    staticPoolBinders.length === 20,
+    staticPoolBinders.length === 21,
     String(staticPoolBinders.length));
 
 check("D5 and it correctly identifies databaseTest.js, which "

@@ -1365,8 +1365,13 @@ try {
         // within this. Comfortably above the two 5 s barrier bounds.
         const I15_RACE_TIMEOUT_MS = 20_000;
 
+        // 2026-12-15 (Wave 11 safety): settleMatch's lock
+        // SELECT now also reads challenge_id (settlement
+        // refuses challenge matches under the same row
+        // lock), so the barrier pattern names it too -
+        // same lock, same proof, one more column.
         const I15_SETTLE_LOCK =
-            /^\s*SELECT\s+id,\s*status,\s*entry_fee,\s*tournament_id\s+FROM\s+matches\s+WHERE\s+id\s*=\s*\$1\s+FOR\s+UPDATE\s*$/i;
+            /^\s*SELECT\s+id,\s*status,\s*entry_fee,\s*tournament_id,\s*challenge_id\s+FROM\s+matches\s+WHERE\s+id\s*=\s*\$1\s+FOR\s+UPDATE\s*$/i;
 
         const i15Pause = (ms) =>
             new Promise((resolve) => setTimeout(resolve, ms));

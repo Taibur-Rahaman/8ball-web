@@ -1158,9 +1158,14 @@ try {
                 return !t.startsWith("//") && !t.startsWith("*");
             }).join("\n");
 
+            // Wave 11 (2026-12-15): the predicate also excludes
+            // challenge matches (challenge_id IS NULL) - an
+            // undecided challenge table is WAITING by design and
+            // must never be reaped. Pin re-baselined to the
+            // widened predicate, same unconditional position.
             check("R6a the stale-WAITING discovery excludes tournament " +
-                "matches, inside the unconditional predicate",
-                /WHERE status = 'WAITING'\s+AND created_at < NOW\(\) - INTERVAL '\$\{MATCH_STALE_AFTER\}'\s+AND tournament_id IS NULL\s+\$\{scoped/
+                "and challenge matches, inside the unconditional predicate",
+                /WHERE status = 'WAITING'\s+AND created_at < NOW\(\) - INTERVAL '\$\{MATCH_STALE_AFTER\}'\s+AND tournament_id IS NULL\s+AND challenge_id IS NULL\s+\$\{scoped/
                     .test(code));
 
             const fn = code.slice(

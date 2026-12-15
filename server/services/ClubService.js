@@ -22,6 +22,28 @@
 // per-club instance is the skeleton's stand-in, not the
 // final shape.
 //
+// ---- BLOCKS (Wave 11, 2026-12-15) ----
+// A block is one list for the whole game (chat_blocks,
+// migration 055), not one per channel: a player blocked in
+// Global Chat is blocked in club chat too. The per-club
+// ChatService already knows how to filter - listRecent
+// takes a viewerId and asks its store for that viewer's
+// blocked author ids - so the only missing pieces were the
+// viewer (listChat never passed one) and the lookup (the
+// in-memory store had no getBlockedAuthorIds). Both are
+// wired now: ClubService takes the lookup as an injected
+// function (server.js binds it to the same PostgresChatStore
+// Global Chat uses, so there is one block list and one SQL
+// statement for it), and listChat passes the member as the
+// viewer. System lines carry user_id null, so they are
+// never hidden by a block - the same server-speech rule as
+// Global Chat's system / challenge / winning cards. Club
+// chat has no live socket announce: history is fetched on
+// open and after posting, so the filtered history read IS
+// every delivery path; a message posted after the block is
+// hidden on the blocker's next refresh, and unblocking
+// restores the author's messages on the next refresh.
+//
 // ---- STORE ----
 // In memory for the skeleton (v1). A future migration needs:
 // clubs, club_members, club_challenges tables; chat moves to
@@ -46,23 +68,51 @@ export const CLUB_CHALLENGE_FORMATS = Object.freeze([
 ]);
 
 /**
- * The six-method store ChatService needs, in memory, for one
- * club. `getAccount` is injected: it must answer the same
- * users row PostgresChatStore reads (username, created_at,
+ * Most open club challenges one list read returns (Wave 11).
+ * Same bounded shape as the other list reads here (club chat
+ * last 50, replay pages clamped 1-50): a caller may ask for
+ * fewer, never for more.
+ */
+export const CLUB_CHALLENGE_LIST_MAX = 50;
+
+/**
+ * The store ChatService needs, in memory, for one club.
+ * `getAccount` is injected: it must answer the same users
+ * row PostgresChatStore reads (username, created_at,
  * matches_played) - no email, no balance.
+ * `getBlockedAuthorIds` is injected too: it answers the
+ * viewer's blocked author ids from chat_blocks (the same
+ * lookup PostgresChatStore runs for Global Chat), so one
+ * block list covers both chats. Without it (a bare
+ * ClubService in a unit test) nobody is blocked - the
+ * production wiring in server.js always supplies it, and
+ * the Wave 11 suite pins that wiring as text.
  */
 class InMemoryClubChatStore {
 
-    constructor({ clubId, getAccount }) {
+    constructor({ clubId, getAccount, getBlockedAuthorIds }) {
         this.clubId = clubId;
-        this.getAccount = getAccount;
+        this._getAccount = getAccount;
+        this._getBlockedAuthorIds = getBlockedAuthorIds;
         this.messages = [];
         this.mutes = new Map();
         this.nextId = 1;
     }
 
     async getAccount(userId) {
-        return this.getAccount(userId);
+        return this._getAccount(userId);
+    }
+
+    async getBlockedAuthorIds(viewerId) {
+        if (typeof this._getBlockedAuthorIds !== "function") {
+            return [];
+        }
+        // Deliberately not caught: if the block lookup fails,
+        // the history read fails with it (the route answers
+        // 503) rather than serving a blocked author's
+        // messages - the same fail-closed shape as Global
+        // Chat's listRecent.
+        return this._getBlockedAuthorIds(viewerId);
     }
 
     async insertMessage({ userId, username, body, kind }) {
@@ -139,14 +189,27 @@ export default class ClubService {
      * @param {object} options
      * @param {Function} options.getAccount - (userId) => Promise
      *   of { username, created_at, matches_played } or null.
+     * @param {Function} [options.getBlockedAuthorIds] -
+     *   (viewerId) => Promise of the author ids that viewer
+     *   blocked (chat_blocks, via PostgresChatStore). Club
+     *   chat history is filtered by it, per viewer, exactly
+     *   like Global Chat. Optional only so a bare unit-test
+     *   ClubService still constructs; server.js supplies it.
      */
-    constructor({ getAccount } = {}) {
+    constructor({ getAccount, getBlockedAuthorIds } = {}) {
 
         if (typeof getAccount !== "function") {
             throw new Error("ClubService needs a getAccount function.");
         }
 
+        if (getBlockedAuthorIds !== undefined &&
+            typeof getBlockedAuthorIds !== "function") {
+            throw new Error(
+                "ClubService getBlockedAuthorIds must be a function.");
+        }
+
         this.getAccount = getAccount;
+        this.getBlockedAuthorIds = getBlockedAuthorIds;
 
         /** clubId -> club. */
         this.clubs = new Map();
@@ -163,7 +226,8 @@ export default class ClubService {
             club.chat = new ChatService({
                 store: new InMemoryClubChatStore({
                     clubId: club.id,
-                    getAccount: this.getAccount
+                    getAccount: this.getAccount,
+                    getBlockedAuthorIds: this.getBlockedAuthorIds
                 })
             });
         }
@@ -282,7 +346,12 @@ export default class ClubService {
 
     }
 
-    /** Club chat history. Members only. */
+    /**
+     * Club chat history. Members only, and filtered per
+     * viewer: messages from authors this member blocked
+     * (chat_blocks, the Global Chat block list) are hidden
+     * from this member only. System lines are never hidden.
+     */
     async listChat(clubId, userId) {
 
         const club = this.clubs.get(clubId);
@@ -295,7 +364,8 @@ export default class ClubService {
             return { ok: false, error: "NOT_A_MEMBER" };
         }
 
-        const recent = await this._chatFor(club).listRecent();
+        const recent = await this._chatFor(club)
+            .listRecent({ viewerId: userId });
 
         return { ok: true, ...recent };
 
@@ -314,9 +384,21 @@ export default class ClubService {
             return { ok: false, error: "NOT_A_MEMBER" };
         }
 
-        return this._chatFor(club).postMessage({
+        const result = await this._chatFor(club).postMessage({
             userId, text, kind: "message", nowMs
         });
+
+        // postMessage's authorUserId is internal (the Global
+        // Chat announce layer needs it to skip blocked
+        // viewers); the club route spreads this result into
+        // the response, so it must not ride along - no user
+        // id crosses the wire in a chat payload.
+        if (result && result.ok) {
+            const { authorUserId, ...rest } = result;
+            return rest;
+        }
+
+        return result;
 
     }
 
@@ -370,6 +452,64 @@ export default class ClubService {
         this.challenges.set(challenge.id, challenge);
 
         return { ok: true, challenge: { ...challenge } };
+
+    }
+
+    /**
+     * Open club-vs-club challenges visible to the requester's
+     * club (Wave 11): thrown BY my club or AT my club, still
+     * "open" only - accepted / played / expired / cancelled /
+     * settled are not listed. A player in no club gets an
+     * empty list, never another club's challenges.
+     *
+     * Private friend challenges are a different store
+     * (ChallengeService, Wave 6: invited-only, hidden board)
+     * and are never read here; the isPrivate / invitedUserId
+     * guard is a second lock in case such a row ever reached
+     * this map. The public shape is picked field by field:
+     * no byUserId (or any user id), no fee, no wallet figure,
+     * no hidden point. Newest first, bounded by
+     * CLUB_CHALLENGE_LIST_MAX.
+     */
+    listOpenChallenges(userId, { limit } = {}) {
+
+        const clubId = this.membership.get(userId);
+
+        if (!clubId || !this.clubs.has(clubId)) {
+            return { ok: true, challenges: [], limit: 0 };
+        }
+
+        const bounded = Math.min(CLUB_CHALLENGE_LIST_MAX,
+            Math.max(1, Number.parseInt(limit, 10) ||
+                CLUB_CHALLENGE_LIST_MAX));
+
+        const nameOf = (id) => {
+            const club = this.clubs.get(id);
+            return club ? club.name : null;
+        };
+
+        const challenges = [...this.challenges.values()]
+            .filter((c) =>
+                c.status === "open" &&
+                !c.isPrivate && !c.invitedUserId &&
+                !c.invited_user_id &&
+                (c.fromClubId === clubId || c.toClubId === clubId))
+            .sort((a, b) =>
+                new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, bounded)
+            .map((c) => ({
+                id: c.id,
+                fromClubId: c.fromClubId,
+                fromClubName: nameOf(c.fromClubId),
+                toClubId: c.toClubId,
+                toClubName: nameOf(c.toClubId),
+                format: c.format,
+                status: c.status,
+                winnerClubId: c.winnerClubId ?? null,
+                createdAt: c.createdAt
+            }));
+
+        return { ok: true, challenges, limit: bounded };
 
     }
 

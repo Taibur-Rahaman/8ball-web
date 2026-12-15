@@ -833,6 +833,11 @@ try {
         // ---- 13 Dec 2026: clubs.
         "clubs.routes.js GET /:id",
         "clubs.routes.js GET /:id/chat",
+        // 15 Dec 2026 (Wave 11): open club-vs-club challenges
+        // for the requester's club. Authenticated read-only;
+        // no fee, no wallet figure, no user id; private
+        // friend challenges are never listed. No money moves.
+        "clubs.routes.js GET /challenges",
         "clubs.routes.js GET /leaderboard",
         "clubs.routes.js GET /mine",
         "clubs.routes.js POST /",

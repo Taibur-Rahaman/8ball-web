@@ -111,6 +111,12 @@ const Ws5Client = {
         request(`/clubs/${clubId}/challenge`, {
             method: "POST", body: { toClubId, format }
         }),
+    // Open club-vs-club challenges for my club (newest
+    // first); the server clamps limit to 1-50.
+    getClubChallenges: (limit = 50) =>
+        request(`/clubs/challenges?limit=${
+            Math.max(1, Math.min(50,
+                Number.parseInt(limit, 10) || 50))}`),
     acceptClubChallenge: (challengeId) =>
         request(`/clubs/challenges/${challengeId}/accept`, {
             method: "POST"

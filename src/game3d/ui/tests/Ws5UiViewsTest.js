@@ -364,6 +364,8 @@ function makeClubsClient(overrides = {}) {
         myClub: overrides.myClub !== undefined ? overrides.myClub : MY_CLUB,
         board: overrides.board !== undefined ? overrides.board : BOARD,
         chat: overrides.chat !== undefined ? overrides.chat : CLUB_CHAT,
+        openChallenges: overrides.openChallenges !== undefined
+            ? [...overrides.openChallenges] : [],
         async getMyClub() {
             calls.push("getMyClub");
             return overrides.getMyClub !== undefined
@@ -406,16 +408,29 @@ function makeClubsClient(overrides = {}) {
                 ? overrides.postClubChat
                 : { ok: true, message: { username: "Me", body: text, kind: "message" } };
         },
+        async getClubChallenges() {
+            calls.push("getClubChallenges");
+            if (overrides.getClubChallenges !== undefined) {
+                return overrides.getClubChallenges;
+            }
+            return { ok: true,
+                challenges: [...client.openChallenges] };
+        },
         async throwClubChallenge(clubId, toClubId, format) {
             calls.push(`throw:${clubId}:${toClubId}:${format}`);
-            return overrides.throwClubChallenge !== undefined
-                ? overrides.throwClubChallenge
-                : { ok: true, challenge: {
-                    id: "ch-1", fromClubId: clubId, toClubId,
-                    format, status: "open", winnerClubId: null } };
+            if (overrides.throwClubChallenge !== undefined) {
+                return overrides.throwClubChallenge;
+            }
+            const challenge = {
+                id: "ch-1", fromClubId: clubId, toClubId,
+                format, status: "open", winnerClubId: null };
+            client.openChallenges.push(challenge);
+            return { ok: true, challenge };
         },
         async acceptClubChallenge(challengeId) {
             calls.push(`accept:${challengeId}`);
+            client.openChallenges = client.openChallenges.filter(
+                (c) => c.id !== challengeId);
             return overrides.acceptClubChallenge !== undefined
                 ? overrides.acceptClubChallenge
                 : { ok: true, challenge: {
@@ -578,6 +593,84 @@ section("D. ClubsView render + flows + no money data");
     check("D18 a failed clubs call never throws and reports itself",
         threw === false && result && result.ok === false &&
         allText(view.element).includes("could not be loaded"));
+}
+
+{
+    // Wave 11: the open list loads on refresh - an incoming
+    // challenge shows with its ACCEPT button, no id sharing.
+    const client = makeClubsClient({
+        openChallenges: [
+            { id: "ch-in", fromClubId: "club-b",
+              fromClubName: "Cue Crew", toClubId: "club-a",
+              toClubName: "Rack Kings", format: "duel",
+              status: "open", winnerClubId: null,
+              hiddenPoint: "HIDDEN-SENTINEL-999",
+              walletBalance: "WALLET-SENTINEL-888" },
+            { id: "ch-out", fromClubId: "club-a",
+              fromClubName: "Rack Kings", toClubId: "club-c",
+              toClubName: "Spin Doctors", format: "bracket",
+              status: "open", winnerClubId: null }
+        ]
+    });
+    const view = new ClubsView({ ws5Client: client, document: makeDocument() });
+    await view.refresh();
+    const text = allText(view.element);
+    check("D19 refresh loads the open list: incoming + outgoing render",
+        client.calls.includes("getClubChallenges") &&
+        text.includes("Incoming challenge") &&
+        text.includes("Cue Crew vs Rack Kings") &&
+        text.includes("Outgoing challenge") &&
+        text.includes("Rack Kings vs Spin Doctors") &&
+        !text.includes("HIDDEN-SENTINEL-999") &&
+        !text.includes("WALLET-SENTINEL-888"));
+
+    // Two ACCEPT buttons exist (accept-by-id first, then the
+    // incoming card's); the card's is the last one.
+    const acceptButtons = buttons(view.element).filter(
+        (b) => b.textContent === "ACCEPT");
+    const acceptButton = acceptButtons[acceptButtons.length - 1];
+    acceptButton.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    check("D20 accepting from the list reuses the accept path",
+        client.calls.includes("accept:ch-in") &&
+        view.challenges.some(
+            (c) => c.id === "ch-in" && c.status === "accepted") &&
+        buttonNamed(view.element, "Rack Kings WON") !== undefined);
+
+    // The accepted challenge leaves the server open list; a
+    // refresh must keep it here so the result can be recorded.
+    await view.refresh();
+    check("D21 refresh keeps the accepted challenge for its result",
+        view.challenges.some(
+            (c) => c.id === "ch-in" && c.status === "accepted") &&
+        buttonNamed(view.element, "Cue Crew WON") !== undefined &&
+        allText(view.element).includes("Outgoing challenge"));
+}
+
+{
+    // A failed list call never throws and never blanks the view.
+    const client = makeClubsClient({
+        getClubChallenges: { ok: false, reason: "NETWORK_ERROR" }
+    });
+    const view = new ClubsView({ ws5Client: client, document: makeDocument() });
+    let threw = false;
+    try {
+        await view.refresh();
+    } catch {
+        threw = true;
+    }
+    check("D22 a failed challenge-list call never throws",
+        threw === false &&
+        allText(view.element).includes(
+            "No open club challenges for your club yet."));
+}
+
+{
+    const ws5 = read("../../../network/Ws5Client.js");
+    check("D23 Ws5Client lists club challenges on the clubs route",
+        /getClubChallenges:/.test(ws5) &&
+        ws5.includes("/clubs/challenges?limit="));
 }
 
 // ============================================================

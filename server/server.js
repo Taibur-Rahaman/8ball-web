@@ -25,6 +25,7 @@ import PlayerDisconnectGrace from "./net/PlayerDisconnectGrace.js";
 import MatchAbandonmentService, {
     PLAYING_ABANDONMENT_SWEEP_INTERVAL_MS,
     PLAYING_RECONCILIATION_BOOT_GRACE_MS,
+    STRANDED_MATCH_TIMEOUT_MS,
     TURN_TIMEOUT_MS
 } from "./services/MatchAbandonmentService.js";
 import {
@@ -262,6 +263,7 @@ import MatchmakingService from "./services/MatchmakingService.js";
 import MatchService from "./services/MatchService.js";
 import {
     sweepBotFills,
+    sweepStaleBotMatches,
     finishBotMatch,
     replayBotFillForResume,
     BOT_FILL_SWEEP_MS
@@ -1337,6 +1339,12 @@ const drillService = new DrillService({
         });
     }
 });
+// One chat store for both chats (Wave 11, 2026-12-15): the
+// Global Chat service below and club chat's block lookup
+// share it, so chat_blocks is one block list for the whole
+// game - a player blocked in Global Chat is hidden in club
+// chat too, through the same getBlockedAuthorIds query.
+const chatStore = new PostgresChatStore(pgPool);
 const clubService = new ClubService({
     // The same users row PostgresChatStore reads for Global
     // Chat (username, created_at, matches_played) - no email,
@@ -1348,7 +1356,11 @@ const clubService = new ClubService({
             [userId]
         );
         return rows[0] || null;
-    }
+    },
+    // Per-viewer block filter for club chat history, from
+    // the same chat_blocks store Global Chat filters by.
+    getBlockedAuthorIds: (viewerId) =>
+        chatStore.getBlockedAuthorIds(viewerId)
 });
 
 function keepShotRecord(matchId) {
@@ -2359,7 +2371,9 @@ app.use(
 // service's rate state is per-process, the mutes persist in
 // chat_mutes (migration 051).
 const chatService = new ChatService({
-    store: new PostgresChatStore(pgPool)
+    // The shared store declared with clubService above: one
+    // chat_blocks list filters both chats (Wave 11).
+    store: chatStore
 });
 
 // Notifications (2026-12-13, plan P5). One instance serves
@@ -7280,6 +7294,42 @@ async function runBotFillOnce(label) {
                 `match=${filled.matchId} ` +
                 `bot=${filled.bot.username} ` +
                 `level=${filled.bot.aiLevel}`
+            );
+
+        }
+
+        // ---- STALE PLAYING BOT-MATCH CLEANUP (Wave 11,
+        // 2026-12-15) ----
+        // A player who leaves mid bot game leaves a PLAYING
+        // row no other sweep can close (the stranded void
+        // refuses it: no escrows). Closed money-free here, on
+        // this existing timer and cadence, at the existing
+        // stranded threshold - no new timer, no new product
+        // timeout. Isolated: a cleanup failure must not stop
+        // the fill sweep from reporting.
+        try {
+
+            const stale = await sweepStaleBotMatches(pgPool, {
+                staleAfterMs: STRANDED_MATCH_TIMEOUT_MS
+            });
+
+            if (stale.cleaned.length > 0 || stale.failed > 0) {
+
+                console.log(
+                    `[bot-match] stale cleanup ${label}: ` +
+                    `examined=${stale.examined} ` +
+                    `cleaned=${stale.cleaned.length} ` +
+                    `skipped=${stale.skipped} ` +
+                    `failed=${stale.failed}`
+                );
+
+            }
+
+        } catch (error) {
+
+            console.error(
+                `[bot-match] stale cleanup ${label} crashed: ` +
+                error.message
             );
 
         }

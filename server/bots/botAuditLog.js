@@ -27,8 +27,8 @@ function validate(entry) {
             return `missing required field: ${field}`;
         }
     }
-    if (!["PLAYER_WIN", "BOT_WIN", "DRAW"].includes(entry.result)) {
-        return `result must be PLAYER_WIN, BOT_WIN or DRAW, got ${entry.result}`;
+    if (!["PLAYER_WIN", "BOT_WIN", "DRAW", "ABANDONED"].includes(entry.result)) {
+        return `result must be PLAYER_WIN, BOT_WIN, DRAW or ABANDONED, got ${entry.result}`;
     }
     if (typeof entry.stake !== "number" || entry.stake < 0) {
         return "stake must be a non-negative number (USDT)";
@@ -80,7 +80,10 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
                 stake: entry.stake,
                 stakeBand: entry.stakeBand || null,
                 result: entry.result,
-                playerWon: entry.result === "PLAYER_WIN",
+                // ABANDONED (Wave 11): nobody won - null, like a
+                // CREATED entry, never a bot win.
+                playerWon: entry.result === "ABANDONED"
+                    ? null : entry.result === "PLAYER_WIN",
                 // Assignment source: "hidden-point" or a fallback —
                 // the audit must be able to tell them apart.
                 assignmentSource: entry.assignmentSource || null,
@@ -135,8 +138,13 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
          * already finished, the audit just missed it.
          */
         recordResult(seq, result) {
-            if (!["PLAYER_WIN", "BOT_WIN", "DRAW"].includes(result)) {
-                return { ok: false, error: `result must be PLAYER_WIN, BOT_WIN or DRAW, got ${result}` };
+            // ABANDONED (Wave 11, 2026-12-15): the stale
+            // PLAYING bot-match cleanup closes a match nobody
+            // finished. It is a terminal audit outcome, not a
+            // win for either side - playerWon stays null and
+            // the win-rate reads below exclude it like DRAW.
+            if (!["PLAYER_WIN", "BOT_WIN", "DRAW", "ABANDONED"].includes(result)) {
+                return { ok: false, error: `result must be PLAYER_WIN, BOT_WIN, DRAW or ABANDONED, got ${result}` };
             }
             const found = entries.find((e) => e.seq === seq);
             if (!found) return { ok: false, error: `no audit entry with seq ${seq}` };
@@ -144,8 +152,10 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
                 return { ok: false, error: `audit entry ${seq} already has result ${found.result}` };
             }
             found.result = result;
-            found.playerWon = result === "PLAYER_WIN";
-            found.status = "SETTLED";
+            found.playerWon = result === "ABANDONED"
+                ? null : result === "PLAYER_WIN";
+            found.status = result === "ABANDONED"
+                ? "ABANDONED" : "SETTLED";
             return { ok: true, seq };
         },
 
@@ -168,6 +178,7 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
                 // still being played, not a loss. Counting it would
                 // drag the rate down for every open match.
                 e.result !== null && e.result !== "DRAW" &&
+                e.result !== "ABANDONED" &&
                 (band === null || e.hiddenPointBand === band) &&
                 (persona === null || e.botPersona === persona) &&
                 (stakeBand === null || e.stakeBand === stakeBand)
@@ -178,7 +189,9 @@ export function createBotAuditLog({ now = () => new Date().toISOString() } = {})
 
         /** Totals for an internal dashboard: never sent to players. */
         summary() {
-            const decisive = entries.filter((e) => e.result !== null && e.result !== "DRAW");
+            const decisive = entries.filter((e) =>
+                e.result !== null && e.result !== "DRAW" &&
+                e.result !== "ABANDONED");
             const byPersona = {};
             const byBand = {};
             for (const e of entries) {

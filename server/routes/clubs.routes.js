@@ -10,6 +10,7 @@
 //   POST /api/clubs/:id/leave        leave (not the owner)
 //   GET  /api/clubs/:id/chat         club chat history
 //   POST /api/clubs/:id/chat         { text } - members only
+//   GET  /api/clubs/challenges       open challenges for my club
 //   POST /api/clubs/:id/challenge    { toClubId, format }
 //   POST /api/clubs/challenges/:id/accept
 //   POST /api/clubs/challenges/:id/result  { winnerClubId }
@@ -82,6 +83,17 @@ export function createClubsRouter({ clubs } = {}) {
         ok: true,
         leaderboard: clubs.leaderboard()
     })));
+
+    // Registered before /:id so "challenges" is never read
+    // as a club id (the /mine, /leaderboard pattern above).
+    // Open club-vs-club challenges for the requester's club
+    // only; ?limit= is clamped by the service. Private
+    // friend challenges live in ChallengeService and are
+    // never listed here.
+    router.get("/challenges", guarded((req) =>
+        clubs.listOpenChallenges(req.userId, {
+            limit: req.query && req.query.limit
+        })));
 
     router.get("/:id", guarded((req) =>
         clubs.getClub(req.params.id)));

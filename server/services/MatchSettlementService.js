@@ -161,7 +161,8 @@ export default class MatchSettlementService {
             // at COMMIT.
             const matchResult = await client.query(
                 `
-                SELECT id, status, entry_fee, tournament_id
+                SELECT id, status, entry_fee, tournament_id,
+                    challenge_id
                 FROM matches
                 WHERE id = $1
                 FOR UPDATE
@@ -206,6 +207,41 @@ export default class MatchSettlementService {
                     `Refusing to settle match ${matchId}: ` +
                     `status is ${matchStatus}, expected ` +
                     `${SETTLEABLE_STATUS}.`
+                );
+
+            }
+
+            // -------------------------------------------------
+            // CHALLENGE MATCH - NOT OURS TO SETTLE
+            // (Wave 11, 2026-12-15)
+            // -------------------------------------------------
+            //
+            // ChallengeService has always stated this rule - a
+            // match whose challenge_id is set carries entry 0
+            // and its money lives in challenge escrows, so
+            // recordResult() there is its only settlement - but
+            // nothing here enforced it. A challenge match that
+            // reached PLAYING (the match-engine hook is the
+            // planned caller) would have fallen through to the
+            // paid path's escrow guard, or worse, paid a pot
+            // the challenge settlement also pays.
+            //
+            // Refused here, under the same match row lock and
+            // after the status guard, so a FINISHED challenge
+            // match still reads as the benign "already" repeat
+            // above and only a live one lands here. Deliberately
+            // NOT phrased with "already": this is a refusal, and
+            // the callers that treat /already/i as a no-op must
+            // not swallow it. Normal 1v1 and tournament matches
+            // have challenge_id NULL and are unaffected.
+            if (matchResult.rows[0].challenge_id !== null &&
+                matchResult.rows[0].challenge_id !== undefined) {
+
+                throw new Error(
+                    `Refusing to settle match ${matchId}: ` +
+                    "it belongs to challenge " +
+                    `${matchResult.rows[0].challenge_id}; ` +
+                    "challenge settlement owns it."
                 );
 
             }

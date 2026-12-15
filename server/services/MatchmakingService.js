@@ -754,7 +754,8 @@ export default class MatchmakingService {
             // ---- 1. match ----
             const matchResult = await client.query(
                 `
-                SELECT id, status, entry_fee, tournament_id
+                SELECT id, status, entry_fee, tournament_id,
+                    challenge_id
                 FROM matches
                 WHERE id = $1
                 FOR UPDATE
@@ -792,6 +793,28 @@ export default class MatchmakingService {
                 await client.query("ROLLBACK");
 
                 return { ok: false, reason: "TOURNAMENT_MATCH" };
+
+            }
+
+            // ---- A CHALLENGE MATCH IS NOT OURS EITHER
+            // (Wave 11, 2026-12-15) ----
+            //
+            // Same shape as the tournament guard above. A
+            // challenge match (mode CHALLENGE, entry 0) holds no
+            // match escrow - its money lives in challenge escrows
+            // - and an undecided one sits WAITING until
+            // ChallengeService records a result. Cancelling it
+            // here would strand the challenge with a CANCELLED
+            // table no challenge path can resolve. Checked under
+            // the match row lock so it guards every caller: the
+            // stale-match reaper, the disconnect release and a
+            // player's own matchmaking:cancel.
+            if (match.challenge_id !== null &&
+                match.challenge_id !== undefined) {
+
+                await client.query("ROLLBACK");
+
+                return { ok: false, reason: "CHALLENGE_MATCH" };
 
             }
 
@@ -1066,6 +1089,7 @@ export default class MatchmakingService {
             AND m.mode = '1V1'
             AND m.status = 'WAITING'
             AND m.tournament_id IS NULL
+            AND m.challenge_id IS NULL
             ORDER BY m.created_at ASC
             `,
             [userId]
@@ -1250,6 +1274,14 @@ export default class MatchmakingService {
             // no-show handling belongs to the tournament, not here,
             // and cancelWaitingMatch refuses it under its own lock
             // anyway - this only keeps it out of the candidate list.
+            //
+            // challenge_id IS NULL (Wave 11, 2026-12-15): the same
+            // exclusion for challenge matches. An undecided
+            // challenge match is WAITING by design until
+            // ChallengeService decides it, however old it gets;
+            // its expiry/no-show handling belongs to the
+            // challenge, not here. cancelWaitingMatch also
+            // refuses it under its own lock (CHALLENGE_MATCH).
             candidates = await pool.query(
                 `
                 SELECT id
@@ -1257,6 +1289,7 @@ export default class MatchmakingService {
                 WHERE status = 'WAITING'
                 AND created_at < NOW() - INTERVAL '${MATCH_STALE_AFTER}'
                 AND tournament_id IS NULL
+                AND challenge_id IS NULL
                 ${scoped ? "AND id = ANY($1::uuid[])" : ""}
                 ORDER BY created_at ASC
                 `,

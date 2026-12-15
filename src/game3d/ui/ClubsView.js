@@ -26,14 +26,16 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 // optimistically, so a refused message can never appear on
 // the sender's own screen.
 //
-// ---- NO LIST-CHALLENGES ROUTE ----
-// The server has no endpoint that lists open club
-// challenges, so this view cannot show "challenges thrown at
-// my club" on its own. What it shows is what it knows: the
-// challenges thrown or accepted in this session, and an
-// accept-by-id field for an id shared with the other club
-// (for example through club chat). A server list endpoint is
-// a follow-up, not built here.
+// ---- OPEN CHALLENGES LIST (Wave 11) ----
+// GET /api/clubs/challenges lists the open club-vs-club
+// challenges for my club (thrown by it or at it), and
+// refresh() loads it, so "challenges thrown at my club" show
+// without anyone sharing an id. The accept-by-id field stays
+// as a fallback. An accepted challenge is no longer "open",
+// so the list drops it; this session keeps it (merge in
+// _refreshChallenges) so its result can still be recorded
+// here. Private friend challenges are never in this list:
+// the server only ever returns club-vs-club rows.
 //
 // ---- NO MONEY ON THIS SCREEN ----
 // No wallet, no USDT, no stake is ever rendered: the view
@@ -270,8 +272,8 @@ export default class ClubsView {
         this.myClub = null;
         this.leaderboard = [];
         this.chatMessages = [];
-        /** Challenges thrown or accepted in this session only:
-         *  the server has no list endpoint (see the header). */
+        /** Open challenges from the server list, plus any
+         *  accepted in this session (see the header). */
         this.challenges = [];
         this.state = "idle";
         this.error = null;
@@ -406,6 +408,7 @@ export default class ClubsView {
             this.state = "idle";
             this.error = null;
             await this._refreshChat();
+            await this._refreshChallenges();
             this._render();
             return { ok: true };
         })().finally(() => {
@@ -431,6 +434,40 @@ export default class ClubsView {
                 ? result.messages.slice(-50)
                 : [];
         }
+    }
+
+    /**
+     * Loads the open club challenges for my club from the
+     * server list. Never throws: a missing client method
+     * (older fake) or a failed call keeps what this session
+     * already knows instead of blanking the section.
+     */
+    async _refreshChallenges() {
+        if (!this.myClub ||
+            typeof this.ws5Client.getClubChallenges !== "function") {
+            if (!this.myClub) {
+                this.challenges = [];
+            }
+            return;
+        }
+        let result = null;
+        try {
+            result = await this.ws5Client.getClubChallenges();
+        } catch {
+            result = null;
+        }
+        if (!result || !result.ok ||
+            !Array.isArray(result.challenges)) {
+            return;
+        }
+        const listed = result.challenges.filter(
+            (c) => c && c.id && c.status === "open");
+        const listedIds = new Set(listed.map((c) => c.id));
+        // Accepted here but no longer open on the server:
+        // keep it so the result can still be recorded.
+        const kept = this.challenges.filter((c) =>
+            c.status === "accepted" && !listedIds.has(c.id));
+        this.challenges = [...listed, ...kept];
     }
 
     async _createClub() {
@@ -520,9 +557,8 @@ export default class ClubsView {
         }
         this.challenges.push(result.challenge);
         this._status(
-            `Challenge thrown at ${this._nameOf(toClubId)}. ` +
-            `Share its id with them so they can accept it: ` +
-            `${result.challenge.id}`, "good");
+            `Challenge thrown at ${this._nameOf(toClubId)} — ` +
+            `it now shows in their club challenges.`, "good");
         await this.refresh();
     }
 
@@ -780,13 +816,31 @@ export default class ClubsView {
         if (this.challenges.length === 0) {
             this.bodyEl.appendChild(
                 el("div", "p3d-clubs__line p3d-clubs__dim",
-                    "No club challenges in this session yet."));
+                    "No open club challenges for your club yet."));
         } else {
             for (const challenge of this.challenges) {
                 const card = el("div", "p3d-clubs__item");
+                const nameOf = (id) => {
+                    if (id === challenge.fromClubId &&
+                        challenge.fromClubName) {
+                        return challenge.fromClubName;
+                    }
+                    if (id === challenge.toClubId &&
+                        challenge.toClubName) {
+                        return challenge.toClubName;
+                    }
+                    return this._nameOf(id);
+                };
+                if (challenge.status === "open") {
+                    card.appendChild(
+                        el("div", "p3d-clubs__line p3d-clubs__dim",
+                            challenge.toClubId === this.myClub.id
+                                ? "Incoming challenge"
+                                : "Outgoing challenge"));
+                }
                 card.appendChild(
                     el("div", "p3d-clubs__line",
-                        challengeText(challenge, (id) => this._nameOf(id))));
+                        challengeText(challenge, nameOf)));
                 if (challenge.status === "open" &&
                     challenge.toClubId === this.myClub.id) {
                     const row = el("div", "p3d-clubs__row");

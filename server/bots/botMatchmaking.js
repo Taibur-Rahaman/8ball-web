@@ -69,9 +69,12 @@
 // The registry (matchId -> fill) and the audit log live in this
 // process only. A restart loses them; a bot match filled before
 // one keeps its PLAYING row and its bot seat, and finishBotMatch
-// then refuses it (NOT_A_BOT_MATCH) — the row is residue with no
-// money in it, and the reaper never touches PLAYING rows. The
-// audit log is capped at 10,000 entries by its own module.
+// then refuses it (NOT_A_BOT_MATCH). That residue - and the same
+// row left by a player who simply leaves mid-game - is closed
+// money-free by sweepStaleBotMatches() below (Wave 11,
+// 2026-12-15), which identifies a bot match from the database
+// alone and so works after a restart too. The audit log is
+// capped at 10,000 entries by its own module.
 
 import { createHash } from "node:crypto";
 
@@ -102,6 +105,21 @@ export const BOT_FILL_WAIT_MS = 30_000;
 
 /** How often server.js sweeps for fillable practice matches. */
 export const BOT_FILL_SWEEP_MS = 15_000;
+
+/**
+ * How long a PLAYING bot match may go with no activity before
+ * the stale cleanup closes it. This MIRRORS
+ * STRANDED_MATCH_TIMEOUT_MS in MatchAbandonmentService (30
+ * minutes - the existing threshold for "no gameplay progress at
+ * all, refunding/closing is safer than waiting"); it is not a
+ * new product threshold. It is restated here rather than
+ * imported because that service pulls in the shared pool and
+ * the settlement path, and this module must stay importable by
+ * pure tests. server.js passes the abandonment constant itself
+ * as staleAfterMs, so production has one definition; this
+ * default only serves direct callers and tests.
+ */
+export const BOT_MATCH_STALE_AFTER_MS = 30 * 60 * 1000;
 
 /** Registry cap: oldest finished entries are dropped first. */
 export const BOT_REGISTRY_MAX_ENTRIES = 1000;
@@ -357,7 +375,8 @@ export async function fillWaitingMatchWithBot(pool, {
             stakeUsdt: 0, winTargetBands
         });
         const recent = auditLog.recent(50)
-            .filter((e) => e.playerId === humanUserId && e.result !== null)
+            .filter((e) => e.playerId === humanUserId &&
+                e.result !== null && e.result !== "ABANDONED")
             .slice(-15);
         for (const e of recent) controller.recordResult(e.playerWon === true);
         const nudged = controller.applyNudge(assignment.level, {
@@ -848,4 +867,306 @@ export async function finishBotMatch(pool, {
     } finally {
         client.release();
     }
+}
+
+// ---- stale PLAYING bot-match cleanup (Wave 11, 2026-12-15) ----
+//
+// The gap: a player who leaves mid bot game (or a restart that
+// loses the in-memory registry) leaves a PLAYING row forever.
+// No money is in it - practice is 0-fee and escrow-free - but
+// the row is residue every PLAYING sweep then trips over: the
+// stranded-match arm selects it after the stale window and its
+// void refuses (no escrows), retrying every sweep, and the
+// abandonment arm can do the same when left_at is set.
+//
+// Identification is from the DATABASE alone, so it works after
+// a restart: a 1V1, 0-fee, non-tournament, non-challenge
+// PLAYING match with NO escrow rows, exactly two seats, and
+// exactly one seat that is a real users row - the other seat
+// is the synthetic bot id, which deliberately has no users row
+// (see botSeatUserId). A human-vs-human match has two users
+// seats and is never a candidate; an escrowed or paid match is
+// never a candidate; a challenge/tournament match is never a
+// candidate.
+//
+// Staleness mirrors the stranded-match arm: last_activity_at
+// (set at fill time, and a local bot game never advances it)
+// must be non-NULL and older than staleAfterMs. A legacy row
+// with no recorded activity cannot be aged safely and is left
+// alone, exactly as findStrandedMatches leaves it.
+//
+// The close is money-free and winner-free: status CANCELLED,
+// finished_at set, winner_id untouched (NULL - nobody won),
+// seat statuses untouched, no wallet/escrow/ledger row read
+// for writing or written. Registry + audit recording happen
+// AFTER COMMIT, best-effort, exactly as finishBotMatch does:
+// an audit failure is logged, never thrown into a closed
+// match. Idempotent: a repeat sweep finds no PLAYING row, and
+// a repeat direct call reports alreadyCleaned.
+
+async function cleanupStaleBotMatch(pool, matchId, {
+    staleAfterMs,
+    auditLog = sharedBotAuditLog,
+    registry = botMatchRegistry
+} = {}) {
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+
+        // Re-verify every predicate under the match row lock:
+        // discovery is a hint, this read decides. Staleness is
+        // recomputed by PostgreSQL against NOW() here, so a
+        // row whose activity advanced after discovery (it
+        // cannot for a bot match today, but the guard must not
+        // depend on that) is refused.
+        const locked = await client.query(
+            `
+            SELECT id, mode, status, entry_fee,
+                tournament_id, challenge_id,
+                (last_activity_at IS NOT NULL
+                 AND last_activity_at <
+                     NOW() - ($2::bigint *
+                              INTERVAL '1 millisecond')
+                ) AS stale
+            FROM matches
+            WHERE id = $1
+            FOR UPDATE
+            `,
+            [matchId, staleAfterMs]
+        );
+        if (locked.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "NOT_FOUND", matchId };
+        }
+        const match = locked.rows[0];
+        if (match.status === "CANCELLED") {
+            await client.query("ROLLBACK");
+            return { ok: true, alreadyCleaned: true, matchId };
+        }
+        if (match.status !== "PLAYING") {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "NOT_PLAYING", matchId };
+        }
+        if (match.mode !== "1V1" ||
+            Number(match.entry_fee) !== 0 ||
+            (match.tournament_id !== null &&
+                match.tournament_id !== undefined) ||
+            (match.challenge_id !== null &&
+                match.challenge_id !== undefined)) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "NOT_A_BOT_MATCH", matchId };
+        }
+        if (match.stale !== true) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "NOT_STALE", matchId };
+        }
+
+        // Defensive, same as finishBotMatch: a bot match has
+        // no escrows by construction. If one ever appears,
+        // refuse rather than close a match that holds money
+        // through a money-free path.
+        const escrows = await client.query(
+            `SELECT COUNT(*)::INTEGER AS count
+             FROM escrows WHERE match_id = $1`,
+            [matchId]
+        );
+        if (escrows.rows[0].count !== 0) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "HAS_ESCROW", matchId };
+        }
+
+        // Exactly two seats, exactly one of them a real user:
+        // the human. The other is the synthetic bot seat.
+        const seats = await client.query(
+            `
+            SELECT mp.user_id,
+                EXISTS (SELECT 1 FROM users u
+                        WHERE u.id = mp.user_id) AS is_user
+            FROM match_players mp
+            WHERE mp.match_id = $1
+            ORDER BY mp.seat_number ASC
+            `,
+            [matchId]
+        );
+        const humanSeats =
+            seats.rows.filter((row) => row.is_user === true);
+        if (seats.rows.length !== 2 || humanSeats.length !== 1) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "NOT_A_BOT_MATCH", matchId };
+        }
+
+        await client.query(
+            `
+            UPDATE matches
+            SET status = 'CANCELLED', finished_at = NOW()
+            WHERE id = $1 AND status = 'PLAYING'
+            `,
+            [matchId]
+        );
+
+        await client.query("COMMIT");
+
+        // ---- AFTER COMMIT: registry + audit, best-effort ----
+        const entry = registry.get(matchId);
+        if (entry && entry.status !== "FINISHED") {
+            entry.status = "ABANDONED";
+            entry.result = "ABANDONED";
+            try {
+                if (entry.auditSeq !== null &&
+                    entry.auditSeq !== undefined) {
+                    const recorded = auditLog.recordResult(
+                        entry.auditSeq, "ABANDONED");
+                    if (!recorded.ok) {
+                        console.error(
+                            `[bot-match] audit abandon missed ` +
+                            `match=${matchId}: ${recorded.error}`);
+                    }
+                }
+            } catch (error) {
+                console.error(
+                    `[bot-match] audit abandon missed ` +
+                    `match=${matchId}: ${error && error.message}`);
+            }
+        }
+
+        console.log(
+            `[bot-match] cleaned stale PLAYING match=${matchId} ` +
+            `(no activity for ${staleAfterMs}ms, no money moved)`);
+
+        return {
+            ok: true,
+            matchId,
+            humanUserId: humanSeats[0].user_id
+        };
+    } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* ignore */ }
+        console.error(
+            `[bot-match] stale cleanup FAILED match=${matchId}: ` +
+            error.message);
+        throw error;
+    } finally {
+        client.release();
+    }
+}
+
+async function sweepStale(pool, onlyMatchIds, {
+    staleAfterMs = BOT_MATCH_STALE_AFTER_MS,
+    auditLog = sharedBotAuditLog,
+    registry = botMatchRegistry
+} = {}) {
+    if (!Number.isFinite(staleAfterMs) || staleAfterMs <= 0) {
+        throw new Error(
+            "sweepStaleBotMatches requires a positive numeric " +
+            "staleAfterMs.");
+    }
+    const scoped = Array.isArray(onlyMatchIds);
+    const summary = {
+        examined: 0, cleaned: [], skipped: 0, failed: 0, scoped
+    };
+
+    let candidates;
+    try {
+        candidates = await pool.query(
+            `
+            SELECT m.id
+            FROM matches m
+            WHERE m.mode = '1V1'
+            AND m.status = 'PLAYING'
+            AND m.entry_fee = 0
+            AND m.tournament_id IS NULL
+            AND m.challenge_id IS NULL
+            AND m.last_activity_at IS NOT NULL
+            AND m.last_activity_at <
+                NOW() - ($1::bigint * INTERVAL '1 millisecond')
+            AND NOT EXISTS (
+                SELECT 1 FROM escrows e WHERE e.match_id = m.id
+            )
+            AND (
+                SELECT COUNT(*) FROM match_players mp
+                WHERE mp.match_id = m.id
+            ) = 2
+            AND (
+                SELECT COUNT(*) FROM match_players mp
+                JOIN users u ON u.id = mp.user_id
+                WHERE mp.match_id = m.id
+            ) = 1
+            ${scoped ? "AND m.id = ANY($2::uuid[])" : ""}
+            ORDER BY m.last_activity_at ASC
+            `,
+            scoped ? [staleAfterMs, onlyMatchIds] : [staleAfterMs]
+        );
+    } catch (error) {
+        console.error(
+            `[bot-match] stale sweep discovery failed: ` +
+            error.message);
+        summary.failed += 1;
+        return summary;
+    }
+
+    for (const row of candidates.rows) {
+        summary.examined += 1;
+        try {
+            const result = await cleanupStaleBotMatch(
+                pool, row.id, { staleAfterMs, auditLog, registry });
+            if (result.ok && !result.alreadyCleaned) {
+                summary.cleaned.push(row.id);
+            } else {
+                summary.skipped += 1;
+            }
+        } catch (error) {
+            // One bad row must not stop the sweep.
+            summary.failed += 1;
+            console.error(
+                `[bot-match] stale cleanup FAILED ` +
+                `match=${row.id}: ${error.message}`);
+        }
+    }
+
+    return summary;
+}
+
+/**
+ * Production sweep: every stale PLAYING bot match. Wired by
+ * server.js onto the existing bot-fill timer (BOT_FILL_SWEEP_MS
+ * cadence), passing STRANDED_MATCH_TIMEOUT_MS as staleAfterMs.
+ */
+export async function sweepStaleBotMatches(pool, options = {}) {
+    return sweepStale(pool, null, options);
+}
+
+// ---- TEST-ONLY SCOPED ENTRY POINT ----
+//
+// Same shape and guards as __sweepOnlyTheseMatchIdsForTests:
+// throws in production, throws unless given a non-empty array
+// of well-formed uuids, and the id list can only ever REMOVE
+// rows from the production candidate set.
+export async function __sweepStaleBotOnlyTheseMatchIdsForTests(
+    matchIds,
+    options = {}
+) {
+    if (process.env.NODE_ENV === "production") {
+        throw new Error(
+            "__sweepStaleBotOnlyTheseMatchIdsForTests is a " +
+            "test-only entry point and must never run in " +
+            "production.");
+    }
+    if (!Array.isArray(matchIds) || matchIds.length === 0) {
+        throw new Error(
+            "__sweepStaleBotOnlyTheseMatchIdsForTests requires " +
+            "an explicit non-empty array of match ids. It does " +
+            "NOT fall back to an unscoped sweep.");
+    }
+    for (const id of matchIds) {
+        if (typeof id !== "string" || !UUID_RE.test(id)) {
+            throw new Error(
+                `__sweepStaleBotOnlyTheseMatchIdsForTests: ` +
+                `not a uuid: ${String(id)}`);
+        }
+    }
+    if (!options.pool) {
+        throw new Error(
+            "__sweepStaleBotOnlyTheseMatchIdsForTests requires " +
+            "options.pool.");
+    }
+    return sweepStale(options.pool, matchIds, options);
 }
