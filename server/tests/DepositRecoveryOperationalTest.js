@@ -2424,14 +2424,15 @@ check("T5 the retryable and terminal sets are unchanged",
 // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
 // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
 // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
+// RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
 check("T6 no migration was added BY CP255 - the count is "
-    + "seventy-one, and 033 is CP257's; 034-055 were added by "
+    + "seventy-two, and 033 is CP257's; 034-055 were added by "
     + "later work",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 71 &&
+        return files.length === 72 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 

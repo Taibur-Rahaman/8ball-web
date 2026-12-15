@@ -2352,9 +2352,10 @@ if (!permission.ok) {
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
-    check("T1 seventy-one migrations - CP249 added none, and "
+    // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
+    check("T1 seventy-two migrations - CP249 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 71, String(migrations.rows[0].n));
+        migrations.rows[0].n === 72, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2420,15 +2421,15 @@ if (!permission.ok) {
     // as T1 - migrations 036-055 added deliberately by later work.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("T10 seventy-one migration files on disk",
-        migrationFiles.length === 71,
+    check("T10 seventy-two migration files on disk",
+        migrationFiles.length === 72,
         String(migrationFiles.length));
 
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("T11 the highest migration number is 071",
-        numbers[numbers.length - 1] === 71);
+    check("T11 the highest migration number is 072",
+        numbers[numbers.length - 1] === 72);
 
     // T12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2458,8 +2459,8 @@ if (!permission.ok) {
     // clubs persistence deliberately (ceiling 071, T11 above);
     // the sentinel re-points at 072. The P0-2 patch updated the
     // count/highest pins but missed this sentinel.
-    check("T12 no migration 072 exists",
-        !numbers.includes(72));
+    check("T12 no migration 073 exists",
+        !numbers.includes(73));
 
     check("T12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column on an existing table",
