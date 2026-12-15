@@ -48,9 +48,16 @@ export function createDrillsRouter({ drills } = {}) {
             }
 
             return res.status(
-                result && result.error === "UNAUTHENTICATED" ? 401 : 400)
+                result && result.error === "UNAUTHENTICATED" ? 401 :
+                result && result.error === "DRILL_COOLDOWN" ? 429 : 400)
                 .json({ success: false,
-                    error: (result && result.error) || "REQUEST_FAILED" });
+                    error: (result && result.error) || "REQUEST_FAILED",
+                    // Cooldown refusals name the wait so the
+                    // client can count down instead of guessing.
+                    ...(result &&
+                        Number.isInteger(result.retryAfterMs)
+                        ? { retryAfterMs: result.retryAfterMs }
+                        : {}) });
 
         } catch (error) {
 

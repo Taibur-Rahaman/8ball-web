@@ -57,7 +57,8 @@ export default class AuthService {
             ACCESS_TOKEN_SECRET,
             {
                 expiresIn: ACCESS_TOKEN_TTL,
-                issuer: TOKEN_ISSUER
+                issuer: TOKEN_ISSUER,
+                algorithm: "HS256"
             }
         );
 
@@ -75,7 +76,7 @@ export default class AuthService {
         return jwt.verify(
             token,
             ACCESS_TOKEN_SECRET,
-            { issuer: TOKEN_ISSUER }
+            { issuer: TOKEN_ISSUER, algorithms: ["HS256"] }
         );
 
     }
@@ -100,7 +101,8 @@ export default class AuthService {
             REFRESH_TOKEN_SECRET,
             {
                 expiresIn: `${REFRESH_TOKEN_TTL_DAYS}d`,
-                issuer: TOKEN_ISSUER
+                issuer: TOKEN_ISSUER,
+                algorithm: "HS256"
             }
         );
 
@@ -212,7 +214,7 @@ export default class AuthService {
             payload = jwt.verify(
                 refreshToken,
                 REFRESH_TOKEN_SECRET,
-                { issuer: TOKEN_ISSUER }
+                { issuer: TOKEN_ISSUER, algorithms: ["HS256"] }
             );
         } catch {
             return null;
@@ -530,7 +532,7 @@ export default class AuthService {
             payload = jwt.verify(
                 refreshToken,
                 REFRESH_TOKEN_SECRET,
-                { issuer: TOKEN_ISSUER }
+                { issuer: TOKEN_ISSUER, algorithms: ["HS256"] }
             );
 
         } catch {

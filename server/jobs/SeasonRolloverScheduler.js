@@ -42,6 +42,16 @@
 // paid. The floor is one hour — a season cadence shorter than
 // that is a misconfiguration, not a schedule.
 //
+// ---- BOOT TICK (audit fix, 2026-12-15) ----
+// Starting the scheduler also ticks once immediately (next
+// microtask), instead of waiting a full interval for the
+// first tick: a server restarted on the 1st of a month
+// otherwise left the finished season unpaid for up to 24h.
+// The boot tick goes through the same overlap/shutdown
+// guards as a timer tick, and idempotence makes it a no-op
+// (ALREADY_PAID) whenever the season was already rolled
+// over - including on every ordinary restart.
+//
 // ---- NO QUEUE ----
 // A tick that arrives while a rollover is running is REFUSED,
 // not queued. Queueing would mean a slow rollover silently
@@ -203,6 +213,15 @@ export function startSeasonRolloverScheduler({
     if (state.timer && typeof state.timer.unref === "function") {
         state.timer.unref();
     }
+
+    // The boot tick: roll over a season that finished while
+    // this process was down, now instead of one interval
+    // from now. Deferred to a microtask so start() returns
+    // first (a caller stopping the scheduler synchronously
+    // still wins - the tick then records a shutdown refusal
+    // and runs no job), and routed through the same tick()
+    // guards as the timer. Idempotent, like every tick.
+    queueMicrotask(tick);
 
     return { started: true, state: state.state, reason: null };
 

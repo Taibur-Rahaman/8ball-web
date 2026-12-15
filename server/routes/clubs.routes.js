@@ -74,14 +74,16 @@ export function createClubsRouter({ clubs } = {}) {
             name: req.body && req.body.name
         })));
 
-    router.get("/mine", guarded((req) => ({
+    // clubOf / leaderboard are async when ClubService is
+    // Postgres-backed (migration 071); await either way.
+    router.get("/mine", guarded(async (req) => ({
         ok: true,
-        club: clubs.clubOf(req.userId)
+        club: await clubs.clubOf(req.userId)
     })));
 
-    router.get("/leaderboard", guarded(() => ({
+    router.get("/leaderboard", guarded(async () => ({
         ok: true,
-        leaderboard: clubs.leaderboard()
+        leaderboard: await clubs.leaderboard()
     })));
 
     // Registered before /:id so "challenges" is never read

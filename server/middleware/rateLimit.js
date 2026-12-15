@@ -271,3 +271,65 @@ export function rateLimit({
 }
 
 export default rateLimit;
+
+/**
+ * A per-user limiter for authenticated write routes.
+ *
+ * The auth limiter above keys on IP because its callers are
+ * anonymous. Behind authenticate the subject is known, and an
+ * IP key would punish everyone behind one NAT for one
+ * account's script (the replays/paymentIntents precedent).
+ * Falls back to the client key only if a route mounts this
+ * ahead of authenticate, so it still limits rather than
+ * silently passing.
+ *
+ * Error shape matches the routers that use it
+ * ({ success: false, error: "RATE_LIMITED" }), not the auth
+ * limiter's nested code. Same in-process limitation as above:
+ * reset by a restart, per instance.
+ *
+ * @param {object} [options]
+ * @param {number} [options.max] - writes per window, per user
+ * @param {number} [options.windowMs]
+ * @param {Function} [options.now] - injectable clock (tests)
+ * @returns {Function} Express middleware, with .store exposed
+ */
+export function userWriteLimiter({
+    max = 30,
+    windowMs = 60 * 1000,
+    now = () => Date.now()
+} = {}) {
+
+    const store = createRateLimitStore({ max, windowMs, now });
+
+    function middleware(req, res, next) {
+
+        const key = req.userId
+            ? `user:${req.userId}`
+            : `ip:${clientKey(req)}`;
+
+        const outcome = store.consume(key);
+
+        if (outcome.allowed) {
+            return next();
+        }
+
+        const retryAfterSeconds = Math.max(
+            1, Math.ceil(outcome.retryAfterMs / 1000));
+
+        res.setHeader("Retry-After", String(retryAfterSeconds));
+
+        return res.status(429).json({
+            success: false,
+            error: "RATE_LIMITED",
+            retryAfterSeconds
+        });
+
+    }
+
+    middleware.store = store;
+    middleware.config = { max, windowMs };
+
+    return middleware;
+
+}

@@ -16,6 +16,12 @@
 //   DELETE /api/replays/:matchId/share   revoke every live
 //                                        link for the match
 //   GET    /api/replays/share/:token     the shared replay
+//   GET    /api/replays/share/:token/clip/:shotNumber
+//                                        one shot's clip, for
+//                                        the link recipient
+//   GET    /api/replays/share/:token/slowmo
+//                                        last-shot slow-mo
+//                                        (clip included), ditto
 //   DELETE /api/replays/share/:token     revoke one link
 //   GET  /api/coach/:matchId           2-3 missed shots with
 //                                       the ghost-ball line
@@ -248,7 +254,17 @@ export function createReplaysRouter({
 
     }));
 
-    router.get("/share/:token", guarded(async (req) => {
+    /**
+     * The replay a share token opens, for the recipient
+     * reads below. Looks the token up by hash (unknown /
+     * expired / revoked all answer REPLAY_NOT_FOUND - no
+     * oracle telling them apart) and re-hydrates the replay
+     * from the stored record, so a link minted before a
+     * restart keeps resolving. Every recipient read spends
+     * from the same resolve rate-limit bucket: a clip or
+     * slow-mo fetch is another token guess, not a free one.
+     */
+    const loadSharedReplay = async (req) => {
 
         const limited = rateLimited(resolveLimit, req.userId);
 
@@ -256,10 +272,6 @@ export function createReplaysRouter({
             return limited;
         }
 
-        // Looks the token up by hash (unknown / expired /
-        // revoked all answer REPLAY_NOT_FOUND) and
-        // re-hydrates the replay from the stored record, so a
-        // link minted before a restart keeps resolving.
         const replay =
             typeof replays.resolveShareTokenDurable === "function"
                 ? await replays.resolveShareTokenDurable(
@@ -270,10 +282,60 @@ export function createReplaysRouter({
             return { ok: false, error: "REPLAY_NOT_FOUND" };
         }
 
+        return { ok: true, replay };
+
+    };
+
+    router.get("/share/:token", guarded(async (req) => {
+
+        const loaded = await loadSharedReplay(req);
+
+        if (!loaded.ok) {
+            return loaded;
+        }
+
         // A shared link is for anyone with the link - the
         // sharer chose to publish it - but it still shows
         // only what a replay shows: shots, never money.
-        return { ok: true, replay };
+        return { ok: true, replay: loaded.replay };
+
+    }));
+
+    // The recipient's clip player: the seated-only clip read
+    // would refuse a link holder who never sat at the table,
+    // so the token itself is the audience proof here. Same
+    // clip spec, same no-money allowlist.
+    router.get("/share/:token/clip/:shotNumber",
+        guarded(async (req) => {
+
+            const loaded = await loadSharedReplay(req);
+
+            if (!loaded.ok) {
+                return loaded;
+            }
+
+            const shotNumber = Number(req.params.shotNumber);
+
+            if (!Number.isInteger(shotNumber) || shotNumber < 1) {
+                return { ok: false, error: "CLIP_NOT_FOUND" };
+            }
+
+            return replays.clipForShot(
+                loaded.replay.matchId, shotNumber);
+
+        }));
+
+    // The recipient's slow-mo: last shot + factor + phases +
+    // the clip spec to animate at that factor.
+    router.get("/share/:token/slowmo", guarded(async (req) => {
+
+        const loaded = await loadSharedReplay(req);
+
+        if (!loaded.ok) {
+            return loaded;
+        }
+
+        return replays.slowMotionLastShot(loaded.replay.matchId);
 
     }));
 

@@ -41,6 +41,12 @@ import AffiliateService from "./AffiliateService.js";
 // avatar claim after COMMIT beside the other rewards.
 import BadgeService from "./BadgeService.js";
 
+// P0-1: a challenge_id match settles through ChallengeService
+// (its escrows, bracket/king advance), delegated below before
+// this file's transaction opens. No cycle: ChallengeService
+// does not import this file.
+import ChallengeService from "./ChallengeService.js";
+
 /**
  * The only match status a settlement may run against.
  *
@@ -132,6 +138,52 @@ export default class MatchSettlementService {
         const ratedShotsFor = (userId) =>
             (shotFeed && shotFeed.ratedShotsByUserId &&
                 shotFeed.ratedShotsByUserId[userId]) || [];
+
+        // ---- CHALLENGE MATCH: DELEGATE (P0-1) ----
+        //
+        // The engine funnel (game over, disconnect grace,
+        // shot-clock, abandonment) lands here for every match
+        // kind. A challenge match's money lives in challenge
+        // escrows, so ChallengeService.recordMatchResult is
+        // its settlement: it re-derives challenge/node/seats
+        // from the match row, re-checks the forfeit guards
+        // under lock, advances bracket/king, and is idempotent
+        // on replay. Probed BEFORE BEGIN so the delegation
+        // never waits on this file's own match lock. The
+        // outcome shape matches what settlePaidMatch reads.
+        const probe = await pool.query(
+            "SELECT challenge_id FROM matches WHERE id = $1",
+            [matchId]);
+        if (probe.rows.length > 0 &&
+            probe.rows[0].challenge_id !== null &&
+            probe.rows[0].challenge_id !== undefined) {
+            const outcome = await new ChallengeService()
+                .recordMatchResult({
+                    matchId,
+                    winnerId: winnerUserId,
+                    requireAbandonedBy:
+                        (options && options.requireAbandonedBy) || null,
+                    requireIdleSince:
+                        (options && options.requireIdleSince) || null
+                });
+            if (!outcome.ok) {
+                throw new Error(
+                    `Refusing to settle challenge match ${matchId}: ` +
+                    `${outcome.reason || "RESULT_REFUSED"}` +
+                    (outcome.detail ? ` (${outcome.detail})` : ""));
+            }
+            return {
+                status: "CHALLENGE_SETTLED",
+                challengeId: probe.rows[0].challenge_id,
+                totalPot: 0,
+                winnerStake: 0,
+                loserStake: 0,
+                winnerPayout: 0,
+                platformFee: 0,
+                progression: null,
+                challengeOutcome: outcome
+            };
+        }
 
         const client = await pool.connect();
 
@@ -226,6 +278,9 @@ export default class MatchSettlementService {
             // paid path's escrow guard, or worse, paid a pot
             // the challenge settlement also pays.
             //
+            // Defence in depth: the probe above delegates every
+            // challenge match before BEGIN, so this only fires
+            // if challenge_id was set between probe and lock.
             // Refused here, under the same match row lock and
             // after the status guard, so a FINISHED challenge
             // match still reads as the benign "already" repeat
@@ -394,6 +449,37 @@ export default class MatchSettlementService {
                         "the grace period)."
                     );
 
+                }
+
+                // Winner-side symmetry (defect-A residual): the
+                // grace-timer / pool:forfeit callers checked the
+                // winner was present BEFORE this transaction; if
+                // the winner's own departure committed in between,
+                // both players abandoned and CP536 says void +
+                // refund both, never pay the absent seat. Re-read
+                // the winner's left_at under the same match-row
+                // lock and refuse; the durable sweep then voids.
+                const winnerPresence = await client.query(
+                    `
+                    SELECT left_at
+                    FROM match_players
+                    WHERE match_id = $1
+                    AND user_id = $2
+                    `,
+                    [matchId, winnerUserId]
+                );
+
+                if (
+                    winnerPresence.rows.length > 0 &&
+                    winnerPresence.rows[0].left_at !== null &&
+                    winnerPresence.rows[0].left_at !== undefined
+                ) {
+                    throw new Error(
+                        `Refusing to forfeit match ${matchId}: ` +
+                        "both players abandoned (winner seat " +
+                        "also departed); the sweep must void " +
+                        "and refund both."
+                    );
                 }
 
             }
@@ -678,6 +764,11 @@ export default class MatchSettlementService {
                     loserShots: ratedShotsFor(loserUserId),
                     winnerShots: ratedShotsFor(winnerUserId)
                 });
+
+                await MatchSettlementService
+                    ._attachFeaturedBadges(progression, {
+                        winnerUserId, loserUserId
+                    });
 
                 return {
                     success: true,
@@ -1181,6 +1272,12 @@ export default class MatchSettlementService {
                 winnerShots: ratedShotsFor(winnerUserId)
             });
 
+            await MatchSettlementService
+                ._attachFeaturedBadges(progression, {
+                    winnerUserId,
+                    loserUserId: loserEscrow.user_id
+                });
+
             return {
                 success: true,
                 matchId,
@@ -1211,6 +1308,65 @@ export default class MatchSettlementService {
             client.release();
 
         }
+
+    }
+
+    /**
+     * Attaches each player's slot-1 featured badge id to the
+     * progression report (plan §3), AFTER COMMIT.
+     *
+     * The progression rows themselves do not join user_badges:
+     * they are written inside the settlement transaction, and
+     * a join there would defeat the SAVEPOINT guard that keeps
+     * a missing badge table (pre-061) from aborting a payout.
+     * So the badge is read here, post-commit and best-effort,
+     * through BadgeService.featuredBadgeForUsers - which
+     * already reads a missing table as nobody featuring
+     * anything. The winning card consumes the winner's badge
+     * (payload.featuredBadge via buildWinningCardFields, and
+     * progression.winner.featuredBadge directly); before this
+     * no producer ever sent it and the card line silently
+     * never appeared.
+     *
+     * Never throws: a badge read failure leaves the
+     * progression exactly as committed and is only logged -
+     * it must not reach settleMatch's catch, which would
+     * misreport a committed settlement as failed.
+     */
+    static async _attachFeaturedBadges(progression, {
+        winnerUserId, loserUserId, db = pool
+    } = {}) {
+
+        if (!progression ||
+            (!progression.winner && !progression.loser)) {
+            return progression;
+        }
+
+        try {
+
+            const featured = await BadgeService
+                .featuredBadgeForUsers(
+                    db, [winnerUserId, loserUserId]);
+
+            if (progression.winner) {
+                progression.winner.featuredBadge =
+                    featured.get(winnerUserId) || null;
+            }
+
+            if (progression.loser) {
+                progression.loser.featuredBadge =
+                    featured.get(loserUserId) || null;
+            }
+
+        } catch (error) {
+
+            console.error(
+                "[badges] progression featured badges " +
+                `unavailable: ${error && error.message}`);
+
+        }
+
+        return progression;
 
     }
 

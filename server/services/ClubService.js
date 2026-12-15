@@ -44,12 +44,36 @@
 // hidden on the blocker's next refresh, and unblocking
 // restores the author's messages on the next refresh.
 //
-// ---- STORE ----
-// In memory for the skeleton (v1). A future migration needs:
-// clubs, club_members, club_challenges tables; chat moves to
-// chat_messages with channel `club:<id>`. A restart forgets
-// clubs until then; nothing here touches money, so the blast
-// radius is social only.
+// ---- STORE (P0-2, 2026-12-15) ----
+// Clubs, membership, wins/matches and club challenges are
+// in Postgres (migration 071: clubs, club_members,
+// club_challenges) whenever the service is constructed with
+// a `db` pool - which server.js does. The functional audit
+// found the old in-memory Maps wiped every club on every
+// restart/deploy; that is the bug this fixes. Club CHAT
+// history is still the per-club in-memory store above (the
+// chat_messages channel `club:<id>` seam is future work),
+// but chat membership checks read club_members, so members
+// can chat again after a restart.
+//
+// Without `db` (bare unit-test constructions, the Wave 11
+// back-compat pattern) the service keeps the old in-memory
+// behaviour and its synchronous returns. With `db`, the
+// same methods return Promises of exactly the same result
+// shapes - the routes await either way, so no response
+// changes. Nothing here touches money.
+//
+// Pre-071 (pool wired, migration not yet run): queries meet
+// 42P01 and throw, so the routes answer 503 UNAVAILABLE.
+// That is the fail-closed shape other write paths use
+// (PreferencesService.updatePreferences throws pre-063;
+// share-token minting 503s pre-068) - silently falling back
+// to memory would fake success and lose the club at the
+// next restart, which is the defect being fixed. Reads
+// throw too: an empty leaderboard / "no club" answer would
+// be a lie, not a safe default (unlike BadgeService's empty
+// shelf). Deploy order is therefore: migrate, then deploy,
+// or accept 503s on /api/clubs until 071 runs.
 
 import { randomUUID } from "node:crypto";
 import ChatService, {
@@ -164,6 +188,48 @@ class InMemoryClubChatStore {
 
 }
 
+const UUID_SHAPE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const isUuid = (value) =>
+    typeof value === "string" && UUID_SHAPE.test(value);
+
+/** The public club shape from a clubs row + member rows. */
+function publicClubRow(row, memberRows) {
+
+    return {
+        id: row.id,
+        name: row.name,
+        ownerId: row.owner_id,
+        memberCount: memberRows.length,
+        members: memberRows.map((m) => ({
+            userId: m.user_id,
+            role: m.role,
+            joinedAt: m.joined_at
+        })),
+        wins: row.wins,
+        matches: row.matches,
+        createdAt: row.created_at
+    };
+
+}
+
+/** The public challenge shape from a club_challenges row. */
+function publicChallengeRow(row) {
+
+    return {
+        id: row.id,
+        fromClubId: row.from_club_id,
+        toClubId: row.to_club_id,
+        format: row.format,
+        byUserId: row.by_user_id,
+        status: row.status,
+        winnerClubId: row.winner_club_id,
+        createdAt: row.created_at
+    };
+
+}
+
 function publicClub(club) {
 
     return {
@@ -195,8 +261,13 @@ export default class ClubService {
      *   chat history is filtered by it, per viewer, exactly
      *   like Global Chat. Optional only so a bare unit-test
      *   ClubService still constructs; server.js supplies it.
+     * @param {object} [options.db] - pg pool (or client) for
+     *   the clubs / club_members / club_challenges tables
+     *   (migration 071). server.js supplies pgPool, so clubs
+     *   survive restarts. Omitted only by bare unit tests,
+     *   which keep the in-memory store and sync returns.
      */
-    constructor({ getAccount, getBlockedAuthorIds } = {}) {
+    constructor({ getAccount, getBlockedAuthorIds, db } = {}) {
 
         if (typeof getAccount !== "function") {
             throw new Error("ClubService needs a getAccount function.");
@@ -208,8 +279,18 @@ export default class ClubService {
                 "ClubService getBlockedAuthorIds must be a function.");
         }
 
+        if (db !== undefined &&
+            (!db || typeof db.query !== "function")) {
+            throw new Error(
+                "ClubService db must be a pool with query().");
+        }
+
         this.getAccount = getAccount;
         this.getBlockedAuthorIds = getBlockedAuthorIds;
+        this.db = db || null;
+
+        /** clubId -> ChatService (chat history, per-process). */
+        this.chats = new Map();
 
         /** clubId -> club. */
         this.clubs = new Map();
@@ -220,24 +301,569 @@ export default class ClubService {
 
     }
 
-    _chatFor(club) {
+    _chatFor(clubId) {
 
-        if (!club.chat) {
-            club.chat = new ChatService({
+        if (!this.chats.has(clubId)) {
+            this.chats.set(clubId, new ChatService({
                 store: new InMemoryClubChatStore({
-                    clubId: club.id,
+                    clubId,
                     getAccount: this.getAccount,
                     getBlockedAuthorIds: this.getBlockedAuthorIds
                 })
-            });
+            }));
         }
 
-        return club.chat;
+        return this.chats.get(clubId);
+
+    }
+
+    // ========================================================
+    // POSTGRES STORE (migration 071)
+    // ========================================================
+    //
+    // Same rules, same error codes, same result shapes as the
+    // in-memory path below; the database additionally enforces
+    // one-club-per-player (UNIQUE user_id) and one open
+    // challenge per pair (partial unique index), so the
+    // check-then-write races answer the same error the
+    // sequential check would have.
+
+    /** Runs fn on one client in a transaction when pooled. */
+    async _withTx(fn) {
+
+        if (typeof this.db.connect !== "function") {
+            return fn(this.db);
+        }
+
+        const client = await this.db.connect();
+
+        try {
+            await client.query("BEGIN");
+            const result = await fn(client);
+            await client.query("COMMIT");
+            return result;
+        } catch (error) {
+            await client.query("ROLLBACK").catch(() => {});
+            throw error;
+        } finally {
+            client.release();
+        }
+
+    }
+
+    /** One club in public shape, or null. */
+    async _fetchClub(db, clubId) {
+
+        const { rows } = await db.query(
+            `SELECT id, name, owner_id, wins, matches, created_at
+               FROM clubs WHERE id = $1`,
+            [clubId]);
+
+        if (!rows.length) {
+            return null;
+        }
+
+        const members = await db.query(
+            `SELECT user_id, role, joined_at
+               FROM club_members
+              WHERE club_id = $1
+              ORDER BY joined_at ASC,
+                       (role = 'owner') DESC, user_id ASC`,
+            [clubId]);
+
+        return publicClubRow(rows[0], members.rows);
+
+    }
+
+    /** The club id a player belongs to, or null. */
+    async _membershipOf(db, userId) {
+
+        if (!isUuid(userId)) {
+            return null;
+        }
+
+        const { rows } = await db.query(
+            `SELECT club_id FROM club_members WHERE user_id = $1`,
+            [userId]);
+
+        return rows.length ? rows[0].club_id : null;
+
+    }
+
+    async _dbCreateClub({ ownerId, name } = {}) {
+
+        if (!isUuid(ownerId)) {
+            return { ok: false, error: "INVALID_PLAYER" };
+        }
+
+        if (typeof name !== "string" ||
+            name.trim().length < 3 || name.trim().length > 30) {
+            return { ok: false, error: "INVALID_NAME" };
+        }
+
+        try {
+
+            return await this._withTx(async (db) => {
+
+                if (await this._membershipOf(db, ownerId)) {
+                    return { ok: false, error: "ALREADY_IN_CLUB" };
+                }
+
+                const { rows } = await db.query(
+                    `INSERT INTO clubs (name, owner_id)
+                     VALUES ($1, $2)
+                     RETURNING id, name, owner_id, wins, matches,
+                               created_at`,
+                    [name.trim(), ownerId]);
+
+                const club = rows[0];
+
+                await db.query(
+                    `INSERT INTO club_members
+                         (club_id, user_id, role)
+                     VALUES ($1, $2, 'owner')`,
+                    [club.id, ownerId]);
+
+                return {
+                    ok: true,
+                    club: await this._fetchClub(db, club.id)
+                };
+
+            });
+
+        } catch (error) {
+
+            // Lost the one-club-per-player race.
+            if (error && error.code === "23505") {
+                return { ok: false, error: "ALREADY_IN_CLUB" };
+            }
+
+            // Owner has no users row (a token cannot name one
+            // in production; this is the honest refusal).
+            if (error && error.code === "23503") {
+                return { ok: false, error: "INVALID_PLAYER" };
+            }
+
+            throw error;
+
+        }
+
+    }
+
+    async _dbGetClub(clubId) {
+
+        if (!isUuid(clubId)) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        const club = await this._fetchClub(this.db, clubId);
+
+        return club ? { ok: true, club }
+            : { ok: false, error: "CLUB_NOT_FOUND" };
+
+    }
+
+    async _dbClubOf(userId) {
+
+        const clubId = await this._membershipOf(this.db, userId);
+
+        return clubId ? this._fetchClub(this.db, clubId) : null;
+
+    }
+
+    async _dbJoinClub(clubId, userId) {
+
+        if (!isUuid(userId)) {
+            return { ok: false, error: "INVALID_PLAYER" };
+        }
+
+        if (!isUuid(clubId)) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        try {
+
+            return await this._withTx(async (db) => {
+
+                // FOR UPDATE serialises joins, so the member
+                // cap check below cannot be raced past 50.
+                const { rows } = await db.query(
+                    `SELECT id FROM clubs WHERE id = $1 FOR UPDATE`,
+                    [clubId]);
+
+                if (!rows.length) {
+                    return { ok: false, error: "CLUB_NOT_FOUND" };
+                }
+
+                if (await this._membershipOf(db, userId)) {
+                    return { ok: false, error: "ALREADY_IN_CLUB" };
+                }
+
+                const count = await db.query(
+                    `SELECT count(*)::int AS n FROM club_members
+                      WHERE club_id = $1`,
+                    [clubId]);
+
+                if (count.rows[0].n >= CLUB_MAX_MEMBERS) {
+                    return { ok: false, error: "CLUB_FULL" };
+                }
+
+                await db.query(
+                    `INSERT INTO club_members
+                         (club_id, user_id, role)
+                     VALUES ($1, $2, 'member')`,
+                    [clubId, userId]);
+
+                return {
+                    ok: true,
+                    club: await this._fetchClub(db, clubId)
+                };
+
+            });
+
+        } catch (error) {
+
+            if (error && error.code === "23505") {
+                return { ok: false, error: "ALREADY_IN_CLUB" };
+            }
+
+            if (error && error.code === "23503") {
+                return { ok: false, error: "INVALID_PLAYER" };
+            }
+
+            throw error;
+
+        }
+
+    }
+
+    async _dbLeaveClub(clubId, userId) {
+
+        if (!isUuid(clubId)) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        return this._withTx(async (db) => {
+
+            const { rows } = await db.query(
+                `SELECT owner_id FROM clubs WHERE id = $1`,
+                [clubId]);
+
+            if (!rows.length) {
+                return { ok: false, error: "CLUB_NOT_FOUND" };
+            }
+
+            if (!isUuid(userId) ||
+                (await this._membershipOf(db, userId)) !== clubId) {
+                return { ok: false, error: "NOT_A_MEMBER" };
+            }
+
+            if (rows[0].owner_id === userId) {
+                return { ok: false, error: "OWNER_CANNOT_LEAVE" };
+            }
+
+            await db.query(
+                `DELETE FROM club_members
+                  WHERE club_id = $1 AND user_id = $2`,
+                [clubId, userId]);
+
+            return {
+                ok: true,
+                club: await this._fetchClub(db, clubId)
+            };
+
+        });
+
+    }
+
+    /** DB membership gate for chat: same errors as in-memory. */
+    async _dbChatGate(clubId, userId) {
+
+        if (!isUuid(clubId)) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        const { rows } = await this.db.query(
+            `SELECT id FROM clubs WHERE id = $1`, [clubId]);
+
+        if (!rows.length) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        if ((await this._membershipOf(this.db, userId)) !== clubId) {
+            return { ok: false, error: "NOT_A_MEMBER" };
+        }
+
+        return null;
+
+    }
+
+    async _dbThrowChallenge(
+        { fromClubId, toClubId, byUserId, format } = {}) {
+
+        if (!isUuid(fromClubId) || !isUuid(toClubId)) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        const { rows } = await this.db.query(
+            `SELECT id FROM clubs WHERE id = ANY($1::uuid[])`,
+            [[fromClubId, toClubId]]);
+
+        if (rows.length < (fromClubId === toClubId ? 1 : 2)) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        if (fromClubId === toClubId) {
+            return { ok: false, error: "SAME_CLUB" };
+        }
+
+        if ((await this._membershipOf(this.db, byUserId)) !==
+            fromClubId) {
+            return { ok: false, error: "NOT_A_MEMBER" };
+        }
+
+        if (!CLUB_CHALLENGE_FORMATS.includes(format)) {
+            return { ok: false, error: "INVALID_FORMAT" };
+        }
+
+        try {
+
+            const inserted = await this.db.query(
+                `INSERT INTO club_challenges
+                     (from_club_id, to_club_id, format, by_user_id)
+                 VALUES ($1, $2, $3, $4)
+                 RETURNING id, from_club_id, to_club_id, format,
+                           by_user_id, status, winner_club_id,
+                           created_at`,
+                [fromClubId, toClubId, format, byUserId]);
+
+            return {
+                ok: true,
+                challenge: publicChallengeRow(inserted.rows[0])
+            };
+
+        } catch (error) {
+
+            // The partial unique index: one open challenge
+            // per pair, either direction.
+            if (error && error.code === "23505") {
+                return {
+                    ok: false, error: "CHALLENGE_ALREADY_OPEN"
+                };
+            }
+
+            throw error;
+
+        }
+
+    }
+
+    async _dbListOpenChallenges(userId, { limit } = {}) {
+
+        const clubId = await this._membershipOf(this.db, userId);
+
+        if (!clubId) {
+            return { ok: true, challenges: [], limit: 0 };
+        }
+
+        const bounded = Math.min(CLUB_CHALLENGE_LIST_MAX,
+            Math.max(1, Number.parseInt(limit, 10) ||
+                CLUB_CHALLENGE_LIST_MAX));
+
+        // Same picked public shape as the in-memory list: no
+        // byUserId, no fee, no wallet figure, no hidden point.
+        const { rows } = await this.db.query(
+            `SELECT c.id, c.from_club_id, f.name AS from_name,
+                    c.to_club_id, t.name AS to_name, c.format,
+                    c.status, c.winner_club_id, c.created_at
+               FROM club_challenges c
+               JOIN clubs f ON f.id = c.from_club_id
+               JOIN clubs t ON t.id = c.to_club_id
+              WHERE c.status = 'open'
+                AND (c.from_club_id = $1 OR c.to_club_id = $1)
+              ORDER BY c.created_at DESC, c.id DESC
+              LIMIT $2`,
+            [clubId, bounded]);
+
+        return {
+            ok: true,
+            challenges: rows.map((c) => ({
+                id: c.id,
+                fromClubId: c.from_club_id,
+                fromClubName: c.from_name,
+                toClubId: c.to_club_id,
+                toClubName: c.to_name,
+                format: c.format,
+                status: c.status,
+                winnerClubId: c.winner_club_id ?? null,
+                createdAt: c.created_at
+            })),
+            limit: bounded
+        };
+
+    }
+
+    async _dbAcceptChallenge(challengeId, userId) {
+
+        if (!isUuid(challengeId)) {
+            return { ok: false, error: "CHALLENGE_NOT_FOUND" };
+        }
+
+        return this._withTx(async (db) => {
+
+            const { rows } = await db.query(
+                `SELECT id, from_club_id, to_club_id, format,
+                        by_user_id, status, winner_club_id,
+                        created_at
+                   FROM club_challenges
+                  WHERE id = $1 FOR UPDATE`,
+                [challengeId]);
+
+            if (!rows.length) {
+                return { ok: false, error: "CHALLENGE_NOT_FOUND" };
+            }
+
+            const challenge = rows[0];
+
+            if (challenge.status !== "open") {
+                return { ok: false, error: "CHALLENGE_NOT_OPEN" };
+            }
+
+            if ((await this._membershipOf(db, userId)) !==
+                challenge.to_club_id) {
+                return { ok: false, error: "NOT_A_MEMBER" };
+            }
+
+            const updated = await db.query(
+                `UPDATE club_challenges SET status = 'accepted'
+                  WHERE id = $1
+                  RETURNING id, from_club_id, to_club_id, format,
+                            by_user_id, status, winner_club_id,
+                            created_at`,
+                [challengeId]);
+
+            return {
+                ok: true,
+                challenge: publicChallengeRow(updated.rows[0])
+            };
+
+        });
+
+    }
+
+    async _dbRecordChallengeResult(challengeId, winnerClubId) {
+
+        if (!isUuid(challengeId)) {
+            return { ok: false, error: "CHALLENGE_NOT_FOUND" };
+        }
+
+        const outcome = await this._withTx(async (db) => {
+
+            const { rows } = await db.query(
+                `SELECT id, from_club_id, to_club_id, format,
+                        by_user_id, status, winner_club_id,
+                        created_at
+                   FROM club_challenges
+                  WHERE id = $1 FOR UPDATE`,
+                [challengeId]);
+
+            if (!rows.length) {
+                return { ok: false, error: "CHALLENGE_NOT_FOUND" };
+            }
+
+            const challenge = rows[0];
+
+            if (challenge.status !== "accepted") {
+                return {
+                    ok: false, error: "CHALLENGE_NOT_ACCEPTED"
+                };
+            }
+
+            if (winnerClubId !== challenge.from_club_id &&
+                winnerClubId !== challenge.to_club_id) {
+                return { ok: false, error: "INVALID_WINNER" };
+            }
+
+            const names = await db.query(
+                `SELECT id, name FROM clubs
+                  WHERE id = ANY($1::uuid[])`,
+                [[challenge.from_club_id, challenge.to_club_id]]);
+
+            if (names.rows.length < 2) {
+                return { ok: false, error: "CLUB_NOT_FOUND" };
+            }
+
+            const updated = await db.query(
+                `UPDATE club_challenges
+                    SET status = 'played', winner_club_id = $2
+                  WHERE id = $1
+                  RETURNING id, from_club_id, to_club_id, format,
+                            by_user_id, status, winner_club_id,
+                            created_at`,
+                [challengeId, winnerClubId]);
+
+            await db.query(
+                `UPDATE clubs
+                    SET matches = matches + 1,
+                        wins = wins + CASE WHEN id = $3
+                            THEN 1 ELSE 0 END
+                  WHERE id IN ($1, $2)`,
+                [challenge.from_club_id, challenge.to_club_id,
+                    winnerClubId]);
+
+            const nameOf = (id) =>
+                names.rows.find((r) => r.id === id).name;
+            const loserId = winnerClubId ===
+                challenge.from_club_id
+                ? challenge.to_club_id : challenge.from_club_id;
+
+            return {
+                ok: true,
+                challenge: publicChallengeRow(updated.rows[0]),
+                line: `Club challenge: ${nameOf(winnerClubId)} ` +
+                    `beat ${nameOf(loserId)} ` +
+                    `(${challenge.format}).`
+            };
+
+        });
+
+        if (!outcome.ok) {
+            return outcome;
+        }
+
+        // System line in both clubs' chats, as in-memory.
+        const { line, ...result } = outcome;
+        await this._chatFor(result.challenge.fromClubId)
+            .postSystemMessage(line);
+        await this._chatFor(result.challenge.toClubId)
+            .postSystemMessage(line);
+
+        return result;
+
+    }
+
+    async _dbLeaderboard() {
+
+        const { rows } = await this.db.query(
+            `SELECT c.id AS "clubId", c.name, c.wins, c.matches,
+                    count(m.user_id)::int AS members
+               FROM clubs c
+               LEFT JOIN club_members m ON m.club_id = c.id
+              GROUP BY c.id, c.name, c.wins, c.matches,
+                       c.created_at
+              ORDER BY c.wins DESC, c.matches ASC, c.name ASC,
+                       c.created_at ASC, c.id ASC`);
+
+        return rows;
 
     }
 
     /** Creates a club. Name 3-30 chars. Owner becomes a member. */
     createClub({ ownerId, name } = {}) {
+
+        if (this.db) {
+            return this._dbCreateClub({ ownerId, name });
+        }
 
         if (typeof ownerId !== "string" || ownerId === "") {
             return { ok: false, error: "INVALID_PLAYER" };
@@ -261,8 +887,7 @@ export default class ClubService {
             ]),
             wins: 0,
             matches: 0,
-            createdAt: new Date(),
-            chat: null
+            createdAt: new Date()
         };
 
         this.clubs.set(club.id, club);
@@ -274,6 +899,10 @@ export default class ClubService {
 
     getClub(clubId) {
 
+        if (this.db) {
+            return this._dbGetClub(clubId);
+        }
+
         const club = this.clubs.get(clubId);
 
         return club ? { ok: true, club: publicClub(club) }
@@ -283,6 +912,10 @@ export default class ClubService {
 
     /** The club a player belongs to, or null. */
     clubOf(userId) {
+
+        if (this.db) {
+            return this._dbClubOf(userId);
+        }
 
         const clubId = this.membership.get(userId);
 
@@ -297,6 +930,10 @@ export default class ClubService {
     }
 
     joinClub(clubId, userId) {
+
+        if (this.db) {
+            return this._dbJoinClub(clubId, userId);
+        }
 
         if (typeof userId !== "string" || userId === "") {
             return { ok: false, error: "INVALID_PLAYER" };
@@ -324,6 +961,10 @@ export default class ClubService {
     }
 
     leaveClub(clubId, userId) {
+
+        if (this.db) {
+            return this._dbLeaveClub(clubId, userId);
+        }
 
         const club = this.clubs.get(clubId);
 
@@ -354,17 +995,24 @@ export default class ClubService {
      */
     async listChat(clubId, userId) {
 
-        const club = this.clubs.get(clubId);
+        if (this.db) {
+            const refused = await this._dbChatGate(clubId, userId);
+            if (refused) {
+                return refused;
+            }
+        } else {
+            const club = this.clubs.get(clubId);
 
-        if (!club) {
-            return { ok: false, error: "CLUB_NOT_FOUND" };
+            if (!club) {
+                return { ok: false, error: "CLUB_NOT_FOUND" };
+            }
+
+            if (!club.members.has(userId)) {
+                return { ok: false, error: "NOT_A_MEMBER" };
+            }
         }
 
-        if (!club.members.has(userId)) {
-            return { ok: false, error: "NOT_A_MEMBER" };
-        }
-
-        const recent = await this._chatFor(club)
+        const recent = await this._chatFor(clubId)
             .listRecent({ viewerId: userId });
 
         return { ok: true, ...recent };
@@ -374,17 +1022,24 @@ export default class ClubService {
     /** One club-chat message. Members only; ChatService rules. */
     async postChat(clubId, userId, text, nowMs = Date.now()) {
 
-        const club = this.clubs.get(clubId);
+        if (this.db) {
+            const refused = await this._dbChatGate(clubId, userId);
+            if (refused) {
+                return refused;
+            }
+        } else {
+            const club = this.clubs.get(clubId);
 
-        if (!club) {
-            return { ok: false, error: "CLUB_NOT_FOUND" };
+            if (!club) {
+                return { ok: false, error: "CLUB_NOT_FOUND" };
+            }
+
+            if (!club.members.has(userId)) {
+                return { ok: false, error: "NOT_A_MEMBER" };
+            }
         }
 
-        if (!club.members.has(userId)) {
-            return { ok: false, error: "NOT_A_MEMBER" };
-        }
-
-        const result = await this._chatFor(club).postMessage({
+        const result = await this._chatFor(clubId).postMessage({
             userId, text, kind: "message", nowMs
         });
 
@@ -409,6 +1064,11 @@ export default class ClubService {
      * club challenge needs the escrow rules from plan §3 first.
      */
     throwChallenge({ fromClubId, toClubId, byUserId, format } = {}) {
+
+        if (this.db) {
+            return this._dbThrowChallenge(
+                { fromClubId, toClubId, byUserId, format });
+        }
 
         const from = this.clubs.get(fromClubId);
         const to = this.clubs.get(toClubId);
@@ -473,6 +1133,10 @@ export default class ClubService {
      */
     listOpenChallenges(userId, { limit } = {}) {
 
+        if (this.db) {
+            return this._dbListOpenChallenges(userId, { limit });
+        }
+
         const clubId = this.membership.get(userId);
 
         if (!clubId || !this.clubs.has(clubId)) {
@@ -515,6 +1179,10 @@ export default class ClubService {
 
     acceptChallenge(challengeId, userId) {
 
+        if (this.db) {
+            return this._dbAcceptChallenge(challengeId, userId);
+        }
+
         const challenge = this.challenges.get(challengeId);
 
         if (!challenge) {
@@ -545,6 +1213,11 @@ export default class ClubService {
      * club-level outcome only.
      */
     async recordChallengeResult(challengeId, winnerClubId) {
+
+        if (this.db) {
+            return this._dbRecordChallengeResult(
+                challengeId, winnerClubId);
+        }
 
         const challenge = this.challenges.get(challengeId);
 
@@ -580,8 +1253,8 @@ export default class ClubService {
         const line = `Club challenge: ${winner.name} beat ` +
             `${loser.name} (${challenge.format}).`;
 
-        await this._chatFor(from).postSystemMessage(line);
-        await this._chatFor(to).postSystemMessage(line);
+        await this._chatFor(from.id).postSystemMessage(line);
+        await this._chatFor(to.id).postSystemMessage(line);
 
         return { ok: true, challenge: { ...challenge } };
 
@@ -589,6 +1262,10 @@ export default class ClubService {
 
     /** Clubs by wins, then fewest matches, then name. */
     leaderboard() {
+
+        if (this.db) {
+            return this._dbLeaderboard();
+        }
 
         return [...this.clubs.values()]
             .map((club) => ({

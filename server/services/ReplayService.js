@@ -1159,10 +1159,15 @@ export default class ReplayService {
 
     /**
      * Slow-motion view of the LAST shot: the shot, the stretch
-     * factor, and the phases the client steps through. The
-     * client replays from the recorded direction/power; the
-     * server does not re-simulate - the numbers are the ones
-     * the server already resolved.
+     * factor, the phases, and the rendered clip spec for that
+     * shot (the same BestShotClip frames the clip player
+     * plays, so the client animates them at slowMoFactor
+     * instead of printing one text line). The server does not
+     * re-simulate - the numbers are the ones it already
+     * resolved, and the clip carries its fidelity label. A
+     * last shot with no recorded table has no clip to animate:
+     * clip is null and clipError says why, never a fabricated
+     * table.
      */
     slowMotionLastShot(matchId) {
 
@@ -1173,13 +1178,18 @@ export default class ReplayService {
         }
 
         const last = replay.shots[replay.shots.length - 1];
+        const built = buildShotClip({
+            matchId, shot: last, nextShot: null
+        });
 
         return {
             ok: true,
             matchId,
             shot: { ...last, potted: [...last.potted] },
             slowMoFactor: SLOW_MO_FACTOR,
-            phases: [...SLOW_MO_PHASES]
+            phases: [...SLOW_MO_PHASES],
+            clip: built.ok ? built.clip : null,
+            clipError: built.ok ? null : built.error
         };
 
     }

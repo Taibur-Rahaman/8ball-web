@@ -41,7 +41,14 @@ export default class MatchService {
             FRIENDS: 8,
 
             // A single-elimination bracket node. Two sides.
-            TOURNAMENT: 2
+            TOURNAMENT: 2,
+
+            // A challenge table (P0-1): duel/king/practice and
+            // every bracket node are head-to-head pairs. This
+            // entry was missing, so readyAndCheckMatch computed
+            // players.length === undefined and a challenge
+            // table could never start.
+            CHALLENGE: 2
         });
 
     }
@@ -331,9 +338,12 @@ static async joinPaidMatch(
 
         if (availableBalance < entryFee) {
 
-            throw new Error(
+            // Stable code for the socket catch's allowlist:
+            // the player is told the balance is short, not
+            // SERVER_ERROR. The message stays server-side.
+            throw Object.assign(new Error(
                 "Insufficient USDT balance."
-            );
+            ), { code: "INSUFFICIENT_BALANCE" });
 
         }
 

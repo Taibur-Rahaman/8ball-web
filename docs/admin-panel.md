@@ -32,6 +32,8 @@ account loses access even if the grant is still active.
 | Deposits | `GET /api/admin/deposits` | every deposit intent with provider id, pay address and when it was credited. |
 | Withdrawals | `GET /api/admin/withdrawals` | every withdrawal with destination, provider tx, attempts, failure reason. |
 | Matches | `GET /api/admin/matches` | pot, fee taken, winner, players. Challenge tables show "in Challenge fees" (their fee is the CHALLENGE `platform_fees` row, not a per-table MATCH row). |
+| Partners | `GET/PUT /api/admin/influencers/config` + account actions | partner (influencer) program kill-switch, win-target cap, badge label, promo shop items, marked accounts; every mutation needs a reason and is audited. Ships OFF. |
+| Config | `GET/PUT /api/admin/config`, `GET /api/admin/config/audit`, `GET/PUT /api/admin/influencers/config` | platform fee (bps), bot win-target bands (admin-only, never player-facing), level-tier cutoffs + enable, venue-strictness thresholds + enable, spectate broadcast delay seconds, partner program enable/cap. Per-section save with client validation mirroring the server; every change audited (who/when/old/new). Tiers/venue/delay/partner stay disabled until values are saved here; deposits/payouts are not controlled from this tab. |
 | Platform fees | `GET /api/admin/fees` | daily bars (window), totals by kind (Match / Tournament / Challenge, all time), recent settlements; challenge rows resolve to their challenge. Affiliate rake is attribution of these fees and is never added to them. |
 
 All amounts come from the API as integer units (1 USDT = 1 000 000) and
@@ -39,9 +41,11 @@ are formatted in the page.
 
 ## What it can change
 
-One thing: **account status** (`POST /api/admin/players/:id/status`,
+Account status (`POST /api/admin/players/:id/status`,
 `ACTIVE` or `SUSPENDED`). A suspended player cannot log in. An admin
-cannot change their own status.
+cannot change their own status. It also changes partner accounts
+(Partners tab) and the Config tab settings above — each audited
+server-side, partner mutations with a required reason.
 
 The panel never edits a balance, credits a deposit, sends a withdrawal
 or settles a match. Deposits are credited only by the NOWPayments

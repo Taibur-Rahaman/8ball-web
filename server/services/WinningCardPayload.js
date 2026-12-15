@@ -39,6 +39,23 @@
 // took no rateable shot) gets null, not a picture of a miss
 // labelled "best".
 //
+// ---- FEATURED BADGE ----
+// The card also renders payload.featuredBadge (the winner's
+// slot-1 badge, plan §3), but no producer ever sent it: the
+// settlement progression rows do not join user_badges (that
+// join inside the settlement transaction would defeat the
+// savepoint guard that keeps a missing badge table from
+// aborting a payout), and this builder did not add the
+// field. Callers now pass the winner's slot-1 badge id,
+// read best-effort AFTER commit via
+// BadgeService.featuredBadgeForUsers (which itself reads a
+// pre-061 database as "nobody features anything"), or the
+// builder lifts it from progression.winner when a caller
+// already carries it there. The id is validated to the same
+// shape every other featuredBadge payload uses; anything
+// else is null, never a string the card would print raw
+// from an untrusted source.
+//
 // Nothing here decides money, a winner or a rule. It reports
 // a match the settlement already committed, and it never
 // throws into that settlement: any malformed input degrades
@@ -290,6 +307,28 @@ function bestShotImageUrl({ winnerId, recordedShots, shotFeed }) {
     return shot ? bestShotStillDataUri(shot) : null;
 }
 
+/** A slot-1 badge id in the shape every payload uses, or null. */
+function featuredBadgeField(featuredBadge, progression) {
+
+    const winner = progression && progression.winner;
+    const candidates = [
+        featuredBadge,
+        winner && winner.featuredBadge,
+        winner && Array.isArray(winner.featuredBadges)
+            ? winner.featuredBadges[0] : null
+    ];
+
+    for (const candidate of candidates) {
+        if (typeof candidate === "string" &&
+            /^[a-z0-9-]{1,64}$/.test(candidate)) {
+            return candidate;
+        }
+    }
+
+    return null;
+
+}
+
 /**
  * The winning-card fields for one settled match. Pure and
  * never throws: malformed or missing evidence degrades to
@@ -303,19 +342,26 @@ function bestShotImageUrl({ winnerId, recordedShots, shotFeed }) {
  * @param {object[]} [args.recordedShots] - ShotRecorder entries
  * @param {object} [args.shotFeed] - summarizeMatchShots output;
  *   derived from recordedShots when not supplied
+ * @param {string} [args.featuredBadge] - the winner's slot-1
+ *   badge id, read by the caller after commit (see header)
+ * @param {object} [args.progression] - settlement progression;
+ *   progression.winner.featuredBadge is honoured when present
  * @returns {{score: number|null, opponentScore: number|null,
- *   bestShotImageUrl: string|null}}
+ *   bestShotImageUrl: string|null, featuredBadge: string|null}}
  */
 export function buildWinningCardFields({
     winnerId,
     seatedUserIds = [],
     game = null,
     recordedShots = [],
-    shotFeed = null
+    shotFeed = null,
+    featuredBadge = null,
+    progression = null
 } = {}) {
 
     const empty = {
-        score: null, opponentScore: null, bestShotImageUrl: null
+        score: null, opponentScore: null, bestShotImageUrl: null,
+        featuredBadge: null
     };
 
     try {
@@ -349,7 +395,9 @@ export function buildWinningCardFields({
             }),
             bestShotImageUrl: bestShotImageUrl({
                 winnerId, recordedShots: shots, shotFeed: feed
-            })
+            }),
+            featuredBadge: featuredBadgeField(
+                featuredBadge, progression)
         };
     } catch {
         return empty;

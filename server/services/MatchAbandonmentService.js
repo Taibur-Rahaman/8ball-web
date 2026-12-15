@@ -67,6 +67,8 @@ import TournamentService from "./TournamentService.js";
 
 import { PLAYING_DISCONNECT_GRACE_MS }
     from "../net/PlayerDisconnectGrace.js";
+import { matchPresenceLockKey }
+    from "../net/playerPresence.js";
 
 /**
  * How long after boot before reconciliation may forfeit anything.
@@ -1121,6 +1123,85 @@ export default class MatchAbandonmentService {
      */
     async reconcileMatch(matchId) {
 
+        // ---- PRESENCE SERIALISATION (double-abandonment race) ----
+        //
+        // The inspect below and the settle/void it decides are
+        // two steps, and a presence write landing between them
+        // used to change the facts under the decision: one seat
+        // stale and the other present at inspect time, the
+        // other seat disconnecting before settleMatch took its
+        // seat lock, and the forfeit then paid a winner who had
+        // also abandoned - the exact "last to leave wins"
+        // outcome CP536 forbids. The settlement guard re-reads
+        // only the LOSER's left_at, so nothing downstream
+        // caught it.
+        //
+        // Holding the per-match presence advisory lock across
+        // inspect + decision + money call serialises the two:
+        // recordPlayerLeft takes the same lock
+        // (playerPresence.js), so a departure either commits
+        // before the inspect - and both-departed voids - or
+        // waits until the outcome is terminal, where its
+        // PLAYING guard updates nothing. Two concurrent sweeps
+        // of the same match serialise the same way, so the
+        // outcome and its notification are exactly-once, not
+        // merely the money. A reconnect takes no lock and is
+        // unchanged: it still wins until the money
+        // transaction's seat lock, whose guard refuses.
+        //
+        // A db without connect() is a unit-test stub: it has no
+        // concurrent presence writes to serialise against, so
+        // the decision runs unlocked there. Production always
+        // passes the real pool.
+        if (!matchId || typeof this.db.connect !== "function") {
+            return this.#reconcileMatch(matchId);
+        }
+
+        const client = await this.db.connect();
+        let locked = false;
+
+        try {
+
+            await client.query(
+                "SELECT pg_advisory_lock(hashtext($1))",
+                [matchPresenceLockKey(matchId)]
+            );
+            locked = true;
+
+            return await this.#reconcileMatch(matchId);
+
+        } finally {
+
+            if (locked) {
+
+                try {
+
+                    await client.query(
+                        "SELECT pg_advisory_unlock(hashtext($1))",
+                        [matchPresenceLockKey(matchId)]
+                    );
+                    client.release();
+
+                } catch {
+
+                    // Never return a client that may still hold
+                    // the lock to the pool.
+                    client.release(true);
+
+                }
+
+            } else {
+
+                client.release();
+
+            }
+
+        }
+
+    }
+
+    async #reconcileMatch(matchId) {
+
         const snapshot = await this._inspect(matchId);
 
         if (!snapshot) {
@@ -1128,11 +1209,19 @@ export default class MatchAbandonmentService {
         }
 
         if (snapshot.status !== "PLAYING") {
+            // A concurrent sweep that lost the presence lock
+            // inspects only after the winner committed, so it
+            // lands here rather than in the money transaction.
+            // Name the terminal outcome it lost to - CANCELLED
+            // is the void's terminal status - instead of a
+            // generic NOT_PLAYING that reads like a refusal.
             return this._outcome(
                 matchId,
                 snapshot.status === "FINISHED"
                     ? ABANDONMENT.ALREADY_SETTLED
-                    : ABANDONMENT.NOT_PLAYING,
+                    : snapshot.status === "CANCELLED"
+                        ? ABANDONMENT.ALREADY_VOIDED
+                        : ABANDONMENT.NOT_PLAYING,
                 { status: snapshot.status }
             );
         }

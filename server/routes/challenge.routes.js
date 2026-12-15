@@ -3,7 +3,7 @@
 // ============================================================
 //
 // Player-facing challenge board: list, detail, create, join,
-// cancel, start, enter, result, rematch. Every route is
+// cancel, start, enter, no-show, rematch. Every route is
 // authenticated and req.userId comes from the verified token,
 // never from a body or a path parameter.
 //
@@ -43,13 +43,14 @@
 // the board read calls before listing, so an expired challenge
 // never offers a Join button it cannot honour.
 //
-// ---- RESULT REPORTING ----
-// POST /:id/result names a winner from a PARTICIPANT's report.
-// That is the v1 trust model (see ChallengeService's header):
-// the match engine does not yet report challenge winners
-// back, so a participant-reported result is what v1 settles
-// from. A reporter who is not seated, and a winner who is not
-// seated, are both refused.
+// ---- RESULT REPORTING (P0-1) ----
+// There is NO result route. The winner comes from the server
+// match engine (MatchSettlementService -> ChallengeService.
+// recordMatchResult), never a client claim: the old
+// participant-reported POST /:id/result let a loser name
+// themselves winner and take the pot, so it was removed.
+// Enter / no-show stay routed: both are server-decided from
+// entered status + deadline, the caller only triggers them.
 
 import express from "express";
 
@@ -289,23 +290,6 @@ export function createChallengeRouter(
             console.error("[challenges] enter failed:", error);
             return res.status(500)
                 .json({ success: false, error: "ENTER_FAILED" });
-        }
-    });
-
-    router.post("/:id/result", authenticate, async (req, res) => {
-        const { winnerId, bracketMatchId } = req.body || {};
-        try {
-            const outcome = await challengeService.recordResult({
-                challengeId: req.params.id,
-                winnerId,
-                reporterId: req.userId,
-                bracketMatchId: bracketMatchId || null
-            });
-            return sendOutcome(res, outcome);
-        } catch (error) {
-            console.error("[challenges] result failed:", error);
-            return res.status(500)
-                .json({ success: false, error: "RESULT_FAILED" });
         }
     });
 

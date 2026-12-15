@@ -27,14 +27,25 @@
 // row to update, so a non-participant write is impossible by
 // construction rather than by an `if`.
 //
-// ---- NO TRANSACTION ----
-// Each call is one statement on a pooled connection. Single-row,
-// single-column, idempotent, and independent of every other
-// match. There is deliberately no BEGIN/COMMIT spanning the
-// disconnect loop: holding an application-level transaction open
-// across an unbounded iteration - while a settlement or a
-// cancellation may be waiting on the same match row - is how a
-// connectivity update turns into a money-path stall.
+// ---- ONE SHORT TRANSACTION, FOR THE PRESENCE LOCK ----
+// recordPlayerLeft runs inside a short transaction that first
+// takes the per-match presence advisory lock
+// (matchPresenceLockKey below). MatchAbandonmentService holds
+// the same lock across its inspect -> settle/void decision, so
+// a DEPARTURE is serialised against that decision instead of
+// landing inside it: either it commits first and the sweep
+// sees both seats departed (void, never a payout to an absent
+// winner), or the sweep finishes first and the departure then
+// meets the PLAYING guard on a terminal match and updates
+// nothing. The transaction spans exactly one row of one match
+// - never the disconnect loop - so it cannot stall unrelated
+// matches.
+//
+// clearPlayerLeft deliberately takes NO lock. A reconnect must
+// keep winning until the money transaction's own seat lock
+// (P1F-82): serialising it behind the sweep decision would
+// forfeit a player who came back during that decision, which
+// the settlement and void guards already refuse correctly.
 //
 // ---- TYPE AGNOSTIC ----
 // The live schema's left_at may be TIMESTAMP or TIMESTAMPTZ;
@@ -47,6 +58,59 @@
 import pool from "../config/database.js";
 
 /**
+ * Advisory-lock key serialising departure writes for one match
+ * against the abandonment sweep's decision for that match.
+ * Shared with MatchAbandonmentService; the two sides MUST use
+ * this one definition or the serialisation silently vanishes.
+ * hashtext collisions can only make two unrelated matches wait
+ * on each other briefly - never a correctness issue.
+ */
+export function matchPresenceLockKey(matchId) {
+    return `8ball:match-presence:${matchId}`;
+}
+
+async function writePresence(matchId, userId, sql) {
+
+    if (!matchId || !userId) {
+        return 0;
+    }
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        await client.query(
+            "SELECT pg_advisory_xact_lock(hashtext($1))",
+            [matchPresenceLockKey(matchId)]
+        );
+
+        const result = await client.query(sql, [matchId, userId]);
+
+        await client.query("COMMIT");
+
+        return result.rowCount;
+
+    } catch (error) {
+
+        try {
+            await client.query("ROLLBACK");
+        } catch {
+            // The original error is the one that matters.
+        }
+
+        throw error;
+
+    } finally {
+
+        client.release();
+
+    }
+
+}
+
+/**
  * Records that a player's connection dropped.
  *
  * @param {string} matchId
@@ -57,11 +121,9 @@ import pool from "../config/database.js";
  */
 export async function recordPlayerLeft(matchId, userId) {
 
-    if (!matchId || !userId) {
-        return 0;
-    }
-
-    const result = await pool.query(
+    return writePresence(
+        matchId,
+        userId,
         `
         UPDATE match_players mp
         SET left_at = NOW()
@@ -70,11 +132,8 @@ export async function recordPlayerLeft(matchId, userId) {
         AND mp.match_id = $1
         AND mp.user_id = $2
         AND m.status = 'PLAYING'
-        `,
-        [matchId, userId]
+        `
     );
-
-    return result.rowCount;
 
 }
 
@@ -117,4 +176,4 @@ export async function clearPlayerLeft(matchId, userId) {
 
 }
 
-export default { recordPlayerLeft, clearPlayerLeft };
+export default { recordPlayerLeft, clearPlayerLeft, matchPresenceLockKey };

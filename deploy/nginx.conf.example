@@ -6,7 +6,7 @@
 # /socket.io. See DEPLOYMENT.md for why the Node server does not
 # serve the frontend itself.
 #
-# Copy, replace example.com and the paths, and read the five
+# Copy, replace example.com and the paths, and read the six
 # comments marked REQUIRED - each one has a silent failure mode.
 
 upstream pool_api {
@@ -42,11 +42,28 @@ server {
     ssl_protocols       TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
-    # The app sends its own security headers on API responses.
-    # This one covers the STATIC responses nginx serves itself,
-    # which never reach Node.
+    # Do not advertise the nginx version on error pages.
+    server_tokens off;
+
+    # The app sends its own security headers on API responses
+    # (server/middleware/securityHeaders.js). These cover the
+    # STATIC responses nginx serves itself, which never reach
+    # Node: until 2026-12-15 the SPA shell went out with HSTS
+    # only - no nosniff, no framing or referrer policy.
+    #
+    # REQUIRED (6). nginx add_header does NOT inherit into a
+    # location that sets any add_header of its own. /assets/
+    # and = /index.html below both set Cache-Control, so both
+    # repeat this whole block; deleting the repeats silently
+    # drops HSTS (and the rest) from exactly the responses a
+    # browser loads first.
     add_header Strict-Transport-Security
         "max-age=63072000; includeSubDomains; preload" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy
+        "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
 
     # Rapier's wasm is a ~2.0 MB binary asset (Wave 10:
     # @dimforge/rapier3d, hashed under /assets/).
@@ -78,6 +95,13 @@ server {
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        add_header Strict-Transport-Security
+            "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
         try_files $uri =404;
     }
 
@@ -85,6 +109,24 @@ server {
     # the old bundle after a deploy.
     location = /index.html {
         add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security
+            "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+    }
+
+    # Dotfiles are never part of the built frontend. The root
+    # is dist/, so /.env and /.git/config already miss and
+    # fall through to the SPA shell - but that safety is one
+    # mis-pointed root or one stray file copied into dist/
+    # away from serving them. Refuse outright. (.well-known
+    # stays reachable; the ACME challenge is on the HTTP
+    # server above.)
+    location ~ /\.(?!well-known/) {
+        return 404;
     }
 
     location / {

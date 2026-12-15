@@ -23,6 +23,7 @@ import express from "express";
 
 import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
+import { userWriteLimiter } from "../middleware/rateLimit.js";
 import { COIN_USES } from "../config/rewards.js";
 import { findCueSkin } from "../config/cueSkins.js";
 import CoinsService from "../services/CoinsService.js";
@@ -77,11 +78,31 @@ function reply(res, result) {
 }
 
 /**
+ * Writes per signed-in user per minute (claim, spend, rent,
+ * purchase, contest, vote). Generous for a person, stops a
+ * script looping claim/spend transactions. Until 2026-12-15
+ * the limiter seam defaulted to null and server.js injected
+ * nothing, so these writes were unlimited.
+ */
+export const REWARD_WRITE_RATE_LIMIT = Object.freeze({
+    max: 30, windowMs: 60 * 1000
+});
+
+/**
  * @param {object} [options]
  * @param {object} [options.db] - a pg pool
- * @param {Function} [options.limiter] - rate limit for the writes
+ * @param {Function} [options.limiter] - write rate limit;
+ *   the per-user default above when not injected
+ * @param {object} [options.writeRateLimit] - {max, windowMs}
+ *   override for the default limiter (tests)
+ * @param {Function} [options.now] - injectable clock (tests)
  */
-export function createRewardsRouter({ db = pool, limiter = null } = {}) {
+export function createRewardsRouter({
+    db = pool,
+    limiter = null,
+    writeRateLimit = REWARD_WRITE_RATE_LIMIT,
+    now = () => Date.now()
+} = {}) {
 
     const router = express.Router();
 
@@ -105,7 +126,8 @@ export function createRewardsRouter({ db = pool, limiter = null } = {}) {
 
     };
 
-    const writes = limiter ? [limiter] : [];
+    const writes = [limiter ||
+        userWriteLimiter({ ...writeRateLimit, now })];
 
     router.get("/me", guarded(async (req) => {
 

@@ -46,6 +46,7 @@ import authRoutes from "./routes/auth.routes.js";
 import profileRoutes from "./routes/profile.routes.js";
 import tournamentRoutes from "./routes/tournament.routes.js";
 import { createChallengeRouter } from "./routes/challenge.routes.js";
+import ChallengeService from "./services/ChallengeService.js";
 import { createLobbyRouter } from "./routes/lobby.routes.js";
 import { createFriendsRouter } from "./routes/friends.routes.js";
 import { createChatRouter } from "./routes/chat.routes.js";
@@ -1346,6 +1347,11 @@ const drillService = new DrillService({
 // chat too, through the same getBlockedAuthorIds query.
 const chatStore = new PostgresChatStore(pgPool);
 const clubService = new ClubService({
+    // Clubs, membership, wins and club challenges in Postgres
+    // (migration 071) - they survive restarts/deploys. Club
+    // chat history stays per-process until the chat_messages
+    // channel seam; its membership gate reads club_members.
+    db: pgPool,
     // The same users row PostgresChatStore reads for Global
     // Chat (username, created_at, matches_played) - no email,
     // no balance, nothing from the wallet.
@@ -1672,6 +1678,53 @@ function broadcastWatcherCount(matchId) {
 
 }
 
+/**
+ * The winner's slot-1 featured badge id for the winning
+ * card, or null. Read AFTER the settlement commits, never
+ * inside its transaction: the progression rows do not join
+ * user_badges, and a join there would defeat the savepoint
+ * guard that keeps a missing badge table from aborting a
+ * payout. Best-effort exactly like the ready handler's seat
+ * badges - BadgeService reads a pre-061 database as nobody
+ * featuring anything, and any other failure is logged and
+ * reads as no badge, so this can never turn a committed
+ * settlement into a reported failure. A progression that
+ * already carries the badge is honoured without a query.
+ */
+async function winnerFeaturedBadge(winnerId, progression) {
+
+    const winner = progression && progression.winner;
+
+    // Settlement attaches featuredBadge (id or null) after
+    // COMMIT; when the field is present it is the answer and
+    // no second query runs.
+    if (winner && "featuredBadge" in winner) {
+        return typeof winner.featuredBadge === "string" &&
+            winner.featuredBadge
+            ? winner.featuredBadge
+            : null;
+    }
+
+    try {
+
+        const featured = await BadgeService
+            .featuredBadgeForUsers(pgPool, [winnerId]);
+
+        return featured.get(winnerId) || null;
+
+    } catch (error) {
+
+        console.error(
+            "[badges] winning-card featured badge unavailable " +
+            `winner=${winnerId}: ${error.message}`
+        );
+
+        return null;
+
+    }
+
+}
+
 // options (P1F-96) is forwarded to MatchSettlementService.settleMatch
 // unchanged. Only the disconnect-grace wiring passes it; a normal
 // game over passes two arguments, so options is undefined and
@@ -1766,11 +1819,16 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
     // hold the match - settlement deletes both. Pure report
     // of the server's own record; buildWinningCardFields
     // never throws and degrades to nulls, so a match with no
-    // recorded shots settles exactly as before.
-    const winningCardFields = buildWinningCardFields({
+    // recorded shots settles exactly as before. The featured
+    // badge joins after commit (winnerFeaturedBadge above):
+    // the fields are rebuilt in the .then below from these
+    // same captured inputs plus the badge, so the emit
+    // carries payload.featuredBadge the card renders.
+    const winningCardGame = poolGames.get(matchId) || null;
+    let winningCardFields = buildWinningCardFields({
         winnerId,
         seatedUserIds,
-        game: poolGames.get(matchId) || null,
+        game: winningCardGame,
         recordedShots: recordedShots || [],
         shotFeed
     });
@@ -1804,12 +1862,28 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
             inFlightSettlements -= 1;
 
         })
-        .then((outcome) => {
+        .then(async (outcome) => {
 
             console.log(
                 `[settle] match=${matchId} winner=${winnerId} ` +
                 `pot=${outcome.totalPot} settled.`
             );
+
+            // The winner's slot-1 featured badge for the
+            // card, read now the settlement has committed.
+            // winnerFeaturedBadge never throws, so a badge
+            // failure cannot reach the .catch below and
+            // misreport a committed settlement.
+            winningCardFields = buildWinningCardFields({
+                winnerId,
+                seatedUserIds,
+                game: winningCardGame,
+                recordedShots: recordedShots || [],
+                shotFeed,
+                featuredBadge: await winnerFeaturedBadge(
+                    winnerId, outcome.progression),
+                progression: outcome.progression || null
+            });
 
             // WS5: missions, after the money settled - a duel
             // win, and a bracket match for everyone seated.
@@ -2428,7 +2502,14 @@ app.use("/api/notifications",
 // /api/notifications: a join notifies the creator and a start
 // notifies every seated player (ChallengeService's
 // constructor note).
+// One instance: the router, the paidMatch:ready challenge
+// authorization and the reaper's challenge expiry sweep all
+// judge through the same service (P0-1).
+const challengeService = new ChallengeService(undefined, {
+    notifications: notificationService
+});
 app.use("/api/challenges", createChallengeRouter({
+    service: challengeService,
     chatService,
     notifications: notificationService
 }));
@@ -3171,14 +3252,17 @@ const matchAbandonment = new MatchAbandonmentService({
 
             // §6 winning card fields, as on the live path.
             // After a restart the recorder and the live game
-            // are gone, so this degrades to nulls and the card
-            // omits score / still - it never invents them.
+            // are gone, so score / still degrade to nulls and
+            // the card omits them - it never invents them.
+            // The featured badge still rides: settlement
+            // attached it to progression.winner after COMMIT.
             ...buildWinningCardFields({
                 winnerId,
                 seatedUserIds:
                     [...(poolGames.get(matchId)?.userIds || [])],
                 game: poolGames.get(matchId) || null,
-                recordedShots: shotRecorder.peek(matchId) || []
+                recordedShots: shotRecorder.peek(matchId) || [],
+                progression: outcome.progression || null
             })
         });
 
@@ -3439,13 +3523,17 @@ async function reportTerminalOutcome(socket, matchId) {
 
             // §6 winning-card fields from the durable shot
             // record (Wave 4): a winner who reconnects after
-            // the finish still gets score + best-shot still.
-            // Best-effort - a missing record (or a failed
-            // read) emits the payload exactly as before.
+            // the finish still gets score + best-shot still,
+            // and the winner's slot-1 featured badge (no
+            // progression rides this payload, so it is read
+            // here). Best-effort - a missing record (or a
+            // failed read) emits the payload exactly as
+            // before.
             let winningCardFields = {
                 score: null,
                 opponentScore: null,
-                bestShotImageUrl: null
+                bestShotImageUrl: null,
+                featuredBadge: null
             };
 
             try {
@@ -3471,7 +3559,9 @@ async function reportTerminalOutcome(socket, matchId) {
                     winnerId,
                     seatedUserIds: record.rows[0]?.seated || [],
                     recordedShots:
-                        Array.isArray(shots) ? shots : []
+                        Array.isArray(shots) ? shots : [],
+                    featuredBadge: await winnerFeaturedBadge(
+                        winnerId, null)
                 });
 
             } catch (error) {
@@ -3999,17 +4089,34 @@ io.on("connection", (socket) => {
                 //
                 // Identity is the verified handshake's, exactly as
                 // it already was two lines above.
-                const eligibility = await requireRealMoneyEligibility(
-                    userId, MONEY_ACTION.MATCH_ENTRY);
+                //
+                // ---- 0-FEE PRACTICE IS NOT REAL MONEY ----
+                // entryFee 0 is the practice queue: no stake, no
+                // wallet lock, no escrow, bot-filled (join1v1's
+                // own exception). Running the real-money gate
+                // before the fee check blocked free practice
+                // whenever no compliance policy was configured -
+                // a money boundary refusing a path that moves
+                // no money. Only a non-zero fee is evaluated;
+                // the strict !== 0 means a string "0" or any
+                // other shape still faces the gate and then the
+                // allowlist below, never the practice queue.
+                if (entryFee !== 0) {
 
-                if (!eligibility.allowed) {
+                    const eligibility =
+                        await requireRealMoneyEligibility(
+                            userId, MONEY_ACTION.MATCH_ENTRY);
 
-                    socket.emit("matchmaking:error", {
-                        error: "COMPLIANCE_NOT_AVAILABLE",
-                        reasons: eligibility.reasons
-                    });
+                    if (!eligibility.allowed) {
 
-                    return;
+                        socket.emit("matchmaking:error", {
+                            error: "COMPLIANCE_NOT_AVAILABLE",
+                            reasons: eligibility.reasons
+                        });
+
+                        return;
+
+                    }
 
                 }
 
@@ -4163,12 +4270,22 @@ io.on("connection", (socket) => {
                 // code. That one has always been right; these two
                 // were the outliers.
                 //
-                // SERVER_ERROR for everything, deliberately. Every
-                // EXPECTED outcome of join1v1 returns
-                // `{ success: true, ... }` - reaching this catch
-                // at all means something unplanned happened, and
-                // a catch block is the last place to start
-                // deriving user-facing meaning from an exception.
+                // SERVER_ERROR for everything UNPLANNED. Three
+                // join refusals are expected outcomes the player
+                // can act on, and flattening them told a player
+                // with auto-matching off (or no balance) that
+                // "something went wrong, try again" forever:
+                //
+                //   AUTO_MATCH_OFF       toggle is off
+                //   INSUFFICIENT_BALANCE stake exceeds balance
+                //   BOT_FILL_ONLY        partner paid queue
+                //
+                // They travel as a stable `error.code` set at
+                // the throw site (MatchmakingService /
+                // MatchService) and are passed through ONLY via
+                // this allowlist - never the message, so CP165's
+                // no-detail rule is unchanged. Any other code
+                // (a pg error's, say) still becomes SERVER_ERROR.
                 //
                 // `reason` is the field the client already reads
                 // for this event (see the cancel emit below, and
@@ -4176,11 +4293,20 @@ io.on("connection", (socket) => {
                 // same value under the canonical name so a future
                 // client can move to one field; they are assigned
                 // from one constant and cannot disagree.
+                const joinRefusalCodes = [
+                    "AUTO_MATCH_OFF",
+                    "INSUFFICIENT_BALANCE",
+                    "BOT_FILL_ONLY"
+                ];
+                const refusalCode = error &&
+                    joinRefusalCodes.includes(error.code)
+                    ? error.code
+                    : "SERVER_ERROR";
                 socket.emit(
                     "matchmaking:error",
                     {
-                        code: "SERVER_ERROR",
-                        reason: "SERVER_ERROR"
+                        code: refusalCode,
+                        reason: refusalCode
                     }
                 );
 
@@ -6033,6 +6159,37 @@ io.on("connection", (socket) => {
 
                 }
 
+                // ---- CHALLENGE AUTHORIZATION (P0-1) ----
+                //
+                // Same shape as the tournament gate above: a
+                // challenge table's entry fee already sits in
+                // challenge escrow, so the persisted challenge
+                // + bracket are the authority over who may
+                // ready it. NOT_A_CHALLENGE_MATCH falls through
+                // to the 1v1 path unchanged.
+                const challengeAuthority =
+                    await challengeService.canPlayMatch(
+                        matchId, userId);
+
+                if (!challengeAuthority.allowed &&
+                    challengeAuthority.reason !==
+                        "NOT_A_CHALLENGE_MATCH") {
+
+                    console.warn(
+                        `[challenge] ready refused for user=` +
+                        `${userId} match=${matchId}: ` +
+                        challengeAuthority.reason
+                    );
+
+                    socket.emit("paidMatch:error", {
+                        matchId,
+                        error: challengeAuthority.reason
+                    });
+
+                    return;
+
+                }
+
                 // ---- JOIN BEFORE THE FIRST AWAIT ----
                 //
                 // This used to sit below readyAndCheckMatch, which
@@ -6545,6 +6702,39 @@ async function runReaperOnce(label) {
             console.error(
                 `[tournament] finalisation recovery ${label} ` +
                 `crashed: ${error.message}`
+            );
+
+        }
+
+        // ---- CHALLENGE EXPIRY (P0-1) ----
+        //
+        // Open challenges past expiry refund; IN_PROGRESS /
+        // PLAYING challenges past their no-show deadline
+        // resolve (forfeit / void+bye / refund) so a filled
+        // challenge can never lock escrow forever. Same
+        // one-scheduler rule and own try/catch as the sweeps
+        // above.
+        try {
+
+            const challenges =
+                await challengeService.expireSweep({});
+
+            if (challenges.expired.length > 0 ||
+                (challenges.resolved || []).length > 0) {
+
+                console.log(
+                    `[challenge] reaper ${label}: ` +
+                    `expired=${challenges.expired.length} ` +
+                    `resolved=${(challenges.resolved || []).length}`
+                );
+
+            }
+
+        } catch (error) {
+
+            console.error(
+                `[challenge] reaper ${label} crashed: ` +
+                error.message
             );
 
         }
@@ -7777,10 +7967,11 @@ export function startServer(options = {}) {
     // reaper because it sweeps the same WAITING rows.
     startBotFillSweeper();
 
-    // Season rollover cadence (wired 2026-12-14; the scheduler
-    // and job predate this call and are unchanged). One tick a
-    // day rolls over the most recently finished season; the job
-    // is idempotent, so ticks after a season is paid are no-ops.
+    // Season rollover cadence (wired 2026-12-14). An immediate
+    // boot tick plus one tick a day roll over the most recently
+    // finished season, so a restart on the 1st does not leave
+    // it unpaid for up to 24h; the job is idempotent, so ticks
+    // after a season is paid are no-ops.
     // Inside the sweeps block on purpose: startSweeps:false (the
     // test harness) starts no cadence, exactly like the reaper
     // and the bot-fill sweeper above. The scheduler refuses a
@@ -7796,7 +7987,7 @@ export function startServer(options = {}) {
     console.log(
         "[season] rollover scheduler " +
         (seasonRollover.started
-            ? "started (daily tick)"
+            ? "started (boot tick + daily tick)"
             : `not started: ${seasonRollover.reason}`)
     );
 

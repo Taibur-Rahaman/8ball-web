@@ -117,11 +117,14 @@ export default class MatchmakingService {
         // (migration 050 not applied yet), so this gate can
         // never lock every player out of matchmaking.
         if (!(await isAutoMatchEnabled(pool, userId))) {
-            throw new Error(
+            // Stable code for the socket catch's allowlist:
+            // the player is told auto-matching is off, not
+            // SERVER_ERROR. The message stays server-side.
+            throw Object.assign(new Error(
                 "Auto-matching is off for this player. " +
                 "Turn it on in profile settings, or play via " +
                 "a challenge or a friend instead."
-            );
+            ), { code: "AUTO_MATCH_OFF" });
         }
 
         // ---- PRACTICE QUEUE (2026-12-13, bot matchmaking) ----
@@ -155,10 +158,10 @@ export default class MatchmakingService {
         const partnerRoute = await routeForQueue(
             pool, userId, { entryFeeUnits: entryFee });
         if (partnerRoute.route === "BOT_FILL_ONLY") {
-            throw new Error(
+            throw Object.assign(new Error(
                 "Partner accounts cannot enter paid matches " +
                 "against real players."
-            );
+            ), { code: "BOT_FILL_ONLY" });
         }
 
         console.log(

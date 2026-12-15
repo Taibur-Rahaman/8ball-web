@@ -2,6 +2,7 @@ import express from "express";
 
 import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
+import { userWriteLimiter } from "../middleware/rateLimit.js";
 import CueSkinService from "../services/CueSkinService.js";
 
 // ============================================================
@@ -50,11 +51,31 @@ function reply(res, result) {
 }
 
 /**
+ * Writes per signed-in user per minute. Buying/equipping is a
+ * handful of taps; 30/min is generous for a person and stops a
+ * script hammering purchase transactions in a loop. Until
+ * 2026-12-15 the limiter seam defaulted to null and server.js
+ * injected nothing, so these writes were unlimited.
+ */
+export const CUE_WRITE_RATE_LIMIT = Object.freeze({
+    max: 30, windowMs: 60 * 1000
+});
+
+/**
  * @param {object} [options]
  * @param {object} [options.db] - a pg pool
- * @param {Function} [options.limiter] - rate limit for the two writes
+ * @param {Function} [options.limiter] - write rate limit;
+ *   the per-user default above when not injected
+ * @param {object} [options.writeRateLimit] - {max, windowMs}
+ *   override for the default limiter (tests)
+ * @param {Function} [options.now] - injectable clock (tests)
  */
-export function createCuesRouter({ db = pool, limiter = null } = {}) {
+export function createCuesRouter({
+    db = pool,
+    limiter = null,
+    writeRateLimit = CUE_WRITE_RATE_LIMIT,
+    now = () => Date.now()
+} = {}) {
 
     const router = express.Router();
 
@@ -78,7 +99,8 @@ export function createCuesRouter({ db = pool, limiter = null } = {}) {
 
     };
 
-    const writes = limiter ? [limiter] : [];
+    const writes = [limiter ||
+        userWriteLimiter({ ...writeRateLimit, now })];
 
     router.get("/", guarded((req) =>
         CueSkinService.list(db, req.userId)));

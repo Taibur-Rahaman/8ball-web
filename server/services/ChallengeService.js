@@ -34,17 +34,23 @@
 // path would pay the same pot twice. recordResult() here is
 // the only settlement for challenge matches.
 //
-// ---- RESULT REPORTING (v1 TRUST MODEL, READ THIS) ----
-// recordResult() accepts a winner named by a PARTICIPANT.
-// That is weaker than server-authoritative settlement from a
-// played match, and it is the honest v1 limit: the match
-// engine does not yet report challenge results back here, so
-// there is no server-observed winner to settle from. A loser
-// who never reports leaves the challenge IN_PROGRESS until
-// the no-show / expiry paths resolve it; a disputed result
-// has no resolution in v1. The follow-up is a settlement hook
-// from the match engine (MatchSettlementService) naming the
-// challenge winner - listed NOT DONE in ws1-challenges-summary.
+// ---- RESULT REPORTING (P0-1, 2026-12-15) ----
+// The winner comes from the SERVER match engine, never a
+// client claim: MatchSettlementService.settleMatch() (the
+// funnel for game-over, disconnect grace, shot-clock and
+// abandonment forfeits) delegates a challenge_id match to
+// recordMatchResult() here, which re-derives the challenge
+// and bracket node from the match row, requires the winner
+// to be seated at that match, re-checks the forfeit guards
+// under the match/seat locks, and is idempotent on replay.
+// recordResult() is the internal settlement core it calls;
+// it is NOT routed (POST /:id/result was removed in P0-1 -
+// a participant naming the winner could steal the pot).
+// Terminal backstops: expireSweep() resolves IN_PROGRESS /
+// PLAYING challenges past their no-show deadline (single-
+// absent forfeit, both-absent void+bye+refund, both-entered
+// but never readied void, stale/cancelled-match refund), so
+// escrow can never lock forever.
 //
 // ---- RATING MOVEMENT AFTER RANKED CHALLENGES (plan P4,
 // 13 Dec 2026) ----
@@ -258,7 +264,10 @@ export const CHALLENGE_REASONS = Object.freeze({
     BAD_INVITEE: "BAD_INVITEE",
     PRIVATE_CATEGORY: "PRIVATE_CATEGORY",
     PRIVATE_PENDING: "PRIVATE_PENDING",
-    NOT_INVITEE: "NOT_INVITEE"
+    NOT_INVITEE: "NOT_INVITEE",
+    // Engine result replay naming a different winner than
+    // the finished match row already recorded (P0-1).
+    RESULT_CONFLICT: "RESULT_CONFLICT"
 });
 
 const fail = (reason, extra = {}) => ({ ok: false, reason, ...extra });
@@ -584,8 +593,45 @@ export class MemoryChallengeStore {
 
     async createMatch(_tx, { challengeId, nodeId, playerIds }) {
         const id = this._id("match");
-        this.matches.set(id, { id, challengeId, nodeId, playerIds });
+        this.matches.set(id, { id, challengeId, nodeId,
+            playerIds: [...playerIds], status: "WAITING",
+            winnerId: null, lastActivityAt: null,
+            leftAtByUser: {} });
         return { id };
+    }
+
+    // P0-1: one match row by id, seats included - the engine
+    // result path re-derives challenge/node/seats from it.
+    async getMatchById(_tx, matchId) {
+        const m = this.matches.get(matchId);
+        return m ? { ...m, playerIds: [...m.playerIds] } : null;
+    }
+
+    async lockMatch(tx, matchId) {
+        return this.getMatchById(tx, matchId);
+    }
+
+    async listChallengeMatches(_tx, challengeId) {
+        return [...this.matches.values()]
+            .filter((m) => m.challengeId === challengeId)
+            .map((m) => ({ ...m, playerIds: [...m.playerIds] }));
+    }
+
+    async listActive(_tx) {
+        return [...this.challenges.values()]
+            .filter((c) => c.status === "IN_PROGRESS" ||
+                c.status === "PLAYING");
+    }
+
+    // A fresh pairing (next bracket round) starts un-entered:
+    // last round's ENTERED must not count as presence here.
+    async resetPlayerEntered(_tx, challengeId, userId) {
+        const row = (this.players.get(challengeId) || [])
+            .find((pl) => pl.userId === userId);
+        if (!row) return null;
+        row.status = "JOINED";
+        row.enteredAt = null;
+        return row;
     }
 
     async getMatchForNode(_tx, challengeId, nodeId) {
@@ -687,7 +733,8 @@ export class MemoryChallengeStore {
     // write; the Postgres side is a guarded UPDATE.
     async finishChallengeMatch(_tx, matchId, winnerId) {
         const m = this.matches.get(matchId);
-        if (!m) return;
+        if (!m || m.status === "FINISHED" ||
+            m.status === "CANCELLED") return;
         m.status = "FINISHED";
         m.winnerId = winnerId || null;
         m.finishedAt = new Date().toISOString();
@@ -1227,6 +1274,87 @@ export class PostgresChallengeStore {
         return r.rows.length ? { id: r.rows[0].id } : null;
     }
 
+    // P0-1: one match row + its seats (presence included, so
+    // the forfeit guards can be re-checked). lockMatch takes
+    // matches -> match_players, the settlement lock order.
+    async _matchRow(tx, matchId, forUpdate) {
+        const r = await tx.query(
+            `SELECT id, status, winner_id, challenge_id,
+                    challenge_match_id, last_activity_at
+             FROM matches WHERE id = $1${forUpdate ? " FOR UPDATE" : ""}`,
+            [matchId]);
+        if (r.rows.length === 0) return null;
+        const seats = await tx.query(
+            `SELECT user_id, left_at FROM match_players
+             WHERE match_id = $1 ORDER BY seat_number ASC` +
+            (forUpdate ? " FOR UPDATE" : ""),
+            [matchId]);
+        const row = r.rows[0];
+        const leftAtByUser = {};
+        for (const seat of seats.rows) {
+            leftAtByUser[seat.user_id] = seat.left_at || null;
+        }
+        return {
+            id: row.id, status: row.status,
+            winnerId: row.winner_id || null,
+            challengeId: row.challenge_id || null,
+            nodeId: row.challenge_match_id || null,
+            lastActivityAt: row.last_activity_at || null,
+            playerIds: seats.rows.map((seat) => seat.user_id),
+            leftAtByUser
+        };
+    }
+
+    async getMatchById(tx, matchId) {
+        return this._matchRow(tx, matchId, false);
+    }
+
+    async lockMatch(tx, matchId) {
+        return this._matchRow(tx, matchId, true);
+    }
+
+    async listChallengeMatches(tx, challengeId) {
+        const r = await tx.query(
+            `SELECT m.id, m.status, m.winner_id, m.challenge_id,
+                    m.challenge_match_id, m.last_activity_at,
+                    COALESCE(array_agg(mp.user_id
+                        ORDER BY mp.seat_number)
+                        FILTER (WHERE mp.user_id IS NOT NULL),
+                        '{}') AS player_ids
+             FROM matches m
+             LEFT JOIN match_players mp ON mp.match_id = m.id
+             WHERE m.challenge_id = $1
+             GROUP BY m.id ORDER BY m.created_at ASC`,
+            [challengeId]);
+        return r.rows.map((row) => ({
+            id: row.id, status: row.status,
+            winnerId: row.winner_id || null,
+            challengeId: row.challenge_id,
+            nodeId: row.challenge_match_id || null,
+            lastActivityAt: row.last_activity_at || null,
+            playerIds: row.player_ids || [],
+            leftAtByUser: {}
+        }));
+    }
+
+    async listActive(tx) {
+        const r = await tx.query(
+            `SELECT * FROM challenges
+             WHERE status IN ('IN_PROGRESS', 'PLAYING')
+             ORDER BY table_ready_at ASC NULLS FIRST LIMIT 100`);
+        return r.rows.map(challengeRow);
+    }
+
+    async resetPlayerEntered(tx, challengeId, userId) {
+        const r = await tx.query(
+            `UPDATE challenge_players
+             SET status = 'JOINED', entered_at = NULL
+             WHERE challenge_id = $1 AND user_id = $2
+             RETURNING *`,
+            [challengeId, userId]);
+        return playerRow(r.rows[0] || null);
+    }
+
     // ---- rating movement (plan P4) ----
     //
     // Delegates to RankingService.applyMatchResult() - the
@@ -1332,7 +1460,7 @@ export class PostgresChallengeStore {
         await tx.query(
             `UPDATE matches SET status = 'FINISHED',
                 winner_id = $2, finished_at = NOW()
-             WHERE id = $1 AND status = 'WAITING'`,
+             WHERE id = $1 AND status IN ('WAITING', 'PLAYING')`, 
             [matchId, winnerId || null]);
     }
 
@@ -1404,7 +1532,7 @@ export class PostgresChallengeStore {
 // SERVICE
 // ============================================================
 
-function publicChallenge(challenge, players, viewerId = null) {
+function publicChallenge(challenge, players, viewerId = null, matches = null) {
     if (!challenge) return null;
     const invitedUserId = challenge.invited_user_id || null;
     const seatedIds = (players || [])
@@ -1448,6 +1576,9 @@ function publicChallenge(challenge, players, viewerId = null) {
         canCancel: challenge.status === "OPEN" && isCreator,
         canDecline: challenge.status === "OPEN" && isInvitee &&
             !isSeated,
+        // P0-1 ENTER: the viewer's own live table (bracket:
+        // their node's match, never another pairing's).
+        ...viewerMatchFields(challenge, viewerId, isSeated, matches),
         createdAt: challenge.created_at,
         // Public seat list only: ids + seats + status. No wallet
         // figures, no IPs - the board shows who, not what they hold.
@@ -1458,6 +1589,35 @@ function publicChallenge(challenge, players, viewerId = null) {
         })),
         slotsFilled: (players || []).length
     };
+}
+
+// The match this viewer may ENTER right now, from the
+// challenge's match rows: a WAITING/PLAYING match seating
+// them, in an unresolved bracket node when bracketed.
+function viewerMatchFields(challenge, viewerId, isSeated, matches) {
+    const none = { viewerMatchId: null, viewerMatchStatus: null,
+        canEnter: false };
+    if (!isSeated || !Array.isArray(matches) ||
+        (challenge.status !== "IN_PROGRESS" &&
+            challenge.status !== "PLAYING")) {
+        return none;
+    }
+    const bracket = challenge.bracket || null;
+    const match = matches.find((m) => {
+        if (m.status !== "WAITING" && m.status !== "PLAYING") {
+            return false;
+        }
+        if (!(m.playerIds || []).includes(viewerId)) return false;
+        if (bracket && m.nodeId) {
+            const node = (bracket.matches || [])
+                .find((n) => n.id === m.nodeId);
+            if (!node || node.resolved) return false;
+        }
+        return true;
+    });
+    if (!match) return none;
+    return { viewerMatchId: match.id,
+        viewerMatchStatus: match.status, canEnter: true };
 }
 
 export default class ChallengeService {
@@ -1494,6 +1654,13 @@ export default class ChallengeService {
             return this.store.getPlatformFeeBps(tx);
         }
         return 1000;
+    }
+
+    async _matches(tx, challengeId) {
+        if (typeof this.store.listChallengeMatches !== "function") {
+            return null;
+        }
+        return this.store.listChallengeMatches(tx, challengeId);
     }
 
     // One notification, created and announced, best-effort.
@@ -2237,144 +2404,228 @@ export default class ChallengeService {
         return outcome;
     }
 
-    // ---- enter the table ----
+    // ---- enter the table (P0-1 ENTER) ----
+    //
+    // Marks the caller present at THEIR table and returns its
+    // matchId; the client then readies that match through the
+    // existing paidMatch:ready path (main3d onEnterMatch).
+    // Bracket: only a player in an unresolved playable node
+    // has a table - a bye-waiting or eliminated player is
+    // refused, never handed another pairing's match.
 
     async enterTable({ challengeId, userId, now = Date.now() }) {
         return this.store.withTransaction(async (tx) => {
             const challenge = await this.store.getChallengeForUpdate(tx, challengeId);
             if (!challenge) return fail(CHALLENGE_REASONS.NOT_FOUND);
-            if (challenge.status !== "IN_PROGRESS") {
+            if (challenge.status !== "IN_PROGRESS" &&
+                challenge.status !== "PLAYING") {
                 return fail(CHALLENGE_REASONS.NOT_READY,
                     { status: challenge.status });
             }
             const players = await this.store.getPlayers(tx, challengeId);
-            const me = players.find((p) => (p.userId || p.user_id) === userId);
+            const me = players.find((pl) => (pl.userId || pl.user_id) === userId);
             if (!me) return fail(CHALLENGE_REASONS.NOT_PARTICIPANT);
+            const matches = await this._matches(tx, challengeId);
+            const fields = viewerMatchFields(challenge, userId,
+                true, matches);
+            if (!fields.viewerMatchId) {
+                return fail(CHALLENGE_REASONS.NOT_READY,
+                    { status: challenge.status,
+                        detail: "no live table for this player" });
+            }
             await this.store.setPlayerStatus(tx, challengeId, userId,
                 "ENTERED", new Date(now).toISOString());
             const after = await this.store.getPlayers(tx, challengeId);
             // DUEL / KING / PRACTICE: the table is live once both
-            // seats entered. BRACKET: each round-1 table is live
-            // once its two players entered; the challenge stays
-            // IN_PROGRESS until the bracket resolves.
-            const entered = after.filter((p) => p.status === "ENTERED").length;
-            let status = challenge.status;
+            // seats entered. BRACKET stays IN_PROGRESS/PLAYING
+            // until the cup resolves; each node is its own table.
+            const entered = after.filter((pl) => pl.status === "ENTERED").length;
             if (challenge.category !== CATEGORIES.BRACKET &&
-                entered >= after.length && after.length > 0) {
-                status = "PLAYING";
+                entered >= after.length && after.length > 0 &&
+                challenge.status !== "PLAYING") {
                 await this.store.updateChallenge(tx, challengeId,
-                    { status });
+                    { status: "PLAYING" });
             }
             const current = await this.store.getChallenge(tx, challengeId);
-            return { ok: true,
-                challenge: publicChallenge(current, after),
+            return { ok: true, matchId: fields.viewerMatchId,
+                matchStatus: fields.viewerMatchStatus,
+                challenge: publicChallenge(current, after, userId,
+                    matches),
                 entered, seated: after.length };
         });
     }
 
-    // ---- no-show ----
+    // Socket-ready authorization (P0-1), the challenge twin of
+    // TournamentService.canPlayMatch: paidMatch:ready asks
+    // this before seating anyone at a challenge table. A match
+    // with no challenge_id is NOT_A_CHALLENGE_MATCH (the 1v1 /
+    // tournament paths judge those); a challenge match is
+    // judged here against the persisted challenge + bracket.
+    async canPlayMatch(matchId, userId) {
+        if (!matchId || !userId) {
+            return { allowed: false, reason: "INVALID_REQUEST" };
+        }
+        return this.store.withTransaction(async (tx) => {
+            const match = typeof this.store.getMatchById === "function"
+                ? await this.store.getMatchById(tx, matchId) : null;
+            if (!match || !match.challengeId) {
+                return { allowed: false,
+                    reason: "NOT_A_CHALLENGE_MATCH" };
+            }
+            if (!match.playerIds.includes(userId)) {
+                return { allowed: false, reason: "NOT_YOUR_MATCH" };
+            }
+            if (match.status === "FINISHED" ||
+                match.status === "CANCELLED") {
+                return { allowed: false, reason: "MATCH_FINISHED" };
+            }
+            const challenge = await this.store.getChallenge(
+                tx, match.challengeId);
+            if (!challenge ||
+                (challenge.status !== "IN_PROGRESS" &&
+                    challenge.status !== "PLAYING")) {
+                return { allowed: false,
+                    reason: "CHALLENGE_NOT_RUNNING" };
+            }
+            if (challenge.bracket && match.nodeId) {
+                const node = (challenge.bracket.matches || [])
+                    .find((n) => n.id === match.nodeId);
+                if (!node || node.resolved ||
+                    (node.playerA !== userId &&
+                        node.playerB !== userId)) {
+                    return { allowed: false,
+                        reason: "NOT_YOUR_MATCH" };
+                }
+            }
+            return { allowed: true,
+                challengeId: match.challengeId,
+                nodeId: match.nodeId || null };
+        });
+    }
+
+    // ---- no-show / stale-table resolution (P0-1) ----
+    //
+    // Node-scoped, any round: only players in an unresolved
+    // playable pairing are judged, so an eliminated player, a
+    // bye-waiting champion or a player whose next opponent is
+    // unknown can never be forfeited by a later sweep.
+    //   * one absent past table_ready + NO_SHOW_MS: the
+    //     entered player wins / advances (forfeit).
+    //   * both absent: both forfeit, node voided, both
+    //     refunded, next opponent byes (PM default 17c).
+    //   * both entered but the match never readied (WAITING)
+    //     past a second window, a CANCELLED match row, or a
+    //     PLAYING match with no activity for 30 minutes
+    //     (stranded backstop, mirroring MatchAbandonment):
+    //     void + refund - escrow never locks forever.
+    //   * a live PLAYING match with recent activity is left
+    //     alone; abandonment/grace settle it via the engine.
 
     async resolveNoShow({ challengeId, now = Date.now() }) {
         return this.store.withTransaction(async (tx) => {
             const challenge = await this.store.getChallengeForUpdate(tx, challengeId);
             if (!challenge) return fail(CHALLENGE_REASONS.NOT_FOUND);
-            if (challenge.status !== "IN_PROGRESS") {
+            if (challenge.status !== "IN_PROGRESS" &&
+                challenge.status !== "PLAYING") {
                 return fail(CHALLENGE_REASONS.NOT_READY,
                     { status: challenge.status });
             }
             const readyAt = new Date(challenge.table_ready_at || 0).getTime();
-            if (now < readyAt + NO_SHOW_MS) {
-                return fail(CHALLENGE_REASONS.NO_SHOW_NOT_DUE, {
-                    deadline: new Date(readyAt + NO_SHOW_MS).toISOString() });
-            }
             const players = await this.store.getPlayers(tx, challengeId);
-            const ids = players.map((p) => p.userId || p.user_id);
-            const enteredIds = players
-                .filter((p) => p.status === "ENTERED")
-                .map((p) => p.userId || p.user_id);
-            const { forfeiters, entered } = noShowOutcome(ids, enteredIds);
+            const statusOf = (id) => {
+                const row = players.find((pl) =>
+                    (pl.userId || pl.user_id) === id);
+                return row ? row.status : null;
+            };
+            const matches = await this._matches(tx, challengeId) || [];
+            const matchByNode = new Map(matches
+                .filter((m) => m.nodeId)
+                .map((m) => [m.nodeId, m]));
+            const stalePlaying = (match) => {
+                if (!match || match.status !== "PLAYING") return false;
+                const activity = match.lastActivityAt
+                    ? new Date(match.lastActivityAt).getTime()
+                    : readyAt;
+                return now >= activity + 30 * 60_000;
+            };
+            const voidDue = (match, bothEntered) =>
+                match && (match.status === "CANCELLED" ||
+                    stalePlaying(match) ||
+                    (bothEntered && match.status === "WAITING" &&
+                        now >= readyAt + 2 * NO_SHOW_MS));
 
-            for (const id of forfeiters) {
-                await this.store.setPlayerStatus(tx, challengeId, id, "FORFEIT");
-            }
-
-            // BRACKET: each forfeiter loses their round-1 match;
-            // the entered opponent advances. Both absent in a
-            // pairing: BOTH forfeit and nobody advances (PM
-            // default 17c, 13 Dec 2026 - the higher seed used
-            // to advance administratively; it no longer does).
-            // The voided match refunds both entries - no winner
-            // takes that match's pot - and the next-round
-            // opponent gets a bye instead. resolveDeadBranches()
-            // settles the knock-on effects below: a sole
-            // survivor whose feeder was voided advances by bye,
-            // and a match whose both feeders were voided is
-            // voided too. A bye moves no rating and pays nothing
-            // per round; the champion is paid only if the cup
-            // completes, from the fees still escrowed.
             if (challenge.category === CATEGORIES.BRACKET) {
                 const { advance, playableMatches, isComplete,
                     voidMatch, resolveDeadBranches } =
                     await import("../../src/tournament/TournamentBracket.js");
                 let bracket = challenge.bracket;
+                const forfeiters = [];
                 const voidedNodes = [];
-                for (const node of bracket.matches.filter((m) => m.round === 1)) {
-                    const aForfeit = forfeiters.includes(node.playerA);
-                    const bForfeit = forfeiters.includes(node.playerB);
-                    if (!aForfeit && !bForfeit) continue;
-                    if (aForfeit !== bForfeit) {
-                        // One-sided forfeit: the player who
-                        // entered wins the match, and a forfeit
-                        // win moves rating like a played win.
-                        // No money settles per round - the
-                        // champion is paid only if the cup
-                        // completes - so the payout here is 0.
-                        const winner = aForfeit
-                            ? node.playerB : node.playerA;
-                        bracket = advance(bracket, node.id, winner);
-                        const nodeMatch = await this.store.getMatchForNode(tx,
-                            challenge.id, node.id);
-                        const forfeiter = aForfeit
-                            ? node.playerA : node.playerB;
-                        await this._recordDecidedMatch(tx, challenge, {
-                            matchId: nodeMatch ? nodeMatch.id : null,
-                            winnerId: winner,
-                            loserId: forfeiter,
-                            winnerPayoutUnits: 0
-                        });
-                    } else {
-                        // Both absent: nobody earned a win. The
-                        // match is void - both entries refunded,
-                        // the table finished with NO winner, and
-                        // NO rating moves - but the table is
-                        // still finished, so it never lingers
-                        // WAITING for the stale-match sweep.
+                let acted = false;
+                for (const node of playableMatches(bracket)) {
+                    const match = matchByNode.get(node.id) || null;
+                    if (!match) continue;
+                    if (match.status === "FINISHED") continue;
+                    const enteredA = statusOf(node.playerA) === "ENTERED";
+                    const enteredB = statusOf(node.playerB) === "ENTERED";
+                    if (voidDue(match, enteredA && enteredB) ||
+                        (match.status === "WAITING" &&
+                            !enteredA && !enteredB &&
+                            now >= readyAt + NO_SHOW_MS)) {
                         bracket = voidMatch(bracket, node.id);
                         voidedNodes.push(node.id);
+                        acted = true;
+                        if (!enteredA && !enteredB &&
+                            match.status !== "CANCELLED") {
+                            forfeiters.push(node.playerA, node.playerB);
+                        }
                         await this._refundPlayer(tx, challenge.id,
                             node.playerA);
                         await this._refundPlayer(tx, challenge.id,
                             node.playerB);
-                        const nodeMatch = await this.store.getMatchForNode(tx,
-                            challenge.id, node.id);
-                        if (nodeMatch) {
-                            await this.store.finishChallengeMatch(tx,
-                                nodeMatch.id, null);
+                        await this.store.finishChallengeMatch(tx,
+                            match.id, null);
+                        for (const id of [node.playerA, node.playerB]) {
+                            await this.store.setPlayerStatus(tx,
+                                challengeId, id,
+                                forfeiters.includes(id)
+                                    ? "FORFEIT" : "ELIMINATED");
                         }
+                        continue;
                     }
+                    if (match.status === "PLAYING") continue;
+                    if (now < readyAt + NO_SHOW_MS) continue;
+                    if (enteredA === enteredB) continue;
+                    const winner = enteredA ? node.playerA : node.playerB;
+                    const forfeiter = enteredA
+                        ? node.playerB : node.playerA;
+                    forfeiters.push(forfeiter);
+                    acted = true;
+                    bracket = advance(bracket, node.id, winner);
+                    await this.store.setPlayerStatus(tx, challengeId,
+                        forfeiter, "FORFEIT");
+                    await this._recordDecidedMatch(tx, challenge, {
+                        matchId: match.id,
+                        winnerId: winner,
+                        loserId: forfeiter,
+                        winnerPayoutUnits: 0
+                    });
                 }
-                // Settle the dead branches the voids created
-                // BEFORE opening any next-round table: a bye
-                // never becomes a table, and a voided
-                // later-round match never does either.
+                if (!acted) {
+                    return fail(CHALLENGE_REASONS.NO_SHOW_NOT_DUE, {
+                        deadline: new Date(
+                            readyAt + NO_SHOW_MS).toISOString() });
+                }
                 bracket = resolveDeadBranches(bracket);
                 const byePlayers = bracket.matches
                     .filter((m) => m.bye)
                     .map((m) => m.winner);
-                // Open the next-round tables whose pairings are now known.
+                // Open next-round tables whose pairings are now
+                // known; their players start un-entered with a
+                // fresh no-show window.
                 let currentMatchId = challenge.current_match_id;
+                let tableReadyAt = challenge.table_ready_at;
                 for (const next of playableMatches(bracket)) {
-                    if (!next.playerA || !next.playerB) continue;
                     const exists = await this.store.getMatchForNode(tx,
                         challenge.id, next.id);
                     if (exists) continue;
@@ -2383,14 +2634,18 @@ export default class ChallengeService {
                         nodeId: next.id,
                         playerIds: [next.playerA, next.playerB]
                     });
-                    if (!currentMatchId) currentMatchId = match.id;
+                    currentMatchId = match.id;
+                    tableReadyAt = new Date(now).toISOString();
+                    if (typeof this.store.resetPlayerEntered ===
+                            "function") {
+                        await this.store.resetPlayerEntered(tx,
+                            challengeId, next.playerA);
+                        await this.store.resetPlayerEntered(tx,
+                            challengeId, next.playerB);
+                    }
                 }
                 if (!isComplete(bracket) &&
                     playableMatches(bracket).length === 0) {
-                    // No champion can emerge and no table is
-                    // left to play: every remaining branch is
-                    // dead. Void the cup and refund whatever
-                    // is still locked.
                     await this._refundAll(tx, challenge);
                     const updated = await this.store.updateChallenge(tx,
                         challengeId, {
@@ -2404,38 +2659,28 @@ export default class ChallengeService {
                         byePlayers, voided: true,
                         challenge: publicChallenge(updated, after) };
                 }
+                const complete = isComplete(bracket);
                 const updated = await this.store.updateChallenge(tx, challengeId, {
                     bracket,
                     current_match_id: currentMatchId,
-                    status: isComplete(bracket) ? "COMPLETED" : "PLAYING",
-                    completed_at: isComplete(bracket)
+                    table_ready_at: tableReadyAt,
+                    status: complete ? "COMPLETED" : "PLAYING",
+                    completed_at: complete
                         ? new Date(now).toISOString() : null,
-                    winner_id: isComplete(bracket)
+                    winner_id: complete
                         ? bracket.matches.find((m) => m.nextMatchId === null)?.winner
                         : null
                 });
-                if (isComplete(bracket)) {
+                if (complete && updated.winner_id) {
                     const champion = updated.winner_id;
-                    if (champion) {
-                        // The champion is paid from the fees
-                        // still escrowed, not the original
-                        // size: voided matches already refunded
-                        // their entries (PM default 17c).
-                        const survivors = await this._bracketSurvivors(tx,
-                            challenge.id);
-                        const feeBps = await this._feeBps(tx);
-                        const championPayout = winnerPayoutUnits(
-                            challenge.entry_fee, survivors, feeBps);
+                    const survivors = await this._bracketSurvivors(tx,
+                        challenge.id);
+                    const feeBps = await this._feeBps(tx);
+                    const championPayout = winnerPayoutUnits(
+                        challenge.entry_fee, survivors, feeBps);
+                    if (survivors > 0 && challenge.entry_fee > 0) {
                         await this.store.settleToWinner(tx, challenge.id,
                             champion, championPayout, 0);
-                        // Lifetime winnings (plan §1, 2026-12-15):
-                        // this completion pays the champion with
-                        // no decided final behind it (forfeit/bye
-                        // cascade), so no applyMatchResult carries
-                        // the payout into total_winnings. Record
-                        // it here, same transaction. A played
-                        // final records it via _recordDecidedMatch
-                        // instead - never both.
                         await this.store.recordPrizeWinnings(
                             tx, champion, championPayout);
                     }
@@ -2446,44 +2691,76 @@ export default class ChallengeService {
             }
 
             // DUEL / KING / PRACTICE, one table.
-            if (entered.length === 1) {
-                const winner = entered[0];
-                if (challenge.category === CATEGORIES.KING) {
-                    return this._settleKing(tx, challenge, winner, now, true);
+            const ids = players.map((pl) => pl.userId || pl.user_id);
+            const entered = ids.filter(
+                (id) => statusOf(id) === "ENTERED");
+            const match = matches.find((m) =>
+                m.id === challenge.current_match_id) || matches[0] || null;
+            if (match && match.status === "FINISHED") {
+                return fail(CHALLENGE_REASONS.NOT_READY,
+                    { detail: "result already recorded" });
+            }
+            if (voidDue(match, entered.length === ids.length) ||
+                (entered.length === 0 &&
+                    now >= readyAt + NO_SHOW_MS)) {
+                const forfeiters = entered.length === 0 ? [...ids] : [];
+                await this._refundAll(tx, challenge);
+                if (match) {
+                    await this.store.finishChallengeMatch(tx,
+                        match.id, null);
                 }
-                const feeBps = await this._feeBps(tx);
-                if (challenge.entry_fee > 0) {
-                    await this.store.settleToWinner(tx, challenge.id, winner,
-                        winnerPayoutUnits(challenge.entry_fee, 2, feeBps), 0);
+                for (const id of ids) {
+                    await this.store.setPlayerStatus(tx, challengeId,
+                        id, forfeiters.includes(id)
+                            ? "FORFEIT" : "ELIMINATED");
                 }
-                // A forfeit win moves rating like a played win -
-                // the loser is the player who never entered.
-                await this._recordDecidedMatch(tx, challenge, {
-                    matchId: challenge.current_match_id,
-                    winnerId: winner,
-                    loserId: forfeiters[0] || null,
-                    winnerPayoutUnits:
-                        winnerPayoutUnits(challenge.entry_fee, 2, feeBps)
-                });
-                await this.store.setPlayerStatus(tx, challengeId, winner, "WINNER");
-                const updated = await this.store.updateChallenge(tx, challengeId, {
-                    status: "COMPLETED",
-                    winner_id: winner,
-                    completed_at: new Date(now).toISOString()
-                });
+                const updated = await this.store.updateChallenge(tx,
+                    challengeId, {
+                        status: "CANCELLED",
+                        completed_at: new Date(now).toISOString()
+                    });
                 const after = await this.store.getPlayers(tx, challengeId);
-                return { ok: true, forfeiters, winner,
+                return { ok: true, forfeiters, winner: null,
+                    voided: true,
                     challenge: publicChallenge(updated, after) };
             }
-
-            // Nobody entered: void, everybody refunded.
-            await this._refundAll(tx, challenge);
+            if (now < readyAt + NO_SHOW_MS ||
+                entered.length !== 1) {
+                return fail(CHALLENGE_REASONS.NO_SHOW_NOT_DUE, {
+                    deadline: new Date(
+                        readyAt + NO_SHOW_MS).toISOString() });
+            }
+            const winner = entered[0];
+            const forfeiters = ids.filter((id) => id !== winner);
+            for (const id of forfeiters) {
+                await this.store.setPlayerStatus(tx, challengeId,
+                    id, "FORFEIT");
+            }
+            if (challenge.category === CATEGORIES.KING) {
+                const outcome = await this._settleKing(
+                    tx, challenge, winner, now, true);
+                return { ...outcome, forfeiters };
+            }
+            const feeBps = await this._feeBps(tx);
+            if (challenge.entry_fee > 0) {
+                await this.store.settleToWinner(tx, challenge.id, winner,
+                    winnerPayoutUnits(challenge.entry_fee, 2, feeBps), 0);
+            }
+            await this._recordDecidedMatch(tx, challenge, {
+                matchId: challenge.current_match_id,
+                winnerId: winner,
+                loserId: forfeiters[0] || null,
+                winnerPayoutUnits:
+                    winnerPayoutUnits(challenge.entry_fee, 2, feeBps)
+            });
+            await this.store.setPlayerStatus(tx, challengeId, winner, "WINNER");
             const updated = await this.store.updateChallenge(tx, challengeId, {
-                status: "CANCELLED",
+                status: "COMPLETED",
+                winner_id: winner,
                 completed_at: new Date(now).toISOString()
             });
             const after = await this.store.getPlayers(tx, challengeId);
-            return { ok: true, forfeiters, winner: null, voided: true,
+            return { ok: true, forfeiters, winner,
                 challenge: publicChallenge(updated, after) };
         });
     }
@@ -2565,12 +2842,105 @@ export default class ChallengeService {
             challenge: publicChallenge(updated, after) };
     }
 
-    // ---- result (participant-reported; see the header) ----
+    // ---- result (internal core; engine-only, see header) ----
+    //
+    // engineMatchId is set ONLY by recordMatchResult (the
+    // match-engine funnel): the match + seat rows are locked
+    // first, the winner must be seated at THAT match, the
+    // bracket node is the match row's, and the forfeit guards
+    // (requireAbandonedBy / requireIdleSince, forwarded from
+    // MatchSettlementService) are re-checked under those
+    // locks with the same refusal wording settlePaidMatch
+    // already understands. A replay of a finished match with
+    // the same winner is idempotent; a different winner is a
+    // RESULT_CONFLICT and moves nothing.
 
     async recordResult({ challengeId, winnerId, reporterId,
-        bracketMatchId = null, now = Date.now() }) {
+        bracketMatchId = null, now = Date.now(),
+        engineMatchId = null, requireAbandonedBy = null,
+        requireIdleSince = null }) {
 
         return this.store.withTransaction(async (tx) => {
+            if (engineMatchId) {
+                const match = typeof this.store.lockMatch === "function"
+                    ? await this.store.lockMatch(tx, engineMatchId)
+                    : null;
+                if (!match || match.challengeId !== challengeId) {
+                    return fail(CHALLENGE_REASONS.NOT_FOUND,
+                        { detail: "match is not a challenge match" });
+                }
+                if (!match.playerIds.includes(winnerId)) {
+                    return fail(CHALLENGE_REASONS.NOT_PARTICIPANT,
+                        { detail: "winner is not seated at that match" });
+                }
+                if (match.status === "FINISHED") {
+                    if (match.winnerId !== winnerId) {
+                        return fail(CHALLENGE_REASONS.RESULT_CONFLICT,
+                            { matchId: match.id });
+                    }
+                    // Reconcile, don't just replay: a finished
+                    // match whose challenge is still active
+                    // (settlement hook lost) settles below from
+                    // the match row's recorded winner. Only a
+                    // challenge that already moved on is a
+                    // pure idempotent replay.
+                    const row = await this.store.getChallenge(
+                        tx, challengeId);
+                    const node = row && row.bracket && match.nodeId
+                        ? (row.bracket.matches || [])
+                            .find((n) => n.id === match.nodeId)
+                        : null;
+                    const stranded = row &&
+                        (row.status === "IN_PROGRESS" ||
+                            row.status === "PLAYING") &&
+                        (node ? !node.resolved
+                            : row.current_match_id === match.id);
+                    if (!stranded) {
+                        return { ok: true, idempotent: true,
+                            winner: winnerId, matchId: match.id };
+                    }
+                }
+                if (match.status === "CANCELLED") {
+                    return fail(CHALLENGE_REASONS.RESULT_CONFLICT,
+                        { detail: "match was cancelled" });
+                }
+                if (match.nodeId) bracketMatchId = match.nodeId;
+                if (requireAbandonedBy) {
+                    const leftAt = match.leftAtByUser
+                        ? match.leftAtByUser[requireAbandonedBy.userId]
+                        : null;
+                    const stillAbandoned = leftAt &&
+                        new Date(leftAt).getTime() <
+                            now - requireAbandonedBy.graceMs;
+                    if (requireAbandonedBy.userId === winnerId ||
+                        !match.playerIds.includes(
+                            requireAbandonedBy.userId) ||
+                        !stillAbandoned) {
+                        throw new Error(
+                            `Refusing to forfeit match ${match.id}: ` +
+                            `player ${requireAbandonedBy.userId} is no ` +
+                            "longer abandoned (reconnected or within " +
+                            "the grace period).");
+                    }
+                }
+                if (requireIdleSince) {
+                    const activity = match.lastActivityAt
+                        ? new Date(match.lastActivityAt).getTime()
+                        : null;
+                    const anyoneLeft = match.leftAtByUser &&
+                        Object.values(match.leftAtByUser)
+                            .some((v) => v !== null && v !== undefined);
+                    if (requireIdleSince.userId === winnerId ||
+                        anyoneLeft || activity === null ||
+                        activity >= now - requireIdleSince.timeoutMs) {
+                        throw new Error(
+                            `Refusing to forfeit match ${match.id}: ` +
+                            `player ${requireIdleSince.userId} is no ` +
+                            "longer idle (turn advanced or the " +
+                            "abandonment path owns this match).");
+                    }
+                }
+            }
             const challenge = await this.store.getChallengeForUpdate(tx, challengeId);
             if (!challenge) return fail(CHALLENGE_REASONS.NOT_FOUND);
             if (challenge.status !== "PLAYING" &&
@@ -2621,6 +2991,7 @@ export default class ChallengeService {
                 bracket = resolveDeadBranches(bracket);
                 await this.store.setPlayerStatus(tx, challengeId, loser, "ELIMINATED");
                 let currentMatchId = challenge.current_match_id;
+                let tableReadyAt = challenge.table_ready_at;
                 for (const next of playableMatches(bracket)) {
                     if (!next.playerA || !next.playerB) continue;
                     const exists = await this.store.getMatchForNode(tx,
@@ -2631,7 +3002,15 @@ export default class ChallengeService {
                         nodeId: next.id,
                         playerIds: [next.playerA, next.playerB]
                     });
-                    if (!currentMatchId) currentMatchId = match.id;
+                    currentMatchId = match.id;
+                    tableReadyAt = new Date(now).toISOString();
+                    if (typeof this.store.resetPlayerEntered ===
+                            "function") {
+                        await this.store.resetPlayerEntered(tx,
+                            challengeId, next.playerA);
+                        await this.store.resetPlayerEntered(tx,
+                            challengeId, next.playerB);
+                    }
                 }
                 const complete = isComplete(bracket);
                 let champion = null;
@@ -2667,6 +3046,7 @@ export default class ChallengeService {
                 const updated = await this.store.updateChallenge(tx, challengeId, {
                     bracket,
                     current_match_id: currentMatchId,
+                    table_ready_at: tableReadyAt,
                     status: complete ? "COMPLETED" : "PLAYING",
                     winner_id: complete ? champion : null,
                     completed_at: complete ? new Date(now).toISOString() : null
@@ -2709,6 +3089,45 @@ export default class ChallengeService {
         });
     }
 
+    // ---- engine result (P0-1): the ONLY production caller
+    // of recordResult. MatchSettlementService delegates here
+    // for a challenge_id match; the winner is the server
+    // simulation's / forfeit funnel's, never a client's.
+
+    async recordMatchResult({ matchId, winnerId, now = Date.now(),
+        requireAbandonedBy = null, requireIdleSince = null }) {
+        if (!matchId || !winnerId) {
+            return fail(CHALLENGE_REASONS.NOT_FOUND);
+        }
+        const match = await this.store.withTransaction(async (tx) =>
+            typeof this.store.getMatchById === "function"
+                ? this.store.getMatchById(tx, matchId) : null);
+        if (!match || !match.challengeId) {
+            return fail(CHALLENGE_REASONS.NOT_FOUND,
+                { detail: "not a challenge match" });
+        }
+        if (!match.playerIds.includes(winnerId)) {
+            return fail(CHALLENGE_REASONS.NOT_PARTICIPANT,
+                { detail: "winner is not seated at that match" });
+        }
+        if (match.status === "FINISHED" &&
+            match.winnerId !== winnerId) {
+            return fail(CHALLENGE_REASONS.RESULT_CONFLICT, { matchId });
+        }
+        const outcome = await this.recordResult({
+            challengeId: match.challengeId,
+            winnerId,
+            reporterId: winnerId,
+            bracketMatchId: match.nodeId || null,
+            now,
+            engineMatchId: matchId,
+            requireAbandonedBy,
+            requireIdleSince
+        });
+        return { ...outcome, matchId,
+            challengeId: match.challengeId };
+    }
+
     // ---- rematch: a fresh challenge with the same terms ----
 
     async rematch({ challengeId, userId, now = Date.now() }) {
@@ -2747,6 +3166,7 @@ export default class ChallengeService {
 
     async expireSweep({ now = Date.now() } = {}) {
         const expired = [];
+        const resolved = [];
         await this.store.withTransaction(async (tx) => {
             const open = await this.store.listOpen(tx);
             for (const challenge of open) {
@@ -2761,7 +3181,58 @@ export default class ChallengeService {
                 expired.push(locked.id);
             }
         });
-        return { ok: true, expired };
+        // P0-1: IN_PROGRESS / PLAYING past their deadline are
+        // resolved too - a filled challenge whose players
+        // never enter (or whose match was cancelled / went
+        // stale) must not lock escrow forever. Each challenge
+        // resolves in its own transaction; one failure is
+        // logged and never blocks the rest of the sweep. A
+        // finished match whose challenge never settled (the
+        // engine hook was lost to a restart) is reconciled
+        // from the match row's recorded winner first.
+        const active = typeof this.store.listActive === "function"
+            ? await this.store.withTransaction(async (tx) =>
+                this.store.listActive(tx))
+            : [];
+        for (const challenge of active) {
+            try {
+                const matches = await this.store.withTransaction(
+                    async (tx) => this._matches(tx, challenge.id)) || [];
+                const finished = matches.find((m) =>
+                    m.status === "FINISHED" && m.winnerId &&
+                    (challenge.category === CATEGORIES.BRACKET
+                        ? !(challenge.bracket?.matches || [])
+                            .find((n) => n.id === m.nodeId)?.resolved
+                        : challenge.current_match_id === m.id));
+                if (finished) {
+                    const outcome = await this.recordMatchResult({
+                        matchId: finished.id,
+                        winnerId: finished.winnerId, now });
+                    if (outcome.ok) {
+                        resolved.push(challenge.id);
+                        continue;
+                    }
+                }
+                const readyAt = new Date(
+                    challenge.table_ready_at || 0).getTime();
+                const cancelled = matches.some((m) =>
+                    m.status === "CANCELLED" &&
+                    (challenge.category !== CATEGORIES.BRACKET ||
+                        !(challenge.bracket?.matches || [])
+                            .find((n) => n.id === m.nodeId)?.resolved));
+                if (!cancelled && now < readyAt + NO_SHOW_MS) {
+                    continue;
+                }
+                const outcome = await this.resolveNoShow({
+                    challengeId: challenge.id, now });
+                if (outcome.ok) resolved.push(challenge.id);
+            } catch (error) {
+                console.error(
+                    "[challenges] expiry resolution failed for " +
+                    `challenge ${challenge.id}: ${error.message}`);
+            }
+        }
+        return { ok: true, expired, resolved };
     }
 
     // ---- reads ----
@@ -2797,8 +3268,11 @@ export default class ChallengeService {
                 (pl.userId || pl.user_id) === viewerId)) {
             return fail(CHALLENGE_REASONS.NOT_FOUND);
         }
+        const matches = await this.store.withTransaction(async (tx) =>
+            this._matches(tx, challengeId));
         return { ok: true,
-            challenge: publicChallenge(row, players, viewerId) };
+            challenge: publicChallenge(row, players, viewerId,
+                matches) };
     }
 
     // The player's own challenge history: every challenge
@@ -2817,7 +3291,10 @@ export default class ChallengeService {
         for (const row of rows) {
             const players = await this.store.withTransaction(async (tx) =>
                 this.store.getPlayers(tx, row.id));
-            const challenge = publicChallenge(row, players, userId);
+            const matches = await this.store.withTransaction(
+                async (tx) => this._matches(tx, row.id));
+            const challenge = publicChallenge(row, players, userId,
+                matches);
             challenge.result = row.status === "COMPLETED"
                 ? (row.winner_id === userId ? "WON" : "LOST")
                 : null;
