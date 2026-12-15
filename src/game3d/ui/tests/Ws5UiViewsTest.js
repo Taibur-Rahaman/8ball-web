@@ -831,9 +831,14 @@ section("F. ReplaysView render + flows + no money data");
 
     // Share.
     await view.shareReplay();
-    check("F9 sharing mints a token link, and the link is the API path",
+    // RE-BASELINED 2026-12-15 (P1-4 recipient UI): the
+    // minted link is the page link the recipient opens
+    // (#replay-share=<token>), not the raw API path that
+    // showed them JSON. The API path still parses when
+    // pasted (ShareSlowMoTest A2).
+    check("F9 sharing mints a token link, and the link is the page link",
         client.calls.includes("share:m-123") &&
-        allText(view.element).includes("/api/replays/share/tok-abc"));
+        allText(view.element).includes("/#replay-share=tok-abc"));
 
     // Coach.
     await view.loadCoach();

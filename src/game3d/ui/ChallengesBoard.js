@@ -98,6 +98,11 @@ export default class ChallengesBoard {
      *   lands. Receives the SERVER's challenge after create/join.
      * @param {Function} [options.onMatchReady] - (challenge) => void,
      *   fired when a join/create auto-starts a table.
+     * @param {Function} [options.onEnterMatch] - (challenge,
+     *   matchId, matchStatus) => void, fired by the ENTER
+     *   TABLE button after the server marked the player
+     *   entered and returned THEIR match id (P0-1). main3d
+     *   readies it through the existing paidMatch:ready path.
      * @param {Document} [options.document]
      */
     constructor(options = {}) {
@@ -107,6 +112,7 @@ export default class ChallengesBoard {
             onBack = null,
             onChallengePosted = null,
             onMatchReady = null,
+            onEnterMatch = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -115,6 +121,7 @@ export default class ChallengesBoard {
         this.onBack = onBack;
         this.onChallengePosted = onChallengePosted;
         this.onMatchReady = onMatchReady;
+        this.onEnterMatch = onEnterMatch;
         this.doc = doc;
 
         this.challenges = [];
@@ -450,6 +457,50 @@ export default class ChallengesBoard {
 
     }
 
+    async _enter(challenge) {
+
+        if (!this.challengeClient || this._acting.has(challenge.id) ||
+                typeof this.challengeClient.enter !== "function") {
+            return;
+        }
+
+        this._acting.add(challenge.id);
+        this._render();
+
+        const result = await this.challengeClient.enter(challenge.id);
+
+        this._acting.delete(challenge.id);
+
+        if (!result.ok) {
+            this._setStatus(`Could not enter your table: ${result.reason}`);
+            await this.refresh();
+            return;
+        }
+
+        const matchId = result.matchId ||
+            (result.challenge && result.challenge.viewerMatchId) ||
+            challenge.viewerMatchId ||
+            (challenge.category !== "BRACKET"
+                ? challenge.currentMatchId : null);
+
+        if (!matchId) {
+            this._setStatus(
+                "Your table is not ready yet - refresh in a moment.");
+            await this.refresh();
+            return;
+        }
+
+        this._setStatus("Entering your table…");
+        if (typeof this.onEnterMatch === "function") {
+            this.onEnterMatch(result.challenge || challenge, matchId,
+                result.matchStatus ||
+                (result.challenge &&
+                    result.challenge.viewerMatchStatus) ||
+                challenge.viewerMatchStatus || null);
+        }
+
+    }
+
     async _rematch(challenge) {
 
         if (!this.challengeClient || this._acting.has(challenge.id)) {
@@ -602,6 +653,25 @@ export default class ChallengesBoard {
             cancel.disabled = this._acting.has(challenge.id);
             cancel.addEventListener("click", () => this._cancel(challenge));
             row.appendChild(cancel);
+            hasButtons = true;
+        }
+
+        // P0-1 ENTER: a filled challenge the viewer is seated
+        // in. Server canEnter/viewerMatchId decides (bracket:
+        // their node's match); a flagless fixture falls back
+        // to currentMatchId for non-bracket tables only.
+        const canEnter = typeof challenge.canEnter === "boolean"
+            ? challenge.canEnter
+            : (mine && challenge.category !== "BRACKET" &&
+                Boolean(challenge.currentMatchId) &&
+                (challenge.status === "IN_PROGRESS" ||
+                    challenge.status === "PLAYING"));
+        if (canEnter) {
+            const enter = el("button", "p3d-btn", "ENTER TABLE");
+            enter.type = "button";
+            enter.disabled = this._acting.has(challenge.id);
+            enter.addEventListener("click", () => this._enter(challenge));
+            row.appendChild(enter);
             hasButtons = true;
         }
 

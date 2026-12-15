@@ -1,4 +1,6 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
+import { parseShareToken, shareLinkFor } from "./shareLink.js";
 
 // ============================================================
 // REPLAYS VIEW (2026-12-13, WS5 UI)
@@ -22,13 +24,34 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 // at all): the server decides who may see a replay - only a
 // player seated in the match - and what a coach line says.
 //
-// ---- NO RE-SIMULATION ----
+// ---- 3D RE-RENDER, NO RE-SIMULATION ----
 // A replay restores what the server recorded: the ordered
 // shot list, each shot's direction, power, spin, potted balls
-// and foul. Stepping through shots walks that record; it does
-// not re-run physics and does not re-render the 3D table.
-// Slow-mo stretches the last recorded shot at the factor the
-// server returns (0.25), split into its recorded phases.
+// and foul. PLAY FULL MATCH IN 3D / PLAY IN 3D re-render that
+// record on a real 3D table (Replay3DPlayer, dynamically
+// imported on first tap): each shot plays its server clip
+// frames - recorded pre/post-shot tables, eased between - in
+// order, skipping shots with no recorded table. It does not
+// re-run physics and never claims to; the 2D clip player
+// stays as the no-WebGL fallback. Slow-mo animates the last
+// shot's clip frames (the same best-shot clip player) at the
+// factor the server returns (0.25), naming the phase each
+// frame is in, with play/pause/step; 3D speed includes that
+// 0.25x.
+//
+// ---- SHARED REPLAYS (the recipient) ----
+// A share link (<origin>/#replay-share=<token>, shareLink.js)
+// opens this view in recipient mode: loadShared() consumes
+// the token through getSharedReplay and the recipient watches
+// the same shot list + clip player + slow-mo + 3D re-render
+// (full-match clip reads go through the token too), with both
+// players' names masked (first three + ###) and no share /
+// coach / best-shot actions - those stay seated-only. The
+// token-scoped clip/slow-mo reads are the recipient's; the
+// seated reads would refuse someone who never sat there.
+// Unknown, expired and revoked tokens answer identically on
+// the server (no oracle), so the message here is honest
+// about all three instead of pretending to know which.
 //
 // ---- NO MONEY ON THIS SCREEN ----
 // A replay shows names, shots and the result - never a stake,
@@ -170,6 +193,21 @@ const CSS = `
     text-align: center;
 }
 .p3d-replays__ball--cue { background: #F5F2EA; }
+.p3d-replays__stage {
+    width: 100%;
+    height: min(440px, 58vh);
+    min-height: 240px;
+    margin: 8px auto;
+    border: 1px solid var(--rp-line);
+    border-radius: 10px;
+    background: #0b0d11;
+    overflow: hidden;
+}
+.p3d-replays__stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
 .p3d-replays__status {
     min-height: 18px;
     font-family: var(--rp-body);
@@ -319,21 +357,107 @@ export function clipFrameText(clip, frameIndex) {
         `${(clip.durationMs / 1000).toFixed(2)}s`;
 }
 
+/**
+ * The honest recipient-facing line for a failed shared-replay
+ * read. Pure. The server deliberately answers unknown,
+ * expired and revoked tokens identically (REPLAY_NOT_FOUND,
+ * no oracle), so that line names all three rather than
+ * guessing; 503 UNAVAILABLE is the pre-migration server (the
+ * share-token table is not there yet) and says so.
+ */
+export function sharedReplayProblem(result) {
+    const reason = result && result.reason;
+    const status = result && result.status;
+    if (reason === "UNAUTHENTICATED" || status === 401) {
+        return "Sign in first, then tap TRY AGAIN — a shared " +
+            "replay opens for a signed-in player with the link.";
+    }
+    if (reason === "UNAVAILABLE" || status === 503) {
+        return "Sharing is not available on the server yet " +
+            "(it answers 503). The link itself may be fine — " +
+            "try again after the next update.";
+    }
+    if (reason === "RATE_LIMITED" || status === 429) {
+        return "Too many share-link tries just now. Wait a " +
+            "little, then tap TRY AGAIN.";
+    }
+    if (reason === "REPLAY_NOT_FOUND" ||
+            reason === "SHARE_NOT_FOUND") {
+        return "This share link is no longer available. It may " +
+            "have expired, been revoked by a player in the " +
+            "match, or never existed — ask the sender for a " +
+            "fresh link.";
+    }
+    return "That shared replay could not be loaded. Check " +
+        "the link, then tap TRY AGAIN.";
+}
+
+/** One caption line for the 3D player. Pure. */
+export function replay3DCaption(session, shotCount) {
+    if (!session) {
+        return "";
+    }
+    const shot = session.shotNumber ?? "—";
+    const of = session.mode === "match" && shotCount
+        ? ` of ${shotCount}` : "";
+    const secs = (Math.max(0, session.tMs || 0) / 1000).toFixed(1);
+    const total = session.clip &&
+        Number.isFinite(session.clip.durationMs)
+        ? ` / ${(session.clip.durationMs / 1000).toFixed(1)}s` : "";
+    return `3D replay · shot ${shot}${of} · ${secs}s${total}` +
+        (session.phase ? ` · ${session.phase}` : "") +
+        (session.speed && session.speed !== 1
+            ? ` · ${session.speed}×` : "");
+}
+
 export default class ReplaysView {
 
     /**
      * @param {object} options
-     * @param {object} options.ws5Client - getReplay()/getSlowMoLastShot()/shareReplay()/revokeReplayShares()/getCoach()
+     * @param {object} options.ws5Client - getReplay()/getSlowMoLastShot()/shareReplay()/revokeReplayShares()/getCoach()/getSharedReplay()/getSharedShotClip()/getSharedSlowMo()
      * @param {Function} [options.onBack]
      * @param {Document} [options.document]
+     * @param {Function} [options.setIntervalFn] - clip timer
+     *   seam (tests); the global setInterval otherwise.
+     * @param {Function} [options.clearIntervalFn] - ditto.
+     * @param {Function} [options.createReplay3DPlayer] - test seam;
+     *   default dynamically imports Replay3DPlayer
+     * @param {Function} [options.now] - test seam (ms clock)
+     * @param {Function} [options.requestFrame] - test seam
+     * @param {Function} [options.cancelFrame] - test seam
      */
     constructor(options = {}) {
         const {
             ws5Client = null,
             onBack = null,
+            setIntervalFn = (fn, ms) => setInterval(fn, ms),
+            clearIntervalFn = (id) => clearInterval(id),
+            createReplay3DPlayer = null,
+            now = null,
+            requestFrame = null,
+            cancelFrame = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
+
+        this._setInterval = setIntervalFn;
+        this._clearInterval = clearIntervalFn;
+        this._createReplay3DPlayer = createReplay3DPlayer;
+        this._now = typeof now === "function"
+            ? now : () => Date.now();
+        this._requestFrame = typeof requestFrame === "function"
+            ? requestFrame
+            : (fn) => (typeof requestAnimationFrame === "function"
+                ? requestAnimationFrame(fn)
+                : setTimeout(() => fn(this._now()), 16));
+        this._cancelFrame = typeof cancelFrame === "function"
+            ? cancelFrame
+            : (id) => {
+                if (typeof cancelAnimationFrame === "function") {
+                    cancelAnimationFrame(id);
+                }
+                clearTimeout(id);
+            };
 
         this.ws5Client = ws5Client;
         this.onBack = onBack;
@@ -353,7 +477,29 @@ export default class ReplaysView {
         this.clip = null;
         this.clipFrame = 0;
         this._clipTimer = null;
+        // Clip playback speed: 1 for a shot/best clip, the
+        // server's slow-mo factor (0.25) while slow-mo plays.
+        this.clipSpeed = 1;
+        this.clipMode = "clip";
+        // Recipient mode: a share token opened this replay.
+        // Names mask, seated-only actions hide, clip/slow-mo
+        // reads go through the token.
+        this.sharedMode = false;
+        this.sharedToken = null;
+        this.sharedError = null;
         this.share = null;
+        // 3D re-render session (Replay3DPlayer): null when the
+        // stage is closed. _clipCache memoises per-shot clip
+        // specs for the loaded match (null = no recorded
+        // table, skipped honestly in full-match playback).
+        this.play3d = null;
+        this._player3d = null;
+        this._showStage3d = false;
+        this._stage3dEl = null;
+        this._caption3dEl = null;
+        this._clipCache = new Map();
+        this._play3dToken = 0;
+        this._finished3d = false;
         this.currentShot = 0;
         this.state = "idle";
         this.error = null;
@@ -396,6 +542,7 @@ export default class ReplaysView {
         this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
+            this.stop3D();
             if (typeof this.onBack === "function") {
                 this.onBack();
             }
@@ -406,6 +553,13 @@ export default class ReplaysView {
         this.bodyEl = el("div", "p3d-replays__body");
         this.statusEl = el("div", "p3d-replays__status");
         this.statusEl.setAttribute?.("aria-live", "polite");
+
+        // Persistent 3D stage host: created once and re-appended
+        // by _render, so re-renders never destroy the WebGL
+        // canvas the player owns inside it.
+        this._stage3dEl = el("div", "p3d-replays__stage");
+        this._stage3dEl.setAttribute?.(
+            "aria-label", "3D replay table");
 
         this.card.append(head, this.bodyEl, this.statusEl);
         this.element.appendChild(this.card);
@@ -431,22 +585,37 @@ export default class ReplaysView {
 
     _nameOf(userId) {
         if (!this.replay || !Array.isArray(this.replay.players)) {
-            return typeof userId === "string" ? userId.slice(0, 8) : "Player";
+            return this.sharedMode
+                ? "Player"
+                : (typeof userId === "string"
+                    ? userId.slice(0, 8) : "Player");
         }
         const found = this.replay.players.find(
             (p) => p.userId === userId);
         if (found && found.username) {
-            return found.username;
+            // A recipient is a stranger to both players: both
+            // names mask, exactly as an opponent's does
+            // in-match. The seated player's own screen keeps
+            // full names.
+            return this.sharedMode
+                ? (maskUsername(found.username) || "Player")
+                : found.username;
         }
-        return typeof userId === "string" ? userId.slice(0, 8) : "Player";
+        return this.sharedMode
+            ? "Player"
+            : (typeof userId === "string"
+                ? userId.slice(0, 8) : "Player");
     }
 
-    /** The share link for a minted token: the API path, with the
-     *  site origin in front when the page has one. */
+    /** The share link for a minted token: the page link the
+     *  recipient opens (token in the fragment, shareLink.js),
+     *  with the site origin in front when the page has one.
+     *  It used to be the raw API path, which showed the
+     *  recipient JSON instead of the replay. */
     shareLink(token) {
         const origin = (typeof location !== "undefined" &&
             location && location.origin) ? location.origin : "";
-        return `${origin}/api/replays/share/${token}`;
+        return shareLinkFor(token, origin);
     }
 
     /**
@@ -456,6 +625,9 @@ export default class ReplaysView {
      * a failed list leaves the id entry working.
      */
     async refresh() {
+        if (this.sharedMode && this.sharedToken) {
+            return this.loadShared(this.sharedToken);
+        }
         await this.loadList();
         if (this.matchId) {
             return this.load(this.matchId);
@@ -550,6 +722,7 @@ export default class ReplaysView {
                 return loaded;
             }
         }
+        this.stop3D();
         const result = await this._call(
             () => this.ws5Client.getBestShotClip(id));
         if (!result || !result.ok || !result.clip) {
@@ -563,7 +736,10 @@ export default class ReplaysView {
         }
         this._stopClip();
         this.clip = result.clip;
+        this._clipCache.set(result.clip.shotNumber, result.clip);
         this.clipFrame = 0;
+        this.clipSpeed = 1;
+        this.clipMode = "best";
         const shots = Array.isArray(this.replay.shots)
             ? this.replay.shots : [];
         const at = shots.findIndex(
@@ -599,6 +775,8 @@ export default class ReplaysView {
         if (this._pending) {
             return this._pending;
         }
+        this.stop3D();
+        this._clipCache.clear();
         this.state = "loading";
         this._render();
         this._pending = (async () => {
@@ -617,12 +795,17 @@ export default class ReplaysView {
                 return { ok: false, reason: this.error };
             }
             this.matchId = id;
+            this.sharedMode = false;
+            this.sharedToken = null;
+            this.sharedError = null;
             this.replay = result.replay;
             this.coach = null;
             this.slowMo = null;
             this._stopClip();
             this.clip = null;
             this.clipFrame = 0;
+            this.clipSpeed = 1;
+            this.clipMode = "clip";
             this.share = null;
             this.currentShot = 0;
             this.state = "idle";
@@ -636,20 +819,179 @@ export default class ReplaysView {
         return this._pending;
     }
 
-    /** Slow-mo of the last shot of the loaded replay. */
+    /**
+     * Recipient entry: consume a share token (or a pasted
+     * share link) and watch that replay. Never throws; every
+     * failure lands in sharedError with the honest line for
+     * its state (signed-out / expired-or-revoked-or-unknown /
+     * 503 pre-migration / rate-limited), and the token is
+     * kept so TRY AGAIN works after signing in - the boot
+     * deep link wipes it from the address bar.
+     */
+    async loadShared(input) {
+        // A different match is coming in through the token:
+        // stop any 3D playback and drop the per-shot clip
+        // cache (keyed by shot number only), exactly as
+        // load() does for a seated match change.
+        this.stop3D();
+        this._clipCache.clear();
+        const token = parseShareToken(
+            typeof input === "string" ? input : "");
+        this.sharedMode = true;
+        if (!token) {
+            this.sharedToken = null;
+            this.sharedError =
+                "That is not a share link. Paste the whole " +
+                "link the sender gave you.";
+            this.state = "error";
+            this.error = "SHARE_LINK_INVALID";
+            this._render();
+            return { ok: false, reason: "SHARE_LINK_INVALID" };
+        }
+        this.sharedToken = token;
+        if (!this.ws5Client ||
+                typeof this.ws5Client.getSharedReplay !==
+                    "function") {
+            this.sharedError = sharedReplayProblem(
+                { reason: "UNAVAILABLE", status: 503 });
+            this.state = "error";
+            this.error = "NO_CLIENT";
+            this._render();
+            return { ok: false, reason: "NO_CLIENT" };
+        }
+        this.state = "loading";
+        this.sharedError = null;
+        this._render();
+        const result = await this._call(
+            () => this.ws5Client.getSharedReplay(token));
+        if (!result || !result.ok || !result.replay) {
+            this.state = "error";
+            this.error = (result && result.reason) ||
+                "REQUEST_FAILED";
+            this.sharedError = sharedReplayProblem(result);
+            this._status(this.sharedError, "bad");
+            this._render();
+            return { ok: false, reason: this.error,
+                status: result && result.status };
+        }
+        this.replay = result.replay;
+        this.matchId = result.replay.matchId || "";
+        this.coach = null;
+        this.slowMo = null;
+        this.share = null;
+        this._stopClip();
+        this.clip = null;
+        this.clipFrame = 0;
+        this.clipSpeed = 1;
+        this.clipMode = "clip";
+        this.currentShot = 0;
+        this.state = "idle";
+        this.error = null;
+        this.sharedError = null;
+        this._status(
+            "Shared replay — names are masked, and it shows " +
+            "shots only, never a stake or a payout.", "good");
+        this._render();
+        return { ok: true };
+    }
+
+    /** Leaves recipient mode for the player's own replays. */
+    async exitShared() {
+        this.stop3D();
+        this._clipCache.clear();
+        this.sharedMode = false;
+        this.sharedToken = null;
+        this.sharedError = null;
+        this.replay = null;
+        this.matchId = "";
+        this.slowMo = null;
+        this._stopClip();
+        this.clip = null;
+        this.state = "idle";
+        this.error = null;
+        this._status("", "");
+        return this.refresh();
+    }
+
+    /**
+     * Slow-mo of the last shot, actually played: the answer
+     * carries the last shot's clip spec, and the clip player
+     * animates its frames at slowMoFactor speed (play/pause/
+     * step on the same controls), naming each frame's phase.
+     * An older server without the clip in the answer is
+     * covered by fetching the shot clip directly; a last
+     * shot with no recorded table says so instead of
+     * animating a fabricated one. Recipients read through
+     * the token; seated players through their match.
+     */
     async slowMoLastShot() {
         if (!this.replay) {
-            return;
+            return { ok: false, reason: "NO_REPLAY" };
         }
-        const result = await this._call(
-            () => this.ws5Client.getSlowMoLastShot(this.matchId));
+        const result = await this._call(() =>
+            this.sharedMode && this.sharedToken &&
+                    typeof this.ws5Client.getSharedSlowMo ===
+                        "function"
+                ? this.ws5Client.getSharedSlowMo(this.sharedToken)
+                : this.ws5Client.getSlowMoLastShot(this.matchId));
         if (!result || !result.ok) {
             this._status(
                 `Slow-mo could not be loaded: ${result && result.reason}`, "bad");
-            return;
+            return { ok: false, reason: result && result.reason };
         }
         this.slowMo = result;
-        this._render();
+        let clip = result.clip || null;
+        if (!clip && result.shot &&
+                Number.isInteger(result.shot.n) &&
+                !result.clipError) {
+            const fetched = await this._call(() =>
+                this.sharedMode && this.sharedToken &&
+                        typeof this.ws5Client.getSharedShotClip ===
+                            "function"
+                    ? this.ws5Client.getSharedShotClip(
+                        this.sharedToken, result.shot.n)
+                    : (typeof this.ws5Client.getShotClip ===
+                            "function"
+                        ? this.ws5Client.getShotClip(
+                            this.matchId, result.shot.n)
+                        : { ok: false, reason: "NO_CLIENT" }));
+            if (fetched && fetched.ok && fetched.clip) {
+                clip = fetched.clip;
+            }
+        }
+        if (clip && Array.isArray(clip.frames) &&
+                clip.frames.length > 0) {
+            this._stopClip();
+            this.clip = clip;
+            if (Number.isInteger(clip.shotNumber)) {
+                this._clipCache.set(clip.shotNumber, clip);
+            }
+            this.clipFrame = 0;
+            this.clipMode = "slowmo";
+            this.clipSpeed =
+                Number.isFinite(result.slowMoFactor) &&
+                    result.slowMoFactor > 0
+                    ? result.slowMoFactor
+                    : 0.25;
+            const shots = Array.isArray(this.replay.shots)
+                ? this.replay.shots : [];
+            const at = shots.findIndex(
+                (shot) => shot.n === clip.shotNumber);
+            if (at !== -1) {
+                this.currentShot = at;
+            }
+            this._render();
+            // Play it: tapping SLOW-MO means watch it move.
+            // PAUSE / frame-step are on the player below.
+            this.toggleClipPlay();
+        } else {
+            this._status(
+                "Slow-mo has no recorded table for the last " +
+                "shot, so there is nothing honest to animate.",
+                "bad");
+            this._render();
+        }
+        return { ok: true, playing: Boolean(clip) };
     }
 
     /**
@@ -668,8 +1010,14 @@ export default class ReplaysView {
             this._status("No recorded shot to clip.", "bad");
             return;
         }
-        const result = await this._call(
-            () => this.ws5Client.getShotClip(this.matchId, shot.n));
+        this.stop3D();
+        const result = await this._call(() =>
+            this.sharedMode && this.sharedToken &&
+                    typeof this.ws5Client.getSharedShotClip ===
+                        "function"
+                ? this.ws5Client.getSharedShotClip(
+                    this.sharedToken, shot.n)
+                : this.ws5Client.getShotClip(this.matchId, shot.n));
         if (!result || !result.ok || !result.clip) {
             this._status(
                 `Clip could not be loaded: ${result && result.reason}`, "bad");
@@ -677,13 +1025,16 @@ export default class ReplaysView {
         }
         this._stopClip();
         this.clip = result.clip;
+        this._clipCache.set(result.clip.shotNumber, result.clip);
         this.clipFrame = 0;
+        this.clipSpeed = 1;
+        this.clipMode = "clip";
         this._render();
     }
 
     _stopClip() {
         if (this._clipTimer !== null) {
-            clearInterval(this._clipTimer);
+            this._clearInterval(this._clipTimer);
             this._clipTimer = null;
         }
     }
@@ -693,6 +1044,9 @@ export default class ReplaysView {
         if (!this.clip || !Array.isArray(this.clip.frames) ||
             this.clip.frames.length === 0) {
             return;
+        }
+        if (this.play3d && this.play3d.playing) {
+            this.pause3D();
         }
         if (this._clipTimer !== null) {
             this._stopClip();
@@ -704,7 +1058,12 @@ export default class ReplaysView {
         }
         const fps = Number.isFinite(this.clip.fps) && this.clip.fps > 0
             ? this.clip.fps : 12;
-        this._clipTimer = setInterval(() => {
+        // Slow-mo is the same player at a stretched frame
+        // interval: factor 0.25 shows each frame four times
+        // as long, phases and all.
+        const speed = Number.isFinite(this.clipSpeed) &&
+            this.clipSpeed > 0 ? this.clipSpeed : 1;
+        this._clipTimer = this._setInterval(() => {
             if (this.clipFrame >= this.clip.frames.length - 1) {
                 this._stopClip();
                 this._render();
@@ -712,7 +1071,7 @@ export default class ReplaysView {
             }
             this.clipFrame += 1;
             this._render();
-        }, Math.round(1000 / fps));
+        }, Math.round(1000 / (fps * speed)));
         this._render();
     }
 
@@ -724,7 +1083,344 @@ export default class ReplaysView {
         this._stopClip();
         this.clipFrame = Math.max(0, Math.min(
             this.clip.frames.length - 1, this.clipFrame + delta));
+        if (this.play3d && this.play3d.clip === this.clip) {
+            const frame = this.clip.frames[this.clipFrame];
+            this.play3d.tMs = frame ? frame.tMs : 0;
+        }
         this._render();
+    }
+
+    // --------------------------------------------------------
+    // 3D re-render playback (defect B)
+    // --------------------------------------------------------
+
+    /** Lazily builds the 3D player; null when WebGL/the chunk
+     *  is unavailable (the 2D clip player remains). */
+    async _ensurePlayer3D() {
+        if (this._player3d) {
+            return this._player3d;
+        }
+        this._showStage3d = true;
+        this._render();
+        try {
+            const create = this._createReplay3DPlayer ||
+                (async (host) => {
+                    const { default: Replay3DPlayer } =
+                        await import("./Replay3DPlayer.js");
+                    return new Replay3DPlayer(host);
+                });
+            this._player3d = await create(this._stage3dEl);
+        } catch {
+            this._player3d = null;
+            this._showStage3d = false;
+            this._status(
+                "3D replay isn't available on this device — " +
+                "the 2D clip below still works.", "bad");
+            this._render();
+            return null;
+        }
+        if (this._player3d &&
+            typeof this._player3d.resize === "function") {
+            this._player3d.resize();
+        }
+        return this._player3d;
+    }
+
+    /** One shot's clip spec, memoised; null = cannot render
+     *  (no recorded table / fetch failed). Never throws. */
+    async _clipForShot3D(shot) {
+        if (!shot || !Number.isInteger(shot.n)) {
+            return null;
+        }
+        if (this._clipCache.has(shot.n)) {
+            return this._clipCache.get(shot.n);
+        }
+        const result = await this._call(() =>
+            this.sharedMode && this.sharedToken &&
+                    typeof this.ws5Client.getSharedShotClip ===
+                        "function"
+                ? this.ws5Client.getSharedShotClip(
+                    this.sharedToken, shot.n)
+                : this.ws5Client.getShotClip(this.matchId, shot.n));
+        const clip = result && result.ok && result.clip &&
+            Array.isArray(result.clip.frames)
+            ? result.clip : null;
+        this._clipCache.set(shot.n, clip);
+        return clip;
+    }
+
+    _draw3D() {
+        const session = this.play3d;
+        if (!session || !this._player3d || !session.clip) {
+            return;
+        }
+        const shots = Array.isArray(this.replay?.shots)
+            ? this.replay.shots : [];
+        const frame = this._player3d.draw(
+            session.clip, session.tMs, shots[session.shotIndex]);
+        if (frame && frame.phase) {
+            session.phase = frame.phase;
+        }
+        if (this._caption3dEl) {
+            this._caption3dEl.textContent =
+                replay3DCaption(session, shots.length);
+        }
+    }
+
+    _schedule3D(token) {
+        const session = this.play3d;
+        if (!session || !session.playing ||
+            token !== this._play3dToken) {
+            return;
+        }
+        session.frameId = this._requestFrame(() => {
+            if (token !== this._play3dToken || !this.play3d ||
+                !this.play3d.playing) {
+                return;
+            }
+            this._tick3D(token);
+        });
+    }
+
+    _tick3D(token) {
+        const session = this.play3d;
+        if (!session || !session.clip) {
+            return;
+        }
+        if (this.doc && this.doc.hidden) {
+            this.pause3D();
+            return;
+        }
+        const nowMs = this._now();
+        const dt = Math.max(0, nowMs - session.lastNow);
+        session.lastNow = nowMs;
+        session.tMs += dt * session.speed;
+        const duration = Number.isFinite(session.clip.durationMs)
+            ? session.clip.durationMs : 0;
+        if (session.tMs < duration) {
+            this._draw3D();
+            this._schedule3D(token);
+            return;
+        }
+        session.tMs = duration;
+        this._draw3D();
+        if (session.mode === "match") {
+            // Advance (fetching the next clip) without letting
+            // fetch time eat into the next shot's timeline.
+            session.playing = false;
+            this._advanceMatch3D(session.shotIndex + 1, token);
+        } else {
+            session.playing = false;
+            this._render();
+        }
+    }
+
+    /** Moves full-match playback to the next renderable shot
+     *  at/after `fromIndex`; finishes honestly at the end. */
+    async _advanceMatch3D(fromIndex, token) {
+        const shots = Array.isArray(this.replay?.shots)
+            ? this.replay.shots : [];
+        for (let i = fromIndex; i < shots.length; i += 1) {
+            if (token !== this._play3dToken || !this.play3d) {
+                return { ok: false, reason: "STOPPED" };
+            }
+            const clip = await this._clipForShot3D(shots[i]);
+            if (token !== this._play3dToken || !this.play3d) {
+                return { ok: false, reason: "STOPPED" };
+            }
+            if (!clip) {
+                this.play3d.skipped.push(shots[i].n);
+                continue;
+            }
+            this.currentShot = i;
+            Object.assign(this.play3d, {
+                shotIndex: i,
+                shotNumber: shots[i].n,
+                clip,
+                tMs: 0,
+                phase: "aim",
+                playing: true,
+                lastNow: this._now()
+            });
+            this.clip = clip;
+            this.clipFrame = 0;
+            this._render();
+            this._draw3D();
+            this._schedule3D(token);
+            return { ok: true, shotNumber: shots[i].n };
+        }
+        const skipped = this.play3d ? this.play3d.skipped : [];
+        this.play3d = null;
+        this._finished3d = true;
+        this._showStage3d = Boolean(this._player3d);
+        this._status(
+            "3D replay finished." +
+            (skipped.length > 0
+                ? ` Shot${skipped.length === 1 ? "" : "s"} ` +
+                  `${skipped.join(", ")} had no recorded table ` +
+                  "and could not be re-rendered."
+                : ""), "good");
+        this._render();
+        return { ok: true, finished: true, skipped };
+    }
+
+    /**
+     * Plays the whole recorded match on the 3D table, shot by
+     * shot from shot 1. Resumes a paused full-match session.
+     */
+    async playFullMatch3D() {
+        if (!this.replay) {
+            return { ok: false, reason: "NO_REPLAY" };
+        }
+        if (this.play3d && this.play3d.mode === "match" &&
+            !this.play3d.playing && this.play3d.clip) {
+            return this.resume3D();
+        }
+        const player = await this._ensurePlayer3D();
+        if (!player) {
+            return { ok: false, reason: "NO_3D" };
+        }
+        this._stopClip();
+        this._finished3d = false;
+        const token = ++this._play3dToken;
+        this.play3d = {
+            mode: "match", shotIndex: 0, shotNumber: null,
+            clip: null, tMs: 0, phase: "aim", speed: 1,
+            playing: false, lastNow: this._now(),
+            skipped: [], frameId: null
+        };
+        this._showStage3d = true;
+        this._status("Playing the full match in 3D…", "good");
+        return this._advanceMatch3D(0, token);
+    }
+
+    /** Plays the currently loaded clip on the 3D table. */
+    async playClip3D() {
+        if (!this.replay) {
+            return { ok: false, reason: "NO_REPLAY" };
+        }
+        if (!this.clip) {
+            await this.loadClip();
+            if (!this.clip) {
+                return { ok: false, reason: "NO_CLIP" };
+            }
+        }
+        const player = await this._ensurePlayer3D();
+        if (!player) {
+            return { ok: false, reason: "NO_3D" };
+        }
+        this._stopClip();
+        const shots = Array.isArray(this.replay.shots)
+            ? this.replay.shots : [];
+        const at = shots.findIndex(
+            (shot) => shot.n === this.clip.shotNumber);
+        const duration = Number.isFinite(this.clip.durationMs)
+            ? this.clip.durationMs : 0;
+        const resumeAt = this.play3d &&
+            this.play3d.mode === "clip" &&
+            this.play3d.clip === this.clip &&
+            this.play3d.tMs < duration
+            ? this.play3d.tMs : 0;
+        const token = ++this._play3dToken;
+        this.play3d = {
+            mode: "clip",
+            shotIndex: at === -1 ? this.currentShot : at,
+            shotNumber: this.clip.shotNumber,
+            clip: this.clip, tMs: resumeAt, phase: "aim",
+            // A slow-mo clip re-rendered in 3D keeps its
+            // factor speed unless a 3D session already chose
+            // a speed for this clip.
+            speed: this.play3d
+                ? this.play3d.speed
+                : (this.clipMode === "slowmo" &&
+                        Number.isFinite(this.clipSpeed) &&
+                        this.clipSpeed > 0
+                    ? this.clipSpeed : 1),
+            playing: true, lastNow: this._now(),
+            skipped: [], frameId: null
+        };
+        this._showStage3d = true;
+        this._render();
+        this._draw3D();
+        this._schedule3D(token);
+        return { ok: true };
+    }
+
+    pause3D() {
+        if (!this.play3d) {
+            return { ok: false, reason: "NO_SESSION" };
+        }
+        this.play3d.playing = false;
+        if (this.play3d.frameId !== null) {
+            this._cancelFrame(this.play3d.frameId);
+            this.play3d.frameId = null;
+        }
+        this._render();
+        return { ok: true };
+    }
+
+    resume3D() {
+        if (!this.play3d || !this.play3d.clip) {
+            return { ok: false, reason: "NO_SESSION" };
+        }
+        const duration = Number.isFinite(
+            this.play3d.clip.durationMs)
+            ? this.play3d.clip.durationMs : 0;
+        if (this.play3d.tMs >= duration) {
+            this.play3d.tMs = 0;
+        }
+        this.play3d.playing = true;
+        this.play3d.lastNow = this._now();
+        const token = ++this._play3dToken;
+        this._render();
+        this._draw3D();
+        this._schedule3D(token);
+        return { ok: true };
+    }
+
+    /** Skips to the next shot in full-match 3D playback. */
+    async nextShot3D() {
+        if (!this.play3d || this.play3d.mode !== "match") {
+            return { ok: false, reason: "NO_SESSION" };
+        }
+        if (this.play3d.frameId !== null) {
+            this._cancelFrame(this.play3d.frameId);
+        }
+        const token = ++this._play3dToken;
+        this.play3d.playing = false;
+        return this._advanceMatch3D(
+            this.play3d.shotIndex + 1, token);
+    }
+
+    /** Cycles 1x -> 0.5x -> 0.25x (slow-mo) -> 2x. */
+    cycleSpeed3D() {
+        if (!this.play3d) {
+            return { ok: false, reason: "NO_SESSION" };
+        }
+        const speeds = [1, 0.5, 0.25, 2];
+        const at = speeds.indexOf(this.play3d.speed);
+        this.play3d.speed = speeds[(at + 1) % speeds.length];
+        this.play3d.lastNow = this._now();
+        this._render();
+        this._draw3D();
+        return { ok: true, speed: this.play3d.speed };
+    }
+
+    /** Stops 3D playback and closes the stage. The player (and
+     *  its WebGL context) is kept for the next tap. */
+    stop3D() {
+        this._play3dToken += 1;
+        if (this.play3d && this.play3d.frameId !== null) {
+            this._cancelFrame(this.play3d.frameId);
+        }
+        const wasActive = Boolean(this.play3d || this._showStage3d);
+        this.play3d = null;
+        this._finished3d = false;
+        this._showStage3d = false;
+        if (wasActive && this.bodyEl) {
+            this._render();
+        }
+        return { ok: true };
     }
 
     /** Mints a share token for the loaded replay. */
@@ -812,85 +1508,142 @@ export default class ReplaysView {
         const el = (t, c, x) => this._el(t, c, x);
         this.bodyEl.replaceChildren();
 
-        // ---- your matches (the list is the entry point) ----
-        this.bodyEl.appendChild(
-            el("div", "p3d-replays__section", "YOUR MATCHES"));
-        if (!Array.isArray(this.matches)) {
+        // ---- recipient mode head ----
+        if (this.sharedMode) {
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__section", "SHARED REPLAY"));
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__line p3d-replays__dim",
-                    "Loading your recorded matches…"));
-        } else if (this.matches.length === 0) {
-            this.bodyEl.appendChild(
-                el("div", "p3d-replays__line p3d-replays__dim",
-                    "No recorded matches yet — finish a match " +
-                    "and its replay will be here."));
-        } else {
-            for (const summary of this.matches) {
-                const node = el("div", "p3d-replays__shot");
-                node.appendChild(
-                    el("div", "p3d-replays__line",
-                        matchSummaryLine(summary)));
-                const row = el("div", "p3d-replays__row");
-                const watch = el("button", "p3d-btn", "WATCH");
-                watch.type = "button";
-                watch.addEventListener("click", () =>
-                    this.load(summary.matchId));
-                row.appendChild(watch);
-                if (summary.bestShot) {
-                    const best = el("button", "p3d-btn",
-                        "BEST SHOT CLIP");
-                    best.type = "button";
-                    best.addEventListener("click", () =>
-                        this.loadBestClip(summary.matchId));
-                    row.appendChild(best);
-                }
-                node.appendChild(row);
-                this.bodyEl.appendChild(node);
+                    "Someone shared this match with you. Names " +
+                    "are masked; it shows shots only — never a " +
+                    "stake or a payout."));
+            const sharedRow = el("div", "p3d-replays__row");
+            if (this.sharedToken) {
+                const again = el("button", "p3d-btn", "TRY AGAIN");
+                again.type = "button";
+                again.addEventListener("click", () =>
+                    this.loadShared(this.sharedToken));
+                sharedRow.appendChild(again);
             }
-            if (Number.isInteger(this.matchesNextOffset)) {
-                const moreRow = el("div", "p3d-replays__row");
-                const more = el("button", "p3d-btn", "LOAD MORE");
-                more.type = "button";
-                more.addEventListener("click", () =>
-                    this.loadMoreList());
-                moreRow.appendChild(more);
-                if (Number.isInteger(this.matchesTotal)) {
-                    moreRow.appendChild(
-                        el("div",
-                            "p3d-replays__line p3d-replays__dim",
-                            `Showing ${this.matches.length} of ` +
-                            `${this.matchesTotal}`));
-                }
-                this.bodyEl.appendChild(moreRow);
+            const mine = el("button", "p3d-btn", "MY REPLAYS");
+            mine.type = "button";
+            mine.addEventListener("click", () => this.exitShared());
+            sharedRow.appendChild(mine);
+            this.bodyEl.appendChild(sharedRow);
+            if (this.sharedError) {
+                this.bodyEl.appendChild(
+                    el("div", "p3d-replays__line", this.sharedError));
             }
         }
 
-        // ---- pick a match ----
-        this.bodyEl.appendChild(
-            el("div", "p3d-replays__section", "WATCH A MATCH"));
-        this.bodyEl.appendChild(
-            el("div", "p3d-replays__line p3d-replays__dim",
-                "Only a player who sat at the table can open its " +
-                "replay. Find a match id in your match history."));
-        const form = el("div", "p3d-replays__row");
-        this.matchInput = el("input", "p3d-replays__input");
-        this.matchInput.type = "text";
-        this.matchInput.placeholder = "Match id";
-        this.matchInput.setAttribute?.("aria-label", "Match id");
-        if (this.matchId) {
-            this.matchInput.value = this.matchId;
-        }
-        this.matchInput.addEventListener("keydown", (event) => {
-            if (event && event.key === "Enter") {
-                this.load(this.matchInput.value);
+        if (!this.sharedMode) {
+            // ---- your matches (the list is the entry point) ----
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__section", "YOUR MATCHES"));
+            if (!Array.isArray(this.matches)) {
+                this.bodyEl.appendChild(
+                    el("div", "p3d-replays__line p3d-replays__dim",
+                        "Loading your recorded matches…"));
+            } else if (this.matches.length === 0) {
+                this.bodyEl.appendChild(
+                    el("div", "p3d-replays__line p3d-replays__dim",
+                        "No recorded matches yet — finish a match " +
+                        "and its replay will be here."));
+            } else {
+                for (const summary of this.matches) {
+                    const node = el("div", "p3d-replays__shot");
+                    node.appendChild(
+                        el("div", "p3d-replays__line",
+                            matchSummaryLine(summary)));
+                    const row = el("div", "p3d-replays__row");
+                    const watch = el("button", "p3d-btn", "WATCH");
+                    watch.type = "button";
+                    watch.addEventListener("click", () =>
+                        this.load(summary.matchId));
+                    row.appendChild(watch);
+                    if (summary.bestShot) {
+                        const best = el("button", "p3d-btn",
+                            "BEST SHOT CLIP");
+                        best.type = "button";
+                        best.addEventListener("click", () =>
+                            this.loadBestClip(summary.matchId));
+                        row.appendChild(best);
+                    }
+                    node.appendChild(row);
+                    this.bodyEl.appendChild(node);
+                }
+                if (Number.isInteger(this.matchesNextOffset)) {
+                    const moreRow = el("div", "p3d-replays__row");
+                    const more = el("button", "p3d-btn", "LOAD MORE");
+                    more.type = "button";
+                    more.addEventListener("click", () =>
+                        this.loadMoreList());
+                    moreRow.appendChild(more);
+                    if (Number.isInteger(this.matchesTotal)) {
+                        moreRow.appendChild(
+                            el("div",
+                                "p3d-replays__line p3d-replays__dim",
+                                `Showing ${this.matches.length} of ` +
+                                `${this.matchesTotal}`));
+                    }
+                    this.bodyEl.appendChild(moreRow);
+                }
             }
-        });
-        const loadButton = el("button", "p3d-btn", "LOAD REPLAY");
-        loadButton.type = "button";
-        loadButton.addEventListener("click", () =>
-            this.load(this.matchInput.value));
-        form.append(this.matchInput, loadButton);
-        this.bodyEl.appendChild(form);
+
+            // ---- pick a match ----
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__section", "WATCH A MATCH"));
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__line p3d-replays__dim",
+                    "Only a player who sat at the table can open its " +
+                    "replay. Find a match id in your match history."));
+            const form = el("div", "p3d-replays__row");
+            this.matchInput = el("input", "p3d-replays__input");
+            this.matchInput.type = "text";
+            this.matchInput.placeholder = "Match id";
+            this.matchInput.setAttribute?.("aria-label", "Match id");
+            if (this.matchId) {
+                this.matchInput.value = this.matchId;
+            }
+            this.matchInput.addEventListener("keydown", (event) => {
+                if (event && event.key === "Enter") {
+                    this.load(this.matchInput.value);
+                }
+            });
+            const loadButton = el("button", "p3d-btn", "LOAD REPLAY");
+            loadButton.type = "button";
+            loadButton.addEventListener("click", () =>
+                this.load(this.matchInput.value));
+            form.append(this.matchInput, loadButton);
+            this.bodyEl.appendChild(form);
+
+            // ---- watch a shared replay (recipient entry) ----
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__section",
+                    "WATCH A SHARED REPLAY"));
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__line p3d-replays__dim",
+                    "Paste a share link someone sent you. You " +
+                    "do not need to have played in the match."));
+            const shareForm = el("div", "p3d-replays__row");
+            this.shareInput = el("input", "p3d-replays__input");
+            this.shareInput.type = "text";
+            this.shareInput.placeholder = "Share link";
+            this.shareInput.setAttribute?.("aria-label",
+                "Share link");
+            this.shareInput.addEventListener("keydown", (event) => {
+                if (event && event.key === "Enter") {
+                    this.loadShared(this.shareInput.value);
+                }
+            });
+            const watchShared = el("button", "p3d-btn",
+                "WATCH SHARED");
+            watchShared.type = "button";
+            watchShared.addEventListener("click", () =>
+                this.loadShared(this.shareInput.value));
+            shareForm.append(this.shareInput, watchShared);
+            this.bodyEl.appendChild(shareForm);
+        }
 
         if (this.state === "loading") {
             this.bodyEl.appendChild(
@@ -900,7 +1653,7 @@ export default class ReplaysView {
         }
 
         if (this.state === "error" || !this.replay) {
-            if (this.state === "error") {
+            if (this.state === "error" && !this.sharedMode) {
                 this.bodyEl.appendChild(
                     el("div", "p3d-replays__line",
                         "That replay could not be loaded. Check the " +
@@ -916,12 +1669,17 @@ export default class ReplaysView {
         this.bodyEl.appendChild(
             el("div", "p3d-replays__section", "THE MATCH"));
         const players = (replay.players || [])
-            .map((p) => p.username || String(p.userId || "").slice(0, 8));
+            .map((p, i) => this.sharedMode
+                ? (maskUsername(p.username) || `Player ${i + 1}`)
+                : (p.username ||
+                    String(p.userId || "").slice(0, 8)));
         this.bodyEl.appendChild(
             el("div", "p3d-replays__line",
                 players.length > 0
                     ? players.join(" vs ")
-                    : `Match ${replay.matchId || this.matchId}`));
+                    : (this.sharedMode
+                        ? "Shared match"
+                        : `Match ${replay.matchId || this.matchId}`)));
         this.bodyEl.appendChild(
             el("div", "p3d-replays__line p3d-replays__dim",
                 `${shots.length} shot${shots.length === 1 ? "" : "s"}` +
@@ -940,11 +1698,13 @@ export default class ReplaysView {
             const stepRow = el("div", "p3d-replays__row");
             const prev = el("button", "p3d-btn", "◀ PREV SHOT");
             prev.type = "button";
-            prev.disabled = this.currentShot <= 0;
+            prev.disabled = this.currentShot <= 0 ||
+                Boolean(this.play3d && this.play3d.playing);
             prev.addEventListener("click", () => this._step(-1));
             const next = el("button", "p3d-btn", "NEXT SHOT ▶");
             next.type = "button";
-            next.disabled = this.currentShot >= shots.length - 1;
+            next.disabled = this.currentShot >= shots.length - 1 ||
+                Boolean(this.play3d && this.play3d.playing);
             next.addEventListener("click", () => this._step(1));
             stepRow.append(prev, next);
             stepRow.appendChild(
@@ -977,27 +1737,123 @@ export default class ReplaysView {
         clipButton.disabled = shots.length === 0;
         clipButton.addEventListener("click", () => this.loadClip());
         actions.appendChild(clipButton);
-        const bestClipButton = el("button", "p3d-btn",
-            "BEST SHOT CLIP");
-        bestClipButton.type = "button";
-        bestClipButton.disabled = shots.length === 0;
-        bestClipButton.addEventListener("click", () =>
-            this.loadBestClip());
-        actions.appendChild(bestClipButton);
-        const coachButton = el("button", "p3d-btn", "SHOT COACH");
-        coachButton.type = "button";
-        coachButton.addEventListener("click", () => this.loadCoach());
-        actions.append(slowMoButton, shareButton, coachButton);
+        actions.appendChild(slowMoButton);
+        // Full-match 3D is offered to recipients too: its
+        // per-shot clip reads go through the share token in
+        // recipient mode (_clipForShot3D), seated reads
+        // otherwise - the same clip specs either way.
+        const full3dButton = el("button", "p3d-btn",
+            this.play3d && this.play3d.mode === "match" &&
+                !this.play3d.playing
+                ? "RESUME 3D MATCH"
+                : "PLAY FULL MATCH IN 3D");
+        full3dButton.type = "button";
+        full3dButton.disabled = shots.length === 0;
+        full3dButton.addEventListener("click", () =>
+            this.playFullMatch3D());
+        actions.appendChild(full3dButton);
+        if (!this.sharedMode) {
+            // Best-shot, share-mint and coach are seated-only
+            // reads; a recipient tapping them could only ever
+            // collect NOT_A_PLAYER, so they are not offered.
+            const bestClipButton = el("button", "p3d-btn",
+                "BEST SHOT CLIP");
+            bestClipButton.type = "button";
+            bestClipButton.disabled = shots.length === 0;
+            bestClipButton.addEventListener("click", () =>
+                this.loadBestClip());
+            actions.appendChild(bestClipButton);
+            const coachButton = el("button", "p3d-btn",
+                "SHOT COACH");
+            coachButton.type = "button";
+            coachButton.addEventListener("click", () =>
+                this.loadCoach());
+            actions.append(shareButton, coachButton);
+        }
         this.bodyEl.appendChild(actions);
+
+        // ---- 3D re-render stage ----
+        if (this._showStage3d && this._stage3dEl) {
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__section", "3D REPLAY"));
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__line p3d-replays__dim",
+                    "Re-rendered from the recorded tables before " +
+                    "and after each shot — ball paths between " +
+                    "recorded positions are interpolated, not " +
+                    "re-simulated."));
+            this._caption3dEl = el("div", "p3d-replays__line",
+                replay3DCaption(this.play3d, shots.length) ||
+                (this._finished3d
+                    ? "3D replay finished — final table."
+                    : "Setting up the 3D table…"));
+            this.bodyEl.appendChild(this._caption3dEl);
+            // Re-append the persistent host (canvas survives).
+            this.bodyEl.appendChild(this._stage3dEl);
+            if (this._player3d &&
+                typeof this._player3d.resize === "function") {
+                this._player3d.resize();
+            }
+            const row3d = el("div", "p3d-replays__row");
+            const toggle3d = el("button", "p3d-btn",
+                this.play3d && this.play3d.playing
+                    ? "PAUSE 3D" : "RESUME 3D");
+            toggle3d.type = "button";
+            toggle3d.disabled = !this.play3d;
+            toggle3d.addEventListener("click", () => {
+                if (this.play3d && this.play3d.playing) {
+                    this.pause3D();
+                } else {
+                    this.resume3D();
+                }
+            });
+            row3d.appendChild(toggle3d);
+            if (this.play3d && this.play3d.mode === "match") {
+                const next3d = el("button", "p3d-btn",
+                    "NEXT SHOT 3D");
+                next3d.type = "button";
+                next3d.addEventListener("click", () =>
+                    this.nextShot3D());
+                row3d.appendChild(next3d);
+            }
+            const speed3d = el("button", "p3d-btn",
+                `SPEED ${this.play3d ? this.play3d.speed : 1}×`);
+            speed3d.type = "button";
+            speed3d.disabled = !this.play3d;
+            speed3d.addEventListener("click", () =>
+                this.cycleSpeed3D());
+            row3d.appendChild(speed3d);
+            const stop3d = el("button", "p3d-btn", "STOP 3D");
+            stop3d.type = "button";
+            stop3d.addEventListener("click", () => this.stop3D());
+            row3d.appendChild(stop3d);
+            this.bodyEl.appendChild(row3d);
+            if (this.play3d && this.play3d.clip && this._player3d) {
+                this._draw3D();
+            }
+        } else {
+            this._caption3dEl = null;
+        }
 
         // ---- slow-mo ----
         if (this.slowMo) {
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__section", "SLOW-MO · LAST SHOT"));
+            const slowFrame = this.clipMode === "slowmo" &&
+                    this.clip && Array.isArray(this.clip.frames)
+                ? this.clip.frames[Math.min(
+                    this.clipFrame, this.clip.frames.length - 1)]
+                : null;
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__line",
                     `${this.slowMo.slowMoFactor ?? 0.25}× speed · ` +
-                    `phases: ${(this.slowMo.phases || []).join(" → ")}`));
+                    `phases: ${(this.slowMo.phases || [])
+                        .map((phase) => slowFrame &&
+                                slowFrame.phase === phase
+                            ? `[${phase}]` : phase)
+                        .join(" → ")}` +
+                    (slowFrame
+                        ? ` · now: ${slowFrame.phase}` : "")));
             if (this.slowMo.shot) {
                 this.bodyEl.appendChild(
                     el("div", "p3d-replays__shot",
@@ -1012,11 +1868,14 @@ export default class ReplaysView {
                 Math.min(this.clipFrame, this.clip.frames.length - 1)];
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__section",
-                    this.clip.isBest
-                        ? "BEST SHOT CLIP" +
-                            (Number.isFinite(this.clip.score)
-                                ? ` · ${this.clip.score}/100` : "")
-                        : "SHOT CLIP"));
+                    this.clipMode === "slowmo"
+                        ? `SLOW-MO CLIP · ${this.clipSpeed}×`
+                        : (this.clip.isBest
+                            ? "BEST SHOT CLIP" +
+                                (Number.isFinite(this.clip.score)
+                                    ? ` · ${this.clip.score}/100`
+                                    : "")
+                            : "SHOT CLIP")));
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__line",
                     clipFrameText(this.clip, this.clipFrame)));
@@ -1048,10 +1907,21 @@ export default class ReplaysView {
                 place(el("div", "p3d-replays__ball",
                     String(ball.number)), ball.x, ball.z);
             }
-            this.bodyEl.appendChild(table);
+            if (!this._showStage3d) {
+                this.bodyEl.appendChild(table);
+            }
             const clipRow = el("div", "p3d-replays__row");
+            const play3d = el("button", "p3d-btn", "PLAY IN 3D");
+            play3d.type = "button";
+            play3d.addEventListener("click", () =>
+                this.playClip3D());
+            clipRow.appendChild(play3d);
             const play = el("button", "p3d-btn",
-                this._clipTimer !== null ? "PAUSE CLIP" : "PLAY CLIP");
+                this.clipMode === "slowmo"
+                    ? (this._clipTimer !== null
+                        ? "PAUSE SLOW-MO" : "PLAY SLOW-MO")
+                    : (this._clipTimer !== null
+                        ? "PAUSE CLIP" : "PLAY CLIP"));
             play.type = "button";
             play.addEventListener("click", () => this.toggleClipPlay());
             const prevFrame = el("button", "p3d-btn", "◀ FRAME");

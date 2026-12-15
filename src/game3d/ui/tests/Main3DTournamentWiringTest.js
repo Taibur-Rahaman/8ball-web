@@ -816,12 +816,15 @@ section("K. a bracket event opens no table");
 {
     // ONE route from a bracket into a game. Before G3 there were
     // two - the button and the automatic entry - which is exactly
-    // how they drift apart.
+    // how they drift apart. P0-1 (15 Dec 2026) adds a SECOND
+    // legitimate site: the challenge board's ENTER TABLE tap
+    // (challengesBoard onEnterMatch), also player-action only.
+    // The pin is exactly two, both onEnterMatch handlers.
     const readySites = (main.match(
         /network\.readyPaidMatch\(/g) || []).length;
 
-    check("K1 main3d readies a tournament match in ONE place",
-        readySites === 1,
+    check("K1 main3d readies in exactly two player-tap places (tournament + challenge ENTER)",
+        readySites === 2,
         `found ${readySites} call sites`);
 
     check("K2 that place is onEnterMatch",

@@ -134,6 +134,7 @@ export function createLazyView({ load, viewState = null,
         },
         refresh: delegate("refresh"),
         load: delegate("load"),
+        loadShared: delegate("loadShared"),
         open: delegate("open"),
         preload() {
             return ensure();

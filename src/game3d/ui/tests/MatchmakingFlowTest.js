@@ -558,6 +558,26 @@ for (const [code, expected] of [
             === "SERVER_ERROR" &&
         searchFailureKey({ error: "COMPLIANCE" })
             === "SERVER_ERROR");
+
+    // ---- audit fix batch 2: join refusals keep their reason ----
+    check("D13l AUTO_MATCH_OFF surfaces as itself, not SERVER_ERROR",
+        searchFailureKey({ code: "AUTO_MATCH_OFF",
+            reason: "AUTO_MATCH_OFF" }) === "AUTO_MATCH_OFF" &&
+        FEEDBACK.AUTO_MATCH_OFF.text.includes("Auto-matching is off"));
+    check("D13m INSUFFICIENT_BALANCE surfaces as itself",
+        searchFailureKey({ code: "INSUFFICIENT_BALANCE",
+            reason: "INSUFFICIENT_BALANCE" }) ===
+            "INSUFFICIENT_BALANCE");
+    check("D13n BOT_FILL_ONLY surfaces as itself",
+        searchFailureKey({ code: "BOT_FILL_ONLY",
+            reason: "BOT_FILL_ONLY" }) === "BOT_FILL_ONLY" &&
+        FEEDBACK.BOT_FILL_ONLY.text.length > 0);
+    check("D13o the three refusal texts are distinct from "
+        + "SERVER_ERROR and each other",
+        new Set([FEEDBACK.AUTO_MATCH_OFF.text,
+            FEEDBACK.INSUFFICIENT_BALANCE.text,
+            FEEDBACK.BOT_FILL_ONLY.text,
+            FEEDBACK.SERVER_ERROR.text]).size === 4);
 }
 
 // ---- D13k THE REFUSAL AS THE PLAYER ACTUALLY SEES IT ----

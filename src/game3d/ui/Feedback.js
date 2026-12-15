@@ -157,6 +157,21 @@ export const FEEDBACK = Object.freeze({
         text: "Registration for this tournament has closed.",
         persist: true
     },
+    // Matchmaking join refusals (stable server codes, mapped
+    // in AppShell.searchFailureKey). Each names the action
+    // that changes the outcome; none is a server fault.
+    AUTO_MATCH_OFF: {
+        tone: TONE.WARN,
+        text: "Auto-matching is off. Turn it on in profile " +
+            "settings, or play via a challenge or a friend.",
+        persist: true
+    },
+    BOT_FILL_ONLY: {
+        tone: TONE.WARN,
+        text: "This account cannot enter paid matches " +
+            "against other players.",
+        persist: true
+    },
 
     // ---- the server ----
     //

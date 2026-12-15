@@ -389,6 +389,49 @@ section("I. private compose + invitee card (Wave 6)");
         calls.length === 1 && calls[0] === "ch-private");
 }
 
+section("J. ENTER TABLE on a filled challenge (P0-1)");
+
+{
+    const filled = openChallenge({
+        id: "ch-filled", status: "IN_PROGRESS", slotsFilled: 2,
+        currentMatchId: "match-9", viewerMatchId: "match-9",
+        viewerMatchStatus: "WAITING", canEnter: true,
+        canJoin: false, canCancel: false,
+        players: [
+            { userId: "alice", seat: 1, status: "JOINED" },
+            { userId: "me", seat: 2, status: "JOINED" }]
+    });
+    const calls = [];
+    const entered = [];
+    const client = {
+        async list() { return { ok: true, challenges: [] }; },
+        async mine() { return { ok: true, challenges: [filled] }; },
+        async enter(id) {
+            calls.push(id);
+            return { ok: true, matchId: "match-9",
+                matchStatus: "WAITING", challenge: filled };
+        }
+    };
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument(),
+        onEnterMatch: (challenge, matchId, matchStatus) =>
+            entered.push([challenge.id, matchId, matchStatus])
+    });
+    await board.refresh();
+    check("J1 filled challenge offers ENTER TABLE, not JOIN",
+        buttons(board, "ENTER TABLE").length === 1 &&
+        buttons(board, "JOIN").length === 0);
+    buttons(board, "ENTER TABLE")[0].click();
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    check("J2 ENTER calls the enter endpoint once",
+        calls.length === 1 && calls[0] === "ch-filled");
+    check("J3 onEnterMatch receives the server match id to ready",
+        entered.length === 1 && entered[0][1] === "match-9" &&
+        entered[0][2] === "WAITING",
+        JSON.stringify(entered));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;

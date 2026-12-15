@@ -126,6 +126,7 @@ import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
 import AccountClient from "../network/AccountClient.js";
 import ForgotPasswordView from "./ui/ForgotPasswordView.js";
 import ResetPasswordView, { readResetToken } from "./ui/ResetPasswordView.js";
+import { readShareTokenFromHash } from "./ui/shareLink.js";
 import VerifyEmailView from "./ui/VerifyEmailView.js";
 import TournamentSession, {
     TOURNAMENT_STATE, TERMINAL_STATES
@@ -933,33 +934,64 @@ function changePreference(patch) {
                 settingsView.setStatus("Saved to your account.");
             }
         } else if (settingsView) {
+            // The failed patch is persisted as a dirty
+            // pending patch (PreferencesClient) and retried
+            // on boot, sign-in and Settings entry.
             settingsView.setStatus(
                 "Saved on this device. Account sync will " +
-                "retry next sign-in.");
+                "retry automatically.");
         }
 
     }).catch(() => {});
 
 }
 
-/** Fetches the account copy after sign-in or refresh. */
+/**
+ * Fetches the account copy after sign-in or refresh.
+ * Runs on boot, on sign-in/token refresh and on Settings
+ * entry - the three moments a dirty pending patch is
+ * retried. The retry goes FIRST: a failed PATCH persisted
+ * its patch (PreferencesClient), and reading the stale
+ * account copy before retrying it is what used to revert
+ * the player's local choice. If the retry still fails, the
+ * pending patch is overlaid on the account read, so the
+ * account-first order can never revert a choice that is
+ * still waiting to sync.
+ */
 function refreshAccountPreferences() {
 
     if (!AuthClient.accessToken) {
         return Promise.resolve(null);
     }
 
-    return PreferencesClient.get().then((result) => {
+    return PreferencesClient.retryPending()
+        .then((retry) => {
 
-        if (result && result.ok) {
-            accountPreferences =
-                normalizePreferences(result.preferences);
-            applyEffectivePreferences();
-        }
+            if (retry && retry.ok && retry.preferences) {
+                // The retry's answer IS the fresh account
+                // copy; a GET would only re-read it.
+                accountPreferences =
+                    normalizePreferences(retry.preferences);
+                applyEffectivePreferences();
+                return retry;
+            }
 
-        return result;
+            return PreferencesClient.get().then((result) => {
 
-    }).catch(() => null);
+                if (result && result.ok) {
+                    accountPreferences = normalizePreferences({
+                        ...result.preferences,
+                        ...(PreferencesClient.pendingPatch() ||
+                            {})
+                    });
+                    applyEffectivePreferences();
+                }
+
+                return result;
+
+            });
+
+        }).catch(() => null);
 
 }
 
@@ -3084,11 +3116,36 @@ async function boot() {
             },
             onMatchReady: (challenge) => {
                 // A filled challenge already owns its table
-                // (ChallengeService created the match row). The
-                // table entry itself goes through the existing
-                // match flow; this only surfaces the state.
+                // (ChallengeService created the match row).
+                // Entry is the player's ENTER TABLE tap in MY
+                // CHALLENGES (never auto-seated at a paid
+                // table), exactly like the tournament PLAY
+                // button.
                 challengesBoard.setStatus(
-                    "Your challenge filled — table is ready.");
+                    "Your challenge filled — tap ENTER TABLE " +
+                    "in MY CHALLENGES.");
+                challengesBoard.refresh();
+            },
+            // P0-1 ENTER: the SAME readyPaidMatch the 1v1 lobby
+            // and tournament PLAY button use; the table opens
+            // on the server's paidGame:started and settlement
+            // runs through the one engine funnel.
+            onEnterMatch: (challenge, matchId, matchStatus) => {
+                if (!matchId) {
+                    return;
+                }
+                network.matchId = matchId;
+                ensureEngine();
+                if (matchStatus === "PLAYING") {
+                    // Already live (both readied): rejoin the
+                    // table view; socket sync restores state.
+                    viewState.show(VIEW.MATCH);
+                    return;
+                }
+                network.readyPaidMatch(matchId);
+                challengesBoard.setStatus(
+                    "At your table — waiting for your opponent " +
+                    "to enter.");
             }
         });
 
@@ -4612,6 +4669,32 @@ async function boot() {
                 // the page still works with the fragment in place
             }
             resetView.open(resetToken);
+        }
+
+        // A replay share link opens the recipient view the
+        // same way: token read once, wiped from the address
+        // bar (never left in history or a copied URL), and
+        // ReplaysView consumes it via getSharedReplay. The
+        // view keeps the token, so TRY AGAIN still works if
+        // the recipient has to sign in first. Guarded: a bad
+        // fragment must never stop the shell starting.
+        try {
+            const shareToken =
+                readShareTokenFromHash(window.location.hash);
+            if (shareToken) {
+                try {
+                    window.history.replaceState(null, "",
+                        window.location.pathname +
+                        window.location.search);
+                } catch {
+                    // the page still works with the fragment
+                }
+                viewState.show(VIEW.REPLAYS);
+                replaysView.loadShared(shareToken);
+            }
+        } catch (error) {
+            console.error("[replays] share link failed:",
+                error && error.message);
         }
 
         shell.start();

@@ -154,7 +154,19 @@ const Ws5Client = {
     // Revokes one link (its minter, or a seated player).
     revokeShareToken: (token) =>
         request(`/replays/share/${token}`, { method: "DELETE" }),
-    getSharedReplay: (token) => request(`/replays/share/${token}`),
+    // The recipient reads: the token is the audience proof,
+    // so a signed-in player who never sat at the table can
+    // watch the replay, play a shot clip and slow-mo the
+    // last shot. Unknown / expired / revoked tokens all
+    // answer REPLAY_NOT_FOUND; a pre-migration server (no
+    // token table yet) answers 503 UNAVAILABLE.
+    getSharedReplay: (token) =>
+        request(`/replays/share/${encodeURIComponent(token)}`),
+    getSharedShotClip: (token, shotNumber) =>
+        request(`/replays/share/${encodeURIComponent(token)}` +
+            `/clip/${shotNumber}`),
+    getSharedSlowMo: (token) =>
+        request(`/replays/share/${encodeURIComponent(token)}/slowmo`),
     getCoach: (matchId) => request(`/coach/${matchId}`),
 
     // ---- Drills ----

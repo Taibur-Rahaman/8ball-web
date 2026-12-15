@@ -94,7 +94,14 @@ const SEARCH_FAILURE_KEYS = Object.freeze({
     NOT_WAITING: "ROOM_UNAVAILABLE",
     NOT_A_PLAYER: "SERVER_ERROR",
     CANCEL_FAILED: "SERVER_ERROR",
-    COMPLIANCE_NOT_AVAILABLE: "MAINTENANCE"
+    COMPLIANCE_NOT_AVAILABLE: "MAINTENANCE",
+    // Join refusals the player can act on (audit fix batch
+    // 2): the socket catch passes these stable codes through
+    // instead of flattening them to SERVER_ERROR, and each
+    // maps to copy naming the action that changes it.
+    AUTO_MATCH_OFF: "AUTO_MATCH_OFF",
+    INSUFFICIENT_BALANCE: "INSUFFICIENT_BALANCE",
+    BOT_FILL_ONLY: "BOT_FILL_ONLY"
 });
 
 /** Every mapped value names a real catalogue entry. */
@@ -123,7 +130,10 @@ export function searchFailureKey(payload) {
 
     const code = typeof payload.reason === "string"
         ? payload.reason
-        : (typeof payload.error === "string" ? payload.error : null);
+        : (typeof payload.code === "string"
+            ? payload.code
+            : (typeof payload.error === "string"
+                ? payload.error : null));
 
     if (code !== null &&
         Object.prototype.hasOwnProperty.call(

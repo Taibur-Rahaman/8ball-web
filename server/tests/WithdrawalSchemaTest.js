@@ -1764,6 +1764,7 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
         "061_badges_avatars.sql",
@@ -1772,6 +1773,7 @@ try {
             // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
             // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
             // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+            // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
             // influencer (disabled-first), 063 preferences,
             // 064 venue-strictness key. No withdrawals column
             // or constraint touched by any of them.
@@ -1783,7 +1785,9 @@ try {
             "067_private_challenge_invite.sql",
             "068_replay_share_tokens.sql",
             "069_challenge_platform_fees.sql",
-            "070_revoked_share_token_index.sql"
+            "070_revoked_share_token_index.sql",
+            // Wave 12 (P0-2): clubs persistence.
+            "071_clubs_persistence.sql"
         ]),
         JSON.stringify(migrationFiles));
 

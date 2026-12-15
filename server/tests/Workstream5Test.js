@@ -485,7 +485,13 @@ console.log("E. clubs: create, join, chat, challenge, leaderboard");
 console.log("F. drills: scored, feeding the hidden-point interface");
 {
     const coins = new CoinsLedger(new FakeCoinDb());
-    const drills = new DrillService({ coins });
+    // Fake clock: completions start a per-user cooldown
+    // (audit fix batch 2), so back-to-back drills for U1
+    // advance past it instead of tripping DRILL_COOLDOWN.
+    let drillNow = Date.now();
+    const drills = new DrillService({
+        coins, now: () => drillNow
+    });
     check("F1 three drills on offer, 2 minutes each",
         drills.list().length === 3 &&
         drills.list().every((d) => d.durationMs === DRILL_DURATION_MS));
@@ -510,12 +516,14 @@ console.log("F. drills: scored, feeding the hidden-point interface");
         feed.length === 1 && feed[0].kind === "drill" &&
         feed[0].drill === "long-pot" && feed[0].score === 78 &&
         feed[0].userId === U1 && feed[0].subScores.safety === null);
+    drillNow += 61_000;
     const br = drills.start(U1, "break");
     const brDone = await drills.complete(br.drill.drillId, U1,
         { attempts: 5, pots: 2 });
     check("F8 a weak break drill scores low and pays nothing",
         brDone.ok && brDone.score === 40 && !brDone.passed &&
         brDone.rewardCoins === 0 && (await coins.balance(U1)) === 50);
+    drillNow += 61_000;
     const sf = drills.start(U1, "safety");
     const sfDone = await drills.complete(sf.drill.drillId, U1,
         { attempts: 4, successful: 3 });

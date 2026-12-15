@@ -13,14 +13,17 @@ import AuthClient from "./AuthClient.js";
 // here calculates any of them and nothing here can send one.
 //
 // The writes are create(), join(), cancel(), start(),
-// enter(), result(), noShow() and rematch(). create() posts
+// enter(), noShow() and rematch(). There is no result():
+// the winner is the server match engine's, never a client
+// claim (P0-1 removed the participant-reported result).
+// create() posts
 // a category, a whole-USDT entry fee and a bracket size the
 // server checks against its own fixed sets; the fee charged
 // comes from the challenge row the server reads. join() can
 // only ever charge the caller their own entry fee, cancel()
 // can only ever refund the caller's own challenge before it
-// starts, and result() can only name a seated player as the
-// winner of a challenge the caller is seated in.
+// starts, and enter() can only mark the caller present at
+// their own table (the server returns that match's id).
 //
 // Shaped like TournamentClient deliberately: same {ok, ...}
 // result, same never-throw contract, so a caller that already
@@ -141,13 +144,6 @@ const ChallengeClient = {
     enter(id) {
         return request(`/challenges/${encodeURIComponent(id)}/enter`, {
             method: "POST"
-        });
-    },
-
-    result(id, { winnerId, bracketMatchId = null }) {
-        return request(`/challenges/${encodeURIComponent(id)}/result`, {
-            method: "POST",
-            body: { winnerId, bracketMatchId }
         });
     },
 

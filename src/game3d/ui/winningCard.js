@@ -38,6 +38,8 @@ import { AVATARS, isAvatar } from "./avatars.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
+import { resolveBadge }
+    from "../../../shared/badges/badgeCatalogue.js";
 
 export const WINNING_CARD_WIDTH = 1080;
 export const WINNING_CARD_HEIGHT = 1350;
@@ -56,7 +58,13 @@ function featuredBadgeOf(payload, winner) {
     ];
     for (const c of candidates) {
         if (typeof c === "string" && c.trim()) {
-            return c.trim().slice(0, 40);
+            // Producers send the badge ID (the shape every
+            // other featuredBadge payload uses); the card
+            // prints the catalogue name, never the raw id.
+            // A string the catalogue does not know is a
+            // label already and prints as it came.
+            const badge = resolveBadge(c.trim());
+            return (badge ? badge.name : c.trim()).slice(0, 40);
         }
         if (c && typeof c === "object") {
             const label = str(c.name) || str(c.label) || str(c.id);

@@ -58,6 +58,309 @@ const section = (t) => console.log(`\n  -- ${t} --\n`);
 
 console.log("\nWALLET PANEL\n");
 
+// ============================================================
+// SOURCE TOKENIZER (sections E and L)
+// ============================================================
+//
+// Some wiring can only be inspected as source (main3d.js builds
+// a WebGL scene on import). That inspection must work on TOKENS,
+// not on regex-stripped text. The previous implementation
+// stripped comments, then templates, then strings, with five
+// regexes in sequence, and every order is wrong somewhere:
+//
+//   - a string containing "/*" ... "*/" deleted the real code
+//     between the two strings, so walletPanel.load(userId)
+//     placed there was invisible to the no-userId check;
+//   - a regex literal containing a quote (/'/) paired with the
+//     next quote in the file and deleted everything between;
+//   - a string containing " // " truncated the rest of its line;
+//   - a nested template (`${`walletPanel.load()`}`) left the
+//     inner text standing as if it were executable code, so a
+//     load() that exists only as text satisfied the refetch
+//     check;
+//   - and the checks themselves matched over a 400-character
+//     window, so `client: WalletClient` in the NEXT object
+//     satisfied the constructor check.
+//
+// All five were reproduced as mutants before this rewrite
+// (defect sweep 2026-12-15, agent D). The scanner below is a
+// single left-to-right pass that knows which state it is in -
+// code, comment, string, template text, template expression,
+// regex literal - so a delimiter inside one state is never read
+// as a delimiter of another. Template EXPRESSIONS are code and
+// are tokenized; template TEXT is not. A string token carries
+// its raw value, so `id: "wallet"` can be matched as data
+// without the string's contents ever being read as code.
+//
+// This is deliberately not a parser: it proves token sequences
+// and bracket structure, nothing about reachability. Section L
+// therefore also pins WHERE the sequence must sit (inside the
+// NAV_ITEMS array, inside the constructor's own object, inside
+// the wallet-entry block) instead of anywhere in the file.
+
+const REGEX_AFTER_KEYWORD = new Set([
+    "return", "typeof", "case", "in", "of", "delete", "void",
+    "throw", "new", "else", "do", "yield", "await"
+]);
+
+const PUNCT3 = [">>>=", "===", "!==", "...", "**=", "<<=", ">>=",
+    "&&=", "||=", "??=", ">>>" ];
+const PUNCT2 = ["=>", "==", "!=", "<=", ">=", "&&", "||", "??",
+    "?.", "++", "--", "+=", "-=", "*=", "/=", "%=", "**", "<<",
+    ">>", "&=", "|=", "^="];
+
+/** Tokens of executable source: {type, value}. */
+function tokenize(src) {
+    const tokens = [];
+    let i = 0;
+    const prev = () => tokens[tokens.length - 1];
+
+    // A "/" opens a regex only where a value cannot precede it.
+    const regexAllowed = () => {
+        const p = prev();
+        if (!p) return true;
+        if (p.type === "name") return REGEX_AFTER_KEYWORD.has(p.value);
+        if (p.type !== "punct") return false;
+        return !([")", "]", "}", "++", "--"].includes(p.value));
+    };
+
+    // Scan template TEXT from just after "`" or after the "}" of
+    // an expression. Emits nothing for the text itself; returns
+    // with i just past the closing "`", or just past "${" with
+    // the expression still to scan (signalled by the return).
+    function scanTemplateText() {
+        while (i < src.length) {
+            const c = src[i];
+            if (c === "\\") { i += 2; continue; }
+            if (c === "`") { i += 1; return "end"; }
+            if (c === "$" && src[i + 1] === "{") {
+                tokens.push({ type: "punct", value: "${" });
+                i += 2;
+                return "expr";
+            }
+            i += 1;
+        }
+        tokens.push({ type: "bad", value: "unterminated-template" });
+        return "end";
+    }
+
+    // Scan code. With stopAtBrace, returns after consuming the
+    // "}" that closes a template expression (emitted as a token).
+    function scanCode(stopAtBrace) {
+        let depth = 0;
+        while (i < src.length) {
+            const c = src[i];
+            const d = src[i + 1];
+
+            if (/\s/.test(c)) { i += 1; continue; }
+
+            if (c === "/" && d === "/") {
+                const e = src.indexOf("\n", i);
+                i = e < 0 ? src.length : e;
+                continue;
+            }
+            if (c === "/" && d === "*") {
+                const e = src.indexOf("*/", i + 2);
+                if (e < 0) {
+                    tokens.push({ type: "bad", value: "unterminated-comment" });
+                    i = src.length;
+                } else {
+                    i = e + 2;
+                }
+                continue;
+            }
+
+            if (c === '"' || c === "'") {
+                let j = i + 1;
+                let value = "";
+                while (j < src.length && src[j] !== c && src[j] !== "\n") {
+                    if (src[j] === "\\") {
+                        value += src.slice(j, j + 2);
+                        j += 2;
+                    } else {
+                        value += src[j];
+                        j += 1;
+                    }
+                }
+                if (src[j] !== c) {
+                    tokens.push({ type: "bad", value: "unterminated-string" });
+                }
+                tokens.push({ type: "string", value });
+                i = j + 1;
+                continue;
+            }
+
+            if (c === "`") {
+                tokens.push({ type: "punct", value: "`" });
+                i += 1;
+                let part = scanTemplateText();
+                while (part === "expr") {
+                    scanCode(true);
+                    part = scanTemplateText();
+                }
+                tokens.push({ type: "punct", value: "`" });
+                continue;
+            }
+
+            if (c === "/" && regexAllowed()) {
+                let j = i + 1;
+                let inClass = false;
+                let closed = false;
+                while (j < src.length && src[j] !== "\n") {
+                    const ch = src[j];
+                    if (ch === "\\") { j += 2; continue; }
+                    if (ch === "[") inClass = true;
+                    else if (ch === "]") inClass = false;
+                    else if (ch === "/" && !inClass) { closed = true; break; }
+                    j += 1;
+                }
+                if (!closed) {
+                    tokens.push({ type: "bad", value: "unterminated-regex" });
+                }
+                let k = j + 1;
+                while (k < src.length && /[a-z]/i.test(src[k])) k += 1;
+                tokens.push({
+                    type: "regex", value: src.slice(i + 1, j)
+                });
+                i = k;
+                continue;
+            }
+
+            if (/[A-Za-z_$]/.test(c)) {
+                let j = i + 1;
+                while (j < src.length && /[\w$]/.test(src[j])) j += 1;
+                tokens.push({ type: "name", value: src.slice(i, j) });
+                i = j;
+                continue;
+            }
+
+            if (/[0-9]/.test(c) ||
+                (c === "." && /[0-9]/.test(d || ""))) {
+                let j = i + 1;
+                while (j < src.length && /[\w.]/.test(src[j])) j += 1;
+                tokens.push({ type: "number", value: src.slice(i, j) });
+                i = j;
+                continue;
+            }
+
+            if (c === "{") depth += 1;
+            if (c === "}") {
+                if (stopAtBrace && depth === 0) {
+                    tokens.push({ type: "punct", value: "}" });
+                    i += 1;
+                    return;
+                }
+                depth -= 1;
+            }
+
+            const three = src.slice(i, i + 3);
+            const four = src.slice(i, i + 4);
+            if (PUNCT3.includes(four)) {
+                tokens.push({ type: "punct", value: four });
+                i += 4;
+            } else if (PUNCT3.includes(three)) {
+                tokens.push({ type: "punct", value: three });
+                i += 3;
+            } else if (PUNCT2.includes(src.slice(i, i + 2))) {
+                tokens.push({ type: "punct", value: src.slice(i, i + 2) });
+                i += 2;
+            } else {
+                tokens.push({ type: "punct", value: c });
+                i += 1;
+            }
+        }
+        if (stopAtBrace) {
+            tokens.push({ type: "bad", value: "unterminated-template-expr" });
+        }
+    }
+
+    scanCode(false);
+    return tokens;
+}
+
+const isTok = (t, type, value) =>
+    Boolean(t) && t.type === type &&
+    (value === undefined || t.value === value);
+
+/**
+ * Index of a token sequence, or -1. A spec entry is a string
+ * (a name or punct value) or {string: value} / {name: value}.
+ */
+function findSeq(tokens, spec, from = 0, to = tokens.length) {
+    outer:
+    for (let i = from; i + spec.length <= to; i++) {
+        for (let k = 0; k < spec.length; k++) {
+            const want = spec[k];
+            const t = tokens[i + k];
+            const ok = typeof want === "string"
+                ? (t.type === "name" || t.type === "punct") &&
+                    t.value === want
+                : isTok(t, Object.keys(want)[0],
+                    Object.values(want)[0]);
+            if (!ok) continue outer;
+        }
+        return i;
+    }
+    return -1;
+}
+
+const OPENERS = { "(": ")", "[": "]", "{": "}", "${": "}" };
+
+/** Index of the bracket closing the opener at `open`, or -1. */
+function matchingBracket(tokens, open) {
+    const stack = [];
+    for (let k = open; k < tokens.length; k++) {
+        const t = tokens[k];
+        if (t.type !== "punct") continue;
+        if (OPENERS[t.value]) {
+            stack.push(OPENERS[t.value]);
+        } else if ([")", "]", "}"].includes(t.value)) {
+            if (stack.pop() !== t.value) return -1;
+            if (stack.length === 0) return k;
+        }
+    }
+    return -1;
+}
+
+/**
+ * Top-level comma-separated members of the bracket pair at
+ * `open`, as token slices. Nested brackets stay inside their
+ * member, so a key in a nested object is never read as a key
+ * of this one.
+ */
+function topLevelMembers(tokens, open) {
+    const close = matchingBracket(tokens, open);
+    if (close < 0) return null;
+    const members = [];
+    let current = [];
+    let depth = 0;
+    for (let k = open + 1; k < close; k++) {
+        const t = tokens[k];
+        if (t.type === "punct") {
+            if (OPENERS[t.value]) depth += 1;
+            else if ([")", "]", "}"].includes(t.value)) depth -= 1;
+            else if (t.value === "," && depth === 0) {
+                if (current.length) members.push(current);
+                current = [];
+                continue;
+            }
+        }
+        current.push(t);
+    }
+    if (current.length) members.push(current);
+    return members;
+}
+
+/** True when a member is exactly `key: value` (name or string). */
+function memberIs(member, key, value) {
+    return member.length === 3 &&
+        (isTok(member[0], "name", key) ||
+            isTok(member[0], "string", key)) &&
+        isTok(member[1], "punct", ":") &&
+        (isTok(member[2], "name", value) ||
+            isTok(member[2], "string", value));
+}
+
 /** A wallet row exactly as GET /api/wallet/me returns it. */
 const serverWallet = (available, locked, extra = {}) => ({
     id: "11111111-2222-4333-8444-555555555555",
@@ -264,16 +567,41 @@ check("E1 no SOON placeholder remains for withdrawal status or addresses",
 
 check("E2 WithdrawView never says sent before the server says PAID",
     (() => {
-        const src = readFileSync(new URL("../WithdrawView.js", import.meta.url), "utf8");
-        return /PAID: "Sent"/.test(src) &&
-            /RESERVED: "Requested/.test(src) &&
-            !/(RESERVED|SUBMITTED|SUBMITTING|REVIEW_REQUIRED): "Sent/.test(src);
+        // Token-based: a comment or string quoting PAID: "Sent"
+        // must not satisfy this, and one quoting RESERVED: "Sent"
+        // must not fail it.
+        const tokens = tokenize(readFileSync(
+            new URL("../WithdrawView.js", import.meta.url), "utf8"));
+        const labelFor = (key) => {
+            const at = findSeq(tokens, [key, ":"]);
+            return at >= 0 && isTok(tokens[at + 2], "string")
+                ? tokens[at + 2].value
+                : null;
+        };
+        return labelFor("PAID") === "Sent" &&
+            String(labelFor("RESERVED") || "")
+                .startsWith("Requested") &&
+            ["RESERVED", "SUBMITTED", "SUBMITTING", "REVIEW_REQUIRED"]
+                .every((k) =>
+                    !String(labelFor(k) || "").startsWith("Sent"));
     })());
 
 check("E3 WithdrawView computes no balance - it shows the server's number",
     (() => {
-        const src = readFileSync(new URL("../WithdrawView.js", import.meta.url), "utf8");
-        return !/availableUnits\s*[-+]=|availableUnits\s*=\s*this\.availableUnits\s*[-+]/.test(src);
+        const tokens = tokenize(readFileSync(
+            new URL("../WithdrawView.js", import.meta.url), "utf8"));
+        // CONTROL: the field really is read there, so the
+        // prohibition below is not passing over an empty file.
+        const reads = tokens.some(
+            (t) => isTok(t, "name", "availableUnits"));
+        const computes = findSeq(tokens,
+            ["availableUnits", "+="]) >= 0 ||
+            findSeq(tokens, ["availableUnits", "-="]) >= 0 ||
+            findSeq(tokens, ["availableUnits", "=", "this", ".",
+                "availableUnits", "+"]) >= 0 ||
+            findSeq(tokens, ["availableUnits", "=", "this", ".",
+                "availableUnits", "-"]) >= 0;
+        return reads && !computes;
     })());
 
 check("E4 the WALLET panel itself has no network input or selector (the address form lives in WithdrawView)",
@@ -661,63 +989,171 @@ section("L. the screen is actually reachable");
 //
 // ---- READING SOURCE, NOT RUNNING IT ----
 //
-// main3d.js builds a WebGL scene on import, so it is inspected as
-// text. Comments and string literals are STRIPPED first: this
-// repository has caught the same scanner mistake repeatedly,
-// where a term inside a comment was read as executable wiring.
+// main3d.js builds a WebGL scene on import, so it is inspected
+// as TOKENS (tokenize() above). Each check also pins the
+// structure the sequence must sit in - the NAV_ITEMS array, the
+// constructor's own object literal, the wallet-entry block -
+// because a sequence anywhere in a 4,500-line file, including
+// dead code, proved nothing.
 
 const SRC = (f) => readFileSync(
     new URL(f, import.meta.url), "utf8");
 
-/** Source with comments and string/template literals removed. */
-function executable(src) {
-    return src
-        .replace(/\/\*[\s\S]*?\*\//g, " ")
-        .replace(/(^|[^:])\/\/[^\n]*/g, "$1 ")
-        .replace(/`(?:\\.|[^`\\])*`/g, '""')
-        .replace(/'(?:\\.|[^'\\])*'/g, '""')
-        .replace(/"(?:\\.|[^"\\])*"/g, '""');
-}
+const mainTokens = tokenize(SRC("../../main3d.js"));
+const lobbyTokens = tokenize(SRC("../LobbyView.js"));
+const viewTokens = tokenize(SRC("../ViewState.js"));
 
-const main3d = executable(SRC("../../main3d.js"));
-const lobbySrc = executable(SRC("../LobbyView.js"));
-const viewSrc = SRC("../ViewState.js");
+const hasName = (tokens, name) =>
+    tokens.some((t) => isTok(t, "name", name));
+const loadCall = ["walletPanel", ".", "load", "("];
+const loadWithArg = (tokens) => {
+    let at = findSeq(tokens, loadCall);
+    while (at >= 0) {
+        if (!isTok(tokens[at + loadCall.length], "punct", ")")) {
+            return true;
+        }
+        at = findSeq(tokens, loadCall, at + 1);
+    }
+    return false;
+};
 
-check("L0 CONTROL: the stripper really removes comments",
-    !executable("// walletPanel.load();").includes("walletPanel") &&
-    !executable("/* VIEW.WALLET */").includes("VIEW.WALLET"),
+check("L0 CONTROL: comments, strings, template text and regexes fabricate no code",
+    [
+        "// walletPanel.load();",
+        "/* walletPanel.load(); */",
+        'const s = "walletPanel.load()";',
+        "const s = 'walletPanel.load()';",
+        "const s = `walletPanel.load()`;",
+        // The nested-template mutant that defeated the old
+        // regex stripper: inner text is still text.
+        "const s = `${`walletPanel.load()`}`;",
+        String.raw`const re = /walletPanel\.load\(\)/;`,
+        'const s = "{ id: \\"wallet\\", navigates: true }";'
+    ].every((src) => !hasName(tokenize(src), "walletPanel") &&
+        findSeq(tokenize(src), loadCall) < 0),
     "every check below depends on this");
 
+check("L0b CONTROL: tricky literals do not hide the code after them",
+    [
+        // Each of these deleted the load(userId) under the old
+        // stripper, turning L6 green over a real violation.
+        'const a = "/*"; walletPanel.load(userId); const b = "*/";',
+        "const re = /'/; walletPanel.load(userId); const s = 'x';",
+        'const s = "a // b"; walletPanel.load(userId);',
+        "const s = `a ${1 + 2} b`; walletPanel.load(userId);",
+        "const x = a / b / c; walletPanel.load(userId);"
+    ].every((src) => loadWithArg(tokenize(src))),
+    "a scanner that over-strips is a false-green machine");
+
+check("L0c CONTROL: template expressions and division ARE code",
+    findSeq(tokenize("const s = `${walletPanel.load()}`;"),
+        loadCall) >= 0 &&
+    hasName(tokenize("const x = total / count;"), "count") &&
+    // ...and the real files tokenize cleanly, with no
+    // unterminated literal swallowing the rest of the file.
+    [mainTokens, lobbyTokens, viewTokens].every((tokens) =>
+        tokens.length > 100 &&
+        !tokens.some((t) => t.type === "bad")),
+    "otherwise L0/L0b pass on a scanner that emits nothing");
+
+// The NAV_ITEMS array literal in LobbyView, as top-level
+// members. Null when the declaration shape changes - which
+// must fail L1, not pass it.
+const navItems = (() => {
+    const at = findSeq(lobbyTokens, ["NAV_ITEMS", "=", "["]);
+    return at < 0 ? null : topLevelMembers(lobbyTokens, at + 2);
+})();
+
+const navEntry = (id) => (navItems || []).filter((member) => {
+    if (!isTok(member[0], "punct", "{")) return false;
+    // Re-tokenize the member slice as an object literal: its
+    // own top-level members, so a nested object's id/navigates
+    // cannot stand in for this entry's.
+    const inner = topLevelMembers(member, 0);
+    return inner && inner.some((m) => memberIs(m, "id", id));
+}).map((member) => topLevelMembers(member, 0));
+
 check("L1 the lobby has a WALLET nav entry that navigates",
-    /id:\s*"wallet"[^}]*navigates:\s*true/.test(
-        SRC("../LobbyView.js").replace(/\/\*[\s\S]*?\*\//g, " ")
-            .replace(/(^|[^:])\/\/[^\n]*/g, "$1 ")),
+    (() => {
+        const entries = navEntry("wallet");
+        return entries.length === 1 &&
+            entries[0].some((m) => memberIs(m, "navigates", "true"));
+    })(),
     "a destination with no way in is not a feature");
 
 check("L1-CONTROL the nav list is real, not an empty array",
-    /id:\s*"profile"/.test(SRC("../LobbyView.js")) &&
-    lobbySrc.includes("NAV_ITEMS"));
+    navItems !== null && navItems.length >= 5 &&
+    navEntry("profile").length === 1 &&
+    navEntry("profile")[0]
+        .some((m) => memberIs(m, "navigates", "true")));
 
 check("L2 WALLET is a registered view name",
-    /WALLET:\s*"WALLET"/.test(viewSrc) &&
+    findSeq(viewTokens, ["WALLET", ":", { string: "WALLET" }]) >= 0 &&
     VIEW_HAS_WALLET);
 
 check("L3 main3d registers the panel with ViewState",
-    /viewState\.register\(\s*VIEW\.WALLET\s*,/.test(main3d),
+    findSeq(mainTokens, ["viewState", ".", "register", "(",
+        "VIEW", ".", "WALLET", ","]) >= 0,
     "registered, or show() would refuse it");
 
+// Every WalletPanel construction in main3d, as the top-level
+// members of its own options object. A client in a neighbouring
+// object, or nested inside another option, does not count.
+const panelConstructions = (() => {
+    const out = [];
+    let at = findSeq(mainTokens, ["new", "WalletPanel", "(", "{"]);
+    while (at >= 0) {
+        const open = at + 3;
+        const close = matchingBracket(mainTokens, open);
+        out.push({
+            members: topLevelMembers(mainTokens, open),
+            // The whole options object, for L6's userId scan.
+            span: close < 0 ? [] : mainTokens.slice(open, close + 1)
+        });
+        at = findSeq(mainTokens, ["new", "WalletPanel", "(", "{"],
+            at + 1);
+    }
+    return out;
+})();
+
 check("L4 the panel is constructed with the REAL WalletClient",
-    /new WalletPanel\(\{[\s\S]{0,400}?client:\s*WalletClient/
-        .test(main3d),
+    panelConstructions.length >= 1 &&
+    panelConstructions.every((c) => c.members &&
+        c.members.some((m) => memberIs(m, "client", "WalletClient"))),
     "not a stub, and not a second client of its own");
 
 check("L5 entering the wallet REFETCHES",
-    /walletPanel\.load\(\)/.test(main3d),
+    (() => {
+        // The wallet-entry block itself: show, then load, in
+        // that order, inside `if (id === "wallet") { ... }`.
+        // A load() anywhere else in the file - a shortcut, a
+        // limits handler, dead code - does not prove entry
+        // refetches.
+        const at = findSeq(mainTokens,
+            ["if", "(", "id", "===", { string: "wallet" }, ")", "{"]);
+        if (at < 0) return false;
+        const open = at + 6;
+        const close = matchingBracket(mainTokens, open);
+        if (close < 0) return false;
+        const show = findSeq(mainTokens,
+            ["viewState", ".", "show", "(", "VIEW", ".", "WALLET", ")"],
+            open, close);
+        const load = findSeq(mainTokens,
+            [...loadCall, ")"], open, close);
+        return show >= 0 && load > show;
+    })(),
     "a remembered balance is wrong the moment a match settles");
 
 check("L6 no userId is passed anywhere into the wallet wiring",
-    !/walletPanel\.load\(\s*[^)\s]/.test(main3d) &&
-    !/WalletPanel\(\{[\s\S]{0,400}?userId/.test(main3d),
+    // Every load() call in the file takes no argument...
+    findSeq(mainTokens, loadCall) >= 0 &&
+    !loadWithArg(mainTokens) &&
+    !hasName(mainTokens, "loadFor") &&
+    !hasName(mainTokens, "loadUser") &&
+    // ...and no construction's options mention userId at any
+    // depth.
+    panelConstructions.length >= 1 &&
+    panelConstructions.every((c) => !hasName(c.span, "userId")),
     "that is how one player reads another's balance");
 
 check("L7 the overlay element is STABLE across re-renders",
