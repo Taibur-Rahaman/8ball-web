@@ -22,6 +22,16 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 // carrying anything else (a hidden point, a balance, a fee)
 // is rendered as nothing - the row is built from the known
 // keys only, with textContent throughout, never innerHTML.
+//
+// ---- DEEP LINKS (Wave 13) ----
+// Every row carries the server's deepLink {view, id}: tapping
+// a row marks it read and hands the link to onNavigate,
+// which main3d routes to the screen that already exists for
+// it (friends, clubs, seasons, invite, challenges, lobby).
+// The view is allowlisted here as well as on the server, so
+// a payload naming some other screen navigates nowhere. A
+// row from before deep links existed derives its link from
+// its kind and subject ids, exactly as the server does.
 
 const STYLE_ID = "pool3d-notifications-style";
 
@@ -166,8 +176,64 @@ export function kindLabel(kind) {
         case "CHALLENGE_STARTING": return "CHALLENGE STARTING";
         case "CHALLENGE_INVITED": return "PRIVATE CHALLENGE";
         case "YOUR_TURN": return "YOUR TURN";
+        case "FRIEND_REQUEST": return "FRIEND REQUEST";
+        case "FRIEND_ACCEPTED": return "FRIEND ACCEPTED";
+        case "CLUB_CHALLENGE": return "CLUB CHALLENGE";
+        case "SEASON_REWARD": return "SEASON REWARD";
+        case "AFFILIATE_FIRST_MATCH": return "INVITE MILESTONE";
         default: return "NOTIFICATION";
     }
+}
+
+/** The screens a notification may open. Mirrors the server. */
+export const DEEP_LINK_VIEWS = Object.freeze([
+    "challenges", "friends", "clubs", "seasons", "affiliate",
+    "lobby"
+]);
+
+/**
+ * The deep-link target for one notification, or null. The
+ * server's deepLink wins when its view is allowlisted; a
+ * pre-deep-link payload derives the same link from its kind
+ * and subject ids. Pure, so it is tested without a browser.
+ */
+export function deepLinkForNotification(notification) {
+
+    if (!notification) {
+        return null;
+    }
+
+    const link = notification.deepLink;
+
+    if (link && DEEP_LINK_VIEWS.includes(link.view)) {
+        return {
+            view: link.view,
+            id: typeof link.id === "string" ? link.id : null
+        };
+    }
+
+    switch (notification.kind) {
+        case "CHALLENGE_JOINED":
+        case "CHALLENGE_STARTING":
+        case "CHALLENGE_INVITED":
+            return { view: "challenges",
+                id: notification.challengeId || null };
+        case "YOUR_TURN":
+            return { view: "lobby",
+                id: notification.matchId || null };
+        case "FRIEND_REQUEST":
+        case "FRIEND_ACCEPTED":
+            return { view: "friends", id: null };
+        case "CLUB_CHALLENGE":
+            return { view: "clubs", id: null };
+        case "SEASON_REWARD":
+            return { view: "seasons", id: null };
+        case "AFFILIATE_FIRST_MATCH":
+            return { view: "affiliate", id: null };
+        default:
+            return null;
+    }
+
 }
 
 /**
@@ -211,6 +277,9 @@ export default class NotificationsView {
      * @param {Function} [options.getSocket] - () => the live
      *        socket, or null when there is none
      * @param {Function} [options.onBack]
+     * @param {Function} [options.onNavigate] - (deepLink,
+     *        notification) when a row is tapped; main3d
+     *        routes the link to its screen
      * @param {Document} [options.document]
      */
     constructor(options = {}) {
@@ -218,6 +287,7 @@ export default class NotificationsView {
             notificationClient = null,
             getSocket = null,
             onBack = null,
+            onNavigate = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -225,10 +295,15 @@ export default class NotificationsView {
         this.client = notificationClient;
         this.getSocket = getSocket;
         this.onBack = onBack;
+        this.onNavigate = onNavigate;
         this.doc = doc;
 
         this.notifications = [];
         this.unreadCount = 0;
+        // Wave 13: called with the server's unread count
+        // whenever the list (re)loads or clears, so the lobby
+        // badge and this list can never disagree for long.
+        this.onUnreadCount = null;
         this._pending = null;
         this._boundSocket = null;
 
@@ -314,6 +389,9 @@ export default class NotificationsView {
         this.badgeEl.textContent = count > 0
             ? `${count} UNREAD`
             : "ALL READ";
+        if (typeof this.onUnreadCount === "function") {
+            this.onUnreadCount(count);
+        }
     }
 
     /** Open the view: fetch the list, join the live feed, mark read. */
@@ -428,8 +506,9 @@ export default class NotificationsView {
         if (this.notifications.length === 0) {
             this.listEl.appendChild(this._el("div",
                 "p3d-notifications__empty",
-                "Nothing yet — when someone joins your challenge " +
-                "or it's your turn, it shows up here."));
+                "Nothing yet — friend requests, club challenges, " +
+                "season rewards and your turn at the table " +
+                "show up here."));
             return;
         }
         for (const notification of this.notifications) {
@@ -456,11 +535,18 @@ export default class NotificationsView {
             this._el("div", "p3d-notifications__time",
                 timeAgo(notification.createdAt))
         );
-        if (unread) {
-            node.addEventListener("click", () => {
+        // Tapping a row reads it and follows its deep link
+        // (Wave 13). A read row still navigates - the link
+        // is the point of the row, not only the unread dot.
+        node.addEventListener("click", () => {
+            if (isUnread(notification)) {
                 this.markRead(notification.id);
-            });
-        }
+            }
+            const link = deepLinkForNotification(notification);
+            if (link && typeof this.onNavigate === "function") {
+                this.onNavigate(link, notification);
+            }
+        });
         return node;
     }
 

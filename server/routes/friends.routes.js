@@ -55,11 +55,16 @@ function reply(res, result) {
  * @param {{ query: Function }} [options.db]
  * @param {(userId: string) => boolean} [options.isOnline] - true
  *        while the player has a live socket
+ * @param {object} [options.notifications] - NotificationService
+ *        (Wave 13): a new request notifies the addressee, an
+ *        accept notifies the requester. Optional - without it
+ *        the routes work exactly as before.
  */
 export function createFriendsRouter({
     db = pool,
     isOnline = () => false,
-    isPlaying = () => false
+    isPlaying = () => false,
+    notifications = null
 } = {}) {
 
     const router = express.Router();
@@ -92,10 +97,13 @@ export function createFriendsRouter({
 
     router.post("/requests", guarded((req) =>
         FriendshipService.request(
-            db, req.userId, req.body && req.body.username)));
+            db, req.userId, req.body && req.body.username,
+            { notifications })));
 
     router.post("/:userId/accept", guarded((req) =>
-        FriendshipService.accept(db, req.userId, req.params.userId)));
+        FriendshipService.accept(
+            db, req.userId, req.params.userId,
+            { notifications })));
 
     router.post("/:userId/remove", guarded((req) =>
         FriendshipService.remove(db, req.userId, req.params.userId)));

@@ -82,6 +82,13 @@ import {
     SEASON_BASE_RATING, seasonIdFor, rolloverPlayers
 } from "../services/SeasonService.js";
 import BadgeService from "../services/BadgeService.js";
+import NotificationService, {
+    PostgresNotificationStore,
+    NOTIFICATION_KINDS,
+    seasonRewardDedupeKey
+} from "../services/NotificationService.js";
+import { announceNotification }
+    from "../net/notificationNotifier.js";
 
 export const SEASON_ROLLOVER_ERROR = Object.freeze({
     INVALID_SEASON: "INVALID_SEASON",
@@ -142,6 +149,12 @@ export function previousSeasonId(now = Date.now()) {
  *   skinId, { now }) => result. Defaults to
  *   CueSkinService.grantSeasonSkin. Injected in tests to simulate
  *   a skin-store failure.
+ * @param {object} [options.notifications] - NotificationService
+ *   for the SEASON_REWARD notification (Wave 13). Defaults to
+ *   a Postgres-backed service on the rollover client when the
+ *   caller hands in a pool (the scheduler/CLI path); a bare
+ *   { query } handle gets none unless one is injected, so
+ *   unit-test doubles see no new queries. Pass null to disable.
  *
  * @returns {Promise<object>} { ok, seasonId, players, paid,
  *   alreadyPaid, failed, skinsGranted, skinsFailed, totalCoins,
@@ -157,7 +170,8 @@ export async function runSeasonRollover(db, {
     now = Date.now(),
     coins = null,
     grantSeasonSkin = (handle, userId, skinId, opts) =>
-        CueSkinService.grantSeasonSkin(handle, userId, skinId, opts)
+        CueSkinService.grantSeasonSkin(handle, userId, skinId, opts),
+    notifications = undefined
 } = {}) {
 
     if (!db || typeof db.query !== "function") {
@@ -189,12 +203,27 @@ export async function runSeasonRollover(db, {
                 "SELECT pg_advisory_xact_lock(hashtext($1))",
                 [`season-rollover:${seasonId}`]);
 
+            const announcements = [];
+
             const result = await rolloverOn(client, {
                 seasonId, endsAt, now, coins, grantSeasonSkin,
-                inTransaction: true
+                inTransaction: true,
+                notifications: notifications === undefined
+                    ? new NotificationService({
+                        store: new PostgresNotificationStore(client)
+                    })
+                    : notifications,
+                announcements
             });
 
             await client.query("COMMIT");
+
+            // Announced only after the commit: a live nudge
+            // for a row that rolled back would badge a
+            // notification that does not exist.
+            for (const { userId, notification } of announcements) {
+                announceNotification(userId, notification);
+            }
 
             return result;
 
@@ -216,13 +245,26 @@ export async function runSeasonRollover(db, {
 
     }
 
-    return rolloverOn(db, { seasonId, endsAt, now, coins, grantSeasonSkin });
+    const announcements = [];
+
+    const result = await rolloverOn(db, {
+        seasonId, endsAt, now, coins, grantSeasonSkin,
+        notifications: notifications || null,
+        announcements
+    });
+
+    for (const { userId, notification } of announcements) {
+        announceNotification(userId, notification);
+    }
+
+    return result;
 
 }
 
 async function rolloverOn(handle, {
     seasonId, endsAt, now, coins, grantSeasonSkin,
-    inTransaction = false
+    inTransaction = false, notifications = null,
+    announcements = []
 }) {
 
     const ledger = coins || new CoinsLedger(handle);
@@ -270,6 +312,89 @@ async function rolloverOn(handle, {
 
     };
 
+    // SEASON_REWARD notification (Wave 13): one per finisher
+    // per season, deduped, failure-isolated behind a
+    // savepoint on the transactional path so a notification
+    // fault never blocks Coins or the reset. Runs on BOTH
+    // the paid and already-paid paths - a crash between
+    // paying and notifying, or a season paid before this
+    // feature existed, still notifies exactly once on the
+    // re-run. No amount is carried: the notification says
+    // the reward landed, never what it was.
+    const notifyReward = async (plan) => {
+
+        if (!notifications ||
+            typeof notifications.create !== "function") {
+            return;
+        }
+
+        const input = {
+            userId: plan.userId,
+            kind: NOTIFICATION_KINDS.SEASON_REWARD,
+            targetId: seasonId,
+            seasonId,
+            tier: plan.tier,
+            dedupeKey: seasonRewardDedupeKey(seasonId)
+        };
+
+        let result;
+
+        // On the transactional path the insert runs behind a
+        // savepoint (createNotificationGuarded's contract,
+        // applied to whichever service was injected): a
+        // notification fault rolls back only itself.
+        let savepoint = false;
+
+        if (inTransaction) {
+            try {
+                await handle.query(
+                    "SAVEPOINT notification_insert");
+                savepoint = true;
+            } catch {
+                savepoint = false;
+            }
+        }
+
+        try {
+
+            result = await notifications.create(input);
+
+            if (savepoint) {
+                await handle.query(
+                    "RELEASE SAVEPOINT notification_insert")
+                    .catch(() => {});
+            }
+
+        } catch (error) {
+
+            if (savepoint) {
+                await handle.query(
+                    "ROLLBACK TO SAVEPOINT notification_insert")
+                    .catch(() => {});
+                await handle.query(
+                    "RELEASE SAVEPOINT notification_insert")
+                    .catch(() => {});
+            }
+
+            console.error(
+                "[season-rollover] reward notification " +
+                "failed - reward stands: " +
+                (error && error.message));
+
+            return;
+
+        }
+
+        if (result && result.ok && result.created &&
+            result.notification) {
+            announcements.push({
+                userId: plan.userId,
+                notification: result.notification
+            });
+        }
+
+    };
+
     for (const plan of planned) {
 
         // The durable record of a paid season: one SEASON earn
@@ -301,6 +426,8 @@ async function rolloverOn(handle, {
             // avatars may not have been (a season rolled over
             // before migration 061). Idempotent either way.
             const cosmetics = await grantCosmetics(plan);
+
+            await notifyReward(plan);
 
             alreadyPaid += 1;
 
@@ -385,6 +512,8 @@ async function rolloverOn(handle, {
             WHERE id = $1
             `,
             [plan.userId, SEASON_BASE_RATING]);
+
+        await notifyReward(plan);
 
         paid += 1;
         totalCoins += plan.reward.coins;

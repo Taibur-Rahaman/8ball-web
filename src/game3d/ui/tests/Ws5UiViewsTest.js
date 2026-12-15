@@ -702,8 +702,8 @@ section("E. ReplaysView pure helpers");
             objectDir: { x: 0.5, z: 0.5 },
             power: 0.7, chance: 0.62, cutDeg: 12
         }) === "Shot 4: pot ball 3 into the corner pocket — 62% " +
-            "chance, power 0.70. Aim the cue ball towards " +
-            "(0.1, -0.2). Ghost ball at (0.3, 0.4).");
+            "chance, power 0.70, 12° cut. Aim the cue ball at " +
+            "the dashed ghost ball touching ball 3.");
 }
 
 // ---- shared fake replay payloads ----

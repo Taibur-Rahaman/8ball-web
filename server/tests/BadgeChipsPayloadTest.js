@@ -8,6 +8,11 @@
 // Run: node server/tests/BadgeChipsPayloadTest.js
 // ============================================================
 
+// 2026-12-15 (Wave 13 merge): NotificationService now
+// imports the application pool (producer default store),
+// so this suite severs it first; injected fakes/memory only.
+import "./support/severApplicationDatabase.js";
+
 import { publicSeat, publicWatchMatch } from "../net/spectate.js";
 import ChatService, { PostgresChatStore } from
     "../services/ChatService.js";

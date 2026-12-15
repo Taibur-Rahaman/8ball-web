@@ -2,7 +2,7 @@
 // NOTIFICATION SERVICE - in-app only (plan P5, 2026-12-13)
 // ============================================================
 //
-// In-app notifications for exactly four events:
+// In-app notifications for exactly nine events:
 //
 //   CHALLENGE_JOINED   a player joined a challenge you threw
 //   CHALLENGE_STARTING slots filled / the challenge started
@@ -10,6 +10,21 @@
 //                      (Wave 6; migration 067 widens the kind
 //                      CHECK 054 wrote)
 //   YOUR_TURN          it became your turn in a match
+//   FRIEND_REQUEST     a player asked to be your friend
+//   FRIEND_ACCEPTED    a player accepted your friend request
+//   CLUB_CHALLENGE     another club challenged your club
+//   SEASON_REWARD      a finished season's reward was paid
+//   AFFILIATE_FIRST_MATCH
+//                      a player who joined with your invite
+//                      played their first match (tracking
+//                      only - no benefit is promised or paid)
+//
+// Wave 13 (migration 072) added the last five kinds plus the
+// deep-link target columns. Every producer is an event that
+// already existed in the code; no new money, benefit, cap or
+// threshold is invented here. A club INVITE does not exist in
+// the code (joining a club is self-serve), so there is no
+// club-invite kind - only the club challenge that exists.
 //
 // ---- IN-APP ONLY ----
 // No push provider is built here: no FCM, no APNs, no service
@@ -62,8 +77,58 @@ export const NOTIFICATION_KINDS = Object.freeze({
     CHALLENGE_JOINED: "CHALLENGE_JOINED",
     CHALLENGE_STARTING: "CHALLENGE_STARTING",
     CHALLENGE_INVITED: "CHALLENGE_INVITED",
-    YOUR_TURN: "YOUR_TURN"
+    YOUR_TURN: "YOUR_TURN",
+    FRIEND_REQUEST: "FRIEND_REQUEST",
+    FRIEND_ACCEPTED: "FRIEND_ACCEPTED",
+    CLUB_CHALLENGE: "CLUB_CHALLENGE",
+    SEASON_REWARD: "SEASON_REWARD",
+    AFFILIATE_FIRST_MATCH: "AFFILIATE_FIRST_MATCH"
 });
+
+/**
+ * The screens a notification may deep-link to. These are the
+ * lobby navigation ids main3d already routes (plus "lobby"
+ * itself for YOUR_TURN, where the held-match card lives).
+ * A target outside this list is never stored or returned, so
+ * a notification can never send the client somewhere new.
+ */
+export const DEEP_LINK_VIEWS = Object.freeze([
+    "challenges", "friends", "clubs", "seasons", "affiliate",
+    "lobby"
+]);
+
+/**
+ * The deep-link target for one kind. Pure. The view is fixed
+ * per kind - a producer names only the subject id (a friend,
+ * a club challenge, a season) - so the destination cannot be
+ * spoofed by a caller. Returns null for an unknown kind.
+ *
+ * @returns {{view: string, id: string|null}|null}
+ */
+export function deepLinkFor(kind, {
+    challengeId = null, matchId = null, targetId = null
+} = {}) {
+    switch (kind) {
+        case NOTIFICATION_KINDS.CHALLENGE_JOINED:
+        case NOTIFICATION_KINDS.CHALLENGE_STARTING:
+        case NOTIFICATION_KINDS.CHALLENGE_INVITED:
+            return { view: "challenges",
+                id: targetId || challengeId || null };
+        case NOTIFICATION_KINDS.YOUR_TURN:
+            return { view: "lobby", id: targetId || matchId || null };
+        case NOTIFICATION_KINDS.FRIEND_REQUEST:
+        case NOTIFICATION_KINDS.FRIEND_ACCEPTED:
+            return { view: "friends", id: targetId || null };
+        case NOTIFICATION_KINDS.CLUB_CHALLENGE:
+            return { view: "clubs", id: targetId || null };
+        case NOTIFICATION_KINDS.SEASON_REWARD:
+            return { view: "seasons", id: targetId || null };
+        case NOTIFICATION_KINDS.AFFILIATE_FIRST_MATCH:
+            return { view: "affiliate", id: targetId || null };
+        default:
+            return null;
+    }
+}
 
 export const NOTIFICATION_LIST_LIMIT = 50;
 
@@ -88,6 +153,39 @@ export function turnDedupeKey(matchId, turnNo) {
 }
 
 /**
+ * Dedupe key for a friend request: one per friendship row, so
+ * a declined-then-re-asked pair (a new row) notifies again
+ * while a retried ask on the same row does not.
+ */
+export function friendRequestDedupeKey(friendshipId) {
+    return `friendship:${friendshipId}:requested`;
+}
+
+/** Dedupe key for a friend accept: one per friendship row. */
+export function friendAcceptedDedupeKey(friendshipId) {
+    return `friendship:${friendshipId}:accepted`;
+}
+
+/** Dedupe key for a club challenge: one per club challenge. */
+export function clubChallengeDedupeKey(clubChallengeId) {
+    return `club-challenge:${clubChallengeId}:thrown`;
+}
+
+/** Dedupe key for a season reward: one per season. */
+export function seasonRewardDedupeKey(seasonId) {
+    return `season:${seasonId}:reward`;
+}
+
+/**
+ * Dedupe key for an affiliate first match: one per referred
+ * player, ever - the same once-ever shape the affiliate
+ * first_match event itself has.
+ */
+export function affiliateFirstMatchDedupeKey(referredUserId) {
+    return `affiliate:${referredUserId}:first-match`;
+}
+
+/**
  * The wording for one kind. Pure, so it is tested without a
  * database: the title names the event, the body names the
  * other party or the table, never a figure. actorName is a
@@ -96,7 +194,10 @@ export function turnDedupeKey(matchId, turnNo) {
  * @param {string} kind - one of NOTIFICATION_KINDS
  * @param {object} [details] - { actorName }
  */
-export function textFor(kind, { actorName = null } = {}) {
+export function textFor(kind, {
+    actorName = null, clubName = null, seasonId = null,
+    tier = null
+} = {}) {
     const who = actorName || "A player";
     switch (kind) {
         case NOTIFICATION_KINDS.CHALLENGE_JOINED:
@@ -119,6 +220,44 @@ export function textFor(kind, { actorName = null } = {}) {
                 title: "Your turn",
                 body: "It's your turn at the table."
             };
+        case NOTIFICATION_KINDS.FRIEND_REQUEST:
+            return {
+                title: "Friend request",
+                body: `${who} wants to be your friend.`
+            };
+        case NOTIFICATION_KINDS.FRIEND_ACCEPTED:
+            return {
+                title: "Friend request accepted",
+                body: `${who} accepted your friend request.`
+            };
+        case NOTIFICATION_KINDS.CLUB_CHALLENGE:
+            return {
+                title: "Club challenge",
+                body: `${clubName || "Another club"} ` +
+                    "challenged your club."
+            };
+        case NOTIFICATION_KINDS.SEASON_REWARD: {
+            // No figure: a notification never carries an
+            // amount. The reward itself was paid by the
+            // rollover job; this only says it landed.
+            const season = seasonId ? ` ${seasonId}` : "";
+            const band = tier
+                ? ` You finished in ${String(tier).toLowerCase()}.`
+                : "";
+            return {
+                title: "Season reward",
+                body: `Your${season} season reward is in.` + band
+            };
+        }
+        case NOTIFICATION_KINDS.AFFILIATE_FIRST_MATCH:
+            // Tracking only: no benefit exists, so none is
+            // promised. actorName arrives pre-starred from
+            // AffiliateService (its privacy rule).
+            return {
+                title: "Invite milestone",
+                body: `${who} played their first match after ` +
+                    "joining with your invite."
+            };
         default:
             throw new Error(`Unknown notification kind: ${kind}`);
     }
@@ -126,13 +265,26 @@ export function textFor(kind, { actorName = null } = {}) {
 
 function publicNotification(row) {
     if (!row) return null;
+    const challengeId = row.challenge_id || row.challengeId || null;
+    const matchId = row.match_id || row.matchId || null;
+    // The stored target (migration 072) wins; a row written
+    // before 072 has none, so its link is derived from the
+    // kind and subject ids it already carries. A stored view
+    // outside the allowlist is dropped, never returned.
+    const storedView = row.target_view || row.targetView || null;
+    const storedId = row.target_id || row.targetId || null;
+    const deepLink = storedView &&
+            DEEP_LINK_VIEWS.includes(storedView)
+        ? { view: storedView, id: storedId }
+        : deepLinkFor(row.kind, { challengeId, matchId });
     return {
         id: row.id,
         kind: row.kind,
         title: row.title,
         body: row.body,
-        challengeId: row.challenge_id || row.challengeId || null,
-        matchId: row.match_id || row.matchId || null,
+        challengeId,
+        matchId,
+        deepLink,
         readAt: row.read_at || row.readAt || null,
         createdAt: row.created_at || row.createdAt || null
     };
@@ -168,7 +320,8 @@ export class MemoryNotificationStore {
     }
 
     async insert({ userId, kind, title, body, challengeId = null,
-        matchId = null, dedupeKey = null }) {
+        matchId = null, dedupeKey = null, targetView = null,
+        targetId = null }) {
         const key = dedupeKey ? `${userId}:${dedupeKey}` : null;
         if (key && this.dedupe.has(key)) {
             return null;
@@ -184,6 +337,8 @@ export class MemoryNotificationStore {
             body,
             challenge_id: challengeId,
             match_id: matchId,
+            target_view: targetView,
+            target_id: targetId,
             dedupe_key: dedupeKey,
             read_at: null,
             created_at: stamp
@@ -238,6 +393,8 @@ const notificationRow = (r) => r ? {
     body: r.body,
     challenge_id: r.challenge_id,
     match_id: r.match_id,
+    target_view: r.target_view ?? null,
+    target_id: r.target_id ?? null,
     dedupe_key: r.dedupe_key,
     read_at: r.read_at,
     created_at: r.created_at
@@ -256,18 +413,21 @@ export class PostgresNotificationStore {
     }
 
     async insert({ userId, kind, title, body, challengeId = null,
-        matchId = null, dedupeKey = null }) {
+        matchId = null, dedupeKey = null, targetView = null,
+        targetId = null }) {
         const { rows } = await this.db.query(
             `INSERT INTO notifications (
                 user_id, kind, title, body,
-                challenge_id, match_id, dedupe_key
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                challenge_id, match_id, dedupe_key,
+                target_view, target_id
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
              ON CONFLICT (user_id, dedupe_key)
                 WHERE dedupe_key IS NOT NULL
              DO NOTHING
              RETURNING *`,
             [userId, kind, title, body,
-                challengeId, matchId, dedupeKey]);
+                challengeId, matchId, dedupeKey,
+                targetView, targetId]);
         return notificationRow(rows[0] || null);
     }
 
@@ -339,12 +499,18 @@ export default class NotificationService {
      *   notification: object|null }}
      */
     async create({ userId, kind, challengeId = null, matchId = null,
-        actorId = null, dedupeKey = null } = {}) {
+        actorId = null, dedupeKey = null, targetId = null,
+        actorName: givenActorName = null, clubName = null,
+        seasonId = null, tier = null } = {}) {
         if (!userId || !Object.values(NOTIFICATION_KINDS).includes(kind)) {
             return { ok: false, reason: "BAD_NOTIFICATION" };
         }
-        let actorName = null;
-        if (actorId && typeof this.store.getDisplayName === "function") {
+        // A caller may hand in a pre-masked name (the affiliate
+        // starred name); it wins over the store lookup, which
+        // would return the full username.
+        let actorName = givenActorName || null;
+        if (!actorName && actorId &&
+            typeof this.store.getDisplayName === "function") {
             try {
                 actorName = await this.store.getDisplayName(actorId);
             } catch (error) {
@@ -355,10 +521,17 @@ export default class NotificationService {
                     error.message);
             }
         }
-        const { title, body } = textFor(kind, { actorName });
+        const { title, body } = textFor(kind, {
+            actorName, clubName, seasonId, tier
+        });
+        const link = deepLinkFor(kind, {
+            challengeId, matchId, targetId
+        });
         const row = await this.store.insert({
             userId, kind, title, body,
-            challengeId, matchId, dedupeKey
+            challengeId, matchId, dedupeKey,
+            targetView: link ? link.view : null,
+            targetId: link ? link.id : null
         });
         if (!row) {
             // The dedupe key already exists: this event already
@@ -408,4 +581,78 @@ export default class NotificationService {
         const marked = await this.store.markAllRead(userId);
         return { ok: true, marked };
     }
+}
+
+/**
+ * Create one notification on a caller's database client,
+ * failure-isolated. For producers that run inside someone
+ * else's transaction (affiliate first-match inside settlement,
+ * season reward inside the rollover): a SAVEPOINT wraps the
+ * insert, so a notification fault - including migration 072
+ * not being applied yet - rolls back only the notification,
+ * never the money or tracking rows around it. Outside a
+ * transaction the savepoint is refused by Postgres with a
+ * warning (or by a test double with a throw); either way the
+ * insert still runs unguarded, which autocommit makes safe.
+ *
+ * Never throws and never announces: the caller's transaction
+ * has not committed, and a live announcement for a row that
+ * might roll back would badge a notification that does not
+ * exist. The row is the source of truth; the lobby badge
+ * refetches the unread count on entry and on its poll.
+ *
+ * @param {{query: Function}} client
+ * @param {object} input - NotificationService.create input
+ * @returns {Promise<object>} the create result, or
+ *   { ok: false, created: false, notification: null }
+ */
+export async function createNotificationGuarded(client, input) {
+
+    if (!client || typeof client.query !== "function") {
+        return { ok: false, created: false, notification: null };
+    }
+
+    let savepoint = false;
+
+    try {
+        await client.query("SAVEPOINT notification_insert");
+        savepoint = true;
+    } catch {
+        savepoint = false;
+    }
+
+    try {
+
+        const service = new NotificationService({
+            store: new PostgresNotificationStore(client)
+        });
+        const result = await service.create(input);
+
+        if (savepoint) {
+            await client.query(
+                "RELEASE SAVEPOINT notification_insert")
+                .catch(() => {});
+        }
+
+        return result;
+
+    } catch (error) {
+
+        if (savepoint) {
+            await client.query(
+                "ROLLBACK TO SAVEPOINT notification_insert")
+                .catch(() => {});
+            await client.query(
+                "RELEASE SAVEPOINT notification_insert")
+                .catch(() => {});
+        }
+
+        console.error(
+            "[notifications] guarded create failed - " +
+            "producer stands: " + (error && error.message));
+
+        return { ok: false, created: false, notification: null };
+
+    }
+
 }

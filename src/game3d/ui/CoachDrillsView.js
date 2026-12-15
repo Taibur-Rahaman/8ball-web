@@ -1,7 +1,8 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import { matchSummaryLine as matchLine } from "./ReplaysView.js";
 import {
-    coachLineText, matchSummaryLine as matchLine
-} from "./ReplaysView.js";
+    buildCoachDiagram, coachLineText
+} from "./coachDiagram.js";
 
 // ============================================================
 // COACH / DRILLS VIEW (2026-12-15, live-sweep fix)
@@ -685,9 +686,15 @@ export default class CoachDrillsView {
                         "or the shots have no recorded table."));
             } else {
                 for (const line of lines) {
-                    this.bodyEl.appendChild(
-                        el("div", "p3d-coach__coach",
-                            coachLineText(line)));
+                    const card = el("div", "p3d-coach__coach");
+                    card.appendChild(el("div", "",
+                        coachLineText(line)));
+                    const diagram =
+                        buildCoachDiagram(this.doc, line);
+                    if (diagram) {
+                        card.appendChild(diagram);
+                    }
+                    this.bodyEl.appendChild(card);
                 }
             }
         }

@@ -559,6 +559,16 @@ section("G. challenge a friend (2026-12-14)");
         challenged[0].username === "OnlineOlly" &&
         client.calls.length === callsBefore);
 
+    // Wave13-C: arriving from the result screen explains the
+    // private flow and posts nothing.
+    const callsBeforeHint = client.calls.length;
+    view.showChallengeHint();
+    check("G4 result-screen hint promises private, sends nothing",
+        /only they can join your private challenge/
+            .test(view.statusEl.textContent) &&
+        client.calls.length === callsBeforeHint &&
+        challenged.length === 1);
+
     const unwired = new FriendsView({
         friendsClient: makeClient(LISTS),
         document: makeDocument()

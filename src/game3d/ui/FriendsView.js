@@ -463,6 +463,20 @@ export default class FriendsView {
 
     }
 
+    /**
+     * Arrive from the result screen's CHALLENGE A FRIEND
+     * (Wave13-C): say what the next tap does, honestly - the
+     * challenge composed for the picked friend is private,
+     * only they can join it. Posts nothing by itself.
+     */
+    showChallengeHint() {
+
+        this._status(
+            "Pick a friend and tap CHALLENGE - only they can " +
+            "join your private challenge.");
+
+    }
+
     _status(text, tone = "") {
 
         this.statusEl.textContent = text || "";

@@ -1,4 +1,11 @@
 import RankingService from "./RankingService.js";
+import {
+    NOTIFICATION_KINDS,
+    friendRequestDedupeKey,
+    friendAcceptedDedupeKey
+} from "./NotificationService.js";
+import { announceNotification }
+    from "../net/notificationNotifier.js";
 
 // ============================================================
 // FRIENDSHIP SERVICE (2026-12-07)
@@ -103,6 +110,41 @@ function card(row) {
 }
 
 const fail = (error) => ({ ok: false, error });
+
+/**
+ * One friend-event notification, best-effort (Wave 13).
+ * Created AFTER the friendship transition committed (every
+ * query here is autocommit), announced live, and deduped by
+ * friendship row: a retried ask/accept cannot double-notify,
+ * and a failure here never fails the friend operation - the
+ * row is the source of truth and the badge refetches.
+ */
+async function notifyFriend(notifications, input) {
+
+    if (!notifications ||
+        typeof notifications.create !== "function") {
+        return;
+    }
+
+    try {
+
+        const result = await notifications.create(input);
+
+        if (result && result.ok && result.created &&
+            result.notification) {
+            announceNotification(input.userId,
+                result.notification);
+        }
+
+    } catch (error) {
+
+        console.error(
+            "[friends] notification failed - friendship " +
+            "stands: " + (error && error.message));
+
+    }
+
+}
 
 export default class FriendshipService {
 
@@ -286,7 +328,8 @@ export default class FriendshipService {
      *
      * @returns {{ok: true, status: "REQUESTED"|"FRIENDS", friend}}
      */
-    static async request(db, userId, username) {
+    static async request(db, userId, username,
+        { notifications = null } = {}) {
 
         if (!UUID_PATTERN.test(String(userId || ""))) {
             return fail("UNAUTHENTICATED");
@@ -326,15 +369,29 @@ export default class FriendshipService {
         );
 
         // They asked first: this is a yes.
-        if (await FriendshipService._acceptFrom(db, userId, other.id)) {
+        const crossedId = await FriendshipService._acceptFrom(
+            db, userId, other.id);
+
+        if (crossedId) {
+
+            await notifyFriend(notifications, {
+                userId: other.id,
+                kind: NOTIFICATION_KINDS.FRIEND_ACCEPTED,
+                actorId: userId,
+                targetId: userId,
+                dedupeKey: friendAcceptedDedupeKey(crossedId)
+            });
+
             return { ok: true, status: "FRIENDS", friend };
+
         }
 
         const existing = await FriendshipService._pair(db, userId, other.id);
 
         if (existing) {
             return FriendshipService._settled(
-                db, userId, other.id, existing, friend);
+                db, userId, other.id, existing, friend,
+                { notifications });
         }
 
         const counts = await db.query(
@@ -367,20 +424,34 @@ export default class FriendshipService {
         );
 
         if (inserted.rows.length) {
+
+            await notifyFriend(notifications, {
+                userId: other.id,
+                kind: NOTIFICATION_KINDS.FRIEND_REQUEST,
+                actorId: userId,
+                targetId: userId,
+                dedupeKey: friendRequestDedupeKey(
+                    inserted.rows[0].id)
+            });
+
             return { ok: true, status: "REQUESTED", friend };
+
         }
 
         // Lost a race with a row made since the read above.
         const raced = await FriendshipService._pair(db, userId, other.id);
 
         return raced
-            ? FriendshipService._settled(db, userId, other.id, raced, friend)
+            ? FriendshipService._settled(
+                db, userId, other.id, raced, friend,
+                { notifications })
             : fail("TRY_AGAIN");
 
     }
 
     /** Accept the request `otherId` sent you. */
-    static async accept(db, userId, otherId) {
+    static async accept(db, userId, otherId,
+        { notifications = null } = {}) {
 
         if (!UUID_PATTERN.test(String(userId || ""))) {
             return fail("UNAUTHENTICATED");
@@ -401,9 +472,22 @@ export default class FriendshipService {
             return fail("FRIEND_LIMIT");
         }
 
-        return await FriendshipService._acceptFrom(db, userId, otherId)
-            ? { ok: true, status: "FRIENDS" }
-            : fail("REQUEST_NOT_FOUND");
+        const acceptedId = await FriendshipService._acceptFrom(
+            db, userId, otherId);
+
+        if (!acceptedId) {
+            return fail("REQUEST_NOT_FOUND");
+        }
+
+        await notifyFriend(notifications, {
+            userId: otherId,
+            kind: NOTIFICATION_KINDS.FRIEND_ACCEPTED,
+            actorId: userId,
+            targetId: userId,
+            dedupeKey: friendAcceptedDedupeKey(acceptedId)
+        });
+
+        return { ok: true, status: "FRIENDS" };
 
     }
 
@@ -556,7 +640,12 @@ export default class FriendshipService {
 
     // --------------------------------------------------------
 
-    /** True when a pending request from `otherId` was accepted. */
+    /**
+     * The friendship row id when a pending request from
+     * `otherId` was accepted by this call, else null. The id
+     * is the notification dedupe subject (Wave 13); callers
+     * that only need the transition test it for truthiness.
+     */
     static async _acceptFrom(db, userId, otherId) {
 
         const result = await db.query(
@@ -568,7 +657,7 @@ export default class FriendshipService {
             [userId, otherId]
         );
 
-        return result.rows.length > 0;
+        return result.rows.length ? result.rows[0].id : null;
 
     }
 
@@ -586,7 +675,8 @@ export default class FriendshipService {
     }
 
     /** What an existing row means for a new request. */
-    static async _settled(db, userId, otherId, row, friend) {
+    static async _settled(db, userId, otherId, row, friend,
+        { notifications = null } = {}) {
 
         if (row.status === "ACCEPTED") {
             return { ok: true, status: "FRIENDS", friend };
@@ -597,9 +687,22 @@ export default class FriendshipService {
         }
 
         // Their request arrived after we looked: accept it.
-        return await FriendshipService._acceptFrom(db, userId, otherId)
-            ? { ok: true, status: "FRIENDS", friend }
-            : fail("TRY_AGAIN");
+        const settledId = await FriendshipService._acceptFrom(
+            db, userId, otherId);
+
+        if (!settledId) {
+            return fail("TRY_AGAIN");
+        }
+
+        await notifyFriend(notifications, {
+            userId: otherId,
+            kind: NOTIFICATION_KINDS.FRIEND_ACCEPTED,
+            actorId: userId,
+            targetId: userId,
+            dedupeKey: friendAcceptedDedupeKey(settledId)
+        });
+
+        return { ok: true, status: "FRIENDS", friend };
 
     }
 

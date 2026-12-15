@@ -772,16 +772,15 @@ const ETA_CLAIM =
 }
 
 // ============================================================
-section("I. CHALLENGE A FRIEND throws through the create flow");
+section("I. CHALLENGE A FRIEND opens the private friend picker");
 // ============================================================
 //
-// Worker D (2026-12-12): the button is a send, not an entry
-// point to the friends list. The view itself never calls the
-// network - it hands the payload to onChallengeFriend, and
-// main3d throws the challenge through ChallengeClient. The
-// card carries its own status line so a refusal is shown in
-// words instead of failing silently.
-
+// Wave13-C (2026-12-15): the result payload names no invitee,
+// so the button must not create a challenge (the old one-tap
+// open PRACTICE post let anyone take the seat). It hands the
+// payload to onChallengeFriend and main3d opens the friend
+// picker; picking a friend composes the private invitee-only
+// challenge (mig 067). The view never calls the network.
 {
     let handed = null;
     const view = make({
@@ -810,11 +809,11 @@ section("I. CHALLENGE A FRIEND throws through the create flow");
         /p3d-result__challenge-status--bad/
             .test(view.challengeStatusEl.className));
 
-    view.setChallengeStatus("Challenge thrown — it is on the board.", "good");
+    view.setChallengeStatus("Private challenge sent.", "good");
 
     check("I5 a success line carries the good tone",
         view.challengeStatusEl.textContent ===
-            "Challenge thrown — it is on the board." &&
+            "Private challenge sent." &&
         /p3d-result__challenge-status--good/
             .test(view.challengeStatusEl.className));
 
@@ -838,15 +837,17 @@ section("I. CHALLENGE A FRIEND throws through the create flow");
             "utf8");
 
     const hook = main.slice(main.indexOf("onChallengeFriend:"));
-    check("I8 the app wires the button to the challenge create",
-        /ChallengeClient\.create\(/.test(hook) &&
-        /CHALLENGE_FRIEND_CATEGORY/.test(hook),
-        hook.slice(0, 200));
-    check("I9 the wiring no longer opens the friends list",
-        !/viewState\.show\(VIEW\.FRIENDS\)/.test(
-            hook.slice(0, 1200)));
-    check("I10 the wiring surfaces the refusal on the card",
-        /setChallengeStatus/.test(hook));
+    const hookBody = hook.slice(0, hook.indexOf("});"));
+    check("I8 the app opens the friend picker, creates nothing",
+        /viewState\.show\(VIEW\.FRIENDS\)/.test(hookBody) &&
+        /friendsView\.showChallengeHint\(\)/.test(hookBody) &&
+        /friendsView\.refresh\(\)/.test(hookBody) &&
+        !/ChallengeClient\.create/.test(hookBody),
+        hookBody.slice(0, 300));
+    check("I9 no open-board challenge constants remain",
+        !/CHALLENGE_FRIEND_CATEGORY|CHALLENGE_FRIEND_ENTRY_FEE/.test(main));
+    check("I10 the picker path leads to the private compose",
+        /challengesBoard\.openForFriend\(/.test(main));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
