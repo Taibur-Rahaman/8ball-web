@@ -201,9 +201,17 @@ section("pure: wording and dedupe keys");
             joinDedupeKey("ch-1", "u-2") &&
         turnDedupeKey("m-1", 3) !== turnDedupeKey("m-1", 4));
     // Wave 6 added CHALLENGE_INVITED (private friend challenge,
-    // migration 067): four kinds now.
-    check("P7 exactly four kinds, the plan's three plus invited",
-        Object.keys(NOTIFICATION_KINDS).length === 4 &&
+    // migration 067); Wave 13 added the friend/club/season/
+    // affiliate producers (migration 072): nine kinds now.
+    // Their producer flows are NotificationProducersTest.
+    check("P7 exactly nine kinds, plan + invited + Wave 13",
+        Object.keys(NOTIFICATION_KINDS).length === 9 &&
+        NOTIFICATION_KINDS.FRIEND_REQUEST === "FRIEND_REQUEST" &&
+        NOTIFICATION_KINDS.FRIEND_ACCEPTED === "FRIEND_ACCEPTED" &&
+        NOTIFICATION_KINDS.CLUB_CHALLENGE === "CLUB_CHALLENGE" &&
+        NOTIFICATION_KINDS.SEASON_REWARD === "SEASON_REWARD" &&
+        NOTIFICATION_KINDS.AFFILIATE_FIRST_MATCH ===
+            "AFFILIATE_FIRST_MATCH" &&
         NOTIFICATION_KINDS.CHALLENGE_JOINED === "CHALLENGE_JOINED" &&
         NOTIFICATION_KINDS.CHALLENGE_STARTING === "CHALLENGE_STARTING" &&
         NOTIFICATION_KINDS.CHALLENGE_INVITED === "CHALLENGE_INVITED" &&
@@ -631,7 +639,8 @@ section("memory: no notifications without the service injected");
         const names = cols.rows.map((r) => r.column_name).join();
         check("D3 the table has the planned columns",
             names === "body,challenge_id,created_at,dedupe_key,id," +
-                "kind,match_id,read_at,title,user_id",
+                "kind,match_id,read_at,target_id,target_view," +
+                "title,user_id",
             names);
     }
 

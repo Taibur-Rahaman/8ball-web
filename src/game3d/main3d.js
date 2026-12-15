@@ -2814,6 +2814,11 @@ async function boot() {
             // is online, from GET /api/friends.
             friendsClient: FriendsClient,
 
+            // Unread badge on the NOTIFICATIONS entry (Wave
+            // 13): the server's unreadCount, refreshed on the
+            // lobby activity tick.
+            notificationsClient: NotificationClient,
+
             // WATCH strip (§9): public high-stake live matches.
             // A tap asks the server by match id; the poll asks
             // for the fresh list over the same socket.
@@ -3226,8 +3231,33 @@ async function boot() {
         const notificationsView = new NotificationsView({
             notificationClient: NotificationClient,
             getSocket: () => network.socket,
-            onBack: () => viewState.show(VIEW.LOBBY)
+            onBack: () => viewState.show(VIEW.LOBBY),
+            // Deep links (Wave 13): a tapped row opens the
+            // screen it is about, through the same lobby
+            // navigation every menu entry uses - so each
+            // destination refetches on entry as usual. The
+            // lobby link (YOUR_TURN) returns to the lobby,
+            // where the held-match card lives.
+            onNavigate: (link) => {
+                if (!link) {
+                    return;
+                }
+                if (link.view === "lobby") {
+                    viewState.show(VIEW.LOBBY);
+                    return;
+                }
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate(link.view);
+                }
+            }
         });
+
+        // The list and the lobby badge share one count: when
+        // the list loads or clears, the badge follows at once
+        // instead of waiting for the next lobby poll.
+        notificationsView.onUnreadCount = (count) => {
+            lobbyView.setNotificationUnread(count);
+        };
 
         // Affiliate / invite (2026-12-15, §7). AffiliateView is a
         // section component (like RewardsView inside the profile),
@@ -3842,30 +3872,18 @@ async function boot() {
 
         };
 
-        // CHALLENGE A FRIEND (Worker D, 2026-12-12): one tap
-        // throws a free Practice duel through the challenge
-        // create flow. Practice because the result payload
-        // carries no stake and this screen has no amount
-        // picker: throwing a paid challenge here would invent
-        // an amount and escrow real money on one tap. A paid
-        // challenge is thrown from the board's form, where the
-        // player chooses the amount. Practice is also exempt
-        // from the tier lock and moves no money, so the only
-        // refusals left are the honest ones below (too many
-        // open, unauthenticated, service down) - each surfaced
-        // on the result card in words, never swallowed.
-        const CHALLENGE_FRIEND_CATEGORY = "PRACTICE";
-        const CHALLENGE_FRIEND_ENTRY_FEE_UNITS = 0;
-        const CHALLENGE_FRIEND_REFUSALS = Object.freeze({
-            TOO_MANY_OPEN: "You already have 3 open challenges.",
-            UNAUTHENTICATED: "Sign in again, then try.",
-            NETWORK: "Could not reach the server. Try again.",
-            TIMEOUT: "The server took too long. Try again.",
-            CREATE_FAILED:
-                "The challenge service is unavailable. Try again."
-        });
-        let challengeFriendBusy = false;
-
+        // CHALLENGE A FRIEND (Wave13-C, 2026-12-15): the result
+        // payload names no invitee (opponent is masked and may
+        // not be a friend), so this tap must NOT create a
+        // challenge - the old one-tap open PRACTICE post let
+        // anyone take the seat while the label implied a friend.
+        // Instead it opens the friend picker: each friend's
+        // CHALLENGE button opens the board compose naming that
+        // friend (openForFriend), and THROW there creates the
+        // true private invitee-only challenge (mig 067: only
+        // that friend can join, they are notified, no Global
+        // Chat card). Nothing is posted, escrowed or charged by
+        // arriving at the picker or the compose.
         matchResultView = new MatchResultView({
             authClient: AuthClient,
 
@@ -3915,40 +3933,14 @@ async function boot() {
                 viewState.show(VIEW.LOBBY);
             },
 
-            // WS6 + Worker D: CHALLENGE A FRIEND throws the
-            // challenge itself (a free Practice duel - see the
-            // note above the result view). One tap, one
-            // challenge: the busy guard stops a double tap
-            // throwing two. Success shows the board, where the
-            // new challenge is open and its Global Chat card
-            // has been posted by the server. Failure stays on
-            // the result card and says the real reason.
-            onChallengeFriend: async () => {
-                if (challengeFriendBusy) {
-                    return;
-                }
-                challengeFriendBusy = true;
-                matchResultView.setChallengeStatus(
-                    "Throwing your challenge…");
-                const result = await ChallengeClient.create({
-                    category: CHALLENGE_FRIEND_CATEGORY,
-                    entryFeeUnits: CHALLENGE_FRIEND_ENTRY_FEE_UNITS,
-                    size: null
-                });
-                challengeFriendBusy = false;
-                if (!result.ok) {
-                    matchResultView.setChallengeStatus(
-                        "Could not throw that challenge: " +
-                        (CHALLENGE_FRIEND_REFUSALS[result.reason] ||
-                            result.reason),
-                        "bad");
-                    return;
-                }
-                matchResultView.setChallengeStatus(
-                    "Challenge thrown — it is on the board.",
-                    "good");
-                viewState.show(VIEW.CHALLENGES);
-                challengesBoard.refresh();
+            // Wave13-C: pick the friend first, then the private
+            // compose (see the note above the result view). No
+            // ChallengeClient.create here - creating without an
+            // invitedUserId would post an open challenge.
+            onChallengeFriend: () => {
+                viewState.show(VIEW.FRIENDS);
+                friendsView.showChallengeHint();
+                friendsView.refresh();
             }
         });
 

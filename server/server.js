@@ -2472,7 +2472,11 @@ app.use(
         // Seated at a live match right now (2026-12-08), so a
         // friend's row can offer WATCH. Memory only.
         isPlaying: (userId) =>
-            isPlayingLive(String(userId), { paidGameSessions, poolGames })
+            isPlayingLive(String(userId), { paidGameSessions, poolGames }),
+
+        // Wave 13: friend request/accept notifications, the
+        // SAME instance as /api/notifications.
+        notifications: notificationService
     })
 );
 
@@ -2529,7 +2533,12 @@ app.use("/api/league", createLeagueRouter());
 // there is no admin role to guard it with.
 app.use("/api/seasons", createSeasonsRouter());
 app.use("/api/missions", createMissionsRouter({ missions: missionService }));
-app.use("/api/clubs", createClubsRouter({ clubs: clubService }));
+app.use("/api/clubs", createClubsRouter({
+    clubs: clubService,
+    // Wave 13: club-challenge notifications to the
+    // challenged club's members, same instance as above.
+    notifications: notificationService
+}));
 app.use("/api/replays", createReplaysRouter({ replays: replayService }));
 app.use("/api/coach", createCoachRouter({ replays: replayService }));
 app.use("/api/drills", createDrillsRouter({ drills: drillService }));
