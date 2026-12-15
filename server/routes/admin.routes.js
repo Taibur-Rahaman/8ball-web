@@ -555,6 +555,16 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         if (Object.hasOwn(body, "venueStrictness")) {
             change.venueStrictness = body.venueStrictness;
         }
+        // Spectate broadcast delay (Wave 5): delay seconds
+        // or null (OFF, the shipped state) land here, audited
+        // by PlatformConfigService. Storing the key needs the
+        // CHECK-widening migration noted there; until it
+        // lands this write fails at the database and the OFF
+        // default stands - it can never half-apply.
+        if (Object.hasOwn(body, "spectateBroadcastDelay")) {
+            change.spectateBroadcastDelay =
+                body.spectateBroadcastDelay;
+        }
         const result = await updatePlatformConfig(
             db, change, req.userId);
         if (!result.ok) {

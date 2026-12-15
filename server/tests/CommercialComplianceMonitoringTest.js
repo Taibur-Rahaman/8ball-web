@@ -2348,9 +2348,10 @@ if (!permission.ok) {
     // RE-BASELINED 2026-12-15 (badges/avatars, plan §3/§4): 061 added deliberately (059 still reserved for level tiers); count 59 -> 60 files, highest 60 -> 61, gaps 009 + 059.
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
-    check("T1 sixty-five migrations - CP249 added none, and "
+    // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
+    check("T1 sixty-six migrations - CP249 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 65, String(migrations.rows[0].n));
+        migrations.rows[0].n === 66, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2416,15 +2417,15 @@ if (!permission.ok) {
     // as T1 - migrations 036-055 added deliberately by later work.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("T10 sixty-five migration files on disk",
-        migrationFiles.length === 65,
+    check("T10 sixty-six migration files on disk",
+        migrationFiles.length === 66,
         String(migrationFiles.length));
 
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("T11 the highest migration number is 065",
-        numbers[numbers.length - 1] === 65);
+    check("T11 the highest migration number is 066",
+        numbers[numbers.length - 1] === 66);
 
     // T12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2450,8 +2451,8 @@ if (!permission.ok) {
     // 14 Dec 2026 RE-BASELINE (rare-skin auto-grant, plan
     // §12): 058 exists deliberately, so the guard re-points
     // at 059, the number above the new ceiling.
-    check("T12 no migration 066 exists",
-        !numbers.includes(66));
+    check("T12 no migration 067 exists",
+        !numbers.includes(67));
 
     check("T12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column on an existing table",

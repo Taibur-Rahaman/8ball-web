@@ -72,6 +72,16 @@ import {
 } from "../../shared/tiers/playerTier.js";
 
 export { validateLevelTierConfig };
+// Spectate broadcast delay (Wave 5): anti-ghosting delay for
+// watched matches; shipped OFF (all zero). The validator and
+// the per-session resolution live with the buffer that
+// consumes them (server/net/spectateBroadcast.js).
+import {
+    DEFAULT_SPECTATE_BROADCAST_DELAY,
+    validateSpectateBroadcastDelay
+} from "../net/spectateBroadcast.js";
+
+export { validateSpectateBroadcastDelay };
 
 export const CONFIG_KEYS = Object.freeze({
     PLATFORM_FEE_BPS: "platform_fee_bps",
@@ -86,7 +96,15 @@ export const CONFIG_KEYS = Object.freeze({
     // ships the mechanism inert, and the read path is safe
     // before that migration: no row can exist yet, so the
     // null default stands).
-    VENUE_STRICTNESS: "venue_strictness"
+    VENUE_STRICTNESS: "venue_strictness",
+    // Wave 5 spectate broadcast delay. Default all-zero =
+    // OFF = watchers live, exactly today. Migration 066
+    // (following 064's pattern) admits
+    // 'spectate_broadcast_delay' in both platform_settings
+    // key CHECKs plus a value-shape CHECK (object, or JSON
+    // null), seeding no row and no number; before 066 runs
+    // no row can exist, so the OFF default stands.
+    SPECTATE_BROADCAST_DELAY: "spectate_broadcast_delay"
 });
 
 /** Sane fee range: 0% (free) to 50%. Decided value: 1000. */
@@ -103,7 +121,8 @@ export const DEFAULT_PLATFORM_CONFIG = Object.freeze({
     platformFeeBps: PLATFORM_FEE_BPS,
     aiWinTargetBands: DEFAULT_AI_WIN_TARGET_BANDS,
     levelTierConfig: DEFAULT_LEVEL_TIER_CONFIG,
-    venueStrictness: DEFAULT_VENUE_STRICTNESS
+    venueStrictness: DEFAULT_VENUE_STRICTNESS,
+    spectateBroadcastDelay: DEFAULT_SPECTATE_BROADCAST_DELAY
 });
 
 // ---- validation (pure; the admin routes and the DB CHECKs
@@ -204,7 +223,9 @@ export async function getPlatformConfig(db) {
         aiWinTargetBands: cloneBands(DEFAULT_AI_WIN_TARGET_BANDS),
         levelTierConfig: cloneLevelTierConfig(
             DEFAULT_LEVEL_TIER_CONFIG),
-        venueStrictness: DEFAULT_VENUE_STRICTNESS
+        venueStrictness: DEFAULT_VENUE_STRICTNESS,
+        spectateBroadcastDelay:
+            { ...DEFAULT_SPECTATE_BROADCAST_DELAY }
     };
     if (!(await settingsTableExists(db))) {
         return config;
@@ -215,7 +236,8 @@ export async function getPlatformConfig(db) {
         [[CONFIG_KEYS.PLATFORM_FEE_BPS,
           CONFIG_KEYS.AI_WIN_TARGET_BANDS,
           CONFIG_KEYS.LEVEL_TIER_CONFIG,
-          CONFIG_KEYS.VENUE_STRICTNESS]]);
+          CONFIG_KEYS.VENUE_STRICTNESS,
+          CONFIG_KEYS.SPECTATE_BROADCAST_DELAY]]);
     for (const row of rows) {
         if (row.key === CONFIG_KEYS.PLATFORM_FEE_BPS) {
             const v = validatePlatformFeeBps(row.value);
@@ -228,6 +250,12 @@ export async function getPlatformConfig(db) {
             // never to a guessed strictness.
             const v = validateVenueStrictness(row.value);
             if (v.ok) config.venueStrictness = v.value;
+        } else if (row.key ===
+            CONFIG_KEYS.SPECTATE_BROADCAST_DELAY) {
+            // A malformed stored value resolves to OFF,
+            // never to a guessed delay.
+            const v = validateSpectateBroadcastDelay(row.value);
+            if (v.ok) config.spectateBroadcastDelay = v.value;
         } else if (row.key === CONFIG_KEYS.LEVEL_TIER_CONFIG) {
             // Malformed stored value -> disabled defaults,
             // never a guessed cutoff.
@@ -264,6 +292,17 @@ export async function readVenueStrictness(db) {
     return (await getPlatformConfig(db)).venueStrictness;
 }
 
+/**
+ * The spectate broadcast delay right now: { seconds,
+ * practiceSeconds, friendlySeconds }, all zero while OFF
+ * (the shipped state). Not secret - spectate:joined states
+ * the delay a watcher is under - but the full config is
+ * only ever served through the admin routes.
+ */
+export async function readSpectateBroadcastDelay(db) {
+    return (await getPlatformConfig(db)).spectateBroadcastDelay;
+}
+
 // ---- writes (admin only - the routes enforce the gate;
 // ---- this service enforces validation + audit) ----
 
@@ -277,8 +316,10 @@ export async function readVenueStrictness(db) {
  *
  * @param {object} db pool (a client with .connect)
  * @param {object} change { platformFeeBps?, aiWinTargetBands?,
- *   levelTierConfig?, venueStrictness? }
- *   (venueStrictness: null disables strictness)
+ *   levelTierConfig?, venueStrictness?,
+ *   spectateBroadcastDelay? }
+ *   (venueStrictness: null disables strictness;
+ *   spectateBroadcastDelay: null turns the delay OFF)
  * @param {string} changedBy admin user id (uuid)
  * @returns {Promise<{ok:true, config, changed:string[]} |
  *                    {ok:false, error, detail}>}
@@ -329,12 +370,23 @@ export async function updatePlatformConfig(
             value: v.value
         });
     }
+    if (change && Object.hasOwn(change, "spectateBroadcastDelay")) {
+        const v = validateSpectateBroadcastDelay(
+            change.spectateBroadcastDelay);
+        if (!v.ok) return v;
+        updates.push({
+            key: CONFIG_KEYS.SPECTATE_BROADCAST_DELAY,
+            field: "spectateBroadcastDelay",
+            value: v.value
+        });
+    }
     if (updates.length === 0) {
         return {
             ok: false,
             error: "EMPTY_CONFIG_CHANGE",
             detail: "Supply platformFeeBps, aiWinTargetBands, " +
-                "levelTierConfig and/or venueStrictness."
+                "levelTierConfig, venueStrictness and/or " +
+                "spectateBroadcastDelay."
         };
     }
 
@@ -406,11 +458,13 @@ export default {
     validateAiWinTargetBands,
     validateVenueStrictness,
     validateLevelTierConfig,
+    validateSpectateBroadcastDelay,
     getPlatformConfig,
     readPlatformFeeBps,
     readAiWinTargetBands,
     readVenueStrictness,
     readLevelTierConfig,
+    readSpectateBroadcastDelay,
     updatePlatformConfig,
     listPlatformConfigAudit
 };

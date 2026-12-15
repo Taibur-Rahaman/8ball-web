@@ -27,13 +27,24 @@
 // watcher may join by matchId as well as by a friend's userId,
 // both seats are masked for a watcher (decision #12: to a watcher
 // BOTH seats are opponents, so the full name never crosses the
-// wire), and the broadcast-delay config is present but OFF - see
-// SPECTATE_BROADCAST_DELAY below.
+// wire).
+//
+// Wave 5 (2026-12-15): the broadcast delay is real. Watchers
+// join a separate watcher room and every match broadcast is
+// re-emitted to them - sanitized, and queued behind the
+// configured delay - by net/spectateBroadcast.js, which owns
+// the delay config (platform_config, shipped OFF). This file
+// stays the pure admission/seat half; it only re-exports the
+// delay default/resolution so existing readers keep one
+// import site.
 
 import { maskUsername } from "../../shared/identity/maskUsername.js";
 import {
     partnerBadgeLabel
 } from "../../shared/identity/partnerBadge.js";
+import {
+    delaySecondsForSession
+} from "./spectateBroadcast.js";
 
 /** Most watchers one match may have. */
 export const MAX_WATCHERS = 20;
@@ -48,29 +59,29 @@ export const MAX_WATCHERS = 20;
 export const HIGH_STAKE_MIN_ENTRY = 100_000_000;
 
 /**
- * Broadcast delay for watched paid matches (anti-ghosting).
- *
- * DEFAULT (flagged for Sir, 2026-12-15): present but OFF.
- * Delaying is not a config flip today: a watcher joins the
- * match's own room and hears every resolved shot the instant
- * the players do, so a real delay needs a separate watcher
- * room plus a queued re-emit of every match event (shots,
- * turns, clock, result) - a buffer that must never reorder or
- * drop a terminal event. That is its own build, not a stub
- * pretending to delay. Until Sir decides, seconds stays 0 and
- * spectate:joined says so honestly (broadcastDelaySeconds: 0);
- * turning this on without the buffer would be a lie on screen.
+ * Broadcast delay for watched matches (anti-ghosting),
+ * Wave 5: the buffer lives in net/spectateBroadcast.js
+ * (separate watcher room, queued sanitized re-emit, delayed
+ * join snapshot). The config is platform_config
+ * `spectate_broadcast_delay` -
+ * { seconds, practiceSeconds, friendlySeconds } - and the
+ * shipped default is OFF (all zero): watchers are live,
+ * exactly as before, until Sir decides a delay and an admin
+ * stores it. spectate:joined states the delay the watcher
+ * is actually under for THAT match.
  */
-export const SPECTATE_BROADCAST_DELAY = Object.freeze({
-    enabled: false,
-    seconds: 0
-});
+export {
+    DEFAULT_SPECTATE_BROADCAST_DELAY as SPECTATE_BROADCAST_DELAY,
+    delaySecondsForSession
+} from "./spectateBroadcast.js";
 
-/** The delay a watcher is actually under right now, in seconds. */
-export function broadcastDelaySeconds() {
-    return SPECTATE_BROADCAST_DELAY.enabled
-        ? SPECTATE_BROADCAST_DELAY.seconds
-        : 0;
+/**
+ * The delay a watcher of this session is under right now,
+ * in seconds. No config / no session reads as OFF - the
+ * shipped state - never a guessed delay.
+ */
+export function broadcastDelaySeconds(config, session) {
+    return delaySecondsForSession(config, session);
 }
 
 /** Most matches the lobby's public Watch strip lists at once. */

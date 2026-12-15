@@ -73,8 +73,17 @@ import {
 import {
     MAX_WATCHERS, WATCH_REFUSED, watchVerdict, watchMatchVerdict,
     isPlayingLive, publicSeat, isHighStakeSession,
-    listPublicWatchMatches, countWatchers, broadcastDelaySeconds
+    listPublicWatchMatches, countWatchers
 } from "./net/spectate.js";
+import {
+    SpectateBroadcastBuffer, watcherRoom,
+    delaySecondsForSession,
+    DEFAULT_SPECTATE_BROADCAST_DELAY,
+    validateSpectateBroadcastDelay
+} from "./net/spectateBroadcast.js";
+import {
+    readSpectateBroadcastDelay
+} from "./services/PlatformConfigService.js";
 import { CoinsLedger } from "./services/CoinsService.js";
 import MissionService from "./services/MissionService.js";
 import ClubService from "./services/ClubService.js";
@@ -763,7 +772,7 @@ function startShotClock(matchId) {
 
     const armed = stamps.clock.armTurn(0);
 
-    io.to(`match:${matchId}`).emit("pool:turnChanged", {
+    emitToMatch(matchId, "pool:turnChanged", {
         matchId,
         currentPlayerId: game.currentUserId,
         currentPlayerSeat: game.rules.currentPlayerId,
@@ -846,7 +855,7 @@ function shotClockRefusal(matchId) {
  */
 function broadcastTimeout(matchId, game, timeout) {
 
-    io.to(`match:${matchId}`).emit("pool:syncState", {
+    emitToMatch(matchId, "pool:syncState", {
         ...game.toSyncState(),
         ...turnDeadlinePayload(matchId),
         timeout
@@ -1294,6 +1303,12 @@ const shotRecorder = new ShotRecorder();
 const coinService = new CoinsLedger(pgPool);
 const missionService = new MissionService({ coins: coinService });
 const replayService = new ReplayService();
+// The replay LIST is durable (listMine pages
+// match_shot_records/matches for the caller's own seats),
+// and detail/clip/slow-mo/share/coach load the same stored
+// record on a memory miss (ensureReplay), so pre-restart
+// matches stay watchable by their seated players.
+replayService.attachDatabase(pgPool);
 const drillService = new DrillService({
     coins: coinService,
     // ---- THE DRILL-FEED CONSUMER (2026-12-12,
@@ -1388,22 +1403,176 @@ function keepShotRecord(matchId) {
     };
 }
 
+// ============================================================
+// SPECTATE BROADCAST (Wave 5): the watcher room + delay buffer
+// ============================================================
+//
+// Watchers never join `match:<id>`. Every broadcast to a
+// match room goes through emitToMatch below, which ALSO
+// publishes it to the SpectateBroadcastBuffer: sanitized
+// (no money, no full names, allowlisted events only) and
+// re-emitted to `watch:<id>` - synchronously while the
+// delay is OFF (today's timing and order), or queued behind
+// the configured delay when Sir turns it on. The delay is
+// platform_config `spectate_broadcast_delay`, cached here
+// and refreshed at boot, at match creation and on spectate
+// traffic (15s TTL); a match's delay is fixed when its
+// session is created, so a config change applies to new
+// matches and can never un-delay or freeze a live broadcast.
+// See net/spectateBroadcast.js for the buffer itself.
+
+let spectateDelayConfig = { ...DEFAULT_SPECTATE_BROADCAST_DELAY };
+let spectateDelayConfigAt = 0;
+
+async function refreshSpectateDelayConfig(force = false) {
+
+    if (!force && Date.now() - spectateDelayConfigAt < 15_000) {
+        return spectateDelayConfig;
+    }
+
+    try {
+        spectateDelayConfig =
+            await readSpectateBroadcastDelay(pgPool);
+        spectateDelayConfigAt = Date.now();
+    } catch (error) {
+        // Keep the last known config (OFF until first read):
+        // a database hiccup must not change a live broadcast
+        // policy mid-match either way.
+        console.error(
+            "[watch] broadcast-delay config read failed, " +
+            `keeping current: ${error.message}`);
+    }
+
+    return spectateDelayConfig;
+
+}
+
+const spectateBroadcast = new SpectateBroadcastBuffer({
+    // `io` is built below; read at call time, like
+    // broadcastWatcherCount already does.
+    emit: (room, event, payload) => io.to(room).emit(event, payload),
+    onOverflow: (matchId, dropped) => console.warn(
+        `[watch] broadcast buffer overflow match=${matchId} ` +
+        `dropped=${dropped} expendable event(s)`)
+});
+
+/** Fix (or read) this session's watcher delay, in seconds. */
+function watcherDelayFor(session) {
+
+    return spectateBroadcast.register(
+        session.matchId,
+        delaySecondsForSession(spectateDelayConfig, session));
+
+}
+
 /**
- * The board, for a socket that is only WATCHING (2026-12-08).
+ * Record the board as it stands, for a delayed joiner to be
+ * handed at its delayed moment. Best-effort: a snapshot
+ * failure must never disturb the match it describes.
+ */
+function captureWatcherSnapshot(matchId) {
+
+    const game = poolGames.get(matchId);
+
+    if (!game) {
+        return;
+    }
+
+    try {
+        spectateBroadcast.recordSnapshot(matchId, {
+            ...game.toSyncState(),
+            ...turnDeadlinePayload(matchId)
+        });
+    } catch (error) {
+        console.error(
+            `[watch] snapshot skipped match=${matchId}: ` +
+            error.message);
+    }
+
+}
+
+const SNAPSHOT_AFTER = new Set([
+    "pool:shotResult", "pool:turnChanged", "pool:syncState",
+    "pool:ballInHand", "pool:cueBallPlaced", "pool:gameOver",
+    "pool:matchVoided", "pool:matchCancelled"
+]);
+
+/**
+ * THE match-room broadcast. The seated players hear it now,
+ * exactly as before; the watchers hear the sanitized event
+ * through the buffer - now while OFF, delayed when on.
+ * Every `io.to(match:...)` in this file goes through here;
+ * a direct one would put watchers back on live information
+ * (and, on the settled gameOver, on the money).
+ */
+function emitToMatch(matchId, event, payload) {
+
+    io.to(`match:${matchId}`).emit(event, payload);
+    spectateBroadcast.publish(matchId, event, payload);
+
+    if (SNAPSHOT_AFTER.has(event)) {
+        captureWatcherSnapshot(matchId);
+    }
+
+}
+
+function clearWatchBoardTimer(socket) {
+
+    if (socket.data.watchBoardTimer) {
+        clearTimeout(socket.data.watchBoardTimer);
+        socket.data.watchBoardTimer = null;
+    }
+
+}
+
+/**
+ * The board, for a socket that is only WATCHING (2026-12-08;
+ * delayed join, Wave 5).
  *
- * The same snapshot a player's pool:syncState answer carries, and
- * nothing else that answer does: no presence, no grace timer, no
- * shot clock, no left_at. Kept out of the handler so that handler's
- * own text - which several suites read as "everything between
- * authorising a PLAYER and sending them the board" - is still only
- * about a player.
+ * Delay OFF: the same snapshot a player's pool:syncState
+ * answer carries, live, as today. Delay ON: the newest
+ * recorded snapshot at or before now-minus-delay - never
+ * the live board, which would hand a joiner the present
+ * the delay exists to withhold. Inside the match's first
+ * delay window no snapshot has crossed yet, so the board
+ * is sent when the first one does, if this socket is still
+ * watching. None of what is done for a player happens
+ * either way: no presence, no grace timer, no left_at.
  */
 function sendBoardToWatcher(socket, game) {
 
-    socket.emit("pool:syncState", {
-        ...game.toSyncState(),
-        ...turnDeadlinePayload(game.matchId)
-    });
+    const matchId = game.matchId;
+
+    if (spectateBroadcast.delaySeconds(matchId) === 0) {
+        socket.emit("pool:syncState", {
+            ...game.toSyncState(),
+            ...turnDeadlinePayload(matchId)
+        });
+        return;
+    }
+
+    const snapshot = spectateBroadcast.snapshotFor(matchId);
+
+    if (snapshot) {
+        socket.emit("pool:syncState", snapshot);
+        return;
+    }
+
+    const dueAt = spectateBroadcast.nextSnapshotAt(matchId);
+
+    if (dueAt !== null) {
+        clearWatchBoardTimer(socket);
+        const timer = setTimeout(() => {
+            socket.data.watchBoardTimer = null;
+            if (socket.data.watching === matchId) {
+                sendBoardToWatcher(socket, game);
+            }
+        }, Math.max(0, dueAt - Date.now()) + 5);
+        if (typeof timer.unref === "function") {
+            timer.unref();
+        }
+        socket.data.watchBoardTimer = timer;
+    }
 
 }
 
@@ -1454,12 +1623,16 @@ function recordMatchActivity(matchId) {
 }
 
 /**
- * Tells a match's room how many are watching it (§9 finish,
- * 2026-12-15): the seated players see "N watching" and the
- * watchers see the same number. A count only - never who.
- * Fire-and-forget: a failed count must never disturb the
- * match it describes. `io` is read at call time (handlers
- * only), long after it is built below.
+ * Tells a match how many are watching it (§9 finish,
+ * 2026-12-15; delayed count, Wave 5): the seated players
+ * hear the count now, the watchers hear it through the
+ * broadcast buffer - now while OFF, on the same delay as
+ * the shots when on, so the count can never announce a
+ * result (or a departure) before the delayed stream does.
+ * A count only - never who. Fire-and-forget: a failed count
+ * must never disturb the match it describes. `io` is read
+ * at call time (handlers only), long after it is built
+ * below.
  */
 function broadcastWatcherCount(matchId) {
 
@@ -1467,12 +1640,16 @@ function broadcastWatcherCount(matchId) {
         return;
     }
 
-    io.in(`match:${matchId}`).fetchSockets()
+    io.in(watcherRoom(matchId)).fetchSockets()
         .then((sockets) => {
-            io.to(`match:${matchId}`).emit("spectate:watchers", {
+            const payload = {
                 matchId,
                 count: countWatchers(sockets, matchId)
-            });
+            };
+            io.to(`match:${matchId}`)
+                .emit("spectate:watchers", payload);
+            spectateBroadcast.publish(
+                matchId, "spectate:watchers", payload);
         })
         .catch(() => {});
 
@@ -1657,7 +1834,7 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
 
                 // The tournament path emits its own game-over
                 // below; there is no pot to report.
-                io.to(`match:${matchId}`).emit("pool:gameOver", {
+                emitToMatch(matchId, "pool:gameOver", {
                     matchId,
                     winnerId,
                     settled: true,
@@ -1694,7 +1871,7 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
             // the money actually moved. Reusing the event keeps
             // the existing protocol intact - a client that only
             // understands {matchId, winnerId} still works.
-            io.to(`match:${matchId}`).emit("pool:gameOver", {
+            emitToMatch(matchId, "pool:gameOver", {
                 matchId,
                 winnerId,
                 settled: true,
@@ -1861,7 +2038,7 @@ function settlePaidMatch(matchId, winnerId, options = undefined) {
             // the money has NOT moved. Deliberately no retry hook
             // for the client - recovering a stuck escrow is the
             // server's job, never the browser's.
-            io.to(`match:${matchId}`).emit("pool:gameOver", {
+            emitToMatch(matchId, "pool:gameOver", {
                 matchId,
                 winnerId,
                 settled: false,
@@ -2633,6 +2810,10 @@ function createPaidGameSession(match, players) {
 
     paidGameSessions.set(match.id, session);
 
+    // Wave 5: this match's watcher delay is fixed NOW, from
+    // the cached platform config, for the whole broadcast.
+    watcherDelayFor(session);
+
     return session;
 }
 
@@ -2932,7 +3113,7 @@ const matchAbandonment = new MatchAbandonmentService({
             advanceTournament(matchId, outcome);
         }
 
-        io.to(`match:${matchId}`).emit("pool:gameOver", {
+        emitToMatch(matchId, "pool:gameOver", {
             matchId,
             winnerId,
             settled: true,
@@ -2987,7 +3168,7 @@ const matchAbandonment = new MatchAbandonmentService({
     // and the live state is dropped.
     onMatchVoided: (matchId) => {
 
-        io.to(`match:${matchId}`).emit("pool:matchVoided", {
+        emitToMatch(matchId, "pool:matchVoided", {
             matchId,
             reason: "BOTH_PLAYERS_ABANDONED"
         });
@@ -3074,7 +3255,7 @@ const matchAbandonment = new MatchAbandonmentService({
 
             try {
 
-                io.to(`match:${matchId}`).emit("pool:matchCancelled", {
+                emitToMatch(matchId, "pool:matchCancelled", {
                     matchId,
                     tournamentId,
                     reason: "TOURNAMENT_CANCELLED"
@@ -3635,6 +3816,7 @@ io.on("connection", (socket) => {
         // (§9): by 'disconnect' the socket is out of its rooms,
         // so the room's next count no longer includes it.
         if (socket.data.watching) {
+            clearWatchBoardTimer(socket);
             broadcastWatcherCount(socket.data.watching);
             socket.data.watching = null;
         }
@@ -3670,8 +3852,18 @@ io.on("connection", (socket) => {
         handleSocketDisconnect({
             onlinePlayers,
             poolGames,
-            emit: (room, event, payload) =>
-                io.to(room).emit(event, payload),
+            // Wave 5: a match-room broadcast from the
+            // disconnect handler goes through emitToMatch,
+            // so watchers hear pool:playerDisconnected on
+            // the same delay as everything else.
+            emit: (room, event, payload) => {
+                if (typeof room === "string" &&
+                    room.startsWith("match:")) {
+                    emitToMatch(room.slice(6), event, payload);
+                } else {
+                    io.to(room).emit(event, payload);
+                }
+            },
             userId: socket.data.userId,
             socketId: socket.id,
             persistLeft: recordPlayerLeft
@@ -4468,7 +4660,7 @@ io.on("connection", (socket) => {
 
         // Both clients start the SAME shot from the same input,
         // immediately, so the stroke appears live on both sides.
-        io.to(`match:${matchId}`).emit(
+        emitToMatch(matchId, 
             "pool:shotAccepted",
             { matchId, ...accepted }
         );
@@ -4620,7 +4812,7 @@ io.on("connection", (socket) => {
                 // the new deadline rides along with the board.
                 armNextTurn(matchId, 0);
 
-                io.to(`match:${matchId}`).emit(
+                emitToMatch(matchId, 
                     "pool:shotRejected",
                     {
                         clientShotId,
@@ -4647,7 +4839,7 @@ io.on("connection", (socket) => {
                 // As above: a fresh clock for the turn still held.
                 armNextTurn(matchId, 0);
 
-                io.to(`match:${matchId}`).emit(
+                emitToMatch(matchId, 
                     "pool:shotRejected",
                     {
                         clientShotId,
@@ -4687,7 +4879,7 @@ io.on("connection", (socket) => {
                 table: preShotTable
             });
 
-            io.to(`match:${matchId}`).emit(
+            emitToMatch(matchId, 
                 "pool:shotResult",
                 { matchId, ...result }
             );
@@ -4717,7 +4909,7 @@ io.on("connection", (socket) => {
                 replayAllowanceMs(result.simulationSteps)
             );
 
-            io.to(`match:${matchId}`).emit(
+            emitToMatch(matchId, 
                 "pool:turnChanged",
                 {
                     matchId,
@@ -4740,7 +4932,7 @@ io.on("connection", (socket) => {
 
             if (result.ballInHand) {
 
-                io.to(`match:${matchId}`).emit(
+                emitToMatch(matchId, 
                     "pool:ballInHand",
                     {
                         matchId,
@@ -4753,7 +4945,7 @@ io.on("connection", (socket) => {
 
             if (result.gameOver) {
 
-                io.to(`match:${matchId}`).emit(
+                emitToMatch(matchId, 
                     "pool:gameOver",
                     { matchId, winnerId: result.winnerId }
                 );
@@ -5072,7 +5264,7 @@ io.on("connection", (socket) => {
 
         const placed = game.applyPlacement({ x, z });
 
-        io.to(`match:${matchId}`).emit(
+        emitToMatch(matchId, 
             "pool:cueBallPlaced",
             { matchId, ...placed }
         );
@@ -5286,7 +5478,7 @@ io.on("connection", (socket) => {
         try {
             playerGrace.cancel(game.matchId, userId);
             await recordPlayerLeft(game.matchId, userId);
-            io.to(`match:${game.matchId}`).emit("pool:playerForfeited", {
+            emitToMatch(game.matchId, "pool:playerForfeited", {
                 matchId: game.matchId,
                 userId
             });
@@ -5300,17 +5492,21 @@ io.on("connection", (socket) => {
         }
     });
 
-    // ---- WATCHING A MATCH (2026-12-08; §9 finish 2026-12-15) ----
+    // ---- WATCHING A MATCH (2026-12-08; §9 finish 2026-12-15;
+    // ---- watcher room + broadcast delay, Wave 5) ----
     //
-    // See net/spectate.js for who may and what they are sent. Two
+    // See net/spectate.js for who may and what they are sent, and
+    // net/spectateBroadcast.js for the room and the delay. Two
     // things are decided here because they need the database and
     // the socket: that the two are accepted friends, and the room.
     //
-    // The watcher joins the match's own room and so hears exactly
-    // what the players hear. It can DO nothing there: every table
-    // handler above answers only a seated player. The one thing a
-    // watcher may send is a fixed-phrase emote (pool:emote below) -
-    // never free text, so there is no coaching channel to police.
+    // The watcher joins the WATCHER room (`watch:<id>`), never
+    // the match room, and hears the sanitized broadcast through
+    // the buffer - live while the delay is OFF, delayed when
+    // on. It can DO nothing there: every table handler above
+    // answers only a seated player. The one thing a watcher may
+    // send is a fixed-phrase emote (pool:emote below) - never
+    // free text, so there is no coaching channel to police.
     //
     // Two ways in: { userId } - a friend at a live table, any
     // stake - and { matchId } - the lobby Watch strip's public
@@ -5325,6 +5521,8 @@ io.on("connection", (socket) => {
 
         try {
 
+            await refreshSpectateDelayConfig();
+
             const sockets = await io.fetchSockets();
             const counts = new Map();
 
@@ -5335,10 +5533,24 @@ io.on("connection", (socket) => {
                 }
             }
 
+            // Wave 5: a delayed match's listed watcher count
+            // is the count as the delayed stream has reached
+            // it, not the live one. Admission still decides
+            // FULL from the live room at join time.
+            for (const matchId of counts.keys()) {
+                if (spectateBroadcast.delaySeconds(matchId) > 0) {
+                    counts.set(matchId, spectateBroadcast
+                        .deliveredState(matchId).watcherCount);
+                }
+            }
+
             socket.emit("spectate:live", {
                 matches: listPublicWatchMatches(
                     { paidGameSessions, poolGames }, counts),
-                broadcastDelaySeconds: broadcastDelaySeconds()
+                // The strip lists paid high-stake tables, so
+                // this is the paid delay a watcher joining
+                // one would be under.
+                broadcastDelaySeconds: spectateDelayConfig.seconds
             });
 
         } catch (error) {
@@ -5348,7 +5560,7 @@ io.on("connection", (socket) => {
 
             socket.emit("spectate:live", {
                 matches: [],
-                broadcastDelaySeconds: broadcastDelaySeconds()
+                broadcastDelaySeconds: spectateDelayConfig.seconds
             });
 
         }
@@ -5435,7 +5647,8 @@ io.on("connection", (socket) => {
             }
 
             const session = verdict.session;
-            const room = `match:${session.matchId}`;
+            const room = watcherRoom(session.matchId);
+            const delaySeconds = watcherDelayFor(session);
 
             const there = await io.in(room).fetchSockets();
 
@@ -5458,7 +5671,8 @@ io.on("connection", (socket) => {
                 : null;
 
             if (previous) {
-                socket.leave(`match:${previous}`);
+                clearWatchBoardTimer(socket);
+                socket.leave(watcherRoom(previous));
             }
 
             const alreadyWatching =
@@ -5467,14 +5681,27 @@ io.on("connection", (socket) => {
             socket.data.watching = session.matchId;
             socket.join(room);
 
+            // Wave 5: under a delay, the joined payload states
+            // the turn and count as the DELAYED stream has
+            // reached them - the live turn would leak the
+            // present before the board even arrives. At delay
+            // 0 these are the live values, as today.
+            const delivered = delaySeconds > 0
+                ? spectateBroadcast.deliveredState(session.matchId)
+                : null;
+
             socket.emit("spectate:joined", {
                 matchId: session.matchId,
                 mode: session.mode,
                 players: session.players.map(publicSeat),
-                currentTurn: session.currentTurn,
-                watcherCount: countWatchers(there, session.matchId) +
-                    (alreadyWatching ? 0 : 1),
-                broadcastDelaySeconds: broadcastDelaySeconds()
+                currentTurn: delivered
+                    ? delivered.currentTurn
+                    : session.currentTurn,
+                watcherCount: delivered
+                    ? delivered.watcherCount
+                    : countWatchers(there, session.matchId) +
+                        (alreadyWatching ? 0 : 1),
+                broadcastDelaySeconds: delaySeconds
             });
 
             // The seated players are told someone is watching -
@@ -5509,11 +5736,13 @@ io.on("connection", (socket) => {
         }
 
         socket.data.watching = null;
+        clearWatchBoardTimer(socket);
 
-        // Only ever a room this socket joined as a watcher: a seated
-        // player is refused by spectate:join, so this cannot take a
-        // player out of their own match's room.
-        socket.leave(`match:${matchId}`);
+        // Only ever the watcher room this socket joined as a
+        // watcher: a seated player is refused by spectate:join,
+        // and the watcher room is never a match room, so this
+        // cannot take a player out of their own match.
+        socket.leave(watcherRoom(matchId));
 
         broadcastWatcherCount(matchId);
 
@@ -5526,8 +5755,12 @@ io.on("connection", (socket) => {
     // ADMITTED watcher of that match (§9: emote-only watchers -
     // fixed phrases, never free text, so no coaching channel), at
     // most once every EMOTE_COOLDOWN_MS either way. What is
-    // relayed is the id, the VERIFIED sender and whether the
-    // sender is only watching - never a string from the payload.
+    // relayed is the id, the VERIFIED sender (seated only - a
+    // watcher's emote carries NO user id, Wave 5: the count
+    // says how many watch, never who) and whether the sender
+    // is only watching - never a string from the payload.
+    // Seated players hear it now; watchers hear it through
+    // the broadcast buffer, on the match's delay.
     // Anything else is dropped without a reply: there is nothing a
     // client needs to be told about a phrase that was not sent.
     //
@@ -5563,9 +5796,9 @@ io.on("connection", (socket) => {
 
         socket.data.lastEmoteAt = now;
 
-        io.to(`match:${game.matchId}`).emit("pool:emote", {
+        emitToMatch(game.matchId, "pool:emote", {
             matchId: game.matchId,
-            userId,
+            userId: seated ? userId : null,
             id: emote.id,
             watcher: !seated
         });
@@ -5619,7 +5852,7 @@ io.on("connection", (socket) => {
         // forfeit clock to run. If that ever changes, this must
         // become a real deadline - the sweep would already be
         // enforcing one.
-        io.to(`match:${game.matchId}`).emit(
+        emitToMatch(game.matchId, 
             "pool:syncState",
             {
                 ...game.rematch(),
@@ -5875,6 +6108,13 @@ io.on("connection", (socket) => {
 
                     }
 
+                    // Wave 5: the watcher-delay config is
+                    // refreshed (15s TTL, so usually no read)
+                    // before the session fixes this match's
+                    // delay. A failed read keeps the last
+                    // known config and never blocks a match.
+                    await refreshSpectateDelayConfig();
+
                     const session =
                         createPaidGameSession(
                             result.match,
@@ -5957,6 +6197,12 @@ io.on("connection", (socket) => {
                         });
 
                     }
+
+                    // Wave 5: the opening board, recorded for
+                    // a delayed joiner. paidGame:started
+                    // itself is seated-only (full usernames,
+                    // entry fee) and never reaches watchers.
+                    captureWatcherSnapshot(matchId);
 
                     io.to(roomCode).emit(
                         "paidGame:started",
@@ -7353,6 +7599,16 @@ export function startServer(options = {}) {
     // verification screens say email is unavailable.
     defaultMailer();
 
+    // ---- SPECTATE BROADCAST DELAY (Wave 5) ----
+    // Read the platform config once at boot so the first
+    // match created already fixes the right watcher delay.
+    // Not awaited, like the schema report: a briefly
+    // unreachable database must not stop the port binding,
+    // and the ready handler refreshes again (TTL) before a
+    // session is created. Until a read lands the OFF
+    // default stands - which is also the shipped config.
+    refreshSpectateDelayConfig(true);
+
     return new Promise((resolve, reject) => {
 
         server.once("error", reject);
@@ -7638,6 +7894,9 @@ async function performShutdown({
     // WorkerTracker drain below (it registered as a worker), so
     // this adds no second barrier.
     stopSeasonRolloverScheduler();
+
+    // Wave 5: no queued watcher broadcast outlives shutdown.
+    spectateBroadcast.stop();
 
     // Queued-search releases (armQueueRelease). Each already
     // checks isShuttingDown() when it fires; clearing them here
@@ -8035,6 +8294,25 @@ export function __testInternals() {
         // demand (the same function the interval runs), and how
         // many queued-search releases are pending.
         runReaperOnce: (label = "test") => runReaperOnce(label),
+
+        // Wave 5: the watcher broadcast buffer and its config
+        // cache, so a real-socket test can arm a delay before
+        // a match is created (the stored key needs the
+        // CHECK-widening migration, so a test cannot write it
+        // through the admin route yet) and prove the queue,
+        // the sanitized result and OFF-equals-today on real
+        // sockets. Test-gated like everything here.
+        spectateBroadcast,
+        setSpectateBroadcastDelayConfig: (config) => {
+            const checked =
+                validateSpectateBroadcastDelay(config);
+            if (!checked.ok) {
+                throw new Error(checked.detail);
+            }
+            spectateDelayConfig = checked.value;
+            spectateDelayConfigAt = Date.now();
+            return spectateDelayConfig;
+        },
         queueReleasePending: () => queueReleaseTimers.size
     };
 
