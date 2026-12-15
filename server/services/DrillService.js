@@ -37,6 +37,35 @@
 // server.js to SkillPointService.recordDrillResult) receives
 // each record as it is completed, so the skill workstream
 // applies drill evidence without polling.
+//
+// ---- STORE (Wave 15, 2026-12-15) ----
+// Active drills, scored completions (the feed/history) and
+// the anti-farming limits are in Postgres (migration 074:
+// drill_active, drill_completions) whenever the service is
+// constructed with a `db` pool - which server.js does. The
+// audit (P2) found the old in-memory Maps reset the 250
+// Coins/day cap and the 60s cooldown on every restart,
+// wiped the feed and lost any drill in progress; that is
+// the bug this fixes. The limits are DERIVED from
+// drill_completions (lastCompletedAt = max(completed_at),
+// coinsToday = sum(reward_coins) over the UTC day), never
+// stored separately, so they cannot drift from the history
+// they limit.
+//
+// Without `db` (bare unit-test constructions, the ClubService
+// P0-2 pattern) the service keeps the old in-memory
+// behaviour and its synchronous returns. With `db`, start /
+// feedRecords / feedRecordsFor return Promises of exactly
+// the same shapes (complete was already async) - the routes
+// await either way, so no response changes.
+//
+// Pre-074 (pool wired, migration not yet run): queries meet
+// 42P01 and throw, so the routes answer 503 UNAVAILABLE.
+// That is the fail-closed shape ClubService uses pre-071 -
+// silently falling back to memory would re-open the
+// restart-reset farming hole. Deploy order is therefore:
+// migrate before or with the code, or accept 503s on
+// /api/drills until 074 runs.
 
 import { COIN_REASONS } from "./CoinsService.js";
 
@@ -183,6 +212,48 @@ function normaliseResults(results) {
 
 }
 
+const UUID_SHAPE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const isUuid = (value) =>
+    typeof value === "string" && UUID_SHAPE.test(value);
+
+/** The public active-drill shape from a drill_active row. */
+function publicActiveRow(row) {
+
+    return {
+        drillId: row.drill_id,
+        userId: row.user_id,
+        kind: row.kind,
+        startedAt: new Date(row.started_at).getTime(),
+        endsAt: new Date(row.ends_at).getTime()
+    };
+
+}
+
+/**
+ * The feed record from a drill_completions row - exactly the
+ * shape the in-memory path builds, picked field by field:
+ * no reward, no balance, no hidden point.
+ */
+function feedRecordRow(row) {
+
+    return {
+        userId: row.user_id,
+        kind: "drill",
+        drill: row.kind,
+        score: row.score,
+        passed: row.passed,
+        subScores: { ...row.sub_scores },
+        attempts: row.attempts,
+        pots: row.pots,
+        safeties: row.safeties,
+        durationMs: row.duration_ms,
+        at: new Date(row.completed_at).toISOString()
+    };
+
+}
+
 export default class DrillService {
 
     /**
@@ -201,9 +272,25 @@ export default class DrillService {
      *   is never awaited, and a throwing consumer is logged
      *   and swallowed - a statistics write must never fail a
      *   drill completion or undo its Coins.
+     * @param {object} [options.db] - pg pool (or client) for
+     *   the drill_active / drill_completions tables
+     *   (migration 074). server.js supplies pgPool, so active
+     *   drills, the feed and the anti-farming limits survive
+     *   restarts. Omitted only by bare unit tests, which keep
+     *   the in-memory store and sync returns. With `db` the
+     *   userId must be a users UUID (the FK); the in-memory
+     *   path keeps accepting any non-empty string.
      * @param {() => number} [options.now]
      */
-    constructor({ coins = null, onFeedRecord = null, now = () => Date.now() } = {}) {
+    constructor({ coins = null, onFeedRecord = null, db, now = () => Date.now() } = {}) {
+
+        if (db !== undefined &&
+            (!db || typeof db.query !== "function")) {
+            throw new Error(
+                "DrillService db must be a pool with query().");
+        }
+
+        this.db = db || null;
         this.coins = coins;
         this.onFeedRecord = typeof onFeedRecord === "function"
             ? onFeedRecord
@@ -215,14 +302,320 @@ export default class DrillService {
         this.feed = [];
         /**
          * userId -> { lastCompletedAt, dayKey, coinsToday }.
-         * The anti-farming ledger (cooldown + daily cap). In
-         * memory like `active`/`feed`: a restart resets the
-         * cooldown and the day's tally, which bounds farming
-         * to one extra capped day per restart - acceptable for
-         * a 50-Coin free-currency grant, and noted in the
-         * audit-fix summary rather than hidden.
+         * The anti-farming ledger (cooldown + daily cap) for
+         * the in-memory path only. With `db` the same limits
+         * are derived from drill_completions, so a restart
+         * resets neither the cooldown nor the day's tally
+         * (Wave 15; the Maps below are then unused).
          */
         this.limits = new Map();
+    }
+
+    // ========================================================
+    // POSTGRES STORE (migration 074)
+    // ========================================================
+    //
+    // Same rules, same error codes, same result shapes as the
+    // in-memory path below; the database additionally enforces
+    // one active drill per player (UNIQUE user_id), so the
+    // check-then-insert race answers the same error the
+    // sequential check would have. Limits are derived from
+    // drill_completions on every read - there is no limits
+    // table to drift.
+
+    /**
+     * The derived anti-farming state for one player at
+     * `atMs`: lastCompletedAt (ms, 0 if none) and coinsToday
+     * (reward_coins summed over the UTC day containing atMs).
+     */
+    async _dbLimits(userId, atMs) {
+
+        const dayStart = new Date(atMs).toISOString().slice(0, 10);
+
+        const { rows } = await this.db.query(
+            `SELECT max(completed_at) AS last_completed_at,
+                    COALESCE(sum(reward_coins) FILTER (
+                        WHERE completed_at >= $2::date
+                          AND completed_at < $2::date + 1), 0)::int
+                        AS coins_today
+               FROM drill_completions
+              WHERE user_id = $1`,
+            [userId, dayStart]);
+
+        return {
+            lastCompletedAt: rows[0].last_completed_at
+                ? new Date(rows[0].last_completed_at).getTime()
+                : 0,
+            coinsToday: rows[0].coins_today
+        };
+
+    }
+
+    async _dbStart(userId, kind) {
+
+        if (!isUuid(userId)) {
+            return { ok: false, error: "INVALID_PLAYER" };
+        }
+
+        if (!DRILL_KINDS.includes(kind)) {
+            return { ok: false, error: "UNKNOWN_DRILL" };
+        }
+
+        const startedAt = this.now();
+
+        // One active drill per player. An expired row no
+        // longer blocks (it can never be completed for score
+        // or Coins): clean it and fall through, exactly as
+        // the in-memory slot-freeing does.
+        const { rows } = await this.db.query(
+            `SELECT drill_id, user_id, kind, started_at, ends_at
+               FROM drill_active WHERE user_id = $1`,
+            [userId]);
+
+        if (rows.length) {
+            const existing = publicActiveRow(rows[0]);
+            if (startedAt >
+                existing.endsAt + DRILL_COMPLETE_GRACE_MS) {
+                await this.db.query(
+                    `DELETE FROM drill_active WHERE drill_id = $1`,
+                    [existing.drillId]);
+            } else {
+                return { ok: false, error: "DRILL_ALREADY_ACTIVE" };
+            }
+        }
+
+        // Per-user cooldown, derived from the last scored
+        // completion - so it holds across a restart.
+        const limit = await this._dbLimits(userId, startedAt);
+        if (limit.lastCompletedAt &&
+            startedAt - limit.lastCompletedAt < DRILL_COOLDOWN_MS) {
+            return {
+                ok: false,
+                error: "DRILL_COOLDOWN",
+                retryAfterMs: DRILL_COOLDOWN_MS -
+                    (startedAt - limit.lastCompletedAt)
+            };
+        }
+
+        const drill = {
+            drillId: `drill-${startedAt}-${Math.floor(Math.random() * 1e6)}`,
+            userId,
+            kind,
+            startedAt,
+            endsAt: startedAt + DRILL_DURATION_MS
+        };
+
+        try {
+            await this.db.query(
+                `INSERT INTO drill_active
+                     (drill_id, user_id, kind, started_at, ends_at)
+                 VALUES ($1, $2, $3, $4, $5)`,
+                [drill.drillId, userId, kind,
+                    new Date(drill.startedAt),
+                    new Date(drill.endsAt)]);
+        } catch (error) {
+
+            // Lost the one-active-per-player race.
+            if (error && error.code === "23505") {
+                return { ok: false, error: "DRILL_ALREADY_ACTIVE" };
+            }
+
+            // No users row for this id (a token cannot name
+            // one in production; the honest refusal).
+            if (error && error.code === "23503") {
+                return { ok: false, error: "INVALID_PLAYER" };
+            }
+
+            throw error;
+
+        }
+
+        return { ok: true, drill: { ...drill } };
+
+    }
+
+    async _dbComplete(drillId, userId, results = {}) {
+
+        const { rows } = await this.db.query(
+            `SELECT drill_id, user_id, kind, started_at, ends_at
+               FROM drill_active WHERE drill_id = $1`,
+            [typeof drillId === "string" ? drillId : ""]);
+
+        if (!rows.length) {
+            return { ok: false, error: "DRILL_NOT_FOUND" };
+        }
+
+        const drill = publicActiveRow(rows[0]);
+
+        if (drill.userId !== userId) {
+            return { ok: false, error: "NOT_YOUR_DRILL" };
+        }
+
+        // Consume-always, as in memory: the row goes even on
+        // expiry/invalid below. Deleting by drill_id makes a
+        // concurrent second complete find nothing.
+        const consumed = await this.db.query(
+            `DELETE FROM drill_active WHERE drill_id = $1`,
+            [drillId]);
+
+        if (!consumed.rowCount) {
+            return { ok: false, error: "DRILL_NOT_FOUND" };
+        }
+
+        const finishedAt = this.now();
+
+        if (finishedAt > drill.endsAt + DRILL_COMPLETE_GRACE_MS) {
+            return { ok: false, error: "DRILL_EXPIRED" };
+        }
+
+        const counts = normaliseResults(results);
+        if (!counts) {
+            return { ok: false, error: "INVALID_RESULTS" };
+        }
+
+        const durationMs = Math.max(0, finishedAt - drill.startedAt);
+        const scorer = SCORERS[drill.kind];
+        const { score, subScores } = scorer(counts);
+        const passed = score >= DRILL_PASS_SCORE &&
+            counts.attempts >= DRILL_MIN_ATTEMPTS_FOR_PASS;
+
+        // Daily Coins cap, derived from today's recorded
+        // rewards - so it holds across a restart. A capped
+        // pass still scores and feeds, it just pays 0.
+        const limit = await this._dbLimits(userId, finishedAt);
+        const dailyCapReached = passed &&
+            limit.coinsToday + DRILL_PASS_REWARD_COINS >
+                DRILL_DAILY_COIN_CAP;
+
+        let rewardCoins = 0;
+        let balance = null;
+
+        // ---- RECORD, THEN GRANT (ordering, honest) ----
+        // The completion row is written BEFORE the Coins
+        // grant, with the reward it is about to pay. The
+        // reverse order (grant, then record) would let a
+        // crash between the two pay Coins that no completion
+        // row counts - and a restart could then farm past
+        // the cap and cooldown, the exact hole Wave 15
+        // closes. Recording first bounds the crash window
+        // the other way: a crash (or a refused grant) after
+        // the insert leaves the cap/cooldown/feed counting a
+        // reward that may not have landed - the player is
+        // underpaid by at most one 50-Coin grant, never
+        // overpaid, and the cap can never be reset. If the
+        // grant refuses (granted.ok false, no crash), the
+        // row is corrected to reward_coins 0 below so the
+        // derivation stays exact in the non-crash path.
+        const willPay = passed && this.coins && !dailyCapReached;
+        const recordedReward = willPay ? DRILL_PASS_REWARD_COINS : 0;
+
+        const inserted = await this.db.query(
+            `INSERT INTO drill_completions
+                 (user_id, kind, score, passed, sub_scores,
+                  attempts, pots, safeties, duration_ms,
+                  reward_coins, completed_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+             RETURNING id`,
+            [userId, drill.kind, score, passed,
+                JSON.stringify(subScores),
+                counts.attempts, counts.pots, counts.safeties,
+                durationMs, recordedReward,
+                new Date(finishedAt)]);
+
+        if (willPay) {
+            const granted = await this.coins.grant(
+                userId, DRILL_PASS_REWARD_COINS, COIN_REASONS.DRILL,
+                `drill:${drill.kind}`);
+            if (granted.ok) {
+                rewardCoins = DRILL_PASS_REWARD_COINS;
+                balance = granted.balance;
+            } else {
+                // No Coins moved: un-count the recorded reward
+                // so the derived cap matches what was paid.
+                await this.db.query(
+                    `UPDATE drill_completions
+                        SET reward_coins = 0 WHERE id = $1`,
+                    [inserted.rows[0].id]);
+            }
+        }
+
+        const record = {
+            userId,
+            kind: "drill",
+            drill: drill.kind,
+            score,
+            passed,
+            subScores,
+            attempts: counts.attempts,
+            pots: counts.pots,
+            safeties: counts.safeties,
+            durationMs,
+            at: new Date(finishedAt).toISOString()
+        };
+
+        // The consumer, fire-and-forget exactly as in memory:
+        // the drill is scored, recorded and paid above, and
+        // nothing the consumer does may reach the return.
+        if (this.onFeedRecord) {
+            try {
+                const maybe = this.onFeedRecord(record);
+                if (maybe && typeof maybe.catch === "function") {
+                    maybe.catch((error) => {
+                        console.error(
+                            "[drills] feed consumer failed for " +
+                            `${record.userId}: ` +
+                            (error && error.message));
+                    });
+                }
+            } catch (error) {
+                console.error(
+                    "[drills] feed consumer failed for " +
+                    `${record.userId}: ` + (error && error.message));
+            }
+        }
+
+        return {
+            ok: true,
+            drill: drill.kind,
+            score,
+            passed,
+            subScores,
+            rewardCoins,
+            balance,
+            dailyCapReached,
+            cooldownMs: DRILL_COOLDOWN_MS
+        };
+
+    }
+
+    async _dbFeedRecords(userId) {
+
+        // userId null = the whole feed (inspection), capped
+        // to the most recent DRILL_FEED_MAX like the
+        // in-memory ring; a userId scopes to that player.
+        const { rows } = userId === null
+            ? await this.db.query(
+                `SELECT * FROM (
+                     SELECT user_id, kind, score, passed,
+                            sub_scores, attempts, pots, safeties,
+                            duration_ms, completed_at
+                       FROM drill_completions
+                      ORDER BY completed_at DESC
+                      LIMIT $1
+                 ) recent
+                  ORDER BY completed_at ASC`,
+                [DRILL_FEED_MAX])
+            : await this.db.query(
+                `SELECT user_id, kind, score, passed, sub_scores,
+                        attempts, pots, safeties, duration_ms,
+                        completed_at
+                   FROM drill_completions
+                  WHERE user_id = $1
+                  ORDER BY completed_at ASC`,
+                [isUuid(userId) ? userId : null]);
+
+        return rows.map(feedRecordRow);
+
     }
 
     /** The drills on offer, with their descriptions. */
@@ -240,6 +633,10 @@ export default class DrillService {
 
     /** Starts a 2-minute drill. One active drill per player. */
     start(userId, kind) {
+
+        if (this.db) {
+            return this._dbStart(userId, kind);
+        }
 
         if (typeof userId !== "string" || userId === "") {
             return { ok: false, error: "INVALID_PLAYER" };
@@ -304,6 +701,10 @@ export default class DrillService {
      * or { ok: false, error }.
      */
     async complete(drillId, userId, results = {}) {
+
+        if (this.db) {
+            return this._dbComplete(drillId, userId, results);
+        }
 
         const drill = this.active.get(drillId);
 
@@ -440,8 +841,15 @@ export default class DrillService {
 
     }
 
-    /** Feed records for the skill workstream. Read-only copy. */
+    /**
+     * Feed records for the skill workstream. Read-only copy.
+     * With `db` this returns a Promise of the same records
+     * (most recent DRILL_FEED_MAX, oldest first).
+     */
     feedRecords() {
+        if (this.db) {
+            return this._dbFeedRecords(null);
+        }
         return this.feed.map((r) => ({ ...r, subScores: { ...r.subScores } }));
     }
 
@@ -454,6 +862,9 @@ export default class DrillService {
      * sees their own drill history and nothing else.
      */
     feedRecordsFor(userId) {
+        if (this.db) {
+            return this._dbFeedRecords(userId);
+        }
         return this.feed
             .filter((r) => r.userId === userId)
             .map((r) => ({ ...r, subScores: { ...r.subScores } }));

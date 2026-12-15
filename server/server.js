@@ -1300,9 +1300,9 @@ const shotRecorder = new ShotRecorder();
 
 // ---- WS5 (2026-12-12): seasons, missions, clubs, replays, drills ----
 //
-// Missions, clubs, replays and drills keep their own stores
-// in memory for the skeleton (v1); each service's file says
-// what its durable table looks like when it lands. Coins are
+// Missions keep their own store in memory for the skeleton
+// (v1); clubs (071), replays and drills (074) are durable
+// in Postgres. Coins are
 // NOT in-memory: they live in Postgres (coin_balances /
 // coin_transactions) behind a CoinsLedger over CoinsService,
 // so a restart keeps every balance. None of them touches
@@ -1319,6 +1319,11 @@ const replayService = new ReplayService();
 replayService.attachDatabase(pgPool);
 const drillService = new DrillService({
     coins: coinService,
+    // Active drills, completions/feed and the anti-farming
+    // limits in Postgres (migration 074) - they survive
+    // restarts/deploys. Pre-074 the drills routes fail
+    // closed (503), never a silent memory fallback.
+    db: pgPool,
     // ---- THE DRILL-FEED CONSUMER (2026-12-12,
     // cross-workstream issue 7) ----
     //

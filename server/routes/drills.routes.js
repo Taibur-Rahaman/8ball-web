@@ -76,13 +76,16 @@ export function createDrillsRouter({ drills } = {}) {
         drills: drills.list()
     })));
 
-    router.get("/feed", guarded((req) => ({
+    router.get("/feed", guarded(async (req) => ({
         ok: true,
         // The caller's OWN records only - the full feed is the
         // skill workstream's in-process input, and serving it
         // here would expose every player's drill sub-scores to
         // any signed-in player (leak, fixed 2026-12-12).
-        feed: drills.feedRecordsFor(req.userId)
+        // Awaited: with the pool wired (migration 074)
+        // feedRecordsFor returns a Promise, which would
+        // otherwise serialise as {}.
+        feed: await drills.feedRecordsFor(req.userId)
     })));
 
     router.post("/start", guarded((req) => {
