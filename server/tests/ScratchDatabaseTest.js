@@ -97,6 +97,11 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-13 (chat moderation, plan P5):
     // 055 chat reports - one row per reporter per message.
     "chat_reports",
+    // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071
+    // clubs / members / club challenges. No money table.
+    "club_challenges",
+    "club_members",
+    "clubs",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 coin balances.
     "coin_balances",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 coin transactions.
@@ -125,6 +130,7 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // decision #13): 057 claim rows, one per user per
     // window. Reward ships disabled; no money table.
     "deposit_window_skin_grants",
@@ -285,6 +291,7 @@ const EXPECTED_TABLES = [
     "refresh_tokens",
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 068 persistent
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // replay share tokens, hash-only storage. No money column.
     "replay_share_tokens",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 reward entitlements.
@@ -304,6 +311,7 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // 061 badge + avatar ownership. Cosmetic only; no money
     // table.
     "user_avatars",
@@ -652,6 +660,7 @@ const MIGRATIONS = [
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
     "061_badges_avatars.sql",
@@ -663,8 +672,9 @@ const MIGRATIONS = [
     "067_private_challenge_invite.sql",
     "068_replay_share_tokens.sql",
     "069_challenge_platform_fees.sql",
-    "070_revoked_share_token_index.sql"
-];
+    "070_revoked_share_token_index.sql",
+    "071_clubs_persistence.sql"
+]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
 
@@ -998,6 +1008,13 @@ try {
     // has. Listing them is strictly stronger and makes the next
     // migration's effect on this assertion obvious.
     const EXPECTED_INDEXES = [
+        // 071 (P0-2): leaderboard order, member list, one
+        // open challenge per pair + both challenge lookups.
+        "idx_clubs_leaderboard",
+        "idx_club_members_club",
+        "idx_club_challenges_open_pair",
+        "idx_club_challenges_from",
+        "idx_club_challenges_to",
         "idx_deposit_incident_audit_incident",
         "idx_deposit_incident_audit_key",
         "idx_deposit_incidents_chain",
@@ -1268,6 +1285,7 @@ try {
         "idx_challenges_expiry",
         // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private
         // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
+        // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
         // challenge invitee-inbox partial index.
         "idx_challenges_invited_open",
         "idx_challenge_players_user",

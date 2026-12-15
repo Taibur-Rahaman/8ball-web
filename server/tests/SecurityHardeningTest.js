@@ -12,6 +12,7 @@ import {
     rateLimitConfig,
     createRateLimitStore,
     clientKey,
+    userWriteLimiter,
     DEFAULT_MAX,
     DEFAULT_WINDOW_MS
 } from "../middleware/rateLimit.js";
@@ -681,6 +682,76 @@ section("I. nothing outside this phase moved");
 
     check("I6 the error handler from 6L is intact",
         /error: \{ code: "INTERNAL_ERROR" \}/.test(server));
+}
+
+
+// ============================================================
+section("K. authenticated write limits, JWT pin, static headers (2026-12-15)");
+// ============================================================
+//
+// Defect sweep agent D. The cue/reward routers had a limiter
+// seam that defaulted to null and server.js injected nothing,
+// so their writes were unlimited; JWT verification did not pin
+// the algorithm; and the reference nginx served the SPA shell
+// with HSTS only (and lost even that on /assets/ and
+// /index.html, whose own add_header blocks suppress
+// inheritance).
+
+{
+    let nowMs = 1_000_000;
+    const limiter = userWriteLimiter({
+        max: 2, windowMs: 60_000, now: () => nowMs
+    });
+    const attempt = (userId) => {
+        const res = fakeRes();
+        let nexted = false;
+        limiter({ userId, ip: "203.0.113.7",
+            socket: { remoteAddress: "203.0.113.7" } },
+            res, () => { nexted = true; });
+        return { nexted, res };
+    };
+
+    check("K1 writes within the limit pass",
+        attempt("u1").nexted && attempt("u1").nexted);
+    const refused = attempt("u1");
+    check("K2 the write over the limit is refused 429 RATE_LIMITED",
+        !refused.nexted && refused.res.statusCode === 429 &&
+        refused.res.body.error === "RATE_LIMITED" &&
+        Number(refused.res.headers["Retry-After"]) > 0);
+    check("K3 a different user is unaffected (keyed by subject, not IP)",
+        attempt("u2").nexted);
+    nowMs += 60_001;
+    check("K4 the window resets",
+        attempt("u1").nexted);
+
+    const cues = await read("../routes/cues.routes.js");
+    const rewards = await read("../routes/rewards.routes.js");
+    check("K5 cue and reward writes get the default limiter, not none",
+        cues.includes("userWriteLimiter({ ...writeRateLimit, now })") &&
+        rewards.includes("userWriteLimiter({ ...writeRateLimit, now })") &&
+        !cues.includes("limiter ? [limiter] : []") &&
+        !rewards.includes("limiter ? [limiter] : []"),
+        "a seam defaulting to no limit is no limit");
+
+    const auth = await read("../services/AuthService.js");
+    check("K6 every JWT verify pins HS256",
+        (auth.match(/jwt\.verify\(/g) || []).length ===
+            (auth.match(/algorithms: \["HS256"\]/g) || []).length &&
+        (auth.match(/jwt\.verify\(/g) || []).length >= 3);
+
+    const nginx = await read("../../deploy/nginx.conf.example");
+    const headerCount = (name) =>
+        (nginx.match(new RegExp(`add_header ${name}`, "g")) || []).length;
+    check("K7 static responses carry the security headers in all three scopes",
+        // server level + /assets/ + = /index.html: a location
+        // with its own add_header inherits none of the server's.
+        headerCount("Strict-Transport-Security") === 3 &&
+        headerCount("X-Content-Type-Options") === 3 &&
+        headerCount("X-Frame-Options") === 3 &&
+        headerCount("Referrer-Policy") === 3);
+    check("K8 dotfiles are refused by the reference proxy",
+        /location ~ \/\\\.\(\?!well-known\/\) \{\s*return 404;/.test(nginx),
+        "/.env and /.git must not depend on the root staying dist/");
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

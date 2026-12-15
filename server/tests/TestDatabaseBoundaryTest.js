@@ -507,6 +507,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
             // injected fake db only) and now severs first;
             // no DB-backed assertions to skip.
             "WinningCardPayloadTest.js",
+            // 2026-12-15 (Wave 12): ChallengePlayLoopTest
+            // statically imports ChallengeService (in-memory
+            // stores) and severs first; no DB assertions.
+            "ChallengePlayLoopTest.js",
             "databaseTest.js"
         ];
 
@@ -522,10 +526,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
     })(),
     JSON.stringify(staticPoolBinders));
 
-check("D4 NON-VACUITY: the detector still finds the twenty-one "
+check("D4 NON-VACUITY: the detector still finds the twenty-two "
     + "remaining binders, so it is not returning an empty set "
     + "because it stopped working",
-    staticPoolBinders.length === 21,
+    staticPoolBinders.length === 22,
     String(staticPoolBinders.length));
 
 check("D5 and it correctly identifies databaseTest.js, which "
