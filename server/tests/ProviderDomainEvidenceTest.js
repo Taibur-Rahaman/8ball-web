@@ -544,10 +544,11 @@ section("A. Phase 0 - database provenance");
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     check("A4 all 72 migrations are present and the chain ran "
         + "- the fifth discrepancy subject exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 72 &&
+            .filter((f) => f.endsWith(".sql")).length === 73 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -2953,9 +2954,9 @@ section("S. Phase 18 - production fail-closed, re-measured");
     // 053, 054, 055), after CP261. CP261 itself still added none.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S11 migrations = 72, unchanged by CP261",
+    check("S11 migrations = 73, unchanged by CP261",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 72);
+            .filter((f) => f.endsWith(".sql")).length === 73);
 
     check("S12 and NO new persisted financial state exists - "
         + "no column anywhere in the schema matches "
@@ -3996,7 +3997,7 @@ section("T. the twelve questions, answered by assertion");
         + "no migration, no new state, no provider, no "
         + "credit path",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 72 &&
+            .filter((f) => f.endsWith(".sql")).length === 73 &&
         contract.FINANCIAL_DISPOSITION.configured === false);
 
     check("T11 Is the money rail still closed?  YES",

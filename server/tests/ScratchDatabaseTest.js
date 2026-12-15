@@ -99,6 +99,7 @@ const EXPECTED_TABLES = [
     "chat_reports",
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     // clubs / members / club challenges. No money table.
     "club_challenges",
     "club_members",
@@ -317,6 +318,10 @@ const EXPECTED_TABLES = [
     // table.
     "user_avatars",
     "user_badges",
+    // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 season
+    // tier-frame rewards, one row per player per season.
+    // Cosmetic only; no money table.
+    "user_season_frames",
     "users",
     "wallet_transactions",
     "wallets",
@@ -675,7 +680,8 @@ const MIGRATIONS = [
     "069_challenge_platform_fees.sql",
     "070_revoked_share_token_index.sql",
     "071_clubs_persistence.sql",
-    "072_notification_producers_deep_links.sql"
+    "072_notification_producers_deep_links.sql",
+    "073_user_season_frames.sql"
 ]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1063,6 +1069,8 @@ try {
         "idx_payment_events_external_identity",
         "idx_payment_events_recovery",
         // 043: one Facebook id, one account.
+        // 073 (Wave 14): owned season frames, newest first.
+        "idx_user_season_frames_user",
         "idx_users_facebook_id",
         "idx_wallet_transactions_created",
         "idx_wallet_transactions_external_identity",
