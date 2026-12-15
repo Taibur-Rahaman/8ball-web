@@ -805,6 +805,9 @@ try {
         "challenge.routes.js GET /mine",
         "challenge.routes.js POST /",
         "challenge.routes.js POST /:id/cancel",
+        // 15 Dec 2026 (Wave 6): invitee declines a private
+        // challenge; refunds creator via existing escrow path.
+        "challenge.routes.js POST /:id/decline",
         "challenge.routes.js POST /:id/enter",
         "challenge.routes.js POST /:id/join",
         "challenge.routes.js POST /:id/no-show",
@@ -955,6 +958,10 @@ try {
         // twice because the file exports TWO routers (the
         // replay router and the coach router); the text
         // extraction lists both. Each is a seated-player read.
+        // 15 Dec 2026 (Wave 6, 068): revoke share links -
+        // seated-only kill switch, no money in payloads.
+        "replays.routes.js DELETE /:matchId/share",
+        "replays.routes.js DELETE /share/:token",
         "replays.routes.js GET /:matchId",
         "replays.routes.js GET /:matchId",
         // 14 Dec 2026: best-shot clip spec read, same seated

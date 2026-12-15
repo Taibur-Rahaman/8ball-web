@@ -482,6 +482,9 @@ check("D3 the remaining static binders are INVENTORIED, so the "
         const KNOWN = [
             "AdminPanelTest.js",
             "ChallengeServiceTest.js",
+            // 2026-12-15 (Wave 6): PrivateChallengeTest severs
+            // first, memory stores + loopback routes only.
+            "PrivateChallengeTest.js",
             "TournamentQuickJoinTest.js",
             "TournamentLeaveTest.js",
             "WithdrawalReviewTest.js",
@@ -513,10 +516,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
     })(),
     JSON.stringify(staticPoolBinders));
 
-check("D4 NON-VACUITY: the detector still finds the nineteen "
+check("D4 NON-VACUITY: the detector still finds the twenty "
     + "remaining binders, so it is not returning an empty set "
     + "because it stopped working",
-    staticPoolBinders.length === 19,
+    staticPoolBinders.length === 20,
     String(staticPoolBinders.length));
 
 check("D5 and it correctly identifies databaseTest.js, which "

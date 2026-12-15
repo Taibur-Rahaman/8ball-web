@@ -144,6 +144,7 @@ const {
     NOTIFICATION_KINDS,
     textFor,
     joinDedupeKey,
+    inviteDedupeKey,
     startDedupeKey,
     turnDedupeKey
 } = await import("../services/NotificationService.js");
@@ -199,11 +200,18 @@ section("pure: wording and dedupe keys");
         joinDedupeKey("ch-1", "u-1") !==
             joinDedupeKey("ch-1", "u-2") &&
         turnDedupeKey("m-1", 3) !== turnDedupeKey("m-1", 4));
-    check("P7 exactly three kinds, the plan's three",
-        Object.keys(NOTIFICATION_KINDS).length === 3 &&
+    // Wave 6 added CHALLENGE_INVITED (private friend challenge,
+    // migration 067): four kinds now.
+    check("P7 exactly four kinds, the plan's three plus invited",
+        Object.keys(NOTIFICATION_KINDS).length === 4 &&
         NOTIFICATION_KINDS.CHALLENGE_JOINED === "CHALLENGE_JOINED" &&
         NOTIFICATION_KINDS.CHALLENGE_STARTING === "CHALLENGE_STARTING" &&
-        NOTIFICATION_KINDS.YOUR_TURN === "YOUR_TURN");
+        NOTIFICATION_KINDS.CHALLENGE_INVITED === "CHALLENGE_INVITED" &&
+        NOTIFICATION_KINDS.YOUR_TURN === "YOUR_TURN" &&
+        inviteDedupeKey("ch-1", "u-1") ===
+            "challenge:ch-1:invited:u-1" &&
+        textFor(NOTIFICATION_KINDS.CHALLENGE_INVITED,
+            { actorName: "Alice" }).body.includes("Alice"));
 }
 
 // ============================================================
