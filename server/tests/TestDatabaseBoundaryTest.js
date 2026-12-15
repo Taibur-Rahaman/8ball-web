@@ -511,6 +511,16 @@ check("D3 the remaining static binders are INVENTORIED, so the "
             // statically imports ChallengeService (in-memory
             // stores) and severs first; no DB assertions.
             "ChallengePlayLoopTest.js",
+            // 2026-12-15 (Wave 13 merge): NotificationService
+            // now imports the application pool, so these four
+            // suites bind it statically through Friendship /
+            // season / club services; each severs first and
+            // runs on injected fakes, memory or its own
+            // scratch pool only.
+            "BadgeChipsPayloadTest.js",
+            "FriendshipTest.js",
+            "SeasonRolloverBootTickTest.js",
+            "Workstream5Test.js",
             "databaseTest.js"
         ];
 
@@ -526,10 +536,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
     })(),
     JSON.stringify(staticPoolBinders));
 
-check("D4 NON-VACUITY: the detector still finds the twenty-two "
+check("D4 NON-VACUITY: the detector still finds the twenty-six "
     + "remaining binders, so it is not returning an empty set "
     + "because it stopped working",
-    staticPoolBinders.length === 22,
+    staticPoolBinders.length === 26,
     String(staticPoolBinders.length));
 
 check("D5 and it correctly identifies databaseTest.js, which "

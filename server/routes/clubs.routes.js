@@ -23,12 +23,89 @@
 
 import express from "express";
 import authenticate from "../middleware/authenticate.js";
+import {
+    NOTIFICATION_KINDS,
+    clubChallengeDedupeKey
+} from "../services/NotificationService.js";
+import { announceNotification }
+    from "../net/notificationNotifier.js";
+
+/**
+ * Notify every member of the challenged club (Wave 13).
+ * Any member may accept a club challenge, so every member
+ * is a legitimate recipient; the thrower is never one of
+ * them (one club per player), and is excluded regardless.
+ * Best-effort after the throw committed, deduped per club
+ * challenge: a notification failure never un-throws it.
+ * There is no club-invite event in the code (joining is
+ * self-serve), so only the challenge is notified.
+ */
+async function notifyClubChallenge(
+    clubs, notifications, challenge, throwerId) {
+
+    if (!notifications ||
+        typeof notifications.create !== "function" ||
+        !challenge) {
+        return;
+    }
+
+    try {
+
+        const [toResult, fromResult] = await Promise.all([
+            clubs.getClub(challenge.toClubId),
+            clubs.getClub(challenge.fromClubId)
+        ]);
+        const toClub = toResult && toResult.club;
+        const fromClub = fromResult && fromResult.club;
+
+        if (!toClub || !Array.isArray(toClub.members)) {
+            return;
+        }
+
+        for (const member of toClub.members) {
+
+            const userId = member && member.userId;
+
+            if (!userId || userId === throwerId) {
+                continue;
+            }
+
+            const result = await notifications.create({
+                userId,
+                kind: NOTIFICATION_KINDS.CLUB_CHALLENGE,
+                actorId: throwerId,
+                clubName: fromClub ? fromClub.name : null,
+                targetId: challenge.id,
+                dedupeKey: clubChallengeDedupeKey(challenge.id)
+            });
+
+            if (result && result.ok && result.created &&
+                result.notification) {
+                announceNotification(userId,
+                    result.notification);
+            }
+
+        }
+
+    } catch (error) {
+
+        console.error(
+            "[clubs] challenge notification failed - " +
+            "challenge stands: " +
+            (error && error.message));
+
+    }
+
+}
 
 /**
  * @param {object} options
  * @param {object} options.clubs - ClubService.
+ * @param {object} [options.notifications] -
+ *        NotificationService (Wave 13). Optional - without
+ *        it the routes work exactly as before.
  */
-export function createClubsRouter({ clubs } = {}) {
+export function createClubsRouter({ clubs, notifications = null } = {}) {
 
     if (!clubs) {
         throw new Error("createClubsRouter needs a ClubService.");
@@ -119,19 +196,27 @@ export function createClubsRouter({ clubs } = {}) {
 
     }));
 
-    router.post("/:id/challenge", guarded((req) => {
+    router.post("/:id/challenge", guarded(async (req) => {
 
         if (!req.body || typeof req.body.toClubId !== "string" ||
             typeof req.body.format !== "string") {
             return { ok: false, error: "INVALID_CHALLENGE" };
         }
 
-        return clubs.throwChallenge({
+        const result = await clubs.throwChallenge({
             fromClubId: req.params.id,
             toClubId: req.body.toClubId,
             byUserId: req.userId,
             format: req.body.format
         });
+
+        if (result && result.ok) {
+            await notifyClubChallenge(
+                clubs, notifications, result.challenge,
+                req.userId);
+        }
+
+        return result;
 
     }));
 

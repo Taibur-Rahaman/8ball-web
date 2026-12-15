@@ -555,6 +555,7 @@ function staticAssertions() {
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
     "061_badges_avatars.sql",
@@ -567,7 +568,8 @@ function staticAssertions() {
     "068_replay_share_tokens.sql",
     "069_challenge_platform_fees.sql",
     "070_revoked_share_token_index.sql",
-    "071_clubs_persistence.sql"
+    "071_clubs_persistence.sql",
+    "072_notification_producers_deep_links.sql"
     ]
 
     const routeMigrations =

@@ -309,9 +309,11 @@ export default class MatchResultView {
      * @param {Function} [options.playAgainInfo] - () => {table, fee}
      *   or null: what PLAY AGAIN replays, asked each time a card shows
      * @param {Function} [options.onReturnToLobby]
-     * @param {Function} [options.onChallengeFriend] - WS6: one-tap
-     *   challenge-a-friend from the result screen; called with
-     *   the match payload. The app decides where it goes.
+     * @param {Function} [options.onChallengeFriend] - challenge-
+     *   a-friend from the result screen; called with the match
+     *   payload. The app opens the friend picker, whose
+     *   CHALLENGE buttons compose a private invitee-only
+     *   challenge (Wave13-C) - this view creates nothing.
      * @param {Document} [options.document]
      */
     constructor(options = {}) {
@@ -951,11 +953,11 @@ export default class MatchResultView {
 
     }
 
-    /** What CHALLENGE A FRIEND just did, on the card itself.
-     *  The app calls this after the create returns: a success
-     *  line, or the real refusal reason - never silence. A
-     *  no-op when the card has not been built (or was just
-     *  replaced), so a late create response cannot throw. */
+    /** Status line under the buttons, on the card itself.
+     *  Kept for app messages; CHALLENGE A FRIEND now leaves
+     *  for the friend picker (Wave13-C), so nothing is thrown
+     *  or refused from this card. A no-op when the card has
+     *  not been built (or was just replaced). */
     setChallengeStatus(text, tone = "") {
         if (!this.challengeStatusEl) {
             return;
@@ -1427,15 +1429,12 @@ export default class MatchResultView {
             }
         });
 
-        // WS6: one-tap challenge-a-friend from the result
-        // screen. It hands the match back to the app, which
-        // throws a free Practice duel through the challenge
-        // create flow (Worker D, 2026-12-12) and shows the
-        // board on success, or the real refusal reason on this
-        // card's status line on failure. A paid challenge needs
-        // an amount, and neither the result payload nor this
-        // screen carries one - the board's throw form is where
-        // a paid challenge is thrown.
+        // CHALLENGE A FRIEND (Wave13-C): hands the match back
+        // to the app, which opens the friend picker. Picking a
+        // friend composes a private invitee-only challenge for
+        // them (mig 067); this tap itself posts nothing - an
+        // open board post anyone could take would make the
+        // label a lie.
         this.challengeButton = el(
             "button",
             "p3d-btn p3d-btn--ghost p3d-result__challenge",

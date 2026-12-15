@@ -2077,9 +2077,10 @@ if (!permission.ok) {
     // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
-    check("S1 seventy-one migrations, CP250 added none and "
+    // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
+    check("S1 seventy-two migrations, CP250 added none and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 71, String(migrations.rows[0].n));
+        migrations.rows[0].n === 72, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2195,9 +2196,9 @@ if (!permission.ok) {
     // by later work (latest: 053, 054, 055).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S14 seventy-one migration files, highest is 071",
-        migrationFiles.length === 71 &&
-        numbers[numbers.length - 1] === 71);
+    check("S14 seventy-two migration files, highest is 071",
+        migrationFiles.length === 72 &&
+        numbers[numbers.length - 1] === 72);
 
     check("S15 009 is still the only gap",
         [...Array(34).keys()].filter(

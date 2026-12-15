@@ -1,6 +1,14 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { parseShareToken, shareLinkFor } from "./shareLink.js";
+import {
+    buildCoachDiagram, coachLineText, tablePositionPercent
+} from "./coachDiagram.js";
+
+// The coach line + its ghost-ball diagram live in
+// coachDiagram.js (shared with CoachDrillsView);
+// re-exported here for the existing importers/tests.
+export { coachLineText };
 
 // ============================================================
 // REPLAYS VIEW (2026-12-13, WS5 UI)
@@ -302,47 +310,11 @@ export function matchSummaryLine(summary) {
 }
 
 /**
- * One line for a coach suggestion. Pure.
- *
- * "Shot 4: pot ball 3 into the corner pocket — 62% chance,
- * power 0.70. Aim the cue ball towards (0.1, -0.2). Ghost
- * ball at (0.3, 0.4)."
- */
-export function coachLineText(line) {
-    const chance = formatChance(line.chance);
-    const power = Number.isFinite(line.power)
-        ? line.power.toFixed(2)
-        : "—";
-    const pocket = line.pocket || "pocket";
-    const pocketWord = pocket.endsWith("pocket")
-        ? pocket
-        : `${pocket} pocket`;
-    let text = `Shot ${line.shotNumber ?? "—"}: pot ball ` +
-        `${line.targetBall ?? "—"} into the ${pocketWord} ` +
-        `— ${chance} chance, power ${power}.`;
-    if (line.direction) {
-        text += ` Aim the cue ball towards ` +
-            `(${line.direction.x}, ${line.direction.z}).`;
-    }
-    if (line.ghost) {
-        text += ` Ghost ball at (${line.ghost.x}, ${line.ghost.z}).`;
-    }
-    return text;
-}
-
-/**
  * Table position -> percent offsets on the clip table.
- * Play area x in [-2.4, 2.4], z in [-4.8, 4.8] (ShotStatsFeed
- * POCKETS geometry), clamped so a stray coordinate can never
- * paint outside the cloth. Pure.
+ * The geometry lives in coachDiagram.js, shared with the
+ * coach diagram so the two 2D tables cannot drift.
  */
-export function ballPositionPercent(x, z) {
-    const clamp = (v) => Math.min(100, Math.max(0, v));
-    return {
-        left: clamp(((Number(x) || 0) + 2.4) / 4.8 * 100),
-        top: clamp(((Number(z) || 0) + 4.8) / 9.6 * 100)
-    };
-}
+export const ballPositionPercent = tablePositionPercent;
 
 /** One caption line for a clip frame. Pure. */
 export function clipFrameText(clip, frameIndex) {
@@ -1991,9 +1963,15 @@ export default class ReplaysView {
                         "have no recorded table."));
             } else {
                 for (const line of lines) {
-                    this.bodyEl.appendChild(
-                        el("div", "p3d-replays__coach",
-                            coachLineText(line)));
+                    const card = el("div", "p3d-replays__coach");
+                    card.appendChild(el("div", "",
+                        coachLineText(line)));
+                    const diagram =
+                        buildCoachDiagram(this.doc, line);
+                    if (diagram) {
+                        card.appendChild(diagram);
+                    }
+                    this.bodyEl.appendChild(card);
                 }
             }
         }
