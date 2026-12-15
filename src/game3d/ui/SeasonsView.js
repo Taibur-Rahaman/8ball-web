@@ -238,8 +238,9 @@ export function rewardText(reward) {
         }
     }
     if (reward.frame) {
-        // The frame itself is recorded, not rendered: no frame
-        // UI exists yet (out of scope for this view). Its human
+        // The frame is persisted at rollover (migration 073)
+        // and owned frames are named in YOUR FRAMES below;
+        // there is no equip UI yet (Sir's design). Its human
         // name is shown so the player knows which frame the
         // tier earns - never the raw id.
         const label = FRAME_LABELS[reward.frame] ||
@@ -251,6 +252,20 @@ export function rewardText(reward) {
     return parts.length > 0
         ? parts.join(" · ")
         : "No reward for this tier.";
+}
+
+/** "Gold profile frame · Season 2026-11". Pure, display only. */
+export function ownedFrameText(frame) {
+    if (!frame || typeof frame.frameId !== "string" ||
+        typeof frame.seasonId !== "string" ||
+        !/^\d{4}-(0[1-9]|1[0-2])$/.test(frame.seasonId)) {
+        return "";
+    }
+    const label = FRAME_LABELS[frame.frameId] ||
+        humaniseId(frame.frameId);
+    return label
+        ? `${label} profile frame · Season ${frame.seasonId}`
+        : "";
 }
 
 /** Tier bands, in the order the server lists them. */
@@ -506,6 +521,30 @@ export default class SeasonsView {
             el("div", "p3d-seasons__line p3d-seasons__gold",
                 rewardText(this.me.reward)));
         this.bodyEl.appendChild(mine);
+
+        // ---- frames already earned (migration 073) ----
+        // Display only, named fields only: season + frame
+        // name. No equip control - that design is Sir's.
+        this.bodyEl.appendChild(
+            el("div", "p3d-seasons__section", "YOUR FRAMES"));
+        const owned = Array.isArray(this.me.ownedFrames)
+            ? this.me.ownedFrames
+                .map((frame) => ownedFrameText(frame))
+                .filter(Boolean)
+            : [];
+        if (owned.length === 0) {
+            this.bodyEl.appendChild(
+                el("div", "p3d-seasons__line p3d-seasons__dim",
+                    "No season frames yet. Finish a season to " +
+                    "earn your tier's profile frame."));
+        } else {
+            for (const line of owned) {
+                const card = el("div", "p3d-seasons__reward");
+                card.appendChild(
+                    el("div", "p3d-seasons__line", line));
+                this.bodyEl.appendChild(card);
+            }
+        }
     }
 
 }

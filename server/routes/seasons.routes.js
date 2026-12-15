@@ -4,7 +4,8 @@
 //
 //   GET  /api/seasons       current season, ends-at, rewards
 //   GET  /api/seasons/me   my visible rating, my tier, the
-//                          reward that tier earns at season end
+//                          reward that tier earns at season end,
+//                          and my owned season frames (073)
 //
 // Signed-in players only. Read-only: the rollover itself is
 // a scheduled job, not a route - there is no admin role to
@@ -18,7 +19,8 @@ import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
 import RankingService from "../services/RankingService.js";
 import {
-    currentSeason, tierForRating, rewardForTier
+    currentSeason, tierForRating, rewardForTier,
+    listOwnedSeasonFrames
 } from "../services/SeasonService.js";
 
 /**
@@ -27,11 +29,17 @@ import {
  * @param {Function} [options.getProfile] - (db, userId) =>
  *   public profile incl. rating. Defaults to
  *   RankingService.getProfile.
+ * @param {Function} [options.getOwnedFrames] - (db, userId) =>
+ *   the player's owned season frames. Defaults to
+ *   listOwnedSeasonFrames. Always called with the
+ *   authenticated req.userId - never a request-supplied id,
+ *   so no player can read another's frames here.
  * @param {() => number} [options.now]
  */
 export function createSeasonsRouter({
     db = pool,
     getProfile = RankingService.getProfile,
+    getOwnedFrames = listOwnedSeasonFrames,
     now = () => Date.now()
 } = {}) {
 
@@ -96,7 +104,8 @@ export function createSeasonsRouter({
             endsAt: season ? season.endsAt : null,
             rating,
             tier,
-            reward: rewardForTier(tier)
+            reward: rewardForTier(tier),
+            ownedFrames: await getOwnedFrames(db, req.userId)
         };
 
     }));

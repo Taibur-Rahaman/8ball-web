@@ -34,11 +34,17 @@
 //     badge on a re-run, and no re-run grants twice.
 //     Best-effort behind a SAVEPOINT in the transactional
 //     path: a badge fault never blocks Coins or the reset.
-//   Frame: the tier's frame id is recorded on the per-player
-//     result this job returns. There is no frame storage yet (no
-//     table, and no migration is in scope for this job), so a
-//     frame is NOT persisted — the client reads it from the
-//     result / season record when the frame UI lands.
+//   Frame (migration 073, Wave 14): the finishing tier's
+//     frame id is persisted in user_season_frames, granted
+//     idempotently on BOTH the paid and already-paid paths
+//     (grantSeasonFrameGuarded, best-effort behind a
+//     SAVEPOINT, never blocks Coins or the reset) - so a
+//     season paid before 073 backfills its frame on the
+//     next re-run. On that path the finishing tier is
+//     recovered from the paid SEASON Coins amount
+//     (tierForSeasonCoins): the visible rating has already
+//     reset to Bronze by then, and the frame must be the
+//     tier actually finished in, not Bronze.
 //
 // ---- IDEMPOTENCY: A SECOND RUN NEVER DOUBLE-PAYS ----
 // No new table is in scope, so the durable record of a paid
@@ -79,7 +85,8 @@
 import { CoinsLedger } from "../services/CoinsService.js";
 import CueSkinService from "../services/CueSkinService.js";
 import {
-    SEASON_BASE_RATING, seasonIdFor, rolloverPlayers
+    SEASON_BASE_RATING, seasonIdFor, rolloverPlayers,
+    grantSeasonFrameGuarded, tierForSeasonCoins
 } from "../services/SeasonService.js";
 import BadgeService from "../services/BadgeService.js";
 import NotificationService, {
@@ -161,8 +168,10 @@ export function previousSeasonId(now = Date.now()) {
  *   results: [{ userId, seasonId, previousRating, tier, reward,
  *   rating, hiddenPoint, status, coinsPaid, skinGranted, ... }] }
  *   `status` is PAID / ALREADY_PAID / FAILED. `reward.frame` is
- *   the tier's cosmetic frame id (recorded, not persisted — see
- *   the header). `hiddenPoint` is carried through untouched by
+ *   the tier's cosmetic frame id, persisted in
+ *   user_season_frames (migration 073); `frameGranted` names
+ *   the frame this run newly granted, or null. `hiddenPoint`
+ *   is carried through untouched by
  *   rolloverPlayers, never read from the database here.
  */
 export async function runSeasonRollover(db, {
@@ -289,7 +298,28 @@ async function rolloverOn(handle, {
     const results = [];
     let paid = 0, alreadyPaid = 0, failed = 0;
     let skinsGranted = 0, skinsFailed = 0, totalCoins = 0;
-    let badgesGranted = 0, avatarsGranted = 0;
+    let badgesGranted = 0, avatarsGranted = 0, framesGranted = 0;
+
+    // The finishing tier's frame for one finisher (see
+    // header). Never throws; returns the newly granted
+    // frame id, or null when already owned / refused.
+    const grantFrame = async (plan, tier) => {
+
+        const granted = await grantSeasonFrameGuarded(
+            handle, {
+                userId: plan.userId,
+                seasonId,
+                tier,
+                inTransaction
+            });
+
+        if (granted.granted) {
+            framesGranted += 1;
+        }
+
+        return granted.frameId;
+
+    };
 
     // Badge + seasonal avatars for one finisher (see header).
     // Never throws; returns what was newly granted.
@@ -402,7 +432,7 @@ async function rolloverOn(handle, {
         // reward was already paid — never pay it again.
         const already = await handle.query(
             `
-            SELECT 1 FROM coin_transactions
+            SELECT amount FROM coin_transactions
             WHERE user_id = $1 AND source = 'SEASON'
               AND reference_id = $2
             LIMIT 1
@@ -427,6 +457,16 @@ async function rolloverOn(handle, {
             // before migration 061). Idempotent either way.
             const cosmetics = await grantCosmetics(plan);
 
+            // The frame may not have been granted either
+            // (a season paid before migration 073). The
+            // finishing tier comes from the amount actually
+            // paid - plan.tier is recomputed from the reset
+            // rating and would say Bronze for everyone.
+            const frameGranted = await grantFrame(
+                plan,
+                tierForSeasonCoins(already.rows[0].amount) ||
+                    plan.tier);
+
             await notifyReward(plan);
 
             alreadyPaid += 1;
@@ -437,7 +477,8 @@ async function rolloverOn(handle, {
                 coinsPaid: 0,
                 skinGranted: false,
                 badgeGranted: cosmetics.badgeId,
-                avatarsGranted: cosmetics.avatarIds
+                avatarsGranted: cosmetics.avatarIds,
+                frameGranted
             });
 
             continue;
@@ -502,6 +543,10 @@ async function rolloverOn(handle, {
         // avatars, best-effort like the skin above.
         const cosmetics = await grantCosmetics(plan);
 
+        // The finishing tier's frame, persisted (073),
+        // best-effort like the badge above.
+        const frameGranted = await grantFrame(plan, plan.tier);
+
         // The visible rating resets. The hidden point is never
         // mentioned in any statement here — it is not selected,
         // not updated, not read.
@@ -525,6 +570,7 @@ async function rolloverOn(handle, {
             skinGranted,
             badgeGranted: cosmetics.badgeId,
             avatarsGranted: cosmetics.avatarIds,
+            frameGranted,
             ...(skinError ? { skinError } : {})
         });
 
@@ -541,6 +587,7 @@ async function rolloverOn(handle, {
         skinsFailed,
         badgesGranted,
         avatarsGranted,
+        framesGranted,
         totalCoins,
         results
     };

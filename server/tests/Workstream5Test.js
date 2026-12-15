@@ -9,6 +9,12 @@
 //
 // Run: node server/tests/Workstream5Test.js
 
+// Dummy token secrets for the section K route test (the
+// NotificationProducersTest pattern): set before any import
+// reads server/config/auth.js. Never real values.
+process.env.ACCESS_TOKEN_SECRET ||= "test-dummy-secret-123";
+process.env.REFRESH_TOKEN_SECRET ||= "test-dummy-refresh-123";
+
 // 2026-12-15 (Wave 13 merge): NotificationService now
 // imports the application pool (producer default store),
 // so this suite severs it first; injected fakes/memory only.
@@ -86,6 +92,8 @@ class FakeCoinDb {
         this.users = new Map();
         this.hiddenPoints = new Map();
         this.tempSkins = new Map();
+        // user_season_frames (073), keyed user|season.
+        this.userSeasonFrames = new Map();
         this.queries = [];
     }
 
@@ -104,7 +112,8 @@ class FakeCoinDb {
         const q = String(sql).replace(/\s+/g, " ");
         this.queries.push(q);
 
-        if (/^(BEGIN|COMMIT|ROLLBACK)/.test(q.trim())) {
+        if (/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE SAVEPOINT)/
+            .test(q.trim())) {
             return { rows: [], rowCount: 0 };
         }
 
@@ -120,14 +129,39 @@ class FakeCoinDb {
             return { rows, rowCount: rows.length };
         }
 
-        if (q.includes("SELECT 1 FROM coin_transactions")) {
-            const found = this.coinTx.some((t) =>
+        if (q.includes("FROM coin_transactions") &&
+            q.includes("reference_id = $2")) {
+            const found = this.coinTx.find((t) =>
                 t.user === params[0] && t.source === "SEASON" &&
                 t.reference_id === params[1]);
             return {
-                rows: found ? [{ "?column?": 1 }] : [],
+                rows: found ? [{ amount: found.amount }] : [],
                 rowCount: found ? 1 : 0
             };
+        }
+
+        if (q.includes("INSERT INTO user_season_frames")) {
+            const key = `${params[0]}|${params[1]}`;
+            if (this.userSeasonFrames.has(key)) {
+                // ON CONFLICT (user_id, season_id) DO NOTHING.
+                return { rows: [], rowCount: 0 };
+            }
+            this.userSeasonFrames.set(key, {
+                user_id: params[0], season_id: params[1],
+                frame_id: params[2],
+                granted_at: "2027-01-02T00:00:00.000Z"
+            });
+            return {
+                rows: [{ frame_id: params[2] }], rowCount: 1
+            };
+        }
+
+        if (q.includes("FROM user_season_frames")) {
+            const rows = [...this.userSeasonFrames.values()]
+                .filter((f) => f.user_id === params[0])
+                .sort((a, b) =>
+                    a.season_id < b.season_id ? 1 : -1);
+            return { rows, rowCount: rows.length };
         }
 
         if (q.includes("UPDATE users SET rating")) {
@@ -800,10 +834,26 @@ console.log("J. season rollover job pays once, resets, never touches the hidden 
         byUser.get(U2).tier === "SILVER" &&
         byUser.get(U3).tier === "BRONZE");
 
+    check("J9b the tier frames are persisted, one per finisher (073)",
+        first.framesGranted === 3 &&
+        db.userSeasonFrames.get(`${U1}|${seasonId}`)?.frame_id ===
+            "frame-diamond" &&
+        db.userSeasonFrames.get(`${U2}|${seasonId}`)?.frame_id ===
+            "frame-silver" &&
+        db.userSeasonFrames.get(`${U3}|${seasonId}`)?.frame_id ===
+            "frame-bronze" &&
+        !db.userSeasonFrames.has(`${U4}|${seasonId}`) &&
+        byUser.get(U1).frameGranted === "frame-diamond");
+
     const second = await runSeasonRollover(db, { seasonId, now });
     check("J10 a second run pays nothing extra (idempotent)",
         second.ok && second.paid === 0 && second.alreadyPaid === 3 &&
         second.totalCoins === 0 && db.coinTx.length === 3 &&
+        second.framesGranted === 0 &&
+        second.results.every((r) => r.frameGranted === null) &&
+        db.userSeasonFrames.size === 3 &&
+        db.userSeasonFrames.get(`${U1}|${seasonId}`)?.frame_id ===
+            "frame-diamond" &&
         (await coins.balance(U1)) === 5000 &&
         (await coins.balance(U2)) === 1000 &&
         (await coins.balance(U3)) === 500);
@@ -896,6 +946,128 @@ console.log("J. season rollover job pays once, resets, never touches the hidden 
         /startSeasonRolloverScheduler\(\{\s*configured: true,\s*db: pgPool\s*\}\)/
             .test(serverCode) &&
         serverCode.includes("stopSeasonRolloverScheduler();"));
+}
+
+console.log("K. season frames: ALREADY_PAID backfill, failure isolation, API ownership");
+{
+    const now = Date.parse("2027-01-02T00:00:00Z");
+    const seasonId = "2026-12";
+
+    // A season paid before migration 073: Coins landed, rating
+    // reset, no frame row. The re-run must backfill the frame
+    // for the tier actually finished in (Gold, 2500 Coins),
+    // not the reset rating's Bronze.
+    const legacy = new FakeCoinDb();
+    legacy.users.set(U1, {
+        id: U1, rating: SEASON_BASE_RATING,
+        created_at: "2026-12-01T08:00:00.000Z"
+    });
+    legacy.coinTx.push({
+        user: U1, amount: 2500, balance_after: 2500,
+        source: "SEASON", reference_id: seasonId, description: ""
+    });
+    const backfilled = await runSeasonRollover(
+        legacy, { seasonId, now });
+    check("K1 ALREADY_PAID backfills the finishing tier's frame",
+        backfilled.alreadyPaid === 1 && backfilled.paid === 0 &&
+        backfilled.framesGranted === 1 &&
+        legacy.userSeasonFrames.get(`${U1}|${seasonId}`)
+            ?.frame_id === "frame-gold" &&
+        backfilled.results[0].frameGranted === "frame-gold");
+    const backfilledAgain = await runSeasonRollover(
+        legacy, { seasonId, now });
+    check("K2 the backfill is idempotent, frame never overwritten",
+        backfilledAgain.framesGranted === 0 &&
+        legacy.userSeasonFrames.size === 1 &&
+        legacy.userSeasonFrames.get(`${U1}|${seasonId}`)
+            ?.frame_id === "frame-gold");
+
+    // A frame store that is down must never block Coins/reset.
+    const brokenFrames = new FakeCoinDb();
+    brokenFrames.users.set(U2, {
+        id: U2, rating: 1250,
+        created_at: "2026-12-01T08:00:00.000Z"
+    });
+    const realQuery = brokenFrames.query.bind(brokenFrames);
+    brokenFrames.query = async (sql, params) => {
+        if (String(sql).includes("user_season_frames")) {
+            throw new Error("frame store down");
+        }
+        return realQuery(sql, params);
+    };
+    const frameDown = await runSeasonRollover(
+        brokenFrames, { seasonId, now });
+    check("K3 a failing frame grant never blocks Coins or the reset",
+        frameDown.ok && frameDown.paid === 1 &&
+        frameDown.framesGranted === 0 &&
+        frameDown.results[0].frameGranted === null &&
+        (await new CoinsLedger(brokenFrames).balance(U2)) === 1000 &&
+        brokenFrames.users.get(U2).rating === SEASON_BASE_RATING);
+
+    // API: GET /api/seasons/me returns only the caller's frames.
+    const express = (await import("express")).default;
+    const jwt = (await import("jsonwebtoken")).default;
+    const { createSeasonsRouter } = await import(
+        "../routes/seasons.routes.js");
+    const apiDb = new FakeCoinDb();
+    apiDb.userSeasonFrames.set(`${U1}|2026-11`, {
+        user_id: U1, season_id: "2026-11",
+        frame_id: "frame-gold",
+        granted_at: "2026-12-01T00:00:00.000Z"
+    });
+    apiDb.userSeasonFrames.set(`${U2}|2026-11`, {
+        user_id: U2, season_id: "2026-11",
+        frame_id: "frame-diamond",
+        granted_at: "2026-12-01T00:00:00.000Z"
+    });
+    const app = express();
+    app.use("/api/seasons", createSeasonsRouter({
+        db: apiDb,
+        getProfile: async () => ({ rating: 1372 }),
+        now: () => Date.parse("2026-12-15T00:00:00Z")
+    }));
+    const server = app.listen(0);
+    try {
+        const base =
+            `http://127.0.0.1:${server.address().port}`;
+        const tokenFor = (sub) => jwt.sign(
+            { sub, username: sub },
+            process.env.ACCESS_TOKEN_SECRET,
+            { expiresIn: "5m", issuer: "8ball-platform" });
+        const me = (sub, query = "") => fetch(
+            `${base}/api/seasons/me${query}`, {
+                headers: {
+                    Authorization: "Bearer " + tokenFor(sub)
+                }
+            }).then(async (r) => ({
+                status: r.status, body: await r.json()
+            }));
+        const mine = await me(U1);
+        check("K4 /seasons/me returns my owned frames",
+            mine.status === 200 && mine.body.success === true &&
+            Array.isArray(mine.body.ownedFrames) &&
+            mine.body.ownedFrames.length === 1 &&
+            mine.body.ownedFrames[0].frameId === "frame-gold" &&
+            mine.body.ownedFrames[0].seasonId === "2026-11",
+            JSON.stringify(mine.body));
+        // Asking for another player by query changes nothing:
+        // the read is keyed to the token, never the request.
+        const askedOther = await me(U1, `?userId=${U2}`);
+        const theirs = await me(U2);
+        check("K5 frames are own-user only, query id ignored",
+            askedOther.body.ownedFrames.length === 1 &&
+            askedOther.body.ownedFrames[0].frameId ===
+                "frame-gold" &&
+            theirs.body.ownedFrames.length === 1 &&
+            theirs.body.ownedFrames[0].frameId ===
+                "frame-diamond" &&
+            !JSON.stringify(mine.body).includes(U2));
+        const anon = await fetch(`${base}/api/seasons/me`);
+        check("K6 no token, no frames (401)",
+            anon.status === 401);
+    } finally {
+        server.close();
+    }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

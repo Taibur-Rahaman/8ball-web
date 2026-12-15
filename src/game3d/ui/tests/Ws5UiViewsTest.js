@@ -30,7 +30,7 @@
 import fs from "node:fs";
 
 import SeasonsView, {
-    tierName, formatSeasonEnd, rewardText
+    tierName, formatSeasonEnd, rewardText, ownedFrameText
 } from "../SeasonsView.js";
 import ClubsView, {
     challengeStatusLabel, challengeText
@@ -296,6 +296,60 @@ section("B. SeasonsView render + failure + no hidden data");
 }
 
 // ============================================================
+{
+    // Owned season frames (migration 073): named, display
+    // only, no equip control, adversarial fields ignored.
+    const view = new SeasonsView({
+        ws5Client: makeSeasonsClient({
+            me: {
+                ...MY_SEASON_PAYLOAD,
+                ownedFrames: [
+                    { seasonId: "2026-11", frameId: "frame-gold",
+                        grantedAt: "2026-12-01T00:00:00.000Z",
+                        userId: "OTHER-USER-SENTINEL" },
+                    { seasonId: "2026-10",
+                        frameId: "frame-silver" },
+                    { seasonId: "not-a-season",
+                        frameId: "frame-diamond" },
+                    null,
+                    { seasonId: "2026-09", frameId: 42 }
+                ]
+            }
+        }),
+        document: makeDocument()
+    });
+    await view.refresh();
+    const text = allText(view.element);
+    check("B10 owned frames render by name + season, display only",
+        text.includes("YOUR FRAMES") &&
+        text.includes("Gold profile frame · Season 2026-11") &&
+        text.includes("Silver profile frame · Season 2026-10") &&
+        !text.includes("frame-gold") &&
+        !text.includes("OTHER-USER-SENTINEL") &&
+        !text.includes("Diamond profile frame · Season") &&
+        !/equip/i.test(text));
+    check("B10b ownedFrameText refuses malformed rows",
+        ownedFrameText(null) === "" &&
+        ownedFrameText({ seasonId: "2026-13",
+            frameId: "frame-gold" }) === "" &&
+        ownedFrameText({ seasonId: "2026-11",
+            frameId: "frame-platinum" }) ===
+            "Platinum profile frame · Season 2026-11");
+}
+
+{
+    const view = new SeasonsView({
+        ws5Client: makeSeasonsClient({
+            me: { ...MY_SEASON_PAYLOAD, ownedFrames: [] }
+        }),
+        document: makeDocument()
+    });
+    await view.refresh();
+    check("B11 no frames yet says so honestly",
+        allText(view.element).includes(
+            "No season frames yet"));
+}
+
 section("C. ClubsView pure helpers");
 // ============================================================
 

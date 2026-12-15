@@ -2524,13 +2524,14 @@ section("Q. the migration, and the four subject shapes");
     // RE-BASELINED 2026-12-15 (Wave 8 merge): 070 revoked share-token index added deliberately; count 69 -> 70 files, highest 69 -> 70, sentinel 071, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     check("Q1 migration 033 exists and is the only one CP257 "
         + "added",
         (() => {
             const files = fs
                 .readdirSync(path.join(ROOT, "database", "migrations"))
                 .filter((f) => f.endsWith(".sql")).sort();
-            return files.length === 72 &&
+            return files.length === 73 &&
                 files[32] === "033_deposit_disposition_subject.sql";
         })());
 

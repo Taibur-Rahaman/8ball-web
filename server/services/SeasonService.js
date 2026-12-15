@@ -20,10 +20,13 @@
 // they start the next season in (everyone starts Bronze).
 //
 // Rewards are Coins + a cue skin id from server/config/
-// cueSkins.js (real ids only) + a profile-frame id. Frames do
-// not exist in the client yet: the id is recorded on the
-// player's season record and the frame UI reads it when it
-// lands. A frame is cosmetic only - never a stat.
+// cueSkins.js (real ids only) + a profile-frame id. Since
+// migration 073 (Wave 14) the frame is persisted in
+// user_season_frames by the rollover (grantSeasonFrameGuarded
+// below) and read back own-user only
+// (listOwnedSeasonFrames); SeasonsView names the owned
+// frames. Equip UI does not exist yet - that design is
+// Sir's. A frame is cosmetic only - never a stat.
 
 export const SEASON_BASE_RATING = 1000;
 
@@ -160,5 +163,167 @@ export function currentSeason(date = new Date()) {
         endsAt: seasonEndsAt(date),
         rewards: SEASON_REWARDS
     };
+
+}
+
+// ============================================================
+// SEASON FRAME PERSISTENCE (migration 073, Wave 14)
+// ============================================================
+//
+// The only DB-touching part of this module; everything above
+// stays pure. Both helpers take the caller's handle (pool or
+// transaction client) and import nothing, so the pure parts
+// keep no database dependency.
+
+const SEASON_ID_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * The tier a paid season's Coins amount came from, or null.
+ * The rollover's ALREADY_PAID path needs this: by re-run time
+ * the visible rating has reset to Bronze, so the finishing
+ * tier survives only in the SEASON coin_transactions amount.
+ * Amounts are unique per tier in SEASON_REWARDS; an amount
+ * matching no tier (reward table changed since payment)
+ * returns null and the caller falls back to the planned tier.
+ */
+export function tierForSeasonCoins(amount) {
+    const value = Number(amount);
+    if (!Number.isSafeInteger(value) || value <= 0) {
+        return null;
+    }
+    for (const [tier, reward] of Object.entries(SEASON_REWARDS)) {
+        if (reward.coins === value) {
+            return tier;
+        }
+    }
+    return null;
+}
+
+/**
+ * Grants the finishing tier's frame for one season.
+ * Idempotent by UNIQUE(user_id, season_id) + ON CONFLICT DO
+ * NOTHING: a re-run grants nothing and never overwrites the
+ * original frame. Best-effort, BadgeService's guarded
+ * pattern: behind a SAVEPOINT on the transactional path, and
+ * it never throws - a frame fault must never block Coins or
+ * the rating reset. The frame id is derived from the tier
+ * here, never caller-supplied.
+ *
+ * @returns {Promise<{ok: boolean, frameId: string|null,
+ *   granted: boolean}>} frameId/granted name the NEW row only;
+ *   an already-owned frame returns granted:false.
+ */
+export async function grantSeasonFrameGuarded(db, {
+    userId, seasonId, tier, inTransaction = false
+} = {}) {
+
+    const empty = { ok: false, frameId: null, granted: false };
+    const frameId = SEASON_REWARDS[tier]
+        ? SEASON_REWARDS[tier].frame
+        : null;
+
+    if (!db || typeof db.query !== "function" ||
+        typeof userId !== "string" || !UUID_PATTERN.test(userId) ||
+        typeof seasonId !== "string" ||
+        !SEASON_ID_PATTERN.test(seasonId) || !frameId) {
+        return empty;
+    }
+
+    try {
+
+        if (inTransaction) {
+            await db.query("SAVEPOINT season_frame_grant");
+        }
+
+        const result = await db.query(
+            `
+            INSERT INTO user_season_frames
+                (user_id, season_id, frame_id)
+            VALUES ($1, $2, $3)
+            ON CONFLICT (user_id, season_id) DO NOTHING
+            RETURNING frame_id
+            `,
+            [userId, seasonId, frameId]);
+
+        if (inTransaction) {
+            await db.query("RELEASE SAVEPOINT season_frame_grant");
+        }
+
+        const granted = result.rows.length > 0;
+        return {
+            ok: true,
+            frameId: granted ? frameId : null,
+            granted
+        };
+
+    } catch (error) {
+
+        if (inTransaction) {
+            try {
+                await db.query(
+                    "ROLLBACK TO SAVEPOINT season_frame_grant");
+                await db.query(
+                    "RELEASE SAVEPOINT season_frame_grant");
+            } catch {
+                // The connection is gone; the transaction
+                // went with it (BadgeService's contract).
+            }
+        }
+
+        console.error(
+            "[seasons] frame grant failed - reward stands: " +
+            (error && error.message));
+
+        return empty;
+
+    }
+
+}
+
+/**
+ * One player's owned season frames, newest season first:
+ * [{ seasonId, frameId, grantedAt }]. Own-user read only -
+ * the caller passes the authenticated user id, never a
+ * request-supplied one. A pre-073 database (table missing)
+ * reads as no frames yet rather than failing the season
+ * screen; any other error throws to the route's guard.
+ */
+export async function listOwnedSeasonFrames(db, userId) {
+
+    if (!db || typeof db.query !== "function" ||
+        typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
+        return [];
+    }
+
+    try {
+
+        const result = await db.query(
+            `
+            SELECT season_id, frame_id, granted_at
+            FROM user_season_frames
+            WHERE user_id = $1
+            ORDER BY season_id DESC
+            `,
+            [userId]);
+
+        return result.rows.map((row) => ({
+            seasonId: row.season_id,
+            frameId: row.frame_id,
+            grantedAt: row.granted_at instanceof Date
+                ? row.granted_at.toISOString()
+                : row.granted_at
+        }));
+
+    } catch (error) {
+
+        if (error && error.code === "42P01") {
+            return [];
+        }
+        throw error;
+
+    }
 
 }
