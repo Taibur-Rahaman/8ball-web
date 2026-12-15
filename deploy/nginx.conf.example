@@ -6,7 +6,7 @@
 # /socket.io. See DEPLOYMENT.md for why the Node server does not
 # serve the frontend itself.
 #
-# Copy, replace example.com and the paths, and read the four
+# Copy, replace example.com and the paths, and read the five
 # comments marked REQUIRED - each one has a silent failure mode.
 
 upstream pool_api {
@@ -48,12 +48,24 @@ server {
     add_header Strict-Transport-Security
         "max-age=63072000; includeSubDomains; preload" always;
 
-    # Rapier's wasm is ~2.8 MB before compression.
+    # Rapier's wasm is a ~2.0 MB binary asset (Wave 10:
+    # @dimforge/rapier3d, hashed under /assets/).
     client_max_body_size 2m;
     gzip on;
+    # application/wasm is REQUIRED (5): the browser only
+    # streaming-compiles WebAssembly served with that exact
+    # mime type, and gzip_types must list it or the 2 MB wasm
+    # ships uncompressed (~760 kB gzipped). The types block
+    # below pins the mime even on nginx builds whose mime.types
+    # predates wasm; without it .wasm falls back to
+    # application/octet-stream and instantiateStreaming fails.
     gzip_types application/javascript application/json text/css
-               image/svg+xml;
+               image/svg+xml application/wasm;
     gzip_min_length 1024;
+
+    types {
+        application/wasm wasm;
+    }
 
     # ---------------------------------------------------------
     # Static frontend

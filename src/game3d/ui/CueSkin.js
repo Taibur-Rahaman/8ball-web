@@ -24,6 +24,7 @@
 import * as THREE from "three";
 
 import { cuePalette, cueStyle, DEFAULT_CUE_SKIN } from "./cuePalettes.js";
+import { qualityClearcoat } from "../core/qualityLadder.js";
 import { CUE_SECTIONS, paintCueTexture, paintCuePreview } from "./cuePainting.js";
 
 // The painting itself lives in cuePainting.js (no three.js, so the
@@ -140,7 +141,8 @@ export default class CueSkin {
             map: this.texture,
             roughness: 0.38,
             metalness: 0.05,
-            clearcoat: 1,
+            // Current quality rung's clearcoat (Wave 9).
+            clearcoat: qualityClearcoat(),
             clearcoatRoughness: 0.12
         });
 

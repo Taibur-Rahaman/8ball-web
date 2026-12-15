@@ -16,6 +16,12 @@
 //                 engine state).
 //   Haptics       the vibration buzzes (previously a stored
 //                 choice with no switch anywhere).
+//   Quality       Auto | High | Low - render quality on
+//                 THIS device (Wave 9 adaptive ladder).
+//                 Auto steps picture quality down/up with
+//                 the frame rate; High/Low pin it. Device-
+//                 local by design: it never rides the
+//                 account copy to a weaker phone.
 //   Allow friends to watch
 //                 the §9 spectate opt-out, default ON. Off
 //                 means friends cannot watch your live
@@ -111,6 +117,7 @@ const CSS = `
     left: 26px;
     background: #C6FF5A;
 }
+.p3d-settings__quality button { padding: 9px 12px; }
 .p3d-settings__status {
     font-size: clamp(11px, 0.95vw, 13px);
     opacity: 0.8;
@@ -181,6 +188,7 @@ export default class SettingsView {
         // wiring answers is still honest.
         this.preferences = {
             orientation: "portrait",
+            quality: "auto",
             sound: true,
             haptics: true,
             allowWatch: true
@@ -227,6 +235,12 @@ export default class SettingsView {
                     preferences.orientation;
             }
 
+            if (preferences.quality === "auto" ||
+                preferences.quality === "high" ||
+                preferences.quality === "low") {
+                this.preferences.quality = preferences.quality;
+            }
+
             for (const { key } of TOGGLES) {
                 if (typeof preferences[key] === "boolean") {
                     this.preferences[key] = preferences[key];
@@ -258,6 +272,50 @@ export default class SettingsView {
 
     }
 
+    /** One labelled segmented choice row (Orientation, Quality). */
+    _segmentRow({ key, label, hint, values }) {
+
+        const row = this._el("div", "p3d-settings__row");
+        const words = this._el("div", "p3d-settings__words");
+        words.appendChild(this._el(
+            "div", "p3d-settings__label", label));
+        words.appendChild(this._el(
+            "div", "p3d-settings__hint", hint));
+        row.appendChild(words);
+
+        const segment = this._el(
+            "div",
+            `p3d-settings__segment p3d-settings__${key}`);
+        segment.setAttribute("role", "group");
+        segment.setAttribute("aria-label", label);
+
+        for (const [value, text] of values) {
+
+            const button = this._el(
+                "button",
+                `p3d-settings__${key}-${value}`,
+                text);
+
+            button.type = "button";
+            button.setAttribute("aria-pressed",
+                this.preferences[key] === value
+                    ? "true" : "false");
+            button.addEventListener("click", () => {
+                if (this.preferences[key] !== value) {
+                    this._change({ [key]: value });
+                }
+            });
+
+            this._controls[`${key}-${value}`] = button;
+            segment.appendChild(button);
+
+        }
+
+        row.appendChild(segment);
+        return row;
+
+    }
+
     _render() {
 
         if (!this.element) {
@@ -273,45 +331,29 @@ export default class SettingsView {
             "p", "p3d-settings__note",
             "Saved on this device and to your account."));
 
-        // ---- Orientation ----
-        const orientRow = this._el("div", "p3d-settings__row");
-        const orientWords = this._el("div", "p3d-settings__words");
-        orientWords.appendChild(this._el(
-            "div", "p3d-settings__label", "Orientation"));
-        orientWords.appendChild(this._el(
-            "div", "p3d-settings__hint",
-            "How the table is shown, whichever way you " +
-            "hold the phone."));
-        orientRow.appendChild(orientWords);
+        // ---- Orientation + Quality segments ----
+        this.element.appendChild(this._segmentRow({
+            key: "orientation",
+            label: "Orientation",
+            hint: "How the table is shown, whichever way you " +
+                "hold the phone.",
+            values: [
+                ["portrait", "Portrait"],
+                ["landscape", "Landscape"]
+            ]
+        }));
 
-        const segment = this._el("div", "p3d-settings__segment");
-        segment.setAttribute("role", "group");
-        segment.setAttribute("aria-label", "Orientation");
-
-        for (const value of ["portrait", "landscape"]) {
-
-            const button = this._el(
-                "button",
-                `p3d-settings__orientation-${value}`,
-                value === "portrait" ? "Portrait" : "Landscape");
-
-            button.type = "button";
-            button.setAttribute("aria-pressed",
-                this.preferences.orientation === value
-                    ? "true" : "false");
-            button.addEventListener("click", () => {
-                if (this.preferences.orientation !== value) {
-                    this._change({ orientation: value });
-                }
-            });
-
-            this._controls[`orientation-${value}`] = button;
-            segment.appendChild(button);
-
-        }
-
-        orientRow.appendChild(segment);
-        this.element.appendChild(orientRow);
+        this.element.appendChild(this._segmentRow({
+            key: "quality",
+            label: "Quality",
+            hint: "Picture quality on this device. Auto " +
+                "lowers it if the game runs slowly.",
+            values: [
+                ["auto", "Auto"],
+                ["high", "High"],
+                ["low", "Low"]
+            ]
+        }));
 
         // ---- Toggles ----
         for (const toggle of TOGGLES) {

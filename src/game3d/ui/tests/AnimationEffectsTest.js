@@ -465,9 +465,15 @@ section("G. main3d.js: off the table from boot, then with the view");
         main.indexOf("if (!pool || !viewState) {",
             main.indexOf("function syncEngineToView() {")));
 
+    // Wave 9: boot no longer starts the engine (engineGate
+    // defers it to lobby-idle / first need), so the mark is
+    // pinned against the shell construction instead - still
+    // before anything that could paint the table.
     check("G1 boot marks #app off the table before anything is built",
         boot.indexOf("markOffTable(true);") > -1 &&
-        boot.indexOf("markOffTable(true);") < boot.indexOf("startEngine(container)"));
+        boot.indexOf("markOffTable(true);") <
+            boot.indexOf("viewState = new ViewState()") &&
+        !boot.includes("startEngine(container)"));
 
     check("G2 every view change re-decides it, before the engine guard",
         /markOffTable\(viewState\.getCurrentView\(\) !== VIEW\.MATCH\)/.test(sync));

@@ -305,8 +305,21 @@ const EXPECTED = Object.freeze({
     // (cue-hold strip) text scope only; PHYSICS-CONST matches
     // the Wave 4 physics copy and COLLIDER is unchanged.
     // PracticeFeelTest pins the behaviour.
+    // Re-baselined 15 Dec 2026 (Wave 10, Rapier binary WASM):
+    // delivery only. New text-scope file physics/rapier.js (the
+    // one Rapier import site + initRapier shim, so the scope is
+    // 19 files, A4); PhysicsWorld3D.js and CushionCornerFilter.js
+    // import RAPIER from it, and create() awaits initRapier()
+    // instead of RAPIER.init() (absent on the binary client
+    // package). The browser builds @dimforge/rapier3d via a Vite
+    // alias, Node/server/tests keep rapier3d-compat, both pinned
+    // exact at 0.20.0 with byte-identical .wasm.
+    // PHYSICS-CONST, COLLIDER and PHYSICS-SIM are all unchanged
+    // (sim 8fdc97ce before and after), and the same 5-shot
+    // scenario digest is byte-identical in Node/compat and in
+    // Chromium/binary. RapierVersionLockTest pins the lock.
     physicsText:
-        "4f487a097cea0ec47ce7e1444061e19b701d9a4252485a89b021e053cd1b8789",
+        "d27fd7b9a2da2d38ce63909c05b21ba80786b660a0fd4c24be5679d00175eca5",
     physicsConstants:
         "1ec3ef3fa2e7791b74b45fbdf40c2d77cadf3733f1816fc84f6270ec8c913539",
     collider:
@@ -329,11 +342,11 @@ check("A3 COLLIDER digest is unchanged - this is the one CP269 "
     base.collider === EXPECTED.collider,
     base.collider);
 
-// 18 since 2026-12-12 (WS6): physics/CushionEnglish.js and
-// gameplay/ShotInput.js, added on purpose and named in the
-// rebaseline note above.
-check("A4 the text scope is 18 files and is not silently growing",
-    base.physicsTextFileCount === 18,
+// 19 since 2026-12-15 (Wave 10): physics/rapier.js, the Rapier
+// import/init shim, added on purpose and named in the
+// rebaseline note above. (18 since 2026-12-12 WS6.)
+check("A4 the text scope is 19 files and is not silently growing",
+    base.physicsTextFileCount === 19,
     String(base.physicsTextFileCount));
 
 

@@ -493,7 +493,7 @@ check("G2 CP199 added no metrics dependency",
         const pkg = JSON.parse(read("package.json"));
         const deps = Object.keys(pkg.dependencies || {});
 
-        return deps.length === 16 &&
+        return deps.length === 17 /* +binary rapier3d, Wave 10 */ &&
             typeof pkg.dependencies.nodemailer === "string" &&
             !deps.some((d) =>
                 /prom|statsd|datadog|sentry|opentelemetry|newrelic/i

@@ -660,8 +660,10 @@ section("I. nothing outside this phase moved");
 
     // nodemailer (2026-12-06): account emails only, loaded by
     // server/mail/Mailer.js when MAIL_TRANSPORT=smtp.
-    check("I2 the dependency list is the reviewed 16 (baseline, qrcode, three self-hosted font packages, nodemailer)",
-        Object.keys(pkg.dependencies).length === 16 &&
+    // @dimforge/rapier3d (Wave 10): binary-WASM client twin of
+    // rapier3d-compat, version-locked (RapierVersionLockTest).
+    check("I2 the dependency list is the reviewed 17 (baseline, qrcode, three self-hosted font packages, nodemailer, binary rapier3d)",
+        Object.keys(pkg.dependencies).length === 17 &&
         typeof pkg.dependencies.nodemailer === "string",
         JSON.stringify(Object.keys(pkg.dependencies).length));
 

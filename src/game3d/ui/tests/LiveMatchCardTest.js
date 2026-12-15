@@ -217,8 +217,11 @@ console.log("F. main3d wiring (decision #4 lobby card)");
         /maskUsername\(payload\.opponentUsername\)/.test(main));
     check("F2 paidGame:started held only for the live match",
         /heldLiveMatch && network\.matchId === heldLiveMatch\.matchId/.test(main));
+    // Wave 9: window widened - onRejoin now also sets the
+    // "Setting up the table…" loading line when the deferred
+    // engine has not finished. Same intent.
     check("F3 REJOIN replays into startNetworkMatch",
-        /onRejoin:[\s\S]{0,200}startNetworkMatch\(\)/.test(main));
+        /onRejoin:[\s\S]{0,700}startNetworkMatch\(\)/.test(main));
     check("F4 card hosted in lobby banner slot",
         /host: lobbyView\.bannerSlot/.test(main));
 }

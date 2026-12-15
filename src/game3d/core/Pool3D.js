@@ -1,9 +1,14 @@
 import * as THREE from "three";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "../physics/rapier.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 import PoolTable, { TABLE } from "../table/PoolTable.js";
 import { snapshotViewport } from "./viewport.js";
+import {
+    AdaptiveQuality,
+    QUALITY_RUNGS,
+    setQualityClearcoat
+} from "./qualityLadder.js";
 
 import {
     findEnvironment,
@@ -129,6 +134,21 @@ export default class Pool3D {
         // frame always renders a map.
         this._shadowCasterState = new Map();
         this._shadowMapDirty = true;
+
+        // Adaptive render quality (Wave 9): frame times are
+        // fed to the ladder in _tick and the rung it returns
+        // is applied by _applyQualityRung. Starts at rung 0,
+        // which is exactly the fixed caps _createRenderer /
+        // _createLights set below, so nothing changes until
+        // the device proves it cannot hold the frame rate
+        // (or main3d applies the player's High/Low override).
+        // shotCriticalProvider is assigned by main3d: while
+        // it reports true (stroke / balls rolling) a decided
+        // change is held, never applied under the shot.
+        this.quality = new AdaptiveQuality();
+        this.shotCriticalProvider = null;
+        this._appliedQualityRung = 0;
+        this._lastRenderTime = null;
 
         // Set true by whoever attaches a GameplayCamera, so this
         // class stops driving the camera transform itself.
@@ -904,6 +924,8 @@ export default class Pool3D {
         // A restart measures from its own first frame, never across
         // the pause.
         this._lastFrameTime = null;
+        this._lastRenderTime = null;
+        this.quality.resetSamples();
 
         // The scene may have changed while stopped; do not trust
         // the shadow map from before the pause.
@@ -948,6 +970,39 @@ export default class Pool3D {
         }
         // -------------------------------------------------
 
+        // Adaptive quality: measure this frame, apply any
+        // rung change the ladder returns. The ladder itself
+        // holds a change while a shot is critical, so this
+        // can never resize/recompile under moving balls.
+        // Physics above has already stepped for this frame
+        // whatever the rung - quality changes drawing only.
+        const qualityChange = this.quality.sample(
+            delta * 1000,
+            { critical: this._shotCritical() });
+
+        if (qualityChange) {
+            this._applyQualityRung(qualityChange.rung);
+        }
+
+        // Lowest rung only: cap the DRAW at 30 FPS. rAF and
+        // the physics step above keep running at display
+        // rate, so simulation timing is unchanged; alternate
+        // draws are skipped to halve fragment work on a
+        // device that has already stepped all the way down.
+        const renderCapFps =
+            QUALITY_RUNGS[this._appliedQualityRung].renderCapFps;
+
+        if (renderCapFps && Number.isFinite(timestamp) &&
+            Number.isFinite(this._lastRenderTime) &&
+            timestamp - this._lastRenderTime <
+                1000 / renderCapFps - 1) {
+            return;
+        }
+
+        this._lastRenderTime = Number.isFinite(timestamp)
+            ? timestamp
+            : performance.now();
+
         this._syncFog();
 
         // Shadow map: refresh only if a caster moved since the
@@ -963,6 +1018,154 @@ export default class Pool3D {
         }
 
         this.renderer.render(this.scene, this.camera);
+
+    }
+
+    /** Is a shot being powered, struck or rolling right now?
+     * Assigned by main3d (same rule that defers a
+     * presentation switch); no provider means never critical,
+     * which is the lobby / standalone case. */
+    _shotCritical() {
+
+        try {
+            return typeof this.shotCriticalProvider === "function" &&
+                this.shotCriticalProvider() === true;
+        } catch {
+            return false;
+        }
+
+    }
+
+    /**
+     * The player's Auto/High/Low choice (Settings). Applies
+     * at once unless a shot is critical, in which case the
+     * ladder holds it for the first safe frame.
+     */
+    setQualityMode(mode) {
+
+        const change = this.quality.requestMode(mode, {
+            critical: this._shotCritical()
+        });
+
+        if (change) {
+            this._applyQualityRung(change.rung);
+        }
+
+        return this.quality.snapshot();
+
+    }
+
+    qualitySnapshot() {
+        return this.quality.snapshot();
+    }
+
+    /**
+     * Draw the scene at one ladder rung: pixel-ratio cap,
+     * shadow type/size (or off), ball/cue clearcoat. Only
+     * ever called between shots (the ladder guarantees it),
+     * because a shadow-type or clearcoat toggle recompiles
+     * shader programs and a pixel-ratio change reallocates
+     * the drawing buffer - a one-frame hitch that must not
+     * land mid-stroke. No physics state is read or written.
+     */
+    _applyQualityRung(index) {
+
+        const rung = QUALITY_RUNGS[index];
+
+        if (!rung || !this.renderer) {
+            return;
+        }
+
+        this._appliedQualityRung = index;
+        setQualityClearcoat(rung.clearcoat);
+
+        this.renderer.setPixelRatio(Math.min(
+            window.devicePixelRatio || 1, rung.pixelRatioCap));
+
+        if (this.viewport) {
+            this.renderer.setSize(
+                this.viewport.width, this.viewport.height, false);
+        }
+
+        const shadowsOn = rung.shadowMapSize > 0;
+        const shadowType = rung.shadowType === "pcfsoft"
+            ? THREE.PCFSoftShadowMap
+            : THREE.PCFShadowMap;
+        const shadowProgramChanged =
+            this.renderer.shadowMap.enabled !== shadowsOn ||
+            this.renderer.shadowMap.type !== shadowType;
+
+        this.renderer.shadowMap.enabled = shadowsOn;
+        this.renderer.shadowMap.type = shadowType;
+
+        const lamp = this.lights && this.lights.lamp;
+
+        if (lamp) {
+
+            lamp.castShadow = shadowsOn;
+
+            if (shadowsOn &&
+                lamp.shadow.mapSize.x !== rung.shadowMapSize) {
+
+                lamp.shadow.mapSize.set(
+                    rung.shadowMapSize, rung.shadowMapSize);
+
+                // The allocated map is the old size; dropping
+                // it makes Three allocate at the new one.
+                if (lamp.shadow.map) {
+                    lamp.shadow.map.dispose();
+                    lamp.shadow.map = null;
+                }
+
+            }
+
+        }
+
+        // Clearcoat on the materials already in the scene
+        // (balls, cue). Crossing zero toggles the clearcoat
+        // shader lobe, and a shadow type/enable change
+        // rewrites every receiving program - both need
+        // needsUpdate. Materials created later are born with
+        // the rung's clearcoat via qualityClearcoat().
+        if (this.scene) {
+
+            this.scene.traverse((object) => {
+
+                const materials = Array.isArray(object.material)
+                    ? object.material
+                    : (object.material ? [object.material] : []);
+
+                for (const material of materials) {
+
+                    if (!material) {
+                        continue;
+                    }
+
+                    let recompile = shadowProgramChanged;
+
+                    if (material.isMeshPhysicalMaterial &&
+                        material.clearcoat !== rung.clearcoat) {
+
+                        if ((material.clearcoat === 0) !==
+                            (rung.clearcoat === 0)) {
+                            recompile = true;
+                        }
+
+                        material.clearcoat = rung.clearcoat;
+
+                    }
+
+                    if (recompile) {
+                        material.needsUpdate = true;
+                    }
+
+                }
+
+            });
+
+        }
+
+        this.markShadowMapDirty();
 
     }
 

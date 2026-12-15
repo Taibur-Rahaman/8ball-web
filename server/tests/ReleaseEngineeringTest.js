@@ -440,7 +440,8 @@ check("E3 no runtime module imports a devDependency",
     "a build-only package must not be needed at runtime");
 
 check("E4 critical runtime libraries have exactly ONE version",
-    ["three", "@dimforge/rapier3d-compat", "express", "pg",
+    ["three", "@dimforge/rapier3d", "@dimforge/rapier3d-compat",
+        "express", "pg",
         "socket.io", "pixi.js"]
         .every((name) => {
             const copies = Object.keys(lock.packages)
@@ -450,8 +451,11 @@ check("E4 critical runtime libraries have exactly ONE version",
 
 // nodemailer (2026-12-06): account emails through
 // server/mail/Mailer.js - the one reviewed addition since CP200.
-check("E5 CP200 added no dependency (the 16 are the baseline, qrcode, the three font packages and nodemailer)",
-    Object.keys(pkg.dependencies || {}).length === 16 &&
+// @dimforge/rapier3d (Wave 10, 2026-12-15): the binary-WASM
+// client twin of rapier3d-compat, version-locked to it - see
+// RapierVersionLockTest. Reviewed addition, same rule.
+check("E5 CP200 added no dependency (the 17 are the baseline, qrcode, the three font packages, nodemailer and binary rapier3d)",
+    Object.keys(pkg.dependencies || {}).length === 17 &&
     typeof (pkg.dependencies || {}).nodemailer === "string" &&
     Object.keys(pkg.devDependencies || {}).length === 2);
 

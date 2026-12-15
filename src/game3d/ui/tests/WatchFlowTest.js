@@ -72,10 +72,13 @@ check("B7 power, spin and fine aim are put away, their labels too", /#app\.p3d-w
 
 console.log("C. in");
 {
-    const req = main.slice(main.indexOf("function requestWatch(friend) {"), main.indexOf("function beginWatching(payload) {"));
+    // Wave 9: requestWatch gained a waitedForEngine flag - a tap
+    // that beats the lobby-idle engine start waits for the table
+    // once instead of refusing cold.
+    const req = main.slice(main.indexOf("function requestWatch(friend"), main.indexOf("function beginWatching(payload) {"));
     const begin = main.slice(main.indexOf("function beginWatching(payload) {"), main.indexOf("function stopWatching("));
     check("C1 a tap only asks: nothing changes until the server answers", /network\.socket\.emit\("spectate:join", \{ userId: friend\.id \}\);/.test(req) && !/initializeNetwork|viewState\.show/.test(req));
-    check("C2 no request while already watching or with a match of my own on the table", /watching \|\| !gameplay \|\| gameplay\.isNetworkMatch/.test(req));
+    check("C2 no request while already watching or with a match of my own on the table", /watching \|\| \(gameplay && gameplay\.isNetworkMatch\)/.test(req) && /ensureEngine\(\)\.then\(\(\) => \{\s*if \(!requestWatch\(friend, true\)/.test(req));
     check("C3 the answers are listened for before the question is sent", req.indexOf("bindTerminalReturn();") > 0 && req.indexOf("bindTerminalReturn();") < req.indexOf('emit("spectate:join"'));
     check("C4 the table opens with my own id, which is in neither seat", /gameplay\.initializeNetwork\(\s*payload\.matchId,\s*AuthClient\.userId\s*\)/.test(begin));
     check("C5 a practice game is put away first", begin.indexOf("practice.stop();") > 0 && begin.indexOf("practice.stop();") < begin.indexOf("initializeNetwork"));

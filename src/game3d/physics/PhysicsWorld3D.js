@@ -1,4 +1,4 @@
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER, { initRapier } from "./rapier.js";
 
 import {
     TABLE,
@@ -143,11 +143,14 @@ export default class PhysicsWorld3D {
     /**
      * Rapier's WASM module must be initialised before any of its
      * classes can be constructed, and that is asynchronous - so
-     * this cannot happen in the constructor.
+     * this cannot happen in the constructor. initRapier() is
+     * the Wave 10 shim: compat (server/tests) awaits its init,
+     * the binary client package is ready at import. See
+     * ./rapier.js.
      */
     static async create() {
 
-        await RAPIER.init();
+        await initRapier();
 
         const instance = new PhysicsWorld3D();
 

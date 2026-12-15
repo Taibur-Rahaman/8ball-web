@@ -3,9 +3,10 @@ import "../style.css";
 // ---- Pool3D and GameplayScene are NOT imported here ----
 //
 // They are loaded by startEngine() through a dynamic import().
-// Between them they pull in three (568 kB) and
-// @dimforge/rapier3d-compat (2,852 kB - it inlines its WASM as
-// base64), which together were 93% of a 3,675 kB entry chunk.
+// Between them they pull in three (568 kB) and Rapier (Wave 10:
+// ~201 kB JS glue + a 2,021 kB binary .wasm asset; before that
+// rapier3d-compat inlined the WASM as base64 in a 2,852 kB
+// chunk), which together were 93% of a 3,675 kB entry chunk.
 //
 // Worse than the size: every one of those bytes had to arrive,
 // parse and finish RAPIER's WASM init before the LOGIN FORM
@@ -48,6 +49,10 @@ import ChallengeClient from "../network/ChallengeClient.js";
 // prefetch from the lobby) instead of blocking first paint
 // on the sign-in form. Ws5Client rides with them.
 import { createLazyView } from "./ui/lazyView.js";
+// Wave 9 (2026-12-15): WHEN the engine starts is the gate's
+// decision, not boot()'s - see engineGate.js. DOM-free, no
+// three/Rapier, so it rides in the entry chunk safely.
+import { createEngineGate } from "./engineGate.js";
 // Notifications (2026-12-13, plan P5): the in-app list, on
 // NotificationClient - the same thin fetch surface the
 // notifications routes were built with.
@@ -79,6 +84,14 @@ import {
     PREFERENCES_STORAGE_KEY
 } from "../../shared/preferences/preferences.js";
 import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
+// Render quality (Wave 9): Auto/High/Low, device-local -
+// see core/qualityLadder.js for why it is not an account
+// preference. The ladder itself rides the lazy engine chunk
+// with Pool3D; only these two pure helpers are needed here.
+import {
+    normalizeQualityMode,
+    QUALITY_STORAGE_KEY
+} from "./core/qualityLadder.js";
 import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafeArea.js";
 // ImpactListener, BallReturn, CueSkin and the CUE sizes are loaded
 // with the engine in startEngine() (2026-12-08). Each of them imports
@@ -379,9 +392,14 @@ async function startPractice(level, lobbyView) {
     }
 
 
-    if (!practice && engineReady) {
+    if (!practice) {
+        // Wave 9: the engine may not have started yet (the
+        // lobby-idle warm-up had not fired, or this tap beat
+        // it). Asking for the table IS the trigger; the status
+        // line is the loading state while ~1.3 MB gzip of
+        // three/Rapier downloads and initialises.
         lobbyView.setStatus("Setting up the table…");
-        await engineReady;
+        await ensureEngine();
         // The module loads just after the table; give it a moment.
         for (let i = 0; i < 20 && !practice; i += 1) {
             await new Promise((resolve) => setTimeout(resolve, 100));
@@ -492,6 +510,16 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
 
     if (botMatch && botMatch.active) {
         botMatch.stop();
+    }
+
+    if (!gameplay) {
+        // Wave 9: a bot fill can land before the lobby-idle
+        // engine start has finished (or fired). The SEARCHING
+        // screen - already showing "Opponent found -
+        // starting…" - is the loading state; wait for the
+        // table instead of refusing a match the server has
+        // already moved to PLAYING.
+        await ensureEngine();
     }
 
     if (!gameplay || gameplay.isNetworkMatch || !viewState) {
@@ -684,6 +712,28 @@ function writeLocalPreferences() {
 
 }
 
+function readQualityMode() {
+
+    try {
+        return normalizeQualityMode(
+            localStorage.getItem(QUALITY_STORAGE_KEY));
+    } catch {
+        return "auto";
+    }
+
+}
+
+function writeQualityMode(mode) {
+
+    try {
+        localStorage.setItem(
+            QUALITY_STORAGE_KEY, normalizeQualityMode(mode));
+    } catch {
+        // Remembered for this visit only, via the pool.
+    }
+
+}
+
 function shotStateNow() {
 
     try {
@@ -781,6 +831,16 @@ function applyEffectivePreferences(options = {}) {
         device: readDeviceFacts(window)
     });
 
+    // Quality is device-local (see qualityLadder.js): it
+    // joins the effective preferences for the Settings
+    // screen, and the pool applies it - at once in the
+    // lobby, held to a safe frame mid-shot by the ladder.
+    effectivePreferences.quality = readQualityMode();
+
+    if (pool) {
+        pool.setQualityMode(effectivePreferences.quality);
+    }
+
     requestOrientation(effectivePreferences.orientation, options);
 
     if (gameSound &&
@@ -812,6 +872,22 @@ function applyEffectivePreferences(options = {}) {
  * device copy stays in charge.
  */
 function changePreference(patch) {
+
+    // Quality never syncs to the account: a High chosen on a
+    // desktop must not force a weak phone to render High.
+    if (patch && Object.prototype.hasOwnProperty.call(
+        patch, "quality")) {
+
+        writeQualityMode(patch.quality);
+        applyEffectivePreferences();
+
+        if (settingsView) {
+            settingsView.setStatus("Saved on this device.");
+        }
+
+        return;
+
+    }
 
     if (!localPreferences) {
         localPreferences = readLocalPreferences();
@@ -941,7 +1017,42 @@ let practiceName = null;
 
 // Settles once startEngine() has finished, either way, so a tap on
 // PRACTICE while the table is still loading can wait for it.
+// Wave 9: null until the gate first starts the engine - boot()
+// no longer starts it (see engineGate.js). ensureEngine() is
+// the only way in; it latches engineReady to the gate's one
+// shared promise.
 let engineReady = null;
+
+// The element the engine will build into, recorded by boot().
+// Nothing can need the table before boot() has run (the socket
+// is not connected until sign-in), and boot() itself only
+// schedules - so this is always set before a start can fire.
+let engineContainer = null;
+
+const engineGate = createEngineGate({
+    start: () => startEngine(engineContainer),
+    // A scheduled (lobby-idle) start must not land on the
+    // sign-in screen: if the player signed back out before
+    // idle fired, skip it. Any other view is a signed-in
+    // player, and warming the table there is the point.
+    canStart: () => !viewState ||
+        viewState.getCurrentView() !== VIEW.LOGIN
+});
+
+/**
+ * Starts the engine now if it has not started, and returns the
+ * promise that settles when it has finished (either way).
+ * Every path that needs the table calls this first and waits
+ * on its own loading state; calling it when the table is
+ * already up is a resolved promise and no work.
+ */
+function ensureEngine() {
+
+    engineReady = engineGate.ensure();
+
+    return engineReady;
+
+}
 
 // Lazy display-only pages (Wave 8 perf): boot() registers
 // them here; the first time the lobby is shown they are
@@ -1077,11 +1188,30 @@ function setWatchingUi(on) {
 }
 
 /** A tap on LIVE · WATCH: asks. Nothing changes until it answers. */
-function requestWatch(friend) {
+function requestWatch(friend, waitedForEngine = false) {
 
     if (!friend || typeof friend.id !== "string" || !network.socket ||
-        watching || !gameplay || gameplay.isNetworkMatch) {
+        watching || (gameplay && gameplay.isNetworkMatch)) {
         return false;
+    }
+
+    if (!gameplay) {
+        // Wave 9: the tap beat the lobby-idle engine start.
+        // Wait for the table, then ask - once. The friends
+        // page line is the loading state.
+        if (waitedForEngine) {
+            return false;
+        }
+        if (typeof watchNotice === "function") {
+            watchNotice("Setting up the table…");
+        }
+        ensureEngine().then(() => {
+            if (!requestWatch(friend, true) &&
+                typeof watchNotice === "function") {
+                watchNotice(WATCH_REFUSAL_WORDS.UNAVAILABLE);
+            }
+        });
+        return true;
     }
 
     // The answers (spectate:joined / spectate:refused) are heard by
@@ -1098,12 +1228,30 @@ function requestWatch(friend) {
 }
 
 /** A tap on the lobby strip's WATCH: asks by match id (§9). */
-function requestWatchMatch(match) {
+function requestWatchMatch(match, waitedForEngine = false) {
 
     if (!match || typeof match.matchId !== "string" ||
-        !network.socket || watching || !gameplay ||
-        gameplay.isNetworkMatch) {
+        !network.socket || watching ||
+        (gameplay && gameplay.isNetworkMatch)) {
         return false;
+    }
+
+    if (!gameplay) {
+        // Wave 9: as requestWatch - wait for the table once,
+        // with the lobby line as the loading state.
+        if (waitedForEngine) {
+            return false;
+        }
+        if (typeof watchLobbyNotice === "function") {
+            watchLobbyNotice("Setting up the table…");
+        }
+        ensureEngine().then(() => {
+            if (!requestWatchMatch(match, true) &&
+                typeof watchLobbyNotice === "function") {
+                watchLobbyNotice(WATCH_REFUSAL_WORDS.UNAVAILABLE);
+            }
+        });
+        return true;
     }
 
     bindTerminalReturn();
@@ -1204,6 +1352,10 @@ function beginWatching(payload) {
                 payload.broadcastDelaySeconds);
         }
         gameplay.hud.setWatcherCount(payload.watcherCount);
+    }
+
+    if (typeof watchLobbyNotice === "function") {
+        watchLobbyNotice("");
     }
 
     viewState.show(VIEW.MATCH);
@@ -1327,8 +1479,17 @@ function startNetworkMatch() {
 
     if (!gameplay) {
 
-        // Scene still booting. Hold the id; boot() drains this.
+        // Scene not ready. Hold the id; startEngine() drains
+        // this when it finishes. Wave 9: the arrival itself is
+        // also the trigger to start the engine - a reconnect
+        // or bracket match can land before the lobby-idle
+        // warm-up fired, and the held match must not wait on
+        // an idle callback that may never come. The SEARCHING
+        // screen / lobby card already on screen is the
+        // loading state.
         pendingMatchId = matchId;
+
+        ensureEngine();
 
         console.log(
             "[pool-net] match started before the scene was " +
@@ -1479,6 +1640,11 @@ function startNetworkMatch() {
     // the lobby overlay sat on top of the running scene.
     if (shell && typeof shell.onMatchStarted === "function") {
         shell.onMatchStarted();
+    }
+
+    // The REJOIN loading line has done its job.
+    if (typeof watchLobbyNotice === "function") {
+        watchLobbyNotice("");
     }
 
     return adapter;
@@ -1829,10 +1995,17 @@ network.onPaidGameStarted = () => {
  * gameplay chunk is still downloading", which is the same
  * condition arriving a few hundred milliseconds earlier.
  *
- * Loading also starts IMMEDIATELY on boot rather than at match
- * start, so by the time a player has signed in, chosen a stake
- * and been paired, the chunk is long since warm. What changes is
- * what BLOCKS first paint, not what is available during a game.
+ * Wave 9 (2026-12-15): loading no longer starts on boot at
+ * all. boot() used to kick it off in parallel with the
+ * sign-in form, so a signed-out visitor still downloaded and
+ * parsed ~1.3 MB gzip of three/Rapier before signing in. The
+ * engineGate now starts it at lobby-idle (signed in, first
+ * paint done) or immediately when a path needs the table -
+ * PRACTICE, PLAY, a bot fill, a match arrival, a watch tap -
+ * and each of those waits on its existing loading state. By
+ * the time a player has chosen a stake and been paired the
+ * chunk is still warm; what changed is that sign-in never
+ * pays for it.
  *
  * ---- WHAT IS NOT CHANGED ----
  * Every line inside is the code that used to sit at the top of
@@ -1862,6 +2035,18 @@ async function startEngine(container) {
             ]);
 
         pool = new Pool3D(container);
+
+        // A quality change is never applied under a live
+        // shot - the same deferral rule as a presentation
+        // switch (powering / stroke / balls rolling).
+        pool.shotCriticalProvider = () =>
+            presentationSwitchDeferred({
+                view: viewState
+                    ? viewState.getCurrentView() : null,
+                shotState: shotStateNow()
+            });
+
+        pool.setQualityMode(readQualityMode());
 
         pool.start();
 
@@ -2454,19 +2639,22 @@ async function boot() {
     // before any other code can read it.
     AuthClient.purgeLegacyStorage();
 
-    // ---- NOT AWAITED, DELIBERATELY ----
+    // ---- THE ENGINE DOES NOT START HERE (Wave 9) ----
     //
-    // The UI below must not wait for three and Rapier. Loading
-    // begins now so the chunk is warm long before anyone is
-    // paired, but first paint no longer depends on it.
+    // boot() used to start three/Rapier immediately, in
+    // parallel with the sign-in form. Now the gate starts it
+    // at lobby-idle or on first need (see engineGate.js), so
+    // sign-in first paint neither downloads nor parses it.
+    // Only the container is recorded here.
     //
-    // Its own failures are handled inside it; the .catch here
-    // only stops an unhandled rejection if that ever changes.
-    engineReady = startEngine(container).catch((error) => {
+    // The one exception: a match that somehow arrived before
+    // boot() ran is already parked in pendingMatchId, and
+    // nothing else would ever start the engine for it.
+    engineContainer = container;
 
-        console.error("Gameplay engine failed to start:", error);
-
-    });
+    if (pendingMatchId) {
+        ensureEngine();
+    }
 
     try {
 
@@ -2544,6 +2732,12 @@ async function boot() {
 
             if (name === VIEW.LOBBY) {
                 scheduleLazyViewPrefetch();
+                // Wave 9: signed in and in the lobby - warm
+                // the table at idle, off the lobby's first
+                // paint. The gate no-ops once started, and
+                // re-checks at fire time that the player has
+                // not signed back out onto the login screen.
+                engineGate.schedule();
             }
 
             return shown;
@@ -3050,9 +3244,11 @@ async function boot() {
         // status line, the strip's list, and the result card
         // whose back tap leaves and returns to the origin.
         watchLobbyNotice = (text) => {
-            if (text) {
-                lobbyView.setStatus(text);
-            }
+            // Wave 9: "" clears - the "Setting up the table…"
+            // loading line must not outlive the table opening.
+            // Callers that mean "say nothing" already guard on
+            // a truthy text before calling (stopWatching).
+            lobbyView.setStatus(text || "");
         };
         watchListSink = (matches) => {
             lobbyView.setWatchMatches(matches);
@@ -3400,6 +3596,9 @@ async function boot() {
                 tournamentDetailView.setRefusalNotice(null);
 
                 network.matchId = matchId;
+                // Wave 9: warm the table alongside the ready
+                // handshake, not after paidGame:started.
+                ensureEngine();
                 network.readyPaidMatch(matchId);
 
             },
@@ -3920,6 +4119,15 @@ async function boot() {
             onRejoin: () => {
                 heldLiveMatch = null;
                 if (liveMatchCard) liveMatchCard.hide();
+                // Wave 9: the table may still be loading (the
+                // held match arrived before the lobby-idle
+                // start finished). startNetworkMatch parks it
+                // and the drain opens the table; this line is
+                // the loading state meanwhile, cleared when
+                // the match starts.
+                if (!gameplay) {
+                    lobbyView.setStatus("Setting up the table…");
+                }
                 startNetworkMatch();
             },
             onExpire: () => {
@@ -4162,6 +4370,13 @@ async function boot() {
         // server/config/stakes.js regardless.
         lobbyView.onPlay = (entryFee, tier) => {
 
+            // Wave 9: intent to play is a table need. Start
+            // the engine now so its download overlaps the
+            // SEARCHING screen instead of the match start;
+            // startNetworkMatch() parks and drains if the
+            // opponent arrives first.
+            ensureEngine();
+
             cancelButton.disabled = false;
 
             searchingView.setFound(false);
@@ -4204,6 +4419,10 @@ async function boot() {
         };
 
         lobbyView.onTournamentPlay = async ({ size, entryFeeUnits }) => {
+
+            // Wave 9: as onPlay - a bracket seat is intent to
+            // play, so warm the table while the event fills.
+            ensureEngine();
 
             prepareVenue(entryFeeUnits);
 

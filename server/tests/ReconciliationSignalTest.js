@@ -249,7 +249,7 @@ check("T4 and no dependency was added to carry one - the one mail " +
             /from\s+["']nodemailer["']|import\(\s*["']nodemailer["']\s*\)/
                 .test(read(f)));
 
-        return deps.length === 16 && deps.includes("nodemailer") &&
+        return deps.length === 17 /* +binary rapier3d, Wave 10 */ && deps.includes("nodemailer") &&
             !deps.some((d) =>
                 /slack|pagerduty|opsgenie|twilio|sendgrid|prom|statsd|winston|pino/i
                     .test(d)) &&

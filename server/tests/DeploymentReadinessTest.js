@@ -589,8 +589,10 @@ section("J. nothing outside this phase moved");
 
     // nodemailer (2026-12-06): account emails - reset links and
     // verification codes - through server/mail/Mailer.js only.
-    check("J1 the only dependencies added since the baseline are qrcode (deposit view), the three self-hosted Arena font packages and nodemailer (account emails)",
-        Object.keys(pkg.dependencies).length === 16 &&
+    // @dimforge/rapier3d (Wave 10): binary-WASM client twin of
+    // rapier3d-compat, version-locked (RapierVersionLockTest).
+    check("J1 the only dependencies added since the baseline are qrcode (deposit view), the three self-hosted Arena font packages, nodemailer (account emails) and binary rapier3d (client WASM)",
+        Object.keys(pkg.dependencies).length === 17 &&
         typeof pkg.dependencies.qrcode === "string" &&
         typeof pkg.dependencies.nodemailer === "string" &&
         ["@fontsource/barlow-condensed", "@fontsource/barlow", "@fontsource/jetbrains-mono"]

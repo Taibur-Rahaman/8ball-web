@@ -164,6 +164,34 @@ check("C4 main3d constructs and registers the settings page",
 check("C5 main3d routes the settings menu id",
     main.includes('id === "settings"') &&
     main.includes("viewState.show(VIEW.SETTINGS)"));
+// Quality segment (Wave 9): Auto default, one-field patch.
+{
+    const qv = new SettingsView({
+        document: makeDocument(),
+        onChange: (patch) => patches.push(patch)
+    });
+    check("C7 quality renders Auto/High/Low, Auto pressed",
+        allText(qv.element).includes("Quality") &&
+        one(qv.element, "p3d-settings__quality-auto")
+            .getAttribute("aria-pressed") === "true" &&
+        one(qv.element, "p3d-settings__quality-high")
+            .getAttribute("aria-pressed") === "false");
+    one(qv.element, "p3d-settings__quality-low").click();
+    check("C8 Low tap reports the quality patch at once",
+        JSON.stringify(patches[patches.length - 1]) ===
+            JSON.stringify({ quality: "low" }) &&
+        one(qv.element, "p3d-settings__quality-low")
+            .getAttribute("aria-pressed") === "true");
+    qv.setPreferences({ quality: "high" });
+    check("C9 resolved quality re-renders pressed state",
+        one(qv.element, "p3d-settings__quality-high")
+            .getAttribute("aria-pressed") === "true");
+    qv.setPreferences({ quality: "bogus" });
+    check("C10 invalid quality is ignored, not rendered",
+        one(qv.element, "p3d-settings__quality-high")
+            .getAttribute("aria-pressed") === "true");
+}
+
 check("C6 main3d mounts the settings page",
     main.includes("container.appendChild(settingsPage)"));
 

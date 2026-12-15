@@ -22,8 +22,9 @@ import { readFile } from "node:fs/promises";
 //   2. Nothing the SHELL imports reaches three or Rapier - one
 //      static import in a UI file would drag the whole graph
 //      back into the entry chunk.
-//   3. The boot does not await the engine, so first paint does
-//      not depend on it.
+//   3. The boot does not start the engine at all (Wave 9:
+//      lobby-idle / first need via engineGate.js), so sign-in
+//      neither downloads nor parses it.
 //   4. A match arriving mid-load is still started exactly once.
 //   5. The chunk-size warning is not simply silenced.
 //
@@ -166,25 +167,27 @@ section("C. first paint does not wait for the engine");
     check("C1 startEngine exists as its own step",
         /async function startEngine\(container\)/.test(mainSrc));
 
-    check("C2 boot does NOT await it",
-        /(?<!await\s)startEngine\(container\)\.catch\(/
-            .test(mainSrc),
-        "awaiting it would put the UI back behind Rapier");
-
-    check("C3 an engine failure cannot go unhandled",
-        /startEngine\(container\)\.catch\(/.test(mainSrc));
-
+    // Wave 9 (2026-12-15): boot no longer starts the engine at
+    // all - the gate starts it at lobby-idle or first need, so
+    // sign-in neither downloads nor parses three/Rapier. The
+    // timing rules themselves are pinned in EngineGateTest.
     const bootAt = mainSrc.indexOf("async function boot()");
 
     const shellAt = mainSrc.indexOf("viewState = new ViewState()");
 
-    const engineCallAt = mainSrc.indexOf("startEngine(container)",
-        bootAt);
+    const bootSrc = mainSrc.slice(bootAt);
 
-    check("C4 the shell is built inside boot, after the kick-off",
-        bootAt > -1 && engineCallAt > bootAt &&
-        shellAt > engineCallAt,
-        `boot@${bootAt} engine@${engineCallAt} shell@${shellAt}`);
+    check("C2 boot does NOT start the engine",
+        !/startEngine\(container\)/.test(bootSrc),
+        "starting it in boot puts ~1.3 MB gzip back on sign-in");
+
+    check("C3 an engine failure cannot go unhandled",
+        /start: \(\) => startEngine\(engineContainer\)/.test(mainSrc),
+        "the gate catches the one shared start promise");
+
+    check("C4 the shell is built inside boot",
+        bootAt > -1 && shellAt > bootAt,
+        `boot@${bootAt} shell@${shellAt}`);
 
     check("C5 the UI shell is no longer inside the engine's try",
         mainSrc.indexOf("async function startEngine") < bootAt &&
@@ -235,7 +238,10 @@ section("D. a match arriving mid-load still starts, once");
         mainSrc.lastIndexOf("initializeNetwork(") > mainSrc.indexOf("function startNetworkMatch() {"));
 
     check("D8 the table still opens on the server's event",
-        /onPaidGameStarted = \(\) => startNetworkMatch\(\)/
+        // Step 28 (decision #4): handler holds only a rejoinable
+        // live match behind the lobby card; all other starts
+        // still open the table on paidGame:started.
+        /onPaidGameStarted = \(\) => \{[\s\S]{0,400}startNetworkMatch\(\);\s*\};/
             .test(mainSrc));
 }
 

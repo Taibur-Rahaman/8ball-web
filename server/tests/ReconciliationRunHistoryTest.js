@@ -394,7 +394,7 @@ check("T4 (9) no alert dependency was added",
         const pkg = JSON.parse(read("package.json"));
         const deps = Object.keys(pkg.dependencies || {});
 
-        return deps.length === 16 &&
+        return deps.length === 17 /* +binary rapier3d, Wave 10 */ &&
             !deps.some((d) =>
                 /slack|pagerduty|opsgenie|twilio|sendgrid|axios|got|node-fetch/i
                     .test(d));

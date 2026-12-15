@@ -65,13 +65,17 @@ import { defineConfig } from "vite";
 //     serial 3 MB body.
 //
 // ---- WHAT IS DELIBERATELY NOT DONE ----
-// chunkSizeWarningLimit is NOT raised. The Rapier chunk is
-// genuinely ~2.85 MB because rapier3d-compat embeds its WASM as
-// base64 inside JavaScript, and the warning is a true statement
-// about it. Silencing it would hide the one remaining number
-// worth acting on; the honest fix is the `@dimforge/rapier3d`
-// package, which ships the WASM as a real binary - a physics
-// loading change, not a bundling one, and out of scope here.
+// chunkSizeWarningLimit is NOT raised. Until Wave 10 the Rapier
+// chunk was genuinely ~2.85 MB because rapier3d-compat embeds
+// its WASM as base64 inside JavaScript. Wave 10 (2026-12-15)
+// took the honest fix this comment used to defer: the client
+// now builds against @dimforge/rapier3d, which ships the WASM
+// as a real binary asset, via the resolve.alias below. The
+// vendor-rapier chunk is now just the JS glue; the .wasm is a
+// separate hashed asset under /assets/ (the service worker
+// runtime-caches it, nginx must serve it as application/wasm -
+// see deploy/nginx.conf.example). The warning stays unraised
+// for whatever chunk earns it next.
 // The API port, stated once. apiConfig.js holds the client
 // half of the same fact.
 const API_PORT = 3000;
@@ -105,6 +109,54 @@ function adminPanelRoute() {
 export default defineConfig({
 
     plugins: [adminPanelRoute()],
+
+    // ==========================================================
+    // RAPIER: BINARY WASM IN THE BROWSER, COMPAT IN NODE (Wave 10)
+    // ==========================================================
+    //
+    // src/game3d/physics/rapier.js is the ONE module that imports
+    // @dimforge/rapier3d-compat. This alias rewrites that single
+    // specifier to @dimforge/rapier3d for every Vite build/dev
+    // serve, so the browser gets the binary .wasm asset and no
+    // RAPIER.init() (the bundler instantiates at import; the
+    // initRapier() shim no-ops). Node - the authoritative server
+    // and every headless test - never reads this file and keeps
+    // resolving compat, which is the only package Node can load.
+    //
+    // Both packages are pinned exact at the same version and
+    // their .wasm binaries are byte-identical at 0.20.0, so this
+    // changes delivery, not physics. RapierVersionLockTest pins
+    // the lock and that no other src/ file imports either
+    // package directly. Bump both packages together, or neither.
+    resolve: {
+
+        alias: [
+
+            {
+                find: /^@dimforge\/rapier3d-compat$/,
+                replacement: "@dimforge/rapier3d"
+            }
+
+        ]
+
+    },
+
+    // Dev only, and load-bearing: if Vite pre-bundles the
+    // aliased package into .vite/deps, the dep bundle carries
+    // one copy of the wasm-bindgen glue while the .wasm import
+    // helper loads rapier_wasm3d_bg.js as a second module -
+    // __wbg_set_wasm lands on one instance, the classes run on
+    // the other, and PhysicsWorld3D.create() dies inside
+    // CushionCornerFilter with "Cannot set properties of
+    // undefined" (measured Wave 10). Excluding it serves the
+    // package modules directly, one glue instance, and dev
+    // matches the production bundle. Production builds do not
+    // read optimizeDeps.
+    optimizeDeps: {
+
+        exclude: ["@dimforge/rapier3d", "@dimforge/rapier3d-compat"]
+
+    },
 
     // ============================================================
     // DEVELOPMENT PROXY (CP273)

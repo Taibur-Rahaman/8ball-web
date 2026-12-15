@@ -1,11 +1,12 @@
 import * as THREE from "three";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "../physics/rapier.js";
 
 import {
     getBallTexture,
     getBallHexColor
 } from "./BallTextures.js";
 
+import { qualityClearcoat } from "../core/qualityLadder.js";
 import {
     BALL_RADIUS,
     BALL_MASS,
@@ -119,7 +120,9 @@ export default class PoolBall {
             map,
             roughness: 0.16,
             metalness: 0.0,
-            clearcoat: 1.0,
+            // Born at the current quality rung's clearcoat
+            // (1 normally, 0 on the low rungs - Wave 9).
+            clearcoat: qualityClearcoat(),
             clearcoatRoughness: 0.06,
             envMapIntensity: 0.9
         });

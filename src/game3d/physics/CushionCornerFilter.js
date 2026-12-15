@@ -1,4 +1,4 @@
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "./rapier.js";
 
 // ============================================================
 // CUSHION CORNER FILTER (2026-12-07)
