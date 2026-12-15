@@ -937,8 +937,24 @@ async function run() {
             stolen && stolen.rejected
         );
 
+        // 15 Dec 2026: under the calibrated ball-ball friction
+        // the earlier shots leave a BEHIND_HEAD_STRING ball in
+        // hand, so the old fixed spot (0.2, 1.8) is correctly
+        // illegal. Find a legal spot in the zone the holder was
+        // actually given; K6's claim is resume-after-reconnect.
+        let spot = null;
+        for (let x = -1.8; x <= 1.8; x += 0.1) {
+            for (let z = -3.6; z <= 3.6; z += 0.1) {
+                if (match.validatePlacement(holder, { x, z }).valid &&
+                    (!spot || Math.hypot(x - 0.2, z - 1.8) <
+                        Math.hypot(spot.x - 0.2, spot.z - 1.8))) {
+                    spot = { x, z };
+                }
+            }
+        }
+        if (!spot) throw new Error("no legal placement found");
         const ok = hush(() => server.receive(
-            fresh, "pool:cueBallPlaced", { x: 0.2, z: 1.8 }
+            fresh, "pool:cueBallPlaced", spot
         ));
 
         check(
@@ -1065,6 +1081,13 @@ async function run() {
         const sync = hush(() => match.rematch());
 
         server.broadcast("pool:syncState", sync);
+
+        // 15 Dec 2026: section V's shot now actually runs (K6
+        // placement succeeds), so A may still be replaying it
+        // and the rematch sync is correctly held for the visual
+        // shot. Settle A so the held sync drains, as it would
+        // on a live client, before reading its board.
+        hush(() => settle(A));
 
         check(
             "W1 rematch restores a full rack on the server",

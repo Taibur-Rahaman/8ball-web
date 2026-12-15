@@ -280,6 +280,11 @@ const EXPECTED = Object.freeze({
     // (slow-motion cap, pocket rattle cooldown) and Step 28
     // masking touched GameplayScene text. Run 7 predated
     // Step 25. Collider digest unchanged.
+    // Re-baselined again 14 Dec 2026 (game-feel P1, run 13):
+    // cloth rolling decel 0.2->0.1, cushion restitution
+    // 0.72->0.84, power curve p^2->p^1.5, MIN_SPEED
+    // 3.5->2.0 and settle snap-stop deliberately move TEXT
+    // and CONST; collider digest unchanged again.
     // Re-baselined 15 Dec 2026 (Wave 3, venue strictness
     // section 5): AimController3D gained the guide ladder
     // (full/short/cue-only/none, default full = today) and
@@ -288,15 +293,22 @@ const EXPECTED = Object.freeze({
     // PHYSICS-CONST and COLLIDER are unchanged, and the
     // config ships disabled (null thresholds), so no shot
     // resolves differently. VenueStrictnessTest pins it.
-    // Re-baselined again 14 Dec 2026 (game-feel P1, run 13):
-    // cloth rolling decel 0.2->0.1, cushion restitution
-    // 0.72->0.84, power curve p^2->p^1.5, MIN_SPEED
-    // 3.5->2.0 and settle snap-stop deliberately move TEXT
-    // and CONST; collider digest unchanged again.
+    // Re-baselined 15 Dec 2026 (Wave 4 ball-ball friction):
+    // BALL_FRICTION 0.18->0.06 (published mu ~0.05-0.06) and
+    // CUSHION_FRICTION 0.22->0.34 to keep effective cushion
+    // friction at 0.20 under Rapier's Average combine rule
+    // deliberately move TEXT and CONST; collider digest
+    // unchanged again. BallBallFrictionTest pins the measured
+    // throw and the preserved cushion rebound.
+    // Re-baselined 15 Dec 2026 (fix-batch merge): practice-feel
+    // fixes touched AimController3D (aimAtRack) and ShotInput
+    // (cue-hold strip) text scope only; PHYSICS-CONST matches
+    // the Wave 4 physics copy and COLLIDER is unchanged.
+    // PracticeFeelTest pins the behaviour.
     physicsText:
-        "2aa56f21c0dab8fc55cd7bfbdf1d93431766f896c3356b1b3d6cf3b592b909f7",
+        "4f487a097cea0ec47ce7e1444061e19b701d9a4252485a89b021e053cd1b8789",
     physicsConstants:
-        "bffa63afb386ed79ef28ce9afb6f1541fbb7efc7d5548ec7eab86061d3eec119",
+        "1ec3ef3fa2e7791b74b45fbdf40c2d77cadf3733f1816fc84f6270ec8c913539",
     collider:
         "cb5d269c2c7beba6596d0f95e69961d44a5c6cefc7dbae0af316a1c8c4674f3c"
 });

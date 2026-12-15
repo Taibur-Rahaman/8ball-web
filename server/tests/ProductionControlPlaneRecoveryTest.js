@@ -4638,7 +4638,7 @@ try {
                     .test(physics) &&
                 /MAX_STEPS_PER_FRAME\s*=\s*32/ /* re-baselined 2026-12-14: cap 16 -> 32, real-time to ~15fps */.test(physics) &&
                 /REST_SPEED\s*=\s*0\.02/.test(physics) &&
-                /BALL_FRICTION\s*=\s*0\.18/.test(physics) &&
+                /BALL_FRICTION\s*=\s*0\.06/ /* re-baselined 2026-12-15: ball-ball friction 0.18 -> 0.06, Wave 4 measured pass (published mu ~0.05-0.06) */.test(physics) &&
                 /BALL_RESTITUTION\s*=\s*0\.94/.test(physics) &&
                 /BALL_CCD\s*=\s*true/.test(physics) &&
                 /REST_STABLE_TIME\s*=\s*0\.28/.test(turn);

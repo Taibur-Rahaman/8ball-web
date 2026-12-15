@@ -976,6 +976,12 @@ section("P/Q/R/T. the required-call gate, in a real scene");
         `power=${gameplay.shot.power}`);
 
     // ---- Q. WITH A CALL, THE SHOT PROCEEDS ----
+    // 15 Dec 2026: under the calibrated ball-ball friction the
+    // earlier play leaves ball-in-hand set, which correctly
+    // refuses charging; Q is about the call gate, so the
+    // placement state is cleared as a placed ball would.
+    gameplay.rules.ballInHand = false;
+    if (gameplay.ballInHand.active) gameplay.ballInHand.end();
     gameplay.turn.reset();
     gameplay.turn.ready();
     gameplay.shot.reset();
@@ -990,6 +996,15 @@ section("P/Q/R/T. the required-call gate, in a real scene");
         gameplay.shot.calledPocket === 3,
         String(gameplay.shot.calledPocket));
 
+    // 15 Dec 2026: the cue ball is still creeping from the
+    // earlier play under the calibrated friction, and
+    // canShoot() correctly refuses a moving ball. Wait for
+    // rest, as a player would, bounded.
+    for (let i = 0; i < 900 &&
+        !gameplay.rack.cueBall.isResting(); i += 1) {
+        hushSync(() => gameplay.step(1 / 60));
+    }
+
     const beforeAllowed = gameplay.shot.impulseCount;
 
     hushSync(() => {
@@ -997,7 +1012,11 @@ section("P/Q/R/T. the required-call gate, in a real scene");
         gameplay.input.onRelease(0.4);
     });
 
-    for (let i = 0; i < 90; i += 1) {
+    // 15 Dec 2026: the stroke reaches the cue ball later than
+    // the old fixed 90 frames on this board; step until the
+    // impulse lands, bounded, rather than pinning frame count.
+    for (let i = 0; i < 900 &&
+        gameplay.shot.impulseCount === beforeAllowed; i += 1) {
         hushSync(() => gameplay.step(1 / 60));
     }
 

@@ -324,7 +324,11 @@ section("E report / block / hidden");
     handlers["chat:messageHidden"]({ id: "m1" });
     check("E16 a live hide removes the message",
         liveView.messages.length === 0 &&
-        liveView.listEl.children.length === 0);
+        // 2026-12-15: the one remaining child is the
+        // empty-state line, not a message.
+        liveView.listEl.children.length === 1 &&
+        /p3d-chat__empty/.test(
+            liveView.listEl.children[0].className));
 }
 
 // ---- F: winning cards, kind 'winning' + legacy system ----
@@ -392,6 +396,75 @@ section("F winning cards");
     view._renderStrip();
     check("F6 winning card keeps the strip slot system had",
         view.stripEl.textContent === winning.body);
+}
+
+// ---- G: empty state + challenge entry + width (2026-12-15) ----
+
+section("G empty state, challenge entry, desktop width");
+
+{
+    const sent = [];
+    let composeTaps = 0;
+    const doc = makeDocument();
+    const view = new GlobalChatView({
+        document: doc,
+        chatClient: {
+            async getHistory() {
+                return { ok: true, messages: [], slowMode: false };
+            },
+            async send(text) { sent.push(text); return { ok: true }; }
+        },
+        getSocket: () => ({
+            connected: true,
+            on() {},
+            emit(event, payload) { sent.push([event, payload]); }
+        }),
+        onComposeChallenge: () => { composeTaps += 1; }
+    });
+
+    check("G1 no empty line before history has loaded",
+        findByClass(view.listEl, "p3d-chat__empty").length === 0);
+
+    await view.refresh();
+    const empty = findByClass(view.listEl, "p3d-chat__empty");
+    check("G2 empty history shows the empty-state text",
+        empty.length === 1 &&
+        empty[0].textContent.includes("No messages yet"),
+        empty[0] && empty[0].textContent);
+
+    view._appendMessage({
+        id: "g1", username: "Alice", body: "hi",
+        kind: "message", createdAt: new Date().toISOString()
+    });
+    check("G3 the first message replaces the empty line",
+        findByClass(view.listEl, "p3d-chat__empty").length === 0 &&
+        view.listEl.children.length === 1);
+
+    view._removeMessage("g1");
+    check("G4 removing the last message brings it back",
+        findByClass(view.listEl, "p3d-chat__empty").length === 1);
+
+    check("G5 the challenge entry is visible when wired",
+        view.challengeRow.style.display === "" &&
+        view.challengeButton.textContent === "THROW A CHALLENGE");
+    view.challengeButton.click();
+    check("G6 tapping it only opens compose - nothing is sent",
+        composeTaps === 1 && sent.length === 0,
+        `taps=${composeTaps} sent=${JSON.stringify(sent)}`);
+
+    const unwired = new GlobalChatView({ document: makeDocument() });
+    check("G7 unwired, the entry is hidden, never a dead button",
+        unwired.challengeRow.style.display === "none");
+
+    const css = doc.head.children
+        .map((n) => n.textContent).join("\n");
+    check("G8 desktop card widened past the old 640px column",
+        css.includes("width: min(900px, 96vw)") &&
+        !css.includes("width: min(640px, 96vw)"));
+    check("G9 mobile block untouched (full-height, safe-area)",
+        css.includes("@media (max-width: 560px)") &&
+        css.includes("height: 100vh") &&
+        css.includes("env(safe-area-inset-bottom)"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

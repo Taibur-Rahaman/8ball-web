@@ -129,7 +129,44 @@ export const BALL_ANGULAR_DAMPING = 0;
 
 // Ball-on-ball collisions are close to elastic.
 export const BALL_RESTITUTION = 0.94;
-export const BALL_FRICTION = 0.18;
+
+// Ball-on-ball sliding friction: 0.06 (lowered from 0.18 on
+// 2026-12-15, Wave 4 measured pass; the P1 batch deliberately
+// left this for its own measurement).
+//
+// Published values: pooltool's default ball-ball coefficient is
+// 0.05; Alciatore's throw analysis uses mu = 0.06 as the average
+// ball-ball coefficient (Marlow's measurements are speed-
+// dependent, ~0.11 at very low sliding speed falling toward
+// 0.01 at high speed, so no single constant is exact); the
+// commonly quoted range is 0.03-0.08. 0.18 was 3x the published
+// average - chalky/dirty-ball territory, not clean phenolic.
+//
+// Measured on this engine (object-ball throw off the line of
+// centres, centre-ball strike; full table in
+// BallBallFrictionTest and the Wave 4 summary):
+//
+//   cut        15°    30°    45°    60°
+//   mu 0.18, rolling 12 u/s   2.07°  3.37°  3.99°  4.26°
+//   mu 0.18, skidding 12 u/s  1.65°  5.24°  6.14°  6.37°
+//   mu 0.06, rolling 12 u/s   0.53°  0.82°  0.90°  0.90°
+//   mu 0.06, skidding 12 u/s  0.70°  2.38°  2.66°  2.87°
+//
+// At 0.06 the skidding throw sits just under the theoretical
+// sliding-throughout cap arctan(mu) = 3.43°, and rolling throw
+// is the ~1° a real table gives - cut shots now go where the
+// ghost-ball line says, with a small, learnable throw, instead
+// of being dragged several degrees off it. PracticeAI's throw
+// compensation was re-measured and re-fit in the same pass
+// (see potCandidates); without that, every bot cut shot would
+// have been aimed for throw that no longer happens.
+//
+// COUPLING: this value also feeds ball-cushion friction through
+// Rapier's default Average combine rule. CUSHION_FRICTION below
+// was raised in the same change to keep the effective cushion
+// friction exactly where it was - read that note before
+// touching either number alone.
+export const BALL_FRICTION = 0.06;
 
 // Balls are small and get fast; without continuous collision
 // detection a hard shot can tunnel straight through a cushion
@@ -152,7 +189,29 @@ export const BALL_CCD = true;
 // PhysicsWorld3D means this value IS the effective
 // restitution (min(ball 0.94, cushion)), not an average.
 export const CUSHION_RESTITUTION = 0.84;
-export const CUSHION_FRICTION = 0.22;
+
+// 0.34 (raised from 0.22 on 2026-12-15, same change as
+// BALL_FRICTION 0.18 -> 0.06). This is NOT a cushion retune.
+// Friction keeps Rapier's default Average combine rule (only
+// restitution was moved to Min - see PhysicsWorld3D), so the
+// effective ball-cushion friction is the average of the two
+// colliders:
+//
+//   before: (0.18 + 0.22) / 2 = 0.20
+//   after:  (0.06 + 0.34) / 2 = 0.20
+//
+// The physics investigation called the old effective ~0.20
+// plausible, and the Wave 4 pass was scoped to ball-ball throw,
+// so the cushion keeps its measured behaviour exactly:
+// tangential-speed retention on rebound reproduced to 3 decimal
+// places at 4/8/16 u/s and 30/45/60° (BallBallFrictionTest
+// pins it). Leaving this at 0.22 would have silently dropped
+// effective cushion friction to 0.14 and made every rail
+// rebound run wider - a second, unasked-for physics change
+// riding on the first. If cushion friction is ever retuned on
+// purpose, retune the EFFECTIVE value and re-derive this
+// constant from BALL_FRICTION.
+export const CUSHION_FRICTION = 0.34;
 
 // ------------------------------------------------------------
 // Cloth

@@ -24,7 +24,9 @@ import InputController3D from "./InputController3D.js";
 import RollingModel from "./RollingModel.js";
 import {
     resolveShootPower,
+    effectiveShootPower,
     canShootInput,
+    DEFAULT_SHOOT_POWER,
     MIN_SHOT_POWER
 } from "./ShotInput.js";
 import CushionEnglishApplier from "../physics/CushionEnglish.js";
@@ -352,6 +354,22 @@ export default class GameplayScene {
 
         // The finger holding the cue, if one is (ui/cueHold.js).
         this._cueHold = null;
+
+        // The last power THIS player actually fired with. It is
+        // the SHOOT button's default and what the power bar shows
+        // before a drag (ShotInput.effectiveShootPower), so the
+        // default stroke is visible and is the player's own last
+        // choice - not a hidden constant behind a bar reading 0
+        // (live sweep, 15 Dec 2026). Survives resetGame on
+        // purpose: it is a player preference, not match state.
+        this._lastShotPower = DEFAULT_SHOOT_POWER;
+
+        // Turn-transition wait (balls moving / opponent to act):
+        // when the current wait began, so the strip can say how
+        // long it has been instead of leaving a bare table with
+        // the controls vanished (live sweep, 15 Dec 2026).
+        this._transitionWaitKey = null;
+        this._transitionWaitSince = 0;
 
         this.powerUI = container
             ? new AimPowerUI(container)
@@ -2336,7 +2354,7 @@ export default class GameplayScene {
             return { waiting: null };
         }
 
-        const waiting = this._waiting.feedback({
+        let waiting = this._waiting.feedback({
             pendingServerResult: this._pendingServerResult,
             gameOver: Boolean(this.rules && this.rules.gameOver)
         });
@@ -2348,7 +2366,127 @@ export default class GameplayScene {
             return { waiting: TABLE_WAIT_FEEDBACK };
         }
 
+        // ---- THE TURN TRANSITION SAYS SO (2026-12-15) ----
+        //
+        // The wait above only ever covered a network shot in
+        // flight. In practice (and on an opponent's network turn)
+        // the 8-15s between shots - balls rolling out, the
+        // computer thinking, aiming, stroking - showed NOTHING:
+        // SHOOT and the power bar vanished and no banner replaced
+        // them, so the table read as frozen. The transition now
+        // names itself, with elapsed seconds once it is more
+        // than a moment, and the HUD draws a progress bar under
+        // it (indeterminate: no honest percentage exists for
+        // "balls still rolling", so none is invented).
+        if (!waiting && !(this.rules && this.rules.gameOver)) {
+            waiting = this._transitionWait();
+        } else {
+            this._transitionWaitKey = null;
+        }
+
         return { waiting };
+
+    }
+
+    /**
+     * What the turn transition is waiting for, or null when the
+     * local player may act. Display only - every fact is read
+     * from the same gates the fire path checks.
+     */
+    _transitionWait() {
+
+        let key = null;
+        let text = null;
+
+        if (this._isVisualShotActive() || !this.turn.canAim()) {
+            key = "BALLS_MOVING";
+            text = "Balls moving";
+        } else if (!this._humanMayAct() ||
+            (this.isNetworkMatch && !this._localOnTurn())) {
+            key = "OPPONENT_TURN";
+            text = "Opponent's turn";
+        }
+
+        if (!key) {
+            this._transitionWaitKey = null;
+            return null;
+        }
+
+        const now = Date.now();
+
+        if (this._transitionWaitKey !== key) {
+            this._transitionWaitKey = key;
+            this._transitionWaitSince = now;
+        }
+
+        const seconds = Math.floor(
+            (now - this._transitionWaitSince) / 1000);
+
+        return {
+            key: `TRANSITION_${key}`,
+            tone: "busy",
+            text: seconds >= 2
+                ? `${text} — waiting ${seconds}s…`
+                : `${text}…`,
+            persist: true,
+            progress: null
+        };
+
+    }
+
+    /** Why the shot controls are held, as button copy, or null. */
+    _controlsHeldReason(aiming, strictGate) {
+
+        if (aiming) {
+            return strictGate ? strictGate.reason : null;
+        }
+
+        if (this.rules && this.rules.gameOver) {
+            return null;
+        }
+
+        if (!this._humanMayAct() ||
+            (this.isNetworkMatch && !this._localOnTurn())) {
+            return "OPPONENT'S TURN";
+        }
+
+        if (this._awaitingBreakClock()) {
+            return "WAITING";
+        }
+
+        if (this._isVisualShotActive() || !this.turn.canAim()) {
+            return "BALLS MOVING";
+        }
+
+        return "WAIT";
+
+    }
+
+    /**
+     * Hides and disables every shot control at once. Called when
+     * the table leaves the screen: the per-frame sync stops with
+     * the render loop, so without this the last frame's SHOOT
+     * button stayed in the DOM over the lobby (live sweep,
+     * 15 Dec 2026 - main3d's off-table list named the power and
+     * english controls and omitted this one).
+     */
+    hideShotControls() {
+
+        if (this.powerUI) {
+            this.powerUI.setVisible(false);
+            if (typeof this.powerUI.setEnabled === "function") {
+                this.powerUI.setEnabled(false);
+            }
+        }
+
+        if (this.shootButton) {
+            this.shootButton.setVisible(false);
+            this.shootButton.setEnabled(false);
+        }
+
+        if (this.englishUI) {
+            this.englishUI.setVisible(false);
+        }
 
     }
 
@@ -3700,7 +3838,7 @@ export default class GameplayScene {
 
         }
 
-        const resolved = resolveShootPower(power);
+        const resolved = resolveShootPower(power, this._lastShotPower);
 
         this.shot.setPower(resolved);
 
@@ -3802,6 +3940,7 @@ export default class GameplayScene {
             // exactly what the adapter correlates on.
             if (sentShotId) {
 
+                this._lastShotPower = resolved;
                 this._waiting.shotSent(sentShotId);
 
                 // Strike now, reconcile later. takeShot() reads
@@ -3863,6 +4002,10 @@ export default class GameplayScene {
         this.turn.beginPowering();
 
         const struck = this.takeShot();
+
+        if (struck) {
+            this._lastShotPower = resolved;
+        }
 
         if (!struck) {
 
@@ -3987,12 +4130,34 @@ export default class GameplayScene {
             !this._isVisualShotActive() &&
             networkReady;
 
+        // ---- CONTROLS STAY, HONESTLY DISABLED (2026-12-15) ----
+        //
+        // They used to vanish for the whole turn transition,
+        // which read as a frozen game. Now they stay on screen
+        // through balls-moving and the opponent's turn, disabled
+        // with the reason on the button, beside the waiting
+        // strip's progress bar. They hide only when there is no
+        // shot to wait for: ball in hand (the strip owns that
+        // instruction) and game over.
+        const controlsVisible = !this.ballInHand.active &&
+            !(this.rules && this.rules.gameOver);
+
+        // What a SHOOT tap would fire right now: the charge, or
+        // the remembered/default power. The bar shows THIS, so
+        // it never reads 0 behind a button that means 0.55.
+        const effectivePower = effectiveShootPower(
+            this.shot.getPower(), this._lastShotPower);
+
         if (this.powerUI) {
 
-            this.powerUI.setVisible(aiming);
+            this.powerUI.setVisible(controlsVisible);
 
-            if (aiming) {
-                this.powerUI.update(this.shot.getPower());
+            if (typeof this.powerUI.setEnabled === "function") {
+                this.powerUI.setEnabled(aiming);
+            }
+
+            if (controlsVisible) {
+                this.powerUI.update(effectivePower);
             }
 
         }
@@ -4001,7 +4166,7 @@ export default class GameplayScene {
 
             const strictGate = this._strictPocketGate();
 
-            this.shootButton.setVisible(aiming);
+            this.shootButton.setVisible(controlsVisible);
 
             this.shootButton.setEnabled(aiming && canShootInput({
                 hasFired: this.shot.hasFired,
@@ -4023,15 +4188,16 @@ export default class GameplayScene {
             }));
 
             // Name the hold on the button ("Select pocket
-            // first") instead of a silently dimmed SHOOT.
+            // first", "OPPONENT'S TURN", "BALLS MOVING") instead
+            // of a silently dimmed SHOOT.
             if (typeof this.shootButton.setBlockedReason ===
                 "function") {
                 this.shootButton.setBlockedReason(
-                    aiming ? strictGate.reason : null);
+                    this._controlsHeldReason(aiming, strictGate));
             }
 
             this.shootButton.setCharged(
-                this.shot.getPower() >= MIN_SHOT_POWER
+                effectivePower >= MIN_SHOT_POWER
             );
 
         }
@@ -4612,7 +4778,8 @@ export default class GameplayScene {
 
         if (this.input && this.input.touchMode) {
 
-            this.powerUI.update(0, null);
+            this.powerUI.update(
+                effectiveShootPower(0, this._lastShotPower), null);
 
             return;
 
@@ -5450,6 +5617,10 @@ export default class GameplayScene {
         this.contacts.reset();
         this.contacts.rebuildIndex();
 
+        // A re-break aims at the rack again, not wherever the
+        // shot that potted the 8 was pointing.
+        this.aim.aimAtRack(this.cueBall.getPosition());
+
     }
 
     /**
@@ -5513,6 +5684,10 @@ export default class GameplayScene {
         this.shot.reset();
         this._rearmEnglishUI();
         this._rearmPocketCallUI();
+        // The break aims at the rack. Without this a reused
+        // scene kept the previous game's last angle (the
+        // constructor default only covers a fresh scene).
+        this.aim.aimAtRack(this.cueBall.getPosition());
         this.aim.setVisible(true);
 
         this.lastSummary = { potted: [], scratched: false };
@@ -5816,6 +5991,18 @@ export default class GameplayScene {
             // Idempotent and allocation-free, and this runs once
             // per authoritative message, never in the physics loop.
             this.pockets.cancelAnimation(ball);
+
+            // 15 Dec 2026 (fix-batch merge): a ball potted
+            // locally may still hold its body (parked/animating),
+            // so keying resurrection on !ball.body left it in the
+            // pocketed set when the server put it back in play
+            // (rematch after a potting shot: client board 14/16).
+            // The server snapshot is authoritative for in-play
+            // too: clear the pocketed mark and show the mesh.
+            if (this.pockets.pocketed.delete(ball)) {
+                ball.mesh.visible = true;
+                corrected += 1;
+            }
 
             if (!ball.body) {
 

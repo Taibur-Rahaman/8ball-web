@@ -810,7 +810,9 @@ section("L. no money, no physics");
         // ~15fps); per-step physics unchanged.
         ["PhysicsConstants", "MAX_STEPS_PER_FRAME", /=\s*32\b/],
         ["PhysicsConstants", "REST_SPEED", /=\s*0\.02\b/],
-        ["PhysicsConstants", "BALL_FRICTION", /=\s*0\.18\b/],
+        // Re-baselined 2026-12-15: 0.18 -> 0.06 (Wave 4 measured
+        // pass; published ball-ball mu ~0.05-0.06, throw re-fit).
+        ["PhysicsConstants", "BALL_FRICTION", /=\s*0\.06\b/],
         ["PhysicsConstants", "BALL_RESTITUTION", /=\s*0\.94\b/],
         ["PhysicsConstants", "BALL_LINEAR_DAMPING", /=\s*0\b/],
         ["PhysicsConstants", "BALL_ANGULAR_DAMPING", /=\s*0\b/],

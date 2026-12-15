@@ -599,6 +599,19 @@ export function describeTable(gameplay) {
 // ============================================================
 
 /**
+ * Throw compensation in degrees for a cut of `cut` radians with
+ * the cue ball travelling `d1` units to contact. Fit measured
+ * 2026-12-15 at BALL_FRICTION 0.06 (see the THROW note in
+ * potCandidates for the table); exported so BallBallFrictionTest
+ * can pin the fit against the engine it plans for. If
+ * BALL_FRICTION changes, re-measure and re-fit - do not scale
+ * this by eye.
+ */
+export function throwCompensationDeg(cut, d1) {
+    return Math.min(2.6, (d1 < 0.9 ? 4 : 2) * Math.sin(cut));
+}
+
+/**
  * Every pot the cue ball at (cx, cz) could try, with its plan and
  * its chance for a hand of `sigmaDeg`. Each target is a ball the
  * rules allow to be hit first.
@@ -664,13 +677,32 @@ export function potCandidates(table, cx, cz, options = {}) {
 
             // ---- THROW ----
             //
-            // The contact drags the object ball a few degrees toward
-            // the side the cue ball is moving across: about 5° times
-            // the sine of the cut once the cue ball rolls, more when
-            // it still skids. Aim that much the other way.
+            // The contact drags the object ball toward the side the
+            // cue ball is moving across. Aim that much the other way.
+            //
+            // Re-fit 2026-12-15 (Wave 4) after BALL_FRICTION went
+            // 0.18 -> 0.06: the old fit (min(6, 7/5 * sin cut)) was
+            // measured against the old friction and would now aim
+            // every cut shot several degrees past the pocket.
+            // Measured throw at mu 0.06, centre-ball strike:
+            //
+            //   cut                 15°    30°    45°    60°
+            //   rolling, 6 u/s      0.51°  1.02°  1.52°  1.99°
+            //   rolling, 12 u/s     0.53°  0.82°  0.90°  0.90°
+            //   skidding, 6 u/s     1.14°  1.82°  2.20°  2.42°
+            //   skidding, 12 u/s    0.70°  2.38°  2.66°  2.87°
+            //
+            // (rolling = cue ball travelled 2.5u before contact,
+            // skidding = 0.5u). The fit below - 2*sin rolling,
+            // 4*sin skidding, capped at 2.6° - tracks the slow/
+            // medium speeds this planner actually plays at (its
+            // planned launch speeds are mostly 5-10 u/s); at
+            // 24 u/s real throw falls below the fit, which only
+            // makes a hard-hit cut aim a fraction of a degree
+            // wide, inside the pocket window.
             if (throwComp && cut > 0.5 * DEG) {
 
-                const throwDeg = Math.min(6, (d1 < 0.9 ? 7 : 5) * Math.sin(cut));
+                const throwDeg = throwCompensationDeg(cut, d1);
                 const side = Math.sign(line.dx * uz - line.dz * ux) || 1;
                 const turned = rotate(line.dx, line.dz, -side * throwDeg * DEG);
 

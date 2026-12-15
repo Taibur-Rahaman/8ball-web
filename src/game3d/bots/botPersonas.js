@@ -64,7 +64,18 @@ export const PERSONA_STYLE = Object.freeze({
     }),
     [BOT_PERSONA.TRICKSTER]: Object.freeze({
         description: "Spin-heavy, fancy position play; likes a showy shot.",
-        minPotChance: 0.25, safetyChance: 0.15, powerBoost: 1.05, spin: 0.65,
+        // spin 0.25, lowered from 0.65 on 2026-12-15 (Wave 4 bot
+        // re-check). The P1 recalibration dropped planned shot
+        // powers to a median of ~0.11, and at that pace a -0.65
+        // draw kills the cue ball before contact or leaves no
+        // rail after it: measured on 48 random layouts at MEDIUM,
+        // spin 0.65 potted 40% with 17 fouls (every foul a draw
+        // shot), 0.40 potted 48% / 14 fouls, 0.30 potted 60% / 6,
+        // 0.25 potted 65% / 5, 0.20 potted 67% / 3. 0.25 keeps
+        // Trickster the highest-spin persona without the persona
+        // being a foul machine; bot-vs-bot it had won 1 of 12
+        // against Steady at the same level.
+        minPotChance: 0.25, safetyChance: 0.15, powerBoost: 1.05, spin: 0.25,
         thinkMs: Object.freeze([900, 1800]), pauseChance: 0.10, pauseMs: Object.freeze([1500, 3500]),
         missRate: 0.09
     }),

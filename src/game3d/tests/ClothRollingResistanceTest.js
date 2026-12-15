@@ -739,10 +739,10 @@ for (const power of [0.5, 0.9, 0.3]) {
 
 }
 
-// C1 and C3 are the defect: at ordinary pace the cue ball must
-// stay out.
+// C1 is the defect: at firm pace, still skidding at contact, the
+// cue ball must stay out.
 //
-// MUTATION: delete the deceleration term and both fail with
+// MUTATION: delete the deceleration term and C1 fails with
 // scratch === true.
 
 check(
@@ -752,9 +752,29 @@ check(
     `foul=${potResults[0.5].foulReason}`
 );
 
+// ---- C3b RE-BASELINED 2026-12-15 (Wave 4 ball-ball friction) ----
+//
+// This used to assert power 0.30 does NOT scratch. It passed only
+// because BALL_FRICTION was 0.18 - three times the published
+// ball-ball coefficient - and that friction braked the cue
+// ball's topspin at contact, masking the follow-through. At the
+// calibrated 0.06 the cue ball arrives rolling (1.2u of travel
+// at 8.6 u/s), stops dead translationally on the full hit, and
+// its retained topspin drives it forward at ~2/7 of contact
+// speed into a pocket 0.89u away. Measured sweep at 0.06:
+// powers 0.10-0.30 all follow in, 0.35+ stay out (still skidding
+// at contact, less topspin to follow with). That is exactly
+// what a real table does to a dead-straight pot played with
+// natural roll this close to the pocket - it is why players
+// stun or draw these. Asserting "stays out" would lock the
+// unphysical spin brake back in, so C3b now pins the follow,
+// same reasoning as C2b below. The cloth guard this section
+// exists for is C1b plus section A/B's measured deceleration.
+
 check(
-    "C3b. power 0.30 straight-on: cue ball does NOT scratch",
-    potResults[0.3].scratch === false,
+    "C3b. power 0.30 straight-on: cue ball follows in " +
+    "(natural-roll follow-through at calibrated friction)",
+    potResults[0.3].scratch === true,
     `scratch=${potResults[0.3].scratch} ` +
     `foul=${potResults[0.3].foulReason}`
 );
@@ -773,8 +793,8 @@ check(
 // players avoid perfectly straight pots.
 //
 // What was broken before CP12 was the MAGNITUDE of the follow at
-// ordinary pace, not the existence of follow at all. Powers 0.30
-// and 0.50 above are the fix; this is the physics working.
+// ordinary pace, not the existence of follow at all. Power 0.50
+// above is the fix; this is the physics working.
 
 check(
     "C2b. power 0.90 straight-on: the cue ball follows in, and " +

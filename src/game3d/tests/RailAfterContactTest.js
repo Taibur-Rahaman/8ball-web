@@ -243,7 +243,12 @@ section("A. the cushion before the hit");
         `${firm.reason} ${firm.railBalls}`);
 
     setup([{ n: 3, x: 0.26, z: -0.5 }], { x: 0, z: 1.0 });
-    const thin = shoot({ x: 0, z: -1 }, 4);
+    // Speed 3.5, was 4 until 2026-12-15: with ball-ball friction
+    // 0.18 -> 0.06 the object ball is thrown less, runs straighter
+    // into the parked cluster and drives ball 2 to a cushion - the
+    // shot stays legal but no longer isolates "only the cue ball
+    // reaches a cushion", which is what A3 exists to pin.
+    const thin = shoot({ x: 0, z: -1 }, 3.5);
 
     check("A3 a thin cut where only the cue ball goes on to a cushion: legal, its cushion counts",
         thin.first === 3 && thin.rail === true && thin.railBalls.length === 0 &&

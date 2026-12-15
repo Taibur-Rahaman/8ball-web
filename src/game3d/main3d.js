@@ -48,6 +48,7 @@ import ChallengeClient from "../network/ChallengeClient.js";
 import SeasonsView from "./ui/SeasonsView.js";
 import ClubsView from "./ui/ClubsView.js";
 import ReplaysView from "./ui/ReplaysView.js";
+import CoachDrillsView from "./ui/CoachDrillsView.js";
 import Ws5Client from "../network/Ws5Client.js";
 // Notifications (2026-12-13, plan P5): the in-app list, on
 // NotificationClient - the same thin fetch surface the
@@ -2306,6 +2307,15 @@ function syncEngineToView() {
     // HUD, not children of it, so hiding .p3d-hud does not hide
     // them - measured: the spin widget was still sitting over the
     // login card after the HUD went away. Same answer, same seam.
+    //
+    // The SHOOT button is a sibling too and was missing from this
+    // list (live sweep, 15 Dec 2026): leaving practice stopped
+    // the render loop, so the per-frame sync never hid it and a
+    // live SHOOT button stayed in the DOM over the lobby. It is
+    // hidden AND disabled off-table; returning to the table
+    // re-shows it through the scene's own per-frame sync, which
+    // owns its enabled state - so only the off direction is
+    // forced here.
     for (const control of [
         gameplay && gameplay.powerUI,
         gameplay && gameplay.englishUI
@@ -2315,6 +2325,11 @@ function syncEngineToView() {
             control.setVisible(shouldRun);
         }
 
+    }
+
+    if (!shouldRun && gameplay &&
+        typeof gameplay.hideShotControls === "function") {
+        gameplay.hideShotControls();
     }
 
     if (shouldRun === pool.running) {
@@ -2801,7 +2816,18 @@ async function boot() {
         const globalChatView = new GlobalChatView({
             chatClient: ChatClient,
             getSocket: () => network.socket,
-            onBack: () => viewState.show(VIEW.LOBBY)
+            onBack: () => viewState.show(VIEW.LOBBY),
+            // THROW A CHALLENGE entry (2026-12-15): the same
+            // board entry the lobby nav uses - show + refresh.
+            // The tap posts/sends nothing; composing and
+            // throwing happen on the board, as before.
+            // (challengesBoard is declared just below; this
+            // only runs on a tap, after both exist - the same
+            // pattern as friendsView.onChallenge above.)
+            onComposeChallenge: () => {
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.refresh();
+            }
         });
 
         // Challenges (2026-12-12, WS1): the CoC-style board.
@@ -2843,6 +2869,15 @@ async function boot() {
         });
 
         const replaysView = new ReplaysView({
+            ws5Client: Ws5Client,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
+        // Coach / drills (2026-12-15): DrillService +
+        // ShotCoachService had a backend and no UI entry.
+        // Display-only on Ws5Client, refetched on entry like
+        // the INVITE page (load-on-entry).
+        const coachDrillsView = new CoachDrillsView({
             ws5Client: Ws5Client,
             onBack: () => viewState.show(VIEW.LOBBY)
         });
@@ -3576,6 +3611,7 @@ async function boot() {
         seasonsView.mount(container);
         clubsView.mount(container);
         replaysView.mount(container);
+        coachDrillsView.mount(container);
         notificationsView.mount(container);
         tournamentLobbyView.mount(container);
         tournamentDetailView.mount(container);
@@ -3807,6 +3843,7 @@ async function boot() {
         viewState.register(VIEW.SEASONS, seasonsView.element);
         viewState.register(VIEW.CLUBS, clubsView.element);
         viewState.register(VIEW.REPLAYS, replaysView.element);
+        viewState.register(VIEW.COACH, coachDrillsView.element);
         viewState.register(
             VIEW.NOTIFICATIONS, notificationsView.element);
         viewState.register(VIEW.AFFILIATE, affiliatePage);
@@ -3885,6 +3922,12 @@ async function boot() {
                 return;
             }
 
+            if (id === "coach") {
+                viewState.show(VIEW.COACH);
+                coachDrillsView.load();
+                return;
+            }
+
             if (id === "notifications") {
                 viewState.show(VIEW.NOTIFICATIONS);
                 notificationsView.open();
@@ -3938,6 +3981,7 @@ async function boot() {
             [VIEW.SEASONS]: "seasons",
             [VIEW.CLUBS]: "clubs",
             [VIEW.REPLAYS]: "replays",
+            [VIEW.COACH]: "coach",
             [VIEW.NOTIFICATIONS]: "notifications",
             [VIEW.AFFILIATE]: "affiliate",
             [VIEW.SETTINGS]: "settings"
@@ -3948,7 +3992,8 @@ async function boot() {
         // and are simply not shown.
         for (const page of [profileView, leaderboardView, friendsView,
             walletPanel, tournamentLobbyView, challengesBoard,
-            seasonsView, clubsView, replaysView, notificationsView]) {
+            seasonsView, clubsView, replaysView, coachDrillsView,
+            notificationsView]) {
             if (page && page.backButton && page.backButton.style) {
                 page.backButton.style.display = "none";
             }

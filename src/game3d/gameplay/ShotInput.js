@@ -54,14 +54,19 @@ export { MIN_SHOT_POWER };
 /**
  * Power a SHOOT press means when nothing is charged yet.
  *
- * 0.5 is a medium stroke: powerToSpeed(0.5) is ~13.1 u/s, enough
- * to reach the rack from the head spot and pot an ordinary ball,
- * soft enough not to scratch on a straight shot. It is a
- * CONSTANT, not a heuristic, so the same tap always means the
- * same shot - which is what makes the button testable and the
- * PRO solver able to reproduce a button shot.
+ * 0.55 is a medium-firm stroke: powerToSpeed(0.55) is ~18.3 u/s
+ * on the p^1.5 curve, enough to break the rack open from the
+ * head spot and pot an ordinary ball with position to spare.
+ * It was 0.5, and - the actual live-sweep defect (15 Dec 2026) -
+ * it was INVISIBLE: the power bar showed 0 and SHOOT looked
+ * uncharged, so the default read as a dribble and players
+ * dragged a timid charge instead. The scene now displays this
+ * effective power on the bar before any drag, and remembers
+ * the last power the player actually fired with as the next
+ * default (resolveShootPower's fallback), so the button means
+ * the stroke the player last chose, not a hidden constant.
  */
-export const DEFAULT_SHOOT_POWER = 0.5;
+export const DEFAULT_SHOOT_POWER = 0.55;
 
 /**
  * Which power a SHOOT press fires with.
@@ -75,9 +80,12 @@ export const DEFAULT_SHOOT_POWER = 0.5;
  * never reach the shot controller.
  *
  * @param {number} chargedPower - power currently held, 0..1
+ * @param {number} [fallbackPower] - the remembered last-fired
+ *   power; a missing or unusable memory falls back to
+ *   DEFAULT_SHOOT_POWER rather than firing a dribble
  * @returns {number} power to fire with, always >= MIN_SHOT_POWER
  */
-export function resolveShootPower(chargedPower) {
+export function resolveShootPower(chargedPower, fallbackPower) {
 
     const charged = Number(chargedPower);
 
@@ -85,8 +93,24 @@ export function resolveShootPower(chargedPower) {
         return Math.max(0, Math.min(1, charged));
     }
 
+    const fallback = Number(fallbackPower);
+
+    if (Number.isFinite(fallback) && fallback >= MIN_SHOT_POWER) {
+        return Math.max(0, Math.min(1, fallback));
+    }
+
     return DEFAULT_SHOOT_POWER;
 
+}
+
+/**
+ * The power the controls should SHOW before a drag: the charge
+ * if there is one, otherwise exactly what a SHOOT tap would
+ * fire. One function, so the bar can never display 0 while the
+ * button secretly means something else.
+ */
+export function effectiveShootPower(chargedPower, fallbackPower) {
+    return resolveShootPower(chargedPower, fallbackPower);
 }
 
 /**

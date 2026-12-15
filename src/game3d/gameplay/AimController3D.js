@@ -434,6 +434,27 @@ export default class AimController3D {
 
     }
 
+    /**
+     * Points the break aim at the rack apex (the foot spot).
+     *
+     * The constructor's (0, 0, -1) only covers a freshly built
+     * scene. The scene is reused across practice games, rematches
+     * and re-racks, and nothing reset the aim on those paths, so
+     * the next break inherited the previous shot's angle and did
+     * not point at the rack (live sweep, 15 Dec 2026). Reset and
+     * re-rack call this with the cue ball's restored position, so
+     * a cue ball placed off-centre behind the head string still
+     * aims at the apex, not straight down the table.
+     */
+    aimAtRack(cueBallPosition) {
+
+        return this.aimAtPoint(cueBallPosition, {
+            x: 0,
+            z: -TABLE.PLAY_LENGTH / 4
+        });
+
+    }
+
     setAngle(radians) {
 
         this.direction.set(

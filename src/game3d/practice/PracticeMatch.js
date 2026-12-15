@@ -310,6 +310,14 @@ export default class PracticeMatch {
             g.resetGame();
         }
 
+        // Leaving practice takes the shot controls with it
+        // (2026-12-15): resetGame re-arms the table, and the
+        // render loop is about to stop, so nothing else would
+        // hide SHOOT/power/spin before the lobby paints.
+        if (typeof g.hideShotControls === "function") {
+            g.hideShotControls();
+        }
+
         return true;
 
     }

@@ -28,12 +28,17 @@
 //
 // PracticeAI's numbers were measured on this engine with the same
 // ServerPoolSimulation used in F: a rolling ball decelerates at
-// about 0.565 units/s²; the windows each pocket accepts a ball
-// through were mapped by rolling balls at every approach angle and
-// sideways offset; the object ball is thrown about 5° times the
-// sine of the cut; a slow ball comes off a cushion much wider than
-// it went in, a firm one near the mirror angle. F checks that the
-// plans built on those numbers pot what they should.
+// about 0.565 units/s² (halved to 0.283 in the 2026-12-14 cloth
+// recalibration - see ROLL_DECEL); the windows each pocket accepts
+// a ball through were mapped by rolling balls at every approach
+// angle and sideways offset; the object ball is thrown about
+// 2° times the sine of the cut once rolling, 4° while skidding,
+// capped at 2.6° (re-measured 2026-12-15 after BALL_FRICTION
+// 0.18 -> 0.06; the old 5°/7° fit belonged to the old friction -
+// see throwCompensationDeg and BallBallFrictionTest); a slow ball
+// comes off a cushion much wider than it went in, a firm one near
+// the mirror angle. F checks that the plans built on those
+// numbers pot what they should.
 //
 // Run: node src/game3d/tests/PracticeAITest.js
 

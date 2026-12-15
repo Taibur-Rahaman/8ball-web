@@ -110,8 +110,14 @@ console.log("  -- A. personas differ at the same strength --");
         aShot.power > sShot.power,
         `aggressive ${aShot.power.toFixed(3)} vs steady ${sShot.power.toFixed(3)}`);
 
-    check("A3 Trickster plays with side spin, Steady plays plain ball",
-        Math.abs(trShot.englishY) >= 0.6 && sShot.englishY === 0,
+    // Re-baselined 2026-12-15: Trickster spin 0.65 -> 0.25 after
+    // the Wave 4 bot re-check (at post-P1 planned powers ~0.11 a
+    // -0.65 draw fouled on 17 of 48 measured layouts). The pin is
+    // now "clearly more spin than plain ball, at the calibrated
+    // magnitude" - raising it back toward 0.65 must fail here.
+    check("A3 Trickster plays with spin, Steady plays plain ball",
+        Math.abs(trShot.englishY) >= 0.2 &&
+        Math.abs(trShot.englishY) <= 0.3 && sShot.englishY === 0,
         `trickster englishY ${trShot.englishY}, steady ${sShot.englishY}`);
 
     check("A4 every persona reports the same strength it was given",

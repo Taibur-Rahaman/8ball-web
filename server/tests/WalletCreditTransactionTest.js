@@ -959,8 +959,12 @@ try {
         "replays.routes.js GET /:matchId",
         // 14 Dec 2026: best-shot clip spec read, same seated
         // guard as slowmo; positions/phases only, no money.
+        // 15 Dec 2026: own-matches list + best-shot clip read
+        // (coach/replays fix); seated/own reads, no money.
+        "replays.routes.js GET /:matchId/best-clip",
         "replays.routes.js GET /:matchId/clip/:shotNumber",
         "replays.routes.js GET /:matchId/slowmo",
+        "replays.routes.js GET /mine",
         "replays.routes.js GET /share/:token",
         "replays.routes.js POST /:matchId/share",
         // The player's own deposit limit and session numbers.
