@@ -42,14 +42,12 @@ import ChatClient from "../network/ChatClient.js";
 import ChallengesBoard from "./ui/ChallengesBoard.js";
 import ChallengeClient from "../network/ChallengeClient.js";
 // WS5 views (2026-12-13): seasons, clubs, replays + shot
-// coach, all on Ws5Client - the same thin fetch surface the
-// WS5 routes were built with, and no view of their own until
-// now.
-import SeasonsView from "./ui/SeasonsView.js";
-import ClubsView from "./ui/ClubsView.js";
-import ReplaysView from "./ui/ReplaysView.js";
-import CoachDrillsView from "./ui/CoachDrillsView.js";
-import Ws5Client from "../network/Ws5Client.js";
+// coach, all on Ws5Client. LAZY since Wave 8 perf
+// (2026-12-15): display-only pages that refetch on entry, so
+// they load through ui/lazyView.js on first entry (idle
+// prefetch from the lobby) instead of blocking first paint
+// on the sign-in form. Ws5Client rides with them.
+import { createLazyView } from "./ui/lazyView.js";
 // Notifications (2026-12-13, plan P5): the in-app list, on
 // NotificationClient - the same thin fetch surface the
 // notifications routes were built with.
@@ -58,8 +56,10 @@ import NotificationClient from "../network/NotificationClient.js";
 // Affiliate / invite (2026-12-15, client changes §7): own code,
 // link and invited-friends activity from /api/affiliate.
 // Tracking only - no reward is promised anywhere on it.
-import AffiliateView from "./ui/AffiliateView.js";
-import AffiliateClient from "../network/AffiliateClient.js";
+// AffiliateView/AffiliateClient are lazy too (Wave 8 perf):
+// see the WS5 note above. MatchResultView already imported
+// AffiliateClient dynamically; dropping the static import
+// here makes that split real instead of ineffective.
 import { clearStoredRef } from "../network/affiliateRef.js";
 // Settings (2026-12-15, client changes section 2 + 9):
 // orientation, sound, vibration, allow-friends-to-watch.
@@ -942,6 +942,35 @@ let practiceName = null;
 // Settles once startEngine() has finished, either way, so a tap on
 // PRACTICE while the table is still loading can wait for it.
 let engineReady = null;
+
+// Lazy display-only pages (Wave 8 perf): boot() registers
+// them here; the first time the lobby is shown they are
+// prefetched at idle, so navigation stays instant while the
+// sign-in form never pays for them.
+const lazyViewsToPrefetch = [];
+let lazyPrefetchScheduled = false;
+
+function scheduleLazyViewPrefetch() {
+
+    if (lazyPrefetchScheduled || lazyViewsToPrefetch.length === 0) {
+        return;
+    }
+
+    lazyPrefetchScheduled = true;
+
+    const run = () => {
+        for (const lazy of lazyViewsToPrefetch) {
+            lazy.preload();
+        }
+    };
+
+    if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(run, { timeout: 3000 });
+    } else {
+        setTimeout(run, 1500);
+    }
+
+}
 
 // pool:gameOver and pool:matchVoided are already handled by
 // PoolNetworkAdapter for the TABLE. These extra listeners exist
@@ -2513,6 +2542,10 @@ async function boot() {
             // view that is really on screen.
             syncEngineToView();
 
+            if (name === VIEW.LOBBY) {
+                scheduleLazyViewPrefetch();
+            }
+
             return shown;
 
         };
@@ -2869,28 +2902,68 @@ async function boot() {
         // Display-only, like the chat and the challenges board:
         // every figure on them came from Ws5Client, and each
         // refetches on entry from the lobby.
-        const seasonsView = new SeasonsView({
-            ws5Client: Ws5Client,
-            onBack: () => viewState.show(VIEW.LOBBY)
+        const seasonsView = createLazyView({
+            viewState, viewName: VIEW.SEASONS,
+            load: async () => {
+                const [{ default: SeasonsView },
+                    { default: Ws5Client }] = await Promise.all([
+                    import("./ui/SeasonsView.js"),
+                    import("../network/Ws5Client.js")
+                ]);
+                return new SeasonsView({
+                    ws5Client: Ws5Client,
+                    onBack: () => viewState.show(VIEW.LOBBY)
+                });
+            }
         });
 
-        const clubsView = new ClubsView({
-            ws5Client: Ws5Client,
-            onBack: () => viewState.show(VIEW.LOBBY)
+        const clubsView = createLazyView({
+            viewState, viewName: VIEW.CLUBS,
+            load: async () => {
+                const [{ default: ClubsView },
+                    { default: Ws5Client }] = await Promise.all([
+                    import("./ui/ClubsView.js"),
+                    import("../network/Ws5Client.js")
+                ]);
+                return new ClubsView({
+                    ws5Client: Ws5Client,
+                    onBack: () => viewState.show(VIEW.LOBBY)
+                });
+            }
         });
 
-        const replaysView = new ReplaysView({
-            ws5Client: Ws5Client,
-            onBack: () => viewState.show(VIEW.LOBBY)
+        const replaysView = createLazyView({
+            viewState, viewName: VIEW.REPLAYS,
+            load: async () => {
+                const [{ default: ReplaysView },
+                    { default: Ws5Client }] = await Promise.all([
+                    import("./ui/ReplaysView.js"),
+                    import("../network/Ws5Client.js")
+                ]);
+                return new ReplaysView({
+                    ws5Client: Ws5Client,
+                    onBack: () => viewState.show(VIEW.LOBBY)
+                });
+            }
         });
 
         // Coach / drills (2026-12-15): DrillService +
         // ShotCoachService had a backend and no UI entry.
         // Display-only on Ws5Client, refetched on entry like
         // the INVITE page (load-on-entry).
-        const coachDrillsView = new CoachDrillsView({
-            ws5Client: Ws5Client,
-            onBack: () => viewState.show(VIEW.LOBBY)
+        const coachDrillsView = createLazyView({
+            viewState, viewName: VIEW.COACH,
+            load: async () => {
+                const [{ default: CoachDrillsView },
+                    { default: Ws5Client }] = await Promise.all([
+                    import("./ui/CoachDrillsView.js"),
+                    import("../network/Ws5Client.js")
+                ]);
+                return new CoachDrillsView({
+                    ws5Client: Ws5Client,
+                    onBack: () => viewState.show(VIEW.LOBBY)
+                });
+            }
         });
 
         // Notifications (2026-12-13, plan P5): the in-app list.
@@ -2910,9 +2983,25 @@ async function boot() {
         // so the shell wraps it in the standard overlay + card to
         // give it a page of its own behind the INVITE menu entry.
         // Display-only; load() refetches on every entry.
-        const affiliateView = new AffiliateView({
-            affiliateClient: AffiliateClient
+        // No viewState/viewName: the registered element is
+        // the affiliatePage wrapper below, which never
+        // changes; the lazy placeholder swaps inside its card.
+        const affiliateView = createLazyView({
+            load: async () => {
+                const [{ default: AffiliateView },
+                    { default: AffiliateClient }] =
+                    await Promise.all([
+                        import("./ui/AffiliateView.js"),
+                        import("../network/AffiliateClient.js")
+                    ]);
+                return new AffiliateView({
+                    affiliateClient: AffiliateClient
+                });
+            }
         });
+
+        lazyViewsToPrefetch.push(seasonsView, clubsView,
+            replaysView, coachDrillsView, affiliateView);
 
         const affiliatePage = document.createElement("div");
         affiliatePage.className = "p3d-over p3d-over--show p3d-affiliate-page";

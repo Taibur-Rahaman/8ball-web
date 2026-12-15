@@ -886,11 +886,14 @@ section("G. wiring: views, menus, main3d");
 
 {
     const main = read("../../main3d.js");
-    check("G6 main3d builds the three views on Ws5Client",
-        /import SeasonsView from "\.\/ui\/SeasonsView\.js";/.test(main) &&
-        /import ClubsView from "\.\/ui\/ClubsView\.js";/.test(main) &&
-        /import ReplaysView from "\.\/ui\/ReplaysView\.js";/.test(main) &&
-        /import Ws5Client from "\.\.\/network\/Ws5Client\.js";/.test(main) &&
+    // Wave 8 perf: the three views are lazy (dynamic import
+    // through ui/lazyView.js) - same construction on
+    // Ws5Client, deferred off first paint.
+    check("G6 main3d builds the three views on Ws5Client (lazy)",
+        /import\("\.\/ui\/SeasonsView\.js"\)/.test(main) &&
+        /import\("\.\/ui\/ClubsView\.js"\)/.test(main) &&
+        /import\("\.\/ui\/ReplaysView\.js"\)/.test(main) &&
+        /import\("\.\.\/network\/Ws5Client\.js"\)/.test(main) &&
         /new SeasonsView\(\{\s*ws5Client: Ws5Client,/.test(main) &&
         /new ClubsView\(\{\s*ws5Client: Ws5Client,/.test(main) &&
         /new ReplaysView\(\{\s*ws5Client: Ws5Client,/.test(main));

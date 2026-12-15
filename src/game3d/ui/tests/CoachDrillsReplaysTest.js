@@ -327,7 +327,7 @@ section("D. wiring");
         NAV_ICONS.coach.startsWith("<svg"));
     const main = read("../../main3d.js");
     check("D3 main3d builds, mounts, registers, routes COACH",
-        /import CoachDrillsView from "\.\/ui\/CoachDrillsView\.js";/
+        /import\("\.\/ui\/CoachDrillsView\.js"\)/
             .test(main) &&
         /new CoachDrillsView\(\{\s*ws5Client: Ws5Client,/.test(main) &&
         /coachDrillsView\.mount\(container\);/.test(main) &&

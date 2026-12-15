@@ -23,13 +23,13 @@
 //     stays distinguishable from "never existed" in the data.
 //     Thirty days preserves that distinction for any plausible
 //     dispute about a shared link; after it, the row is dead
-//     weight like an expired one. There is no index on
-//     revoked_at (068's partial indexes exclude revoked rows),
-//     so this arm is a bounded scan - acceptable because the
+//     weight like an expired one. Migration 070 added
+//     replay_share_tokens_revoked_idx (revoked_at) WHERE
+//     revoked_at IS NOT NULL for exactly this arm (068's
+//     partial indexes exclude revoked rows); before 070 lands
+//     the arm is a bounded scan, still acceptable because the
 //     table holds one row per minted link, not per shot, and
-//     each batch is capped (below). If link volume ever makes
-//     it matter, a revoked_at partial index is a future
-//     migration, not a reason to sweep unbounded today.
+//     each batch is capped (below).
 //   Live rows (unrevoked, unexpired) are never touched, and
 //   neither are recently revoked ones.
 //
