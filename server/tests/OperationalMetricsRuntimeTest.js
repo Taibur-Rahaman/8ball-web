@@ -570,9 +570,13 @@ check("K5 no worker label is invented - the vocabulary matches "
         // with no metric label is invisible, and a metric label
         // with no worker is an invented dimension. Both are
         // asserted below, so adding either half alone fails here.
+        // Re-baselined Wave 7 (2026-12-15): WORKER.SHARE_TOKEN_SWEEP
+        // (replay share-token housekeeping scheduler) added to the
+        // real constant and the label vocabulary together, verified
+        // entered in server/jobs/ShareTokenSweeperScheduler.js.
         return JSON.stringify(real) ===
             JSON.stringify(["ABANDONMENT", "BACKUP", "BOT_FILL",
-                "REAPER", "SEASON_ROLLOVER"]) &&
+                "REAPER", "SEASON_ROLLOVER", "SHARE_TOKEN_SWEEP"]) &&
             real.every((name) =>
                 new RegExp(`"${name}"`).test(workerLine)) &&
             (workerLine.match(/"[A-Z_]+"/g) || []).length ===

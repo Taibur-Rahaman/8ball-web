@@ -580,12 +580,16 @@ try {
             // also carry accountType + partnerBadge (partial
             // disclosure, plan §8); ordinary seats must read
             // player / null - no chip for unmarked accounts.
+            // Wave 7: + featuredBadge (slot-1 badge beside the
+            // masked seat; null with no shelf). Still no
+            // socket id, stake or balance.
             check("5c.6 each seat is a name and a look: no socket id, no stake, no balance",
                 joined.players.every((seat) =>
                     JSON.stringify(Object.keys(seat).sort()) ===
-                    '["accountType","avatar","cueSkin","partnerBadge","rating","seatNumber","userId","username"]' &&
+                    '["accountType","avatar","cueSkin","featuredBadge","partnerBadge","rating","seatNumber","userId","username"]' &&
                     seat.accountType === "player" &&
-                    seat.partnerBadge === null) &&
+                    seat.partnerBadge === null &&
+                    seat.featuredBadge === null) &&
                 !/entryFee|stake|balance|socketId/i.test(JSON.stringify(joined)),
                 JSON.stringify(joined));
 

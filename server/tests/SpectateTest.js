@@ -57,9 +57,13 @@ console.log("C. what a watcher is told about a seat");
     check("C1 a masked name and a look (both seats are opponents to a watcher)", s.userId === "a" && s.seatNumber === 1 && s.username === "A###" && s.avatar === "crown" && s.cueSkin === "neon" && s.rating === 1200 && publicSeat(seat("rahimrocks42", 2)).username === "RAH###");
     // Wave 4 (2026-12-15) re-baseline: + accountType/partnerBadge
     // (plan §8 partner mark beside the masked seat; inert
-    // player/null while nobody is marked). Still no socket/money.
-    check("C2 exactly eight fields: no socket id, no money", Object.keys(s).sort().join() === "accountType,avatar,cueSkin,partnerBadge,rating,seatNumber,userId,username" && s.accountType === "player" && s.partnerBadge === null);
+    // player/null while nobody is marked). Wave 7 re-baseline:
+    // + featuredBadge (plan §3 slot-1 badge beside the masked
+    // seat on the Watch strip; null with no shelf). Still no
+    // socket/money, and the name is masked exactly as before.
+    check("C2 exactly nine fields: no socket id, no money", Object.keys(s).sort().join() === "accountType,avatar,cueSkin,featuredBadge,partnerBadge,rating,seatNumber,userId,username" && s.accountType === "player" && s.partnerBadge === null && s.featuredBadge === null);
     check("C3 odd values become nothing, not a guess", publicSeat({ userId: "a", seatNumber: 1, username: 5, rating: "x" }).username === null && publicSeat({ userId: "a", seatNumber: 1, rating: "x" }).rating === null);
+    check("C3b featured badge rides the seat, masked name unchanged; junk is none", (() => { const f = publicSeat(seat("rahimrocks42", 1, { featuredBadge: "level-20" })); return f.featuredBadge === "level-20" && f.username === "RAH###" && publicSeat(seat("a", 1, { featuredBadge: "<svg onload=x>" })).featuredBadge === null && publicSeat(seat("a", 1, { featuredBadge: 42 })).featuredBadge === null; })());
     // C4, WS5 + §9 (2026-12-15): the module has no socket,
     // database or balance in it, and its one import is the
     // username mask. entryFee is read only to admit/list a

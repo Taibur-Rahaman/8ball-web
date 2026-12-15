@@ -905,4 +905,59 @@ export default class BadgeService {
 
     }
 
+    /**
+     * Slot-1 featured badge for several users at once, as a
+     * Map userId -> badgeId (Wave 7: the seats of a starting
+     * match, so the lobby Watch strip can chip each masked
+     * seat). One query for both seats, the equippedFor shape
+     * CueSkinService already uses for cue skins. Users with
+     * an empty shelf are simply absent from the map; a
+     * pre-061 database (no user_badges) reads as nobody
+     * featuring anything, never as a failed match start.
+     * Cosmetic only, like every read in this file.
+     */
+    static async featuredBadgeForUsers(db, userIds) {
+
+        const ids = Array.isArray(userIds)
+            ? [...new Set(userIds.filter(isUser))]
+            : [];
+        const featured = new Map();
+
+        if (!db || typeof db.query !== "function" ||
+            ids.length === 0) {
+            return featured;
+        }
+
+        try {
+
+            const result = await db.query(
+                `
+                SELECT user_id, badge_id FROM user_badges
+                WHERE user_id = ANY($1::uuid[])
+                  AND featured_position = 1
+                `,
+                [ids]
+            );
+
+            for (const row of result.rows) {
+                if (typeof row.badge_id === "string" &&
+                    row.badge_id) {
+                    featured.set(row.user_id, row.badge_id);
+                }
+            }
+
+            return featured;
+
+        } catch (error) {
+
+            if (missingTable(error)) {
+                return featured;
+            }
+
+            throw error;
+
+        }
+
+    }
+
 }

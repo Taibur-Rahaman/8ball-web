@@ -167,7 +167,17 @@ export function publicSeat(player) {
         accountType: player.accountType === "influencer"
             ? "influencer"
             : "player",
-        partnerBadge: partnerBadgeLabel(player)
+        partnerBadge: partnerBadgeLabel(player),
+        // Featured badge (plan §3, Wave 7): the seat's slot-1
+        // badge id, chipped beside the masked name on the
+        // lobby Watch strip. Cosmetic, public everywhere else
+        // (leaderboard, friends, chat); the masked name above
+        // is unchanged. Anything not badge-id-shaped is none;
+        // the client paints only catalogue ids regardless.
+        featuredBadge: typeof player.featuredBadge === "string" &&
+            /^[a-z0-9-]{1,64}$/.test(player.featuredBadge)
+            ? player.featuredBadge
+            : null
     };
 
 }

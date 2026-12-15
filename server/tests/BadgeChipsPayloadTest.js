@@ -12,6 +12,7 @@ import { publicSeat, publicWatchMatch } from "../net/spectate.js";
 import ChatService, { PostgresChatStore } from
     "../services/ChatService.js";
 import FriendshipService from "../services/FriendshipService.js";
+import BadgeService from "../services/BadgeService.js";
 
 let passed = 0, failed = 0;
 function check(name, cond, detail = "") {
@@ -55,6 +56,21 @@ console.log("A. spectate seat partner payload");
     check("A4 watch-list seats carry it too",
         match.players[0].partnerBadge === "Partner" &&
         match.players[1].partnerBadge === null);
+    // Wave 7: featured badge on the watch seat.
+    const featuredMatch = publicWatchMatch({
+        matchId: "m2", mode: "1V1", entryFee: 512_000_000,
+        players: [
+            { userId: "a", seatNumber: 1, username: "RahimRocks42",
+              featuredBadge: "level-20" },
+            { userId: "b", seatNumber: 2, username: "Nadia_K99",
+              featuredBadge: "not a badge!" }
+        ]
+    }, 0);
+    check("A5 watch seats carry featuredBadge, masked, junk null",
+        featuredMatch.players[0].featuredBadge === "level-20" &&
+        featuredMatch.players[0].username === "Rah###" &&
+        featuredMatch.players[1].featuredBadge === null &&
+        featuredMatch.players[1].username === "Nad###");
 }
 
 console.log("B. chat featuredBadge payload");
@@ -198,6 +214,43 @@ console.log("D. friends card featuredBadge (lobby player list)");
     }, me, {});
     check("D3 empty shelf reads null",
         noShelf.friends[0].featuredBadge === null);
+}
+
+console.log("E. seat featured badges, bulk (Wave 7 Watch strip source)");
+{
+    const a = "11111111-1111-4111-8111-111111111111";
+    const b = "22222222-2222-4222-8222-222222222222";
+    const queries = [];
+    const db = {
+        async query(sql, params) {
+            queries.push({ sql, params });
+            return { rows: [{ user_id: a, badge_id: "level-20" }] };
+        }
+    };
+    const map = await BadgeService.featuredBadgeForUsers(
+        db, [a, b, a, "not-a-uuid", null]);
+    check("E1 one query, slot 1 only, deduped uuid seats",
+        queries.length === 1 &&
+        /user_badges/.test(queries[0].sql) &&
+        /featured_position = 1/.test(queries[0].sql) &&
+        JSON.stringify(queries[0].params[0]) ===
+            JSON.stringify([a, b]));
+    check("E2 map holds the featuring seat; empty shelf absent",
+        map.get(a) === "level-20" && !map.has(b));
+    const pre061 = await BadgeService.featuredBadgeForUsers({
+        async query() {
+            const error = new Error("relation does not exist");
+            error.code = "42P01";
+            throw error;
+        }
+    }, [a, b]);
+    check("E3 pre-061 table missing reads as no badges",
+        pre061.size === 0);
+    let queried = false;
+    const none = await BadgeService.featuredBadgeForUsers({
+        async query() { queried = true; return { rows: [] }; }
+    }, []);
+    check("E4 no seats, no query", none.size === 0 && !queried);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

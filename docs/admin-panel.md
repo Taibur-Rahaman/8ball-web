@@ -31,8 +31,8 @@ account loses access even if the grant is still active.
 | Transactions | `GET /api/admin/transactions` | the full `wallet_transactions` ledger, filter by type / username. |
 | Deposits | `GET /api/admin/deposits` | every deposit intent with provider id, pay address and when it was credited. |
 | Withdrawals | `GET /api/admin/withdrawals` | every withdrawal with destination, provider tx, attempts, failure reason. |
-| Matches | `GET /api/admin/matches` | pot, fee taken, winner, players. |
-| Platform fees | `GET /api/admin/fees` | daily bars, totals by kind (MATCH / TOURNAMENT), recent settlements. |
+| Matches | `GET /api/admin/matches` | pot, fee taken, winner, players. Challenge tables show "in Challenge fees" (their fee is the CHALLENGE `platform_fees` row, not a per-table MATCH row). |
+| Platform fees | `GET /api/admin/fees` | daily bars (window), totals by kind (Match / Tournament / Challenge, all time), recent settlements; challenge rows resolve to their challenge. Affiliate rake is attribution of these fees and is never added to them. |
 
 All amounts come from the API as integer units (1 USDT = 1 000 000) and
 are formatted in the page.

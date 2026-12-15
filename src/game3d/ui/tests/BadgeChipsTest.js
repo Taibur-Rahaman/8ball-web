@@ -93,6 +93,53 @@ console.log("B. lobby Watch strip partner chip");
         findByClass(view.watchEl,
             "p3d-lobby__partner-badge").length === 0 &&
         allText(view.watchEl).includes("Rah### vs Nad###"));
+    // Wave 7: featured badge chip beside each masked seat.
+    view.setWatchMatches([{
+        matchId: "m3", entryFeeUnits: 512_000_000,
+        watcherCount: 0, full: false,
+        players: [
+            { username: "Rah###", featuredBadge: "level-20" },
+            { username: "Nad###", featuredBadge: "box-crown" }
+        ]
+    }]);
+    const featured = findByClass(view.watchEl,
+        "p3d-lobby__watch-featured-badge");
+    check("B4 one featured chip per seat, painted art",
+        featured.length === 2 &&
+        featured.every((c) => /<svg/.test(c.innerHTML || "") &&
+            Boolean(c.title)),
+        `chips=${featured.length}`);
+    check("B5 seats stay masked with featured chips",
+        allText(view.watchEl).includes("Rah###") &&
+        allText(view.watchEl).includes("Nad###") &&
+        !allText(view.watchEl).includes("RahimRocks42"));
+    view.setWatchMatches([{
+        matchId: "m4", entryFeeUnits: 512_000_000,
+        watcherCount: 0, full: false,
+        players: [
+            { username: "Rah###", featuredBadge: "not-a-badge" },
+            { username: "Nad###", featuredBadge: null }
+        ]
+    }]);
+    check("B6 unknown / empty shelf: no featured chip",
+        findByClass(view.watchEl,
+            "p3d-lobby__watch-featured-badge").length === 0 &&
+        allText(view.watchEl).includes("Rah###"));
+    view.setWatchMatches([{
+        matchId: "m5", entryFeeUnits: 512_000_000,
+        watcherCount: 0, full: false,
+        players: [
+            { username: "Rah###", accountType: "influencer",
+              partnerBadge: "Partner",
+              featuredBadge: "level-20" },
+            { username: "Nad###" }
+        ]
+    }]);
+    check("B7 featured and Partner chips coexist on one seat",
+        findByClass(view.watchEl,
+            "p3d-lobby__watch-featured-badge").length === 1 &&
+        findByClass(view.watchEl,
+            "p3d-lobby__partner-badge").length === 1);
 }
 
 console.log("C. Global Chat featured chip");

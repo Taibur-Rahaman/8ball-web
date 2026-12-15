@@ -674,8 +674,11 @@ section("D. against real PostgreSQL");
             // best-effort partner-label fetch sits in this branch
             // before createPaidGameSession, so the source window
             // widens 900 -> 1600; the claim is unchanged.
+            // RE-BASELINED Wave 7 (2026-12-15): the best-effort
+            // featured-badge fetch sits beside it, window
+            // 1600 -> 2600; the claim is unchanged.
             check("D2b paidGame:started fires on allPlayersReady",
-                /if \(result\.allPlayersReady\)[\s\S]{0,1600}createPaidGameSession/
+                /if \(result\.allPlayersReady\)[\s\S]{0,2600}createPaidGameSession/
                     .test(serverSrc) &&
                 /paidGame:started/.test(serverSrc),
                 "the branch this ready-up just entered");

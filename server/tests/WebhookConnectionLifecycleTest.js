@@ -3247,7 +3247,7 @@ section("V. Phase 16 - database restart recovery");
              -- link table (hash-only, no money), not a payment
              -- replay/nonce/idempotency store; named exactly
              -- so any other replay-like table still fails.
-             AND table_name <> 'replay_share_tokens')`) === 0);
+             AND table_name <> 'replay_share_tokens'`) === 0);
 
     check("V8b THE THREE MODULE-LEVEL COLLECTIONS IN THE CLOSURE "
         + "ARE NAMED, and every one is a static dispatch table - "

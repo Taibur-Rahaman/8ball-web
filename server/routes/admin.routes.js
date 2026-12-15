@@ -52,6 +52,20 @@ function safe(handler) {
 
 const num = (v) => (v === null || v === undefined ? 0 : Number(v));
 
+// Human names for platform_fees.source_kind (069 added
+// CHALLENGE beside MATCH / TOURNAMENT). The raw kind stays in
+// every payload for compatibility; kindLabel is what a person
+// reads. Unknown kinds title-case rather than leaking an enum.
+const FEE_KIND_LABELS = {
+    MATCH: "Match",
+    TOURNAMENT: "Tournament",
+    CHALLENGE: "Challenge"
+};
+const feeKindLabel = (kind) => FEE_KIND_LABELS[kind] ||
+    String(kind || "").toLowerCase()
+        .replace(/(^|_)(\w)/g, (_, __, c) => " " + c.toUpperCase())
+        .trim();
+
 export function createAdminRouter({ getLiveState, db = pool } = {}) {
 
     const router = express.Router();
@@ -418,7 +432,7 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
             params.push(req.query.status.toUpperCase()); where.push(`m.status = $${params.length}`);
         }
         const { rows } = await db.query(`
-            SELECT m.id, m.mode, m.status, m.entry_fee::bigint AS entry_fee, m.pot_amount::bigint AS pot_amount,
+            SELECT m.id, m.mode, m.status, m.challenge_id, m.entry_fee::bigint AS entry_fee, m.pot_amount::bigint AS pot_amount,
                    m.winner_id, wu.username AS winner_username,
                    m.created_at, m.started_at, m.finished_at,
                    COALESCE(json_agg(json_build_object('userId', mp.user_id, 'username', pu.username,
@@ -440,6 +454,16 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
             matches: rows.map((m) => ({
                 id: m.id, mode: m.mode, status: m.status, entryFee: num(m.entry_fee),
                 pot: num(m.pot_amount), winnerId: m.winner_id, winnerUsername: m.winner_username,
+                // Challenge tables (mode CHALLENGE, entry 0) carry
+                // no MATCH fee row: their retained fee is the
+                // CHALLENGE platform_fees row keyed by the
+                // winner's escrow (069), and one challenge can
+                // settle many pots, so no exact per-table fee
+                // exists to join here without double-counting a
+                // King challenge's defences across its tables.
+                // challengeId lets the UI say where that fee is
+                // accounted instead of showing a bare dash.
+                challengeId: m.challenge_id || null,
                 fee: m.fee_units === null ? null : num(m.fee_units),
                 players: m.players, createdAt: m.created_at, startedAt: m.started_at, finishedAt: m.finished_at
             }))
@@ -495,6 +519,14 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
 
     router.get("/fees", safe(async (req, res) => {
         const days = Math.min(90, Math.max(1, Number.parseInt(req.query.days, 10) || 30));
+        // Every reader here sums platform_fees ONLY, all kinds
+        // (MATCH / TOURNAMENT / CHALLENGE since 069). Affiliate
+        // rake_generated events are an attribution OF these
+        // fees (shares sum to fee_units), never added on top -
+        // joining or summing them here would double-count.
+        // byKind + totals are ALL TIME; daily + window are the
+        // last `days` days. Both scopes are named in the
+        // payload so the UI cannot present one as the other.
         const [daily, byKind, recent] = await Promise.all([
             db.query(`
                 SELECT date_trunc('day', created_at)::date AS day,
@@ -504,16 +536,43 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
                  GROUP BY 1 ORDER BY 1`, [String(days)]),
             db.query(`
                 SELECT source_kind, SUM(fee_units)::bigint AS fee, SUM(gross_units)::bigint AS gross, COUNT(*)::int AS count
-                  FROM platform_fees GROUP BY source_kind`),
+                  FROM platform_fees GROUP BY source_kind ORDER BY source_kind`),
             db.query(`
-                SELECT id, source_kind, source_id, gross_units::bigint AS gross, fee_units::bigint AS fee, fee_bps, created_at
-                  FROM platform_fees ORDER BY created_at DESC LIMIT 50`)
+                SELECT pf.id, pf.source_kind, pf.source_id, e.challenge_id,
+                       pf.gross_units::bigint AS gross, pf.fee_units::bigint AS fee,
+                       pf.fee_bps, pf.created_at
+                  FROM platform_fees pf
+                  LEFT JOIN escrows e
+                    ON pf.source_kind = 'CHALLENGE' AND e.id = pf.source_id
+                 ORDER BY pf.created_at DESC LIMIT 50`)
         ]);
+        const byKindRows = byKind.rows.map((r) => ({
+            kind: r.source_kind, kindLabel: feeKindLabel(r.source_kind),
+            fee: num(r.fee), gross: num(r.gross), count: r.count
+        }));
+        const dailyRows = daily.rows.map((r) => ({
+            day: r.day, fee: num(r.fee), gross: num(r.gross), count: r.count
+        }));
+        const sum = (rows, key) => rows.reduce((a, r) => a + r[key], 0);
         res.json({
             success: true, days,
-            daily: daily.rows.map((r) => ({ day: r.day, fee: num(r.fee), gross: num(r.gross), count: r.count })),
-            byKind: byKind.rows.map((r) => ({ kind: r.source_kind, fee: num(r.fee), gross: num(r.gross), count: r.count })),
-            recent: recent.rows.map((r) => ({ id: r.id, kind: r.source_kind, sourceId: r.source_id,
+            daily: dailyRows,
+            window: { fee: sum(dailyRows, "fee"),
+                      gross: sum(dailyRows, "gross"),
+                      count: sum(dailyRows, "count") },
+            byKind: byKindRows,
+            totals: { fee: sum(byKindRows, "fee"),
+                      gross: sum(byKindRows, "gross"),
+                      count: sum(byKindRows, "count") },
+            // CHALLENGE source_id is the winner's escrow id
+            // (one row per settlement; King defences must not
+            // collapse), so challengeId is resolved through
+            // that escrow for a traceable source. It is null
+            // for MATCH / TOURNAMENT, whose source_id already
+            // names the match / tournament.
+            recent: recent.rows.map((r) => ({ id: r.id, kind: r.source_kind,
+                kindLabel: feeKindLabel(r.source_kind), sourceId: r.source_id,
+                challengeId: r.challenge_id || null,
                 gross: num(r.gross), fee: num(r.fee), feeBps: r.fee_bps, createdAt: r.created_at }))
         });
     }));

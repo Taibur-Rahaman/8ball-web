@@ -95,6 +95,10 @@ import {
     startSeasonRolloverScheduler,
     stopSeasonRolloverScheduler
 } from "./jobs/SeasonRolloverScheduler.js";
+import {
+    startShareTokenSweeper,
+    stopShareTokenSweeper
+} from "./jobs/ShareTokenSweeperScheduler.js";
 import { createMissionsRouter } from "./routes/missions.routes.js";
 import { createClubsRouter } from "./routes/clubs.routes.js";
 import {
@@ -116,6 +120,7 @@ import { recordDrillResult } from "./services/SkillPointService.js";
 import { createCuesRouter } from "./routes/cues.routes.js";
 import { createRewardsRouter } from "./routes/rewards.routes.js";
 import CueSkinService from "./services/CueSkinService.js";
+import BadgeService from "./services/BadgeService.js";
 import { DEFAULT_CUE_SKIN, findCueSkin } from "./config/cueSkins.js";
 import { createFacebookAuthRouter } from "./routes/facebookAuth.routes.js";
 import { createGoogleAuthRouter } from "./routes/googleAuth.routes.js";
@@ -2792,6 +2797,17 @@ function createPaidGameSession(match, players) {
                     ? player.partner_badge_label
                     : null
             }),
+
+            // Featured badge (plan §3, Wave 7): display only,
+            // the seat's slot-1 badge id for the chip beside
+            // the masked name on the lobby Watch strip (and
+            // publicSeat generally). Fetched best-effort by
+            // the ready handler like the cues above; absent
+            // reads as none. No rule, shot or payout reads it.
+            featuredBadge: typeof player.featured_badge === "string" &&
+                /^[a-z0-9-]{1,64}$/.test(player.featured_badge)
+                ? player.featured_badge
+                : null,
 
             socketId: null
         })),
@@ -6115,6 +6131,34 @@ io.on("connection", (socket) => {
                     // known config and never blocks a match.
                     await refreshSpectateDelayConfig();
 
+                    // Each seat's slot-1 featured badge (Wave 7),
+                    // best-effort like the cues and the partner
+                    // label: a failed read starts the match with
+                    // no featured chips, never blocks it. The
+                    // session seat is the Watch strip's source;
+                    // publicSeat masks the name as before.
+                    try {
+
+                        const featured = await BadgeService
+                            .featuredBadgeForUsers(
+                                pgPool,
+                                players.map((p) => p.user_id)
+                            );
+
+                        for (const p of players) {
+                            p.featured_badge =
+                                featured.get(p.user_id) || null;
+                        }
+
+                    } catch (error) {
+
+                        console.error(
+                            "[badges] featured badges unavailable " +
+                            `match=${matchId}: ${error.message}`
+                        );
+
+                    }
+
                     const session =
                         createPaidGameSession(
                             result.match,
@@ -7706,6 +7750,25 @@ export function startServer(options = {}) {
             : `not started: ${seasonRollover.reason}`)
     );
 
+    // Replay share-token housekeeping (Wave 7): one tick a day
+    // deletes expired share-token rows and revoked rows past
+    // their 30-day audit retention, in bounded batches. Inside
+    // the sweeps block for the same reason as the rollover
+    // above; safe before migration 068 (the job reports a
+    // clean skip when the table is missing), registers as a
+    // WorkerTracker worker, and reports instead of throwing.
+    const shareTokenSweeper = startShareTokenSweeper({
+        configured: true,
+        db: pgPool
+    });
+
+    console.log(
+        "[share-tokens] sweeper scheduler " +
+        (shareTokenSweeper.started
+            ? "started (daily tick)"
+            : `not started: ${shareTokenSweeper.reason}`)
+    );
+
     // ---- DURABLE PLAYING ABANDONMENT ----
     //
     // The first pass is scheduled for AFTER the boot grace rather
@@ -7897,6 +7960,11 @@ async function performShutdown({
 
     // Wave 5: no queued watcher broadcast outlives shutdown.
     spectateBroadcast.stop();
+
+    // Share-token housekeeping cadence: same shape - stop the
+    // timer, refuse new ticks, let the WorkerTracker drain
+    // below wait on an in-flight sweep.
+    stopShareTokenSweeper();
 
     // Queued-search releases (armQueueRelease). Each already
     // checks isShuttingDown() when it fires; clearing them here

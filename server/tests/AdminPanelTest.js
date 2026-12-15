@@ -87,8 +87,17 @@ function fakeDb() {
             if (/FROM withdrawals w/.test(s)) return { rows: [] };
             if (/FROM matches m/.test(s)) return { rows: [] };
             if (/GROUP BY 1 ORDER BY 1/.test(s)) return { rows: [{ day: "2026-12-06", fee: "200000", gross: "2000000", count: 1 }] };
-            if (/GROUP BY source_kind/.test(s)) return { rows: [{ source_kind: "MATCH", fee: "400000", gross: "4000000", count: 2 }] };
-            if (/FROM platform_fees ORDER BY created_at DESC/.test(s)) return { rows: [] };
+            if (/GROUP BY source_kind/.test(s)) return { rows: [
+                { source_kind: "CHALLENGE", fee: "400000", gross: "4000000", count: 2 },
+                { source_kind: "MATCH", fee: "400000", gross: "4000000", count: 2 },
+                { source_kind: "TOURNAMENT", fee: "100000", gross: "1000000", count: 1 }] };
+            if (/FROM platform_fees pf/.test(s)) return { rows: [
+                { id: "f1", source_kind: "CHALLENGE", source_id: "escrow-1",
+                  challenge_id: "challenge-1", gross: "4000000", fee: "400000",
+                  fee_bps: 1000, created_at: new Date() },
+                { id: "f2", source_kind: "MATCH", source_id: "match-1",
+                  challenge_id: null, gross: "4000000", fee: "400000",
+                  fee_bps: 1000, created_at: new Date() }] };
             throw new Error("unexpected query: " + s.slice(0, 120));
         }
     };
@@ -193,8 +202,19 @@ try {
     }
     const f = await call("/fees?days=400", adminToken);
     check("E3 fees: days clamped to 90, daily + byKind + recent",
-        f.status === 200 && f.body.days === 90 && f.body.daily[0].fee === 200000 && f.body.byKind[0].kind === "MATCH" && Array.isArray(f.body.recent),
+        f.status === 200 && f.body.days === 90 && f.body.daily[0].fee === 200000 && f.body.byKind[0].kind === "CHALLENGE" && Array.isArray(f.body.recent),
         JSON.stringify(f.body).slice(0, 200));
+    check("E3b fees: byKind totals by kind incl. CHALLENGE, human labels, totals = sum(byKind)",
+        f.body.byKind.map((k) => k.kindLabel).join(",") === "Challenge,Match,Tournament" &&
+        f.body.totals.fee === 900000 && f.body.totals.gross === 9000000 && f.body.totals.count === 5 &&
+        f.body.totals.fee === f.body.byKind.reduce((a, k) => a + k.fee, 0),
+        JSON.stringify(f.body.byKind));
+    check("E3c fees: window is the daily scope, distinct from all-time totals",
+        f.body.window.fee === 200000 && f.body.window.count === 1 && f.body.window.fee !== f.body.totals.fee);
+    check("E3d fees: CHALLENGE recent resolves escrow source to its challenge; MATCH stays null",
+        f.body.recent[0].kindLabel === "Challenge" && f.body.recent[0].sourceId === "escrow-1" &&
+        f.body.recent[0].challengeId === "challenge-1" && f.body.recent[1].challengeId === null,
+        JSON.stringify(f.body.recent));
     const big = await call("/transactions?limit=99999&offset=-5", adminToken);
     check("E4 limit capped at 200, offset floored at 0", big.status === 200 && big.body.limit === 200 && big.body.offset === 0);
 
@@ -216,6 +236,12 @@ try {
         /\/admin\/overview/.test(page) && !/\/api\/wallet|\/payments\//.test(page));
     check("F7 admin page carries no secret or API key", !/x-api-key|NOWPAYMENTS_API_KEY|IPN_SECRET|TTATACN|1F2ZHQ8/i.test(page));
     check("F8 USDT displayed from integer units (1_000_000)", /1_000_000/.test(page));
+    check("F9 fees UI uses human kind labels + all-time scope, never the raw enum tile",
+        /kindLabel/.test(page) && /fees \(all time\)/.test(page) &&
+        !/esc\(k\.kind\)/.test(page) && !/tag\(x\.kind\)/.test(page) &&
+        /in Challenge fees/.test(page));
+    check("F10 fee readers never sum affiliate rake (attribution, not extra money)",
+        !/affiliate_events/.test(src));
 
 } finally {
     await new Promise((resolve) => server.close(resolve));

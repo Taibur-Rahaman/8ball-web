@@ -386,7 +386,7 @@ views.matches = async () => {
     {h:"Created", f:x=>when(x.createdAt)}, {h:"Match", f:x=>short(x.id)}, {h:"Mode", f:x=>esc(x.mode)}, {h:"Status", f:x=>tag(x.status)},
     {h:"Players", f:x=>x.players.map(p=>`<span class="link" onclick="openPlayer('${p.userId}')">${esc(p.username||"?")}</span>`).join(" vs ")},
     {h:"Entry", r:1, f:x=>`<span class="usdt">${usdt(x.entryFee)}</span>`}, {h:"Pot", r:1, f:x=>`<span class="usdt">${usdt(x.pot)}</span>`},
-    {h:"Fee", r:1, f:x=>x.fee===null?"—":`<span class="usdt">${usdt(x.fee)}</span>`},
+    {h:"Fee", r:1, f:x=>x.fee!==null?`<span class="usdt">${usdt(x.fee)}</span>`:(x.challengeId?"in Challenge fees":"—")},
     {h:"Winner", f:x=>x.winnerUsername?`<span class="pos">${esc(x.winnerUsername)}</span>`:(x.status==="FINISHED"?"void":"—")},
     {h:"Finished", f:x=>when(x.finishedAt)}
   ], m.matches)}${pager(m.total, m.limit, m.offset, "o=>{state.matches.offset=o;render()}")}</div>`;
@@ -443,13 +443,16 @@ async function openShots(matchId){
 views.fees = async () => {
   const f = await api(`/admin/fees?days=${state.fees.days}`);
   const max = Math.max(1, ...f.daily.map(d=>d.fee));
-  const total = f.daily.reduce((a,d)=>a+d.fee,0);
-  main.innerHTML = `<div class="head"><div><h2>Platform fees</h2><div class="sub">10% of every settled pot · ${usdt(total)} USDT in the last ${f.days} days</div></div>
+  const total = f.window ? f.window.fee : f.daily.reduce((a,d)=>a+d.fee,0);
+  // kindLabel comes from the API ("Challenge", not CHALLENGE);
+  // the fallback keeps an older API payload human too.
+  const kindLabel = (x) => x.kindLabel || String(x.kind||"").toLowerCase().replace(/(^|_)(\w)/g,(_,__,c)=>" "+c.toUpperCase()).trim();
+  main.innerHTML = `<div class="head"><div><h2>Platform fees</h2><div class="sub">Platform share of every settled pot · ${usdt(total)} USDT in the last ${f.days} days</div></div>
     <div class="tools"><select id="fd">${[7,30,90].map(x=>`<option value="${x}" ${x===f.days?"selected":""}>Last ${x} days</option>`).join("")}</select></div></div>
-  <div class="grid">${f.byKind.map(k=>`<div class="tile"><div class="k">${esc(k.kind)} fees</div><div class="v usdt">${usdt(k.fee)}</div><div class="s">${k.count} settlements · ${usdt(k.gross)} gross</div></div>`).join("") || `<div class="tile"><div class="k">Fees</div><div class="v usdt">0.00</div><div class="s">No settled matches yet</div></div>`}</div>
+  <div class="grid">${f.byKind.map(k=>`<div class="tile"><div class="k">${esc(kindLabel(k))} fees (all time)</div><div class="v usdt">${usdt(k.fee)}</div><div class="s">${k.count} settlements · ${usdt(k.gross)} gross</div></div>`).join("") || `<div class="tile"><div class="k">Fees</div><div class="v usdt">0.00</div><div class="s">No settled pots yet</div></div>`}</div>
   <div class="card"><h3>Daily fees</h3>${f.daily.length ? `<div class="bars">${f.daily.map(d=>`<div style="height:${Math.max(2, d.fee/max*100)}%"><span>${d.day}: ${usdt(d.fee)} (${d.count})</span></div>`).join("")}</div>` : `<div class="empty">No fees in this window.</div>`}</div>
   <div class="card"><h3>Recent settlements</h3>${table([
-    {h:"When", f:x=>when(x.createdAt)}, {h:"Kind", f:x=>tag(x.kind)}, {h:"Source", f:x=>short(x.sourceId)},
+    {h:"When", f:x=>when(x.createdAt)}, {h:"Kind", f:x=>tag(kindLabel(x))}, {h:"Source", f:x=>short(x.challengeId||x.sourceId)},
     {h:"Gross pot", r:1, f:x=>`<span class="usdt">${usdt(x.gross)}</span>`}, {h:"Fee", r:1, f:x=>`<span class="usdt">${usdt(x.fee)}</span>`}, {h:"Rate", f:x=>`${x.feeBps/100}%`}
   ], f.recent)}</div>`;
   $("#fd").onchange = () => { state.fees.days = Number($("#fd").value); render(); };

@@ -1388,6 +1388,13 @@ ${VENUE_RULE_LABEL_CSS}
     overflow: hidden;
     text-overflow: ellipsis;
 }
+.p3d-lobby__watch-featured-badge {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    vertical-align: -3px;
+}
 .p3d-lobby__watch-sub {
     margin-top: 3px;
     font: 700 10px/1 var(--arena-font-body, system-ui, sans-serif);
@@ -3862,6 +3869,15 @@ export default class LobbyView {
             // name; inert while nobody is marked.
             const partnerLabels = m.players
                 .map((player) => partnerBadgeLabel(player));
+            // Featured badge (plan §3, Wave 7): the seat's
+            // slot-1 badge, chipped beside the masked name
+            // exactly as the friends list chips it. The name
+            // itself arrives masked and stays masked.
+            const featuredBadges = m.players
+                .map((player) => player &&
+                    typeof player.featuredBadge === "string"
+                    ? player.featuredBadge
+                    : null);
             const watching = Number.isInteger(m.watcherCount) &&
                 m.watcherCount > 0
                 ? ` · ${m.watcherCount} watching`
@@ -3869,7 +3885,8 @@ export default class LobbyView {
 
             const who = el("div", "p3d-lobby__watch-who");
             const namesEl = el("div", "p3d-lobby__watch-names");
-            if (!partnerLabels.some(Boolean)) {
+            if (!partnerLabels.some(Boolean) &&
+                !featuredBadges.some(Boolean)) {
                 // Unmarked seats: one text node, as before.
                 namesEl.textContent = names;
             } else m.players.forEach((player, i) => {
@@ -3879,6 +3896,17 @@ export default class LobbyView {
                 }
                 namesEl.appendChild(el("span", null,
                     (player && player.username) || "Player"));
+                if (featuredBadges[i]) {
+                    const badgeChip = el(
+                        "span",
+                        "p3d-lobby__watch-featured-badge");
+                    // Unknown ids paint nothing and the chip
+                    // is dropped, as in the friends list.
+                    if (paintBadge(badgeChip, featuredBadges[i])) {
+                        namesEl.appendChild(el("span", null, " "));
+                        namesEl.appendChild(badgeChip);
+                    }
+                }
                 if (partnerLabels[i]) {
                     namesEl.appendChild(el("span", null, " "));
                     namesEl.appendChild(el(

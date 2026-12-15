@@ -97,7 +97,16 @@ export const WORKER = Object.freeze({
      * one costs a cycle of latency, not a player's balance:
      * the next run fills it.
      */
-    BOT_FILL: "BOT_FILL"
+    BOT_FILL: "BOT_FILL",
+
+    /**
+     * Wave 7 (2026-12-15). runScheduledShareTokenSweep: one
+     * replay share-token housekeeping sweep (expired rows +
+     * revoked rows past audit retention, batched deletes).
+     * Idempotent; a drain that times out on one costs a cycle
+     * of housekeeping latency, nothing else.
+     */
+    SHARE_TOKEN_SWEEP: "SHARE_TOKEN_SWEEP"
 });
 
 /** How a drain ended. */
