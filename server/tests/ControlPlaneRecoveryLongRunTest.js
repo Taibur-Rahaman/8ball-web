@@ -565,7 +565,8 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
-    check("P0-5 there are SIXTY-SIX migrations, 066 is the "
+    // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
+    check("P0-5 there are SIXTY-NINE migrations, 069 is the "
         + "last, 033 is still the deposit disposition migration, "
         + "and 009 is still deliberately absent",
         (() => {
@@ -576,11 +577,11 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 66 &&
+            return files.length === 69 &&
                 files[32].startsWith("033_") &&
                 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                files[files.length - 1].startsWith("066_") &&
+                files[files.length - 1].startsWith("069_") &&
                 !files.some((n) => n.startsWith("009"));
         })());
 
@@ -3177,10 +3178,10 @@ await pool.end();
         // disposition migration, in its same position ([32]).
         // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
         // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-        check("SC1 ALL SIXTY-SIX MIGRATIONS APPLIED, in "
+        check("SC1 ALL SIXTY-NINE MIGRATIONS APPLIED, in "
             + "order, to a database created seconds ago - and "
             + "009 is still deliberately absent",
-            SC.migrations.length === 66 &&
+            SC.migrations.length === 69 &&
             SC.migrations[0].name.startsWith("000_") &&
             SC.migrations[32].name.startsWith("033_") &&
             SC.migrations[57].name.startsWith("058_") &&

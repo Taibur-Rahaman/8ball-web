@@ -81,7 +81,16 @@ const STATUS_FOR_REASON = Object.freeze({
     NOT_COMPLETED: 409,
     START_FAILED: 502,
     NO_SHOW_NOT_DUE: 409,
-    PARTNER_ACCOUNT: 403
+    PARTNER_ACCOUNT: 403,
+    // Private friend challenge (Wave 6).
+    NOT_INVITED: 403,
+    NOT_FRIENDS: 403,
+    BAD_INVITEE: 400,
+    PRIVATE_CATEGORY: 400,
+    PRIVATE_PENDING: 409,
+    NOT_INVITEE: 403,
+    LEVEL_WINDOW: 403,
+    TIER_BLOCKED: 403
 });
 
 function sendOutcome(res, outcome) {
@@ -110,6 +119,12 @@ async function announceChallengeCard(chatService, challenge, event) {
         !challenge) {
         return;
     }
+    // Wave 6: a private challenge gets no Global Chat card -
+    // it would announce a seat only the invitee may take.
+    // ChatService refuses one too (second lock).
+    if (challenge.isPrivate || challenge.invitedUserId) {
+        return;
+    }
     try {
         const result = await chatService.postChallengeMessage({
             userId: challenge.creatorId,
@@ -135,7 +150,7 @@ export function createChallengeRouter(
 
     router.get("/", authenticate, async (req, res) => {
         try {
-            const board = await challengeService.getBoard();
+            const board = await challengeService.getBoard(req.userId);
             return res.json({ success: true, challenges: board.challenges });
         } catch (error) {
             console.error("[challenges] board failed:", error);
@@ -162,7 +177,8 @@ export function createChallengeRouter(
                 .json({ success: false, error: "NOT_FOUND" });
         }
         try {
-            const outcome = await challengeService.getChallenge(req.params.id);
+            const outcome = await challengeService.getChallenge(
+                req.params.id, req.userId);
             return sendOutcome(res, outcome);
         } catch (error) {
             console.error("[challenges] detail failed:", error);
@@ -172,13 +188,19 @@ export function createChallengeRouter(
     });
 
     router.post("/", authenticate, async (req, res) => {
-        const { category, entryFeeUnits, size } = req.body || {};
+        const { category, entryFeeUnits, size, invitedUserId } =
+            req.body || {};
         try {
             const outcome = await challengeService.create({
                 creatorId: req.userId,
                 category,
                 entryFeeUnits,
                 size: size === undefined ? null : size,
+                // Private invite (Wave 6): an id the service
+                // verifies (exists, accepted friend, guards);
+                // absent/null = open board challenge.
+                invitedUserId: invitedUserId === undefined
+                    ? null : invitedUserId,
                 ipAddress: clientIp(req),
                 userAgent: req.get("user-agent") || null
             });
@@ -225,6 +247,20 @@ export function createChallengeRouter(
             console.error("[challenges] cancel failed:", error);
             return res.status(500)
                 .json({ success: false, error: "CANCEL_FAILED" });
+        }
+    });
+
+    router.post("/:id/decline", authenticate, async (req, res) => {
+        try {
+            const outcome = await challengeService.decline({
+                challengeId: req.params.id,
+                userId: req.userId
+            });
+            return sendOutcome(res, outcome);
+        } catch (error) {
+            console.error("[challenges] decline failed:", error);
+            return res.status(500)
+                .json({ success: false, error: "DECLINE_FAILED" });
         }
     });
 

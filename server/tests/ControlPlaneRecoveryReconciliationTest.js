@@ -3869,7 +3869,8 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
-    check("S10 there are SIXTY migrations, 061 is the "
+    // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
+    check("S10 there are SIXTY-NINE migrations, 069 is the "
         + "highest, 033 is still the deposit disposition migration, "
         + "and there is still no 009",
         await (async () => {
@@ -3880,12 +3881,12 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 66 &&
+            return files.length === 69 &&
                 files[32].startsWith("033_deposit_disposition") &&
                 files[files.length - 1]
                     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                    .startsWith("066_spectate_broadcast_delay") &&
+                    .startsWith("069_challenge_platform_fees") &&
                 !files.some((f) => f.startsWith("009"));
         })());
 

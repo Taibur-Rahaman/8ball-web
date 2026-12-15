@@ -13,6 +13,10 @@ import {
 // transaction (default 1000 bps = the decided 10%).
 import { readPlatformFeeBps } from "./PlatformConfigService.js";
 import MatchService from "./MatchService.js";
+// Affiliate tracking (plan §7, Wave 6): wager + rake_generated
+// per escrow owner inside the finalisation transaction,
+// SAVEPOINT-guarded - tracking never blocks the payout.
+import AffiliateService from "./AffiliateService.js";
 import RankingService from "./RankingService.js";
 
 import {
@@ -1664,6 +1668,36 @@ export default class TournamentService {
                         feeBps]
                 );
             }
+
+            // Affiliate tracking (plan §7, Wave 6), same
+            // transaction, SAVEPOINT-guarded: a tracking fault
+            // rolls back only the events, never the prizes or
+            // the fee sweep above. Wager is each escrow owner's
+            // stake still in the pool (amount - released, read
+            // before the pay loop drained it - the escrows
+            // snapshot above is that pre-payout state); rake is
+            // their stake-proportional share of platformFee, so
+            // referred seats' shares sum to the fee exactly.
+            // Recorded at finalise, not registration: a
+            // cancelled/refunded entry never wagered, exactly
+            // like 1v1 settlement-time wager. Reference is the
+            // tournament id (one finalise, one escrow per
+            // player), so a retried hook cannot double-record;
+            // the FINISHED early-return above means a retry
+            // after COMMIT records nothing either. A free
+            // tournament (pool 0) writes no rows.
+            await AffiliateService
+                .recordPoolAffiliateEventsGuarded(client, {
+                    inTransaction: true,
+                    referenceId: tournamentId,
+                    feeUnits: platformFee,
+                    includeWager: true,
+                    players: escrows.map((escrow) => ({
+                        userId: escrow.user_id,
+                        stakeUnits: Number(escrow.amount) -
+                            Number(escrow.released_amount)
+                    }))
+                });
 
             const champion = standingsTable.find(
                 (s) => s.placement === 1);

@@ -17,7 +17,8 @@ import pool from "../config/database.js";
 //
 // ---- FAILURE ISOLATION IS THE CONTRACT ----
 // Every hook that runs inside someone else's transaction
-// (signup, settlement, deposit credit) goes through a
+// (signup, settlement, deposit credit, tournament
+// finalisation, challenge entry/settle) goes through a
 // SAVEPOINT wrapper below: a tracking fault rolls back only
 // the tracking rows, never the account, the payout or the
 // deposit. Callers outside a transaction (Google/Facebook
@@ -125,6 +126,67 @@ export function starUsername(name) {
 
     return parts.slice(0, 3).join("") + "***" +
         parts.slice(-3).join("");
+
+}
+
+/**
+ * Split a platform fee into per-player rake shares,
+ * proportional to stake, summing to the fee EXACTLY
+ * (Wave 6, 2026-12-15). Largest-remainder: floor every
+ * exact share, then hand the leftover units one each to
+ * the largest fractional remainders (ties keep caller
+ * order, which callers pass as escrow-id order, so the
+ * split is deterministic). BigInt throughout: fee x stake
+ * in smallest units can pass 2^53 on a large pool, and a
+ * float here would make shares sum to fee +/- a unit -
+ * the one thing rake attribution must never do.
+ *
+ * @param {Array<{stakeUnits:number}>} players
+ * @param {number} feeUnits retained fee, smallest units
+ * @returns {number[]} share per player, same order;
+ *   all zero when there is no fee or no stake.
+ */
+export function splitRakeShares(players = [], feeUnits = 0) {
+
+    const stakes = (players || []).map((player) =>
+        BigInt(Math.max(0,
+            Math.trunc(Number(player && player.stakeUnits) || 0))));
+    const fee = BigInt(Math.max(0,
+        Math.trunc(Number(feeUnits) || 0)));
+    const totalStake = stakes.reduce((sum, v) => sum + v, 0n);
+
+    if (fee === 0n || totalStake === 0n) {
+        return stakes.map(() => 0);
+    }
+
+    const shares = stakes.map((stake) =>
+        (fee * stake) / totalStake);
+    const remainders = stakes.map((stake, i) => ({
+        i,
+        // Common denominator (totalStake), so comparing
+        // numerators compares the fractional parts exactly.
+        rem: (fee * stake) % totalStake
+    }));
+    let leftover = fee -
+        shares.reduce((sum, v) => sum + v, 0n);
+
+    remainders.sort((a, b) =>
+        a.rem === b.rem ? a.i - b.i
+            : (a.rem > b.rem ? -1 : 1));
+
+    for (const { i } of remainders) {
+        if (leftover <= 0n) break;
+        // A zero-stake seat generated no rake; never hand
+        // it a leftover unit. (Its remainder is 0, so this
+        // only bites when every remainder is 0 - leftover
+        // is then 0 too - but the guard keeps the rule
+        // explicit rather than emergent.)
+        if (stakes[i] === 0n) continue;
+        shares[i] += 1n;
+        leftover -= 1n;
+    }
+
+    return shares.map((v) => Number(v));
 
 }
 
@@ -447,6 +509,69 @@ export default class AffiliateService {
 
     }
 
+    /**
+     * Pooled-pot hook (Wave 6, 2026-12-15): tournament
+     * finalisation and challenge settlement, where N escrows
+     * fund one pot and the platform keeps `feeUnits` of it.
+     * Per seated player: wager (their stake, only when
+     * `includeWager` - challenge entry already recorded it
+     * at lock time, so challenge settlement passes false)
+     * and rake_generated (their stake-proportional share of
+     * the RETAINED fee via splitRakeShares, so the shares of
+     * every referred seat sum to the fee exactly; seats with
+     * no referrer record nothing, by design).
+     *
+     * Reference: `player.referenceId` wins over the pool
+     * `referenceId`. Tournament finalise passes the
+     * tournament id for everyone (one finalise, one escrow
+     * per player); challenge settlement passes each player's
+     * escrow id, because a King challenge settles many pots
+     * under one challenge id and the per-reference unique
+     * index would otherwise collapse every defence after
+     * the first. Either way a retried hook records nothing
+     * twice. Zero wager/rake rows are not written.
+     */
+    static async recordPoolAffiliateEvents(db, {
+        referenceId = null, players = [], feeUnits = 0,
+        includeWager = true
+    } = {}) {
+
+        const seats = (players || [])
+            .filter((player) => player && player.userId);
+        const shares = splitRakeShares(seats, feeUnits);
+        let recorded = 0;
+
+        for (let i = 0; i < seats.length; i += 1) {
+
+            const player = seats[i];
+            const ref = player.referenceId || referenceId || null;
+
+            if (includeWager && num(player.stakeUnits) > 0 &&
+                await AffiliateService.recordAffiliateEvent(db, {
+                    referredUserId: player.userId,
+                    kind: "wager",
+                    amountUnits: player.stakeUnits,
+                    referenceId: ref
+                })) {
+                recorded += 1;
+            }
+
+            if (shares[i] > 0 &&
+                await AffiliateService.recordAffiliateEvent(db, {
+                    referredUserId: player.userId,
+                    kind: "rake_generated",
+                    amountUnits: shares[i],
+                    referenceId: ref
+                })) {
+                recorded += 1;
+            }
+
+        }
+
+        return recorded;
+
+    }
+
     // --------------------------------------------------------
     // Guarded wrappers - the failure-isolation contract.
     // `inTransaction` callers get a SAVEPOINT; autocommit
@@ -513,6 +638,18 @@ export default class AffiliateService {
         return AffiliateService._guarded(
             client, inTransaction,
             () => AffiliateService.recordMatchAffiliateEvents(
+                client, rest),
+            0);
+
+    }
+
+    static recordPoolAffiliateEventsGuarded(client, options = {}) {
+
+        const { inTransaction = false, ...rest } = options;
+
+        return AffiliateService._guarded(
+            client, inTransaction,
+            () => AffiliateService.recordPoolAffiliateEvents(
                 client, rest),
             0);
 

@@ -540,6 +540,14 @@ export class ChatService {
         if (!challenge || typeof challenge !== "object") {
             return { ok: false, error: "INVALID_CHALLENGE" };
         }
+        // Wave 6: a private (targeted) challenge never gets a
+        // Global Chat card - the card would announce a seat
+        // only the invitee may take, and leak that it exists.
+        // The route already withholds it; this is the second
+        // lock, so no caller can post one by mistake.
+        if (challenge.isPrivate || challenge.invitedUserId) {
+            return { ok: false, error: "PRIVATE_CHALLENGE" };
+        }
         const account = userId
             ? await this.store.getAccount(userId)
             : null;

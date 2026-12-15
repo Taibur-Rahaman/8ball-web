@@ -139,6 +139,28 @@
 // is a real match row: its shots are recorded and flaggable
 // by FairPlayService exactly like any other match.
 
+// ---- PRIVATE FRIEND CHALLENGE (Wave 6, 2026-12-15) ----
+// create({ invitedUserId }) throws a targeted challenge: DUEL
+// (paid) or PRACTICE (free) only, size 2, invitee an accepted
+// friend of the creator, never the creator. Only the invitee
+// may join (NOT_INVITED for everyone else); the challenge is
+// hidden from every other player's board and detail read; no
+// Global Chat card is posted; the invitee gets a
+// CHALLENGE_INVITED notification and the challenge appears in
+// their MY CHALLENGES before they join. Everything else is
+// the open-challenge machinery unchanged: the creator's fee
+// escrows at create, the invitee's at join, the 10-minute
+// expiry sweep refunds an unanswered invite, the creator may
+// cancel, the invitee may decline (refund + CANCELLED), and
+// settlement / no-show / rating are the duel paths. Partner,
+// tier-lock, level-tier and same-device guards apply exactly
+// as open; partner / tier-lock / level-tier are also checked
+// against the invitee at create, before escrow, so a creator
+// never locks a fee for a table the invitee cannot enter.
+// One open private challenge per pair (either direction).
+// Migration 067 adds challenges.invited_user_id; NULL is an
+// open challenge, which is every pre-Wave-6 row.
+//
 // ---- NOTIFICATIONS (plan P5, 2026-12-13) ----
 // A successful join notifies the creator (CHALLENGE_JOINED)
 // and a start notifies every seated player
@@ -170,9 +192,14 @@ import {
 import EloSystem from "../../src/ranking/EloSystem.js";
 import XpSystem from "../../src/ranking/XpSystem.js";
 import MatchService from "./MatchService.js";
+// Affiliate tracking (plan §7, Wave 6): entry wager at lockFee,
+// rake at settleToWinner, first_match on a decided table - all
+// SAVEPOINT-guarded in the Postgres store, never blocking money.
+import AffiliateService from "./AffiliateService.js";
 import RankingService from "./RankingService.js";
 import {
     NOTIFICATION_KINDS,
+    inviteDedupeKey,
     joinDedupeKey,
     startDedupeKey
 } from "./NotificationService.js";
@@ -224,7 +251,14 @@ export const CHALLENGE_REASONS = Object.freeze({
     NO_SHOW_NOT_DUE: "NO_SHOW_NOT_DUE",
     // Partner ("influencer") accounts never enter paid
     // challenges against real players (plan §8).
-    PARTNER_ACCOUNT: "PARTNER_ACCOUNT"
+    PARTNER_ACCOUNT: "PARTNER_ACCOUNT",
+    // Private friend challenge (Wave 6).
+    NOT_INVITED: "NOT_INVITED",
+    NOT_FRIENDS: "NOT_FRIENDS",
+    BAD_INVITEE: "BAD_INVITEE",
+    PRIVATE_CATEGORY: "PRIVATE_CATEGORY",
+    PRIVATE_PENDING: "PRIVATE_PENDING",
+    NOT_INVITEE: "NOT_INVITEE"
 });
 
 const fail = (reason, extra = {}) => ({ ok: false, reason, ...extra });
@@ -241,6 +275,10 @@ export class MemoryChallengeStore {
         this.wallets = new Map(); // userId -> {available, locked, rating, lastIp, lastUserAgent}
         this.escrows = []; // {id, challengeId, userId, amount, status}
         this.ledger = []; // {userId, type, amount, balanceBefore, balanceAfter, referenceId}
+        // platform_fees twin (069): one row per settlement,
+        // keyed by the winner's escrow id, exactly as the
+        // Postgres store inserts it - see settleToWinner.
+        this.platformFees = [];
         this.matches = new Map();
         // Rating already applied, by match id - the memory
         // side of the exactly-once guard (the Postgres side
@@ -253,6 +291,10 @@ export class MemoryChallengeStore {
         // Level-tier config twin; disabled/null by default.
         this.levelTierConfig = cloneLevelTierConfig(
             DEFAULT_LEVEL_TIER_CONFIG);
+        // Accepted friendships (Wave 6 private invites): a set
+        // of "a|b" with a < b, the memory twin of the
+        // friendships table's ACCEPTED rows.
+        this.friendships = new Set();
         this._seq = 0;
         // Monotonic stamp clock (see _stamp): the database
         // stamps now() per statement at microsecond
@@ -285,12 +327,13 @@ export class MemoryChallengeStore {
         totalWinnings = 0,
         highestStake = 0,
         exp = 0,
-        level = null
+        level = null,
+        accountType = "player"
     } = {}) {
         this.wallets.set(userId, {
             available, locked: 0, rating, lastIp, lastUserAgent,
             wins, losses, matchesPlayed, currentStreak, bestStreak,
-            totalWinnings, highestStake, exp,
+            totalWinnings, highestStake, exp, accountType,
             // Server-stored level; derived from exp when a
             // fixture does not pin it (one source, as live).
             level: level === null
@@ -319,7 +362,8 @@ export class MemoryChallengeStore {
             // rebuilt on restore, or a rolled-back transaction
             // would silently lose the exactly-once record.
             appliedRatings: [...this.appliedRatings],
-            levelTierConfig: this.levelTierConfig
+            levelTierConfig: this.levelTierConfig,
+            friendships: [...this.friendships]
         });
         try {
             return await fn(this);
@@ -335,6 +379,7 @@ export class MemoryChallengeStore {
             if (s.levelTierConfig) {
                 this.levelTierConfig = s.levelTierConfig;
             }
+            this.friendships = new Set(s.friendships || []);
             throw error;
         }
     }
@@ -350,6 +395,28 @@ export class MemoryChallengeStore {
 
     async getLevelTierConfig(_tx) {
         return cloneLevelTierConfig(this.levelTierConfig);
+    }
+
+    // Test/demo seeding for the friendship twin above.
+    seedFriendship(a, b) {
+        this.friendships.add([a, b].sort().join("|"));
+    }
+
+    async areFriends(_tx, a, b) {
+        if (!a || !b || a === b) return false;
+        return this.friendships.has([a, b].sort().join("|"));
+    }
+
+    // One open private challenge per pair, either direction.
+    async hasOpenPrivateBetween(_tx, a, b) {
+        for (const c of this.challenges.values()) {
+            if (c.status !== "OPEN" || !c.invited_user_id) continue;
+            if ((c.creator_id === a && c.invited_user_id === b) ||
+                (c.creator_id === b && c.invited_user_id === a)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     async updateLastSeen(_tx, userId, { ipAddress, userAgent }) {
@@ -488,6 +555,31 @@ export class MemoryChallengeStore {
                 balanceBefore: w.available,
                 balanceAfter: w.available, referenceId: challengeId });
         }
+        // platform_fees twin (069): the retained fee, exactly
+        // gross - payout - streak bonus (0 when the bonus
+        // handed the whole fee back - the row is still
+        // written, so every paid settlement is accounted).
+        // Keyed by the winner's escrow id, one per
+        // settlement: King defences under one challenge id
+        // each get their own row, and a replay cannot
+        // double-record. feeBps is the EFFECTIVE rate
+        // (retained / gross), so the streak-bonus zero case
+        // reads 0, not the nominal configured rate.
+        if (gross > 0 && locked.length > 0) {
+            const retained = gross - netPayout - streakBonus;
+            const sourceId = (own ||
+                [...locked].sort((a, b) =>
+                    String(a.id).localeCompare(String(b.id)))[0]).id;
+            if (!this.platformFees.some((f) =>
+                f.sourceKind === "CHALLENGE" &&
+                f.sourceId === sourceId)) {
+                this.platformFees.push({
+                    sourceKind: "CHALLENGE", sourceId, challengeId,
+                    grossUnits: gross, feeUnits: retained,
+                    feeBps: Math.round(retained * 10000 / gross)
+                });
+            }
+        }
     }
 
     async createMatch(_tx, { challengeId, nodeId, playerIds }) {
@@ -582,6 +674,14 @@ export class MemoryChallengeStore {
         return true;
     }
 
+    // Affiliate tracking is a Postgres-side ledger (plan §7,
+    // Wave 6); the memory store has no referrals table and
+    // its ids are not UUIDs, so this is a deliberate no-op -
+    // same shape as updateLastSeen above.
+    async recordAffiliateFirstMatch() {
+        return 0;
+    }
+
     // A decided table stops being a playable table. The
     // memory match is a plain object, so this is a field
     // write; the Postgres side is a guarded UPDATE.
@@ -615,9 +715,17 @@ export class MemoryChallengeStore {
         return rows;
     }
 
-    async listOpen(_tx) {
+    // viewerId: undefined = internal (expiry sweep, every open
+    // row); null = anonymous board (open challenges only);
+    // a user id = that player's board (open + their private).
+    async listOpen(_tx, viewerId = undefined) {
         return [...this.challenges.values()]
             .filter((c) => c.status === "OPEN")
+            .filter((c) => viewerId === undefined ||
+                !c.invited_user_id ||
+                (viewerId !== null &&
+                    (c.creator_id === viewerId ||
+                        c.invited_user_id === viewerId)))
             // Rows carry created_at (snake_case, like the
             // table); createdAt is undefined on them, and a
             // sort over undefined is a silent no-op - the
@@ -628,8 +736,12 @@ export class MemoryChallengeStore {
     async listForUser(_tx, userId) {
         const mine = [];
         for (const [cid, list] of this.players) {
-            if (list.some((p) => p.userId === userId)) {
-                mine.push(this.challenges.get(cid));
+            const c = this.challenges.get(cid);
+            // Seated, or the invited player who has not joined
+            // yet - the invite is their inbox entry.
+            if (list.some((p) => p.userId === userId) ||
+                (c && c.invited_user_id === userId)) {
+                mine.push(c);
             }
         }
         return mine.filter(Boolean)
@@ -669,6 +781,7 @@ const challengeRow = (r) => r ? {
     started_at: r.started_at,
     completed_at: r.completed_at,
     winner_id: r.winner_id,
+    invited_user_id: r.invited_user_id || null,
     created_at: r.created_at,
     updated_at: r.updated_at
 } : null;
@@ -752,15 +865,16 @@ export class PostgresChallengeStore {
                 creator_id, category, tier, entry_fee, size, status,
                 bracket, champion_id, champion_streak,
                 current_match_id, table_ready_at, expires_at,
-                started_at, completed_at, winner_id
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+                started_at, completed_at, winner_id, invited_user_id
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
              RETURNING *`,
             [data.creator_id, data.category, data.tier, data.entry_fee,
                 data.size, data.status, data.bracket || null,
                 data.champion_id || null, data.champion_streak || 0,
                 data.current_match_id || null, data.table_ready_at || null,
                 data.expires_at, data.started_at || null,
-                data.completed_at || null, data.winner_id || null]);
+                data.completed_at || null, data.winner_id || null,
+                data.invited_user_id || null]);
         return challengeRow(r.rows[0]);
     }
 
@@ -828,6 +942,32 @@ export class PostgresChallengeStore {
         return readLevelTierConfig(tx);
     }
 
+    // Accepted friendship, the FriendshipService.areFriends
+    // question asked inside the challenge transaction (that
+    // helper takes a db handle; here tx IS the client).
+    async areFriends(tx, a, b) {
+        if (!a || !b || a === b) return false;
+        const r = await tx.query(
+            `SELECT 1 FROM friendships
+             WHERE status = 'ACCEPTED'
+               AND LEAST(requester_id, addressee_id) =
+                   LEAST($1::uuid, $2::uuid)
+               AND GREATEST(requester_id, addressee_id) =
+                   GREATEST($1::uuid, $2::uuid)
+             LIMIT 1`, [a, b]);
+        return r.rows.length > 0;
+    }
+
+    async hasOpenPrivateBetween(tx, a, b) {
+        const r = await tx.query(
+            `SELECT 1 FROM challenges
+             WHERE status = 'OPEN' AND invited_user_id IS NOT NULL
+               AND ((creator_id = $1 AND invited_user_id = $2)
+                 OR (creator_id = $2 AND invited_user_id = $1))
+             LIMIT 1`, [a, b]);
+        return r.rows.length > 0;
+    }
+
     async lockFee(tx, userId, amount, challengeId) {
         const wallet = await tx.query(
             `SELECT available_balance, locked_balance FROM wallets
@@ -862,6 +1002,26 @@ export class PostgresChallengeStore {
                 amount, status
              ) VALUES (NULL, NULL, $1, $2, $3, 'LOCKED') RETURNING *`,
             [challengeId, userId, amount]);
+        // Affiliate tracking (plan §7, Wave 6): the entry fee
+        // is the wager, recorded when it locks - creator at
+        // create, joiner at join, champion's fresh fee at each
+        // King defence all pass through here, so this one hook
+        // covers every challenge entry. Reference is the
+        // escrow id, NOT the challenge id: a King challenge
+        // locks many fees under one challenge id and each
+        // defence is its own wager. SAVEPOINT-guarded - a
+        // tracking fault never blocks the entry. Gross entry
+        // volume: a later refund (cancel/expire/void) does not
+        // un-record it, exactly as the CHALLENGE_ENTRY ledger
+        // row stands beside its CHALLENGE_REFUND; rake below
+        // is the net-retained figure.
+        await AffiliateService.recordAffiliateEventGuarded(tx, {
+            inTransaction: true,
+            referredUserId: userId,
+            kind: "wager",
+            amountUnits: amount,
+            referenceId: r.rows[0].id
+        });
         return { id: r.rows[0].id, challengeId, userId, amount,
             status: "LOCKED" };
     }
@@ -953,6 +1113,93 @@ export class PostgresChallengeStore {
                 [winnerId, LEDGER_CHALLENGE_STREAK, streakBonus, after,
                     after, challengeId, "King of the Table streak bonus."]);
         }
+        // Platform fee accounting (069, Wave 6 follow-up):
+        // the retained fee - gross escrowed minus payout
+        // minus streak bonus - leaves the player ledger
+        // here, so it lands in platform_fees in the same
+        // transaction, exactly as MATCH (MatchSettlement-
+        // Service) and TOURNAMENT (TournamentService) record
+        // theirs. Until 069 the source_kind CHECK refused
+        // CHALLENGE rows and this money left unrecorded.
+        // The row is written even when the retained fee is
+        // 0 (streak-2+ King bonus hands the whole fee back):
+        // every paid settlement is accounted, and the zero
+        // row is what reconciles against the zero affiliate
+        // rake below. A gross of 0 (no pot) writes nothing,
+        // matching the free-tournament / free-match shape.
+        //
+        // source_id is the WINNER's escrow id, not the
+        // challenge id: a King challenge settles many pots
+        // under one challenge id, and the UNIQUE
+        // (source_kind, source_id) index would collapse
+        // every defence after the first into a DO NOTHING -
+        // the same collapse the affiliate references avoid
+        // by keying on escrow ids (see lockFee). One settle
+        // consumes one escrow per player, so the winner's
+        // escrow names this settlement uniquely and joins
+        // back to its challenge through escrows.challenge_id.
+        // Idempotent twice over: a replayed settle finds no
+        // LOCKED escrows (gross 0, payout refused above), and
+        // a repeated insert conflicts and does nothing.
+        //
+        // fee_bps is the EFFECTIVE rate, retained / gross:
+        // settleToWinner is handed amounts, not the
+        // configured rate (the caller read it to compute the
+        // payout), and re-reading config here could name a
+        // rate that changed after the payout was computed.
+        // The effective rate always describes this row - in
+        // particular the streak-bonus zero case reads 0 bps,
+        // not the nominal rate whose fee was handed back.
+        //
+        // NOT savepoint-guarded, unlike the tracking hook
+        // below: this row is accounting, not attribution.
+        // If it cannot be written the settlement rolls back
+        // with it, so money never moves unrecorded.
+        if (gross > 0 && locked.rows.length > 0) {
+            const retained = gross - netPayout - streakBonus;
+            const sourceId = (own ||
+                [...locked.rows].sort((a, b) =>
+                    String(a.id).localeCompare(String(b.id)))[0]).id;
+            await tx.query(
+                `
+                INSERT INTO platform_fees (
+                    source_kind, source_id,
+                    gross_units, fee_units, fee_bps
+                )
+                VALUES ('CHALLENGE', $1, $2, $3, $4)
+                ON CONFLICT (source_kind, source_id) DO NOTHING
+                `,
+                [sourceId, gross, retained,
+                    Math.round(retained * 10000 / gross)]
+            );
+        }
+        // Affiliate tracking (plan §7, Wave 6): rake_generated
+        // per escrow owner, stake-proportional shares of the
+        // fee the platform actually RETAINS here - gross
+        // escrowed minus payout minus streak bonus. The bonus
+        // is the fee handed back (streak 2+), so a streaking
+        // champion's pot retains 0 and writes no rake rows;
+        // shares sum to the retained fee exactly - and since
+        // 069 that retained fee is the platform_fees row
+        // above, so rake reconciles against it to the unit.
+        // Wager is NOT repeated here (lockFee recorded it at
+        // entry). Reference is each player's escrow id (see
+        // lockFee): one settle consumes one escrow per
+        // player, and a King re-defence settles fresh
+        // escrows, so no defence collapses into an earlier
+        // one. SAVEPOINT-guarded, after every money write
+        // above: a tracking fault rolls back only the events.
+        await AffiliateService
+            .recordPoolAffiliateEventsGuarded(tx, {
+                inTransaction: true,
+                feeUnits: gross - netPayout - streakBonus,
+                includeWager: false,
+                players: locked.rows.map((e) => ({
+                    userId: e.user_id,
+                    stakeUnits: Number(e.amount),
+                    referenceId: e.id
+                }))
+            });
     }
 
     async createMatch(tx, { challengeId, nodeId, playerIds }) {
@@ -1052,6 +1299,29 @@ export class PostgresChallengeStore {
             tx, userId, amountUnits);
     }
 
+    // Affiliate first_match (plan §7, Wave 6): a decided
+    // challenge table is a match, but MatchSettlementService
+    // never settles challenge matches, so without this a
+    // challenge-only player's first_match never fired.
+    // Once-ever per referred player (partial unique index),
+    // reference is the challenge match row, SAVEPOINT-guarded
+    // like every tracking hook. Practice tables count - a
+    // first match is a first match, paid or not (the free
+    // 1v1 branch records it too).
+    async recordAffiliateFirstMatch(tx, {
+        matchId, winnerId, loserId
+    } = {}) {
+        return AffiliateService
+            .recordMatchAffiliateEventsGuarded(tx, {
+                inTransaction: true,
+                matchId: matchId || null,
+                players: [
+                    { userId: winnerId },
+                    { userId: loserId }
+                ].filter((player) => player.userId)
+            });
+    }
+
     // A decided table stops being a playable table: FINISHED
     // with its winner, so it shows in match history and the
     // stale-WAITING sweep can never cancel it. Guarded to
@@ -1086,18 +1356,33 @@ export class PostgresChallengeStore {
         }));
     }
 
-    async listOpen(tx) {
+    // viewerId: undefined = internal (expiry sweep, every open
+    // row); null = anonymous board (open challenges only);
+    // a user id = that player's board (open + their private).
+    async listOpen(tx, viewerId = undefined) {
+        if (viewerId === undefined) {
+            const r = await tx.query(
+                `SELECT * FROM challenges WHERE status = 'OPEN'
+                 ORDER BY created_at DESC LIMIT 100`);
+            return r.rows.map(challengeRow);
+        }
         const r = await tx.query(
             `SELECT * FROM challenges WHERE status = 'OPEN'
-             ORDER BY created_at DESC LIMIT 100`);
+               AND (invited_user_id IS NULL
+                    OR creator_id = $1 OR invited_user_id = $1)
+             ORDER BY created_at DESC LIMIT 100`,
+            [viewerId]);
         return r.rows.map(challengeRow);
     }
 
     async listForUser(tx, userId) {
+        // Seated, or invited-but-not-yet-joined (the inbox
+        // entry). DISTINCT: a joined invitee matches both.
         const r = await tx.query(
-            `SELECT c.* FROM challenges c
-             JOIN challenge_players p ON p.challenge_id = c.id
-             WHERE p.user_id = $1 ORDER BY c.created_at DESC`,
+            `SELECT DISTINCT c.* FROM challenges c
+             LEFT JOIN challenge_players p ON p.challenge_id = c.id
+             WHERE p.user_id = $1 OR c.invited_user_id = $1
+             ORDER BY c.created_at DESC`,
             [userId]);
         return r.rows.map(challengeRow);
     }
@@ -1119,8 +1404,16 @@ export class PostgresChallengeStore {
 // SERVICE
 // ============================================================
 
-function publicChallenge(challenge, players) {
+function publicChallenge(challenge, players, viewerId = null) {
     if (!challenge) return null;
+    const invitedUserId = challenge.invited_user_id || null;
+    const seatedIds = (players || [])
+        .map((p) => p.userId || p.user_id);
+    const isCreator = viewerId !== null &&
+        viewerId === challenge.creator_id;
+    const isInvitee = viewerId !== null &&
+        invitedUserId !== null && viewerId === invitedUserId;
+    const isSeated = viewerId !== null && seatedIds.includes(viewerId);
     return {
         id: challenge.id,
         creatorId: challenge.creator_id,
@@ -1138,6 +1431,23 @@ function publicChallenge(challenge, players) {
         startedAt: challenge.started_at || null,
         completedAt: challenge.completed_at || null,
         winnerId: challenge.winner_id || null,
+        // Private (Wave 6): only ever exposed on reads already
+        // filtered to creator / invitee / seated players, and
+        // on create/join outcomes for those same people.
+        invitedUserId,
+        isPrivate: invitedUserId !== null,
+        // Viewer-relative actions, so the board never offers
+        // JOIN to a creator or CANCEL to an invitee. Null
+        // viewer (internal outcomes) gets all-false.
+        viewerRole: isCreator ? "CREATOR"
+            : isInvitee ? "INVITEE"
+            : isSeated ? "PLAYER" : null,
+        canJoin: challenge.status === "OPEN" && !isSeated &&
+            viewerId !== null &&
+            (invitedUserId === null || isInvitee),
+        canCancel: challenge.status === "OPEN" && isCreator,
+        canDecline: challenge.status === "OPEN" && isInvitee &&
+            !isSeated,
         createdAt: challenge.created_at,
         // Public seat list only: ids + seats + status. No wallet
         // figures, no IPs - the board shows who, not what they hold.
@@ -1237,6 +1547,31 @@ export default class ChallengeService {
         }
     }
 
+    // A private invite landed: the invitee hears it, once per
+    // challenge. Best-effort after commit, like join/start.
+    async _notifyInvite(outcome, creatorId) {
+        if (!this.notifications || !outcome || !outcome.ok ||
+            !outcome.challenge ||
+            !outcome.challenge.invitedUserId) {
+            return;
+        }
+        try {
+            await this._notifyOne({
+                userId: outcome.challenge.invitedUserId,
+                kind: NOTIFICATION_KINDS.CHALLENGE_INVITED,
+                challengeId: outcome.challenge.id,
+                actorId: creatorId,
+                dedupeKey: inviteDedupeKey(outcome.challenge.id,
+                    outcome.challenge.invitedUserId)
+            });
+        } catch (error) {
+            console.error(
+                "[challenges] invite notification failed for " +
+                `challenge ${outcome.challenge.id} - invite ` +
+                "stands: " + error.message);
+        }
+    }
+
     // A start landed: every seated player hears it, once per
     // challenge - the dedupe key is per challenge, not per
     // player, and the START_FAILED / ALREADY_STARTED guards
@@ -1330,6 +1665,16 @@ export default class ChallengeService {
     } = {}) {
         if (matchId && winnerId) {
             await this.store.finishChallengeMatch(tx, matchId, winnerId);
+        }
+        // Affiliate first_match (plan §7, Wave 6): best-effort
+        // by construction (SAVEPOINT-guarded in the Postgres
+        // store, no-op in memory), so it can sit beside the
+        // authoritative finish without endangering it.
+        if (typeof this.store.recordAffiliateFirstMatch ===
+            "function") {
+            await this.store.recordAffiliateFirstMatch(tx, {
+                matchId, winnerId, loserId
+            });
         }
         if (challenge.entry_fee > 0 && matchId && winnerId && loserId) {
             try {
@@ -1455,10 +1800,29 @@ export default class ChallengeService {
     // ---- create ----
 
     async create({ creatorId, category, entryFeeUnits,
-        size = null, ipAddress = null, userAgent = null, now = Date.now() }) {
+        size = null, ipAddress = null, userAgent = null,
+        invitedUserId = null, now = Date.now() }) {
 
         if (!Object.values(CATEGORIES).includes(category)) {
             return fail(CHALLENGE_REASONS.BAD_CATEGORY);
+        }
+        // Private (Wave 6): a targeted DUEL or free PRACTICE
+        // only. A private bracket/King table has no single
+        // invitee seat to hold, so it is refused by shape,
+        // before any row or escrow exists (067 CHECK agrees).
+        const isPrivate = invitedUserId !== null &&
+            invitedUserId !== undefined;
+        if (isPrivate) {
+            if (typeof invitedUserId !== "string" ||
+                invitedUserId === "" ||
+                invitedUserId === creatorId) {
+                return fail(CHALLENGE_REASONS.BAD_INVITEE);
+            }
+            if (category !== CATEGORIES.DUEL &&
+                category !== CATEGORIES.PRACTICE) {
+                return fail(CHALLENGE_REASONS.PRIVATE_CATEGORY,
+                    { category });
+            }
         }
         if (category === CATEGORIES.BRACKET) {
             if (!BRACKET_SIZES.includes(size)) {
@@ -1474,7 +1838,7 @@ export default class ChallengeService {
                 { entryFeeUnits });
         }
 
-        return this.store.withTransaction(async (tx) => {
+        const outcome = await this.store.withTransaction(async (tx) => {
             const creator = await this.store.getPlayer(tx, creatorId);
             if (!creator) return fail(CHALLENGE_REASONS.NOT_FOUND);
             // Partner accounts never create paid challenges
@@ -1489,6 +1853,71 @@ export default class ChallengeService {
                     playerTier: tierForRating(creator.rating),
                     challengeTier: tierForEntryFeeUnits(entryFeeUnits)
                 });
+            }
+            if (isPrivate) {
+                const invitee = await this.store.getPlayer(
+                    tx, invitedUserId);
+                if (!invitee) {
+                    return fail(CHALLENGE_REASONS.NOT_FOUND,
+                        { detail: "invitee not found" });
+                }
+                // A private challenge is a friend challenge:
+                // accepted friendship only, so the invite path
+                // cannot be used to target strangers.
+                if (typeof this.store.areFriends === "function" &&
+                    !(await this.store.areFriends(
+                        tx, creatorId, invitedUserId))) {
+                    return fail(CHALLENGE_REASONS.NOT_FRIENDS);
+                }
+                if (typeof this.store.hasOpenPrivateBetween ===
+                        "function" &&
+                    await this.store.hasOpenPrivateBetween(
+                        tx, creatorId, invitedUserId)) {
+                    return fail(CHALLENGE_REASONS.PRIVATE_PENDING);
+                }
+                // The invitee-side guards join() will re-check,
+                // run now so no escrow locks for a table the
+                // invitee cannot enter. Practice is exempt from
+                // all three, exactly as at join.
+                if (entryFeeUnits > 0) {
+                    if (invitee.accountType === "influencer") {
+                        return fail(
+                            CHALLENGE_REASONS.PARTNER_ACCOUNT);
+                    }
+                    if (!tierLockAllows(invitee.rating,
+                            entryFeeUnits)) {
+                        return fail(CHALLENGE_REASONS.TIER_LOCK, {
+                            playerTier: tierForRating(
+                                invitee.rating),
+                            challengeTier:
+                                tierForEntryFeeUnits(entryFeeUnits),
+                            detail: "invitee"
+                        });
+                    }
+                    if (typeof this.store.getLevelTierConfig ===
+                            "function") {
+                        const levelTierConfig = await this.store
+                            .getLevelTierConfig(tx);
+                        if (isLevelTierConfigActive(
+                                levelTierConfig)) {
+                            const verdict = matchEligibility(
+                                invitee, creator, levelTierConfig);
+                            if (!verdict.ok) {
+                                return fail(
+                                    CHALLENGE_REASONS[
+                                        verdict.reason], {
+                                        playerTier:
+                                            verdict.playerTier,
+                                        opponentTier:
+                                            verdict.opponentTier,
+                                        playerLevel: invitee.level,
+                                        opponentLevel: creator.level,
+                                        detail: "invitee"
+                                    });
+                            }
+                        }
+                    }
+                }
             }
             const open = await this.store.countOpenForUser(tx, creatorId);
             if (open >= MAX_OPEN_CHALLENGES_PER_PLAYER) {
@@ -1512,7 +1941,8 @@ export default class ChallengeService {
                 expires_at: new Date(now + CHALLENGE_EXPIRY_MS).toISOString(),
                 started_at: null,
                 completed_at: null,
-                winner_id: null
+                winner_id: null,
+                invited_user_id: isPrivate ? invitedUserId : null
             });
             // The creator IS seat 1: their fee is escrowed at
             // create, exactly like a join.
@@ -1531,11 +1961,17 @@ export default class ChallengeService {
             }
             await this.store.insertPlayer(tx, challenge.id, creatorId, 1);
             const players = await this.store.getPlayers(tx, challenge.id);
-            return { ok: true, challenge: publicChallenge(challenge, players) };
+            return { ok: true,
+                challenge: publicChallenge(challenge, players,
+                    creatorId) };
         }).catch((error) => {
             if (error.reason) return fail(error.reason);
             throw error;
         });
+        if (outcome && outcome.ok) {
+            await this._notifyInvite(outcome, creatorId);
+        }
+        return outcome;
     }
 
     // ---- join ----
@@ -1557,6 +1993,14 @@ export default class ChallengeService {
             const players = await this.store.getPlayers(tx, challengeId);
             if (players.some((p) => (p.userId || p.user_id) === userId)) {
                 return fail(CHALLENGE_REASONS.ALREADY_JOINED);
+            }
+            // Private (Wave 6): seat 2 belongs to the invitee.
+            // Refused before funds, tier or device checks, so a
+            // non-invitee learns nothing beyond the refusal and
+            // no escrow moves.
+            if (challenge.invited_user_id &&
+                challenge.invited_user_id !== userId) {
+                return fail(CHALLENGE_REASONS.NOT_INVITED);
             }
             if (players.length >= challenge.size) {
                 return fail(CHALLENGE_REASONS.FULL,
@@ -1723,6 +2167,44 @@ export default class ChallengeService {
             });
             const players = await this.store.getPlayers(tx, challengeId);
             return { ok: true, challenge: publicChallenge(updated, players) };
+        });
+    }
+
+    // ---- decline (invitee, before joining; Wave 6) ----
+    //
+    // The invitee's no: the creator's escrow refunds through
+    // the same _refundAll cancel uses, and the challenge ends
+    // CANCELLED. Only the invitee, only while OPEN and not yet
+    // seated (a seated invitee is in a started duel, not
+    // holding an invite).
+
+    async decline({ challengeId, userId }) {
+        return this.store.withTransaction(async (tx) => {
+            const challenge = await this.store
+                .getChallengeForUpdate(tx, challengeId);
+            if (!challenge) return fail(CHALLENGE_REASONS.NOT_FOUND);
+            if (!challenge.invited_user_id ||
+                challenge.invited_user_id !== userId) {
+                return fail(CHALLENGE_REASONS.NOT_INVITEE);
+            }
+            if (challenge.status !== "OPEN") {
+                return fail(CHALLENGE_REASONS.NOT_OPEN,
+                    { status: challenge.status });
+            }
+            const players = await this.store.getPlayers(tx, challengeId);
+            if (players.some((pl) =>
+                    (pl.userId || pl.user_id) === userId)) {
+                return fail(CHALLENGE_REASONS.ALREADY_JOINED);
+            }
+            await this._refundAll(tx, challenge);
+            const updated = await this.store.updateChallenge(
+                tx, challengeId, {
+                    status: "CANCELLED",
+                    completed_at: new Date().toISOString()
+                });
+            return { ok: true, declined: true,
+                challenge: publicChallenge(updated, players,
+                    userId) };
         });
     }
 
@@ -2242,11 +2724,19 @@ export default class ChallengeService {
         if (!players.some((p) => (p.userId || p.user_id) === userId)) {
             return fail(CHALLENGE_REASONS.NOT_PARTICIPANT);
         }
+        // A private duel rematches privately against the same
+        // opponent (roles swap: the rematcher invites). An
+        // open challenge rematches open, as before.
+        const opponent = players
+            .map((pl) => pl.userId || pl.user_id)
+            .find((id) => id !== userId);
         return this.create({
             creatorId: userId,
             category: original.category,
             entryFeeUnits: original.entry_fee,
             size: original.size,
+            invitedUserId: original.invited_user_id && opponent
+                ? opponent : null,
             now
         });
     }
@@ -2276,26 +2766,39 @@ export default class ChallengeService {
 
     // ---- reads ----
 
-    async getBoard() {
+    // The board for one viewer: open challenges for everyone,
+    // plus the viewer's own private ones (thrown or invited).
+    // No viewer = open only; a private challenge never lists
+    // for a third party.
+    async getBoard(viewerId = null) {
         await this.expireSweep({});
         const rows = await this.store.withTransaction(async (tx) =>
-            this.store.listOpen(tx));
+            this.store.listOpen(tx, viewerId));
         const board = [];
         for (const row of rows) {
             const players = await this.store.withTransaction(async (tx) =>
                 this.store.getPlayers(tx, row.id));
-            board.push(publicChallenge(row, players));
+            board.push(publicChallenge(row, players, viewerId));
         }
         return { ok: true, challenges: board };
     }
 
-    async getChallenge(challengeId) {
+    async getChallenge(challengeId, viewerId = null) {
         const row = await this.store.withTransaction(async (tx) =>
             this.store.getChallenge(tx, challengeId));
         if (!row) return fail(CHALLENGE_REASONS.NOT_FOUND);
         const players = await this.store.withTransaction(async (tx) =>
             this.store.getPlayers(tx, challengeId));
-        return { ok: true, challenge: publicChallenge(row, players) };
+        // A private challenge does not exist for anyone but
+        // its creator, invitee and seated players.
+        if (row.invited_user_id && viewerId !== row.creator_id &&
+            viewerId !== row.invited_user_id &&
+            !players.some((pl) =>
+                (pl.userId || pl.user_id) === viewerId)) {
+            return fail(CHALLENGE_REASONS.NOT_FOUND);
+        }
+        return { ok: true,
+            challenge: publicChallenge(row, players, viewerId) };
     }
 
     // The player's own challenge history: every challenge
@@ -2314,7 +2817,7 @@ export default class ChallengeService {
         for (const row of rows) {
             const players = await this.store.withTransaction(async (tx) =>
                 this.store.getPlayers(tx, row.id));
-            const challenge = publicChallenge(row, players);
+            const challenge = publicChallenge(row, players, userId);
             challenge.result = row.status === "COMPLETED"
                 ? (row.winner_id === userId ? "WON" : "LOST")
                 : null;

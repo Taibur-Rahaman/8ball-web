@@ -2,10 +2,13 @@
 // NOTIFICATION SERVICE - in-app only (plan P5, 2026-12-13)
 // ============================================================
 //
-// In-app notifications for exactly three events:
+// In-app notifications for exactly four events:
 //
 //   CHALLENGE_JOINED   a player joined a challenge you threw
 //   CHALLENGE_STARTING slots filled / the challenge started
+//   CHALLENGE_INVITED  a friend challenged you privately
+//                      (Wave 6; migration 067 widens the kind
+//                      CHECK 054 wrote)
 //   YOUR_TURN          it became your turn in a match
 //
 // ---- IN-APP ONLY ----
@@ -58,6 +61,7 @@ import pool from "../config/database.js";
 export const NOTIFICATION_KINDS = Object.freeze({
     CHALLENGE_JOINED: "CHALLENGE_JOINED",
     CHALLENGE_STARTING: "CHALLENGE_STARTING",
+    CHALLENGE_INVITED: "CHALLENGE_INVITED",
     YOUR_TURN: "YOUR_TURN"
 });
 
@@ -66,6 +70,11 @@ export const NOTIFICATION_LIST_LIMIT = 50;
 /** Dedupe key for a join: one per (challenge, joiner). */
 export function joinDedupeKey(challengeId, joinerId) {
     return `challenge:${challengeId}:joined:${joinerId}`;
+}
+
+/** Dedupe key for a private invite: one per (challenge, invitee). */
+export function inviteDedupeKey(challengeId, inviteeId) {
+    return `challenge:${challengeId}:invited:${inviteeId}`;
 }
 
 /** Dedupe key for a start: one per challenge. */
@@ -94,6 +103,11 @@ export function textFor(kind, { actorName = null } = {}) {
             return {
                 title: "Challenge joined",
                 body: `${who} joined your challenge.`
+            };
+        case NOTIFICATION_KINDS.CHALLENGE_INVITED:
+            return {
+                title: "Private challenge",
+                body: `${who} challenged you to a private duel.`
             };
         case NOTIFICATION_KINDS.CHALLENGE_STARTING:
             return {

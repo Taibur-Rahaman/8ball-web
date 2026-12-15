@@ -2709,9 +2709,10 @@ if (!permission.ok) {
     // RE-BASELINED 2026-12-15 (Wave 3 merge): 059 level tiers + 062 influencer + 063 preferences + 064 venue strictness added deliberately; count 60 -> 64 files, highest 61 -> 64, 009 the only gap again.
     // RE-BASELINED 2026-12-15 (Wave 4 merge): 065 chat winning kind added deliberately; count 64 -> 65 files, highest 64 -> 65, sentinel 066, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 5 merge): 066 spectate broadcast-delay config key added deliberately; count 65 -> 66 files, highest 65 -> 66, sentinel 067, 009 still the only gap.
-    check("S1 sixty-six migrations - CP248 added none, and "
+    // RE-BASELINED 2026-12-15 (Wave 6 merge): 067 private challenge invite + 068 replay share tokens + 069 challenge platform fees added deliberately; count 66 -> 69 files, highest 66 -> 69, sentinel 070, 009 still the only gap.
+    check("S1 sixty-nine migrations - CP248 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 66,
+        migrations.rows[0].n === 69,
         String(migrations.rows[0].n));
 
     const tables = await db.query(
@@ -2784,8 +2785,8 @@ if (!permission.ok) {
     // as S1 - migrations 036-055 added deliberately by later work.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S11 sixty-six migration files on disk",
-        migrationFiles.length === 66, String(migrationFiles.length));
+    check("S11 sixty-nine migration files on disk",
+        migrationFiles.length === 69, String(migrationFiles.length));
 
     // S12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2802,8 +2803,8 @@ if (!permission.ok) {
     // #6/#8): 056 exists deliberately, guard re-points at 057.
     // 14 Dec 2026 RE-BASELINE (deposit-window skins, decision
     // #13): 057 exists deliberately, guard re-points at 058.
-    check("S12 no migration 067 exists",
-        !migrationFiles.some((f) => f.startsWith("067")));
+    check("S12 no migration 070 exists",
+        !migrationFiles.some((f) => f.startsWith("070")));
 
     check("S12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column, not a rail",
@@ -2822,8 +2823,8 @@ if (!permission.ok) {
     // reason as S1 - migrations 036-055 added deliberately.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S13 the highest migration number is 066",
-        highestMigration === 66, String(highestMigration));
+    check("S13 the highest migration number is 069",
+        highestMigration === 69, String(highestMigration));
 
     // MEASURED, after getting it wrong: the series starts at
     // 000, not 001, and 009 is DELIBERATELY absent. Asserting
@@ -2839,7 +2840,7 @@ if (!permission.ok) {
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("S14 the series runs 000 to 061",
-        numbers[0] === 0 && numbers[numbers.length - 1] === 66);
+        numbers[0] === 0 && numbers[numbers.length - 1] === 69);
 
     check("S15 009 is absent, and deliberately so",
         !numbers.includes(9));

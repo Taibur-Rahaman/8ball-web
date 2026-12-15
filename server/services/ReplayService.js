@@ -18,12 +18,22 @@
 // re-simulates anything: a replay restores the recorded
 // sequence, in order, exactly as the server saw it.
 //
-// ---- SHARE LINKS ----
-// A share token is an opaque random id that maps to one
-// match. It is NOT a secret: a replay shows a finished
-// public match - names, shots, result - and never a stake,
-// balance or payout. Anyone with the link may watch it; a
-// player who wants a replay private has no toggle in v1.
+// ---- SHARE LINKS (persistent, Wave 6) ----
+// A share token is 32 random bytes (base64url) mapping to
+// one match. It IS a bearer credential for that replay, so
+// only its SHA-256 hash is stored (replay_share_tokens,
+// migration 068): the token is shown to the minter once and
+// a database leak hands out no working links. Links expire
+// after SHARE_TOKEN_TTL_MS (30 days) and a seated player can
+// revoke one link or every live link for the match; expired
+// and revoked tokens answer exactly as unknown ones. Only a
+// player seated in the match may mint. A replay shows a
+// finished match - names, shots, result - and never a stake,
+// balance or payout, shared or not. Without a database (or
+// for a match/user with no database row to attach to) a link
+// falls back to memory with the same expiry/revoke shape and
+// persistent:false in the reply - it dies with the process,
+// as every link did before Wave 6.
 //
 // ---- BOUNDS ----
 // MAX_REPLAYS matches kept in memory, MAX_SHOTS_PER_REPLAY
@@ -47,12 +57,12 @@
 // runs unchanged. A memory hit is the fast path and never
 // queries. No schema change: the stored record already
 // carries everything a replay shows, and no money column is
-// selected. Share TOKENS stay in memory (a token minted
-// before a restart still dies with the process); minting a
-// fresh share for a pre-restart match works, and resolving
-// it re-hydrates the replay even after cache eviction.
+// selected. Share tokens are durable too (Wave 6, above):
+// resolving one re-hydrates the replay from the stored
+// record, so a link minted before a restart keeps working
+// until it expires or is revoked.
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { MAX_SHOTS } from "./ShotRecorder.js";
 import { buildShotClip } from "./BestShotClip.js";
 // Best-shot selection reuses the ONE difficulty derivation and
@@ -84,6 +94,16 @@ export const SLOW_MO_PHASES = Object.freeze([
 export const REPLAY_LIST_DEFAULT_LIMIT = 20;
 export const REPLAY_LIST_MAX_LIMIT = 50;
 export const REPLAY_LIST_MAX_OFFSET = 100000;
+
+/** A share link's life: 30 days from mint. */
+export const SHARE_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** 32 random bytes, base64url: exactly 43 characters. */
+const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** The stored form of a share token: SHA-256, lowercase hex. */
+export const hashShareToken = (token) =>
+    createHash("sha256").update(token, "utf8").digest("hex");
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -302,16 +322,38 @@ export default class ReplayService {
     /**
      * @param {object} [options]
      * @param {{query: Function}} [options.db] - pg pool for the
-     *   durable reads (listMine, ensureReplay). Absent (tests,
-     *   no database wired) the list pages the in-memory store
-     *   instead - same shape, bounded by MAX_REPLAYS - and
-     *   detail reads stay memory-only.
+     *   durable reads (listMine, ensureReplay) and the durable
+     *   share tokens (mintShareToken / resolve / revoke).
+     *   Absent (tests, no database wired) the list pages the
+     *   in-memory store instead - same shape, bounded by
+     *   MAX_REPLAYS - detail reads stay memory-only, and share
+     *   links live in memory (persistent:false).
+     * @param {Function} [options.now] - injectable clock (ms),
+     *   for share-token expiry.
+     * @param {number} [options.shareTokenTtlMs] - link life;
+     *   SHARE_TOKEN_TTL_MS unless a test says otherwise.
      */
-    constructor({ db = null } = {}) {
+    constructor({
+        db = null,
+        now = () => Date.now(),
+        shareTokenTtlMs = SHARE_TOKEN_TTL_MS
+    } = {}) {
         this.db = db && typeof db.query === "function" ? db : null;
+        this.now = typeof now === "function" ? now : () => Date.now();
+        this.shareTokenTtlMs =
+            Number.isFinite(shareTokenTtlMs) && shareTokenTtlMs > 0
+                ? shareTokenTtlMs
+                : SHARE_TOKEN_TTL_MS;
         /** matchId -> { matchId, players, shots, recordedAt }. */
         this.replays = new Map();
-        /** shareToken -> matchId. */
+        /**
+         * Memory-only share links (no database, or nothing
+         * durable to attach to): token -> { matchId, createdBy,
+         * expiresAtMs }. Database-backed links are NOT cached
+         * here - the table is the source of truth, so a revoke
+         * or expiry takes effect on the very next resolve, in
+         * every instance.
+         */
         this.shareTokens = new Map();
     }
 
@@ -523,59 +565,325 @@ export default class ReplayService {
 
     }
 
-    /** Mints a share link token for a recorded match. */
+    /** A fresh share token: 32 random bytes, base64url. */
+    _newShareToken() {
+        return randomBytes(32).toString("base64url");
+    }
+
+    /** Drops expired memory-only links; returns how many. */
+    _pruneShareTokens() {
+
+        const nowMs = this.now();
+        let removed = 0;
+
+        for (const [token, link] of this.shareTokens) {
+            if (link.expiresAtMs <= nowMs) {
+                this.shareTokens.delete(token);
+                removed += 1;
+            }
+        }
+
+        return removed;
+
+    }
+
+    /** A memory-only link (see the constructor note). */
+    _mintMemoryShareToken(matchId, createdBy) {
+
+        this._pruneShareTokens();
+
+        const token = this._newShareToken();
+        const expiresAtMs = this.now() + this.shareTokenTtlMs;
+
+        this.shareTokens.set(token, {
+            matchId,
+            createdBy: createdBy || null,
+            expiresAtMs
+        });
+
+        return {
+            ok: true,
+            token,
+            matchId,
+            expiresAt: new Date(expiresAtMs).toISOString(),
+            persistent: false
+        };
+
+    }
+
+    /**
+     * Mints a share link token for a recorded match, in
+     * memory only. The synchronous legacy shape (tests, older
+     * callers); the routes mint through mintShareToken, which
+     * persists. Same token format, expiry and resolve path.
+     */
     shareReplay(matchId) {
 
         if (!this.replays.has(matchId)) {
             return { ok: false, error: "REPLAY_NOT_FOUND" };
         }
 
-        const token = randomUUID();
-
-        this.shareTokens.set(token, matchId);
-
-        return { ok: true, token, matchId };
-
-    }
-
-    /** The match a share token points at, or null. */
-    resolveShareToken(token) {
-
-        if (typeof token !== "string" || token === "") {
-            return null;
-        }
-
-        const matchId = this.shareTokens.get(token);
-
-        if (!matchId) {
-            return null;
-        }
-
-        return this.getReplay(matchId);
+        return this._mintMemoryShareToken(matchId, null);
 
     }
 
     /**
-     * resolveShareToken, re-hydrating the replay from the
-     * stored record when it has left memory (evicted past
-     * MAX_REPLAYS) - a share minted for a pre-restart match
-     * keeps resolving for the life of the token. The token
-     * itself is still in-memory only. Null for an unknown
-     * token or a match with no stored record.
+     * Mints a persistent share link for a match the caller is
+     * SEATED in (Wave 6): only the token's SHA-256 hash is
+     * stored, with a 30-day expiry, so the link survives a
+     * restart and can be revoked. The replay must already be
+     * loaded (the routes hydrate via loadSeatedReplay first);
+     * NOT_A_PLAYER when the loaded seats do not seat the
+     * caller - the same audience rule as every replay read.
+     *
+     * Falls back to a memory-only link (persistent:false,
+     * same expiry) when there is no database, when either id
+     * is not a UUID (nothing durable to attach to), or when
+     * the match/user row does not exist (FK violation) - a
+     * link for an in-memory-only match behaves exactly as it
+     * did before Wave 6 rather than failing. Any other
+     * database error propagates: the routes answer 503, as
+     * the durable reads do.
      */
-    async resolveShareTokenDurable(token) {
+    async mintShareToken(matchId, userId) {
+
+        const replay = this.replays.get(matchId);
+
+        if (!replay) {
+            return { ok: false, error: "REPLAY_NOT_FOUND" };
+        }
+
+        if (!replay.players.some((p) => p.userId === userId)) {
+            return { ok: false, error: "NOT_A_PLAYER" };
+        }
+
+        if (!this.db || !UUID_PATTERN.test(matchId) ||
+            typeof userId !== "string" ||
+            !UUID_PATTERN.test(userId)) {
+            return this._mintMemoryShareToken(matchId, userId);
+        }
+
+        const token = this._newShareToken();
+        const expiresAt = new Date(
+            this.now() + this.shareTokenTtlMs);
+
+        try {
+
+            await this.db.query(
+                `
+                INSERT INTO replay_share_tokens
+                    (token_hash, match_id, created_by, expires_at)
+                VALUES ($1, $2, $3, $4)
+                `,
+                [hashShareToken(token), matchId, userId, expiresAt]
+            );
+
+        } catch (error) {
+
+            // 23503: the match (or the account) has no row to
+            // attach a durable link to. Memory-only, as above.
+            if (error && error.code === "23503") {
+                return this._mintMemoryShareToken(matchId, userId);
+            }
+
+            throw error;
+
+        }
+
+        return {
+            ok: true,
+            token,
+            matchId,
+            expiresAt: expiresAt.toISOString(),
+            persistent: true
+        };
+
+    }
+
+    /** A live memory-only link for this token, or null. */
+    _memoryShareLink(token) {
 
         if (typeof token !== "string" || token === "") {
             return null;
         }
 
-        const matchId = this.shareTokens.get(token);
+        const link = this.shareTokens.get(token);
 
-        if (!matchId) {
+        if (!link) {
             return null;
         }
 
-        return this.ensureReplay(matchId);
+        if (link.expiresAtMs <= this.now()) {
+            this.shareTokens.delete(token);
+            return null;
+        }
+
+        return link;
+
+    }
+
+    /** The match a memory-only share token points at, or null. */
+    resolveShareToken(token) {
+
+        const link = this._memoryShareLink(token);
+
+        return link ? this.getReplay(link.matchId) : null;
+
+    }
+
+    /**
+     * The shared replay for a token, wherever the link lives:
+     * a memory-only link resolves from memory; a persistent
+     * link is looked up by hash - refused when unknown,
+     * expired or revoked, identically - and its replay is
+     * re-hydrated from the stored record (ensureReplay), so
+     * a link minted before a restart, or whose replay was
+     * evicted past MAX_REPLAYS, still resolves. The payload
+     * is the replay envelope and nothing else: shots, names,
+     * result - no money column is selected on either query.
+     * A malformed token never queries. Database errors
+     * propagate (503 at the route), never masquerade as an
+     * unknown token.
+     */
+    async resolveShareTokenDurable(token) {
+
+        const link = this._memoryShareLink(token);
+
+        if (link) {
+            return this.ensureReplay(link.matchId);
+        }
+
+        if (!this.db || typeof token !== "string" ||
+            !SHARE_TOKEN_PATTERN.test(token)) {
+            return null;
+        }
+
+        const result = await this.db.query(
+            `
+            SELECT match_id
+            FROM replay_share_tokens
+            WHERE token_hash = $1
+              AND revoked_at IS NULL
+              AND expires_at > $2
+            `,
+            [hashShareToken(token), new Date(this.now())]
+        );
+
+        const row = result.rows && result.rows[0];
+
+        return row ? this.ensureReplay(row.match_id) : null;
+
+    }
+
+    /**
+     * Revokes ONE share link. The minter may always revoke
+     * their own link; any player seated in the shared match
+     * may too (they never consented to the share). Anyone
+     * else - and an unknown, expired or already-revoked
+     * token - gets SHARE_NOT_FOUND: the answer never confirms
+     * a token exists to someone with no claim on it.
+     */
+    async revokeShareToken(token, userId) {
+
+        const link = this._memoryShareLink(token);
+
+        if (link) {
+
+            const replay = this.replays.get(link.matchId);
+            const seated = Boolean(replay) &&
+                replay.players.some((p) => p.userId === userId);
+
+            if (link.createdBy !== userId && !seated) {
+                return { ok: false, error: "SHARE_NOT_FOUND" };
+            }
+
+            this.shareTokens.delete(token);
+
+            return { ok: true, matchId: link.matchId, revoked: 1 };
+
+        }
+
+        if (!this.db || typeof token !== "string" ||
+            !SHARE_TOKEN_PATTERN.test(token) ||
+            typeof userId !== "string" ||
+            !UUID_PATTERN.test(userId)) {
+            return { ok: false, error: "SHARE_NOT_FOUND" };
+        }
+
+        const result = await this.db.query(
+            `
+            UPDATE replay_share_tokens t
+            SET revoked_at = $3
+            WHERE t.token_hash = $1
+              AND t.revoked_at IS NULL
+              AND t.expires_at > $3
+              AND (t.created_by = $2 OR EXISTS (
+                  SELECT 1 FROM match_players mp
+                  WHERE mp.match_id = t.match_id
+                    AND mp.user_id = $2
+              ))
+            RETURNING t.match_id
+            `,
+            [hashShareToken(token), userId, new Date(this.now())]
+        );
+
+        const row = result.rows && result.rows[0];
+
+        return row
+            ? { ok: true, matchId: row.match_id, revoked: 1 }
+            : { ok: false, error: "SHARE_NOT_FOUND" };
+
+    }
+
+    /**
+     * "Stop sharing this match": revokes every live link for
+     * it - persistent and memory-only - whoever minted them.
+     * Seated-only, checked by the caller against the loaded
+     * replay (the routes' loadSeatedReplay) and re-checked
+     * here when the replay is in memory. Returns how many
+     * links died; zero is a success, not an error.
+     */
+    async revokeShareTokensForMatch(matchId, userId) {
+
+        const replay = this.replays.get(matchId);
+
+        if (!replay) {
+            return { ok: false, error: "REPLAY_NOT_FOUND" };
+        }
+
+        if (!replay.players.some((p) => p.userId === userId)) {
+            return { ok: false, error: "NOT_A_PLAYER" };
+        }
+
+        this._pruneShareTokens();
+
+        let revoked = 0;
+
+        for (const [token, link] of this.shareTokens) {
+            if (link.matchId === matchId) {
+                this.shareTokens.delete(token);
+                revoked += 1;
+            }
+        }
+
+        if (this.db && UUID_PATTERN.test(matchId)) {
+
+            const result = await this.db.query(
+                `
+                UPDATE replay_share_tokens
+                SET revoked_at = $2
+                WHERE match_id = $1
+                  AND revoked_at IS NULL
+                  AND expires_at > $2
+                `,
+                [matchId, new Date(this.now())]
+            );
+
+            revoked += Number(result.rowCount) || 0;
+
+        }
+
+        return { ok: true, matchId, revoked };
 
     }
 
