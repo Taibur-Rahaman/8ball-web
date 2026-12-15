@@ -1710,6 +1710,8 @@ try {
                 forceReleased: false,
                 lateReleases: 0,
                 extraConnects: 0,
+                lockConnects: 0,
+                lockReleases: 0,
                 lockSeen: false,
                 gateOpened: false,
                 reached: p82Signal(),
@@ -1717,7 +1719,13 @@ try {
                 pidKnown: p82Signal()
             };
 
-            let index = 0;
+            // A client is classified by its FIRST query, not by
+            // connect order: reconcileMatch now checks out a
+            // presence-lock client (first query pg_advisory_lock)
+            // before settlement checks out its own. The first
+            // non-lock client is the settlement client; any
+            // further one is an extra connect.
+            let settlementClaimed = false;
 
             const wrapper = function p82Connect(callback) {
 
@@ -1727,41 +1735,21 @@ try {
 
                 return (async () => {
 
-                    const mine = index;
-                    index += 1;
-
-                    if (mine > 0) {
-                        state.extraConnects += 1;
-                        return original.call(appPool);
-                    }
-
-                    state.connects += 1;
-
                     const client = await original.call(appPool);
-
-                    state.client = client;
-
-                    try {
-                        state.pid = Number((await client.query(
-                            "SELECT pg_backend_pid() AS pid"))
-                            .rows[0].pid);
-                    } catch (error) {
-                        if (state.forceReleased) {
-                            state.lateReleases += 1;
-                        } else {
-                            state.releases += 1;
-                            client.release(error);
-                        }
-                        throw error;
-                    }
-
-                    state.pidKnown.fire(state.pid);
+                    let role = null;
 
                     return new Proxy(client, {
                         get(obj, prop) {
 
                             if (prop === "release") {
                                 return (...args) => {
+                                    if (role === "lock") {
+                                        state.lockReleases += 1;
+                                        return obj.release(...args);
+                                    }
+                                    if (role !== "settlement") {
+                                        return obj.release(...args);
+                                    }
                                     if (state.forceReleased) {
                                         state.lateReleases += 1;
                                         return undefined;
@@ -1783,6 +1771,55 @@ try {
                                     ? sql : String(sql && sql.text);
                                 const values = Array.isArray(params)
                                     ? params : [];
+
+                                if (role === null &&
+                                    /^\s*BEGIN\s*$/i.test(text)) {
+
+                                    // Settlement and the departure
+                                    // write both open with BEGIN;
+                                    // the NEXT query tells them
+                                    // apart (advisory lock or not).
+                                    role = "pending";
+                                    return obj.query(sql, params);
+
+                                }
+
+                                if (role === null || role === "pending") {
+
+                                    if (/pg_advisory_(xact_)?lock/
+                                        .test(text)) {
+                                        role = "lock";
+                                        state.lockConnects += 1;
+                                        return obj.query(sql, params);
+                                    }
+
+                                    if (settlementClaimed) {
+                                        role = "extra";
+                                        state.extraConnects += 1;
+                                        return params === undefined
+                                            ? obj.query(sql)
+                                            : obj.query(sql, params);
+                                    }
+
+                                    role = "settlement";
+                                    settlementClaimed = true;
+                                    state.connects += 1;
+                                    state.client = obj;
+                                    obj.query(
+                                        "SELECT pg_backend_pid() AS pid"
+                                    ).then((r) => {
+                                        state.pid =
+                                            Number(r.rows[0].pid);
+                                        state.pidKnown.fire(state.pid);
+                                    }).catch(() => {});
+
+                                } else if (role !== "settlement") {
+
+                                    return params === undefined
+                                        ? obj.query(sql)
+                                        : obj.query(sql, params);
+
+                                }
 
                                 const isLock = P82_LOCK.test(text) &&
                                     String(values[0]) === String(matchId);
@@ -2023,18 +2060,22 @@ try {
         const p82Rel = (id, h) => {
             const s = h.state;
             check(`${id}.REL the settlement client was checked out and ` +
-                "released exactly once, none forced, no other " +
+                "released exactly once, none forced, the " +
+                "presence-lock client (if any) released, no other " +
                 "application connect, appPool.connect is the exact " +
                 "original again, and both pools are idle",
                 s.connects === 1 && s.releases === 1 &&
                 !s.forceReleased && s.lateReleases === 0 &&
+                s.lockConnects <= 1 &&
+                s.lockReleases === s.lockConnects &&
                 s.extraConnects === 0 &&
                 appPool.connect === h.original &&
                 appPool.connect !== h.wrapper &&
                 p82PoolsIdle(),
                 `connects=${s.connects} releases=${s.releases} ` +
                 `forced=${s.forceReleased} late=${s.lateReleases} ` +
-                `extra=${s.extraConnects} ` +
+                `extra=${s.extraConnects} lock=${s.lockConnects}/` +
+                `${s.lockReleases} ` +
                 `app=${appPool.waitingCount}/${appPool.totalCount}/` +
                 `${appPool.idleCount} ` +
                 `test=${pool.waitingCount}/${pool.totalCount}/` +
@@ -2486,8 +2527,11 @@ try {
         // ---- G6-C2: the same race through reconcileMatch ----
         //
         // The service's discovery reads go through appPool.query
-        // (callback-style, unwrapped); its default settleMatch is the
-        // first promise-style connect, so it is the wrapped one.
+        // (callback-style, unwrapped); reconcileMatch first checks
+        // out its presence-lock client, then its default
+        // settleMatch checks out the settlement client - the
+        // harness classifies by first query, so the gate still
+        // pauses settlement at its presence lock.
         if (p82Ready("G6-C2")) {
 
             let h = null;

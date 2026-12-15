@@ -200,6 +200,9 @@ const { default: MatchAbandonmentService, ABANDONMENT } =
 const { default: MatchSettlementService } =
     await import("../services/MatchSettlementService.js").catch(bootstrapFailed);
 
+const { recordPlayerLeft } =
+    await import("../net/playerPresence.js").catch(bootstrapFailed);
+
 
 try {
     await pool.query("SELECT 1");
@@ -432,8 +435,8 @@ const voidIt = (matchId, extra = {}) =>
     MatchVoidService.voidAbandonedMatch(
         matchId, { graceMs: GRACE, ...extra });
 
-function service(poolGames = new Map()) {
-    const svc = new MatchAbandonmentService({ poolGames });
+function service(poolGames = new Map(), deps = {}) {
+    const svc = new MatchAbandonmentService({ poolGames, ...deps });
     svc.bootedAt = Date.now() - 10 * 60 * 1000;
     return svc;
 }
@@ -1006,6 +1009,163 @@ try {
         check("27g the unscoped sweeps were NEVER called",
             unscopedAttempts === 0,
             `attempts=${unscopedAttempts}`);
+    }
+
+    // ========================================================
+    section("28. concurrent abandonment is exactly-once");
+    // ========================================================
+    //
+    // The money was already exactly-once (match row lock in both
+    // money transactions). What was NOT proven - and, for the
+    // winner-departs-mid-decision case, not true - is that the
+    // OUTCOME is the right one exactly once: one SETTLED/VOIDED
+    // classification, one terminal notification, and never a
+    // payout to a winner who had also abandoned (CP536).
+
+    {
+        // Four concurrent sweeps, one seat stale, other present.
+        const a = await makeUser("c28a");
+        const b = await makeUser("c28b");
+        const matchId = await makeMatch("PLAYING", [
+            { userId: a, leftSecondsAgo: STALE_SECONDS },
+            { userId: b }
+        ]);
+        const beforeB = await wallet(b);
+        let settledNotes = 0;
+        const deps = { onMatchSettled: () => { settledNotes += 1; } };
+
+        const outcomes = await Promise.all([
+            service(new Map(), deps).reconcileMatch(matchId),
+            service(new Map(), deps).reconcileMatch(matchId),
+            service(new Map(), deps).reconcileMatch(matchId),
+            service(new Map(), deps).reconcileMatch(matchId)
+        ]);
+
+        check("28a exactly one of four concurrent sweeps SETTLED",
+            outcomes.filter((o) =>
+                o.reason === ABANDONMENT.SETTLED).length === 1 &&
+            outcomes.filter((o) =>
+                o.reason === ABANDONMENT.ALREADY_SETTLED).length === 3,
+            JSON.stringify(outcomes.map((o) => o.reason)));
+
+        check("28b winner paid exactly once, notified exactly once",
+            (await wallet(b)).available ===
+                beforeB.available + PAYOUT &&
+            settledNotes === 1 &&
+            (await ledger(matchId)).length === 2,
+            `notes=${settledNotes}`);
+    }
+
+    {
+        // Four concurrent sweeps, both seats stale.
+        const { a, b, matchId } =
+            await makeDoubleAbandoned("c28c", "c28d");
+        const beforeA = await wallet(a);
+        const beforeB = await wallet(b);
+        let voidNotes = 0;
+        const deps = { onMatchVoided: () => { voidNotes += 1; } };
+
+        const outcomes = await Promise.all([
+            service(new Map(), deps).reconcileMatch(matchId),
+            service(new Map(), deps).reconcileMatch(matchId),
+            service(new Map(), deps).reconcileMatch(matchId),
+            service(new Map(), deps).reconcileMatch(matchId)
+        ]);
+
+        check("28c exactly one of four concurrent sweeps VOIDED",
+            outcomes.filter((o) =>
+                o.reason === ABANDONMENT.VOIDED).length === 1 &&
+            outcomes.filter((o) =>
+                o.reason === ABANDONMENT.ALREADY_VOIDED).length === 3,
+            JSON.stringify(outcomes.map((o) => o.reason)));
+
+        check("28d both refunded exactly once, notified exactly once",
+            (await wallet(a)).available ===
+                beforeA.available + STAKE &&
+            (await wallet(b)).available ===
+                beforeB.available + STAKE &&
+            voidNotes === 1 &&
+            (await ledger(matchId)).length === 2,
+            `notes=${voidNotes}`);
+    }
+
+    {
+        // The winner disconnects DURING the decision. The
+        // departure is attempted from inside the settle call -
+        // after inspect, before the money transaction - which
+        // is exactly the window that used to pay an absent
+        // winner. Serialised, it must wait for the outcome and
+        // then update nothing (match already FINISHED).
+        const a = await makeUser("c28e");
+        const b = await makeUser("c28f");
+        const matchId = await makeMatch("PLAYING", [
+            { userId: a, leftSecondsAgo: STALE_SECONDS },
+            { userId: b }
+        ]);
+        const beforeB = await wallet(b);
+
+        let departure = null;
+        let departureSettled = false;
+        let departureSettledDuringDecision = null;
+
+        const svc = service(new Map(), {
+            settleMatch: async (id, winnerId, options) => {
+                departure = recordPlayerLeft(id, winnerId)
+                    .then((rows) => {
+                        departureSettled = true;
+                        return rows;
+                    });
+                // Give the departure every chance to land first.
+                await new Promise((r) => setTimeout(r, 250));
+                departureSettledDuringDecision = departureSettled;
+                return MatchSettlementService.settleMatch(
+                    id, winnerId, options);
+            }
+        });
+
+        const outcome = await svc.reconcileMatch(matchId);
+        const departureRows = await departure;
+
+        check("28e departure during the decision cannot land inside it",
+            departureSettledDuringDecision === false &&
+            departureRows === 0,
+            `settledDuring=${departureSettledDuringDecision} ` +
+            `rows=${departureRows}`);
+
+        check("28f the present-at-decision winner is paid once",
+            outcome.reason === ABANDONMENT.SETTLED &&
+            (await wallet(b)).available ===
+                beforeB.available + PAYOUT &&
+            (await matchRow(matchId)).status === "FINISHED",
+            JSON.stringify(outcome));
+    }
+
+    {
+        // The other linearisation: the winner's departure
+        // commits BEFORE the sweep decides (one stale, one
+        // freshly departed). CP536: void + refund both, never
+        // pay the absent seat.
+        const a = await makeUser("c28g");
+        const b = await makeUser("c28h");
+        const matchId = await makeMatch("PLAYING", [
+            { userId: a, leftSecondsAgo: STALE_SECONDS },
+            { userId: b, leftSecondsAgo: FRESH_SECONDS }
+        ]);
+        const beforeA = await wallet(a);
+        const beforeB = await wallet(b);
+
+        const outcome = await service().reconcileMatch(matchId);
+
+        check("28g both departed at decision -> VOIDED, no winner paid",
+            outcome.reason === ABANDONMENT.VOIDED &&
+            (await wallet(a)).available ===
+                beforeA.available + STAKE &&
+            (await wallet(b)).available ===
+                beforeB.available + STAKE &&
+            (await matchRow(matchId)).winner_id === null &&
+            (await ledger(matchId)).every(
+                (r) => r.type === "MATCH_REFUND"),
+            JSON.stringify(outcome));
     }
 
     // ========================================================

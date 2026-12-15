@@ -21,9 +21,11 @@
 // The error is forced without corrupting anything: a wallet with
 // ZERO balance joining a permitted stake makes
 // MatchService.joinPaidMatch throw "Insufficient USDT balance."
-// (MatchService.js:320-326), which lands in the join handler's
-// catch - the first of the two sites. No fixture is damaged and
-// the failure is deterministic.
+// with code INSUFFICIENT_BALANCE, which lands in the join
+// handler's catch - the first of the two sites. Since audit fix
+// batch 2 that stable code (and only it) crosses the socket;
+// the message and every internal detail still must not. No
+// fixture is damaged and the failure is deterministic.
 //
 // ---- DATABASE SAFETY ----
 // Disposable scratch database. redirectProcessToScratch runs
@@ -85,9 +87,10 @@ const STAKE = 2_000_000;
  * failure in the same transaction produces.
  */
 const POISON = [
-    "Insufficient USDT balance",
-    "insufficient",
-    "balance",
+    // The stable INSUFFICIENT_BALANCE code is EXPECTED now
+    // (audit fix batch 2) - it is a code, not a leak. The
+    // message text and every internal detail stay poison.
+    "Insufficient USDT",
     "wallet",
     "escrow",
     "locked",
@@ -311,12 +314,15 @@ try {
         payload !== null && typeof payload === "object",
         JSON.stringify(payload));
 
-    check("A2 it carries code SERVER_ERROR",
-        payload.code === "SERVER_ERROR", JSON.stringify(payload));
+    check("A2 it carries the stable INSUFFICIENT_BALANCE code, "
+        + "not flattened SERVER_ERROR (audit fix batch 2)",
+        payload.code === "INSUFFICIENT_BALANCE",
+        JSON.stringify(payload));
 
-    check("A3 and reason SERVER_ERROR - the field the client "
-        + "actually reads",
-        payload.reason === "SERVER_ERROR", JSON.stringify(payload));
+    check("A3 and reason INSUFFICIENT_BALANCE - the field the "
+        + "client actually reads",
+        payload.reason === "INSUFFICIENT_BALANCE",
+        JSON.stringify(payload));
 
     // ---- THE ASSERTION THIS FILE EXISTS FOR ----
     check("A4 there is NO message key at all",
@@ -370,7 +376,7 @@ try {
     }
 
     check("A9 the poison list would catch a leak if one occurred",
-        leaksIn({ message: "Insufficient USDT balance." })
+        leaksIn({ message: "Insufficient USDT balance. wallet" })
             .length > 0,
         "A6 is vacuous - the detector does not bite");
 
