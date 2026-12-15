@@ -500,9 +500,10 @@ section("A. Phase 0 - the CP261 baseline, and the REAL path");
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
-    check("A3 migrations = 73",
+    // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
+    check("A3 migrations = 74",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 73);
+            .filter((f) => f.endsWith(".sql")).length === 74);
 
     // ---- CP261's four identity findings, RE-MEASURED ----
     const src = withoutComments(read(INGEST));
@@ -2692,7 +2693,7 @@ section("S. Phase 18 - database integrity, by layer");
         + "measured here demonstrated a database integrity "
         + "gap that a constraint would close",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 73);
+            .filter((f) => f.endsWith(".sql")).length === 74);
 }
 
 

@@ -100,6 +100,7 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // clubs / members / club challenges. No money table.
     "club_challenges",
     "club_members",
@@ -136,6 +137,10 @@ const EXPECTED_TABLES = [
     // decision #13): 057 claim rows, one per user per
     // window. Reward ships disabled; no money table.
     "deposit_window_skin_grants",
+    // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills
+    // persistence - completions + one active drill per player.
+    "drill_active",
+    "drill_completions",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 elite board gifts.
     "elite_board_gifts",
     // 041: email verification codes (HMAC only).
@@ -319,6 +324,7 @@ const EXPECTED_TABLES = [
     "user_avatars",
     "user_badges",
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 season
+    // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // tier-frame rewards, one row per player per season.
     // Cosmetic only; no money table.
     "user_season_frames",
@@ -681,7 +687,8 @@ const MIGRATIONS = [
     "070_revoked_share_token_index.sql",
     "071_clubs_persistence.sql",
     "072_notification_producers_deep_links.sql",
-    "073_user_season_frames.sql"
+    "073_user_season_frames.sql",
+    "074_drills_persistence.sql"
 ]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1039,6 +1046,8 @@ try {
         "idx_platform_fees_source",
         "idx_deposit_intents_reference",
         "idx_deposit_intents_user",
+        // 074 (Wave 15): a player's drill history, newest first.
+        "idx_drill_completions_user_completed",
         // 041: one lookup index each for the reset links and the
         // verification codes, newest first per player.
         "idx_email_verification_codes_user",
