@@ -97,6 +97,13 @@ if (permission.ok) {
     scratch = scratchDatabaseName();
     assertNotProduction(scratch);
     await createScratchDatabase(scratch);
+}
+// Wave 6 merge (ScratchCleanupAndSweepTest F2): everything
+// after creation runs inside this try, so the finally below
+// cleans the scratch database on every path - including a
+// migration failure - not only on the happy path.
+try {
+if (permission.ok) {
     await migrateScratchDatabase(scratch);
     redirectProcessToScratch(scratch);
     db = scratchPool(scratch);
@@ -337,12 +344,13 @@ section("C. HTTP routes");
 // ============================================================
 
 if (!permission.ok) {
+    // No process.exit here: it would skip the outer finally
+    // cleanup (ScratchCleanupAndSweepTest F2). The final
+    // exit below reports 2 for this skipped section.
     console.log(`\n  SKIPPED (D) - ${permission.reason}`);
     console.log("  NO database assertion in section D ran. " +
         "This is SKIPPED, not PASS.\n");
-    console.log(`  ${passed} passed, ${failed} failed (A-C)\n`);
-    process.exit(failed === 0 ? 2 : 1);
-}
+} else {
 
 section("D. real PostgreSQL (disposable scratch)");
 console.log(`  scratch database : ${scratch}`);
@@ -476,8 +484,13 @@ try {
     if (db) {
         await db.end().catch(() => {});
     }
-    await cleanupScratchDatabase(scratch);
+}
+}
+} finally {
+    if (scratch) {
+        await cleanupScratchDatabase(scratch);
+    }
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
-process.exit(failed === 0 ? 0 : 1);
+process.exit(failed === 0 ? (permission.ok ? 0 : 2) : 1);

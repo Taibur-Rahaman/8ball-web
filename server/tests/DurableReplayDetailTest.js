@@ -18,6 +18,10 @@
 //      path), refresh keeps the cached copy when no stored
 //      record exists, cache cap holds, share re-hydrates
 //      after eviction.
+//   (Wave 6: B7/B8 mint+resolve go through the persistent
+//   hashed-token path; the fake pool emulates that table.
+//   C1's mint is a non-UUID in-memory match, so it stays a
+//   memory-only link and the zero-query pin still holds.)
 //   B. HTTP after a simulated restart (empty memory, stored
 //      record only): detail / slow-mo / clip / best-clip /
 //      share mint+resolve / coach for a seated player;
@@ -146,6 +150,13 @@ if (permission.ok) {
     scratch = scratchDatabaseName();
     assertNotProduction(scratch);
     await createScratchDatabase(scratch);
+}
+// Wave 6 merge (ScratchCleanupAndSweepTest F2): everything
+// after creation runs inside this try, so the finally below
+// cleans the scratch database on every path - including a
+// migration failure - not only on the happy path.
+try {
+if (permission.ok) {
     await migrateScratchDatabase(scratch);
     redirectProcessToScratch(scratch);
     db = scratchPool(scratch);
@@ -160,13 +171,49 @@ if (permission.ok) {
 const { default: ReplayService } =
     await import("../services/ReplayService.js");
 
-/** A fake pool answering the ensureReplay read from a map. */
+/**
+ * A fake pool answering the ensureReplay read from a map,
+ * plus the Wave 6 share-token table (hash -> match, expiry
+ * and revoke honoured) so B7/B8 mint and resolve through
+ * the persistent path exactly as production does.
+ */
 function fakeDetailDb(rowsByMatch) {
     const calls = [];
+    const shareTokens = new Map();
     return {
         calls,
+        shareTokens,
         async query(sql, params) {
             calls.push({ sql, params });
+            if (/INSERT INTO replay_share_tokens/.test(sql)) {
+                shareTokens.set(params[0], {
+                    match_id: params[1],
+                    created_by: params[2],
+                    expires_at: params[3],
+                    revoked_at: null
+                });
+                return { rows: [], rowCount: 1 };
+            }
+            if (/FROM replay_share_tokens/.test(sql)) {
+                const link = shareTokens.get(params[0]);
+                const live = link && !link.revoked_at &&
+                    link.expires_at > params[1];
+                return {
+                    rows: live ? [{ match_id: link.match_id }] : []
+                };
+            }
+            if (/UPDATE replay_share_tokens/.test(sql)) {
+                let rowCount = 0;
+                for (const link of shareTokens.values()) {
+                    if (link.match_id === params[0] &&
+                            !link.revoked_at &&
+                            link.expires_at > params[1]) {
+                        link.revoked_at = params[1];
+                        rowCount += 1;
+                    }
+                }
+                return { rows: [], rowCount };
+            }
             const row = rowsByMatch[params[0]];
             return { rows: row ? [row] : [] };
         }
@@ -532,12 +579,13 @@ section("C2. database outage is 503, never NOT_FOUND");
 // ============================================================
 
 if (!permission.ok) {
+    // No process.exit here: it would skip the outer finally
+    // cleanup (ScratchCleanupAndSweepTest F2). The final
+    // exit below reports 2 for this skipped section.
     console.log(`\n  SKIPPED (D) - ${permission.reason}`);
     console.log("  NO database assertion in section D ran. " +
         "This is SKIPPED, not PASS.\n");
-    console.log(`  ${passed} passed, ${failed} failed (A-C)\n`);
-    process.exit(failed === 0 ? 2 : 1);
-}
+} else {
 
 section("D. real PostgreSQL (disposable scratch)");
 console.log(`  scratch database : ${scratch}`);
@@ -673,8 +721,13 @@ try {
     if (db) {
         await db.end().catch(() => {});
     }
-    await cleanupScratchDatabase(scratch);
+}
+}
+} finally {
+    if (scratch) {
+        await cleanupScratchDatabase(scratch);
+    }
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
-process.exit(failed === 0 ? 0 : 1);
+process.exit(failed === 0 ? (permission.ok ? 0 : 2) : 1);
