@@ -10,10 +10,9 @@
 // never-throw contract as FriendsClient, so a caller that
 // handles one handles this.
 //
-// No UI view is wired to this client yet: the views for
-// seasons, clubs, replay and coach are the next step, and
-// they call these methods instead of building their own
-// fetch calls.
+// SeasonsView, ClubsView, ReplaysView and CoachDrillsView
+// call these methods instead of building their own fetch
+// calls.
 
 import { API_BASE } from "./apiConfig.js";
 import AuthClient from "./AuthClient.js";
@@ -122,6 +121,9 @@ const Ws5Client = {
         }),
 
     // ---- Replays + coach ----
+    getMyReplays: () => request("/replays/mine"),
+    getBestShotClip: (matchId) =>
+        request(`/replays/${matchId}/best-clip`),
     getReplay: (matchId) => request(`/replays/${matchId}`),
     getSlowMoLastShot: (matchId) =>
         request(`/replays/${matchId}/slowmo`),

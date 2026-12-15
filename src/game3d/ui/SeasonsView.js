@@ -188,7 +188,40 @@ export function formatSeasonEnd(endsAt, nowMs = Date.now()) {
     return `Ends ${date} · ${days} day${days === 1 ? "" : "s"} left`;
 }
 
-/** "500 Coins · cue skin midnight · frame frame-bronze". Pure. */
+// Human names for the cosmetic ids the server sends. The cue
+// names mirror server/config/cueSkins.js (the catalog the shop
+// shows); frame ids are "frame-<tier>". An unknown id is
+// humanised (prefix dropped, words capitalised) so a raw id
+// like "frame-bronze" or "royal-gold" never reaches the screen.
+const CUE_SKIN_LABELS = Object.freeze({
+    classic: "Arena Classic",
+    midnight: "Midnight",
+    crimson: "Crimson",
+    ocean: "Ocean",
+    "royal-gold": "Royal Gold",
+    neon: "Neon Pulse",
+    "streak-7": "Seven Day",
+    "streak-30": "Thirty Day",
+    "league-medal": "League Medal"
+});
+
+const FRAME_LABELS = Object.freeze({
+    "frame-bronze": "Bronze",
+    "frame-silver": "Silver",
+    "frame-gold": "Gold",
+    "frame-diamond": "Diamond"
+});
+
+function humaniseId(id) {
+    return String(id)
+        .replace(/^frame-/, "")
+        .split(/[-_]+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+}
+
+/** "500 Coins · Midnight cue skin · Bronze profile frame". Pure. */
 export function rewardText(reward) {
     if (!reward) {
         return "No reward for this tier.";
@@ -198,14 +231,22 @@ export function rewardText(reward) {
         parts.push(`${reward.coins} Coins`);
     }
     if (reward.cueSkin) {
-        parts.push(`cue skin ${reward.cueSkin}`);
+        const label = CUE_SKIN_LABELS[reward.cueSkin] ||
+            humaniseId(reward.cueSkin);
+        if (label) {
+            parts.push(`${label} cue skin`);
+        }
     }
     if (reward.frame) {
-        // The frame id is recorded, not rendered: no frame UI
-        // exists yet (out of scope for this view). The id is
-        // shown as text so the player knows which frame the
-        // tier earns.
-        parts.push(`frame ${reward.frame}`);
+        // The frame itself is recorded, not rendered: no frame
+        // UI exists yet (out of scope for this view). Its human
+        // name is shown so the player knows which frame the
+        // tier earns - never the raw id.
+        const label = FRAME_LABELS[reward.frame] ||
+            humaniseId(reward.frame);
+        if (label) {
+            parts.push(`${label} profile frame`);
+        }
     }
     return parts.length > 0
         ? parts.join(" · ")

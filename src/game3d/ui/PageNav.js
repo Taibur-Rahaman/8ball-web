@@ -89,6 +89,9 @@ export const PAGE_NAV_ITEMS = Object.freeze([
     Object.freeze({ id: "seasons", label: "SEASONS" }),
     Object.freeze({ id: "clubs", label: "CLUBS" }),
     Object.freeze({ id: "replays", label: "REPLAYS" }),
+    // 2026-12-15: COACH is a real screen now (CoachDrillsView,
+    // backed by /api/drills + /api/coach). Thirteen entries.
+    Object.freeze({ id: "coach", label: "COACH" }),
     // 2026-12-13: NOTIFICATIONS is a real screen now
     // (NotificationsView, backed by /api/notifications +
     // the socket), so it is in the menu like the others.

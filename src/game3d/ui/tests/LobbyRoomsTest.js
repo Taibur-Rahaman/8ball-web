@@ -429,7 +429,7 @@ section("F. an unknown balance does not lock the lobby");
     await lobby.refreshBalance();
 
     check("F1 balance shows as unavailable",
-        lobby.balanceEl.textContent === "Balance unavailable");
+        lobby.balanceEl.textContent === "Balance unavailable — tap to retry");
 
     check("F2 no room is locked on an unknown balance",
         [...lobby.rooms.values()].every(

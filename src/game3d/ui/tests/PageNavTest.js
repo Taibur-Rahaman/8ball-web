@@ -45,10 +45,10 @@ section("A. the menu");
     // way, so it was eleven entries then. RE-BASELINED
     // 2026-12-15 (affiliate tracking, plan §7): INVITE
     // (AffiliateView, /api/affiliate) joined the same way,
-    // last, so it is twelve entries now - exact list and
+    // last, so it is thirteen entries now - exact list and
     // per-entry icon intent preserved.
-    check("A1 the lobby's twelve entries, in the lobby's order, each with its icon",
-        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,notifications,affiliate" &&
+    check("A1 the lobby's thirteen entries, in the lobby's order, each with its icon",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,coach,notifications,affiliate" &&
         PAGE_NAV_ITEMS.every((i) => typeof NAV_ICONS[i.id] === "string" && NAV_ICONS[i.id].startsWith("<svg")));
     check("A2 hidden until a page asks for it", !/--show/.test(nav.element.className));
 

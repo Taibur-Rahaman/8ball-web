@@ -122,6 +122,9 @@ const LABELS = {
     seasons: "SEASONS",
     clubs: "CLUBS",
     replays: "REPLAYS",
+    // 2026-12-15: COACH (CoachDrillsView, /api/drills +
+    // /api/coach) is a real screen now.
+    coach: "COACH",
     // 2026-12-13: NOTIFICATIONS (NotificationsView,
     // /api/notifications) is a real screen now, with its own
     // nav entry and icon.
@@ -148,7 +151,7 @@ section("A. every entry has one icon, and keeps its name");
     // last, thirteen entries now, exact order preserved.
     // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
     // SETTINGS joined last, fourteen entries now.
-    check("A1 the fourteen entries are still there, in order",
+    check("A1 the fifteen entries are still there, in order",
         ids.join() === Object.keys(LABELS).join(), ids.join());
 
     for (const id of ids) {
@@ -207,8 +210,8 @@ section("B. the icons are static drawings and nothing more");
     // entries, thirteen different drawings.
     // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
     // fourteen entries, fourteen different drawings.
-    check("B4 fourteen different drawings",
-        new Set(icons).size === 14);
+    check("B4 fifteen different drawings",
+        new Set(icons).size === 15);
 
     const source = read("LobbyView.js");
 

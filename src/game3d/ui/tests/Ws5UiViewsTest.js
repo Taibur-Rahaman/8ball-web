@@ -173,14 +173,22 @@ section("A. SeasonsView pure helpers");
         formatSeasonEnd("not-a-date") === "" &&
         formatSeasonEnd(null) === "");
 
-    check("A6 a reward reads as Coins + cue skin + frame",
+    check("A6 a reward reads as Coins + cue skin + frame, human labels",
         rewardText({ coins: 2500, cueSkin: "royal-gold", frame: "frame-gold" }) ===
-            "2500 Coins · cue skin royal-gold · frame frame-gold");
+            "2500 Coins · Royal Gold cue skin · Gold profile frame");
 
     check("A7 a reward with no skin names only what it has",
         rewardText({ coins: 500, cueSkin: null, frame: "frame-bronze" }) ===
-            "500 Coins · frame frame-bronze" &&
+            "500 Coins · Bronze profile frame" &&
+        rewardText({ coins: 1000, cueSkin: "midnight", frame: "frame-silver" }) ===
+            "1000 Coins · Midnight cue skin · Silver profile frame" &&
+        rewardText({ coins: 5000, cueSkin: "neon", frame: "frame-diamond" }) ===
+            "5000 Coins · Neon Pulse cue skin · Diamond profile frame" &&
         rewardText(null) === "No reward for this tier.");
+
+    check("A7b an unknown cosmetic id is humanised, never raw",
+        rewardText({ coins: 0, cueSkin: "future-skin", frame: "frame-platinum" }) ===
+            "Future Skin cue skin · Platinum profile frame");
 }
 
 // ============================================================
@@ -204,7 +212,8 @@ section("B. SeasonsView render + failure + no hidden data");
     check("B2 my rating, my tier and my tier reward render",
         text.includes("Gold · 1372 rating") &&
         text.includes("Your tier reward at season end") &&
-        text.includes("cue skin royal-gold"));
+        text.includes("Royal Gold cue skin") &&
+        !text.includes("royal-gold") && !text.includes("frame-gold"));
 
     check("B3 my tier is marked on the rewards table",
         findByClass(view.element, "p3d-seasons__reward--mine").length === 2,
@@ -790,8 +799,14 @@ section("F. ReplaysView render + flows + no money data");
     check("F14 an empty match id is refused without a call",
         (await empty.load("   ")).reason === "EMPTY_MATCH_ID");
 
-    check("F15 refresh with no match loaded is a reported no-op",
-        (await empty.refresh()).reason === "NO_MATCH");
+    // RE-BASELINED 2026-12-15 (replay list): refresh() is
+    // load-on-entry for the own-matches list now, not a
+    // no-op - with no match loaded it still loads the list
+    // (this client has no list call, so the list is the
+    // honest empty state) and reports ok.
+    check("F15 refresh with no match loaded loads the list",
+        (await empty.refresh()).ok === true &&
+        Array.isArray(empty.matches));
 }
 
 // ============================================================
@@ -833,7 +848,7 @@ section("G. wiring: views, menus, main3d");
     // there, in order, each with its icon.
     check("G3 the bottom menu carries all three, each with its icon",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,notifications,affiliate" &&
+            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,coach,notifications,affiliate" &&
         ["seasons", "clubs", "replays"].every((id) =>
             typeof NAV_ICONS[id] === "string" &&
             NAV_ICONS[id].startsWith("<svg")));
@@ -861,8 +876,8 @@ section("G. wiring: views, menus, main3d");
     // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
     // SETTINGS joined last, six-from-last now, same order.
     check("G4 the lobby menu carries them after CHALLENGES",
-        ids.slice(-6).join() ===
-            "seasons,clubs,replays,notifications,affiliate,settings",
+        ids.slice(-7).join() ===
+            "seasons,clubs,replays,coach,notifications,affiliate,settings",
         ids.join());
     check("G5 each navigates with one click handler",
         ["seasons", "clubs", "replays"].every((id) =>
@@ -895,7 +910,7 @@ section("G. wiring: views, menus, main3d");
         /\[VIEW\.SEASONS\]: "seasons",/.test(main) &&
         /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
         /\[VIEW\.REPLAYS\]: "replays"/.test(main) &&
-        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, notificationsView\]\)/.test(main));
+        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView\]\)/.test(main));
 
     // 2026-12-15: registration without mounting shipped these
     // pages unreachable (show() flipped display on elements

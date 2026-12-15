@@ -264,6 +264,74 @@ section("G. arrive from a friend (2026-12-14)");
         allText(board.element).includes("Challenging OnlineOlly"));
 }
 
+section("H. loading clears (2026-12-15 live sweep)");
+
+{
+    // Deferred lists: the placeholder is up mid-refresh and
+    // must be gone once the (empty) lists land - the live bug
+    // was "Loading challenges…" sitting above loaded lists.
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const client = {
+        async list() { await gate; return { ok: true, challenges: [] }; },
+        async mine() { await gate; return { ok: true, challenges: [] }; }
+    };
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument()
+    });
+    const pending = board.refresh();
+    check("H1 loading shows while the lists are in flight",
+        board.status.textContent === "Loading challenges…");
+    release();
+    await pending;
+    check("H2 loading clears on empty success",
+        board.status.textContent === "" &&
+        allText(board.element).includes("No open challenges") &&
+        !allText(board.element).includes("Loading challenges"));
+}
+
+{
+    const board = new ChallengesBoard({
+        challengeClient: stubClient(), document: makeDocument()
+    });
+    await board.refresh();
+    check("H3 loading clears on non-empty success",
+        board.status.textContent === "");
+    // An action message is not the placeholder: a re-render
+    // must not erase it.
+    board.setStatus("Could not join: FULL");
+    board._render();
+    check("H4 an action message survives a re-render",
+        board.status.textContent === "Could not join: FULL");
+}
+
+{
+    const refused = new ChallengesBoard({
+        challengeClient: {
+            async list() { return { ok: false, reason: "NETWORK" }; },
+            async mine() { return { ok: false, reason: "NETWORK" }; }
+        },
+        document: makeDocument()
+    });
+    const r1 = await refused.refresh();
+    check("H5 loading clears into the error on refusal",
+        r1.ok === false &&
+        refused.status.textContent ===
+            "Could not load challenges: NETWORK");
+
+    const thrown = new ChallengesBoard({
+        challengeClient: {
+            async list() { throw new Error("boom"); },
+            async mine() { throw new Error("boom"); }
+        },
+        document: makeDocument()
+    });
+    const r2 = await thrown.refresh();
+    check("H6 loading clears into the error even if the client throws",
+        r2.ok === false && thrown.state === "error" &&
+        !thrown.status.textContent.includes("Loading"));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;

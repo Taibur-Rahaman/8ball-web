@@ -518,7 +518,7 @@ section("E. it is not a view, and does not become one");
         "LOGIN", "LOBBY", "SEARCHING", "MATCH", "RESULT",
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
         "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
-        "SEASONS", "CLUBS", "REPLAYS", "NOTIFICATIONS", "AFFILIATE",
+        "SEASONS", "CLUBS", "REPLAYS", "COACH", "NOTIFICATIONS", "AFFILIATE", // COACH added 15 Dec 2026 (coach/drills entry), not for the overlay
         "SETTINGS"
     ];
 

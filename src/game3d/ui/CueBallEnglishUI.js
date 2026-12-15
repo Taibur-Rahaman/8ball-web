@@ -152,15 +152,35 @@ const CSS = `
 
 /* WS6: tappable spin presets - a tap chooses a tip offset
    without dragging the dot. They sit above the ball, in a row,
-   so they never cover the table the player is aiming at. */
+   so they never cover the table the player is aiming at.
+
+   ---- ANCHORED INWARD, NOT CENTRED (2026-12-15) ----
+   The row is ~240px wide and was centred on a 56-96px disc
+   that stands at a screen edge, so half the row - DRAW and
+   FOLLOW included - hung off the glass and was clipped (live
+   sweep). The row now anchors to the disc edge nearest the
+   screen edge and extends inward: left-aligned where the disc
+   is bottom-left (desktop, landscape phone), right-aligned in
+   portrait where arenaTheme moves the disc to the right
+   column. Wrapping is the backstop on a very narrow screen. */
 .p3d-english__presets {
     position: absolute;
-    left: 50%;
+    left: 0;
     bottom: calc(100% + 8px);
-    transform: translateX(-50%);
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
     gap: 4px;
+    width: max-content;
+    max-width: calc(100vw - 16px);
     pointer-events: auto;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+    .p3d-english__presets {
+        left: auto;
+        right: 0;
+        justify-content: flex-end;
+    }
 }
 .p3d-english__preset {
     min-width: 40px;
@@ -264,8 +284,10 @@ export default class CueBallEnglishUI {
         this.root.appendChild(this.crossV);
         this.root.appendChild(this.tip);
 
-        // WS6: tappable spin presets (TOP / DRAW / LEFT / RIGHT
-        // / CENTRE). The drag is precise; a tap is fast. Both
+        // WS6: tappable spin presets (FOLLOW / DRAW / LEFT /
+        // RIGHT / CENTRE - "TOP" renamed 2026-12-15: follow is
+        // what the player is choosing). The drag is precise; a
+        // tap is fast. Both
         // report the same normalised offset through onEnglish,
         // so the shot controller cannot tell them apart - which
         // is the point.
@@ -275,7 +297,7 @@ export default class CueBallEnglishUI {
         this.presetButtons = {};
 
         for (const [key, x, y, label] of [
-            ["top", 0, 1, "TOP"],
+            ["top", 0, 1, "FOLLOW"],
             ["draw", 0, -1, "DRAW"],
             ["left", -1, 0, "LEFT"],
             ["right", 1, 0, "RIGHT"],

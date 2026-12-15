@@ -109,7 +109,14 @@ const money = (units) => formatUsdt(units, { group: true });
 export const STAKE_UNITS =
     findStake(DEFAULT_STAKE_ID).entryFeeUnits;
 
-const BALANCE_UNAVAILABLE = "Balance unavailable";
+// Three honest states, never conflated (live sweep 2026-12-15:
+// the lobby sat on "Balance unavailable" from first paint, so a
+// slow/failed wallet read and "not asked yet" looked the same,
+// with no way to retry): loading until the server answers,
+// the server's figure when it does, and unavailable - with a
+// tap-to-retry on the balance chip - only after a failed read.
+const BALANCE_LOADING = "Loading balance…";
+const BALANCE_UNAVAILABLE = "Balance unavailable — tap to retry";
 
 /**
  * How often an open lobby asks how many people are at the tables.
@@ -203,6 +210,12 @@ const NAV_ITEMS = [
         navigates: true },
     { id: "replays", label: "REPLAYS", active: true,
         navigates: true },
+    // 2026-12-15: COACH is a real screen now (CoachDrillsView,
+    // backed by /api/drills + /api/coach - the backend had no
+    // UI entry), so it is `active` and `navigates` like the
+    // others.
+    { id: "coach", label: "COACH", active: true,
+        navigates: true },
     // 2026-12-13: NOTIFICATIONS is a real screen now
     // (NotificationsView, backed by /api/notifications), so
     // it is `active` and `navigates` like the others.
@@ -242,6 +255,10 @@ export const NAV_ICONS = Object.freeze({
     seasons: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>',
     clubs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c.5-3.4 3-5.4 6.2-5.4 1.5 0 2.9.4 4 1.2"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M17.5 14.5c2 .7 3.3 2.5 3.7 5"/></svg>',
     replays: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>',
+    // 2026-12-15: COACH (CoachDrillsView, /api/drills +
+    // /api/coach), same static line drawing as the rest - a
+    // target with an arrow.
+    coach: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="6.5"/><circle cx="10" cy="14" r="3"/><path d="M14.5 9.5 20 4M15.8 4H20v4.2"/></svg>',
     // 2026-12-13: NOTIFICATIONS (NotificationsView,
     // /api/notifications), same static line drawing as the rest.
     notifications: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>',
@@ -548,6 +565,7 @@ ${VENUE_RULE_LABEL_CSS}
 }
 .p3d-lobby__balance-block {
     text-align: right;
+    cursor: pointer;
 
     /* CP314: the mock's crypto chip - green on a dark green
      * field. Applied to the block the balance ALREADY lives in,
@@ -1523,6 +1541,8 @@ export default class LobbyView {
         // known". Never defaulted to 0: an unfetched zero would
         // lock every room on a wallet that may be full.
         this._balanceUnits = null;
+        // "loading" | "known" | "unavailable" - see BALANCE_*.
+        this._balanceState = "loading";
 
         /** id -> {tier, button, handler, lockEl, cardEl, prizeEl} */
         this.rooms = new Map();
@@ -1670,16 +1690,33 @@ export default class LobbyView {
         const wallet = el("div", "p3d-lobby__wallet");
 
         const block = el("div", "p3d-lobby__balance-block");
+        this.balanceBlockEl = block;
 
         block.appendChild(el("span", "p3d-lobby__label", "BALANCE"));
 
-        // Starts unavailable rather than "0 USDT" - a zero we have
-        // not fetched is a lie, and this one is about money.
+        // Starts loading rather than "0 USDT" - a zero we have
+        // not fetched is a lie, and this one is about money -
+        // and rather than "unavailable", which is reserved for
+        // a read that actually failed.
         this.balanceEl = el(
-            "span", "p3d-lobby__value", BALANCE_UNAVAILABLE
+            "span", "p3d-lobby__value", BALANCE_LOADING
         );
 
         block.appendChild(this.balanceEl);
+
+        // The chip is the retry: tapping it re-reads the wallet
+        // (refreshBalance de-dupes an in-flight read).
+        if (typeof block.addEventListener === "function") {
+            block.addEventListener("click", () => {
+                this.refreshBalance();
+            });
+        }
+        if (typeof block.setAttribute === "function") {
+            block.setAttribute("role", "button");
+            block.setAttribute("aria-label",
+                "Balance. Tap to refresh.");
+            block.setAttribute("title", "Tap to refresh balance");
+        }
 
         // ---- CP163: DEPOSIT STOPPED LOOKING LIVE ----
         //
@@ -1756,6 +1793,12 @@ export default class LobbyView {
         this.depositButton.textContent =
             ready ? "DEPOSIT" : "DEPOSIT SOON";
         this.depositButton.disabled = !ready;
+        if (typeof this.depositButton.setAttribute === "function") {
+            this.depositButton.setAttribute("aria-label",
+                ready ? "Deposit" : "Deposits coming soon");
+            this.depositButton.setAttribute("title",
+                ready ? "Deposit" : "Deposits coming soon");
+        }
 
         if (ready) {
             this.depositButton.removeAttribute?.("aria-disabled");
@@ -4206,6 +4249,14 @@ export default class LobbyView {
 
         }
 
+        // A re-read with no known figure says so; a known
+        // figure stays on screen until the server replaces it.
+        if (!Number.isInteger(this._balanceUnits) &&
+            this.balanceEl) {
+            this._balanceState = "loading";
+            this.balanceEl.textContent = BALANCE_LOADING;
+        }
+
         this._pending = (async () => {
 
             try {
@@ -4253,6 +4304,8 @@ export default class LobbyView {
         const before = this._balanceUnits;
 
         this._balanceUnits = Number.isInteger(units) ? units : null;
+        this._balanceState = Number.isFinite(units)
+            ? "known" : "unavailable";
 
         if (this.balanceEl) {
 
@@ -4364,6 +4417,7 @@ export default class LobbyView {
         this._rollToken = null;
 
         this._balanceUnits = null;
+        this._balanceState = "unavailable";
 
         if (this.balanceEl) {
             this.balanceEl.textContent = BALANCE_UNAVAILABLE;
@@ -4421,4 +4475,4 @@ export default class LobbyView {
 
 }
 
-export { BALANCE_UNAVAILABLE };
+export { BALANCE_LOADING, BALANCE_UNAVAILABLE };

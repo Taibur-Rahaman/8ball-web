@@ -598,6 +598,24 @@ export function leagueEntry(e) {
 
 }
 
+/** One row per player id, first occurrence wins, order kept.
+ * Duplicate masked names are NOT duplicates: starring is lossy
+ * (player_1234 and player_9234 both read "pla***234"), so only
+ * the id decides. Rows without an id are kept as sent. Pure. */
+export function dedupeEntries(entries) {
+    const seen = new Set();
+    return (Array.isArray(entries) ? entries : []).filter((e) => {
+        if (!e || e.id === undefined || e.id === null) {
+            return Boolean(e);
+        }
+        if (seen.has(e.id)) {
+            return false;
+        }
+        seen.add(e.id);
+        return true;
+    });
+}
+
 const formatNumber = (value) => {
 
     const n = Number(value);
@@ -900,9 +918,9 @@ export default class LeaderboardView {
 
                 }
 
-                this.entries = result.entries
+                this.entries = dedupeEntries(result.entries
                     .map(leagueEntry)
-                    .filter((e) => e && e.position !== null);
+                    .filter((e) => e && e.position !== null));
                 this.me = leagueEntry(result.me);
                 this.league = {
                     weekEnd: typeof result.weekEnd === "string" ? result.weekEnd : null,
@@ -997,7 +1015,8 @@ export default class LeaderboardView {
                 }
 
                 // Rendered in the order received. No sort().
-                this.entries = result.entries;
+                // One row per id (see dedupeEntries).
+                this.entries = dedupeEntries(result.entries);
                 this.me = (result.me && typeof result.me === "object")
                     ? result.me
                     : null;

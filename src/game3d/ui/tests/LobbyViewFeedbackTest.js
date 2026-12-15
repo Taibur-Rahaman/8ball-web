@@ -484,8 +484,8 @@ section("F. no fake product appeared");
     const lobby = makeLobby();
     const all = textOf(lobby.element);
 
-    check("F1 no invented balance - it still starts unavailable",
-        lobby.balanceEl.textContent === "Balance unavailable",
+    check("F1 no invented balance - it starts loading, not unavailable",
+        lobby.balanceEl.textContent === "Loading balance…",
         lobby.balanceEl.textContent);
 
     check("F2 the lobby never claims a deposit succeeded",

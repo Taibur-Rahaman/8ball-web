@@ -385,7 +385,7 @@ section("D. wiring: views, menus, main3d");
     check("D3 the bottom menu carries it, with its icon",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
             "play,leaderboard,profile,wallet,tournament,friends," +
-            "challenges,seasons,clubs,replays,notifications,affiliate" &&
+            "challenges,seasons,clubs,replays,coach,notifications,affiliate" &&
         typeof NAV_ICONS.notifications === "string" &&
         NAV_ICONS.notifications.startsWith("<svg"));
 }
@@ -412,8 +412,8 @@ section("D. wiring: views, menus, main3d");
     // REPLAYS, before INVITE, in the same order.
     check("D4 the lobby menu carries it after REPLAYS, before INVITE",
         ids[ids.length - 1] === "settings" &&
-        ids.slice(-6).join() ===
-            "seasons,clubs,replays,notifications,affiliate,settings",
+        ids.slice(-7).join() ===
+            "seasons,clubs,replays,coach,notifications,affiliate,settings",
         ids.join());
     check("D5 it navigates with one click handler",
         lobby.navEls.notifications.listenerCount("click") === 1);
@@ -437,7 +437,7 @@ section("D. wiring: views, menus, main3d");
     check("D10 the bottom menu shows on its page, and its " +
         "BACK TO LOBBY button is hidden like the other pages",
         /\[VIEW\.NOTIFICATIONS\]: "notifications"/.test(main) &&
-        /seasonsView, clubsView, replaysView, notificationsView\]\)/.test(main));
+        /seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView\]\)/.test(main));
     // 2026-12-15: registration without mounting shipped this
     // page unreachable. Pin the mount itself.
     check("D11 main3d mounts the view into the container",

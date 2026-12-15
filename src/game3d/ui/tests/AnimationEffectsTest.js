@@ -394,7 +394,7 @@ section("E. the lobby balance rolls and lands on the server's figure");
     lobby._showUnavailable();
 
     check("E5 unavailable stays a word, not a number",
-        lobby.balanceEl.textContent === "Balance unavailable");
+        lobby.balanceEl.textContent === "Balance unavailable — tap to retry");
 
     delete globalThis.requestAnimationFrame;
     delete globalThis.matchMedia;
@@ -435,9 +435,16 @@ section("F. the theme");
                 (theme.replace(block, "").includes(`@keyframes ${name}`) ? 1 : 0)),
         motion.filter((name) => !block.includes(name)).join(","));
 
+    // SHOOT+fineaim added 15 Dec 2026 (hidden SHOOT stayed in
+    // the DOM over the lobby); a comment sits between selectors
+    // in the rule, so each selector is pinned by name.
     check("F2 off the match, the table and its controls are hidden",
-        /#app\.p3d-off-table > canvas,\s*#app\.p3d-off-table \.p3d-english,\s*#app\.p3d-off-table \.p3d-power \{ visibility: hidden; \}/
-            .test(theme));
+        ["#app.p3d-off-table > canvas",
+         "#app.p3d-off-table .p3d-english",
+         "#app.p3d-off-table .p3d-power",
+         "#app.p3d-off-table .p3d-shoot",
+         "#app.p3d-off-table .p3d-fineaim { visibility: hidden; }"]
+            .every((sel) => theme.includes(sel)));
 
     check("F3 a pressed button sinks a little further",
         /\.p3d-btn:active \{ transform: translateY\(1px\) scale\(0\.97\); \}/.test(theme));

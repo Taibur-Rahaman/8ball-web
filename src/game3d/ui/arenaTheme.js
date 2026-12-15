@@ -108,7 +108,11 @@ body { color: ${TEXT}; font-family: ${BODY}; }
    blurred table behind its card. Visibility only: nothing is torn down. */
 #app.p3d-off-table > canvas,
 #app.p3d-off-table .p3d-english,
-#app.p3d-off-table .p3d-power { visibility: hidden; }
+#app.p3d-off-table .p3d-power,
+/* SHOOT and fine-aim belong to the table too (2026-12-15):
+   SHOOT was omitted and stayed over the lobby after practice. */
+#app.p3d-off-table .p3d-shoot,
+#app.p3d-off-table .p3d-fineaim { visibility: hidden; }
 
 /* The pocket rings and their note belong to the table too
    (2026-12-08). They are drawn over the pockets from the last frame
@@ -164,6 +168,19 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     display: inline-grid; place-items: center;
 }
 .p3d-lobby__wallet > .p3d-btn::before { content: "+"; font: 900 24px/1 ${DISPLAY}; color: #0B0F05; }
+/* Deposits off (live sweep 2026-12-15): the disabled button was
+   squeezed into the same 40px circle with font-size:0 hiding
+   "DEPOSIT SOON" and the "+" painted near-black on the dark
+   disabled card - a blank circle that does nothing on tap.
+   Disabled, it is a labelled pill instead: its condition is
+   readable before anyone taps it. The armed "+" circle above
+   is unchanged. */
+.p3d-lobby__wallet > .p3d-btn--disabled {
+    width: auto; height: 40px; padding: 0 14px;
+    border-radius: var(--arena-radius-pill, 999px);
+    font-size: 11px; letter-spacing: 0.1em; white-space: nowrap;
+}
+.p3d-lobby__wallet > .p3d-btn--disabled::before { content: none; }
 
 .p3d-lobby__hero { text-align: center; padding: 12px 0 10px; }
 .p3d-lobby__logo {
@@ -1740,6 +1757,7 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
 #app.p3d-watching .p3d-english,
 #app.p3d-watching .p3d-power,
 #app.p3d-watching .p3d-power__label,
+#app.p3d-watching .p3d-shoot,
 #app.p3d-watching .p3d-fineaim { visibility: hidden; }
 `;
 

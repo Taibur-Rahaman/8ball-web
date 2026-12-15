@@ -30,14 +30,19 @@
 const STYLE_ID = "pool3d-shoot-style";
 
 const CSS = `
-/* Bottom-centre, clear of the power meter (bottom-right) and
-   the english disc (bottom-left). Large enough for a thumb:
-   44px is the floor, this is bigger on purpose. */
+/* Raised above the bottom-centre hint strip and shifted off
+   centre (2026-12-15): bottom-centre is exactly where the strip
+   sits AND where the bottom side pocket is in landscape, so the
+   button covered both (live sweep). The strip keeps the bottom
+   edge; SHOOT stands a strip-height above it and a pocket-width
+   to the right of centre, clear of the power meter and the
+   english disc. Large enough for a thumb: 44px is the floor,
+   this is bigger on purpose. */
 .p3d-shoot {
     position: absolute;
     left: 50%;
-    bottom: calc(28px + env(safe-area-inset-bottom));
-    transform: translateX(-50%);
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    transform: translateX(calc(-50% + 96px));
     z-index: 6;
     min-width: 120px;
     min-height: 56px;
@@ -78,13 +83,25 @@ const CSS = `
     font-size: 15px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    min-width: 168px;
+    max-width: calc(100vw - 150px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 @media (max-width: 900px) {
     .p3d-shoot {
         min-width: 104px;
         min-height: 52px;
         font-size: 18px;
-        bottom: calc(14px + env(safe-area-inset-bottom));
+        /* Above the strip, off the side pocket, and short of the
+           spin/power column at the right edge. */
+        bottom: calc(62px + env(safe-area-inset-bottom));
+        transform: translateX(calc(-50% + 58px));
+    }
+    .p3d-shoot--blocked {
+        min-width: 148px;
+        max-width: calc(100vw - 132px);
     }
 }
 `;
@@ -116,6 +133,7 @@ export default class ShootButton {
         this.available = typeof document !== "undefined";
 
         this.enabled = true;
+        this.visible = false;
         this.onShoot = null;
         this.blockedReason = null;
 
@@ -146,7 +164,7 @@ export default class ShootButton {
                 event.stopPropagation();
             }
 
-            if (!this.enabled) {
+            if (!this.enabled || !this.visible) {
                 return;
             }
 
@@ -166,24 +184,45 @@ export default class ShootButton {
 
     setVisible(visible) {
 
-        if (!this.available) {
-            return;
-        }
-
-        this.root.classList.toggle("p3d-hidden", !visible);
+        this.visible = Boolean(visible);
+        this._applyState();
 
     }
 
     setEnabled(enabled) {
 
         this.enabled = Boolean(enabled);
+        this._applyState();
 
-        if (!this.available) {
+    }
+
+    /**
+     * Hidden means gone from interaction, not just transparent
+     * (2026-12-15): a hidden SHOOT stayed focusable and
+     * keyboard-activatable in the DOM after leaving practice.
+     * The native disabled attribute, aria-hidden and tabIndex
+     * now follow visibility/enabled together; the class keeps
+     * the visual half. Guarded for the headless DOM stub.
+     */
+    _applyState() {
+
+        if (!this.available || !this.root) {
             return;
         }
 
+        this.root.classList.toggle("p3d-hidden", !this.visible);
         this.root.classList.toggle(
             "p3d-shoot--disabled", !this.enabled);
+
+        const inert = !this.visible || !this.enabled;
+
+        this.root.disabled = inert;
+        this.root.tabIndex = inert ? -1 : 0;
+
+        if (typeof this.root.setAttribute === "function") {
+            this.root.setAttribute(
+                "aria-hidden", this.visible ? "false" : "true");
+        }
 
     }
 

@@ -12,7 +12,7 @@
 //
 // Run: node src/game3d/ui/tests/LobbyViewTest.js
 
-import LobbyView, { STAKE_UNITS, BALANCE_UNAVAILABLE }
+import LobbyView, { STAKE_UNITS, BALANCE_LOADING, BALANCE_UNAVAILABLE }
     from "../LobbyView.js";
 
 import { formatUsdt } from "../../../shared/money.js";
@@ -239,8 +239,8 @@ section("1-4. renders");
     );
 
     check(
-        "4c balance starts unavailable, not 0",
-        lobby.balanceEl.textContent === BALANCE_UNAVAILABLE,
+        "4c balance starts loading (not unavailable, not 0)",
+        lobby.balanceEl.textContent === BALANCE_LOADING,
         lobby.balanceEl.textContent
     );
 }

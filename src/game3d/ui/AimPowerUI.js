@@ -153,6 +153,13 @@ const CSS = `
     pointer-events: auto;
     touch-action: none;
 }
+/* Held during the turn transition (2026-12-15): the bar stays
+   visible showing the effective power, but dimmed and inert -
+   a drag on it must not charge a shot that cannot fire. */
+.p3d-power--disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
 .p3d-power--interactive::after {
     /* A 26px-wide bar is a hard target for a fingertip. This
        widens the HIT AREA without changing the visible meter. */
@@ -268,6 +275,7 @@ export default class AimPowerUI {
         // ---- touch power control ----
 
         this.interactive = false;
+        this.enabled = true;
         this.isCharging = false;
         this.power = 0;
 
@@ -381,9 +389,31 @@ export default class AimPowerUI {
 
     }
 
+    /**
+     * The gameplay gate: false while the turn transition holds
+     * the shot (balls moving, opponent to act). Abandons any
+     * charge in progress, like the english widget's gate.
+     */
+    setEnabled(enabled) {
+
+        this.enabled = Boolean(enabled);
+
+        if (!this.enabled) {
+            this.isCharging = false;
+            this._pointerId = null;
+            this.power = 0;
+        }
+
+        if (this.available && this.root) {
+            this.root.classList.toggle(
+                "p3d-power--disabled", !this.enabled);
+        }
+
+    }
+
     _onDown(event) {
 
-        if (!this.interactive) {
+        if (!this.interactive || !this.enabled) {
             return;
         }
 

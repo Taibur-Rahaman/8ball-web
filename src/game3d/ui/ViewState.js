@@ -78,6 +78,11 @@ export const VIEW = Object.freeze({
     CLUBS: "CLUBS",
     REPLAYS: "REPLAYS",
 
+    // 2026-12-15. Coach / drills (DrillService +
+    // ShotCoachService): the backend had no UI entry.
+    // Reachable only from the lobby, like REPLAYS.
+    COACH: "COACH",
+
     // 2026-12-13. Notifications (plan P5): the in-app list
     // (NotificationService + NotificationsView). Reachable only
     // from the lobby, like CHALLENGES.

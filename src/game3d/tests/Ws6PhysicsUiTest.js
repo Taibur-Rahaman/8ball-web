@@ -298,7 +298,7 @@ section("A. ShotInput: the button's power and its gates");
 {
     check("A1 no charge means a medium stroke, not a dribble",
         resolveShootPower(0) === DEFAULT_SHOOT_POWER &&
-        DEFAULT_SHOOT_POWER === 0.5);
+        DEFAULT_SHOOT_POWER === 0.55); // 2026-12-15: medium-firm, displayed + remembered (PracticeFeelTest)
     check("A2 a charge below the threshold falls back too",
         resolveShootPower(0.01) === DEFAULT_SHOOT_POWER);
     check("A3 a real charge is respected, not replaced",
@@ -424,6 +424,11 @@ section("B. P0: aim -> power -> shoot moves the cue ball");
     // ---- a second tap cannot double-strike ----
     aimReady(g);
     g.step(1 / 60);
+    // 2026-12-15: with ball-ball friction calibrated 0.18 -> 0.06
+    // the drag shot above now pots the 11 and assigns a group, so
+    // the call-shot gate correctly refuses an uncalled shot.
+    // Name a pocket so B10/B11 test the button, not the call gate.
+    g.shot.setCalledPocket(0);
     g.shot.setPower(0.5);
     const first = g.shootFromButton();
     const second = g.shootFromButton();
@@ -437,6 +442,7 @@ section("B. P0: aim -> power -> shoot moves the cue ball");
     // ---- the button hides while the balls move ----
     aimReady(g);
     g.step(1 / 60);
+    g.shot.setCalledPocket(0); // see B10 note, 2026-12-15
     g.shootFromButton();
     g.step(1 / 60);
 

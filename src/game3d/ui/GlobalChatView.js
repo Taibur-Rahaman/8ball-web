@@ -9,10 +9,13 @@ import { paintBadge } from "./badges.js";
 // FriendsView: opaque, from the top, full-screen on a phone.
 //
 // ---- WHAT IT DOES NOT DO ----
-// No challenge button that posts a challenge from this view:
-// a challenge is thrown from the CHALLENGES board (or from
-// the result screen), and its card arrives here from the
-// server. The pinned strip above the messages shows the
+// No challenge is posted from this view (2026-12-15): the
+// THROW A CHALLENGE button is only an entry point - it hands
+// off to the CHALLENGES board's existing compose flow via
+// onComposeChallenge and sends nothing by itself. A challenge
+// is thrown from that board (or from the result screen), and
+// its card arrives here from the server. The pinned strip
+// above the messages shows the
 // latest live challenge line, so a challenge card has a place
 // fast chat cannot bury; when no challenge has been posted
 // yet, the strip says so and points at the board instead of
@@ -46,9 +49,13 @@ const CSS = `
     background: rgba(6, 8, 10, 0.55);
 }
 .p3d-chat__card {
-    width: min(640px, 96vw);
+    /* 2026-12-15: 640px read as a narrow column on desktop;
+       widened toward Profile (940px). The 96vw cap and the
+       <=560px block below are unchanged, so phones render
+       exactly as before. */
+    width: min(900px, 96vw);
     max-width: calc(100vw - 24px);
-    height: min(680px, 92vh);
+    height: min(760px, 92vh);
     max-height: 92vh;
     display: flex;
     flex-direction: column;
@@ -94,6 +101,18 @@ const CSS = `
 .p3d-chat__strip--challenge {
     color: var(--ch-gold);
     margin-bottom: 6px;
+}
+.p3d-chat__challenge-row {
+    display: flex;
+    margin-bottom: 12px;
+}
+.p3d-chat__empty {
+    font-family: var(--ch-body);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ch-dim);
+    text-align: center;
+    padding: 28px 16px;
 }
 .p3d-chat__list {
     flex: 1;
@@ -263,6 +282,14 @@ const say = (reason) => MESSAGES[reason] || "Couldn't reach the server. Try agai
 const NO_CHALLENGE_LINE =
     "No open challenges — throw one from the CHALLENGES board.";
 
+/** Empty-history line (2026-12-15): an empty room used to
+ *  render as a blank column. Shown only once history has
+ *  actually loaded empty (or the last message was removed),
+ *  never while loading or after a failed fetch. */
+export const EMPTY_HISTORY_LINE =
+    "No messages yet — be the first to say hello. " +
+    "Messages from the last 24 hours show here.";
+
 /**
  * Whether a new message should pull the list to the bottom.
  * Pure, so it is tested without a browser: only when the
@@ -310,6 +337,9 @@ export default class GlobalChatView {
      * @param {Function} [options.getSocket] - () => the live
      *        socket, or null when there is none
      * @param {Function} [options.onBack]
+     * @param {Function} [options.onComposeChallenge] - entry
+     *        to the CHALLENGES board compose flow; the button
+     *        sends/posts nothing itself. Hidden when unwired.
      * @param {Document} [options.document]
      */
     constructor(options = {}) {
@@ -317,6 +347,7 @@ export default class GlobalChatView {
             chatClient = null,
             getSocket = null,
             onBack = null,
+            onComposeChallenge = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -324,6 +355,7 @@ export default class GlobalChatView {
         this.client = chatClient;
         this.getSocket = getSocket;
         this.onBack = onBack;
+        this.onComposeChallenge = onComposeChallenge;
         this.doc = doc;
 
         this.messages = [];
@@ -337,6 +369,7 @@ export default class GlobalChatView {
         this._nodes = new Map();
         this._blocksOpen = false;
         this._blocksPending = null;
+        this._emptyEl = null;
 
         this.element = null;
 
@@ -399,6 +432,25 @@ export default class GlobalChatView {
         // posted challenges.
         this.stripEl = el("div", "p3d-chat__strip", NO_CHALLENGE_LINE);
 
+        // Challenge-card compose entry (2026-12-15): navigates
+        // to the board's compose flow and nothing more - no
+        // challenge is created, no message is sent, by the
+        // tap itself. Hidden until main3d wires the callback,
+        // so it can never render as a dead button.
+        this.challengeButton = el(
+            "button", "p3d-btn", "THROW A CHALLENGE");
+        this.challengeButton.type = "button";
+        this.challengeButton.addEventListener("click", () => {
+            if (typeof this.onComposeChallenge === "function") {
+                this.onComposeChallenge();
+            }
+        });
+        const challengeRow = el("div", "p3d-chat__challenge-row");
+        challengeRow.appendChild(this.challengeButton);
+        challengeRow.style.display =
+            typeof this.onComposeChallenge === "function" ? "" : "none";
+        this.challengeRow = challengeRow;
+
         // Blocked-players panel, hidden until the BLOCKED
         // button opens it. Usernames only - the client never
         // sees a user id, so there is nothing here to leak.
@@ -447,7 +499,8 @@ export default class GlobalChatView {
         compose.append(this.input, this.sendButton);
 
         this.card.append(
-            head, this.stripEl, this.blocksEl, this.listEl, this.newButton,
+            head, this.stripEl, this.challengeRow, this.blocksEl,
+            this.listEl, this.newButton,
             this.statusEl, compose);
         this.element.appendChild(this.card);
     }
@@ -650,6 +703,7 @@ export default class GlobalChatView {
                 this._nodes.delete(id);
             }
         }
+        this._syncEmptyState();
         this._status(`Blocked ${name}. Their messages are hidden from you.`,
             "good");
         if (this._blocksOpen) {
@@ -740,6 +794,27 @@ export default class GlobalChatView {
         }
     }
 
+    /** Empty-state line iff the list is empty. Called only
+     *  after history has loaded (render/append/remove/block),
+     *  so it never flashes over a loading or failed fetch. */
+    _syncEmptyState() {
+        if (!this.listEl) {
+            return;
+        }
+        if (this.messages.length === 0) {
+            if (!this._emptyEl) {
+                this._emptyEl = this._el(
+                    "div", "p3d-chat__empty", EMPTY_HISTORY_LINE);
+            }
+            if (this._emptyEl.parentNode !== this.listEl) {
+                this.listEl.appendChild(this._emptyEl);
+            }
+        } else if (this._emptyEl &&
+            this._emptyEl.parentNode === this.listEl) {
+            this.listEl.removeChild(this._emptyEl);
+        }
+    }
+
     _renderMessages(messages) {
         this.messages = Array.isArray(messages) ? messages.slice(-50) : [];
         this._renderStrip();
@@ -752,6 +827,7 @@ export default class GlobalChatView {
             this.listEl.removeChild(this.listEl.firstChild);
         }
         this._nodes.clear();
+        this._emptyEl = null;
         for (const message of this.messages) {
             const node = this._messageNode(message);
             this.listEl.appendChild(node);
@@ -759,6 +835,7 @@ export default class GlobalChatView {
                 this._nodes.set(message.id, node);
             }
         }
+        this._syncEmptyState();
         this._setUnseen(0);
         this._scrollToBottom();
     }
@@ -802,6 +879,7 @@ export default class GlobalChatView {
             return;
         }
         const nearBottom = this._isNearBottom();
+        this._syncEmptyState();
         const node = this._messageNode(message);
         this.listEl.appendChild(node);
         if (message.id) {
@@ -824,6 +902,7 @@ export default class GlobalChatView {
         if (node && node.parentNode === this.listEl) {
             this.listEl.removeChild(node);
         }
+        this._syncEmptyState();
         this._renderStrip();
     }
 

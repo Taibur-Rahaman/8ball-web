@@ -308,6 +308,40 @@ const CSS = `
     opacity: 0.75;
 }
 .p3d-strip--bad { border-color: rgba(255,120,96,0.5); color: #ff8a72; }
+/* Turn-transition progress (2026-12-15): under the waiting strip
+   and under the portrait match line (where the strip is hidden).
+   Indeterminate by default - a travelling bar, because no honest
+   percentage exists for balls rolling out; a determinate share
+   (--p) pins it when the model supplies one. */
+.p3d-waitbar {
+    display: none;
+    height: 4px;
+    margin-top: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+}
+.p3d-waitbar--show { display: block; }
+.p3d-waitbar__fill {
+    height: 100%;
+    width: 38%;
+    border-radius: inherit;
+    background: #c6ff5a;
+    animation: p3d-waitbar-slide 1.15s ease-in-out infinite;
+}
+.p3d-waitbar--determinate .p3d-waitbar__fill {
+    width: calc(var(--p, 0) * 100%);
+    animation: none;
+    transition: width 200ms ease;
+}
+@keyframes p3d-waitbar-slide {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(280%); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .p3d-waitbar__fill { animation: none; width: 100%; opacity: 0.55; }
+}
+.p3d-hud__match .p3d-waitbar { width: min(240px, 62vw); margin: 2px auto 0; }
 /* WS6: ball in hand is a state the player must not miss - the
    table is frozen until the ball is placed, and the clock is
    running. A slow pulse on the strip, next to the placement
@@ -1610,8 +1644,12 @@ export default class GameplayHUD {
 
         this.stripText = el("span", null, "");
         this.stripHint = el("span", "p3d-strip__hint", "");
+        this.stripWaitbar = el("div", "p3d-waitbar");
+        this.stripWaitbarFill = el("div", "p3d-waitbar__fill");
+        this.stripWaitbar.append(this.stripWaitbarFill);
 
-        this.stripEl.append(this.stripText, this.stripHint);
+        this.stripEl.append(
+            this.stripText, this.stripHint, this.stripWaitbar);
 
         this.root.appendChild(this.stripEl);
 
@@ -1640,6 +1678,9 @@ export default class GameplayHUD {
         line.append(this.matchTag, this.matchTurn);
 
         this.matchHint = el("div", "p3d-hud__match-hint", "");
+        this.matchWaitbar = el("div", "p3d-waitbar");
+        this.matchWaitbarFill = el("div", "p3d-waitbar__fill");
+        this.matchWaitbar.append(this.matchWaitbarFill);
 
         this.prizeEl = el("div", "p3d-hud__prize");
         const coin = el("span", "p3d-hud__prize-coin", "₮");
@@ -1650,7 +1691,8 @@ export default class GameplayHUD {
         this.prizeEl.append(coin, words);
         this.prizeEl.style.display = "none";
 
-        this.matchEl.append(line, this.matchHint, this.prizeEl);
+        this.matchEl.append(
+            line, this.matchHint, this.matchWaitbar, this.prizeEl);
         this.root.appendChild(this.matchEl);
 
         this._matchInfo = null;
@@ -1773,9 +1815,11 @@ export default class GameplayHUD {
             tone = "mine";
         }
 
-        const key = `${turn}|${tone}|${strip.hint}`;
+        const key = `${turn}|${tone}|${strip.hint}|${strip.waiting}`;
 
         this._set("matchLine", key, () => {
+
+            this._paintWaitbar(this.matchWaitbar, strip.waiting);
 
             this.matchTurn.textContent = turn;
             this.matchTurn.className = `p3d-hud__match-turn p3d-hud__match-turn--${tone}`;
@@ -2533,9 +2577,11 @@ export default class GameplayHUD {
                 : "Click the cue ball to move it again";
         }
 
-        const key = `${text}|${hint}|${bad}`;
+        const waiting = model.waitingText
+            ? model.waitingProgress : undefined;
+        const key = `${text}|${hint}|${bad}|${waiting}`;
 
-        this._stripState = { text, hint, bad };
+        this._stripState = { text, hint, bad, waiting };
 
         this._set("strip", key, () => {
 
@@ -2556,7 +2602,30 @@ export default class GameplayHUD {
                 text === "BALL IN HAND"
             );
 
+            this._paintWaitbar(this.stripWaitbar, waiting);
+
         });
+
+    }
+
+    /** Shows/hides one waiting progress bar (strip or match line). */
+    _paintWaitbar(bar, waiting) {
+
+        if (!bar) {
+            return;
+        }
+
+        const show = waiting !== undefined;
+        const determinate = typeof waiting === "number";
+
+        bar.classList.toggle("p3d-waitbar--show", show);
+        bar.classList.toggle(
+            "p3d-waitbar--determinate", show && determinate);
+
+        if (show && determinate &&
+            bar.style && typeof bar.style.setProperty === "function") {
+            bar.style.setProperty("--p", String(waiting));
+        }
 
     }
 

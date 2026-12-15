@@ -311,6 +311,16 @@ export function buildHudModel(rules, extra = {}) {
         // guard behind it.
         waitingText: waiting && !rules.gameOver ? waiting.text : null,
         waitingTone: waiting && !rules.gameOver ? waiting.tone : null,
+        // Turn-transition progress (2026-12-15): a 0..1 share
+        // when one is honestly known, null for an indeterminate
+        // wait (balls rolling, opponent thinking) - the HUD
+        // animates a bar either way, so a long transition never
+        // looks frozen. Undefined when there is no wait at all.
+        waitingProgress: waiting && !rules.gameOver
+            ? (Number.isFinite(waiting.progress)
+                ? Math.max(0, Math.min(1, waiting.progress))
+                : null)
+            : undefined,
 
         foul,
         foulReason: foul ? last.foulReason : null,

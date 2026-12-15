@@ -30,13 +30,27 @@ export const CUE_REACH = 4.8;
 
 /**
  * Half the width of the strip along the cue that counts as on it.
- * About a fingertip either side of the stick at phone size, where a
- * world unit is some 40 CSS px.
+ *
+ * Was 0.6 world units. At phone size a world unit is roughly
+ * 65 CSS px across the table width, so the hold strip was about
+ * 80px wide and ran the cue's whole 4.8-unit reach behind the
+ * ball: an ordinary drag-aim starting anywhere in the lower
+ * central column grabbed the butt, and moving the finger right
+ * swung the aim tip left - drag-aim felt inverted (live sweep,
+ * 15 Dec 2026). The raycast sign itself was verified correct in
+ * portrait, landscape and both forced presentations (the ray is
+ * built from the camera, which carries the presentation yaw);
+ * the inversion was this strip swallowing drags that were never
+ * meant to hold the stick.
+ *
+ * 0.22 is about 15px either side of the drawn stick - a finger
+ * actually on the cue still holds it, a finger beside it points
+ * the shot at itself and the aim tip follows the drag.
  */
-export const CUE_HALF_WIDTH = 0.6;
+export const CUE_HALF_WIDTH = 0.22;
 
 /** A finger this close to the cue ball's centre is on the ball: holding too. */
-export const BALL_HOLD = 0.35;
+export const BALL_HOLD = 0.3;
 
 /**
  * Closer than this to the ball's centre the direction through it is

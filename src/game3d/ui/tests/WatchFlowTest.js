@@ -68,7 +68,7 @@ check("B3 watch mode swaps the sheet's words and drops the danger colour", /cons
 check("B4 a watcher is never shown a stake to lose", /if \(stakeText !== null && !this\._watching\)/.test(hud));
 check("B5 a friend's turn is SHOOTING, never YOUR SHOT: a watcher is in neither seat", (hud.match(/const mine = this\._watching\s*\? false/g) || []).length === 2);
 check("B6 ball in hand says whose it is to place, not that the watcher cannot", /if \(this\._watching\) \{\s*hint = "The shooter places the cue ball";\s*bad = false;/.test(hud));
-check("B7 power, spin and fine aim are put away, their labels too", /#app\.p3d-watching \.p3d-english,\s*#app\.p3d-watching \.p3d-power,\s*#app\.p3d-watching \.p3d-power__label,\s*#app\.p3d-watching \.p3d-fineaim \{ visibility: hidden; \}/.test(theme));
+check("B7 power, spin and fine aim are put away, their labels too", /#app\.p3d-watching \.p3d-english,\s*#app\.p3d-watching \.p3d-power,\s*#app\.p3d-watching \.p3d-power__label,\s*#app\.p3d-watching \.p3d-shoot,\s*#app\.p3d-watching \.p3d-fineaim \{ visibility: hidden; \}/ /* SHOOT added 15 Dec 2026 */.test(theme));
 
 console.log("C. in");
 {

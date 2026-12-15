@@ -5,8 +5,12 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 // ============================================================
 //
 // The replay screen (plan §9 + §11, WS5 ReplayService /
-// ShotCoachService): fetch a finished match's replay,
-// step through it shot by shot, slow-mo the last shot,
+// ShotCoachService): your own recorded matches are listed on
+// entry (GET /api/replays/mine - no match id to type; the id
+// entry stays as a fallback), fetch a finished match's
+// replay, step through it shot by shot, slow-mo the last
+// shot, play your best-shot clip (GET
+// /api/replays/:matchId/best-clip, the existing clip frames),
 // share it with a token link, and read the shot-coach lines
 // for that match.
 //
@@ -230,6 +234,35 @@ export function shotLine(shot, nameOf) {
     return `Shot ${shot.n ?? "—"} · ${who} · ${pot}${foul}${over}`;
 }
 
+/** One line naming an own recorded match summary. Pure. */
+export function matchSummaryLine(summary) {
+    const players = (summary && Array.isArray(summary.players)
+        ? summary.players : [])
+        .map((p) => p.username ||
+            String(p.userId || "").slice(0, 8))
+        .filter(Boolean);
+    const shots = summary && Number.isInteger(summary.shotCount)
+        ? ` · ${summary.shotCount} shot` +
+            (summary.shotCount === 1 ? "" : "s")
+        : "";
+    const when = summary && summary.recordedAt
+        ? ` · ${new Date(summary.recordedAt).toLocaleString([], {
+            day: "numeric", month: "short",
+            hour: "2-digit", minute: "2-digit"
+        })}`
+        : "";
+    const best = summary && summary.bestShot &&
+        Number.isInteger(summary.bestShot.shotNumber)
+        ? ` · best shot ${summary.bestShot.shotNumber}` +
+            (Number.isFinite(summary.bestShot.score)
+                ? ` (${summary.bestShot.score}/100)` : "")
+        : "";
+    return (players.length > 0
+        ? players.join(" vs ")
+        : `Match ${String((summary && summary.matchId) || "").slice(0, 8)}`) +
+        shots + when + best;
+}
+
 /**
  * One line for a coach suggestion. Pure.
  *
@@ -307,6 +340,7 @@ export default class ReplaysView {
         this.doc = doc;
 
         this.matchId = "";
+        this.matches = null;
         this.replay = null;
         this.coach = null;
         this.slowMo = null;
@@ -410,15 +444,78 @@ export default class ReplaysView {
     }
 
     /**
-     * Refetches the loaded match, when one is loaded. With no
-     * match loaded this is a no-op: the player picks a match
-     * first, with load().
+     * Load-on-entry: the player's own recorded matches, so
+     * the screen opens on a list to tap instead of a match id
+     * to type. A loaded match is refetched too. Never throws;
+     * a failed list leaves the id entry working.
      */
-    refresh() {
-        if (!this.matchId) {
-            return Promise.resolve({ ok: false, reason: "NO_MATCH" });
+    async refresh() {
+        await this.loadList();
+        if (this.matchId) {
+            return this.load(this.matchId);
         }
-        return this.load(this.matchId);
+        return { ok: Array.isArray(this.matches) };
+    }
+
+    /** Fetches the own-matches list (GET /api/replays/mine). */
+    async loadList() {
+        const result = await this._call(
+            () => this.ws5Client.getMyReplays());
+        this.matches = result && result.ok &&
+            Array.isArray(result.replays)
+            ? result.replays
+            : [];
+        this._render();
+        return result;
+    }
+
+    /**
+     * Plays the player's best-shot clip in a match: the
+     * server picks their highest-rated shot (the prize's own
+     * maths) and returns the existing clip frames for it.
+     * With a matchId from the list, that match loads first.
+     */
+    async loadBestClip(matchId) {
+        const id = typeof matchId === "string" && matchId.trim() !== ""
+            ? matchId.trim()
+            : this.matchId;
+        if (!id) {
+            this._status("Pick a match first.", "bad");
+            return { ok: false, reason: "NO_MATCH" };
+        }
+        if (id !== this.matchId || !this.replay) {
+            const loaded = await this.load(id);
+            if (!loaded.ok) {
+                return loaded;
+            }
+        }
+        const result = await this._call(
+            () => this.ws5Client.getBestShotClip(id));
+        if (!result || !result.ok || !result.clip) {
+            this._status(
+                result && result.reason === "NO_BEST_SHOT"
+                    ? "No rated best shot in this match yet."
+                    : `Best-shot clip could not be loaded: ` +
+                        `${result && result.reason}`,
+                "bad");
+            return { ok: false, reason: result && result.reason };
+        }
+        this._stopClip();
+        this.clip = result.clip;
+        this.clipFrame = 0;
+        const shots = Array.isArray(this.replay.shots)
+            ? this.replay.shots : [];
+        const at = shots.findIndex(
+            (shot) => shot.n === result.clip.shotNumber);
+        if (at !== -1) {
+            this.currentShot = at;
+        }
+        this._status(
+            `Your best shot: shot ${result.clip.shotNumber}` +
+            (Number.isFinite(result.score)
+                ? ` (${result.score}/100)` : ""), "good");
+        this._render();
+        return { ok: true };
     }
 
     /**
@@ -632,6 +729,43 @@ export default class ReplaysView {
         const el = (t, c, x) => this._el(t, c, x);
         this.bodyEl.replaceChildren();
 
+        // ---- your matches (the list is the entry point) ----
+        this.bodyEl.appendChild(
+            el("div", "p3d-replays__section", "YOUR MATCHES"));
+        if (!Array.isArray(this.matches)) {
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__line p3d-replays__dim",
+                    "Loading your recorded matches…"));
+        } else if (this.matches.length === 0) {
+            this.bodyEl.appendChild(
+                el("div", "p3d-replays__line p3d-replays__dim",
+                    "No recorded matches yet — finish a match " +
+                    "and its replay will be here."));
+        } else {
+            for (const summary of this.matches) {
+                const node = el("div", "p3d-replays__shot");
+                node.appendChild(
+                    el("div", "p3d-replays__line",
+                        matchSummaryLine(summary)));
+                const row = el("div", "p3d-replays__row");
+                const watch = el("button", "p3d-btn", "WATCH");
+                watch.type = "button";
+                watch.addEventListener("click", () =>
+                    this.load(summary.matchId));
+                row.appendChild(watch);
+                if (summary.bestShot) {
+                    const best = el("button", "p3d-btn",
+                        "BEST SHOT CLIP");
+                    best.type = "button";
+                    best.addEventListener("click", () =>
+                        this.loadBestClip(summary.matchId));
+                    row.appendChild(best);
+                }
+                node.appendChild(row);
+                this.bodyEl.appendChild(node);
+            }
+        }
+
         // ---- pick a match ----
         this.bodyEl.appendChild(
             el("div", "p3d-replays__section", "WATCH A MATCH"));
@@ -744,6 +878,13 @@ export default class ReplaysView {
         clipButton.disabled = shots.length === 0;
         clipButton.addEventListener("click", () => this.loadClip());
         actions.appendChild(clipButton);
+        const bestClipButton = el("button", "p3d-btn",
+            "BEST SHOT CLIP");
+        bestClipButton.type = "button";
+        bestClipButton.disabled = shots.length === 0;
+        bestClipButton.addEventListener("click", () =>
+            this.loadBestClip());
+        actions.appendChild(bestClipButton);
         const coachButton = el("button", "p3d-btn", "SHOT COACH");
         coachButton.type = "button";
         coachButton.addEventListener("click", () => this.loadCoach());
@@ -771,7 +912,12 @@ export default class ReplaysView {
             const frame = this.clip.frames[
                 Math.min(this.clipFrame, this.clip.frames.length - 1)];
             this.bodyEl.appendChild(
-                el("div", "p3d-replays__section", "SHOT CLIP"));
+                el("div", "p3d-replays__section",
+                    this.clip.isBest
+                        ? "BEST SHOT CLIP" +
+                            (Number.isFinite(this.clip.score)
+                                ? ` · ${this.clip.score}/100` : "")
+                        : "SHOT CLIP"));
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__line",
                     clipFrameText(this.clip, this.clipFrame)));

@@ -121,6 +121,14 @@ export default class ChallengesBoard {
         this.mine = [];
         this.state = "idle";
         this.error = null;
+        // True while the status line is showing the loading
+        // placeholder (2026-12-15 fix): _render used to write
+        // "Loading challenges…" and never clear it, so it sat
+        // above the loaded lists forever. The flag lets the
+        // next render replace exactly that placeholder - and
+        // only that placeholder, never an action message
+        // ("Could not join: …") set through _setStatus.
+        this._loadingStatus = false;
 
         // Joins in flight, by challenge id. A second click on
         // the same card while the first is unanswered would be
@@ -275,20 +283,32 @@ export default class ChallengesBoard {
         this.state = "loading";
         this._render();
 
-        const [open, mine] = await Promise.all([
-            this.challengeClient.list(),
-            this.challengeClient.mine()
-        ]);
+        // ChallengeClient's contract is never-throw, but the
+        // loading state must clear on EVERY exit - success,
+        // empty, refused, or a client that throws anyway -
+        // so a throw lands in the same error state as a
+        // refused request instead of leaving "Loading…" up.
+        let open;
+        let mine;
+        try {
+            [open, mine] = await Promise.all([
+                this.challengeClient.list(),
+                this.challengeClient.mine()
+            ]);
+        } catch {
+            open = { ok: false, reason: "REQUEST_FAILED" };
+            mine = { ok: false, challenges: [] };
+        }
 
-        if (!open.ok) {
+        if (!open || !open.ok) {
             this.state = "error";
-            this.error = open.reason || "REQUEST_FAILED";
+            this.error = (open && open.reason) || "REQUEST_FAILED";
             this._render();
             return { ok: false, reason: this.error };
         }
 
         this.challenges = open.challenges || [];
-        this.mine = mine.ok ? (mine.challenges || []) : [];
+        this.mine = mine && mine.ok ? (mine.challenges || []) : [];
         this.state = "idle";
         this.error = null;
         this._render();
@@ -462,6 +482,7 @@ export default class ChallengesBoard {
     }
 
     _setStatus(text) {
+        this._loadingStatus = false;
         this.status.textContent = text;
     }
 
@@ -545,10 +566,18 @@ export default class ChallengesBoard {
         }
 
         if (this.state === "loading") {
+            this._loadingStatus = true;
             this.status.textContent = "Loading challenges…";
         } else if (this.state === "error") {
+            this._loadingStatus = false;
             this.status.textContent =
                 `Could not load challenges: ${this.error}`;
+        } else if (this._loadingStatus) {
+            // Loaded (empty lists included): the placeholder
+            // has done its job. An action message set since
+            // cleared the flag in _setStatus and survives.
+            this._loadingStatus = false;
+            this.status.textContent = "";
         }
 
         const renderList = (grid, list, mine, emptyText) => {
