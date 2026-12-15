@@ -371,13 +371,14 @@ check("B7 the predicate is parameterised, never interpolated",
 // RE-BASELINED 2026-12-15 (P0-2 clubs persistence): 071 clubs persistence added deliberately; count 70 -> 71 files, highest 70 -> 71, sentinel 072, 009 still the only gap.
 // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
 // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
+// RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
 check("B8 no migration was added for this BY CP256 - 033 is "
     + "CP257's disposition subject",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 73 &&
+        return files.length === 74 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 
@@ -1024,7 +1025,7 @@ section("F. deduplication and recurrence");
             const files = fs
                 .readdirSync(path.join(ROOT, "database/migrations"))
                 .filter((f2) => f2.endsWith(".sql")).sort();
-            return files.length === 73 &&
+            return files.length === 74 &&
                 files[32] ===
                     "033_deposit_disposition_subject.sql";
         })());
