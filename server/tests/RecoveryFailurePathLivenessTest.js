@@ -682,13 +682,14 @@ section("A. Phases 1 & 5 - the fix is in the tree");
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     check("A12 THE STATE VOCABULARY IS UNTOUCHED: four states, "
         + "no new retry state, no migration added by this work",
         recovery.RETRYABLE_STATUSES.length === 2 &&
         recovery.TERMINAL_STATUSES.length === 2 &&
         !/'EXHAUSTED'/.test(rec) &&
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 74);
+            .filter((f) => f.endsWith(".sql")).length === 75);
 
     check("A13 NO REPLAY PROTECTION was added",
         !/replay|nonce/i.test(rec));

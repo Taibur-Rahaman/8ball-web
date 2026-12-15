@@ -1209,6 +1209,7 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     "059_level_tier_config.sql",
     "060_affiliate_tracking.sql",
     "061_badges_avatars.sql",
@@ -1224,7 +1225,8 @@ try {
     "071_clubs_persistence.sql",
     "072_notification_producers_deep_links.sql",
     "073_user_season_frames.sql",
-    "074_drills_persistence.sql"
+    "074_drills_persistence.sql",
+    "075_match_board_snapshots.sql"
     ]
 
     const concurrencyMigrations =

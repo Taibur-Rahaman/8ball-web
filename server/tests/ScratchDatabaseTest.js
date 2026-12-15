@@ -101,6 +101,7 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (Wave 13 merge): 072 notification producers/deep-links added deliberately; count 71 -> 72 files, highest 71 -> 72, sentinel 073, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // clubs / members / club challenges. No money table.
     "club_challenges",
     "club_members",
@@ -161,6 +162,9 @@ const EXPECTED_TABLES = [
     "influencer_settings",
     // 047: one row per finished league week.
     "league_weeks",
+    // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match
+    // board snapshots - one row per match, latest board.
+    "match_board_snapshots",
     "match_players",
     // 046: a player's report of a match, and the server's own
     // record of that match's shots. No money column in either.
@@ -325,6 +329,7 @@ const EXPECTED_TABLES = [
     "user_badges",
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 season
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
+    // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // tier-frame rewards, one row per player per season.
     // Cosmetic only; no money table.
     "user_season_frames",
@@ -688,7 +693,8 @@ const MIGRATIONS = [
     "071_clubs_persistence.sql",
     "072_notification_producers_deep_links.sql",
     "073_user_season_frames.sql",
-    "074_drills_persistence.sql"
+    "074_drills_persistence.sql",
+    "075_match_board_snapshots.sql"
 ]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1063,6 +1069,8 @@ try {
         "idx_friendships_addressee",
         "idx_friendships_pair",
         "idx_friendships_requester",
+        // 075 (Wave 17): stranded sweep scans by age.
+        "idx_match_board_snapshots_updated",
         "idx_match_players_match",
         "idx_match_players_user",
         // 046: one report per player per match, the open-first
