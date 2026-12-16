@@ -19,12 +19,19 @@
 //   both players abandoned a TOURNAMENT bracket match (P1F-81)
 //                          -> TournamentService
 //                               .cancelForDoubleAbandonment()
+//   crash-stranded match (CP63) -> MatchVoidService.voidMatch()
+//   crash-stranded TOURNAMENT bracket match (Wave 19)
+//                          -> TournamentService
+//                               .cancelForStrandedMatch()
 //
 // A bracket match holds no match escrow - its entry fees live in
 // the tournament pool - so the two-escrow void can never succeed
 // for it. The product decision is to cancel the whole tournament
-// and refund every entrant, and only once BOTH players are past
-// their full grace.
+// and refund every entrant: for double abandonment only once BOTH
+// players are past their full grace, and for a stranded bracket
+// match once its activity is stale past the stranded threshold
+// with neither seat recorded as departed (before Wave 19 that
+// state refused the void forever and the pool stayed LOCKED).
 //
 // Both outcomes notify the socket layer through an INJECTED
 // callback - onMatchSettled and onMatchVoided respectively - so
@@ -44,9 +51,13 @@
 //
 // ---- WHAT THIS DELIBERATELY REFUSES TO DO ----
 //   * "Server restarted" is not "player forfeited". A PLAYING
-//     match with left_at IS NULL is never a candidate, however
-//     long it has been running and however empty poolGames is.
-//     There is no evidence anyone abandoned it.
+//     match with left_at IS NULL is never a FORFEIT candidate,
+//     however long it has been running and however empty
+//     poolGames is. There is no evidence anyone abandoned it.
+//     The only arm that may touch it is the stranded one (CP63 /
+//     Wave 19), after the full stale-activity threshold, and its
+//     outcomes are refunds - a void, or a tournament
+//     cancellation - never a winner.
 //   * Both players stale is never SETTLED. Choosing a winner
 //     there would be inventing a policy out of scheduler order.
 //     Since 17.11d it is VOIDED instead: the match ends with no
@@ -189,7 +200,9 @@ export const FIRST_TURN_TIMEOUT_MS = 90_000;
 
 /**
  * How long a PLAYING match may go with no resolved shot before
- * it is treated as CRASH-STRANDED and voided. (CP63)
+ * it is treated as CRASH-STRANDED and refunded - voided for a
+ * 1v1, whole-tournament cancellation for a bracket match
+ * (Wave 19). (CP63)
  *
  * ---- THE STATE THIS EXISTS FOR ----
  *
@@ -221,7 +234,10 @@ export const FIRST_TURN_TIMEOUT_MS = 90_000;
  * making the window so wide that money sits locked for hours.
  *
  * It is an ACCEPTED-RISK policy, not a proof. See the
- * multi-instance note on findStrandedMatches.
+ * multi-instance note on findStrandedMatches. The same threshold
+ * gates the stranded bracket cancellation: a false positive
+ * there refunds every entrant and takes no fee, so nobody loses
+ * money either - the tournament ends early, which is the cost.
  */
 export const STRANDED_MATCH_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -356,11 +372,14 @@ export const ABANDONMENT = {
     // concurrency, counted as skipped.
     ALREADY_VOIDED: "ALREADY_VOIDED",
 
-    // ---- TOURNAMENT DOUBLE ABANDONMENT (P1F-81) ----
+    // ---- TOURNAMENT CANCELLATION (P1F-81 + Wave 19) ----
     //
     // TOURNAMENT_CANCELLED is the success case: both players of a
-    // bracket match are past their full grace, the whole
-    // tournament was cancelled and every entrant refunded.
+    // bracket match are past their full grace - or, Wave 19, the
+    // bracket match is crash-stranded past the stale threshold -
+    // the whole tournament was cancelled and every entrant
+    // refunded. cancellationReason on the outcome/result says
+    // which trigger fired.
     //
     // AWAITING_GRACE: both players of a bracket match have left,
     // but at least one is still inside their own grace. Nothing is
@@ -496,6 +515,20 @@ export default class MatchAbandonmentService {
             deps.cancelTournament ||
             ((matchId, options) =>
                 TournamentService.cancelForDoubleAbandonment(
+                    matchId, options
+                ));
+
+        // ---- STRANDED BRACKET MATCH (Wave 19) ----
+        //
+        // The parallel seam for a crash-stranded bracket match,
+        // mirroring cancelTournament above and voidStrandedMatch
+        // beside voidMatch: a second door rather than a widened
+        // contract on the first, so existing cancelTournament
+        // stubs keep meaning double abandonment.
+        this.cancelStrandedTournament =
+            deps.cancelStrandedTournament ||
+            ((matchId, options) =>
+                TournamentService.cancelForStrandedMatch(
                     matchId, options
                 ));
 
@@ -639,8 +672,9 @@ export default class MatchAbandonmentService {
      * is the hardening path, and it needs a migration.
      *
      * Runs OUTSIDE any transaction, like the other two. The list
-     * is a hint; voidMatch re-checks every clause under the row
-     * lock before touching money.
+     * is a hint; voidMatch (1v1) or cancelForStrandedMatch
+     * (bracket) re-checks every clause under its locks before
+     * touching money.
      *
      * @param {string[]|null} onlyMatchIds - null in production.
      */
@@ -675,15 +709,73 @@ export default class MatchAbandonmentService {
     }
 
     /**
-     * Voids and refunds ONE crash-stranded match. (CP63)
+     * Refunds ONE crash-stranded match. (CP63 + Wave 19)
      *
      * Deliberately thin. It names no winner, reads no board and
      * consults no in-memory state - there is none to consult, and
      * nothing durable survives a crash that could identify a
-     * winner fairly. Every precondition is re-checked inside
-     * voidMatch's transaction under the match row lock.
+     * winner fairly. Every precondition is re-checked inside the
+     * money transaction under its locks.
+     *
+     * A TOURNAMENT bracket match cannot take the void: it holds
+     * no match escrow, so voidMatch would refuse
+     * WRONG_PLAYER_COUNT on every sweep forever while the pool
+     * stayed LOCKED. It routes to whole-tournament cancellation
+     * instead (the P1F-81 outcome, on the CP63 trigger). The
+     * tournament_id read here is advisory routing only;
+     * cancelForStrandedMatch re-proves the whole precondition -
+     * PLAYING, exactly two seats, both left_at NULL, activity
+     * stale, tournament IN_PROGRESS - under its own locks.
      */
     async reconcileStrandedMatch(matchId) {
+
+        let snapshot;
+
+        try {
+            snapshot = await this._inspect(matchId);
+        } catch (error) {
+
+            this.logger.error(
+                `[abandon] stranded recovery FAILED ` +
+                `match=${matchId}: ${error.message} Escrows ` +
+                "remain LOCKED; the next sweep will retry."
+            );
+
+            return this._outcome(matchId, ABANDONMENT.FAILED, {
+                error: error.message
+            });
+
+        }
+
+        if (snapshot && snapshot.tournamentId) {
+
+            // Same GAMEOVER INTERLOCK as the tournament branch of
+            // reconcileMatch: a game this process has already
+            // decided belongs to normal settlement, never to a
+            // cancellation. (A gameOver board SNAPSHOT is a
+            // different thing and stays fail-closed: nothing here
+            // settles from it, the refund proceeds.)
+            const decided = this.poolGames.get(matchId);
+
+            if (
+                decided && decided.rules &&
+                decided.rules.gameOver === true
+            ) {
+                return this._outcome(
+                    matchId, ABANDONMENT.LIVE_GAME_OVER, {
+                        tournamentId: snapshot.tournamentId
+                    }
+                );
+            }
+
+            return this._cancelTournament(
+                matchId,
+                snapshot.tournamentId,
+                snapshot.players,
+                "STRANDED"
+            );
+
+        }
 
         try {
 
@@ -1065,7 +1157,8 @@ export default class MatchAbandonmentService {
     async _inspect(matchId) {
 
         const match = await this.db.query(
-            "SELECT id, status FROM matches WHERE id = $1",
+            "SELECT id, status, tournament_id FROM matches " +
+            "WHERE id = $1",
             [matchId]
         );
 
@@ -1097,9 +1190,15 @@ export default class MatchAbandonmentService {
             [matchId, this.graceMs]
         );
 
-        const tournamentId = players.rows.length > 0
-            ? (players.rows[0].tournament_id ?? null)
-            : null;
+        // From the match row itself, so routing still sees the
+        // tournament when the seat rows are missing or malformed
+        // (the cancellation then refuses WRONG_PLAYER_COUNT under
+        // its locks instead of the match falling to the void).
+        const tournamentId =
+            match.rows[0].tournament_id ??
+            (players.rows.length > 0
+                ? (players.rows[0].tournament_id ?? null)
+                : null);
 
         return {
             matchId,
@@ -1621,10 +1720,18 @@ export default class MatchAbandonmentService {
             // `voided` because a refund really did happen, and
             // separately here so "the server lost a board" is
             // visible without parsing outcomes. (CP63)
+            //
+            // Wave 19 semantics: `stranded` counts stranded
+            // RECOVERIES - a stranded 1v1 void AND a stranded
+            // bracket tournament cancellation. The latter is not
+            // counted in `voided` (no match escrow was voided;
+            // the pool was refunded), it is counted in
+            // `tournamentCancelled` below as well.
             stranded: 0,
 
-            // P1F-81: whole tournaments cancelled because both
-            // players of a bracket match abandoned it.
+            // P1F-81 + Wave 19: whole tournaments cancelled
+            // because both players of a bracket match abandoned
+            // it, or because a bracket match was crash-stranded.
             tournamentCancelled: 0,
 
             failed: 0,
@@ -1810,6 +1917,17 @@ export default class MatchAbandonmentService {
                 summary.voided += 1;
                 summary.stranded += 1;
 
+            } else if (
+                result.reason === ABANDONMENT.TOURNAMENT_CANCELLED
+            ) {
+
+                // Wave 19: a stranded bracket recovery. Counted
+                // in `tournamentCancelled` (the money outcome)
+                // and in `stranded` (the trigger), NOT in
+                // `voided` - no match escrow was voided.
+                summary.tournamentCancelled += 1;
+                summary.stranded += 1;
+
             } else if (result.reason === ABANDONMENT.FAILED) {
                 summary.failed += 1;
             } else {
@@ -1936,37 +2054,56 @@ export default class MatchAbandonmentService {
     }
 
     /**
-     * Both players of a tournament bracket match are past their
-     * full grace: cancel the tournament and refund every entrant.
-     * (P1F-81)
+     * A tournament bracket match cannot resolve - both players
+     * past their full grace (P1F-81), or crash-stranded past the
+     * stale threshold (Wave 19): cancel the tournament and refund
+     * every entrant.
      *
      * Delegated in full, like _void. TournamentService re-checks
-     * every precondition - the match still PLAYING, BOTH left_at
-     * past this.graceMs, the tournament IN_PROGRESS - inside its own
-     * transaction under its own locks, so everything decided above
-     * is advisory. A reconnect between here and there produces a
-     * refusal, not a wrong refund.
+     * every precondition - the match still PLAYING, the trigger's
+     * seat/activity condition, the tournament IN_PROGRESS - inside
+     * its own transaction under its own locks, so everything
+     * decided above is advisory. A reconnect between here and
+     * there produces a refusal, not a wrong refund.
      *
      * Notified ONLY on a fresh, committed cancellation. A refusal
      * or a repeat notifies nobody, so a second sweep or a second
      * process can never announce the same cancellation twice.
+     *
+     * @param {string} [trigger] - "BOTH_ABANDONED" (default, the
+     *   P1F-81 path, unchanged) or "STRANDED" (Wave 19).
      */
-    async _cancelTournament(matchId, tournamentId, stalePlayers) {
+    async _cancelTournament(
+        matchId, tournamentId, stalePlayers, trigger = "BOTH_ABANDONED"
+    ) {
+
+        const stranded = trigger === "STRANDED";
 
         this.logger.warn(
-            `[abandon] match=${matchId}: BOTH players abandoned a ` +
-            `bracket match of tournament=${tournamentId} - ` +
-            "cancelling the tournament and refunding every entrant."
+            stranded
+                ? `[abandon] match=${matchId}: bracket match of ` +
+                  `tournament=${tournamentId} is crash-stranded - ` +
+                  "cancelling the tournament and refunding every " +
+                  "entrant."
+                : `[abandon] match=${matchId}: BOTH players ` +
+                  "abandoned a bracket match of " +
+                  `tournament=${tournamentId} - cancelling the ` +
+                  "tournament and refunding every entrant."
         );
 
         let result;
 
         try {
 
-            result = await this.cancelTournament(matchId, {
-                graceMs: this.graceMs,
-                db: this.db
-            });
+            result = stranded
+                ? await this.cancelStrandedTournament(matchId, {
+                    staleMs: this.strandedTimeoutMs,
+                    db: this.db
+                })
+                : await this.cancelTournament(matchId, {
+                    graceMs: this.graceMs,
+                    db: this.db
+                });
 
         } catch (error) {
 
@@ -2025,6 +2162,10 @@ export default class MatchAbandonmentService {
 
         return this._outcome(matchId, ABANDONMENT.TOURNAMENT_CANCELLED, {
             tournamentId: result.tournamentId,
+            cancellationReason: result.cancellationReason ||
+                (stranded
+                    ? "STRANDED_MATCH"
+                    : "BOTH_PLAYERS_ABANDONED"),
             cancelledMatchIds: result.cancelledMatchIds,
             refundedPlayers: result.refundedPlayers,
             refundedUnits: result.refundedUnits,

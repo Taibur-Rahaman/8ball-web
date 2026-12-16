@@ -3360,10 +3360,11 @@ const matchAbandonment = new MatchAbandonmentService({
 
     },
 
-    // ---- TOURNAMENT DOUBLE ABANDONMENT (P1F-81) ----
+    // ---- TOURNAMENT CANCELLATION (P1F-81 + Wave 19) ----
     //
-    // Called by MatchAbandonmentService only AFTER
-    // TournamentService.cancelForDoubleAbandonment has COMMITTED -
+    // Called by MatchAbandonmentService only AFTER the
+    // TournamentService cancellation (double abandonment, or a
+    // crash-stranded bracket match) has COMMITTED -
     // never for a refusal or a repeat. Everything here is
     // notification and in-memory cleanup; the money and every
     // status are already durable, so nothing below can undo or
@@ -3387,7 +3388,11 @@ const matchAbandonment = new MatchAbandonmentService({
 
         const payload = {
             tournamentId,
-            reason: "BOTH_PLAYERS_ABANDONED",
+            // Which trigger cancelled it, from the committed
+            // result; the double-abandonment value is the default
+            // so older results keep the exact payload they had.
+            reason: result.cancellationReason ||
+                "BOTH_PLAYERS_ABANDONED",
             cancelledMatchIds
         };
 
@@ -3453,8 +3458,8 @@ const matchAbandonment = new MatchAbandonmentService({
         }
 
         console.log(
-            `[tournament] ${tournamentId} cancelled - both players ` +
-            "abandoned a bracket match. " +
+            `[tournament] ${tournamentId} cancelled - ` +
+            `${payload.reason}. ` +
             `matches=${cancelledMatchIds.length} ` +
             `refunded=${result.refundedPlayers}`
         );

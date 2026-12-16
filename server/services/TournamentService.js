@@ -1861,7 +1861,8 @@ export default class TournamentService {
             // matches kept running - and settlement and advancement
             // could then still act on a CANCELLED tournament
             // (P1F-78 G1-G3). A started tournament is cancelled only
-            // by cancelForDoubleAbandonment(), which terminates its
+            // by cancelForDoubleAbandonment() /
+            // cancelForStrandedMatch(), which terminate its
             // live matches in the same transaction.
             //
             // A bracket exists exactly when start() committed, so it
@@ -2034,7 +2035,8 @@ export default class TournamentService {
     }
 
     // ---------------------------------------------------------
-    // DOUBLE ABANDONMENT (P1F-81)
+    // DOUBLE ABANDONMENT (P1F-81) + STRANDED BRACKET MATCH
+    // (Wave 19, 2026-12-16)
     // ---------------------------------------------------------
 
     /**
@@ -2083,6 +2085,15 @@ export default class TournamentService {
      * refuses the cancellation; a reconnect after it blocks on
      * those rows until this commits.
      *
+     * cancelForStrandedMatch() below runs this SAME transaction
+     * (via _cancelForTriggerMatch) with the stranded precondition
+     * substituted at step 2 - exactly two seats, BOTH left_at
+     * IS NULL, last_activity_at non-NULL and stale by staleMs -
+     * and a stranded/server-restart ledger description. Only the
+     * precondition, the description and cancellationReason vary;
+     * the locks, the refunds and every status write are shared,
+     * so the two triggers can never drift apart on money.
+     *
      * @param {string} matchId - the bracket match both players left
      * @param {object} options
      * @param {number} options.graceMs - REQUIRED, positive. How long
@@ -2091,6 +2102,7 @@ export default class TournamentService {
      * @returns {Promise<object>}
      *   success:
      *     { success: true, alreadyCancelled: false, tournamentId,
+     *       cancellationReason: "BOTH_PLAYERS_ABANDONED",
      *       cancelledMatchIds, refundedPlayers, refundedUnits,
      *       entrantIds }
      *   repeated:
@@ -2118,6 +2130,93 @@ export default class TournamentService {
                 "numeric graceMs."
             );
         }
+
+        return TournamentService._cancelForTriggerMatch(matchId, {
+            trigger: "BOTH_ABANDONED",
+            windowMs: graceMs,
+            db
+        });
+
+    }
+
+    /**
+     * Cancels a RUNNING tournament because one of its bracket
+     * matches is crash-stranded, and refunds every entrant.
+     * (Wave 19, 2026-12-16)
+     *
+     * The state: the trigger match is PLAYING, NEITHER seat has
+     * left_at (a crash writes none), last_activity_at is non-NULL
+     * and stale by staleMs, and nobody reconnected. The stranded
+     * sweep discovers it, but the two-escrow void can never
+     * succeed for a bracket match - it holds no match escrow, the
+     * entry fees live in the tournament pool - so before this
+     * method it refused forever and every entrant's pool escrow
+     * stayed LOCKED with the tournament IN_PROGRESS.
+     *
+     * The fix is a composition of two decided policies, not a new
+     * one: stranded means refund, never forfeit (CP63), and a
+     * bracket match that cannot resolve cancels the whole
+     * tournament and refunds every entrant (P1F-81). No winner is
+     * derived - in particular a gameOver board snapshot is NOT
+     * settled from; that stays fail-closed policy.
+     *
+     * Every precondition is re-proved under the same locks as
+     * cancelForDoubleAbandonment (see _cancelForTriggerMatch).
+     * Fresh or NULL activity, or ANY left_at set, refuses
+     * NOT_STRANDED and moves nothing: a seat with left_at belongs
+     * to the abandonment arms, which is what keeps this arm
+     * disjoint from them.
+     *
+     * @param {string} matchId - the stranded bracket match
+     * @param {object} options
+     * @param {number} options.staleMs - REQUIRED, positive. How
+     *   old last_activity_at must be.
+     * @param {object} [options.db] - pool, for tests.
+     * @returns {Promise<object>} the cancelForDoubleAbandonment
+     *   shapes, with cancellationReason "STRANDED_MATCH" on a
+     *   fresh (and on a repeated) cancellation; refusals add
+     *   NOT_STRANDED to the reason list.
+     */
+    static async cancelForStrandedMatch(matchId, {
+        staleMs,
+        db = pool
+    } = {}) {
+
+        // No default, mirroring graceMs above: a zero window
+        // would cancel a tournament over a match that merely had
+        // not resolved a shot yet.
+        if (!Number.isFinite(staleMs) || staleMs <= 0) {
+            throw new Error(
+                "cancelForStrandedMatch requires a positive " +
+                "numeric staleMs."
+            );
+        }
+
+        return TournamentService._cancelForTriggerMatch(matchId, {
+            trigger: "STRANDED",
+            windowMs: staleMs,
+            db
+        });
+
+    }
+
+    /**
+     * The ONE trigger-match cancellation transaction, shared by
+     * cancelForDoubleAbandonment and cancelForStrandedMatch.
+     * `trigger` selects only the step-2 precondition, the ledger
+     * description and cancellationReason; everything that moves
+     * money or writes a status is identical for both.
+     */
+    static async _cancelForTriggerMatch(matchId, {
+        trigger,
+        windowMs,
+        db = pool
+    }) {
+
+        const stranded = trigger === "STRANDED";
+        const cancellationReason = stranded
+            ? "STRANDED_MATCH"
+            : "BOTH_PLAYERS_ABANDONED";
 
         if (!matchId) {
             return { success: false, reason: "MATCH_NOT_FOUND" };
@@ -2194,7 +2293,8 @@ export default class TournamentService {
 
                 if (row.tournament_status === "CANCELLED") {
                     return TournamentService._alreadyCancelled(
-                        tournamentId);
+                        tournamentId,
+                        stranded ? cancellationReason : null);
                 }
 
                 return {
@@ -2210,6 +2310,7 @@ export default class TournamentService {
                 `
                 SELECT
                     user_id,
+                    left_at,
                     (
                         left_at IS NOT NULL
                         AND left_at <
@@ -2221,7 +2322,7 @@ export default class TournamentService {
                 ORDER BY user_id ASC
                 FOR UPDATE
                 `,
-                [triggerId, graceMs]
+                [triggerId, windowMs]
             );
 
             if (playerResult.rows.length !== 2) {
@@ -2233,7 +2334,49 @@ export default class TournamentService {
                 };
             }
 
-            if (!playerResult.rows.every((p) => p.stale === true)) {
+            if (stranded) {
+
+                // The stranded precondition, re-proved under the
+                // locks step 1 (the match row) and step 2 (the
+                // seats) already hold, against PostgreSQL NOW().
+                // ANY left_at set means a seat is recorded as
+                // departed and the abandonment arms own this
+                // match; fresh or NULL activity means it is not
+                // stranded. Either way: refuse, move nothing.
+                const activity = await client.query(
+                    `
+                    SELECT (
+                        last_activity_at IS NOT NULL
+                        AND last_activity_at <
+                            NOW() - ($2::bigint *
+                                     INTERVAL '1 millisecond')
+                    ) AS activity_stale
+                    FROM matches
+                    WHERE id = $1
+                    `,
+                    [triggerId, windowMs]
+                );
+
+                const departed = playerResult.rows.filter(
+                    (p) => p.left_at !== null &&
+                        p.left_at !== undefined).length;
+                const activityStale =
+                    activity.rows.length > 0 &&
+                    activity.rows[0].activity_stale === true;
+
+                if (departed !== 0 || !activityStale) {
+                    await client.query("ROLLBACK");
+                    return {
+                        success: false,
+                        reason: "NOT_STRANDED",
+                        departed,
+                        activityStale
+                    };
+                }
+
+            } else if (
+                !playerResult.rows.every((p) => p.stale === true)
+            ) {
                 await client.query("ROLLBACK");
                 return {
                     success: false,
@@ -2267,7 +2410,8 @@ export default class TournamentService {
             if (tournament.status === "CANCELLED") {
                 await client.query("ROLLBACK");
                 return TournamentService._alreadyCancelled(
-                    tournamentId);
+                    tournamentId,
+                    stranded ? cancellationReason : null);
             }
 
             if (tournament.status !== "IN_PROGRESS") {
@@ -2323,8 +2467,13 @@ export default class TournamentService {
             } = await TournamentService._refundLockedTournamentEscrows(
                 client,
                 tournamentId,
-                "Tournament cancelled: both players abandoned a " +
-                "bracket match; entry fee refunded."
+                stranded
+                    ? "Tournament cancelled: a bracket match was " +
+                      "stranded after a server restart and nobody " +
+                      "reconnected; entry fee refunded."
+                    : "Tournament cancelled: both players " +
+                      "abandoned a bracket match; entry fee " +
+                      "refunded."
             );
 
             // ---- 7. terminal tournament, withdrawn players ----
@@ -2376,6 +2525,7 @@ export default class TournamentService {
                 success: true,
                 alreadyCancelled: false,
                 tournamentId,
+                cancellationReason,
                 cancelledMatchIds,
                 refundedPlayers,
                 refundedUnits,
@@ -2396,12 +2546,20 @@ export default class TournamentService {
 
     }
 
-    /** The stable repeated-cancellation answer. Moves nothing. */
-    static _alreadyCancelled(tournamentId) {
+    /**
+     * The stable repeated-cancellation answer. Moves nothing.
+     * cancellationReason is carried only when the caller names
+     * one (the stranded trigger); the double-abandonment repeat
+     * shape is exactly what it was before Wave 19.
+     */
+    static _alreadyCancelled(tournamentId, cancellationReason = null) {
         return {
             success: true,
             alreadyCancelled: true,
             tournamentId,
+            ...(cancellationReason
+                ? { cancellationReason }
+                : {}),
             cancelledMatchIds: [],
             refundedPlayers: 0,
             refundedUnits: 0,

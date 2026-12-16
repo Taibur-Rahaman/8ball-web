@@ -91,7 +91,16 @@ export const VOID_RESULT = {
  * Nothing durable survives a crash that could name a winner.
  * currentPlayerId, the board and the shot state are all
  * process-local. Refunding both stakes is the only outcome that
- * can be justified from what the database still knows.
+ * can be justified from what the database still knows. A board
+ * snapshot does not change this: a gameOver snapshot on a
+ * PLAYING row is refused, never settled from (fail-closed
+ * policy, Wave 18/19).
+ *
+ * A stranded TOURNAMENT bracket match never reaches this file:
+ * it holds no match escrow, so the two-escrow precondition below
+ * could only refuse it forever. MatchAbandonmentService routes
+ * it to TournamentService.cancelForStrandedMatch instead
+ * (Wave 19), which refunds the whole pool.
  */
 export const VOID_REASON = {
     BOTH_ABANDONED: "BOTH_ABANDONED",

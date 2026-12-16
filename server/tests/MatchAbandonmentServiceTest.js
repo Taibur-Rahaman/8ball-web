@@ -93,12 +93,19 @@ function makeDb(matches, { now = () => Date.now() } = {}) {
 
             }
 
-            // Match row
-            if (/SELECT id, status\s+FROM matches/.test(sql)) {
+            // Match row. Wave 19 (2026-12-16): _inspect also
+            // selects tournament_id (stranded bracket routing);
+            // the stub answers it, null for these 1v1 fixtures.
+            if (/SELECT id, status, tournament_id\s+FROM matches/
+                .test(sql)) {
                 const m = matches[params[0]];
                 return {
                     rows: m
-                        ? [{ id: m.id, status: m.status }]
+                        ? [{
+                            id: m.id,
+                            status: m.status,
+                            tournament_id: m.tournament_id ?? null
+                        }]
                         : []
                 };
             }
