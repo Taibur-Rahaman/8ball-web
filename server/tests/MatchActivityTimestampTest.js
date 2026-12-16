@@ -521,16 +521,28 @@ section("F. the in-memory mirror (CP53)");
         /const matchTurnStamps = new Map\(\)/.test(serverSrc),
         "a live-match-scoped map, like poolGames beside it");
 
-    // Created where matches are created. poolGames.set has one
-    // call site; the stamp must sit with it, not somewhere that
-    // merely usually runs.
+    // Created where matches are created. poolGames.set had one
+    // call site until Wave 18 (2026-12-16) added the restart
+    // restore as the second; the stamp must sit with BOTH, not
+    // somewhere that merely usually runs. Dated pin update:
+    // exactly two board insertions, exactly two stamp
+    // insertions, and the restore helper contains one of each.
     const setAt = serverSrc.indexOf("poolGames.set(");
     const stampAt = serverSrc.indexOf("matchTurnStamps.set(");
+    const restoreAt = serverSrc.indexOf(
+        "async function doRestorePlayingMatch(");
+    const restoreBlock = restoreAt > -1
+        ? blockAt(serverSrc, restoreAt) : "";
 
-    check("F2 the mirror is created at the ONE poolGames.set",
+    check("F2 the mirror is created at BOTH poolGames.set sites " +
+        "(ready + Wave 18 restore)",
         setAt > -1 && stampAt > setAt &&
-        (serverSrc.match(/poolGames\.set\(/g) || []).length === 1,
-        `set@${setAt} stamp@${stampAt}`);
+        (serverSrc.match(/poolGames\.set\(/g) || []).length === 2 &&
+        (serverSrc.match(/matchTurnStamps\.set\(/g) || [])
+            .length === 2 &&
+        restoreBlock.includes("poolGames.set(matchId, game)") &&
+        restoreBlock.includes("matchTurnStamps.set(matchId, {"),
+        `set@${setAt} stamp@${stampAt} restore@${restoreAt}`);
 
     check("F3 both fields start from ONE clock reading",
         /const startedAt = Date\.now\(\);[\s\S]{0,200}?matchTurnStamps\.set\(\s*matchId,\s*\{\s*startedAt,\s*lastActivityAt: startedAt/
@@ -605,13 +617,25 @@ section("F. the in-memory mirror (CP53)");
         !/\bawait\b/.test(reader),
         "the whole point of the mirror");
 
-    // Restart safety: nothing is reconstructed.
+    // Restart safety: nothing is reconstructed AT BOOT.
+    // Wave 18 (2026-12-16) dated pin update: the mirror is
+    // now also created by the connect-time restart restore
+    // (second set, inside doRestorePlayingMatch - see F2),
+    // but there is still no boot scan: startServer never
+    // calls the restore, so a restart alone arms no clock
+    // and stranded PLAYING matches stay the durable sweep's
+    // job until a seated player reconnects.
     check("F10 no boot-time rehydration of the mirror",
         (serverSrc.match(/matchTurnStamps\.set\(/g) || [])
-            .length === 1,
-        "after a restart both maps are empty and a reconnect " +
-        "finds no live game - stranded PLAYING matches stay the " +
-        "durable sweep's job");
+            .length === 2 &&
+        restoreBlock.includes("matchTurnStamps.set(matchId, {") &&
+        !serverSrc.slice(
+            serverSrc.indexOf("export function startServer("),
+            serverSrc.indexOf("export function startServer(") +
+                20000)
+            .includes("restorePlayingMatchAfterRestart"),
+        "after a restart both maps are empty until a seated " +
+        "player reconnects and the snapshot restore succeeds");
 }
 
 // ============================================================

@@ -698,9 +698,21 @@ section("H. the handler does not move money or set timers");
         /socketId:\s*socket\.id/.test(block)
     );
 
+    // Wave 18 (2026-12-16) dated pin update: the restart
+    // restore resets presence from live sockets on the
+    // REBUILT board (the snapshot's disconnected set is stale
+    // by design), which is the one legitimate
+    // markDisconnected caller in server.js. It is not a
+    // disconnect path - H6 above still pins the disconnect
+    // handler itself - and it must stay inside the restore
+    // helper, exactly once.
     check(
-        "H8 no other markDisconnected caller crept into server.js",
-        (serverSrc.match(/markDisconnected/g) || []).length === 0,
+        "H8 the only markDisconnected caller is the Wave 18 " +
+        "restore presence reset",
+        (serverSrc.match(/markDisconnected/g) || []).length === 1 &&
+        blockAt(serverSrc, serverSrc.indexOf(
+            "async function doRestorePlayingMatch("))
+            .includes("game.markDisconnected(userId)"),
         String((serverSrc.match(/markDisconnected/g) || []).length)
     );
 }

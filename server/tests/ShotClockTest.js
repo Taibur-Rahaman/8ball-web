@@ -589,11 +589,18 @@ const handler = (event) => blockAt(
         `socket\\.on\\(\\s*"${event.replace(/[.:]/g, "\\$&")}"`)));
 
 {
+    // Wave 18 (2026-12-16) dated pin update: the restart
+    // restore is the second mirror/clock creation site. Both
+    // sites must create the clock with the stamps, in the same
+    // shape - a restored match with a mirror but no clock (or
+    // the reverse) would strand its turn.
     check("F1 every live match gets its clock where its mirror is "
-        + "made - the one matchTurnStamps.set",
-        (SERVER.match(/matchTurnStamps\.set\(/g) || []).length === 1 &&
+        + "made - both matchTurnStamps.set sites (ready + restore)",
+        (SERVER.match(/matchTurnStamps\.set\(/g) || []).length === 2 &&
         /matchTurnStamps\.set\(matchId, \{\s*startedAt,\s*lastActivityAt: startedAt,\s*clock: createShotClock\(/
-            .test(SERVER));
+            .test(SERVER) &&
+        fn("doRestorePlayingMatch").includes(
+            "clock: createShotClock(matchId, orderedUserIds)"));
 
     check("F2 every teardown stops it: forgetMatchTurnStamps stops "
         + "the clock before dropping the entry",

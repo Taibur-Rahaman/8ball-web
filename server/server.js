@@ -19,7 +19,8 @@ import pgPool from "./config/database.js";
 import { handleSocketDisconnect } from "./net/handleDisconnect.js";
 import {
     recordPlayerLeft,
-    clearPlayerLeft
+    clearPlayerLeft,
+    matchPresenceLockKey
 } from "./net/playerPresence.js";
 import PlayerDisconnectGrace from "./net/PlayerDisconnectGrace.js";
 import MatchAbandonmentService, {
@@ -109,8 +110,11 @@ import {
 import { createDrillsRouter } from "./routes/drills.routes.js";
 import FairPlayService from "./services/FairPlayService.js";
 import ShotRecorder from "./services/ShotRecorder.js";
-import { BoardSnapshotStore }
-    from "./services/BoardSnapshotService.js";
+import {
+    BoardSnapshotStore,
+    restoreBoardSnapshot,
+    snapshotRefusal
+} from "./services/BoardSnapshotService.js";
 // The ONE shot-stats feed (2026-12-12, cross-workstream
 // issue 7): settlePaidMatch summarises the recorder through
 // this, and the drill feed's consumer lives in
@@ -410,17 +414,26 @@ const poolGames = new Map();
  *
  * ---- WHY THAT IS SAFE ----
  *
- * poolGames.set has exactly ONE call site (the paidMatch:ready
- * handler) and poolGames is NEVER rebuilt from the database on
- * boot. So a live entry in poolGames means THIS process watched
- * that match start, and can therefore know when its clock
- * started without asking anyone.
+ * poolGames.set has exactly TWO call sites: the
+ * paidMatch:ready handler (a match starting) and
+ * restorePlayingMatchAfterRestart (Wave 18: a PLAYING match
+ * whose board snapshot survived a restart, rebuilt when a
+ * seated player reconnects). poolGames is NEVER rebuilt at
+ * boot - there is no startup scan, so a restart alone arms no
+ * clock and no grace timer for absent players. A live entry
+ * therefore means this process either watched the match start
+ * or rebuilt it from its snapshot under the match row lock,
+ * and in both cases it knows the stamps it wrote: the ready
+ * path mirrors the columns it just wrote, the restore path
+ * reads started_at from the row and stamps lastActivityAt
+ * with the activity bump it commits in the same transaction.
  *
- * After a restart both maps are empty, a reconnect finds no live
- * game and returns before reaching any of this. Nothing is
- * reconstructed and nothing is guessed - stranded PLAYING
- * matches remain the durable reconciliation sweep's job, exactly
- * as before.
+ * After a restart both maps are empty until a seated player
+ * reconnects and the restore succeeds. A reconnect that
+ * cannot restore (no snapshot, a refused snapshot, a match no
+ * longer PLAYING) finds no live game and returns before
+ * reaching any of this, exactly as before Wave 18 - those
+ * matches remain the durable reconciliation sweep's job.
  *
  * ---- WHAT THIS IS NOT ----
  *
@@ -1325,8 +1338,12 @@ const shotRecorder = new ShotRecorder();
 // throws and is never awaited: a failed write (pre-075
 // table missing, database hiccup) loses restart recovery
 // for that mutation and nothing else - it must never block
-// or roll back gameplay or money. Nothing reads the table
-// yet; restore-on-rehydrate is part (b).
+// or roll back gameplay or money. Wave 18 (part b) reads
+// the table in exactly one place:
+// restorePlayingMatchAfterRestart, reached only from
+// rehydratePlayingMatch when a seated player reconnects to
+// a PLAYING match this process does not hold. There is
+// deliberately no boot scan (see that helper).
 const boardSnapshots = new BoardSnapshotStore(pgPool);
 
 // ---- WS5 (2026-12-12): seasons, missions, clubs, replays, drills ----
@@ -3642,6 +3659,491 @@ async function reportTerminalOutcome(socket, matchId) {
 }
 
 // ============================================================
+// RESTART BOARD RESTORE (Wave 18, 2026-12-16)
+// ============================================================
+//
+// Server-restart board recovery, part (b): restore ON
+// CONNECT only. Wave 17 persisted a board snapshot at every
+// mutation; this is the one production reader. It is reached
+// only from rehydratePlayingMatch below, when a seated player
+// reconnects to a PLAYING match this process does not hold -
+// the state a restart leaves behind.
+//
+// ---- DELIBERATE NON-GOAL: NO BOOT SCAN ----
+// Nothing here runs at startup. Restoring every PLAYING match
+// at boot would arm shot clocks and disconnect-grace timers
+// for absent players and could move money (grace expiry,
+// idle forfeit) with nobody present to play. A match nobody
+// reconnects to stays exactly where the durable sweep arms
+// already put it: abandoned (left_at stale -> forfeit),
+// stranded (no left_at, activity stale -> void + refund),
+// or idle. Restore changes none of that policy; it only
+// gives a returning player their board back before those
+// arms' windows close, and refreshes the timestamps those
+// arms read so a just-restored match is not instantly
+// discoverable by them.
+//
+// ---- FAIL-CLOSED, ALWAYS ----
+// No snapshot, a snapshot this build refuses, a snapshot for
+// other seats, a gameOver snapshot on a PLAYING row (an
+// interrupted settlement - restoring it would resurrect a
+// decided game; settling it from here would invent a money
+// path), a match no longer PLAYING: every one returns
+// { ok: false, reason } having inserted nothing and moved no
+// money. The caller then behaves exactly as it did before
+// Wave 18 - log, no emit, lobby. This helper never throws.
+//
+// ---- THE INTERLOCKS, AND WHY EACH IS LOAD-BEARING ----
+// (1) Lock order: presence advisory lock, then the matches
+//     row FOR UPDATE, then the seats FOR UPDATE. That is the
+//     order MatchAbandonmentService.reconcileMatch (advisory
+//     -> settle/void -> matches -> seats) and
+//     recordPlayerLeft (advisory -> seat) already take, so
+//     restore serialises against them instead of deadlocking.
+//     Settlement and void both re-check status under the
+//     matches row lock (MatchSettlementService,
+//     MatchVoidService), so holding it across the status
+//     re-check, snapshot load, board rebuild and map
+//     insertion means a concurrent settle/void either
+//     committed first (status is no longer PLAYING here ->
+//     refuse) or waits, then re-reads the refreshed
+//     activity/left_at this transaction commits and refuses
+//     on its own guard, cleaning the maps via its own path
+//     if it ever does proceed.
+// (2) matches.last_activity_at is bumped to NOW() in the
+//     same transaction. Without it the stranded and idle
+//     arms, reading pre-crash activity, could void/forfeit
+//     a match that was just handed back to its players.
+// (3) Presence is re-derived from onlinePlayers, never from
+//     the snapshot's disconnected set (stale by design -
+//     connect/disconnect are not snapshot hooks). A seat
+//     with a live socket gets left_at cleared; an absent
+//     seat gets left_at = NOW() - a FRESH grace window
+//     measured from the restore, not from before the crash -
+//     and, after COMMIT, a grace timer. The fresh left_at
+//     also keeps the stranded arm disjoint (it requires no
+//     left_at at all) while the abandoned arm measures from
+//     the restore.
+// (4) Single-flight per matchId: both players reconnecting
+//     at once share one restore promise and one board.
+//     Insertion additionally re-checks the maps are still
+//     absent, so a paidMatch:ready that landed meanwhile is
+//     never overwritten.
+// (5) The session's currentTurn is the restored game's
+//     currentUserId, not createPaidGameSession's seat-1
+//     default; the turn stamps carry the row's started_at
+//     and the restore instant, with a fresh, unstarted shot
+//     clock - pool:syncState's noteTableReady starts it when
+//     both tables report, and the table-ready wait fallback
+//     arms the current turn if one never does, exactly as at
+//     match start.
+//
+// Display enrichments (cue skin, partner label, featured
+// badge) mirror the ready handler, best-effort, each behind
+// a SAVEPOINT: they run on the transaction's client, where
+// a failed cosmetic read would otherwise abort the whole
+// restore. A failure degrades display only, never the board.
+
+const restoreInFlight = new Map();
+
+function restorePlayingMatchAfterRestart(matchId, returningUserId) {
+
+    const existing = restoreInFlight.get(matchId);
+
+    if (existing) {
+        return existing;
+    }
+
+    const run = doRestorePlayingMatch(matchId, returningUserId)
+        .catch((error) => {
+
+            // doRestorePlayingMatch is written never to throw;
+            // this is the belt to that braces, because the
+            // caller is a fire-and-forget connection path.
+            console.error(
+                `[rehydrate] restore failed match=${matchId}: ` +
+                `${error && error.message}`);
+
+            return { ok: false, reason: "RESTORE_FAILED" };
+
+        })
+        .finally(() => {
+
+            if (restoreInFlight.get(matchId) === run) {
+                restoreInFlight.delete(matchId);
+            }
+
+        });
+
+    restoreInFlight.set(matchId, run);
+
+    return run;
+
+}
+
+async function enrichRestoredPlayers(client, matchId, players) {
+
+    const attempt = async (label, fn) => {
+
+        await client.query("SAVEPOINT wave18_enrich");
+
+        try {
+            await fn();
+            await client.query("RELEASE SAVEPOINT wave18_enrich");
+        } catch (error) {
+
+            await client.query(
+                "ROLLBACK TO SAVEPOINT wave18_enrich")
+                .catch(() => {});
+
+            console.error(
+                `[rehydrate] ${label} unavailable ` +
+                `match=${matchId}: ${error.message}`);
+
+        }
+
+    };
+
+    await attempt("cues", async () => {
+
+        const cues = await CueSkinService.equippedFor(
+            client, players.map((p) => p.user_id));
+
+        for (const p of players) {
+            p.cue_skin = cues.get(p.user_id);
+        }
+
+    });
+
+    await attempt("partner", async () => {
+
+        const config = await getInfluencerConfig(client);
+
+        for (const p of players) {
+            p.partner_badge_label = config.badgeLabel || null;
+        }
+
+    });
+
+    await attempt("badges", async () => {
+
+        const featured = await BadgeService
+            .featuredBadgeForUsers(
+                client, players.map((p) => p.user_id));
+
+        for (const p of players) {
+            p.featured_badge = featured.get(p.user_id) || null;
+        }
+
+    });
+
+}
+
+async function doRestorePlayingMatch(matchId, returningUserId) {
+
+    if (poolGames.has(matchId) &&
+        paidGameSessions.has(matchId)) {
+        return { ok: true, restored: false, reason: "ALREADY_LIVE" };
+    }
+
+    if (poolGames.has(matchId) || paidGameSessions.has(matchId)) {
+
+        // Half a live match is the ready handler mid-start (or
+        // a teardown mid-flight). Overwriting either half
+        // could replace a board that is about to be played on;
+        // refusing is the pre-Wave-18 behaviour.
+        return { ok: false, reason: "ALREADY_LIVE_PARTIAL" };
+
+    }
+
+    // Fix this session's watcher delay from current config,
+    // as the ready handler does. Own try/catch inside; never
+    // blocks the restore.
+    await refreshSpectateDelayConfig();
+
+    const client = await pgPool.connect();
+
+    let inserted = false;
+    let committed = false;
+
+    try {
+
+        await client.query("BEGIN");
+
+        // Lock order (1) above: advisory, matches, seats.
+        await client.query(
+            "SELECT pg_advisory_xact_lock(hashtext($1))",
+            [matchPresenceLockKey(matchId)]);
+
+        const matchResult = await client.query(
+            `SELECT id, mode, entry_fee, status,
+                    started_at, last_activity_at
+               FROM matches
+              WHERE id = $1
+              FOR UPDATE`,
+            [matchId]);
+
+        if (matchResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "NOT_FOUND" };
+        }
+
+        const match = matchResult.rows[0];
+
+        if (match.status !== "PLAYING") {
+            await client.query("ROLLBACK");
+            return {
+                ok: false,
+                reason: `NOT_PLAYING:${match.status}`
+            };
+        }
+
+        // The getPlayers shape createPaidGameSession consumes,
+        // read under the seat lock so presence cannot change
+        // between this read and the left_at writes below.
+        const playersResult = await client.query(
+            `SELECT mp.*, u.username, u.avatar, u.rating,
+                    u.account_type
+               FROM match_players mp
+               JOIN users u ON u.id = mp.user_id
+              WHERE mp.match_id = $1
+              ORDER BY mp.seat_number ASC
+              FOR UPDATE OF mp`,
+            [matchId]);
+
+        const players = playersResult.rows;
+
+        if (players.length !== 2 ||
+            players[0].seat_number !== 1 ||
+            players[1].seat_number !== 2 ||
+            players[0].user_id === players[1].user_id ||
+            !players.some((p) => p.user_id === returningUserId)) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "BAD_SEATS" };
+        }
+
+        let snapshot = null;
+
+        try {
+
+            const snapshotResult = await client.query(
+                `SELECT snapshot FROM match_board_snapshots
+                  WHERE match_id = $1`,
+                [matchId]);
+
+            snapshot = snapshotResult.rows.length > 0
+                ? snapshotResult.rows[0].snapshot
+                : null;
+
+        } catch (error) {
+
+            // Pre-075: no table, no snapshot, no restore -
+            // the designed degradation, same as save().
+            if (error && error.code === "42P01") {
+                await client.query("ROLLBACK");
+                return { ok: false, reason: "NO_SNAPSHOT" };
+            }
+
+            throw error;
+
+        }
+
+        if (!snapshot) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "NO_SNAPSHOT" };
+        }
+
+        const refusal = snapshotRefusal(snapshot);
+
+        if (refusal) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: `SNAPSHOT_${refusal}` };
+        }
+
+        if (snapshot.matchId !== matchId) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "SNAPSHOT_MATCH_MISMATCH" };
+        }
+
+        const orderedUserIds = players.map((p) => p.user_id);
+
+        if (snapshot.userIds[0] !== orderedUserIds[0] ||
+            snapshot.userIds[1] !== orderedUserIds[1]) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "SNAPSHOT_SEAT_MISMATCH" };
+        }
+
+        // A decided board on a PLAYING row is an interrupted
+        // settlement. Restoring it would resurrect a finished
+        // game; settling it here would invent a money path
+        // this helper must not have. Fail closed and leave
+        // the row to the existing sweep/settlement policy.
+        if (snapshot.rules.gameOver === true ||
+            (snapshot.rules.winner !== null &&
+             snapshot.rules.winner !== undefined)) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "GAME_OVER_SNAPSHOT" };
+        }
+
+        let game;
+
+        try {
+            game = await restoreBoardSnapshot(snapshot);
+        } catch (error) {
+            await client.query("ROLLBACK");
+            return {
+                ok: false,
+                reason: `RESTORE_REFUSED:${error.message}`
+            };
+        }
+
+        await enrichRestoredPlayers(client, matchId, players);
+
+        // Presence from live sockets only (interlock 3). Read
+        // as late as possible: the other seat may have
+        // connected while the board was rebuilding, and the
+        // returning seat may have dropped again.
+        const connectedUserIds = orderedUserIds.filter(
+            (userId) => Boolean(onlinePlayers[userId]));
+        const absentUserIds = orderedUserIds.filter(
+            (userId) => !onlinePlayers[userId]);
+
+        for (const userId of orderedUserIds) {
+            if (onlinePlayers[userId]) {
+                game.markConnected(userId);
+            } else {
+                game.markDisconnected(userId);
+            }
+        }
+
+        // Interlocks (2) and (3): fresh activity and fresh
+        // presence, committed with the restore or not at all.
+        await client.query(
+            `UPDATE matches
+                SET last_activity_at = NOW()
+              WHERE id = $1 AND status = 'PLAYING'`,
+            [matchId]);
+
+        for (const player of players) {
+
+            await client.query(
+                `UPDATE match_players
+                    SET left_at =
+                        CASE WHEN $3 THEN NULL ELSE NOW() END
+                  WHERE match_id = $1 AND user_id = $2`,
+                [
+                    matchId,
+                    player.user_id,
+                    Boolean(onlinePlayers[player.user_id])
+                ]);
+
+        }
+
+        // Interlock (4): never overwrite a live half that
+        // landed while this transaction waited or rebuilt.
+        if (poolGames.has(matchId) ||
+            paidGameSessions.has(matchId)) {
+            await client.query("ROLLBACK");
+            return { ok: false, reason: "ALREADY_LIVE_PARTIAL" };
+        }
+
+        const session = createPaidGameSession(match, players);
+
+        session.currentTurn = game.currentUserId;
+
+        for (const player of session.players) {
+
+            const socketId = onlinePlayers[player.userId];
+
+            if (socketId) {
+                player.socketId = socketId;
+            }
+
+        }
+
+        poolGames.set(matchId, game);
+
+        const restoredAt = Date.now();
+        const startedAtMs = match.started_at
+            ? new Date(match.started_at).getTime()
+            : restoredAt;
+
+        matchTurnStamps.set(matchId, {
+            startedAt: Number.isFinite(startedAtMs)
+                ? startedAtMs
+                : restoredAt,
+            lastActivityAt: restoredAt,
+            clock: createShotClock(matchId, orderedUserIds)
+        });
+
+        inserted = true;
+
+        await client.query("COMMIT");
+        committed = true;
+
+        // After COMMIT only: a grace timer must never fire
+        // against a restore that rolled back. Presence is
+        // re-checked - a seat that connected in the commit
+        // window is at the table, and its pool:syncState
+        // clears left_at and cancels grace in the usual way.
+        for (const userId of absentUserIds) {
+
+            if (onlinePlayers[userId]) {
+                game.markConnected(userId);
+                continue;
+            }
+
+            playerGrace.arm(matchId, userId);
+
+        }
+
+        // The restored board, recorded for a delayed watcher
+        // joiner, as at match start. Best-effort inside.
+        captureWatcherSnapshot(matchId);
+
+        console.log(
+            `[rehydrate] match=${matchId} restored from board ` +
+            `snapshot (shotSequence=${game.shotSequence || 0}, ` +
+            `connected=${connectedUserIds.length}/2) - ` +
+            "no money moved");
+
+        return { ok: true, restored: true, session };
+
+    } catch (error) {
+
+        try {
+            await client.query("ROLLBACK");
+        } catch {
+            // Already committed or already rolled back; the
+            // cleanup below is what matters.
+        }
+
+        if (inserted && !committed) {
+
+            // The maps were populated but the transaction did
+            // not commit: the durable record never agreed to
+            // this restore, so the live state must not stand.
+            poolGames.delete(matchId);
+            paidGameSessions.delete(matchId);
+            forgetMatchTurnStamps(matchId);
+
+        }
+
+        console.error(
+            `[rehydrate] restore failed match=${matchId}: ` +
+            `${error && error.message}`);
+
+        return { ok: false, reason: "RESTORE_FAILED" };
+
+    } finally {
+
+        client.release();
+
+    }
+
+}
+
+// ============================================================
 // PLAYING SESSION REHYDRATION
 // ============================================================
 //
@@ -3685,42 +4187,36 @@ async function reportTerminalOutcome(socket, matchId) {
 // all.
 //
 // ---- SCOPE BOUNDARY, STATED HONESTLY ----
-// Gated on paidGameSessions having the match. That map is
-// populated only in paidMatch:ready and is NOT rebuilt at boot,
-// so after a SERVER restart there is no board to return and no
-// session from which to build this payload. Emitting anyway would
-// send the client to a table that cannot be synced, which is
-// worse than the lobby. Recovering across a server restart needs
-// persisted board state and is a separate problem.
+// A live session/board is used as-is. When this process does
+// not hold the match - the state a SERVER restart leaves -
+// Wave 18 first tries restorePlayingMatchAfterRestart above:
+// rebuild session, board, stamps and clock from the Wave 17
+// snapshot, under the match row lock, refreshing activity
+// and presence so the sweep arms cannot instantly take the
+// restored match. Only a successful restore (or an already
+// live match) reaches the emits below. A refused restore -
+// no snapshot, a snapshot for other seats, a gameOver
+// snapshot, a match no longer PLAYING - emits nothing,
+// exactly as before Wave 18: sending the client to a table
+// that cannot be synced is worse than the lobby. There is
+// no boot scan; restore happens only when a seated player
+// actually reconnects.
 //
-// ---- AND THE MONEY IS NOT ALWAYS HANDLED (CP59) ----
-//
-// This comment used to end "the abandonment sweep already
-// handles that case's money correctly." That is FALSE for one
-// reachable state, and the claim was load-bearing enough to be
-// worth correcting rather than deleting.
-//
-// After a NON-GRACEFUL stop - SIGKILL, an OOM kill, an uncaught
-// exception (this process installs no uncaughtException
-// handler), power loss - no socket 'disconnect' runs, so
-// match_players.left_at is never written. On restart poolGames is
-// empty. Neither arm of the sweep can then discover the match:
-//
-//   findAbandonedMatches    requires mp.left_at IS NOT NULL
-//   findIdleTurnCandidates  requires an in-memory poolGames entry
-//
-// so the match stays PLAYING with both escrows LOCKED, and it
-// does not self-heal: handleDisconnect derives the matches it
-// marks from poolGames, so a process that does not hold the board
-// never writes left_at for it however often the players
-// reconnect.
-//
-// A GRACEFUL shutdown usually does write left_at, and that case
-// the sweep does handle. The gap is the crash case.
-//
-// server/tests/StrandedMatchTest.js characterizes this exactly -
-// it passes today by asserting nothing moves. Durable recovery is
-// CP60.
+// ---- THE CRASH CASE (CP59 -> CP63 -> Wave 18) ----
+// After a NON-GRACEFUL stop no socket 'disconnect' runs, so
+// left_at may never be written and poolGames restarts empty.
+// CP63 gave that state a money policy (the stranded arm:
+// no left_at + stale activity -> void + refund, disjoint
+// from the abandoned arm's stale-left_at forfeit). Wave 18
+// adds the play policy on top, without changing either arm:
+// if a seated player reconnects while the match is still
+// PLAYING and its snapshot is usable, the board comes back
+// and the timestamps the arms read are refreshed in the
+// restore transaction. If nobody reconnects, or the
+// snapshot is absent/refused, nothing here moves money and
+// the existing arms remain the whole policy.
+// server/tests/StrandedMatchTest.js pins the arms;
+// server/tests/RestartBoardRestoreTest.js pins the restore.
 //
 // ---- WHY THIS TAKES A TIMESTAMP ----
 //
@@ -3796,18 +4292,36 @@ async function rehydratePlayingMatch(socket, connectedAt) {
 
         const matchId = result.rows[0].id;
 
-        const session = paidGameSessions.get(matchId);
+        let session = paidGameSessions.get(matchId);
 
         if (!session || !poolGames.has(matchId)) {
 
             // The database says PLAYING but this process has no
-            // board - it restarted. See the scope note above.
-            console.log(
-                `[rehydrate] match=${matchId} is PLAYING but has ` +
-                "no live session in this process - not recovering."
-            );
+            // board - it restarted (or the ready handler is
+            // mid-start). Wave 18: try to rebuild from the
+            // board snapshot before giving up. Identity is
+            // still only socket.data.userId, via userId above;
+            // the helper re-derives seats from the database
+            // under lock and refuses anything it cannot prove.
+            const restore =
+                await restorePlayingMatchAfterRestart(
+                    matchId, userId);
 
-            return null;
+            session = paidGameSessions.get(matchId);
+
+            if (!restore.ok || !session ||
+                !poolGames.has(matchId)) {
+
+                console.log(
+                    `[rehydrate] match=${matchId} is PLAYING but ` +
+                    "has no live session in this process and " +
+                    `restore refused (${restore.reason}) - ` +
+                    "not recovering."
+                );
+
+                return null;
+            }
+
         }
 
         // Keep the session's socket reference current so anything
@@ -5666,7 +6180,9 @@ io.on("connection", (socket) => {
     // The decision now lives in PoolMatchState.canRematch(),
     // which reads the same state it protects. Every entry in
     // poolGames is a paid match - poolGames.set is reached only
-    // from paidMatch:ready below - so this currently refuses in
+    // from paidMatch:ready below and the Wave 18 restart
+    // restore, both for matches already escrowed - so this
+    // currently refuses in
     // all cases. Offline and friendly rematches are client-local
     // (GameplayHUD -> GameplayScene.resetGame()) and never reach
     // a socket, so nothing legitimate is broken.
@@ -8671,6 +9187,15 @@ export function __testInternals() {
         playerGrace,
         matchAbandonment,
         settlePaidMatch,
+
+        // Wave 18: the turn-stamp mirror and the restore
+        // single-flight map, so RestartBoardRestoreTest can
+        // simulate a crash honestly (drop board, session AND
+        // stamps/clock, as a dead process would) and prove a
+        // concurrent reconnect shares one restore. Same
+        // test-only gate as everything here; no new behaviour.
+        matchTurnStamps,
+        restoreInFlight,
 
         // Read-only, and a FUNCTION rather than the number: a
         // counter copied at destructure time would be frozen at
