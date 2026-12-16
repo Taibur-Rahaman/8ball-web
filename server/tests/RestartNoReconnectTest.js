@@ -83,6 +83,14 @@ const STALE_MS = 30 * 60 * 1000;
 
 console.log("\nRESTART, NOBODY RECONNECTS - STRANDED TOURNAMENT\n");
 
+// Fixture registry, declared BEFORE the scratch database is
+// created (Wave 20, ScratchCleanupAndSweepTest F2): between
+// createScratchDatabase and the guarding try/finally only
+// harmless declarations may run, and an object literal is not
+// one the lifecycle audit can prove harmless. Same shape as
+// DoubleAbandonmentTest / MatchAbandonmentReaperTest.
+const created = { users: [], matches: [], tournaments: [] };
+
 // ============================================================
 // SCRATCH DATABASE FIRST, THEN THE APPLICATION
 // ============================================================
@@ -185,8 +193,6 @@ MatchAbandonmentService.prototype.reapAbandonedMatches = function () {
 // ------------------------------------------------------------
 // FIXTURES (direct DB rows; money shapes mirror registration)
 // ------------------------------------------------------------
-
-const created = { users: [], matches: [], tournaments: [] };
 
 async function makeUser(label) {
 
