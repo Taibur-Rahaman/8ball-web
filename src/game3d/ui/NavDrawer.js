@@ -26,17 +26,22 @@ import {
 const STYLE_ID = "pool3d-drawer-style";
 
 const CSS = `
-.p3d-drawer { position: fixed; inset: 0; z-index: 90; display: none; }
-.p3d-drawer--show { display: flex; }
-.p3d-drawer__scrim { position: absolute; inset: 0; }
-.p3d-drawer__panel { position: relative; z-index: 1; }
-.p3d-drawer__group { margin: 1em .2em .5em; }
-.p3d-drawer__item { width: 100%; text-align: left; }
-.p3d-drawer__icon { flex: none; width: 2.2em; height: 2.2em;
+/* Round 4: distinct class from ChatDrawer's p3d-drawer — sharing
+   it meant ChatDrawer's .px.p3d-drawer:not(--open){display:none}
+   hid this menu forever (hamburger did nothing live). Compound
+   state rules beat .px .ly{display:flex} (0,2,0). */
+.px.p3d-navdrawer { position: fixed; inset: 0; z-index: 90; }
+.px.p3d-navdrawer:not(.p3d-navdrawer--show) { display: none; }
+.px.p3d-navdrawer.p3d-navdrawer--show { display: flex; }
+.p3d-navdrawer__scrim { position: absolute; inset: 0; }
+.p3d-navdrawer__panel { position: relative; z-index: 1; }
+.p3d-navdrawer__group { margin: 1em .2em .5em; }
+.p3d-navdrawer__item { width: 100%; text-align: left; }
+.p3d-navdrawer__icon { flex: none; width: 2.2em; height: 2.2em;
     display: inline-flex; color: var(--li); }
-.p3d-drawer__icon svg { width: 100%; height: 100%; display: block; }
-.p3d-drawer__badge { margin-left: auto; }
-.p3d-drawer__badge--hidden { display: none; }
+.p3d-navdrawer__icon svg { width: 100%; height: 100%; display: block; }
+.p3d-navdrawer__badge { margin-left: auto; }
+.p3d-navdrawer__badge--hidden { display: none; }
 `;
 
 function ensureStyle(doc) {
@@ -78,14 +83,14 @@ export default class NavDrawer {
         const el = (t, c, kids, opts) =>
             protoEl(doc, t, c, kids, opts);
         // Wave 26 A9: prototype left drawer (.px .ly.dr.L .drw).
-        this.element = el("div", "px ly dr L p3d-drawer");
+        this.element = el("div", "px ly dr L p3d-navdrawer");
         this.element.setAttribute?.("role", "dialog");
         this.element.setAttribute?.("aria-label", "Menu");
         if (!this.element.dataset) this.element.dataset = {};
         this.element.dataset.go = "menu";
-        const scrim = el("div", "p3d-drawer__scrim");
+        const scrim = el("div", "p3d-navdrawer__scrim");
         scrim.addEventListener("click", () => this.close());
-        const panel = el("aside", "drw p3d-drawer__panel",
+        const panel = el("aside", "drw p3d-navdrawer__panel",
             null, { style: { "--w": "36em" } });
         this.closeButton = el("button", "x",
             [protoGlyph(doc, "x")], {
@@ -123,7 +128,7 @@ export default class NavDrawer {
         body.appendChild(this.profileButton);
         for (const group of DRAWER_GROUPS) {
             body.appendChild(el("div",
-                "lb p3d-drawer__group", group));
+                "lb p3d-navdrawer__group", group));
             const grid = el("div", "gd2", null, {
                 style: { "--m": "12.5em", "--g": ".4em" }
             });
@@ -132,14 +137,14 @@ export default class NavDrawer {
                 const kids = [];
                 if (icons[item.id]) {
                     const icon = el("span",
-                        "p3d-drawer__icon");
+                        "p3d-navdrawer__icon");
                     icon.setAttribute?.("aria-hidden", "true");
                     icon.innerHTML = icons[item.id];
                     kids.push(icon);
                 }
                 kids.push(el("span", "nm f1", item.label));
                 const button = el("button",
-                    "li p3d-drawer__item", kids, {
+                    "li p3d-navdrawer__item", kids, {
                         type: "button",
                         style: { minHeight: "4.4em" },
                         on: {
@@ -154,8 +159,8 @@ export default class NavDrawer {
                     });
                 if (item.id === "notifications") {
                     this._badge = el("span",
-                        "bdg p3d-drawer__badge " +
-                        "p3d-drawer__badge--hidden", "");
+                        "bdg p3d-navdrawer__badge " +
+                        "p3d-navdrawer__badge--hidden", "");
                     button.appendChild(this._badge);
                 }
                 this.items[item.id] = button;
@@ -165,7 +170,7 @@ export default class NavDrawer {
         }
         // Safety and fair play (prototype menu).
         body.appendChild(el("div",
-            "lb p3d-drawer__group", "Safety"));
+            "lb p3d-navdrawer__group", "Safety"));
         const trustGrid = el("div", "gd2", null, {
             style: { "--m": "12.5em", "--g": ".4em" }
         });
@@ -175,7 +180,7 @@ export default class NavDrawer {
             ["muted", "MUTED AND BLOCKED"]
         ]) {
             const button = el("button",
-                "li p3d-drawer__item", [
+                "li p3d-navdrawer__item", [
                     el("span", "nm f1", label)
                 ], {
                     type: "button",
@@ -214,6 +219,15 @@ export default class NavDrawer {
             });
         panel.appendChild(el("div", "df", [this.logoutButton]));
         this.element.append(scrim, panel);
+        if (doc.addEventListener) {
+            doc.addEventListener("keydown", (event) => {
+                if (this.open && event &&
+                    (event.key === "Escape" ||
+                     event.key === "Esc")) {
+                    this.close();
+                }
+            });
+        }
         if (typeof window !== "undefined") {
             watchProtoFit(this.element);
         }
@@ -241,13 +255,13 @@ export default class NavDrawer {
         this.open = true;
         if (this.element) {
             this.element.className =
-                "px ly dr L p3d-drawer p3d-drawer--show";
+                "px ly dr L p3d-navdrawer p3d-navdrawer--show";
         }
     }
 
     close() {
         this.open = false;
-        if (this.element) this.element.className = "px ly dr L p3d-drawer";
+        if (this.element) this.element.className = "px ly dr L p3d-navdrawer";
     }
 
     /** Unread mail count on the MAIL row; unknown/zero hides. */
@@ -255,7 +269,7 @@ export default class NavDrawer {
         if (!this._badge) return;
         const n = Number.isInteger(count) && count > 0 ? count : 0;
         this._badge.textContent = n > 99 ? "99+" : String(n || "");
-        this._badge.className = "bdg p3d-drawer__badge" +
-            (n ? "" : " p3d-drawer__badge--hidden");
+        this._badge.className = "bdg p3d-navdrawer__badge" +
+            (n ? "" : " p3d-navdrawer__badge--hidden");
     }
 }

@@ -127,6 +127,15 @@ const REGISTER_FIELD_ORDER =
     Object.freeze(["username", "email", "password", "confirm", "age"]);
 
 const CSS = `
+/* Round 4: centred flex column + overflow clipped the SIGN IN
+   button at 1920x1008 and made it unreachable by scroll.
+   safe center falls back to start when content overflows. */
+.p3d-login__card {
+    min-height: 0;
+    overflow-y: auto;
+    justify-content: safe center;
+}
+.p3d-login__card > * { flex: none; }
 .p3d-login__form {
     display: flex;
     flex-direction: column;
@@ -416,12 +425,23 @@ export default class LoginView {
         // slots; Google/Facebook keep their real enabled state.
         this.element = el("div", "ly pg bgx");
         protoRoot(doc, this.element);
+        // Round 4: .px .ly{position:absolute} does not match
+        // this root (it IS the .px), so it grew to content
+        // height past the viewport and clipped SIGN IN.
+        this.element.style.height = "100%";
+        this.element.style.maxHeight = "100%";
+        this.element.style.minHeight = "0";
+        this.element.style.overflow = "hidden";
 
         const two = el("div", "two fill");
         setVar(two, "--cols", "1.15fr 1fr");
         two.style.gap = "0";
         two.style.width = "100%";
         two.style.height = "100%";
+        // Round 4: an auto grid row grows to content height
+        // (1391px at 1920x1008) and pushes the card past the
+        // viewport; minmax(0,1fr) caps it so the card scrolls.
+        two.style.gridTemplateRows = "minmax(0, 1fr)";
 
         const hero = el("div", "lon");
         hero.style.position = "relative";
@@ -449,9 +469,8 @@ export default class LoginView {
         heroText.append(heroBig, heroSub);
         hero.append(heroBg, shade, heroText);
 
-        const card = el("div", "c scy");
+        const card = el("div", "c scy p3d-login__card");
         card.style.padding = "1.6em 2.4em";
-        card.style.justifyContent = "center";
         setVar(card, "--g", "1.1em");
 
         this.backButton = el("button", "bk cut");

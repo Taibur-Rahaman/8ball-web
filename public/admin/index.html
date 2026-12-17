@@ -155,7 +155,7 @@ async function api(path, init={}, retry=true){
   if (r.status === 401 && retry && await refresh()) return api(path, init, false);
   const j = await r.json().catch(()=>({}));
   if (r.status === 401) { signOut(); throw new Error("Session expired"); }
-  if (r.status === 403) throw new Error("This account is not a platform admin. Run: node scripts/grant-admin.mjs --user <email>");
+  if (r.status === 403) throw new Error("This account is not a platform admin. Sign out and sign in with the platform-admin account, or ask an existing admin to grant this account access.");
   if (!r.ok || j.success === false) throw new Error(j.detail ? `${j.error}: ${j.detail}` : (j.error || `HTTP ${r.status}`));
   return j;
 }
