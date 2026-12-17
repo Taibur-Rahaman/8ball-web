@@ -79,6 +79,7 @@ import { randomUUID } from "node:crypto";
 import ChatService, {
     CHAT_RETENTION_HOURS
 } from "./ChatService.js";
+import CoinsService from "./CoinsService.js";
 
 /** Most members one club may hold. */
 export const CLUB_MAX_MEMBERS = 50;
@@ -98,6 +99,76 @@ export const CLUB_CHALLENGE_FORMATS = Object.freeze([
  * fewer, never for more.
  */
 export const CLUB_CHALLENGE_LIST_MAX = 50;
+
+// ---- Wave 24-B club hub: roles, weekly league, gifts ----
+
+/** Stored roles. 'owner' is displayed as Leader. */
+export const CLUB_ROLES = Object.freeze(
+    ["owner", "co_leader", "officer", "member"]);
+
+export const CLUB_ROLE_LABELS = Object.freeze({
+    owner: "Leader",
+    co_leader: "Co-Leader",
+    officer: "Officer",
+    member: "Member"
+});
+
+const ROLE_RANK = Object.freeze(
+    { owner: 3, co_leader: 2, officer: 1, member: 0 });
+
+/** Coins a gift request asks for (paired CLUB_GIFT spend). */
+export const CLUB_GIFT_COINS = 50;
+/** Hours between gift requests by one player. */
+export const CLUB_GIFT_COOLDOWN_HOURS = 4;
+/** Weekly league points: winner / loser of a club challenge. */
+export const CLUB_LEAGUE_POINTS = Object.freeze(
+    { win: 100, played: 25 });
+/** Coins prize per member, by finishing place (top 3). */
+export const CLUB_LEAGUE_PRIZES = Object.freeze([500, 300, 150]);
+
+/**
+ * May `actorRole` set a member currently `targetRole` to
+ * `newRole`? Leader sets anyone (except making a second
+ * Leader); Co-Leader sets Officer/Member only, and only on
+ * members below Co-Leader. The Leader can never be demoted
+ * here - leadership transfer is a separate, unbuilt flow.
+ * Pure.
+ */
+export function canSetRole(actorRole, targetRole, newRole) {
+    if (!CLUB_ROLES.includes(newRole) || newRole === "owner") {
+        return false;
+    }
+    if (targetRole === "owner") return false;
+    if (actorRole === "owner") return true;
+    if (actorRole === "co_leader") {
+        return ROLE_RANK[targetRole] < ROLE_RANK.co_leader &&
+            ROLE_RANK[newRole] < ROLE_RANK.co_leader;
+    }
+    return false;
+}
+
+/** May `actorRole` kick a member of `targetRole`? Pure. */
+export function canKick(actorRole, targetRole) {
+    if (targetRole === "owner") return false;
+    return ROLE_RANK[actorRole] > ROLE_RANK[targetRole] &&
+        ROLE_RANK[actorRole] >= ROLE_RANK.officer;
+}
+
+/** Monday (UTC) of the week containing `date`, YYYY-MM-DD. */
+export function clubWeekStart(date = new Date()) {
+    const d = new Date(Date.UTC(
+        date.getUTCFullYear(), date.getUTCMonth(),
+        date.getUTCDate()));
+    const dow = (d.getUTCDay() + 6) % 7; // Mon = 0
+    d.setUTCDate(d.getUTCDate() - dow);
+    return d.toISOString().slice(0, 10);
+}
+
+export function clubWeekEnd(weekStart) {
+    const d = new Date(`${weekStart}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 7);
+    return d.toISOString().slice(0, 10);
+}
 
 /**
  * The store ChatService needs, in memory, for one club.
@@ -204,7 +275,9 @@ function publicClubRow(row, memberRows) {
         memberCount: memberRows.length,
         members: memberRows.map((m) => ({
             userId: m.user_id,
+            username: m.username || null,
             role: m.role,
+            roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
             joinedAt: m.joined_at
         })),
         wins: row.wins,
@@ -239,7 +312,9 @@ function publicClub(club) {
         memberCount: club.members.size,
         members: [...club.members.entries()].map(([userId, m]) => ({
             userId,
+            username: m.username || null,
             role: m.role,
+            roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
             joinedAt: m.joinedAt
         })),
         wins: club.wins,
@@ -364,11 +439,12 @@ export default class ClubService {
         }
 
         const members = await db.query(
-            `SELECT user_id, role, joined_at
-               FROM club_members
-              WHERE club_id = $1
-              ORDER BY joined_at ASC,
-                       (role = 'owner') DESC, user_id ASC`,
+            `SELECT m.user_id, m.role, m.joined_at, u.username
+               FROM club_members m
+               LEFT JOIN users u ON u.id = m.user_id
+              WHERE m.club_id = $1
+              ORDER BY (m.role = 'owner') DESC,
+                       m.joined_at ASC, m.user_id ASC`,
             [clubId]);
 
         return publicClubRow(rows[0], members.rows);
@@ -810,6 +886,28 @@ export default class ClubService {
                   WHERE id IN ($1, $2)`,
                 [challenge.from_club_id, challenge.to_club_id,
                     winnerClubId]);
+
+            // Weekly league points (076): winner 100, loser
+            // 25 for playing. Coins prize only, claimed after
+            // the week ends - never USDT.
+            const week = clubWeekStart(new Date());
+            const loserClubId = winnerClubId ===
+                challenge.from_club_id
+                ? challenge.to_club_id : challenge.from_club_id;
+            for (const [clubId, points, won] of [
+                [winnerClubId, CLUB_LEAGUE_POINTS.win, 1],
+                [loserClubId, CLUB_LEAGUE_POINTS.played, 0]
+            ]) {
+                await db.query(
+                    `INSERT INTO club_weekly_points
+                        (club_id, week_start, points, wins, matches)
+                     VALUES ($1, $2, $3, $4, 1)
+                     ON CONFLICT (club_id, week_start) DO UPDATE
+                     SET points = club_weekly_points.points + $3,
+                         wins = club_weekly_points.wins + $4,
+                         matches = club_weekly_points.matches + 1`,
+                    [clubId, week, points, won]);
+            }
 
             const nameOf = (id) =>
                 names.rows.find((r) => r.id === id).name;
@@ -1258,6 +1356,322 @@ export default class ClubService {
 
         return { ok: true, challenge: { ...challenge } };
 
+    }
+
+    // ========================================================
+    // CLUB HUB (Wave 24-B): roles, search, league, gifts
+    // ========================================================
+
+    /** Promote/demote a member. Leader/Co-Leader only. */
+    async setMemberRole(clubId, actorId, targetId, role) {
+        if (!CLUB_ROLES.includes(role) || role === "owner") {
+            return { ok: false, error: "INVALID_ROLE" };
+        }
+        if (actorId === targetId) {
+            return { ok: false, error: "CANNOT_CHANGE_OWN_ROLE" };
+        }
+        if (this.db) {
+            if (!isUuid(clubId)) {
+                return { ok: false, error: "CLUB_NOT_FOUND" };
+            }
+            return this._withTx(async (db) => {
+                const { rows } = await db.query(
+                    `SELECT user_id, role FROM club_members
+                      WHERE club_id = $1 AND user_id IN ($2, $3)`,
+                    [clubId, actorId, targetId]);
+                const actor = rows.find((r) => r.user_id === actorId);
+                const target = rows.find((r) => r.user_id === targetId);
+                if (!actor || !target) {
+                    return { ok: false, error: "NOT_A_MEMBER" };
+                }
+                if (!canSetRole(actor.role, target.role, role)) {
+                    return { ok: false, error: "FORBIDDEN_ROLE" };
+                }
+                await db.query(
+                    `UPDATE club_members SET role = $3
+                      WHERE club_id = $1 AND user_id = $2`,
+                    [clubId, targetId, role]);
+                return { ok: true, club: await this._fetchClub(db, clubId) };
+            });
+        }
+        const club = this.clubs.get(clubId);
+        if (!club) return { ok: false, error: "CLUB_NOT_FOUND" };
+        const actor = club.members.get(actorId);
+        const target = club.members.get(targetId);
+        if (!actor || !target) {
+            return { ok: false, error: "NOT_A_MEMBER" };
+        }
+        if (!canSetRole(actor.role, target.role, role)) {
+            return { ok: false, error: "FORBIDDEN_ROLE" };
+        }
+        target.role = role;
+        return { ok: true, club: publicClub(club) };
+    }
+
+    /** Kick a lower-ranked member (Officer and above). */
+    async kickMember(clubId, actorId, targetId) {
+        if (actorId === targetId) {
+            return { ok: false, error: "CANNOT_KICK_SELF" };
+        }
+        if (this.db) {
+            if (!isUuid(clubId)) {
+                return { ok: false, error: "CLUB_NOT_FOUND" };
+            }
+            return this._withTx(async (db) => {
+                const { rows } = await db.query(
+                    `SELECT user_id, role FROM club_members
+                      WHERE club_id = $1 AND user_id IN ($2, $3)`,
+                    [clubId, actorId, targetId]);
+                const actor = rows.find((r) => r.user_id === actorId);
+                const target = rows.find((r) => r.user_id === targetId);
+                if (!actor || !target) {
+                    return { ok: false, error: "NOT_A_MEMBER" };
+                }
+                if (!canKick(actor.role, target.role)) {
+                    return { ok: false, error: "FORBIDDEN_ROLE" };
+                }
+                await db.query(
+                    `DELETE FROM club_members
+                      WHERE club_id = $1 AND user_id = $2`,
+                    [clubId, targetId]);
+                return { ok: true, club: await this._fetchClub(db, clubId) };
+            });
+        }
+        const club = this.clubs.get(clubId);
+        if (!club) return { ok: false, error: "CLUB_NOT_FOUND" };
+        const actor = club.members.get(actorId);
+        const target = club.members.get(targetId);
+        if (!actor || !target) {
+            return { ok: false, error: "NOT_A_MEMBER" };
+        }
+        if (!canKick(actor.role, target.role)) {
+            return { ok: false, error: "FORBIDDEN_ROLE" };
+        }
+        club.members.delete(targetId);
+        this.membership.delete(targetId);
+        return { ok: true, club: publicClub(club) };
+    }
+
+    /** Find Clubs: name search; empty query = recommended. */
+    async searchClubs(query = "") {
+        const q = typeof query === "string"
+            ? query.trim().slice(0, 30) : "";
+        if (this.db) {
+            const { rows } = await this.db.query(
+                `SELECT c.id AS "clubId", c.name, c.wins, c.matches,
+                        count(m.user_id)::int AS members
+                   FROM clubs c
+                   LEFT JOIN club_members m ON m.club_id = c.id
+                  WHERE ($1 = '' OR c.name ILIKE '%' || $1 || '%')
+                  GROUP BY c.id, c.name, c.wins, c.matches,
+                           c.created_at
+                  ORDER BY c.wins DESC, c.matches ASC, c.name ASC
+                  LIMIT 50`,
+                [q]);
+            return { ok: true, clubs: rows };
+        }
+        const all = await this.leaderboard();
+        return { ok: true, clubs: q
+            ? all.filter((c) => c.name.toLowerCase()
+                .includes(q.toLowerCase()))
+            : all };
+    }
+
+    /**
+     * This week's club league (Coins prize, top 3). DB only:
+     * points are recorded on club-challenge results.
+     */
+    async weeklyLeague(now = new Date()) {
+        const weekStart = clubWeekStart(now);
+        const base = {
+            ok: true,
+            weekStart,
+            weekEnd: clubWeekEnd(weekStart),
+            prizesCoins: [...CLUB_LEAGUE_PRIZES],
+            pointsRule: { ...CLUB_LEAGUE_POINTS }
+        };
+        if (!this.db) {
+            return { ...base, entries: [], unavailable: true };
+        }
+        const { rows } = await this.db.query(
+            `SELECT c.id AS "clubId", c.name,
+                    p.points, p.wins, p.matches,
+                    count(m.user_id)::int AS members
+               FROM club_weekly_points p
+               JOIN clubs c ON c.id = p.club_id
+               LEFT JOIN club_members m ON m.club_id = c.id
+              WHERE p.week_start = $1
+              GROUP BY c.id, c.name, p.points, p.wins, p.matches
+              ORDER BY p.points DESC, p.wins DESC, c.name ASC
+              LIMIT 50`,
+            [weekStart]);
+        return { ...base, entries: rows.map((r, i) => ({
+            place: i + 1, ...r })) };
+    }
+
+    /**
+     * Claim last week's Coins prize (top-3 club members).
+     * One claim per player per week, enforced by the PK.
+     */
+    async claimLeaguePrize(userId, now = new Date()) {
+        if (!this.db || !isUuid(userId)) {
+            return { ok: false, error: "UNAVAILABLE" };
+        }
+        const thisWeek = clubWeekStart(now);
+        const last = new Date(`${thisWeek}T00:00:00Z`);
+        last.setUTCDate(last.getUTCDate() - 7);
+        const weekStart = last.toISOString().slice(0, 10);
+        return this._withTx(async (db) => {
+            const mine = await db.query(
+                `SELECT club_id FROM club_members WHERE user_id = $1`,
+                [userId]);
+            if (!mine.rows.length) {
+                return { ok: false, error: "NOT_A_MEMBER" };
+            }
+            const clubId = mine.rows[0].club_id;
+            const { rows } = await db.query(
+                `SELECT club_id, points FROM club_weekly_points
+                  WHERE week_start = $1 AND points > 0
+                  ORDER BY points DESC, wins DESC, club_id ASC
+                  LIMIT 3`,
+                [weekStart]);
+            const place = rows.findIndex(
+                (r) => r.club_id === clubId) + 1;
+            if (place === 0) {
+                return { ok: false, error: "NO_PRIZE",
+                    weekStart };
+            }
+            const coins = CLUB_LEAGUE_PRIZES[place - 1];
+            const inserted = await db.query(
+                `INSERT INTO club_league_claims
+                    (week_start, user_id, club_id, place, coins)
+                 VALUES ($1, $2, $3, $4, $5)
+                 ON CONFLICT (week_start, user_id) DO NOTHING
+                 RETURNING week_start`,
+                [weekStart, userId, clubId, place, coins]);
+            if (!inserted.rows.length) {
+                return { ok: false, error: "ALREADY_CLAIMED",
+                    weekStart, place, coins };
+            }
+            const earned = await CoinsService.earn(
+                db, userId, coins, "CLUB_LEAGUE", clubId);
+            if (!earned.ok) {
+                throw new Error("club league coins failed");
+            }
+            return { ok: true, weekStart, place, coins,
+                balance: earned.coins };
+        });
+    }
+
+    /** Ask the club for a Coins gift (4h cooldown, one open). */
+    async requestGift(clubId, userId, now = new Date()) {
+        if (!this.db || !isUuid(clubId) || !isUuid(userId)) {
+            return { ok: false, error: "UNAVAILABLE" };
+        }
+        return this._withTx(async (db) => {
+            const member = await db.query(
+                `SELECT 1 FROM club_members
+                  WHERE club_id = $1 AND user_id = $2`,
+                [clubId, userId]);
+            if (!member.rows.length) {
+                return { ok: false, error: "NOT_A_MEMBER" };
+            }
+            const recent = await db.query(
+                `SELECT created_at FROM club_gift_requests
+                  WHERE user_id = $1
+                  ORDER BY created_at DESC LIMIT 1`,
+                [userId]);
+            if (recent.rows.length) {
+                const ageMs = now.getTime() -
+                    new Date(recent.rows[0].created_at).getTime();
+                if (ageMs < CLUB_GIFT_COOLDOWN_HOURS * 3600e3) {
+                    return { ok: false, error: "GIFT_COOLDOWN",
+                        retryAfterHours: CLUB_GIFT_COOLDOWN_HOURS };
+                }
+            }
+            const { rows } = await db.query(
+                `INSERT INTO club_gift_requests
+                    (club_id, user_id, coins)
+                 VALUES ($1, $2, $3)
+                 RETURNING id, club_id, user_id, coins, status,
+                           created_at`,
+                [clubId, userId, CLUB_GIFT_COINS]);
+            return { ok: true, request: rows[0] };
+        });
+    }
+
+    /** Open gift requests in my club (chat-feed cards). */
+    async listGiftRequests(clubId, userId) {
+        if (!this.db || !isUuid(clubId)) {
+            return { ok: false, error: "UNAVAILABLE" };
+        }
+        const member = await this.db.query(
+            `SELECT 1 FROM club_members
+              WHERE club_id = $1 AND user_id = $2`,
+            [clubId, userId]);
+        if (!member.rows.length) {
+            return { ok: false, error: "NOT_A_MEMBER" };
+        }
+        const { rows } = await this.db.query(
+            `SELECT g.id, g.club_id AS "clubId",
+                    g.user_id AS "userId", u.username,
+                    g.coins, g.status, g.created_at AS "createdAt"
+               FROM club_gift_requests g
+               LEFT JOIN users u ON u.id = g.user_id
+              WHERE g.club_id = $1 AND g.status = 'open'
+              ORDER BY g.created_at ASC LIMIT 50`,
+            [clubId]);
+        return { ok: true, requests: rows };
+    }
+
+    /**
+     * Donate: transfers CLUB_GIFT_COINS from donor to
+     * requester (Coins only). Insufficient Coins leaves the
+     * request open.
+     */
+    async donateGift(requestId, donorId) {
+        if (!this.db || !isUuid(requestId) || !isUuid(donorId)) {
+            return { ok: false, error: "UNAVAILABLE" };
+        }
+        return this._withTx(async (db) => {
+            const { rows } = await db.query(
+                `SELECT id, club_id, user_id, coins, status
+                   FROM club_gift_requests
+                  WHERE id = $1 FOR UPDATE`,
+                [requestId]);
+            if (!rows.length || rows[0].status !== "open") {
+                return { ok: false, error: "GIFT_NOT_OPEN" };
+            }
+            const req = rows[0];
+            if (req.user_id === donorId) {
+                return { ok: false, error: "CANNOT_DONATE_TO_SELF" };
+            }
+            const member = await db.query(
+                `SELECT 1 FROM club_members
+                  WHERE club_id = $1 AND user_id = $2`,
+                [req.club_id, donorId]);
+            if (!member.rows.length) {
+                return { ok: false, error: "NOT_A_MEMBER" };
+            }
+            const spent = await CoinsService.spendAmount(
+                db, donorId, req.coins, "CLUB_GIFT", req.id);
+            if (!spent.ok) {
+                return { ok: false, error: spent.error };
+            }
+            const earned = await CoinsService.earn(
+                db, req.user_id, req.coins, "CLUB_GIFT", req.id);
+            if (!earned.ok) {
+                throw new Error("club gift earn failed");
+            }
+            await db.query(
+                `UPDATE club_gift_requests
+                    SET status = 'fulfilled', fulfilled_by = $2,
+                        fulfilled_at = now()
+                  WHERE id = $1`,
+                [req.id, donorId]);
+            return { ok: true, coins: req.coins,
+                donorBalance: spent.coins };
+        });
     }
 
     /** Clubs by wins, then fewest matches, then name. */

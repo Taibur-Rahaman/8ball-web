@@ -714,10 +714,13 @@ section("E public shape");
                  VALUES ($1, $2)`, [id, 10_000_000]);
             // A veteran: old enough and played enough that no
             // new-account gate can refuse a post here.
+            // Wave24-A: level 5 clears the World-chat Level 3
+            // gate (CHAT_WORLD_MIN_LEVEL) added 17 Dec 2026.
             await pool.query(
                 `UPDATE users SET created_at =
                     NOW() - INTERVAL '30 days',
-                    matches_played = 20 WHERE id = $1`, [id]);
+                    matches_played = 20, level = 5
+                 WHERE id = $1`, [id]);
             return { id, username: rows[0].username };
         }
 

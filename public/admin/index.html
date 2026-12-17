@@ -85,6 +85,8 @@ tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
     <label>Password</label><input id="password" type="password" required autocomplete="current-password">
     <div class="err" id="loginErr"></div>
     <button class="btn" style="width:100%" type="submit">Sign in</button>
+    <a id="googleBtn" class="btn" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="/auth/google/start">Continue with Google</a>
+    <p style="margin-top:14px;font-size:13px">Forgot the password? Use "Forgot password" on the game sign-in page, or sign in with Google above, then return here.</p>
   </form>
 </div>
 
@@ -846,7 +848,20 @@ views.config = async () => {
   };
 };
 
+$("googleBtn").href = apiOrigin() + "/auth/google/start";
+// Already signed in to the game (e.g. with Google)? The refresh
+// cookie + readable CSRF cookie mint an admin access token, so
+// /admin opens without a second password sign-in.
+async function bootFromGameSession(){
+  if (!session.csrf) {
+    const m = document.cookie.match(/(?:^|; )csrfToken=([^;]*)/);
+    if (m) session.csrf = decodeURIComponent(m[1]);
+  }
+  if (await refresh()) { await boot(); return true; }
+  return false;
+}
 if (session.token) boot().catch(()=>signOut());
+else bootFromGameSession().catch(()=>{});
 </script>
 </body>
 </html>

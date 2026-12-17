@@ -119,6 +119,22 @@ export const CHAT_REPORT_AUTO_HIDE = 3;
 export const CHAT_REPORT_REASON_MAX = 200;
 export const CHAT_ADMIN_MUTE_MIN_MINUTES = 1;
 export const CHAT_ADMIN_MUTE_MAX_MINUTES = 24 * 60;
+// Wave24-A CoC-style World gate (Sir, 17 Dec): below this
+// level World chat is read-only. Reading/history is never
+// gated; only posting kind 'message' is. Challenge/winning
+// cards are server speech and stay ungated (see header).
+export const CHAT_WORLD_MIN_LEVEL = 3;
+
+/** Pure gate decision. A known level below the minimum is
+ *  refused; a missing level (legacy in-memory test stores
+ *  that predate the column read) is not invented here - the
+ *  Postgres store always selects users.level, so production
+ *  accounts always carry a number (default 1). */
+export function worldChatCanPost(account) {
+    if (!account || account.level === undefined) return true;
+    const level = Number(account.level);
+    return Number.isFinite(level) && level >= CHAT_WORLD_MIN_LEVEL;
+}
 
 // Starter profanity list, free and local - no paid moderation
 // API. It is a floor, not a promise: a determined player can
@@ -353,9 +369,23 @@ export class ChatService {
             visible = rows.filter((row) =>
                 !row.user_id || !blocked.has(row.user_id));
         }
+        let canPost = true;
+        let level = null;
+        if (viewerId && typeof this.store.getAccount === "function") {
+            const account = await this.store.getAccount(viewerId)
+                .catch(() => null);
+            if (account) {
+                canPost = worldChatCanPost(account);
+                level = Number.isFinite(Number(account.level))
+                    ? Number(account.level) : null;
+            }
+        }
         return {
             messages: visible.map(publicMessage),
-            slowMode: this.slowMode
+            slowMode: this.slowMode,
+            canPost,
+            minLevel: CHAT_WORLD_MIN_LEVEL,
+            level
         };
     }
 
@@ -386,6 +416,12 @@ export class ChatService {
         const account = await this.store.getAccount(userId);
         if (!account) {
             return { ok: false, error: "PLAYER_NOT_FOUND" };
+        }
+
+        // Wave24-A level gate: read-only below Level 3.
+        if (kind === "message" && !worldChatCanPost(account)) {
+            return { ok: false, error: "LEVEL_GATE",
+                minLevel: CHAT_WORLD_MIN_LEVEL };
         }
 
         // Challenge cards are a later phase, but the gate is
@@ -883,7 +919,7 @@ export class PostgresChatStore {
     async getAccount(userId) {
         try {
             const { rows } = await this.db.query(
-                `SELECT u.username, u.created_at, u.matches_played,
+                `SELECT u.username, u.created_at, u.matches_played, u.level,
                         fb.featured_badge
                    FROM users u
                    LEFT JOIN LATERAL (
@@ -903,7 +939,7 @@ export class PostgresChatStore {
                 throw error;
             }
             const { rows } = await this.db.query(
-                `SELECT username, created_at, matches_played
+                `SELECT username, created_at, matches_played, level
                    FROM users WHERE id = $1`,
                 [userId]
             );

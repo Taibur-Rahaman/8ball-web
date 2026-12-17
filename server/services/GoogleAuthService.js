@@ -5,6 +5,8 @@ import pool from "../config/database.js";
 import AuthService from "./AuthService.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
+import { ensureAllowlistedPlatformAdminGuarded }
+    from "../auth/PlatformAdminAuthority.js";
 
 // ============================================================
 // GOOGLE SIGN-IN (2026-12-11)
@@ -391,6 +393,13 @@ export default class GoogleAuthService {
             "SELECT id FROM users WHERE google_id = $1", [googleId]);
 
         if (known.rows.length) {
+            // Owner recovery (Wave24-D): a Google-verified
+            // allowlisted address earns the durable admin grant.
+            if (profile.emailVerified === true) {
+                await ensureAllowlistedPlatformAdminGuarded(
+                    known.rows[0].id,
+                    { db, verifiedEmail: profile.email });
+            }
             return { ok: true, userId: known.rows[0].id, created: false };
         }
 
@@ -428,9 +437,11 @@ export default class GoogleAuthService {
                 `
                 INSERT INTO users (
                     username, email, password_hash, level, exp, rating,
-                    google_id, created_at, updated_at
+                    google_id, email_verified_at, created_at, updated_at
                 )
-                SELECT $1::text, $2::text, $3::text, 1, 0, 1000, $4::text, NOW(), NOW()
+                SELECT $1::text, $2::text, $3::text, 1, 0, 1000, $4::text,
+                       CASE WHEN $5::boolean THEN NOW() ELSE NULL END,
+                       NOW(), NOW()
                 WHERE NOT EXISTS (
                     SELECT 1 FROM users WHERE LOWER(username) = LOWER($1::text)
                 )
@@ -438,7 +449,7 @@ export default class GoogleAuthService {
                 RETURNING id
                 `,
                 [username, email || placeholderEmail(googleId),
-                    passwordHash, googleId]
+                    passwordHash, googleId, Boolean(email)]
             );
 
             if (made.rows.length) {
@@ -458,6 +469,10 @@ export default class GoogleAuthService {
                         deviceId
                     });
 
+                if (email) {
+                    await ensureAllowlistedPlatformAdminGuarded(
+                        made.rows[0].id, { db, verifiedEmail: email });
+                }
                 return { ok: true, userId: made.rows[0].id, created: true };
 
             }
@@ -501,6 +516,11 @@ export default class GoogleAuthService {
             [userId, googleId]
         );
 
+        if (updated.rows.length &&
+            profile.emailVerified === true) {
+            await ensureAllowlistedPlatformAdminGuarded(
+                userId, { db, verifiedEmail: profile.email });
+        }
         return updated.rows.length
             ? { ok: true, userId }
             : { ok: false, error: "ALREADY_LINKED" };

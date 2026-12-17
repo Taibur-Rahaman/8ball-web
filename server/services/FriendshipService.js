@@ -1,4 +1,5 @@
 import RankingService from "./RankingService.js";
+import CoinsService from "./CoinsService.js";
 import {
     NOTIFICATION_KINDS,
     friendRequestDedupeKey,
@@ -266,6 +267,56 @@ export default class FriendshipService {
 
         return result.rows.length > 0;
 
+    }
+
+    /**
+     * Gift 50 Coins to an accepted friend (Wave 24-B:
+     * friends as a play mode). A transfer, once per pair
+     * per UTC day; Coins only, never USDT. The gift row is
+     * written first inside the caller's transaction shape:
+     * spend failure rolls the row back with it when db is a
+     * transaction client; on a bare pool the row is deleted
+     * again so a failed gift does not burn the day.
+     */
+    static async giftCoins(db, senderId, recipientId) {
+        if (!UUID_PATTERN.test(String(senderId || "")) ||
+            !UUID_PATTERN.test(String(recipientId || ""))) {
+            return fail("INVALID_PLAYER");
+        }
+        if (senderId === recipientId) {
+            return fail("CANNOT_ADD_SELF");
+        }
+        if (!(await FriendshipService.areFriends(
+            db, senderId, recipientId))) {
+            return fail("NOT_FRIENDS");
+        }
+        const coins = 50;
+        const inserted = await db.query(
+            `INSERT INTO friend_gifts
+                (sender_id, recipient_id, gift_day, coins)
+             VALUES ($1, $2, (now() AT TIME ZONE 'UTC')::date, $3)
+             ON CONFLICT DO NOTHING RETURNING gift_day`,
+            [senderId, recipientId, coins]);
+        if (!inserted.rows.length) {
+            return fail("GIFT_ALREADY_SENT_TODAY");
+        }
+        const spent = await CoinsService.spendAmount(
+            db, senderId, coins, "CLUB_GIFT", recipientId);
+        if (!spent.ok) {
+            await db.query(
+                `DELETE FROM friend_gifts
+                  WHERE sender_id = $1 AND recipient_id = $2
+                    AND gift_day = $3`,
+                [senderId, recipientId,
+                    inserted.rows[0].gift_day]).catch(() => {});
+            return fail(spent.error);
+        }
+        const earned = await CoinsService.earn(
+            db, recipientId, coins, "CLUB_GIFT", senderId);
+        if (!earned.ok) {
+            return fail(earned.error);
+        }
+        return { ok: true, coins, balance: spent.coins };
     }
 
     /**

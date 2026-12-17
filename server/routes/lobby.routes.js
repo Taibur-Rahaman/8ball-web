@@ -14,6 +14,8 @@ import { SUPPORTED_DEPOSIT_NETWORKS }
     from "../config/deposits.js";
 import { SUPPORTED_PAYOUT_NETWORKS }
     from "../payments/PayoutProviderContract.js";
+import { describeGatewayPosture }
+    from "../config/gateway.js";
 
 // ============================================================
 // LOBBY ACTIVITY - how many people are at the tables
@@ -302,7 +304,13 @@ export function createLobbyRouter({
         return res.json({
             success: true,
             depositsEnabled: SUPPORTED_DEPOSIT_NETWORKS.length > 0,
-            payoutsEnabled: SUPPORTED_PAYOUT_NETWORKS.length > 0
+            payoutsEnabled: SUPPORTED_PAYOUT_NETWORKS.length > 0,
+            // Wave24-C: DEMO topup only, derived from the same
+            // posture the gateway route enforces. It is NOT a
+            // deposit rail: depositsEnabled above stays governed
+            // by the (empty) real-money allowlist alone.
+            demoTopupEnabled:
+                describeGatewayPosture().demoEnabled
         });
 
     });

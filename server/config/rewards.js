@@ -44,7 +44,10 @@ export const COIN_USES = Object.freeze({
     PRACTICE_ENTRY: Object.freeze({ coins: 50, label: "Practice entry" }),
     SKIN_RENTAL_PER_DAY: Object.freeze({ coins: 100, label: "Temporary skin rental, per day" }),
     FREE_BRACKET_ENTRY: Object.freeze({ coins: 200, label: "Free-bracket challenge entry" }),
-    CUE_TRIAL: Object.freeze({ coins: 150, label: "Cue-skin trial (1 day)" })
+    CUE_TRIAL: Object.freeze({ coins: 150, label: "Cue-skin trial (1 day)" }),
+    // Wave 24-B: donating to a clubmate's gift request
+    // transfers exactly this many Coins (ClubService).
+    CLUB_GIFT: Object.freeze({ coins: 50, label: "Club gift donation" })
 });
 
 /** Sources Coins may be earned from. Nothing else may credit Coins.
@@ -57,7 +60,11 @@ export const COIN_USES = Object.freeze({
  *  in this file. Consistent with the existing "SEASON" entries in
  *  TEMP_SKIN_SOURCES and TEMP_SKIN_DURATIONS.SEASON_REWARD. */
 export const COIN_EARN_SOURCES = Object.freeze([
-    "PLAY", "DAILY_LOGIN", "MISSION", "MYSTERY_BOX", "WIN_STREAK", "SEASON"
+    "PLAY", "DAILY_LOGIN", "MISSION", "MYSTERY_BOX", "WIN_STREAK", "SEASON",
+    // Wave 24-B: club gift received (a transfer, paired with
+    // the CLUB_GIFT spend) and weekly club-league Coins prize.
+    // Coins only - never USDT, never withdrawable.
+    "CLUB_GIFT", "CLUB_LEAGUE"
 ]);
 
 /** Coins for playing. OPEN DEFAULTS. */

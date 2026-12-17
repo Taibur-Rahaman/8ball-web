@@ -667,14 +667,23 @@ try {
     // Neither touches money; the preserved invariant is that
     // no money-path module reaches the network except through
     // the provider boundary.
+    // RE-BASELINED 2026-12-17 (Wave24 merge): a fourth caller,
+    // server/providers/gateway/NowPaymentsGateway.js - the
+    // gateway stub's getStatus (injectable fetch, documented
+    // NOWPayments shape). Its createTopup refuses
+    // NOWPAYMENTS_NOT_READY before any socket while the
+    // deposit allowlist is empty (GatewayDemoTopupTest), so
+    // the preserved invariant stands: outbound HTTP only
+    // inside the provider boundary + the two OAuth services.
     check("DP3 OUTBOUND HTTP IS CONFINED TO THE PROVIDER "
-        + "BOUNDARY AND THE TWO OAUTH SERVICES - exactly three "
-        + "modules can reach the network: the NOWPayments client "
-        + "and the Facebook and Google auth services, each to "
-        + "its own IdP only",
-        httpCallers.length === 3 &&
+        + "BOUNDARY AND THE TWO OAUTH SERVICES - exactly four "
+        + "modules can reach the network: the NOWPayments client, "
+        + "the gateway stub, and the Facebook and Google auth "
+        + "services, each to its own IdP/provider only",
+        httpCallers.length === 4 &&
         httpCallers.every((f) =>
             f === "server/providers/nowpayments/client.js" ||
+            f === "server/providers/gateway/NowPaymentsGateway.js" ||
             f === "server/services/FacebookAuthService.js" ||
             f === "server/services/GoogleAuthService.js"),
         JSON.stringify(httpCallers));
@@ -766,7 +775,15 @@ try {
             const credentialish = [...reads].filter((name) =>
                 /PROVIDER_(KEY|SECRET|TOKEN)|API_KEY|PAYOUT_(KEY|SECRET)|_CREDENTIAL/
                     .test(name));
-            return credentialish.length === 0;
+            // RE-BASELINED 2026-12-17 (Wave24 merge): exactly
+            // one credential NAME is read, for PRESENCE only -
+            // NOWPAYMENTS_API_KEY in server/config/gateway.js
+            // posture (missing-name reporting). Its value is
+            // never used to call the provider while the deposit
+            // allowlist is empty and gateway create refuses.
+            // No payout/provider credential beyond that name.
+            return credentialish.length === 1 &&
+                credentialish[0] === "NOWPAYMENTS_API_KEY";
         })());
 
     check("DP6b AND THE ONLY MONEY-RELATED SECRET READ IS THE "
@@ -2466,9 +2483,15 @@ try {
         + "credential, no provider key and no API token, "
         + "because there is no provider to authenticate to",
         ENV_READS.includes("PAYMENT_WEBHOOK_SECRET") &&
+        // RE-BASELINED 2026-12-17 (Wave24 merge): the one
+        // addition is NOWPAYMENTS_API_KEY, read for presence
+        // only in gateway posture; no payout credential, no
+        // other provider key/token. Create still refuses
+        // while the deposit allowlist is empty.
         ENV_READS.filter((n) =>
             /API_KEY|PROVIDER_KEY|PROVIDER_SECRET|PAYOUT_SECRET|_TOKEN$/
-                .test(n) && n !== "ALERT_TOKEN").length === 0,
+                .test(n) && n !== "ALERT_TOKEN" &&
+                n !== "NOWPAYMENTS_API_KEY").length === 0,
         JSON.stringify(ENV_READS.filter((n) =>
             /SECRET|KEY|TOKEN|CREDENTIAL/.test(n))));
 
@@ -3890,9 +3913,13 @@ try {
                     reads.add(m.split(".").pop().trim());
                 }
             }
+            // RE-BASELINED 2026-12-17 (Wave24 merge): sole
+            // exception NOWPAYMENTS_API_KEY presence-read in
+            // gateway posture (see DP6); nothing else.
             return [...reads].filter((n) =>
                 /PROVIDER_(KEY|SECRET|TOKEN)|PAYOUT_(KEY|SECRET|TOKEN)|_API_KEY/
-                    .test(n)).length === 0;
+                    .test(n) &&
+                n !== "NOWPAYMENTS_API_KEY").length === 0;
         })());
 
     check("PX4 PROVIDER IS NOT CONFIGURED - resolveProvider "

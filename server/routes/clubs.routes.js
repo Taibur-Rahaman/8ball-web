@@ -174,6 +174,16 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
             limit: req.query && req.query.limit
         })));
 
+    // Wave 24-B club hub. Registered before /:id so the
+    // literal segments are never read as club ids.
+    router.get("/search", guarded((req) =>
+        clubs.searchClubs(req.query && req.query.q)));
+    router.get("/league", guarded(() => clubs.weeklyLeague()));
+    router.post("/league/claim", guarded((req) =>
+        clubs.claimLeaguePrize(req.userId)));
+    router.post("/gift-requests/:id/donate", guarded((req) =>
+        clubs.donateGift(req.params.id, req.userId)));
+
     router.get("/:id", guarded((req) =>
         clubs.getClub(req.params.id)));
 
@@ -182,6 +192,24 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
 
     router.post("/:id/leave", guarded((req) =>
         clubs.leaveClub(req.params.id, req.userId)));
+
+    router.post("/:id/members/:userId/role", guarded((req) => {
+        if (!req.body || typeof req.body.role !== "string") {
+            return { ok: false, error: "INVALID_ROLE" };
+        }
+        return clubs.setMemberRole(req.params.id, req.userId,
+            req.params.userId, req.body.role);
+    }));
+
+    router.post("/:id/members/:userId/kick", guarded((req) =>
+        clubs.kickMember(req.params.id, req.userId,
+            req.params.userId)));
+
+    router.get("/:id/gift-requests", guarded((req) =>
+        clubs.listGiftRequests(req.params.id, req.userId)));
+
+    router.post("/:id/gift-requests", guarded((req) =>
+        clubs.requestGift(req.params.id, req.userId)));
 
     router.get("/:id/chat", guarded((req) =>
         clubs.listChat(req.params.id, req.userId)));

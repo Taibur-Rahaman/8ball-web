@@ -488,6 +488,61 @@ export async function resetPassword(token, password, {
 
 }
 
+/**
+ * Operator set-password (Wave24-D): the fallback when no mail
+ * transport is configured, so the reset link cannot be sent.
+ * Called ONLY by scripts/set-password.mjs on the VM, where the
+ * operator types the new password at a hidden prompt - it never
+ * travels over HTTP, argv, chat or a log. Same effects as a
+ * spent reset link: hash replaced, email marked confirmed (the
+ * operator reached the account out-of-band), every refresh
+ * token revoked, outstanding reset links retired.
+ */
+export async function adminSetPassword(userId, password, {
+    db = pool,
+    now = new Date(),
+    hash = (text) => bcrypt.hash(text, BCRYPT_ROUNDS),
+    compare = (text, digest) => bcrypt.compare(text, digest)
+} = {}) {
+    const problems = passwordProblems(password);
+    if (problems.length > 0) {
+        return { success: false,
+            reason: RECOVERY_ERROR.WEAK_PASSWORD, problems };
+    }
+    return inTransaction(db, async (client) => {
+        const user = (await client.query(
+            `SELECT id, email, password_hash, status FROM users
+             WHERE id = $1 FOR UPDATE`, [userId])).rows[0];
+        if (!user || user.status !== "ACTIVE") {
+            return { rollback: true, success: false,
+                reason: RECOVERY_ERROR.NOT_FOUND };
+        }
+        if (await compare(password, user.password_hash)) {
+            return { rollback: true, success: false,
+                reason: RECOVERY_ERROR.SAME_PASSWORD };
+        }
+        await client.query(
+            `UPDATE users
+             SET password_hash = $2, password_changed_at = $3,
+                 email_verified_at = COALESCE(email_verified_at, $3),
+                 updated_at = $3
+             WHERE id = $1`,
+            [user.id, await hash(password), now]);
+        await client.query(
+            `UPDATE password_reset_tokens SET used_at = $2
+             WHERE user_id = $1 AND used_at IS NULL`,
+            [user.id, now]);
+        await client.query(
+            `UPDATE refresh_tokens SET revoked_at = $2
+             WHERE user_id = $1 AND revoked_at IS NULL`,
+            [user.id, now]);
+        return { success: true, email: user.email,
+            withdrawalsPausedUntil:
+                new Date(now.getTime() + WITHDRAWAL_HOLD_MS)
+                    .toISOString() };
+    });
+}
+
 // ------------------------------------------------------------
 // What a withdrawal needs first
 // ------------------------------------------------------------

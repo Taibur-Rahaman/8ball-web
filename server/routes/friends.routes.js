@@ -108,6 +108,11 @@ export function createFriendsRouter({
     router.post("/:userId/remove", guarded((req) =>
         FriendshipService.remove(db, req.userId, req.params.userId)));
 
+    // Wave 24-B: gift 50 Coins to a friend (daily, transfer).
+    router.post("/:userId/gift", guarded((req) =>
+        FriendshipService.giftCoins(
+            db, req.userId, req.params.userId)));
+
     return router;
 
 }

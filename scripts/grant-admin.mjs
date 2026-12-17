@@ -27,8 +27,8 @@ async function findUser(db, needle) {
     const byId = UUID_SHAPE.test(needle);
     const { rows } = await db.query(
         byId
-            ? `SELECT id, username, email, status FROM users WHERE id = $1`
-            : `SELECT id, username, email, status FROM users
+            ? `SELECT id, username, email, status, email_verified_at, google_id FROM users WHERE id = $1`
+            : `SELECT id, username, email, status, email_verified_at, google_id FROM users
                 WHERE LOWER(username) = LOWER($1)
                    OR LOWER(email) = LOWER($1)
                 LIMIT 1`,
@@ -104,7 +104,13 @@ async function main() {
             [user.id, PLATFORM_ADMIN]
         );
         console.log(`Granted PLATFORM_ADMIN to ${user.username} (${user.email}).`);
-        console.log("Open http://localhost:5173/admin/ (with npm run dev and npm run server running) and sign in with that account.");
+        const base = (process.env.APP_PUBLIC_URL || "").replace(/\/+$/, "");
+        console.log("Open " + (base ? `${base}/admin/` : "/admin/ on the game site") +
+            " and sign in with that account" +
+            (user.google_id ? " (Google is linked to it)" : "") +
+            ". If its password is unknown and mail is not " +
+            "configured, run: node scripts/set-password.mjs " +
+            `--user ${user.email}`);
     } catch (error) {
         if (error.code === "23505") {
             console.log(`${user.username} is already a platform admin.`);

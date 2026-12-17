@@ -37,10 +37,16 @@ export function registerChatSocket(socket, { chatService }) {
 
     socket.on("chat:join", async () => {
         try {
-            const { messages, slowMode } = await chatService.listRecent({
+            const history = await chatService.listRecent({
                 viewerId: socket.data.userId
             });
-            socket.emit("chat:history", { messages, slowMode });
+            socket.emit("chat:history", {
+                messages: history.messages,
+                slowMode: history.slowMode,
+                canPost: history.canPost,
+                minLevel: history.minLevel,
+                level: history.level
+            });
         } catch (error) {
             console.error(
                 "[chat] history failed for user=" +

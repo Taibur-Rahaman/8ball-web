@@ -55,6 +55,7 @@ const STATUS = Object.freeze({
     PROFANITY: 400,
     INVALID_KIND: 400,
     NEW_ACCOUNT: 403,
+    LEVEL_GATE: 403,
     NEW_ACCOUNT_LIMIT: 429,
     DUPLICATE: 409,
     ALREADY_REPORTED: 409,
@@ -101,15 +102,19 @@ export function createChatRouter({ chatService, db = pool } = {}) {
         if (typeof result.retryAfterMs === "number") {
             body.retryAfterMs = result.retryAfterMs;
         }
+        if (typeof result.minLevel === "number") {
+            body.minLevel = result.minLevel;
+        }
         return res.status(STATUS[result.error] || 400).json(body);
     }
 
     router.get("/global", guarded(async (req, res) => {
-        const { messages, slowMode } = await chatService.listRecent({
-            viewerId: req.userId
-        });
+        const { messages, slowMode, canPost, minLevel, level } =
+            await chatService.listRecent({ viewerId: req.userId });
         res.set("Cache-Control", "no-store");
-        return res.json({ success: true, messages, slowMode });
+        return res.json({
+            success: true, messages, slowMode, canPost, minLevel, level
+        });
     }));
 
     router.post("/global", guarded(async (req, res) => {

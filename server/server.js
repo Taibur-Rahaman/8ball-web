@@ -67,7 +67,8 @@ import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck } fr
 import { registerChatSocket } from "./socket/chatSocket.js";
 import { createFairPlayRouter } from "./routes/fairplay.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
-import { findEmote, emoteAllowed } from "../shared/constants/Emotes.js";
+import { findEmote, emoteAllowed, MATCH_CHAT_MAX_BODY } from "../shared/constants/Emotes.js";
+import { areMatchChatRelated, matchFreeTextAllowed } from "./services/MatchChatPolicy.js";
 import FriendshipService from "./services/FriendshipService.js";
 import { getInfluencerConfig } from "./services/InfluencerService.js";
 import {
@@ -141,6 +142,8 @@ import PreferencesService
 import paymentsRoutes from "./routes/payments.routes.js";
 import paymentIntentRoutes
     from "./routes/paymentIntents.routes.js";
+import gatewayTopupRoutes
+    from "./routes/gatewayTopup.routes.js";
 import reconciliationRoutes
     from "./routes/reconciliation.routes.js";
 import {
@@ -2664,6 +2667,16 @@ app.use(
 app.use(
     "/api/payments",
     paymentIntentRoutes
+);
+
+// Gateway topups (Wave24-C). DEMO gateway today, behind
+// PAYMENT_GATEWAY=demo + DEMO_TOPUP_ENABLED=true; with the switch
+// off every route 404s. Separate from the real deposit intents
+// above: it opens no real-money path and the deposit allowlist
+// stays empty. See config/gateway.js.
+app.use(
+    "/api/payments/gateway",
+    gatewayTopupRoutes
 );
 
 // ---- WHAT A WITHDRAWAL NEEDS FIRST ----
@@ -6545,6 +6558,64 @@ io.on("connection", (socket) => {
             watcher: !seated
         });
 
+    });
+
+    // ---- MATCH FREE TEXT (Wave24-A) ----
+    // Phrase/emoji above is for everyone; typing is ONLY
+    // friend/clubmate (Sir, 17 Dec), enforced HERE: seated,
+    // opponent from the match roster (never the payload),
+    // relation from friendships/club_members, content through
+    // the same ChatService.validateBody as World chat, same
+    // cooldown as emotes. Watchers are refused outright.
+    // pool:chatEligibility lets the client hide/show the
+    // input; it grants nothing by itself.
+    const matchChatOpponent = (game, userId) =>
+        (game.userIds || []).find((id) => id && id !== userId) || null;
+
+    socket.on("pool:chatEligibility", async (data) => {
+        const game = getPoolGame((data || {}).matchId);
+        const userId = socket.data.userId;
+        if (!game || !game.isPlayer(userId)) {
+            socket.emit("pool:chatEligibility", {
+                matchId: (data || {}).matchId || null, freeText: false
+            });
+            return;
+        }
+        const opponentId = matchChatOpponent(game, userId);
+        let related = { isFriend: false, isClubmate: false };
+        try {
+            related = await areMatchChatRelated(pgPool, userId, opponentId);
+        } catch { /* fail closed: phrase/emoji only */ }
+        socket.emit("pool:chatEligibility", {
+            matchId: game.matchId,
+            freeText: matchFreeTextAllowed({
+                seated: true, watcher: false, ...related
+            })
+        });
+    });
+
+    socket.on("pool:chatText", async (data) => {
+        const game = getPoolGame((data || {}).matchId);
+        const userId = socket.data.userId;
+        if (!game || !game.isPlayer(userId)) return;
+        const text = typeof (data || {}).text === "string"
+            ? data.text.trim() : "";
+        if (!text || text.length > MATCH_CHAT_MAX_BODY) return;
+        if (chatService.validateBody(text)) return;
+        const now = Date.now();
+        if (!emoteAllowed(socket.data.lastEmoteAt, now)) return;
+        const opponentId = matchChatOpponent(game, userId);
+        let related = { isFriend: false, isClubmate: false };
+        try {
+            related = await areMatchChatRelated(pgPool, userId, opponentId);
+        } catch { return; }
+        if (!matchFreeTextAllowed({
+            seated: true, watcher: false, ...related
+        })) return;
+        socket.data.lastEmoteAt = now;
+        emitToMatch(game.matchId, "pool:chatText", {
+            matchId: game.matchId, userId, text
+        });
     });
 
     socket.on("pool:rematch", (data) => {

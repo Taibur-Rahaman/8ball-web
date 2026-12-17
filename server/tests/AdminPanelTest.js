@@ -42,6 +42,12 @@ function fakeDb() {
             if (/FROM user_authorities ua/.test(s)) {
                 return { rows: params[0] === ADMIN ? [{ "?column?": 1 }] : [] };
             }
+            // Wave24-D recovery lookup: the player is neither
+            // allowlisted nor verified, so the gate still 403s.
+            if (/SELECT email, email_verified_at, status FROM users/.test(s)) {
+                return { rows: [{ email: "pat@x.io",
+                    email_verified_at: null, status: "ACTIVE" }] };
+            }
             if (/COUNT\(\*\)::int AS total,/.test(s) && /FROM users`?\s*$/.test(s.trim()) || /new_24h/.test(s)) {
                 return { rows: [{ total: 3, active: 2, new_24h: 1, new_7d: 2 }] };
             }
