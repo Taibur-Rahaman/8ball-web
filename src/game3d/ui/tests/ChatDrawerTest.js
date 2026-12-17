@@ -188,5 +188,88 @@ check("F4 back returns to the friend list",
     drawer.activeDm === null &&
     allText(drawer.panes.friends).includes("MESSAGE"));
 
+// G visibility regression: protoTheme .px .drw/.chatbar
+// (display:flex) outranked the plain display:none rules, so
+// the drawer was open on load and ✕ never visibly closed it.
+{
+    const doc2 = makeDocument();
+    const docListeners = {};
+    doc2.addEventListener = (ev, fn, opts) => {
+        (docListeners[ev] ||= []).push({ fn, opts });
+    };
+    const fireDoc = (ev, event) => {
+        for (const { fn } of docListeners[ev] || []) fn(event);
+    };
+    const drawer2 = new ChatDrawer({
+        document: doc2,
+        chatClient: { getHistory: async () => ({
+            ok: true, messages: [], canPost: true }) },
+        getSocket: () => null
+    });
+    const css = doc2.head.children
+        .map((n) => n.textContent).join("\n");
+    check("G1 closed-state CSS outranks protoTheme .px .drw",
+        css.includes(
+            ".px.p3d-drawer:not(.p3d-drawer--open) { display:none; }") &&
+        css.includes(
+            ".px.p3d-drawer.p3d-drawer--open { display:flex;"));
+    check("G2 chatbar show/hide CSS outranks .px .chatbar",
+        css.includes(
+            ".px.p3d-chatbar:not(.p3d-chatbar--show) { display:none; }") &&
+        css.includes(
+            ".px.p3d-chatbar.p3d-chatbar--show { display:flex; }"));
+    check("G3 closed by default (class + aria + inert)",
+        !drawer2.isOpen &&
+        !drawer2.element.className.includes("--open") &&
+        drawer2.element.getAttribute("aria-hidden") === "true" &&
+        drawer2.element.inert === true &&
+        !drawer2.barElement.className.includes("--show"));
+
+    drawer2.setLobbyVisible(true);
+    await new Promise((r) => setTimeout(r, 0));
+    check("G4 bar shows on lobby, drawer stays closed",
+        drawer2.barElement.className.includes("--show") &&
+        !drawer2.isOpen);
+    // Capture phase: the opening click reaches the document
+    // listener while still closed, then the bar opens it.
+    check("G5 outside-click listener is capture-phase",
+        (docListeners.click || []).some((l) => l.opts === true));
+    fireDoc("click", { target: drawer2.barElement });
+    drawer2.barElement.click();
+    check("G6 opening bar click opens and is not re-closed",
+        drawer2.isOpen &&
+        drawer2.element.className.includes("--open") &&
+        drawer2.element.getAttribute("aria-hidden") === "false" &&
+        drawer2.element.inert === false &&
+        !drawer2.barElement.className.includes("--show"));
+    fireDoc("click", { target: drawer2.closeButton });
+    check("G7 click inside drawer does not dismiss it",
+        drawer2.isOpen);
+    fireDoc("keydown", { key: "Escape" });
+    check("G8 Escape closes, bar returns",
+        !drawer2.isOpen &&
+        !drawer2.element.className.includes("--open") &&
+        drawer2.element.inert === true &&
+        drawer2.barElement.className.includes("--show"));
+
+    drawer2.barElement.click();
+    const outside = doc2.createElement("div");
+    fireDoc("click", { target: outside });
+    check("G9 outside click closes",
+        !drawer2.isOpen &&
+        drawer2.barElement.className.includes("--show"));
+
+    drawer2.barElement.click();
+    drawer2.closeButton.click();
+    check("G10 ✕ closes; repeated open/close works",
+        !drawer2.isOpen &&
+        drawer2.barElement.className.includes("--show"));
+    drawer2.open("world");
+    drawer2.close();
+    check("G11 programmatic open/close still toggles cleanly",
+        !drawer2.isOpen &&
+        !drawer2.element.className.includes("--open"));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

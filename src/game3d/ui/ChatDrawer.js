@@ -185,7 +185,25 @@ const CSS = `
 .px .p3d-drawer__profile-name { font:800 2em/1 var(--fc); letter-spacing:.04em; text-transform:uppercase; }
 .px .p3d-drawer__status { font:600 1.25em/1.4 var(--fb); color:var(--mu); }
 .px .p3d-drawer__badge { position:static; margin-left:auto; }
-.px.p3d-drawer--full .p3d-drawer__pane--friends { display:flex; flex-direction:column; }
+.px.p3d-drawer--full .p3d-drawer__pane--friends.p3d-drawer__pane--on { display:flex; flex-direction:column; }
+/* Visibility must outrank protoTheme: the drawer/bar mount
+   inside a .px ancestor, so .px .drw / .px .chatbar
+   (0,2,0, display:flex) beat the plain .p3d-drawer /
+   .p3d-chatbar display:none (0,1,0) above and the drawer
+   was open on first load and could never close. These
+   compound state rules (0,3,0) decide display instead. */
+.px.p3d-drawer:not(.p3d-drawer--open) { display:none; }
+.px.p3d-drawer.p3d-drawer--open { display:flex; flex-direction:column; }
+.px.p3d-chatbar:not(.p3d-chatbar--show) { display:none; }
+.px.p3d-chatbar.p3d-chatbar--show { display:flex; }
+.px.p3d-drawer .p3d-drawer__pane:not(.p3d-drawer__pane--on) { display:none; }
+.px.p3d-drawer .p3d-drawer__pane--on { display:flex; flex-direction:column; }
+.px.p3d-drawer .p3d-profilecard:not(.p3d-profilecard--open) { display:none; }
+.px.p3d-drawer .p3d-profilecard--open { display:block; }
+/* protoTheme .px .msgs{min-height:14em} must not force the
+   scroll area taller than the pane (footer overlap). */
+.px.p3d-drawer .p3d-drawer__scroll { min-height:0; }
+.px.p3d-drawer .p3d-drawer__pane--world > .p3d-chat { flex:1 1 auto; min-height:0; }
 `;
 
 function ensureStyle(doc) {
@@ -464,6 +482,50 @@ export default class ChatDrawer {
             this.panes.friends, this.panes.challenges,
             foot, this.profileCard);
         this._paintTabs();
+        this._paintOpen();
+        this._bindDismiss();
+    }
+
+    /** Escape closes; a click outside the drawer (and not on
+     *  the bar) closes. The outside-click listener runs in
+     *  the CAPTURE phase: the click that opens the drawer
+     *  (bar or dock chat entry) reaches it while the drawer
+     *  is still closed, so it can never immediately re-close
+     *  what that same click is about to open. Clicks inside
+     *  the drawer - tabs, profile card, DM thread - are
+     *  contained and never dismiss it. */
+    _bindDismiss() {
+        if (this._dismissBound ||
+                typeof this.doc?.addEventListener !== "function") {
+            return;
+        }
+        this._dismissBound = true;
+        this.doc.addEventListener("keydown", (event) => {
+            if (this.isOpen &&
+                    (event?.key === "Escape" ||
+                        event?.key === "Esc")) {
+                this.close();
+            }
+        });
+        this.doc.addEventListener("click", (event) => {
+            if (!this.isOpen || !event?.target) {
+                return;
+            }
+            if (this._contains(this.element, event.target) ||
+                    this._contains(this.barElement, event.target)) {
+                return;
+            }
+            this.close();
+        }, true);
+    }
+
+    _contains(root, node) {
+        for (let n = node; n; n = n.parentNode) {
+            if (n === root) {
+                return true;
+            }
+        }
+        return false;
     }
 
     mount(parent) {
@@ -500,12 +562,7 @@ export default class ChatDrawer {
     setLobbyVisible(visible) {
         this.lobbyVisible = visible === true;
         if (!this.lobbyVisible) this.close();
-        if (this.barElement) {
-            this.barElement.className =
-                "px cut chatbar p3d-chatbar" +
-                (this.lobbyVisible && !this.isOpen
-                    ? " p3d-chatbar--show" : "");
-        }
+        this._paintOpen();
         if (this.lobbyVisible && this.worldView) {
             // Keep preview/socket warm without opening a page.
             this.worldView.open();
@@ -518,12 +575,24 @@ export default class ChatDrawer {
                 (this.fullMode
                     ? " p3d-drawer--full ly pg bgx" : "") +
                 (this.isOpen ? " p3d-drawer--open" : "");
+            this.element.setAttribute?.(
+                "aria-hidden", this.isOpen ? "false" : "true");
+            try {
+                this.element.inert = !this.isOpen;
+            } catch { /* older webviews: display:none still hides it */ }
         }
         if (this.barElement) {
+            const barShown = !this.isOpen && this.lobbyVisible;
             this.barElement.className =
                 "px cut chatbar p3d-chatbar" +
-                (!this.isOpen && this.lobbyVisible
-                    ? " p3d-chatbar--show" : "");
+                (barShown ? " p3d-chatbar--show" : "");
+            this.barElement.setAttribute?.(
+                "aria-hidden", barShown ? "false" : "true");
+            this.barElement.setAttribute?.(
+                "aria-expanded", this.isOpen ? "true" : "false");
+            try {
+                this.barElement.inert = !barShown;
+            } catch { /* as above */ }
         }
     }
 

@@ -31,8 +31,100 @@ const EXTRA = `
 .px .hero h1.big{--z:3em!important}
 .px .hero .chipv{white-space:nowrap}
 .px .hero .glass{padding:.4em .6em}
+/* Wave 26 home-fit containment (2026-12-17 live clip):
+   grid/flex children default to min-width:auto, so a wide
+   tile/HUD child could force its column past the design
+   box and overlap the next column instead of shrinking.
+   Every home row/column child may shrink; tile content
+   clips inside its own tile (no tile carries an outside
+   badge, so overflow:hidden cannot cut one). */
+.px .home{min-width:0;min-height:0}
+.px .hud{min-width:0}
+.px .hud>*{min-width:0}
+.px .hud .prof{flex:0 1 auto}
+.px .hud .pill{flex:0 1 auto;min-width:0;overflow:hidden}
+.px .hud .pill>*{min-width:0}
+.px .lob>*{min-width:0;min-height:0}
+.px .lg,.px .mid,.px .side,.px .stiles{min-width:0;min-height:0}
+.px .hrow>*{min-width:0;min-height:0}
+.px .tile{min-width:0;overflow:hidden}
+.px .tile>.c{flex:1 1 auto;min-width:0}
+.px .tile .h,.px .tile .t{overflow:hidden;text-overflow:ellipsis}
+.px .dock{min-width:0}
+.px .dock>*{min-width:0}
 `;
 
 export function ensureProtoTheme(){ if(done||typeof document==='undefined')return; const st=document.createElement('style'); if(st.dataset)st.dataset.protoTheme='1'; done=true; st.textContent=CSS+EXTRA; document.head.appendChild(st); }
-export function fitProto(el){ if(!el||typeof window==='undefined')return; const w=window.innerWidth,h=window.innerHeight,P=w<h&&w<=600; el.classList.toggle('P',P); el.style.fontSize=(P?Math.max(6,Math.min(16,w*.029)):Math.max(7,Math.min(24,w/80,h/43)))+'px'; }
-export function watchProtoFit(el){ fitProto(el); const f=()=>fitProto(el); window.addEventListener('resize',f); return ()=>window.removeEventListener('resize',f); }
+// Prototype fit(): the design box is 80em x 43em, so the
+// root font is the largest size whose box still fits the
+// space actually available. Pure, so tests can pin it:
+// 1920x1008 -> 23.44px (80em = 1875px <= 1920), never a
+// size whose 80em design width exceeds the container.
+export function isProtoPortrait(w,h){ return w<h&&w<=600; }
+export function protoFontSize(w,h){
+    if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return null;
+    return isProtoPortrait(w,h)
+        ? Math.max(6,Math.min(16,w*.029))
+        : Math.max(7,Math.min(24,w/80,h/43));
+}
+// Stage roots (.app home wrap, .ly pages/layers, the
+// popups layer) are sized BY their container (100% /
+// inset:0), so their own box IS the available space and
+// the fit must scale from it, not from the window: a
+// capped card inside a bigger window otherwise gets a
+// font scaled for the window and clips at the card edge
+// (2026-12-17 live defect). Component roots (.hud,
+// .drw, embedded chat) are em-sized FROM the font, so
+// measuring them would feed back and shrink them; those
+// keep the prototype's window fit. A stage root with no
+// box yet (pre-mount / display:none) also falls back to
+// the window, and watchProtoFit re-fits once it is sized.
+// Nested .px stages (popups inside the home wrap) measure
+// the same box and set the same px font, so em sizes do
+// not compound.
+function isProtoStage(el){
+    const c=el&&el.classList;
+    return !!(c&&typeof c.contains==='function'&&
+        (c.contains('app')||c.contains('ly')||
+         c.contains('px-popups')));
+}
+export function fitProto(el){
+    if(!el||typeof window==='undefined')return;
+    let w=window.innerWidth,h=window.innerHeight;
+    if(isProtoStage(el)&&el.clientWidth>0&&el.clientHeight>0){
+        w=el.clientWidth; h=el.clientHeight;
+    }
+    const size=protoFontSize(w,h);
+    if(size===null)return;
+    if(el.classList&&typeof el.classList.toggle==='function'){
+        el.classList.toggle('P',isProtoPortrait(w,h));
+    }
+    // Only write on change: a ResizeObserver watching this
+    // element must not loop on its own font writes.
+    const px=size+'px';
+    if(el.style&&el.style.fontSize!==px)el.style.fontSize=px;
+}
+export function watchProtoFit(el){
+    fitProto(el);
+    if(typeof window==='undefined')return ()=>{};
+    const f=()=>fitProto(el);
+    window.addEventListener('resize',f);
+    // Container resizes that are not window resizes (mount
+    // after construction, card/overlay sizing, dvh shifts)
+    // re-fit too; the observer's first callback also covers
+    // the post-mount size. Guarded: fake DOMs in tests and
+    // older engines simply keep the resize listener.
+    let ro=null;
+    if(typeof ResizeObserver!=='undefined'&&el&&
+       typeof el==='object'){
+        try{ ro=new ResizeObserver(f); ro.observe(el); }
+        catch{ ro=null; }
+    }
+    if(typeof requestAnimationFrame==='function'){
+        requestAnimationFrame(f);
+    }
+    return ()=>{
+        window.removeEventListener('resize',f);
+        if(ro)ro.disconnect();
+    };
+}

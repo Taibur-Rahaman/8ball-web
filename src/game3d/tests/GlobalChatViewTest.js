@@ -467,6 +467,56 @@ section("G empty state, challenge entry, desktop width");
         css.includes("env(safe-area-inset-bottom)"));
 }
 
+// ---- H: level-gate glyph + footer stacking ----
+
+section("H gate glyph + footer stacking");
+
+{
+    const doc = makeDocument();
+    const view = new GlobalChatView({
+        document: doc, embedded: true
+    });
+    view._applyGate({ canPost: false, minLevel: 3, level: 2 });
+    check("H1 gate line starts with a real lock glyph",
+        view.gateText.textContent.startsWith("\u{1F512} ") &&
+        view.gateText.textContent.includes(
+            "World chat opens at level 3") &&
+        !view.gateText.textContent.includes("\u00f9"),
+        view.gateText.textContent);
+    check("H2 lock row glyph is the lock, not garbled",
+        view.lockRow.children[0].textContent === "\u{1F512}",
+        view.lockRow.children[0].textContent);
+    check("H3 read-only status set while gated",
+        view.statusEl.textContent ===
+            "World chat is read-only until Level 3." &&
+        view.bodyEl.className.includes("gate"));
+
+    const css = doc.head.children
+        .map((n) => n.textContent).join("\n");
+    check("H4 message list is the shrinkable row (no 14em floor)",
+        css.includes(".px .p3d-chat__body .p3d-chat__list") &&
+        css.includes("min-height:0; overflow-y:auto") &&
+        css.includes(".px .p3d-chat__body > * { flex:none; }"));
+    check("H5 status/compose/lock stack, never overlay",
+        css.includes(
+            ".px .p3d-chat__status, .px .p3d-chat__compose, " +
+            ".px .lkrow { flex:none; position:static; }"));
+    check("H6 lock row only when gated, compose only when open",
+        css.includes(
+            ".px .p3d-chat__body:not(.gate) .lkrow { display:none; }") &&
+        css.includes(
+            ".px .p3d-chat__body.gate .lkrow { display:flex; }") &&
+        css.includes(
+            ".px .p3d-chat__body.gate .p3d-chat__compose { display:none; }") &&
+        css.includes(
+            ".px .p3d-chat__body:not(.gate) .p3d-chat__compose { display:flex; }"));
+
+    view._applyGate({ canPost: true, minLevel: 3, level: 5 });
+    check("H7 gate lifts cleanly at level",
+        !view.bodyEl.className.includes("gate") &&
+        view.input.disabled === false);
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exit(failed === 0 ? 0 : 1);

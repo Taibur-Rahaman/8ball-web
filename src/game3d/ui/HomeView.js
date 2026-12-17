@@ -401,7 +401,7 @@ const PROTO_EXTRA_CSS = `
   box-shadow:0 .4em .5em rgba(0,0,0,.7)}
 .px .px-home-root{position:absolute;inset:0}
 .px .proto-chat-slot{display:flex;flex:none;min-width:0}
-.px .proto-chat-slot:has(>.p3d-chatbar)>.chatbar{display:none}
+.px .proto-chat-slot:has(>.p3d-chatbar)>.chatbar:not(.p3d-chatbar){display:none}
 /* Wave 26 integration: the ChatDrawer bar lives IN the
    prototype dock slot, so it must not fixed-position
    itself over the dock nav (ChatDrawer.css pins it

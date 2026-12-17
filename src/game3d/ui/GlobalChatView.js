@@ -271,9 +271,25 @@ button.p3d-chat__name {
 .px .p3d-chat__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; font:600 1.4em var(--fb); padding:0 1.1em; }
 .px .p3d-chat__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
-.px .gate .p3d-chat__compose { display:none; }
-.px .lkrow { display:none; }
-.px .gate .lkrow { display:flex; }
+/* Footer stacking: the message list is the ONLY shrinkable
+   row. protoTheme .px .msgs{min-height:14em} (0,2,0) beat
+   .p3d-chat__list{min-height:0} (0,1,0), so the list could
+   not shrink and pushed the status/compose/lock rows into
+   the drawer footer. Gate/strip/status/compose/lock keep
+   their natural height and stack below the list. */
+.px.p3d-chat--embedded { flex:1 1 auto; min-height:0; height:100%; }
+.px .p3d-chat__card { min-height:0; }
+.px .p3d-chat__body > * { flex:none; }
+.px .p3d-chat__body .p3d-chat__list { flex:1 1 auto; min-height:0; overflow-y:auto; }
+.px .p3d-chat__status, .px .p3d-chat__compose, .px .lkrow { flex:none; position:static; }
+/* Lock row vs compose: .px .r{display:flex} ties
+   .px .lkrow{display:none} and wins on sheet order, so the
+   lock row showed even when posting was open. Decide both
+   rows from the gate class at higher specificity. */
+.px .p3d-chat__body:not(.gate) .lkrow { display:none; }
+.px .p3d-chat__body.gate .lkrow { display:flex; }
+.px .p3d-chat__body.gate .p3d-chat__compose { display:none; }
+.px .p3d-chat__body:not(.gate) .p3d-chat__compose { display:flex; }
 `;
 
 function ensureStyle(doc) {
@@ -570,7 +586,7 @@ export default class GlobalChatView {
         this.lockText = el("span", "t f1",
             "Reach the level gate to post in World chat. " +
             "You can still read it.");
-        this.lockRow.append(el("span", "h go", "\u1f512"),
+        this.lockRow.append(el("span", "h go", "\u{1F512}"),
             this.lockText);
 
         if (this.embedded) {
@@ -688,7 +704,7 @@ export default class GlobalChatView {
         if (this.gateText) {
             const gate = this.minLevel || 3;
             this.gateText.textContent =
-                `\u1f512 World chat opens at level ${gate}.` +
+                `\u{1F512} World chat opens at level ${gate}.` +
                 (this.level !== null
                     ? ` You are level ${this.level}.` : "");
         }

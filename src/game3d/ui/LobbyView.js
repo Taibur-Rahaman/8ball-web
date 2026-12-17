@@ -1491,12 +1491,26 @@ ${VENUE_RULE_LABEL_CSS}
  * hidden; the Claude prototype home (.px .home) + Part A
  * popups are what the player sees. ChatDrawer mounts into
  * chatBarSlot, which now lives in the prototype dock. */
-.p3d-lobby__card--proto {
-    width: min(100vw, 1792px);
+/* Full-viewport, and TWO classes on purpose: HOME_CSS is
+ * concatenated AFTER this block and its one-class
+ * .p3d-lobby__card rule (width: min(1280px, 98vw),
+ * max-height: 96dvh, border, radius, overflow-y: auto)
+ * silently overrode the old one-class --proto caps, so
+ * at 1920x1008 the card was 1280px wide while fitProto
+ * scaled the 80em design for the 1920px window - the
+ * right side (coins HUD, INVITE, settings) clipped off
+ * with black beyond it. The prototype fit() used the
+ * full window, so the proto card is the full viewport;
+ * fitProto now also scales from the card box itself, so
+ * the design can never outgrow its container again. */
+.p3d-lobby__card.p3d-lobby__card--proto {
+    width: 100vw;
     max-width: 100vw;
-    height: min(100dvh, 896px);
+    height: 100dvh;
     max-height: 100dvh;
     min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
     padding: 0;
     overflow: hidden;
     border: 0;
@@ -1512,6 +1526,10 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__card--proto > .px.app {
     width: 100%;
     height: 100%;
+    max-width: none;
+    max-height: none;
+    min-width: 0;
+    min-height: 0;
 }
 .p3d-lobby__card--proto > .p3d-lobby__status {
     position: absolute;
