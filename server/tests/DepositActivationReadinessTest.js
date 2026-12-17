@@ -1755,22 +1755,43 @@ check("P4 that path really includes CP250",
     /executionPermitted\s*\(\s*decision\s*\)/
         .test(executable(read(PROCESSOR))));
 
-check("P5 every OTHER caller is a dev-only route",
+// RE-BASELINED 2026-12-17 (Wave24 merge): one more caller,
+// server/providers/gateway/GatewayTopupService.js - the demo
+// gateway credit path. It is recognised ONLY by its
+// fail-closed guard: non-DEMO providers return
+// REAL_MONEY_CREDIT_DISABLED before any credit, so the only
+// credit it can make today is a DEMO_TOPUP-labelled demo
+// credit behind PAYMENT_GATEWAY=demo + DEMO_TOPUP_ENABLED.
+// Real-money credit still requires CP250 wiring there.
+const GATEWAY_CREDIT =
+    "server/providers/gateway/GatewayTopupService.js";
+const isGatewayDemoCredit = (f) => f === GATEWAY_CREDIT &&
+    /REAL_MONEY_CREDIT_DISABLED/.test(read(f)) &&
+    /const demo = topup\.provider === "DEMO"/.test(read(f));
+
+check("P5 every OTHER caller is a dev-only route or the " +
+    "demo-only gateway credit service",
     creditCallers
         .filter((f) => f !== PROCESSOR)
-        .every((f) => f.startsWith("server/routes/") &&
+        .every((f) => isGatewayDemoCredit(f) ||
+            (f.startsWith("server/routes/") &&
             // CP532A: the explicit development/test allow-list.
             /DEV_MONEY_ENDPOINTS = devMoneyEndpointsEnabled\(process\.env\.NODE_ENV\)/
                 .test(read(f)) &&
-            /function\s+devOnly\s*\(/.test(read(f))),
+            /function\s+devOnly\s*\(/.test(read(f)))),
     creditCallers.filter((f) => f !== PROCESSOR).join(","));
 
 check("P5b and the dev route really 404s outside development/test " +
-    "(production included)",
+    "(production included); the gateway surface 404s unless " +
+    "a gateway is selected/enabled (requireGateway)",
     creditCallers
         .filter((f) => f !== PROCESSOR)
-        .every((f) =>
-            /if\s*\(\s*!DEV_MONEY_ENDPOINTS\s*\)\s*\{[\s\S]{0,200}?status\(404\)/
+        .every((f) => isGatewayDemoCredit(f)
+            ? /function requireGateway/.test(
+                read("server/routes/gatewayTopup.routes.js")) &&
+              /status\(404\)/.test(
+                read("server/routes/gatewayTopup.routes.js"))
+            : /if\s*\(\s*!DEV_MONEY_ENDPOINTS\s*\)\s*\{[\s\S]{0,200}?status\(404\)/
                 .test(read(f))));
 
 check("P6 no dev credit path consumes a deposit intent",
@@ -1805,7 +1826,11 @@ check("P11 every production credit path includes CP250",
     creditCallers
         .filter((f) => !/DEV_MONEY_ENDPOINTS = devMoneyEndpointsEnabled\(/
             .test(read(f)))
-        .every((f) => /executionPermitted/.test(executable(read(f)))));
+        // Wave24: the gateway service is exempt ONLY while
+        // its non-DEMO fail-closed guard stands (P5); wiring
+        // real-money credit there requires CP250 first.
+        .every((f) => isGatewayDemoCredit(f) ||
+            /executionPermitted/.test(executable(read(f)))));
 
 
 // ============================================================

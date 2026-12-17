@@ -572,7 +572,8 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
-    check("P0-5 there are SEVENTY-FIVE migrations, 075 is the "
+    // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
+    check("P0-5 there are SEVENTY-SEVEN migrations, 077 is the "
         + "last, 033 is still the deposit disposition migration, "
         + "and 009 is still deliberately absent",
         (() => {
@@ -583,11 +584,11 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 75 &&
+            return files.length === 77 &&
                 files[32].startsWith("033_") &&
                 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                files[files.length - 1].startsWith("075_") &&
+                files[files.length - 1].startsWith("077_") &&
                 !files.some((n) => n.startsWith("009"));
         })());
 
@@ -1688,7 +1689,7 @@ try {
         })());
 
     check("LR3b and the FLAPPING subject - which stopped being "
-        + "a finding at run 45 and was swept seventy-five more "
+        + "a finding at run 45 and was swept seventy-seven more "
         + "times - is STILL OPEN. A finding going away is not a "
         + "finding being dealt with",
         await (async () => {
@@ -3184,10 +3185,10 @@ await pool.end();
         // disposition migration, in its same position ([32]).
         // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
         // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-        check("SC1 ALL SEVENTY-FIVE MIGRATIONS APPLIED, in "
+        check("SC1 ALL SEVENTY-SEVEN MIGRATIONS APPLIED, in "
             + "order, to a database created seconds ago - and "
             + "009 is still deliberately absent",
-            SC.migrations.length === 75 &&
+            SC.migrations.length === 77 &&
             SC.migrations[0].name.startsWith("000_") &&
             SC.migrations[32].name.startsWith("033_") &&
             SC.migrations[57].name.startsWith("058_") &&
