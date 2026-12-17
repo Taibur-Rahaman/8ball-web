@@ -160,6 +160,19 @@ const BUDGETS = Object.freeze({
 /** One password for every fixture user; hashed once, reused. */
 const FIXTURE_PASSWORD = "load-test-password-not-a-real-password";
 
+/**
+ * Fixture level: exactly the Wave24-A World-chat gate
+ * (CHAT_WORLD_MIN_LEVEL = 3 in ChatService). The simulated
+ * users post in World chat, so they must be accounts that may
+ * legitimately post — seeded at the gate, not below it (the
+ * users.level default is 1, which the gate refuses with
+ * LEVEL_GATE) and not above it, so the at-gate path is what
+ * the load exercises. The gate itself is pinned by
+ * ChatDrawerServerTest; if it ever rises, this fixture must
+ * be re-decided deliberately, not silently follow it.
+ */
+const FIXTURE_LEVEL = 3;
+
 /** Percentile over a sorted array, nearest-rank. */
 function percentile(sorted, p) {
     if (sorted.length === 0) return null;
@@ -416,22 +429,28 @@ function printSummary() {
         for (let i = 0; i < USERS; i += 1) {
             userSeq += 1;
             const { rows } = await pool.query(
-                `INSERT INTO users (username, email, password_hash)
-                 VALUES ($1, $2, $3) RETURNING id, username`,
+                `INSERT INTO users
+                     (username, email, password_hash, level)
+                 VALUES ($1, $2, $3, $4) RETURNING id, username`,
                 [`loadtest${userSeq}`,
                     `loadtest${userSeq}@example.invalid`,
-                    passwordHash]);
+                    passwordHash, FIXTURE_LEVEL]);
             const id = rows[0].id;
             await pool.query(
                 `INSERT INTO wallets (user_id, available_balance)
                  VALUES ($1, 0)`, [id]);
             users.push({ id, username: rows[0].username });
         }
-        check("L0 all fixture users exist with a zero wallet",
+        check("L0 all fixture users exist at the World-chat " +
+            "level gate with a zero wallet",
             users.length === USERS &&
             (await pool.query(
                 "SELECT COUNT(*)::int AS n FROM users"))
                 .rows[0].n === USERS &&
+            (await pool.query(
+                "SELECT COUNT(*)::int AS n FROM users " +
+                "WHERE level < $1", [FIXTURE_LEVEL]))
+                .rows[0].n === 0 &&
             (await pool.query(
                 "SELECT COUNT(*)::int AS n FROM wallets " +
                 "WHERE available_balance <> 0 OR locked_balance <> 0"))
@@ -667,11 +686,12 @@ function printSummary() {
         const burstUser = await (async () => {
             userSeq += 1;
             const { rows } = await pool.query(
-                `INSERT INTO users (username, email, password_hash)
-                 VALUES ($1, $2, $3) RETURNING id, username`,
+                `INSERT INTO users
+                     (username, email, password_hash, level)
+                 VALUES ($1, $2, $3, $4) RETURNING id, username`,
                 [`loadburst${userSeq}`,
                     `loadburst${userSeq}@example.invalid`,
-                    passwordHash]);
+                    passwordHash, FIXTURE_LEVEL]);
             await pool.query(
                 `INSERT INTO wallets (user_id, available_balance)
                  VALUES ($1, 0)`, [rows[0].id]);
@@ -680,11 +700,12 @@ function printSummary() {
         const controlUser = await (async () => {
             userSeq += 1;
             const { rows } = await pool.query(
-                `INSERT INTO users (username, email, password_hash)
-                 VALUES ($1, $2, $3) RETURNING id, username`,
+                `INSERT INTO users
+                     (username, email, password_hash, level)
+                 VALUES ($1, $2, $3, $4) RETURNING id, username`,
                 [`loadcontrol${userSeq}`,
                     `loadcontrol${userSeq}@example.invalid`,
-                    passwordHash]);
+                    passwordHash, FIXTURE_LEVEL]);
             await pool.query(
                 `INSERT INTO wallets (user_id, available_balance)
                  VALUES ($1, 0)`, [rows[0].id]);
@@ -712,8 +733,9 @@ function printSummary() {
                 "Content-Type": "application/json"
             };
 
-            // Twelve posts at once from one new account: the
-            // rate limit must let exactly one through. Anything
+            // Twelve posts at once from one new account (at the
+            // level gate, so the gate is not what refuses them):
+            // the rate limit must let exactly one through. Anything
             // else is a refusal (429) or a defect (5xx / hang).
             const burst = await Promise.all(
                 Array.from({ length: 12 }, (_, k) =>

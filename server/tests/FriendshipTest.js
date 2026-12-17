@@ -69,9 +69,18 @@ section("A. what the code can reach");
 
     // 043 adds friendship_dismissals: the pairs a player took
     // apart on purpose, which Facebook sync must not re-add.
-    check("A2 the service writes friendships and friendship_dismissals, nothing else",
+    // 2026-12-17 run43 re-baseline: Wave24-B (076) adds
+    // friend_gifts - the once-a-day 50-Coin friend gift ledger
+    // (Coins only via CoinsService, never USDT/wallet; A1 still
+    // bars every money service). The write set is exactly the
+    // three friendship tables, nothing else.
+    check("A2 the service writes friendships, friendship_dismissals and friend_gifts, nothing else",
         (service.match(/\b(INSERT INTO|UPDATE|DELETE FROM)\s+(\w+)/g) || [])
-            .every((w) => /(friendships|friendship_dismissals)$/.test(w)),
+            .every((w) =>
+                /(friendships|friendship_dismissals|friend_gifts)$/
+                    .test(w)) &&
+        /INSERT INTO friend_gifts/.test(service) &&
+        !/usdt|wallet/i.test(service),
         (service.match(/\b(INSERT INTO|UPDATE|DELETE FROM)\s+(\w+)/g) || []).join(", "));
 
     check("A3 every route is behind authenticate",
@@ -82,9 +91,14 @@ section("A. what the code can reach");
     check("A4 no route takes a user id from the body",
         !/body\.(userId|id|requesterId|addresseeId)\b/.test(routes));
 
+    // 2026-12-17 run43: sixth route is Wave24-B POST
+    // /:userId/gift -> giftCoins(db, req.userId, params.userId);
+    // the sender is still the verified token subject, never body.
     check("A5 every route acts for req.userId",
-        (routes.match(/FriendshipService\.\w+\(/g) || []).length === 5 &&
-        (routes.match(/FriendshipService\.\w+\(\s*db,\s*req\.userId/g) || []).length === 5);
+        (routes.match(/FriendshipService\.\w+\(/g) || []).length === 6 &&
+        (routes.match(/FriendshipService\.\w+\(\s*db,\s*req\.userId/g) || []).length === 6 &&
+        /giftCoins\(\s*db, req\.userId, req\.params\.userId\)/
+            .test(routes));
 
     check("A6 the 042 migration creates one table and names no money table",
         (migration.match(/CREATE TABLE/g) || []).length === 1 &&

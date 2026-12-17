@@ -163,8 +163,25 @@ console.log("F. the public strip, by-match join, count and delay (§9)");
     check("F7 spectate:list answers the asker only, from the pure list", /socket\.emit\("spectate:live"/.test(listHandler) && /listPublicWatchMatches\(/.test(listHandler) && !/io\.to\(/.test(listHandler));
     check("F8 join/leave/disconnect all re-tell the room the count", (server.match(/broadcastWatcherCount\(/g) || []).length >= 5 && /emit\("spectate:watchers"/.test(server));
     const e = server.indexOf('socket.on("pool:emote"');
-    const emote = server.slice(e, server.indexOf('socket.on("pool:rematch"', e));
+    // 2026-12-17 run43 re-baseline: Wave24-A match free text
+    // (pool:chatText) now sits between emote and rematch, so
+    // the emote slice ends at that handler. The emote guard
+    // itself is unchanged; the free-text handler is pinned
+    // separately: seated only (watchers refused outright),
+    // friend/clubmate relation required, body validated.
+    const emote = server.slice(e,
+        server.indexOf('socket.on("pool:chatEligibility"', e));
+    const chatText = server.slice(
+        server.indexOf('socket.on("pool:chatText"'),
+        server.indexOf('socket.on("pool:rematch"', e));
     check("F9 a watcher may emote (flagged), a stranger may not; no free text", /const seated = game\.isPlayer\(userId\);/.test(emote) && /socket\.data\.watching === game\.matchId/.test(emote) && /watcher: !seated/.test(emote) && !/data\.text|\.message/.test(emote));
+    check("F9b match free text is seated friend/clubmate only, never watchers",
+        /if \(!game \|\| !game\.isPlayer\(userId\)\) return;/
+            .test(chatText) &&
+        /matchFreeTextAllowed\(\{\s*seated: true, watcher: false/
+            .test(chatText) &&
+        /chatService\.validateBody\(text\)/.test(chatText) &&
+        !/socket\.data\.watching/.test(chatText));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

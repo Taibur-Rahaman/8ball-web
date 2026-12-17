@@ -3033,19 +3033,83 @@ section("S. two operators, one finding");
         typeof resolved.success === "boolean" &&
         typeof redetected.success === "boolean");
 
-    check("S6b and the table holds ONE row for that event, not "
-        + "two",
-        Number((await one(
-            `SELECT count(*)::int AS n
-             FROM reconciliation_discrepancies
-             WHERE subject_payment_event_id = $1`,
-            [event.id])).n) === 1);
+    // ---- S6b: ONE LIVE ROW, NOT ONE ROW EVER ----
+    //
+    // This check used to assert ONE row total for the event.
+    // That is not the contract, and it failed intermittently
+    // (full-suite runs 6 and 43, and 1-in-20 isolated) on a
+    // legal interleaving:
+    //
+    //   resolve commits first   the partial unique index
+    //                           (migration 016,
+    //                           idx_reconciliation_discrepancies_live
+    //                           WHERE status <> 'RESOLVED') no
+    //                           longer covers the original row,
+    //                           so the re-detection INSERT opens
+    //                           a NEW incident - exactly the
+    //                           recur semantic migration 016
+    //                           documents ("observed again while
+    //                           RESOLVED ... a NEW row opens").
+    //                           Final state: original RESOLVED +
+    //                           new OPEN, created === true.
+    //
+    //   insert reaches the      the index refuses it (23505),
+    //   index first             the store bumps the live row
+    //                           instead, and the resolution then
+    //                           closes that same row. Final
+    //                           state: one RESOLVED row,
+    //                           created === false.
+    //
+    // Both are correct; which one happens is scheduling. The
+    // invariant that must hold in EITHER is the duplicate
+    // barrier itself: never two LIVE rows for one event, the
+    // original row ends RESOLVED, and a second row exists
+    // only as the new OPEN incident the store reported
+    // creating. That is what is asserted now - it is stricter
+    // about duplicates than the old count, not weaker: two
+    // live rows, a resurrected original, or a second row the
+    // store did not report all still fail.
+    const rows = (await db.query(
+        `SELECT id, status, discrepancy_key
+         FROM reconciliation_discrepancies
+         WHERE subject_payment_event_id = $1
+         ORDER BY created_at, id`,
+        [event.id])).rows;
+    const live = rows.filter((r) => r.status !== "RESOLVED");
+    const original = rows.find((r) => r.id === row.id);
+    const recurrence = rows.find((r) => r.id !== row.id);
 
-    check("S6c whose status is still a legal one",
-        contract.FINDING_LIFECYCLE.includes(String((await one(
-            `SELECT status FROM reconciliation_discrepancies
-             WHERE subject_payment_event_id = $1`,
-            [event.id])).status)));
+    check("S6b and the table holds at most ONE LIVE row for "
+        + "that event - never two duplicates",
+        live.length <= 1 && rows.length >= 1 &&
+        rows.length <= 2,
+        JSON.stringify(rows.map((r) => r.status)));
+
+    check("S6c whose statuses are all still legal ones",
+        rows.every((r) =>
+            contract.FINDING_LIFECYCLE.includes(
+                String(r.status))),
+        JSON.stringify(rows.map((r) => r.status)));
+
+    check("S6d the original row is RESOLVED, and a second row "
+        + "exists only as the new OPEN incident the store "
+        + "reported creating",
+        resolved.success === true &&
+        redetected.success === true &&
+        original !== undefined &&
+        original.status === "RESOLVED" &&
+        (redetected.created === true
+            ? recurrence !== undefined &&
+                recurrence.status === "OPEN" &&
+                recurrence.discrepancy_key ===
+                    original.discrepancy_key
+            : redetected.created === false &&
+                recurrence === undefined),
+        JSON.stringify({
+            resolved: resolved.success,
+            created: redetected.created,
+            rows: rows.map((r) => r.status)
+        }));
 }
 
 

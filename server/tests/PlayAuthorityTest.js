@@ -344,8 +344,15 @@ section("A. Play is still disabled");
         /_onPracticeQueueClicked\(\)\s*\{[\s\S]{0,1400}this\.onPlay\(/
             .test(lobbyCode));
 
+    // 2026-12-17 run43 re-baseline: Wave24-B home surfaces go
+    // through _goHome(id) (icons/drawer/HUD), which forwards
+    // the bare id to onNavigate; play/special stay on this
+    // screen. Navigation still carries no stake and cannot
+    // reach onPlay - pinned on _goHome itself.
     check("A5d navigation cannot start a match",
-        /onNavigate\(item\.id\)/.test(lobbyCode) &&
+        /_goHome\(item\.id\)/.test(lobbyCode) &&
+        /this\.onNavigate\(id\);/.test(lobbyCode) &&
+        !/_goHome\(id\) \{[\s\S]{0,600}?onPlay\(/.test(lobbyCode) &&
         !/onNavigate[\s\S]{0,200}onPlay\(/.test(lobbyCode));
 
     check("A6 disabling removes the handler again",

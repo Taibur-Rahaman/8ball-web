@@ -252,7 +252,19 @@ const REVIEWED_CREDIT_CALLERS = [
 
     // `npm run fund:dev` tooling. A CLI, never imported by the
     // server, guarded by environment and a hard user allowlist.
-    "database/fund-dev-users.js"
+    "database/fund-dev-users.js",
+
+    // 2026-12-17 run43, REVIEWED (security review in
+    // hidden_files/run43-fix-summary.md): Wave24-C gateway
+    // topups. DEMO is the only provider that may credit - the
+    // demo flag is derived from the DB row, a non-DEMO event
+    // returns REAL_MONEY_CREDIT_DISABLED before the credit,
+    // exact amount required (null holds), beneficiary/amount
+    // row-derived, credit inside the topup-row-lock
+    // transaction, routes double-flag gated (404 otherwise).
+    // Real-money credit through here requires CP250 wiring
+    // plus a fresh review; A13-A15 pin the guard shape.
+    "server/providers/gateway/GatewayTopupService.js"
 ].sort();
 
 /** Every file permitted to write the money ledger. */
@@ -646,7 +658,7 @@ section("A. the credit caller inventory");
 
 const callers = creditCallers(sources);
 
-check("A1 exactly the three reviewed callers exist",
+check("A1 exactly the four reviewed callers exist",
     JSON.stringify(callers) ===
         JSON.stringify(REVIEWED_CREDIT_CALLERS),
     `found ${JSON.stringify(callers)}`);
@@ -662,9 +674,9 @@ check("A4 the dev fund tooling is present",
     callers.includes("database/fund-dev-users.js"));
 
 check("A5 the extraction is not vacuous",
-    callers.length === 3, String(callers.length));
+    callers.length === 4, String(callers.length));
 
-// ---- classification, so the three are not interchangeable ----
+// ---- classification, so the four are not interchangeable ----
 
 check("A6 the test-credit endpoint is still devOnly-gated",
     /router\.post\(\s*"\/:userId\/test-credit",\s*devOnly/
@@ -700,7 +712,7 @@ check("A10 no client-side file can credit",
         "import WalletService from './WalletService.js';\n" +
         "await WalletService.credit(userId, 1000000);\n");
 
-    check("A11 a fourth credit caller makes the inventory FAIL",
+    check("A11 a fifth credit caller makes the inventory FAIL",
         JSON.stringify(creditCallers(poisoned)) !==
             JSON.stringify(REVIEWED_CREDIT_CALLERS),
         "the scanner would not notice a new credit path");
@@ -714,6 +726,69 @@ check("A10 no client-side file can credit",
         JSON.stringify(creditCallers(commented)) ===
             JSON.stringify(REVIEWED_CREDIT_CALLERS),
         "the scanner is matching comments, as M6 did");
+}
+
+// ---- the gateway caller is admitted ONLY behind its guard ----
+//
+// 2026-12-17 run43: admitting GatewayTopupService to the
+// inventory is conditional on this shape holding in executable
+// code (comments stripped): exactly one WalletService.credit,
+// the demo flag derived from the DB row, the non-DEMO refusal
+// and the exact-amount hold both BEFORE the credit, and the
+// credit's beneficiary/amount/identity row-derived inside the
+// caller's transaction.
+const gatewayCreditGuardOk = (source) => {
+    const code = executable(source);
+    const credits = code.match(/\.credit\(/g) || [];
+    const creditAt = code.indexOf("WalletService.credit(");
+    const demoAt = code.indexOf(
+        'const demo = topup.provider === "DEMO"');
+    const refuseAt = code.indexOf("REAL_MONEY_CREDIT_DISABLED");
+    const amountAt = code.indexOf(
+        "!Number.isSafeInteger(event.amountUnits)");
+    return credits.length === 1 && creditAt > 0 &&
+        demoAt > 0 && demoAt < creditAt &&
+        refuseAt > demoAt && refuseAt < creditAt &&
+        /if \(!demo\)/.test(code.slice(demoAt, creditAt)) &&
+        amountAt > 0 && amountAt < creditAt &&
+        code.slice(creditAt, creditAt + 700)
+            .includes("topup.user_id") &&
+        code.slice(creditAt, creditAt + 700)
+            .includes("Number(topup.amount_units)") &&
+        code.slice(creditAt, creditAt + 700)
+            .includes("client,") &&
+        code.slice(creditAt, creditAt + 700)
+            .includes("provider: topup.provider") &&
+        code.slice(creditAt, creditAt + 700)
+            .includes("externalId: topup.external_id");
+};
+
+{
+    const gatewaySource = read(
+        "server/providers/gateway/GatewayTopupService.js");
+    check("A13 gateway credit sits behind the demo-only guard",
+        gatewayCreditGuardOk(gatewaySource));
+    check("A14 removing/moving the guard or deriving demo " +
+        "from the event breaks A13",
+        !gatewayCreditGuardOk(gatewaySource.replace(
+            'const demo = topup.provider === "DEMO"',
+            "const demo = event.provider === \"DEMO\"")) &&
+        !gatewayCreditGuardOk(gatewaySource.replace(
+            'outcome: "REAL_MONEY_CREDIT_DISABLED"',
+            'outcome: "RECORDED"')) &&
+        !gatewayCreditGuardOk(gatewaySource +
+            "\nawait WalletService.credit(u, 1);\n"));
+    const gatewayRoutes = executable(read(
+        "server/routes/gatewayTopup.routes.js"));
+    const gatewayConfig = executable(read(
+        "server/config/gateway.js"));
+    check("A15 gateway routes/config stay double-flag gated",
+        /demoEnabled/.test(gatewayConfig) &&
+        /PAYMENT_GATEWAY/.test(gatewayConfig) &&
+        /DEMO_TOPUP_ENABLED/.test(gatewayConfig) &&
+        gatewayRoutes.indexOf("verifyWebhook") > 0 &&
+        gatewayRoutes.indexOf("verifyWebhook") <
+            gatewayRoutes.indexOf("applyGatewayEvent("));
 }
 
 // ============================================================
@@ -1082,10 +1157,11 @@ check("F1c the exemption is NARROW - a rail named outside the "
     "only the vocabulary declaration is exempt");
 
 check("F1d and the property it rests on holds: the deposit allowlist "
-    + "is EMPTY and the payout allowlist is exactly USDT_TRON",
+    + "is EMPTY and the payout allowlist is EMPTY too (payouts off, "
+    + "Sir's decision 13 Dec 2026)",
     /SUPPORTED_DEPOSIT_NETWORKS = Object\.freeze\(\[\]\)/
         .test(read("server/config/deposits.js")) &&
-    /SUPPORTED_PAYOUT_NETWORKS = Object\.freeze\(\["USDT_TRON"\]\)/
+    /SUPPORTED_PAYOUT_NETWORKS = Object\.freeze\(\[\]\)/
         .test(read("server/payments/PayoutProviderContract.js")),
     "known is not supported");
 
@@ -1200,10 +1276,18 @@ check("H1 the recovery sweep is wired to the reviewed processor",
     /reapPaymentEvents\(\{\s*\n\s*process:\s*creditPaymentEvent/
         .test(executable(read("server/server.js"))));
 
-check("H2 the processor is the sole payment-flow credit caller",
-    callers.filter((file) =>
+// 2026-12-17 run43: the payment-flow set is exactly the
+// reviewed processor plus the demo-only gateway service
+// (A13-A15); anything else joining it fails here by name.
+check("H2 the processor and the demo-only gateway service " +
+    "are the sole payment-flow credit callers",
+    JSON.stringify(callers.filter((file) =>
         file !== "server/routes/wallet.routes.js" &&
-        file !== "database/fund-dev-users.js").length === 1);
+        file !== "database/fund-dev-users.js")) ===
+    JSON.stringify([
+        "server/payments/PaymentCreditProcessor.js",
+        "server/providers/gateway/GatewayTopupService.js"
+    ]));
 
 check("H3 the processor moves money only through WalletService",
     !/UPDATE\s+wallets/i.test(

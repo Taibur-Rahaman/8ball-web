@@ -1584,8 +1584,15 @@ try {
             refunds.length === 1 && refunds[0].rel === RT && e4.ok,
             JSON.stringify({ calls: refunds.map((c) => `${c.rel}:${c.line}`), problems: e4.problems }));
 
-        const routes = [["walletCredit", "/:userId/test-credit"],
-            ["walletDebit", "/:userId/test-debit"],
+        // 2026-12-17 run43, REVIEWED: WalletService.credit now
+        // has exactly TWO callers in server/ - the devOnly
+        // test-credit handler and Wave24-C's demo-only
+        // applyGatewayEvent (non-DEMO refused pre-credit;
+        // PaymentSecurityScannerTest A13-A15 pin the guard,
+        // E5c pins the lock order). debit/lockFunds unchanged:
+        // once each, devOnly handlers only.
+        const GT = "server/providers/gateway/GatewayTopupService.js";
+        const routes = [["walletDebit", "/:userId/test-debit"],
             ["walletLockFunds", "/:userId/test-lock"]];
         const e5a = routes.map(([name, want]) => {
             const calls = callsOf(name);
@@ -1593,9 +1600,46 @@ try {
             return { name, ok: calls.length === 1 && calls[0].rel === RT && r.ok,
                 calls: calls.map((c) => `${c.rel}:${c.line}`), problems: r.problems };
         });
-        check("E5a WalletService.credit/debit/lockFunds are each called once in " +
-            "server/, inside their devOnly test-credit/test-debit/test-lock handlers",
+        const creditCalls = callsOf("walletCredit");
+        const creditRoute = get(RT)
+            ? routeCallCheck(get(RT), AUDITED_CALLS.walletCredit,
+                "/:userId/test-credit")
+            : { ok: false, problems: ["no file"] };
+        e5a.push({
+            name: "walletCredit",
+            ok: creditCalls.length === 2 &&
+                creditCalls.filter((c) => c.rel === RT).length === 1 &&
+                creditCalls.filter((c) => c.rel === GT &&
+                    c.path === "applyGatewayEvent").length === 1 &&
+                creditRoute.ok,
+            calls: creditCalls.map((c) => `${c.rel}:${c.line} ${c.path}`),
+            problems: creditRoute.problems
+        });
+        check("E5a WalletService.credit is called twice in server/ " +
+            "(devOnly test-credit + demo-only applyGatewayEvent); " +
+            "debit/lockFunds once each in their devOnly handlers",
             e5a.every((x) => x.ok), JSON.stringify(e5a.filter((x) => !x.ok)));
+
+        // Lock order on the gateway path: topup row lock, then
+        // the non-DEMO refusal, then the wallet credit (which
+        // takes the single wallet row lock) on the caller's
+        // client, credited_at stamped, all in one transaction.
+        const gt = read(GT);
+        const order = [
+            gt.indexOf('client.query("BEGIN")'),
+            gt.indexOf("FOR UPDATE`,"),
+            gt.indexOf('outcome: "REAL_MONEY_CREDIT_DISABLED"'),
+            gt.indexOf("await WalletService.credit("),
+            gt.indexOf("credited_at = NOW(),"),
+            gt.lastIndexOf('client.query("COMMIT")')
+        ];
+        check("E5c gateway credit lock order: BEGIN < topup " +
+            "FOR UPDATE < non-DEMO refusal < credit < credited_at " +
+            "< COMMIT, credit joins caller transaction",
+            order.every((v, i) => v > 0 &&
+                (i === 0 || v > order[i - 1])) &&
+            gt.slice(order[3], order[3] + 700).includes("client,"),
+            JSON.stringify(order));
 
         const named = [
             ["releaseAmount", "server/services/TournamentService.js", "TournamentService>finalize"],

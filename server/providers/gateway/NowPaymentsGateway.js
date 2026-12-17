@@ -145,10 +145,11 @@ export function createNowPaymentsGateway({
          * Normalise an IPN body. actually_paid is converted with
          * the existing exact decimal conversion; a value that
          * cannot convert exactly becomes amountUnits=null, which
-         * the credit path treats as "no trusted amount" only for
-         * non-creditable statuses - see GatewayTopupService: a
-         * finished event whose amount is present-but-different
-         * holds, and operators reconcile partially_paid by hand.
+         * the credit path treats as "no trusted amount": a
+         * finished event with a null or different amount HOLDS
+         * as AMOUNT_MISMATCH and credits nothing (2026-12-17
+         * run43 - see GatewayTopupService), and operators
+         * reconcile partially_paid by hand.
          */
         parseWebhook(payload) {
             if (!payload || typeof payload !== "object" ||

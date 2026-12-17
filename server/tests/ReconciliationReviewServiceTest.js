@@ -715,8 +715,16 @@ check("Z4 the reconciliation operator surface is its own router; the "
     // (own Settings copy behind authenticate). Neither is
     // the reconciliation operator surface, which is
     // unchanged.
+    // 33 -> 34 (2026-12-17 run43, Wave24-C):
+    // gatewayTopup.routes.js - own-wallet topups behind
+    // authenticate + signature-verified webhook, 404 unless
+    // a gateway is enabled; not an operator surface. The
+    // reconciliation router itself is unchanged.
     fs.readdirSync(path.join(REPO_ROOT, "server/routes"))
-        .filter((n) => n.endsWith(".js")).length === 33 &&
+        .filter((n) => n.endsWith(".js")).length === 34 &&
+    /authenticate/.test(read("server/routes/gatewayTopup.routes.js")) &&
+    !/reconciliation/i.test(
+        read("server/routes/gatewayTopup.routes.js")) &&
     fs.existsSync(path.join(REPO_ROOT,
         "server/routes/reconciliation.routes.js")) &&
     !/reconciliation/i.test(read("server/routes/admin.routes.js")));

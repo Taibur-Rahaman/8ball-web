@@ -45,6 +45,16 @@ function world(status = "RESERVED") {
         async query(sql, params) {
             const s = sql.replace(/\s+/g, " ");
             if (/FROM user_authorities ua/.test(s)) return { rows: params[0] === ADMIN ? [{ x: 1 }] : [] };
+            // Wave24-D recovery: a non-admin gate check now also
+            // reads the account row (allowlisted + email-verified
+            // owner recovery). The player here is neither, so
+            // recovery grants nothing and the gate still 403s.
+            if (/SELECT email, email_verified_at, status FROM users/.test(s))
+                return { rows: [{ email: "pat@example.invalid",
+                    email_verified_at: null, status: "ACTIVE" }] };
+            if (/FROM user_authorities/.test(s)) return { rows: [] };
+            if (/INSERT INTO user_authorities/.test(s))
+                throw new Error("recovery must not grant the player");
             if (/SELECT status FROM withdrawals/.test(s)) return { rows: params[0] === WID ? [{ status: row.status }] : [] };
             if (/SELECT destination_id FROM withdrawals/.test(s)) return { rows: params[0] === WID ? [{ destination_id: row.destination_id }] : [] };
             if (/UPDATE withdrawals SET reviewed_by/.test(s)) {

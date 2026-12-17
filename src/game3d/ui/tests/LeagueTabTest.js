@@ -41,56 +41,68 @@ check("A2 time left reads in days and hours", timeLeft(Date.UTC(2026, 11, 14), N
 check("A3 a league row keeps the week's own wins and losses", (() => { const e = leagueEntry(row(2, "b", "Bob", 32, 3, 2)); return e.wins === 2 && e.losses === 1 && e.winRate === 67 && e.points === 32; })());
 check("A4 a malformed row is dropped, not guessed", leagueEntry(null) === null && leagueEntry({ username: 5 }).username === null);
 
-console.log("B. switching to THIS WEEK");
+console.log("B. WEEKLY LEAGUE first, switching both ways");
+// Wave24-B: the weekly league tab is first AND the default
+// when a league client is wired; the rating ladder is one tap
+// away. (This suite predates that and expected rating-first.)
 {
     const { v, calls } = make();
     await v.refresh();
-    check("B1 the ladder shows first, and the league has not been asked for", v.mode === "rating" && calls.ladder === 1 && calls.league === 0 && allText(v.element).includes("1,900"));
-    await v.tabEls.week.listeners.click[0]();
-    await v._pending; await Promise.resolve();
     const text = allText(v.element);
-    check("B2 one tap asks the server for the week", calls.league === 1 && v.mode === "week");
-    check("B3 the tab and the eyebrow say which table this is", v.tabEls.week.className.includes("--current") && !v.tabEls.rating.className.includes("--current") && text.includes("THIS WEEK · BY RATING GAINED"));
-    check("B4 the podium shows the week's gain, not the all-time rating", text.includes("+48 THIS WEEK") && !text.includes("1,248 RATING"));
-    check("B5 the list shows signed points and the week's W-L", text.includes("-22") && text.includes("0–2"));
-    check("B6 when it ends, in the server's week", text.includes("Week ends in 4d 12h · Monday 00:00 UTC"));
-    check("B7 what the top places earn, as a look only", text.includes("Top 3 with 3+ matches and a gain earn the League Medal cue. A look only."));
-    check("B8 last week's leaders, by name and points", text.includes("Last week: 1. Zed +60 · 2. Yan +44"));
-    check("B9 my own line is pinned", v.youEl !== null && allText(v.youEl).includes("You · Me") && allText(v.youEl).includes("-16"));
-    check("B10 no pager: the league is one page", findByClass(v.element, "p3d-board__pager").length === 0);
-    check("B11 no USDT anywhere on the league tab", !/USDT|\$/.test(text));
+    check("B1 the league shows first, and the ladder has not been asked for", v.mode === "week" && calls.league === 1 && calls.ladder === 0 && text.includes("+48 THIS WEEK") && !text.includes("1,900"));
+    check("B2 the tab and the eyebrow say which table this is", v.tabEls.week.className.includes("--current") && !v.tabEls.rating.className.includes("--current") && text.includes("WEEKLY LEAGUE · BY RATING GAINED"));
+    check("B3 the podium shows the week's gain, not the all-time rating", text.includes("+48 THIS WEEK") && !text.includes("1,248 RATING"));
+    check("B4 the list shows signed points and the week's W-L", text.includes("-22") && text.includes("0–2"));
+    check("B5 when it ends, in the server's week", text.includes("Week ends in 4d 12h · Monday 00:00 UTC"));
+    check("B6 what the top places earn, as a look only", text.includes("Top 3 with 3+ matches and a gain earn the League Medal cue. A look only."));
+    check("B7 last week's leaders, by name and points", text.includes("Last week: 1. Zed +60 · 2. Yan +44"));
+    check("B8 my own line is pinned", v.youEl !== null && allText(v.youEl).includes("You · Me") && allText(v.youEl).includes("-16"));
+    check("B9 no pager: the league is one page", findByClass(v.element, "p3d-board__pager").length === 0);
+    check("B10 no USDT anywhere on the league tab", !/USDT|\$/.test(text));
     await v.tabEls.rating.listeners.click[0]();
     await v._pending; await Promise.resolve();
-    check("B12 and back to the ladder", v.mode === "rating" && allText(v.element).includes("1,900") && !allText(v.element).includes("Week ends in") && findByClass(v.element, "p3d-board__pager").length === 1);
+    check("B11 one tap asks the server for the ladder", calls.ladder === 1 && v.mode === "rating" && allText(v.element).includes("1,900") && !allText(v.element).includes("Week ends in") && findByClass(v.element, "p3d-board__pager").length === 1);
+    await v.tabEls.week.listeners.click[0]();
+    await v._pending; await Promise.resolve();
+    check("B12 and back to the league, asked for again", calls.league === 2 && v.mode === "week" && allText(v.element).includes("Week ends in") && !allText(v.element).includes("1,900") && findByClass(v.element, "p3d-board__pager").length === 0);
 }
 
 console.log("C. edges");
 {
+    // The league is the default mode, so refresh() loads it
+    // directly; setMode("week") would be a no-op tap on the tab
+    // already showing and would ask the server for nothing.
     let m = make({ leagueResult: league({ entries: [], me: null, lastWeek: null }) });
-    await m.v.setMode("week"); await m.v._pending;
-    check("C1 an empty week says so, and still says when it ends", allText(m.v.element).includes("NO MATCHES FINISHED THIS WEEK YET") && allText(m.v.element).includes("Week ends in"));
+    await m.v.refresh();
+    check("C1 an empty week says so, and still says when it ends", m.calls.league === 1 && allText(m.v.element).includes("NO MATCHES FINISHED THIS WEEK YET") && allText(m.v.element).includes("Week ends in"));
 
     m = make({ leagueResult: { ok: false, reason: "NETWORK" } });
-    await m.v.setMode("week"); await m.v._pending;
-    check("C2 a failed request shows the retry, never an old table", m.v.state === "error" && m.v.retryButton && !allText(m.v.element).includes("THIS WEEK ·  +"));
+    await m.v.refresh();
+    check("C2 a failed request shows the retry, never an old table", m.calls.league === 1 && m.v.state === "error" && m.v.retryButton && !allText(m.v.element).includes("THIS WEEK ·  +"));
 
     m = make({ noLeague: true });
     await m.v.setMode("week");
     check("C3 with no league client the tab cannot load, and says so", m.v.state === "error");
 
     m = make({ leagueResult: league({ me: { ...row(null, ME, "Me", 5, 1, 1), position: null }, entries: [row(1, "a", "Ann", 48, 3, 3)] }) });
-    await m.v.setMode("week"); await m.v._pending;
-    check("C4 a player outside the page has no invented position", m.v.youEl === null);
+    await m.v.refresh();
+    check("C4 a player outside the page has no invented position", m.calls.league === 1 && m.v.state === "ready" && m.v.youEl === null);
 
-    // a slow ladder answer arriving after the player moved to THIS WEEK
+    // a slow ladder answer arriving after the player moved back
+    // to the WEEKLY LEAGUE tab
     let release;
     const calls = { league: 0 };
     const v = new LeaderboardView({ document: makeDocument(), authClient: { userId: ME }, now: () => NOW,
         profileClient: { getLeaderboard: () => new Promise((r) => { release = r; }) },
         leagueClient: { getLeague: async () => { calls.league += 1; return league(); } } });
-    v.refresh();
+    // Start from the ladder: the tap on RATING puts a slow
+    // getLeaderboard in flight (setMode chains refresh()).
+    const toRating = v.setMode("rating");
+    await new Promise((r) => setImmediate(r));
+    check("C4b the ladder request really is in flight", typeof release === "function" && v.mode === "rating");
     const switched = v.setMode("week");
     release(ladder());
+    await toRating;
     await switched; await v._pending;
     check("C5 a late answer for the other tab is dropped", v.mode === "week" && calls.league === 1 && allText(v.element).includes("+48 THIS WEEK") && !allText(v.element).includes("1,900"));
     check("C6 a tap on the tab already showing asks for nothing", (v.setMode("week"), calls.league === 1));
@@ -103,7 +115,8 @@ check("D2 the client sends no body: nothing to forge", !/body:/.test(client) && 
 check("D3 main3d hands the league client to the leaderboard", /leagueClient: LeagueClient,/.test(main));
 // 2026-12-15 (plan §1): the WINS/WIN RATE SOON placeholders
 // retired when TOP WINNERS landed - every tab is server-ordered.
-check("D4 every tab is a real server ordering, no SOON placeholder", TABS.filter((t) => !t.enabled).length === 0 && TABS.map((t) => t.id).join() === "rating,week,winnings");
+// Wave24-B put the WEEKLY LEAGUE tab first.
+check("D4 every tab is a real server ordering, no SOON placeholder, league first", TABS.filter((t) => !t.enabled).length === 0 && TABS.map((t) => t.id).join() === "week,rating,winnings");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1734,8 +1734,23 @@ const TID_B2 = "77777777-2222-4333-8444-555555555555";
     // 2026-12-15 §9: spectate:live (lobby strip list) and
     // spectate:watchers (the count) bound in the same guard:
     // eight in all. Still no tournament event, still once.
+    // 2026-12-17 run43 re-baseline: Wave24-A binds
+    // pool:chatText + pool:chatEligibility (friend/clubmate
+    // match free text, server-gated) in the same guard: ten
+    // in all. The exact event set is pinned so a new listener
+    // cannot slip in under a bare count.
+    const boundEvents = [...main.matchAll(
+        /network\.socket\.on\("([^"]+)"/g)]
+        .map((m) => m[1]).sort();
     check("V15b the only listeners are the terminal-return pair and the table's own extras",
-        socketBinds === 8 &&
+        socketBinds === 10 &&
+        boundEvents.join(",") === [
+            "match:liveMatch", "pool:chatEligibility",
+            "pool:chatText", "pool:emote", "pool:gameOver",
+            "pool:matchVoided", "spectate:joined",
+            "spectate:live", "spectate:refused",
+            "spectate:watchers"
+        ].sort().join(",") &&
         main.indexOf('network.socket.on("pool:emote"') > main.indexOf("function bindTerminalReturn()") &&
         main.indexOf('network.socket.on("pool:emote"') < main.indexOf("network.onPaidGameStarted = () => {"),
         `found ${socketBinds}`);

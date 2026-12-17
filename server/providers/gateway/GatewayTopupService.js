@@ -210,13 +210,18 @@ export async function applyGatewayEvent(event, db = pool) {
 
         // ---- finished: the only crediting transition ----
         //
-        // Exact amount or no credit. amountUnits is null when the
-        // provider event carries no amount we can trust (the demo
-        // confirm names the topup itself, whose amount is already
-        // the server's figure); a present-but-different amount is
-        // a mismatch and holds.
-        if (event.amountUnits !== null &&
-            event.amountUnits !== undefined &&
+        // Exact amount or no credit (2026-12-17 run43 security
+        // review): amountUnits is null when the provider event
+        // carries no amount we can trust (missing/unconvertible
+        // actually_paid, unsigned-amount demo payload). That
+        // HOLDS as a mismatch - it must never fall through to
+        // crediting the row amount, or the day the non-DEMO
+        // guard below is replaced by CP250 wiring a finished
+        // IPN with no trustworthy amount would credit in full.
+        // No status change, so a corrected redelivery can still
+        // credit. The server's own demo signedEvent always
+        // carries the exact safe-integer amount.
+        if (!Number.isSafeInteger(event.amountUnits) ||
             Number(event.amountUnits) !== Number(topup.amount_units)) {
             await client.query("COMMIT");
             return { outcome: "AMOUNT_MISMATCH", topup };

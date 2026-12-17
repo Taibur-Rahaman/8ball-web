@@ -19,6 +19,8 @@ const { SUPPORTED_DEPOSIT_NETWORKS } =
     await import("../config/deposits.js");
 const { SUPPORTED_PAYOUT_NETWORKS } =
     await import("../payments/PayoutProviderContract.js");
+const { describeGatewayPosture } =
+    await import("../config/gateway.js");
 
 let passed = 0, failed = 0;
 function check(name, condition, detail = "") {
@@ -46,13 +48,18 @@ try {
 
     check("public: 200 without a token", res.status === 200,
         String(res.status));
-    check("exact shape: success + two booleans, nothing else",
+    // 2026-12-17 run43 re-baseline: Wave24-C adds
+    // demoTopupEnabled (DEMO gateway posture only; real
+    // deposits stay governed by the empty allowlist). Shape is
+    // still exact: success + three booleans, nothing else.
+    check("exact shape: success + three booleans, nothing else",
         body !== null &&
         Object.keys(body).sort().join(",") ===
-            "depositsEnabled,payoutsEnabled,success" &&
+            "demoTopupEnabled,depositsEnabled,payoutsEnabled,success" &&
         body.success === true &&
         typeof body.depositsEnabled === "boolean" &&
-        typeof body.payoutsEnabled === "boolean",
+        typeof body.payoutsEnabled === "boolean" &&
+        typeof body.demoTopupEnabled === "boolean",
         JSON.stringify(body));
     check("depositsEnabled is the deposit allowlist, derived",
         body.depositsEnabled ===
@@ -60,6 +67,9 @@ try {
     check("payoutsEnabled is the payout allowlist, derived",
         body.payoutsEnabled ===
             (SUPPORTED_PAYOUT_NETWORKS.length > 0));
+    check("demoTopupEnabled is the gateway posture, derived",
+        body.demoTopupEnabled ===
+            describeGatewayPosture().demoEnabled);
     check("no network names leak",
         !/TRC|BEP|POLYGON|USDT/i.test(JSON.stringify(body)));
 } finally {

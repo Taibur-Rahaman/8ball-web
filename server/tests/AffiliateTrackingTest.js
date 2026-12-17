@@ -641,20 +641,34 @@ const serverSrc = readFileSync(
 const mainSrc = readFileSync(
     new URL("../../src/game3d/main3d.js", import.meta.url),
     "utf8");
-const pageNavSrc = readFileSync(
-    new URL("../../src/game3d/ui/PageNav.js", import.meta.url),
+const homeShellSrc = readFileSync(
+    new URL("../../src/game3d/ui/HomeShell.js", import.meta.url),
+    "utf8");
+const navDrawerSrc = readFileSync(
+    new URL("../../src/game3d/ui/NavDrawer.js", import.meta.url),
     "utf8");
 
 check("W1 server.js mounts the affiliate router",
     /import \{ createAffiliateRouter \} from "\.\/routes\/affiliate\.routes\.js";/.test(serverSrc) &&
     /app\.use\("\/api\/affiliate", createAffiliateRouter\(\)\);/.test(serverSrc));
 
+// 2026-12-17 run43 re-baseline: Wave24-B moved the invite entry
+// from the PageNav rail ("INVITE") into the HomeShell drawer
+// ("INVITE FRIENDS", group You); NavDrawer renders DRAWER_ITEMS
+// and forwards the id to lobbyView.onNavigate, whose "affiliate"
+// branch shows + load()s the page. The affiliate view is lazy
+// (multiline constructor) and lights no bar entry ("more").
+// Reachability is pinned end to end, not just the label.
 check("W2 main3d builds, registers and load()s the INVITE page",
     /new AffiliateView\(\{\s*affiliateClient: AffiliateClient\s*\}\)/.test(mainSrc) &&
     /viewState\.register\(VIEW\.AFFILIATE, affiliatePage\);/.test(mainSrc) &&
     /if \(id === "affiliate"\) \{\s*viewState\.show\(VIEW\.AFFILIATE\);\s*affiliateView\.load\(\);/.test(mainSrc) &&
-    /\[VIEW\.AFFILIATE\]: "affiliate"/.test(mainSrc) &&
-    /\{ id: "affiliate", label: "INVITE" \}/.test(pageNavSrc));
+    /\[VIEW\.AFFILIATE\]: "more"/.test(mainSrc) &&
+    /\{ id: "affiliate", label: "INVITE FRIENDS", group: "You" \}/
+        .test(homeShellSrc) &&
+    /DRAWER_ITEMS/.test(navDrawerSrc) &&
+    /onNavigate: \(id\) => lobbyView\.onNavigate\(id\)/
+        .test(mainSrc));
 
 check("W3 stored ref cleared on ?google=new / ?fb=new",
     (mainSrc.match(/if \(word === "new"\) \{[\s\S]{0,300}?clearStoredRef\(\);/g) || [])

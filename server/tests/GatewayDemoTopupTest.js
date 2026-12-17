@@ -343,6 +343,77 @@ try {
     check("D12 unauthenticated create refused",
         anon.status === 401);
 
+    // 2026-12-17 run43 security review: a finished event with
+    // NO trustworthy amount (amount_units omitted -> null) or a
+    // wrong amount holds as AMOUNT_MISMATCH and credits
+    // nothing; a corrected redelivery then credits once. And
+    // a NOWPAYMENTS row can never credit through this service
+    // (REAL_MONEY_CREDIT_DISABLED, balance/ledger untouched).
+    const c2 = await call("POST", "/topups", {
+        amountUnits: 3_000_000, idempotencyKey: "e2e-key-amt1"
+    });
+    const row2 = (await db.query(
+        `SELECT * FROM gateway_topups WHERE id=$1`,
+        [c2.body.topup.id])).rows[0];
+    const signDemo = (payload) => ({
+        "content-type": "application/json",
+        "x-demo-gateway-sig": createNowPaymentsIpnSignature(
+            payload, process.env.DEMO_GATEWAY_WEBHOOK_SECRET)
+    });
+    const noAmountPayload = {
+        external_id: row2.external_id, status: "finished",
+        demo: true
+    };
+    const noAmount = await call("POST", "/webhook/demo",
+        noAmountPayload, signDemo(noAmountPayload));
+    check("D13 finished with no amount holds, no credit",
+        noAmount.body.outcome === "AMOUNT_MISMATCH" &&
+        await balance() === 10_000_000 &&
+        await ledgerCount() === 1,
+        JSON.stringify(noAmount.body));
+    const wrongPayload = {
+        external_id: row2.external_id, status: "finished",
+        amount_units: 2_000_000, demo: true
+    };
+    const wrong = await call("POST", "/webhook/demo",
+        wrongPayload, signDemo(wrongPayload));
+    check("D14 finished with wrong amount holds, no credit",
+        wrong.body.outcome === "AMOUNT_MISMATCH" &&
+        await balance() === 10_000_000 &&
+        await ledgerCount() === 1,
+        JSON.stringify(wrong.body));
+    const fixed = await call("POST",
+        `/topups/${c2.body.topup.id}/demo-action`,
+        { action: "confirm" });
+    check("D15 corrected redelivery credits exactly once",
+        fixed.body.outcome === "CREDITED" &&
+        await balance() === 13_000_000 &&
+        await ledgerCount() === 2,
+        JSON.stringify(fixed.body));
+    const npRow = (await db.query(
+        `INSERT INTO gateway_topups
+            (user_id, provider, external_id, idempotency_key,
+             amount_units, status)
+         VALUES ($1, 'NOWPAYMENTS', 'np-e2e-1', 'np-key-1',
+                 4000000, 'waiting')
+         RETURNING *`, [user.id])).rows[0];
+    const { applyGatewayEvent } = await import(
+        "../providers/gateway/GatewayTopupService.js");
+    const npResult = await applyGatewayEvent({
+        provider: "NOWPAYMENTS", externalId: npRow.external_id,
+        status: "finished", amountUnits: 4_000_000
+    }, db);
+    const npAfter = (await db.query(
+        `SELECT status, credited_at FROM gateway_topups
+          WHERE id=$1`, [npRow.id])).rows[0];
+    check("D16 NOWPAYMENTS finished never credits here",
+        npResult.outcome === "REAL_MONEY_CREDIT_DISABLED" &&
+        npAfter.status === "waiting" &&
+        npAfter.credited_at === null &&
+        await balance() === 13_000_000 &&
+        await ledgerCount() === 2,
+        JSON.stringify(npResult));
+
     console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 } finally {

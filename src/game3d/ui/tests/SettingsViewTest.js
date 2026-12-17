@@ -153,9 +153,15 @@ check("C2 lobby menu icon exists for settings",
     NAV_ICONS.settings.includes("<svg"));
 
 const lobby = read("../LobbyView.js");
-check("C3 lobby nav carries the settings entry",
-    lobby.includes('id: "settings"') &&
-    lobby.includes('label: "SETTINGS"'));
+const homeShell = read("../HomeShell.js");
+// 2026-12-17 run43 re-baseline: Wave24-B moved the settings
+// entry out of the lobby rail into the HomeShell drawer
+// (SETTINGS, group You) plus a HUD gear on the lobby itself
+// (_goHome("settings")). Both routes are pinned reachable.
+check("C3 drawer + lobby gear carry the settings entry",
+    homeShell.includes('{ id: "settings", label: "SETTINGS", group: "You" }') &&
+    lobby.includes('hudButton("settings", "settings"') &&
+    lobby.includes('this._goHome("settings")'));
 
 const main = read("../../main3d.js");
 check("C4 main3d constructs and registers the settings page",

@@ -1765,9 +1765,26 @@ check("P4 that path really includes CP250",
 // Real-money credit still requires CP250 wiring there.
 const GATEWAY_CREDIT =
     "server/providers/gateway/GatewayTopupService.js";
-const isGatewayDemoCredit = (f) => f === GATEWAY_CREDIT &&
-    /REAL_MONEY_CREDIT_DISABLED/.test(read(f)) &&
-    /const demo = topup\.provider === "DEMO"/.test(read(f));
+// 2026-12-17 run43: executable code only (a comment must not
+// satisfy this), demo derived from the DB row, refusal before
+// the single credit - same shape as PaymentSecurityScanner
+// A13, so the two suites cannot drift apart.
+const isGatewayDemoCredit = (f) => {
+    if (f !== GATEWAY_CREDIT) return false;
+    // executable() here strips string literals too, so the
+    // shape is: demo derived from topup.provider, an
+    // if (!demo) refusal, then the single credit.
+    const code = executable(read(f));
+    const demoAt = code.indexOf(
+        "const demo = topup.provider ===");
+    const refuseAt = code.indexOf("if (!demo)", demoAt);
+    const creditAt = code.indexOf("WalletService.credit(");
+    return demoAt > 0 && refuseAt > demoAt &&
+        creditAt > refuseAt &&
+        /!Number\.isSafeInteger\(event\.amountUnits\)/
+            .test(code.slice(0, creditAt)) &&
+        (code.match(/\.credit\(/g) || []).length === 1;
+};
 
 check("P5 every OTHER caller is a dev-only route or the " +
     "demo-only gateway credit service",
