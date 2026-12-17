@@ -22,9 +22,14 @@ import {
 
 import { PRACTICE_LEVELS } from "../practice/practiceLevels.js";
 import {
-    HOME_ICON_ITEMS, PLAY_SPECIAL_ITEMS
+    PLAY_SPECIAL_ITEMS
 } from "./HomeShell.js";
 import NavDrawer from "./NavDrawer.js";
+import {
+    HOME_CSS, DOCK_TILES, PROMO_TILES, TIMED_TILES,
+    resolvePoolHomeAction, dash, countdownLabel,
+    leagueRowsAround, rewardCollectState
+} from "./HomeView.js";
 
 
 import {
@@ -1477,7 +1482,7 @@ ${VENUE_RULE_LABEL_CSS}
     .p3d-lobby__icons { grid-template-columns: repeat(3, minmax(0,1fr)); }
     .p3d-lobby__special--show { grid-template-columns: minmax(0,1fr); }
 }
-`;
+` + HOME_CSS;
 
 function ensureStyle(doc) {
 
@@ -1535,6 +1540,7 @@ export default class LobbyView {
             notificationsClient = null,
             onWatchMatch = null,
             onWatchRefresh = null,
+            onCollectDaily = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -1640,6 +1646,13 @@ export default class LobbyView {
         // no socket of its own, as ever).
         this.onWatchMatch = onWatchMatch;
         this.onWatchRefresh = onWatchRefresh;
+        // Wave 25 COLLECT wheel: main3d supplies the real
+        // RewardsClient.claimDaily path; null = the wheel is
+        // a door to the rewards section, never a fake claim.
+        this.onCollectDaily = onCollectDaily;
+        this._homeLeague = null;
+        this._homeRewards = null;
+        this._uid = null;
         this._watchMatches = null;
         this._friends = null;
         this._friendsPending = null;
@@ -1747,30 +1760,72 @@ export default class LobbyView {
         // Fed by setIdentity(); the initial is the player's own
         // username letter, never a guessed identity.
         this.navEls = {};
+        // Wave 25 top bar (Claude design): brand, profile
+        // tag, centre SHOP + DEPOSIT SOON, USDT/coins HUD,
+        // mail, settings, drawer. Every control carries its
+        // poolhome data-action; handlers are the existing ones.
+        const brand = el("button", "p3d-home-brand");
+        brand.type = "button";
+        brand.setAttribute?.("data-action", "home");
+        brand.setAttribute?.("aria-label", "8BallX home");
+        brand.append(el("span", "p3d-home-brand__ball", "8"),
+            el("span", null, "8BallX"));
+        brand.addEventListener("click", () =>
+            this._poolAction("home"));
+        this.brandButton = brand;
+        header.appendChild(brand);
         const identity = el("button", "p3d-lobby__identity");
         identity.type = "button";
         identity.setAttribute?.("aria-label", "Your profile");
+        identity.setAttribute?.("data-action", "profile");
         this.avatarEl = el("span", "p3d-lobby__avatar", "8");
         const identityText = el("span", "p3d-lobby__identity-text");
         this.identityNameEl = el(
             "span", "p3d-lobby__identity-name", "8BALLX");
         this.identityLevelEl = el(
             "span", "p3d-lobby__identity-level", "PLAYER");
+        // XP bar + UID: dash until the server profile lands
+        // (setIdentity), never Claude's demo figures.
+        const xpRow = el("span", "p3d-home-xp");
+        const xpBar = el("span", "p3d-home-xp__bar");
+        this.xpFillEl = el("span", "p3d-home-xp__fill");
+        xpBar.appendChild(this.xpFillEl);
+        this.xpTextEl = el("span", null, "— XP");
+        xpRow.append(xpBar, this.xpTextEl);
+        this.uidEl = el("span", "p3d-home-uid", "UID —");
         identityText.append(this.identityNameEl,
-            this.identityLevelEl);
+            this.identityLevelEl, xpRow, this.uidEl);
         identity.append(this.avatarEl, identityText);
         identity.addEventListener("click", () =>
             this._goHome("profile"));
         this.identityButton = identity;
         this.navEls.profile = identity;
         header.appendChild(identity);
+        this.uidCopyButton = el("button",
+            "p3d-home-uid-copy", "COPY UID");
+        this.uidCopyButton.type = "button";
+        this.uidCopyButton.setAttribute?.(
+            "data-action", "uid.copy");
+        this.uidCopyButton.setAttribute?.(
+            "aria-label", "Copy your UID");
+        this.uidCopyButton.addEventListener("click", () =>
+            this._poolAction("uid.copy"));
+        header.appendChild(this.uidCopyButton);
 
         const wallet = el("div", "p3d-lobby__wallet");
 
         const block = el("div", "p3d-lobby__balance-block");
         this.balanceBlockEl = block;
 
-        block.appendChild(el("span", "p3d-lobby__label", "BALANCE"));
+        const balanceLabel = el(
+            "span", "p3d-lobby__label", "USDT");
+        // DEMO tag: shown only while the server says the
+        // demo-topup rail is on (moneyRails.demoTopupEnabled),
+        // so a demo credit can never read as real money.
+        this.demoBadgeEl = el("span", "p3d-home-demo", "DEMO");
+        balanceLabel.appendChild(this.demoBadgeEl);
+        block.appendChild(balanceLabel);
+        block.setAttribute?.("data-action", "wallet");
 
         // Starts loading rather than "0 USDT" - a zero we have
         // not fetched is a lie, and this one is about money -
@@ -1836,9 +1891,26 @@ export default class LobbyView {
             "aria-label", "Coins balance, open shop");
         this.coinsButton.addEventListener("click", () =>
             this._goHome("shop"));
-        this.navEls.shop = this.coinsButton;
+        this.navEls.shop = this.coinsButton; // re-pointed below
 
-        wallet.append(block, this.coinsButton, this.depositButton);
+        // Centre SHOP tab with DEPOSIT SOON under it while
+        // depositsEnabled is false (server word, _syncDepositButton).
+        const shopWrap = el("div", "p3d-home-shop");
+        this.shopButton = el("button",
+            "p3d-home-shop__btn", "SHOP");
+        this.shopButton.type = "button";
+        this.shopButton.setAttribute?.("data-action", "shop");
+        this.shopButton.setAttribute?.("aria-label",
+            "Shop. Deposits open soon");
+        this.shopButton.addEventListener("click", () =>
+            this._poolAction("shop"));
+        this.depositButton.setAttribute?.(
+            "data-action", "wallet.add");
+        shopWrap.append(this.shopButton, this.depositButton);
+        this.coinsButton.setAttribute?.(
+            "data-action", "wallet");
+        wallet.append(shopWrap, block, this.coinsButton);
+        this.navEls.shop = this.shopButton;
 
         // Mail (notifications are a badge, not a page), gear
         // (settings) and the drawer button - every old rail
@@ -1887,7 +1959,9 @@ export default class LobbyView {
         this.moneyRails = rails && typeof rails === "object"
             ? {
                 depositsEnabled: rails.depositsEnabled === true,
-                payoutsEnabled: rails.payoutsEnabled === true
+                payoutsEnabled: rails.payoutsEnabled === true,
+                demoTopupEnabled:
+                    rails.demoTopupEnabled === true
             }
             : null;
 
@@ -1912,6 +1986,17 @@ export default class LobbyView {
         this.depositButton.textContent =
             ready ? "DEPOSIT" : "DEPOSIT SOON";
         this.depositButton.disabled = !ready;
+        if (this.demoBadgeEl) {
+            this.demoBadgeEl.className = "p3d-home-demo" +
+                (this.moneyRails &&
+                    this.moneyRails.demoTopupEnabled === true
+                    ? " p3d-home-demo--show" : "");
+        }
+        if (this.shopButton) {
+            this.shopButton.setAttribute?.("aria-label", ready
+                ? "Shop and deposit"
+                : "Shop. Deposits open soon");
+        }
         if (typeof this.depositButton.setAttribute === "function") {
             this.depositButton.setAttribute("aria-label",
                 ready ? "Deposit" : "Deposits coming soon");
@@ -1943,26 +2028,11 @@ export default class LobbyView {
 
         const body = el("div", "p3d-lobby__body");
 
-        // ---- Wave 24-B: the icon row (rail removed) ----
-        // ~6 icons, Miniclip-style. The drawer (header ☰)
-        // carries every destination; these are the daily ones.
-        const icons = el("div", "p3d-lobby__icons");
-        icons.setAttribute?.("aria-label", "Home shortcuts");
-        for (const item of HOME_ICON_ITEMS) {
-            const button = el("button", "p3d-lobby__icon-btn");
-            button.type = "button";
-            button.setAttribute?.("aria-label", item.label);
-            const glyph = el("span", "p3d-lobby__nav-icon");
-            glyph.setAttribute?.("aria-hidden", "true");
-            glyph.innerHTML = NAV_ICONS[item.id] || "";
-            button.append(glyph,
-                el("span", "p3d-lobby__icon-label", item.label));
-            button.addEventListener("click", () =>
-                this._goHome(item.id));
-            this.navEls[item.id] = button;
-            icons.appendChild(button);
-        }
-        this.homeIconsEl = icons;
+        // Wave 25: the Wave-24 icon row is absorbed into the
+        // Claude layout - dock tiles (Mail/League/Cues/Clubs),
+        // right rail (season/event/promo/timed) and the top
+        // bar (Shop) carry every HOME_ICON_ITEMS door, and the
+        // drawer (header) still carries every destination.
 
         // The drawer: every destination the rail had, grouped.
         // PLAY / PLAY SPECIAL are handled here (already home);
@@ -2019,9 +2089,8 @@ export default class LobbyView {
         // 2026-12-07), above everything else in the lobby.
         this.bannerSlot = el("div", "p3d-lobby__banner");
         main.appendChild(this.bannerSlot);
-        main.appendChild(this.homeIconsEl);
 
-        // Season-pass progress on home (tap = SEASONS). Hidden
+        // Season-pass tile (right rail, tap = SEASONS). Dash
         // until the server reports tier/rating - a guessed bar
         // would be decoration that looks like information.
         this.seasonButton = el("button", "p3d-lobby__season");
@@ -2042,7 +2111,8 @@ export default class LobbyView {
         this.seasonButton.addEventListener("click", () =>
             this._goHome("seasons"));
         this.navEls.seasons = this.seasonButton;
-        main.appendChild(this.seasonButton);
+        this.seasonButton.setAttribute?.("data-action", "pass");
+        this.seasonMetaEl.textContent = "— rating";
 
         // 2026-12-08: the friends card used to sit here, above the
         // match modes - an empty box in the best spot on the screen
@@ -2124,6 +2194,8 @@ export default class LobbyView {
 
             card.setAttribute?.(
                 "aria-label", `${mode.label}, ${mode.title}: choose a venue`);
+            card.setAttribute?.("data-action",
+                mode.id === "2x" ? "play.1v1" : "play.special");
             card.addEventListener("click", () => this.selectMode(mode.id));
 
             this.modeButtons.set(mode.id, card);
@@ -2134,6 +2206,7 @@ export default class LobbyView {
         this.modeOneVsOneButton = this.modeButtons.get("2x");
         this.modesEl = modes;
         main.appendChild(modes);
+        main.appendChild(this._buildVenueStrip());
 
         // PLAY SPECIAL: tournament + challenges merged here
         // (Sir's direction), plus friends-as-a-mode and
@@ -2144,6 +2217,8 @@ export default class LobbyView {
         this.specialButton.type = "button";
         this.specialButton.setAttribute?.(
             "aria-label", "Play special: tournaments, challenges, friends, practice");
+        this.specialButton.setAttribute?.(
+            "data-action", "play.special");
         this.specialButton.addEventListener("click", () =>
             this.togglePlaySpecial());
         this.navEls.special = this.specialButton;
@@ -2294,7 +2369,8 @@ export default class LobbyView {
         this.chatBarSlot = el("div", "p3d-lobby__chatbar-slot");
         this.chatBarSlot.setAttribute?.(
             "data-chatbar-mount", "lobby");
-        main.appendChild(this.chatBarSlot);
+        // Wave 25: the slot lives in the bottom dock (below),
+        // ChatDrawer mounts its bar+drawer into it as before.
 
         // ---- STEP 2: VENUES, after a mode is chosen ----
         const venue = el("div", "p3d-lobby__venue");
@@ -2402,11 +2478,435 @@ export default class LobbyView {
             el("div", "p3d-lobby__swipe-hint", "Swipe to change venue"));
         this.venueEl = venue;
         main.appendChild(venue);
+        this.mainEl = main;
 
-        body.appendChild(main);
+        body.append(this._buildLeaguePanel(), main,
+            this._buildRightRail(), this._buildDock());
 
         return body;
 
+    }
+
+    // --------------------------------------------------------
+    // Wave 25 home panels (Claude design, real data only)
+    // --------------------------------------------------------
+
+    _iconSpan(icon) {
+        const item = { id: icon };
+        const glyph = this._el("span", "p3d-lobby__nav-icon");
+        glyph.setAttribute?.("aria-hidden", "true");
+        glyph.innerHTML = NAV_ICONS[item.id] || "";
+        return glyph;
+    }
+
+    /** Centre venue strip: all 16 real tiers (StakeConfig). */
+    _buildVenueStrip() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const wrap = el("div", "p3d-home-venues");
+        const head = el("div", "p3d-home-venues__head");
+        head.append(
+            el("span", "p3d-home-panel__kicker",
+                `VENUES · ${STAKE_TIERS.length} TABLES`),
+            el("span", "p3d-home-panel__kicker",
+                `WIN AFTER ${platformFeePercentText()} FEE`));
+        const track = el("div", "p3d-home-venues__track");
+        track.setAttribute?.("aria-label",
+            "Venues for 1 on 1, entry in USDT");
+        this.venueStripButtons = [];
+        STAKE_TIERS.forEach((tier, index) => {
+            const card = el("button", "p3d-home-venue");
+            card.type = "button";
+            card.setAttribute?.("data-action", "venue.select");
+            card.setAttribute?.("data-venue", tier.id);
+            card.setAttribute?.("aria-label",
+                `${tier.name}: entry ${money(tier.entryFeeUnits)}, ` +
+                `winner gets ${money(winnerPrizeUnits(tier))}. ` +
+                "Choose this venue");
+            const entry = el("span", "p3d-home-venue__row", "Entry");
+            entry.appendChild(el("b", null,
+                money(tier.entryFeeUnits)));
+            const prize = el("span", "p3d-home-venue__row", "Win");
+            prize.appendChild(el("b", null,
+                money(winnerPrizeUnits(tier))));
+            card.append(el("span", "p3d-home-venue__name",
+                    tier.name),
+                entry, prize,
+                el("span", "p3d-home-venue__rules",
+                    tier.subtitle || "Call pocket"));
+            // A strip tap only chooses: it opens the venue
+            // step centred on this tier, where the guarded
+            // PLAY button lives. It cannot start a match.
+            card.addEventListener("click", () =>
+                this._poolAction("venue.select",
+                    { venueId: tier.id, venueIndex: index }));
+            this.venueStripButtons.push(card);
+            track.appendChild(card);
+        });
+        wrap.append(head, track);
+        this.venueStripEl = wrap;
+        return wrap;
+    }
+
+    /** Left weekly-league panel; dash/empty until fed. */
+    _buildLeaguePanel() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const panel = el("section",
+            "p3d-home-panel p3d-home-league");
+        panel.setAttribute?.("aria-label", "Weekly league");
+        const head = el("button", "p3d-home-league__head");
+        head.type = "button";
+        head.setAttribute?.("data-action", "leaderboards");
+        head.setAttribute?.("aria-label",
+            "Weekly league, open full leaderboard");
+        head.append(
+            el("span", "p3d-home-panel__kicker", "WEEKLY LEAGUE"),
+            el("span", "p3d-home-league__div", "—"));
+        this.leagueDivisionEl = head.children[1];
+        this.leagueTimeEl = el("div", null, "— left");
+        const stats = el("div", "p3d-home-league__stats");
+        const prizeBox = el("div", null, "Reward");
+        this.leaguePrizeEl = el("b", null, "—");
+        prizeBox.appendChild(this.leaguePrizeEl);
+        const pointsBox = el("div", null, "Your points");
+        this.leaguePointsEl = el("b", null, "—");
+        pointsBox.appendChild(this.leaguePointsEl);
+        stats.append(prizeBox, pointsBox);
+        this.leagueRowsEl = el("ol", "p3d-home-league__rows");
+        this.leagueRowsEl.appendChild(el("li",
+            "p3d-home-league__empty",
+            "League loading — play a ranked match to enter " +
+            "this week's league."));
+        const more = el("button", "p3d-home-league__more",
+            "FULL LEADERBOARD ›");
+        more.type = "button";
+        more.setAttribute?.("data-action", "leaderboards");
+        more.addEventListener("click", () =>
+            this._poolAction("leaderboards"));
+        head.addEventListener("click", () =>
+            this._poolAction("leaderboards"));
+        panel.append(head, this.leagueTimeEl, stats,
+            this.leagueRowsEl, more);
+        this.leaguePanelEl = panel;
+        this.navEls.leaderboard = more;
+        return panel;
+    }
+
+    /** Right rail: season pass, event, promos, timed tiles. */
+    _buildRightRail() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const rail = el("aside", "p3d-home-right");
+        rail.setAttribute?.("aria-label",
+            "Season, events and challenges");
+        rail.appendChild(this.seasonButton);
+        const tile = (item, extra = "") => {
+            const button = el("button",
+                `p3d-home-tile ${extra}`.trim());
+            button.type = "button";
+            button.setAttribute?.("data-action", item.action);
+            button.setAttribute?.("aria-label",
+                `${item.title}: ${item.sub}`);
+            const text = el("span", null);
+            text.append(
+                el("span", "p3d-home-tile__title", item.title),
+                el("span", "p3d-home-tile__sub", item.sub));
+            const glyph = this._iconSpan(item.icon);
+            glyph.className = "p3d-home-tile__icon";
+            button.append(glyph, text);
+            button.addEventListener("click", () =>
+                this._poolAction(item.action));
+            this.navEls[item.id] = this.navEls[item.id] || button;
+            return button;
+        };
+        this.eventTile = tile({
+            action: "tournaments", id: "tournament",
+            icon: "tournament", title: "EVENT · TOURNAMENTS",
+            sub: "Brackets and knockout events"
+        }, "p3d-home-event");
+        rail.appendChild(this.eventTile);
+        for (const item of PROMO_TILES) {
+            rail.appendChild(tile(item, "p3d-home-promo"));
+        }
+        this.timedTiles = {};
+        for (const item of TIMED_TILES) {
+            const button = tile(item, "p3d-home-timed");
+            this.timedTiles[item.id] = button;
+            rail.appendChild(button);
+        }
+        this.rightRailEl = rail;
+        return rail;
+    }
+
+    /**
+     * Bottom dock: chat bar (ChatDrawer slot), Friends,
+     * COLLECT wheel, Mail/League/Cues/Clubs, Invite.
+     */
+    _buildDock() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const dock = el("footer", "p3d-home-dock");
+        dock.setAttribute?.("aria-label", "Lobby dock");
+        dock.appendChild(this.chatBarSlot);
+
+        const dockBtn = (action, id, icon, label) => {
+            const button = el("button", "p3d-home-dock__btn");
+            button.type = "button";
+            button.setAttribute?.("data-action", action);
+            button.setAttribute?.("aria-label", label);
+            button.append(this._iconSpan(icon),
+                el("span", null, label));
+            button.addEventListener("click", () =>
+                this._poolAction(action));
+            if (id) this.navEls[id] = button;
+            dock.appendChild(button);
+            return button;
+        };
+
+        this.dockFriendsButton = dockBtn(
+            "friends", "friends", "friends", "FRIENDS");
+        this.dockFriendsBadgeEl = el("span",
+            "p3d-home-dock__badge p3d-home-dock__badge--hidden",
+            "");
+        this.dockFriendsButton.appendChild(
+            this.dockFriendsBadgeEl);
+
+        // COLLECT wheel: real daily-reward state; a ready
+        // wheel claims through main3d's RewardsClient path,
+        // anything else opens the rewards section.
+        const collect = el("button",
+            "p3d-home-dock__btn p3d-home-collect");
+        collect.type = "button";
+        collect.setAttribute?.("data-action",
+            "rewards.collect");
+        collect.setAttribute?.("aria-label",
+            "Free rewards, daily collect");
+        this.collectLabelEl = el("span", null, "—");
+        this.collectSubEl = el("span",
+            "p3d-home-collect__sub", "FREE REWARDS");
+        collect.append(this._iconSpan("rewards"),
+            this.collectLabelEl, this.collectSubEl);
+        collect.addEventListener("click", () =>
+            this._poolAction("rewards.collect"));
+        this.collectButton = collect;
+        this.navEls.rewards = collect;
+        dock.appendChild(collect);
+
+        for (const item of DOCK_TILES) {
+            const button = dockBtn(item.action, item.id,
+                item.icon, item.label);
+            if (item.id === "notifications") {
+                this.dockMailBadgeEl = el("span",
+                    "p3d-home-dock__badge " +
+                    "p3d-home-dock__badge--hidden", "");
+                button.appendChild(this.dockMailBadgeEl);
+            }
+        }
+
+        const invite = dockBtn("invite", "affiliate",
+            "affiliate", "INVITE");
+        invite.className += " p3d-home-invite";
+        invite.appendChild(el("span",
+            "p3d-home-collect__sub", "and earn"));
+
+        this.dockEl = dock;
+        this.homeIconsEl = dock;
+        return dock;
+    }
+
+    /**
+     * One door for Claude poolhome:action controls. Emits
+     * the design file's document event (cancelable), then
+     * maps to the existing navigation/guarded paths.
+     */
+    _poolAction(action, detail = {}) {
+        try {
+            const doc = this.doc;
+            if (doc && typeof doc.dispatchEvent === "function" &&
+                typeof CustomEvent === "function") {
+                const ev = new CustomEvent("poolhome:action", {
+                    detail: { action, ...detail },
+                    cancelable: true
+                });
+                if (!doc.dispatchEvent(ev)) return true;
+            }
+        } catch { /* the event is a hook, never a gate */ }
+        const route = resolvePoolHomeAction(action);
+        if (!route) return false;
+        if (route.kind === "nav") {
+            this._goHome(route.id);
+            return true;
+        }
+        if (action === "home" || action === "play.1v1") {
+            if (action === "play.1v1") {
+                this.selectMode("2x");
+            } else {
+                this.showModes();
+            }
+            return true;
+        }
+        if (action === "venue.select") {
+            this.selectMode("2x");
+            if (Number.isInteger(detail.venueIndex)) {
+                this.showVenue(detail.venueIndex);
+            }
+            return true;
+        }
+        if (action === "uid.copy") {
+            const uid = this._uid;
+            if (!uid) {
+                this.setStatus("UID is still loading.");
+                return true;
+            }
+            try {
+                const clip = typeof navigator !== "undefined"
+                    ? navigator.clipboard : null;
+                if (clip && clip.writeText) {
+                    clip.writeText(String(uid)).then(
+                        () => this.setStatus("UID copied."),
+                        () => this.setStatus(`Your UID is ${uid}`));
+                } else {
+                    this.setStatus(`Your UID is ${uid}`);
+                }
+            } catch {
+                this.setStatus(`Your UID is ${uid}`);
+            }
+            return true;
+        }
+        if (action === "wallet.add") {
+            // Deposits SOON while the rail is off: the shop
+            // says so in words; nothing here can take money.
+            if (this.moneyRails &&
+                this.moneyRails.depositsEnabled === true &&
+                typeof this.onDeposit === "function") {
+                this.onDeposit();
+            } else {
+                this._goHome("shop");
+            }
+            return true;
+        }
+        if (action === "rewards.collect") {
+            const state = rewardCollectState(this._homeRewards);
+            if (state.state === "ready" &&
+                typeof this.onCollectDaily === "function") {
+                Promise.resolve(this.onCollectDaily())
+                    .catch(() => this._goHome("rewards"));
+            } else {
+                this._goHome("rewards");
+            }
+            return true;
+        }
+        if (action === "more") {
+            this.openDrawer();
+            return true;
+        }
+        this._goHome(route.id);
+        return true;
+    }
+
+    /**
+     * PoolHome.update analogue: feed real server data.
+     * { profile, wallet:{coins}, league, rewards, season }
+     * Null/absent fields keep their dash/empty state.
+     */
+    updateHome(patch = {}) {
+        if (!patch || typeof patch !== "object") return;
+        if (patch.profile) this.setIdentity(patch.profile);
+        if (patch.wallet &&
+            Number.isSafeInteger(patch.wallet.coins)) {
+            this.setCoins(patch.wallet.coins);
+        }
+        if ("league" in patch) this.setLeague(patch.league);
+        if ("rewards" in patch) {
+            this.setRewardsState(patch.rewards);
+        }
+        if ("season" in patch) {
+            this.setSeasonProgress(patch.season);
+        }
+    }
+
+    /** Weekly league (LeagueClient.getLeague shape) or null. */
+    setLeague(league) {
+        this._homeLeague =
+            league && typeof league === "object" ? league : null;
+        if (!this.leagueRowsEl) return;
+        const el = (t, c, x) => this._el(t, c, x);
+        const lg = this._homeLeague;
+        const entries = lg && Array.isArray(lg.entries)
+            ? lg.entries : [];
+        const me = lg && lg.me && typeof lg.me === "object"
+            ? lg.me : null;
+        if (this.leagueDivisionEl) {
+            this.leagueDivisionEl.textContent = me &&
+                Number.isInteger(me.position)
+                ? `#${me.position} THIS WEEK` : "UNRANKED";
+        }
+        if (this.leagueTimeEl) {
+            this.leagueTimeEl.textContent = lg && lg.weekEnd
+                ? countdownLabel(
+                    `${String(lg.weekEnd).slice(0, 10)}T00:00:00Z`)
+                : "— left";
+        }
+        if (this.leaguePrizeEl) {
+            const reward = lg && lg.reward;
+            this.leaguePrizeEl.textContent = reward &&
+                typeof reward.name === "string" && reward.name
+                ? reward.name : "—";
+        }
+        if (this.leaguePointsEl) {
+            this.leaguePointsEl.textContent = me &&
+                Number.isFinite(me.points)
+                ? String(me.points) : "—";
+        }
+        const rows = leagueRowsAround(
+            entries, me && me.id, 7);
+        if (typeof this.leagueRowsEl.replaceChildren ===
+            "function") {
+            this.leagueRowsEl.replaceChildren();
+        } else {
+            this.leagueRowsEl.children = [];
+        }
+        if (!rows.length) {
+            this.leagueRowsEl.appendChild(el("li",
+                "p3d-home-league__empty",
+                lg ? "No league entries yet this week — " +
+                    "play a ranked match to enter."
+                    : "League unavailable right now — " +
+                    "open the full leaderboard to retry."));
+            return;
+        }
+        for (const row of rows) {
+            const mine = me && String(row.id) === String(me.id);
+            const li = el("li", "p3d-home-league__row" +
+                (mine ? " p3d-home-league__row--me" : ""));
+            li.append(
+                el("span", "p3d-home-league__rank",
+                    dash(row.position)),
+                el("span", "p3d-home-league__name",
+                    `${dash(row.username)}${mine ? " (you)" : ""}`),
+                el("span", null, dash(row.points)));
+            this.leagueRowsEl.appendChild(li);
+        }
+    }
+
+    /** Daily-reward state (RewardsClient.me shape) or null. */
+    setRewardsState(me) {
+        this._homeRewards =
+            me && typeof me === "object" ? me : null;
+        const state = rewardCollectState(this._homeRewards);
+        if (this.collectLabelEl) {
+            this.collectLabelEl.textContent = state.label;
+        }
+        if (this.collectSubEl) {
+            this.collectSubEl.textContent = state.sub;
+        }
+        if (this.collectButton) {
+            this.collectButton.setAttribute?.("aria-label",
+                state.state === "ready"
+                    ? "Collect your daily reward"
+                    : "Free rewards, daily collect");
+        }
+        if (this._homeRewards &&
+            Number.isSafeInteger(this._homeRewards.coins)) {
+            this.setCoins(this._homeRewards.coins);
+        }
     }
 
     /**
@@ -3117,6 +3617,10 @@ export default class LobbyView {
         if (this.heroEl) this.heroEl.style.display = "none";
         if (this.practiceEl) this.practiceEl.style.display = "none";
         if (this.venueEl) this.venueEl.style.display = "";
+        if (this.card &&
+            !this.card.className.includes("p3d-lobby--venue-step")) {
+            this.card.className += " p3d-lobby--venue-step";
+        }
 
         // The PLAY AGAIN row belongs to the mode step.
         this._applyPlayAgain();
@@ -3168,6 +3672,10 @@ export default class LobbyView {
         if (this.heroEl) this.heroEl.style.display = "";
         if (this.practiceEl) this.practiceEl.style.display = "";
         if (this.venueEl) this.venueEl.style.display = "none";
+        if (this.card) {
+            this.card.className = this.card.className
+                .replace(" p3d-lobby--venue-step", "");
+        }
 
         this._applyPlayAgain();
 
@@ -3868,8 +4376,13 @@ export default class LobbyView {
         }
     }
 
-    /** Avatar/level chip data (server-reported, via main3d). */
-    setIdentity({ username = null, level = null } = {}) {
+    /**
+     * Profile tag data (server-reported, via main3d):
+     * { username, level, xp, xpNext, uid }. Absent fields
+     * keep their dash - never a guessed level or XP.
+     */
+    setIdentity({ username = null, level = null, xp = null,
+        xpNext = null, uid = null } = {}) {
         if (typeof username === "string" && username.trim()) {
             if (this.avatarEl) {
                 this.avatarEl.textContent =
@@ -3883,6 +4396,29 @@ export default class LobbyView {
             this.identityLevelEl.textContent =
                 Number.isInteger(level) && level > 0
                     ? `LEVEL ${level}` : "PLAYER";
+        }
+        if (this.xpTextEl) {
+            const hasXp = Number.isFinite(xp) && xp >= 0;
+            const hasNext = Number.isFinite(xpNext) && xpNext > 0;
+            this.xpTextEl.textContent = hasXp
+                ? (hasNext
+                    ? `${Math.floor(xp)}/${Math.floor(xpNext)} XP`
+                    : `${Math.floor(xp)} XP`)
+                : "— XP";
+            if (this.xpFillEl && this.xpFillEl.style) {
+                this.xpFillEl.style.width = hasXp && hasNext
+                    ? `${Math.max(0, Math.min(100,
+                        Math.round((xp / xpNext) * 100)))}%`
+                    : "0%";
+            }
+        }
+        if (uid !== null && uid !== undefined &&
+            String(uid).trim()) {
+            this._uid = String(uid).trim();
+        }
+        if (this.uidEl) {
+            this.uidEl.textContent =
+                `UID ${this._uid || "—"}`;
         }
     }
 
@@ -3904,6 +4440,15 @@ export default class LobbyView {
         if (!season || typeof season !== "object" ||
             !Number.isFinite(season.rating)) {
             this.seasonButton.className = "p3d-lobby__season";
+            if (this.seasonLabelEl) {
+                this.seasonLabelEl.textContent = "SEASON PASS";
+            }
+            if (this.seasonMetaEl) {
+                this.seasonMetaEl.textContent = "— rating";
+            }
+            if (this.seasonFillEl && this.seasonFillEl.style) {
+                this.seasonFillEl.style.width = "0%";
+            }
             return;
         }
         const tier = typeof season.tier === "string" && season.tier
@@ -3947,6 +4492,12 @@ export default class LobbyView {
                 this._notificationUnread);
         }
 
+        if (this.dockMailBadgeEl) {
+            this.dockMailBadgeEl.textContent = text;
+            this.dockMailBadgeEl.className =
+                "p3d-home-dock__badge" +
+                (text ? "" : " p3d-home-dock__badge--hidden");
+        }
         const nav = this.navEls && this.navEls.notifications;
 
         if (nav && typeof nav.setAttribute === "function") {
@@ -4067,6 +4618,15 @@ export default class LobbyView {
             this.onNavigate("friends");
         }
 
+    }
+
+    _setDockFriendsBadge(count) {
+        if (!this.dockFriendsBadgeEl) return;
+        const text = notificationBadgeText(count);
+        this.dockFriendsBadgeEl.textContent = text;
+        this.dockFriendsBadgeEl.className =
+            "p3d-home-dock__badge" +
+            (text ? "" : " p3d-home-dock__badge--hidden");
     }
 
     _buildSocial() {
@@ -4286,6 +4846,7 @@ export default class LobbyView {
             // Not known (loading, failed or signed out): no count,
             // no "you have no friends" - just the way in.
             this.friendsMetaEl.textContent = "";
+            this._setDockFriendsBadge(0);
 
             const invite = el("button", "p3d-lobby__friends-invite",
                 "Find friends by name and see when they're online");
@@ -4298,6 +4859,8 @@ export default class LobbyView {
         }
 
         const online = data.friends.filter((f) => f.online === true).length;
+        this._setDockFriendsBadge(
+            Array.isArray(data.incoming) ? data.incoming.length : 0);
 
         if (data.incoming.length) {
             this.friendsMetaEl.textContent = data.incoming.length === 1

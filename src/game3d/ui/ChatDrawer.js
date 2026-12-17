@@ -225,6 +225,7 @@ export default class ChatDrawer {
         this.barElement = el("button", "p3d-chatbar");
         this.barElement.type = "button";
         this.barElement.setAttribute?.("aria-label", "Open chat");
+        this.barElement.setAttribute?.("data-action", "chat.open");
         this.previewEl = el("span", "p3d-chatbar__preview",
             previewLine([]));
         this.badgeEl = el("span", "p3d-chatbar__badge", "");

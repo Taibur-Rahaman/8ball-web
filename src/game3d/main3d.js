@@ -2866,7 +2866,26 @@ async function boot() {
             },
             onWatchRefresh: () => { requestWatchList(); },
             onDeposit: (info) => { openDepositFromLobby(info); },
-            onFairPlay: () => { fairPlay.open(); }
+            onFairPlay: () => { fairPlay.open(); },
+            // Wave 25 COLLECT wheel: the real daily claim.
+            // Server decides the reward; a failure opens the
+            // rewards section instead of pretending success.
+            onCollectDaily: async () => {
+                const result = await RewardsClient.claimDaily();
+                if (result && result.ok) {
+                    lobbyView.setStatus(
+                        "Daily reward collected.");
+                    lobbyView.refreshBalance();
+                    const me = await RewardsClient.me()
+                        .catch(() => null);
+                    if (me && me.ok) {
+                        lobbyView.setRewardsState(me);
+                    }
+                    return result;
+                }
+                lobbyView.onNavigate("rewards");
+                return result;
+            }
         });
 
         // The configured platform fee, for display (2026-12-14):
@@ -4475,15 +4494,22 @@ async function boot() {
                         lobbyView.setCoins(coins);
                         shopView.setBalances({ coins });
                     }
+                    // Wave 25 COLLECT wheel state, same read.
+                    lobbyView.setRewardsState(
+                        r && r.ok ? r : null);
                 }).catch(() => {});
             ProfileClient.getMyProfile()
                 .then((r) => {
                     const prof = r && r.ok
                         ? (r.profile || r) : null;
                     if (prof && prof.username) {
+                        const prog = prof.progression || {};
                         const identity = {
                             username: prof.username,
-                            level: prof.level ?? null };
+                            level: prof.level ?? null,
+                            xp: prog.intoLevel ?? prof.xp ?? null,
+                            xpNext: prog.levelSpan ?? null,
+                            uid: prof.id ?? null };
                         currencyHud.setIdentity(identity);
                         lobbyView.setIdentity(identity);
                     }
@@ -4500,6 +4526,11 @@ async function boot() {
                             r.unreadCount);
                     }
                 }).catch(() => {});
+            // Wave 25 left league panel, same throttled feed.
+            LeagueClient.getLeague()
+                .then((r) => {
+                    lobbyView.setLeague(r && r.ok ? r : null);
+                }).catch(() => lobbyView.setLeague(null));
             import("../network/Ws5Client.js")
                 .then(({ default: Ws5Client }) =>
                     Ws5Client.getMySeason())

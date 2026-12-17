@@ -95,7 +95,8 @@ export const REACHABILITY = Object.freeze([
     ["Friends strip (lobby)", "Home (unchanged) + FRIENDS icon"],
     ["Streak chip (lobby hero)", "Home hero (unchanged)"],
     ["Logout (Profile)", "Avatar chip -> Profile -> LOG OUT (unchanged)"],
-    ["Admin (/admin/)", "Unchanged - never in player UI"]
+    ["Admin (/admin/)", "Unchanged - never in player UI"],
+    ["Wave 25 dock/right/league", "Chat bar, Friends, COLLECT, Mail/League/Cues/Clubs, Invite in dock; season/event/promo/timed right; weekly league left - all via poolhome:action map (HomeView.js)"]
 ].map(([from, to]) => Object.freeze({ from, to })));
 
 /** Drawer groups in display order. */
