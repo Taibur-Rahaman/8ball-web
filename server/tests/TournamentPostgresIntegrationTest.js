@@ -5539,8 +5539,16 @@ try {
     //
     // ---- ISOLATION ----
     //   - O0 is a hard gate (scratch database on both pools, the
-    //     disposable cluster, port 5433, never 5432 or production,
-    //     both pools idle, no own appPool.connect);
+    //     disposable cluster on the configured disposable test port
+    //     - TEST_DB_EXPECTED_SERVER_PORT, else TEST_DB_PORT - never
+    //     5432 or production, both pools idle, no own
+    //     appPool.connect). 2026-12-17: the port was hard-coded to
+    //     5433, so every full-suite run on another disposable port
+    //     false-failed O0/O.ERR and section O never ran; the gate
+    //     now requires both pools to report exactly the configured
+    //     disposable port (validated by disposableDatabaseConfig,
+    //     which refuses 5432 and the application server) and fails
+    //     closed if that configuration is unavailable or invalid;
     //   - every case builds fresh users, cups and matches through the
     //     real services; the only SQL fixture writes are the two the
     //     suite already uses (H's registration deadline backdate and
@@ -5555,7 +5563,14 @@ try {
         const O_STAKE = 4_000_000;
         const O_STAKE_UNITS = BigInt(O_STAKE);
         const O_FEE = BigInt(ENTRY_FEE);
-        const O_DISPOSABLE_PORT = 5433;
+        // 2026-12-17 re-baseline (fee + winner-takes-all decided
+        // 2026-12-06, section E): section O never ran in full-suite
+        // runs while O0 hard-coded port 5433, so its R checks still
+        // expected the whole pot paid to players and wallet-only
+        // conservation. The 1v1 pot is 2 x O_STAKE; its 10% fee is
+        // PLATFORM_FEE, recorded in platform_fees - conservation
+        // below counts wallets + platform_fees, exactly as I1 does.
+        const O_MATCH_FEE = BigInt(PLATFORM_FEE);
         const O_PRODUCTION_PORT = 5432;
         const O_LOCK_TIMEOUT = "15s";
         const O_POLL_MS = 5;
@@ -5891,7 +5906,11 @@ try {
                  GROUP BY type ORDER BY type`),
             ledgerCount: (await oRows(
                 `SELECT COUNT(*)::int AS n
-                 FROM wallet_transactions`))[0].n
+                 FROM wallet_transactions`))[0].n,
+            platformFees: (await oRows(
+                `SELECT COUNT(*)::int AS n,
+                        COALESCE(SUM(fee_units), 0)::text AS total
+                 FROM platform_fees`))[0]
         });
 
         const oTotal = (snap) => snap.wallets.reduce((sum, w) =>
@@ -5913,7 +5932,8 @@ try {
             };
 
             if (done.t2) {
-                add(spec.winner, 2n * O_STAKE_UNITS, -O_STAKE_UNITS);
+                add(spec.winner, 2n * O_STAKE_UNITS - O_MATCH_FEE,
+                    -O_STAKE_UNITS);
                 add(spec.loser, 0n, -O_STAKE_UNITS);
             }
 
@@ -5936,7 +5956,7 @@ try {
 
             if (done.t2) {
                 expectedCensus.set("MATCH_WIN",
-                    { n: 1, total: 2n * O_STAKE_UNITS });
+                    { n: 1, total: 2n * O_STAKE_UNITS - O_MATCH_FEE });
                 expectedCensus.set("MATCH_LOSS", { n: 1, total: 0n });
             }
 
@@ -5974,6 +5994,16 @@ try {
                             row.losses === was.losses + 1 &&
                             row.matches_played === was.matches_played + 1;
                     }
+                    // 2026-12-17: finalize() credits the champion,
+                    // which touches that user row's updated_at and
+                    // nothing else (proven by the R-B2 stats diff);
+                    // allow exactly that touch, for exactly the
+                    // champion the spec names.
+                    if (done.t1 && spec.t1TouchUser === row.id) {
+                        const { updated_at: _a, ...rest } = row;
+                        const { updated_at: _b, ...wasRest } = was;
+                        return oSame(rest, wasRest);
+                    }
                     return oSame(row, was);
                 });
 
@@ -5997,8 +6027,18 @@ try {
                         oSame(s.bracketMatches, s0.bracketMatches) &&
                         oSame(s.bracketSeats, s0.bracketSeats),
                 stats: statsOk,
-                conserved: oTotal(s) === oTotal(s0) &&
-                    s.walletTotal === s0.walletTotal
+                conserved: (() => {
+                    const fees = (done.t2 ? O_MATCH_FEE : 0n) +
+                        (done.t1 ? (spec.t1Fee || 0n) : 0n);
+                    const feeRows = (done.t2 ? 1 : 0) +
+                        (done.t1 && spec.t1Fee ? 1 : 0);
+                    return oTotal(s) - oTotal(s0) === -fees &&
+                        BigInt(s.walletTotal) -
+                            BigInt(s0.walletTotal) === -fees &&
+                        BigInt(s.platformFees.total) -
+                            BigInt(s0.platformFees.total) === fees &&
+                        s.platformFees.n - s0.platformFees.n === feeRows;
+                })()
             };
 
             return {
@@ -6014,8 +6054,37 @@ try {
         try {
 
             // ---- O0: HARD GATE - nothing below runs unless it opens ----
-            const { scratchConnectionProof } =
+            const { disposableDatabaseConfig, scratchConnectionProof } =
                 await import("./support/scratchDatabase.js");
+
+            // 2026-12-17: the disposable port comes from the harness
+            // configuration (expectedServerPort: TEST_DB_EXPECTED_
+            // SERVER_PORT, else TEST_DB_PORT), never a hard-coded
+            // port and never "any port". disposableDatabaseConfig
+            // refuses 5432, the application server and a config
+            // sourced from .env; if it is unavailable or the port is
+            // not a usable non-5432 port, the gate fails closed.
+            let oConfiguredPort = null;
+            let oConfigProblem = "";
+
+            try {
+                const configured =
+                    disposableDatabaseConfig().expectedServerPort;
+
+                if (Number.isInteger(configured) &&
+                    configured >= 1024 && configured <= 65535 &&
+                    configured !== O_PRODUCTION_PORT) {
+                    oConfiguredPort = configured;
+                } else {
+                    oConfigProblem =
+                        "configured disposable port is not a usable " +
+                        "non-5432 port";
+                }
+            } catch (error) {
+                oConfigProblem =
+                    "disposable configuration unavailable: " +
+                    String((error && error.message) || error);
+            }
 
             const oWhere = async (queryable) => (await queryable.query(
                 `SELECT current_database()::text AS db,
@@ -6026,8 +6095,22 @@ try {
             const appWhere = await oWhere(appPool);
             const testWhere = await oWhere(db);
 
-            const appProof = await scratchConnectionProof(appPool, scratch);
-            const testProof = await scratchConnectionProof(db, scratch);
+            const oProof = async (queryable) => {
+                try {
+                    return await scratchConnectionProof(
+                        queryable, scratch);
+                } catch (error) {
+                    return {
+                        ok: false,
+                        problems: [
+                            "connection proof unavailable: " +
+                            String((error && error.message) || error)]
+                    };
+                }
+            };
+
+            const appProof = await oProof(appPool);
+            const testProof = await oProof(db);
 
             const disposableCluster = (w) =>
                 typeof w.cluster === "string" &&
@@ -6039,8 +6122,11 @@ try {
                 notProduction: scratch !== productionName &&
                     appWhere.db !== productionName &&
                     testWhere.db !== productionName,
-                appPort: Number(appWhere.port) === O_DISPOSABLE_PORT,
-                testPort: Number(testWhere.port) === O_DISPOSABLE_PORT,
+                configuredPort: oConfiguredPort !== null,
+                appPort: oConfiguredPort !== null &&
+                    Number(appWhere.port) === oConfiguredPort,
+                testPort: oConfiguredPort !== null &&
+                    Number(testWhere.port) === oConfiguredPort,
                 notProductionPort:
                     Number(appWhere.port) !== O_PRODUCTION_PORT &&
                     Number(testWhere.port) !== O_PRODUCTION_PORT,
@@ -6056,12 +6142,16 @@ try {
             const gateOpen = Object.values(gate).every((v) => v === true);
 
             check("O0 GATE both pools are on the scratch database of the " +
-                "disposable cluster on port 5433 (never 5432, never " +
-                "production), the harness's connection proof passes for " +
-                "both, both pools are idle and appPool.connect carries no " +
-                "own wrapper property",
+                "disposable cluster on the configured disposable test " +
+                "port (TEST_DB_EXPECTED_SERVER_PORT, else TEST_DB_PORT; " +
+                "never 5432, never production), the harness's " +
+                "connection proof passes for both, both pools are idle " +
+                "and appPool.connect carries no own wrapper property",
                 gateOpen,
                 `${JSON.stringify(gate)} ` +
+                `configuredPort=${oConfiguredPort} ` +
+                `appPort=${appWhere.port} testPort=${testWhere.port} ` +
+                `${oConfigProblem} ` +
                 `app=${appProof.problems.join("; ")} ` +
                 `test=${testProof.problems.join("; ")} ${oPoolState()}`);
 
@@ -6411,7 +6501,8 @@ try {
                         "exactly both, the cup and the 1v1 in their " +
                         "committed states, money conserved (BigInt)",
                         state.ok,
-                        JSON.stringify({ parts: state.parts }));
+                        JSON.stringify({ parts: state.parts,
+                            stats0: s0.stats, stats1: s1.stats }));
 
                     caseStage = "repeats";
 
@@ -6666,8 +6757,12 @@ try {
                                 loser: pick.p,
                                 t1Deltas,
                                 t1Type: "TOURNAMENT_PRIZE",
-                                t1Rows: 2,
-                                t1Total: BigInt(POOL),
+                                // One placing, net pool (2026-12-17
+                                // re-baseline, see O_MATCH_FEE).
+                                t1Rows: 1,
+                                t1Total: BigInt(NET_POOL),
+                                t1Fee: BigInt(PLATFORM_FEE),
+                                t1TouchUser: winnerOne,
                                 t1Committed: (s, s0) =>
                                     Boolean(s.cup) &&
                                     s.cup.status === "FINISHED" &&
@@ -6919,8 +7014,15 @@ try {
                 });
             };
 
-            const oConserved = (s0, s) =>
-                oTotal(s) === oTotal(s0) && s.walletTotal === s0.walletTotal;
+            // Wallets + platform_fees conserved: the wallets drop
+            // by exactly `fee` (0 for refunds), platform_fees rises
+            // by exactly `fee` in exactly `feeRows` rows.
+            const oConserved = (s0, s, fee = 0n, feeRows = 0) =>
+                oTotal(s) - oTotal(s0) === -fee &&
+                BigInt(s.walletTotal) - BigInt(s0.walletTotal) === -fee &&
+                BigInt(s.platformFees.total) -
+                    BigInt(s0.platformFees.total) === fee &&
+                s.platformFees.n - s0.platformFees.n === feeRows;
 
             // A finalize() payout of one 4-player cup.
             const oPrizeDeltas = (users, champion, runnerUp) => {
@@ -7086,17 +7188,19 @@ try {
                     check("R-4.2 the payout is exact and paid once: " +
                         "champion +CHAMPION_PRIZE, runner-up " +
                         "+RUNNER_UP_PRIZE, every entrant's locked fee " +
-                        "released, two TOURNAMENT_PRIZE rows totalling the " +
-                        "pool, the cup FINISHED; money conserved; one " +
+                        "released, one TOURNAMENT_PRIZE row totalling " +
+                        "the net pool, the cup FINISHED; money " +
+                        "conserved (wallets + platform_fees); one " +
                         "client, one BEGIN, one COMMIT, no ROLLBACK",
                         Boolean(r) && r.success === true &&
                         r.alreadyFinalized === false &&
                         oExpectWallets(s0, s1, deltas) &&
                         oCensusMoved(s0, s1, new Map([["TOURNAMENT_PRIZE",
-                            { n: 2, total: BigInt(POOL) }]])) &&
-                        s1.ledgerCount - s0.ledgerCount === 2 &&
+                            { n: 1, total: BigInt(NET_POOL) }]])) &&
+                        s1.ledgerCount - s0.ledgerCount === 1 &&
                         oFinishedCup(s1, fx.champion) &&
-                        oConserved(s0, s1) && oCommitted(track) &&
+                        oConserved(s0, s1, BigInt(PLATFORM_FEE), 1) &&
+                        oCommitted(track) &&
                         oPoolsIdle() && !oOwnConnect(),
                         JSON.stringify({ r: r && { success: r.success,
                             alreadyFinalized: r.alreadyFinalized },
@@ -7190,16 +7294,18 @@ try {
 
                     check("R-5.2 exact ledger effects: each entrant's " +
                         "wallet moved by the sum of both cups' payouts and " +
-                        "fee releases, exactly four TOURNAMENT_PRIZE rows " +
-                        "totalling two pools, both cups FINISHED with all " +
-                        "escrows SETTLED, money conserved",
+                        "fee releases, exactly two TOURNAMENT_PRIZE rows " +
+                        "totalling two net pools, both cups FINISHED " +
+                        "with all escrows SETTLED, money conserved " +
+                        "(wallets + platform_fees)",
                         oExpectWallets(a0, a1, deltas) &&
                         oCensusMoved(a0, a1, new Map([["TOURNAMENT_PRIZE",
-                            { n: 4, total: 2n * BigInt(POOL) }]])) &&
-                        a1.ledgerCount - a0.ledgerCount === 4 &&
+                            { n: 2, total: 2n * BigInt(NET_POOL) }]])) &&
+                        a1.ledgerCount - a0.ledgerCount === 2 &&
                         oFinishedCup(a1, prizeA.champion) &&
                         oFinishedCup(b1, prizeB.champion) &&
-                        oConserved(a0, a1) && oConserved(b0, b1),
+                        oConserved(a0, a1, 2n * BigInt(PLATFORM_FEE), 2) &&
+                        oConserved(b0, b1, 2n * BigInt(PLATFORM_FEE), 2),
                         JSON.stringify({ a: a1.cup, b: b1.cup }));
 
                 } catch (error) {
@@ -7497,16 +7603,18 @@ try {
                     const deltas = oPrizeDeltas(users, champion, runnerUp);
 
                     check("R-8.2 a clean retry pays exactly once: champion " +
-                        "and runner-up prizes, every fee released, two " +
-                        "TOURNAMENT_PRIZE rows totalling the pool, the cup " +
-                        "FINISHED, money conserved",
+                        "prize (runner-up nothing), every fee released, " +
+                        "one TOURNAMENT_PRIZE row totalling the net " +
+                        "pool, the cup FINISHED, money conserved " +
+                        "(wallets + platform_fees)",
                         Boolean(r) && r.success === true &&
                         r.alreadyFinalized === false &&
                         oExpectWallets(s0, s2, deltas) &&
                         oCensusMoved(s0, s2, new Map([["TOURNAMENT_PRIZE",
-                            { n: 2, total: BigInt(POOL) }]])) &&
-                        s2.ledgerCount - s0.ledgerCount === 2 &&
-                        oFinishedCup(s2, champion) && oConserved(s0, s2),
+                            { n: 1, total: BigInt(NET_POOL) }]])) &&
+                        s2.ledgerCount - s0.ledgerCount === 1 &&
+                        oFinishedCup(s2, champion) &&
+                        oConserved(s0, s2, BigInt(PLATFORM_FEE), 1),
                         JSON.stringify({ r: r && { success: r.success,
                             alreadyFinalized: r.alreadyFinalized } }));
 
