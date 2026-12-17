@@ -3488,9 +3488,9 @@ try {
         // match row FINISHED with its winner_id, then the REAL
         // recordMatchResult(..., { db }). No settlement function runs, so
         // none of these cases is evidence about the settlement
-        // transaction or about ordinary paid 1v1 settlement; that is I25
-        // and stays skipped, with I13, I14 and I15, for the
-        // TournamentPostgresIntegrationTest workstream.
+        // transaction or about ordinary paid 1v1 settlement; that is
+        // I25, with I13, I14 and I15, implemented for real in
+        // TournamentPostgresIntegrationTest (see I.SKIP below).
         //
         // Every tournament is built fresh by seedTournament(): distinct
         // users, each funded 10,000,000, each paying the 2,000,000 fee
@@ -4392,25 +4392,53 @@ try {
 
         }
 
-        // Cases implemented above or earlier in this section. The rest
-        // stay SKIPPED: they need real settlement (I13, I14, I15, I25),
-        // which this severed suite cannot run.
+        // Cases implemented above or earlier in this section.
+        // I13, I14, I15 and I25 need real settlement, which this
+        // severed suite cannot run: settleMatch takes its client
+        // from the application pool (no { db } seam), and that pool
+        // is severed at import - un-severing it here would weaken
+        // the isolation this suite exists to prove.
+        //
+        // RE-BASELINED 2026-12-17: the four placeholder SKIPs are
+        // removed because the cases ARE implemented for real in
+        // TournamentPostgresIntegrationTest, which redirects the
+        // application pool to its scratch database before importing
+        // any service: section P is I13/I14 (P1/P2), section J is
+        // I15 (both lock orders forced), section M is I25. The
+        // guards below fail if that coverage disappears, so removing
+        // the skips does not silently drop the cases.
         const IMPLEMENTED = ["I20", "I18", "I19", "I12", "I10", "I22",
             "I3 ", "I23", "I24", "I5 ", "I4 ", "I9 ", "I21", "I1 ",
             "I6 ", "I7 ", "I8 ", "I11", "I2 ", "I16", "I17"];
+        const ELSEWHERE = ["I13", "I14", "I15", "I25"];
 
         const stillSkipped = DB_CASES.filter(
-            (n) => !IMPLEMENTED.some((p) => n.startsWith(p)));
+            (n) => !IMPLEMENTED.some((p) => n.startsWith(p)) &&
+                !ELSEWHERE.some((p) => n.startsWith(p)));
 
-        check("I.SKIP the only database cases still unimplemented are " +
-            "I13, I14, I15 and I25",
-            JSON.stringify(stillSkipped.map((n) => n.split(" ")[0])) ===
-                JSON.stringify(["I13", "I14", "I15", "I25"]),
+        check("I.SKIP no database case is left unimplemented: " +
+            "I13, I14, I15 and I25 run for real in " +
+            "TournamentPostgresIntegrationTest",
+            stillSkipped.length === 0,
             JSON.stringify(stillSkipped));
 
-        for (const name of stillSkipped) {
-            skip(name, "needs seeded fixtures - see the manual plan");
-        }
+        const integration = await read(
+            "./TournamentPostgresIntegrationTest.js");
+
+        check("I13/I14 coverage exists: section P settles an " +
+            "abandoned bracket match and moves no tournament escrow",
+            integration.includes('check("P1 (I13)') &&
+            integration.includes('check("P2 (I14)'));
+
+        check("I15 coverage exists: section J races abandonment " +
+            "against game-over in both lock orders",
+            integration.includes(
+                'section("J. I15: abandonment vs game-over'));
+
+        check("I25 coverage exists: section M settles an ordinary " +
+            "paid 1v1 beside locked tournament funds",
+            integration.includes(
+                'section("M. ordinary paid 1v1 settlement'));
 
     }
 

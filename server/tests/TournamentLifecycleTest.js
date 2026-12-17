@@ -2678,11 +2678,23 @@ try {
         await h15Race("H15a", "finalize");
         await h15Race("H15b", "cancel");
 
-        for (const name of [
-            "H19 existing 1v1 settlement is unchanged"
-        ]) {
-            skip(name, "needs seeded fixtures - see the manual plan");
-        }
+        // RE-BASELINED 2026-12-17: H19's placeholder SKIP is
+        // removed because the case IS implemented for real as
+        // section M of TournamentPostgresIntegrationTest (an
+        // ordinary paid 1v1 settled beside locked tournament
+        // funds, exact payout, repeat refused). It cannot run in
+        // this severed suite: settleMatch takes its client from
+        // the application pool (no { db } seam), severed at import,
+        // and un-severing would weaken the isolation. This guard
+        // fails if that coverage disappears.
+        const integration = await read(
+            "./TournamentPostgresIntegrationTest.js");
+
+        check("H19 existing 1v1 settlement is unchanged - covered " +
+            "for real by TournamentPostgresIntegrationTest section M",
+            integration.includes(
+                'section("M. ordinary paid 1v1 settlement') &&
+            integration.includes('check("M6 the winner e2 gains'));
 
     }
 
