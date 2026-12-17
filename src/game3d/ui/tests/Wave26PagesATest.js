@@ -1,0 +1,390 @@
+// ============================================================
+// WAVE 26 PAGES A (Group 2: B1-B3, B6-B10)
+// ============================================================
+//
+// The prototype full pages: login, venues, matchmaking,
+// wallet, shop, profile, leaderboard, seasons. Pins the
+// layer('pg') chrome (back, title, Demo, tabs, wallet pill),
+// the B-screen structure, and that figures are the real
+// server/config ones - no demo numbers where data exists.
+//
+// Run: node src/game3d/ui/tests/Wave26PagesATest.js
+
+import {
+    makeDocument, allText, findByClass, walk
+} from "./ProgressionUiTestSupport.js";
+import LoginView from "../LoginView.js";
+import WalletPanel from "../WalletPanel.js";
+import ShopView from "../ShopView.js";
+import ProfileView from "../ProfileView.js";
+import LeaderboardView from "../LeaderboardView.js";
+import SeasonsView from "../SeasonsView.js";
+import { ProtoVenues, ProtoMatchmaking, fkUnits }
+    from "../ProtoVenues.js";
+import {
+    toBalanceModel, toHistoryModel
+} from "../../../wallet/WalletModel.js";
+
+let passed = 0;
+let failed = 0;
+function check(name, cond, detail = "") {
+    if (cond) {
+        passed += 1;
+        console.log(`  PASS  ${name}`);
+    } else {
+        failed += 1;
+        console.log(`  FAIL  ${name}${detail ? "  " + detail : ""}`);
+    }
+}
+function section(t) {
+    console.log(`\n  -- ${t} --`);
+}
+const has = (root, cls) => findByClass(root, cls).length > 0;
+
+// ---- B1 login ----
+section("B1 login");
+{
+    const view = new LoginView({
+        authClient: { async login() { return { ok: true }; } },
+        document: makeDocument()
+    });
+    const text = allText(view.element);
+    check("raw two-column hero + sign-in column",
+        has(view.element, "two") && has(view.element, "lon") &&
+        text.includes("Call your pocket. Take the pot."));
+    check("Google, Facebook, email divider, terms",
+        text.includes("Continue with Google") &&
+        text.includes("Continue with Facebook") &&
+        text.includes("or use your email") &&
+        text.includes("18+ only"));
+    view.setProviderEnabled("facebook", false);
+    check("Facebook settled off wears Soon",
+        allText(view.socialButtons.facebook).includes("Soon") &&
+        view.socialButtons.facebook.disabled === false);
+    check("no OTP boxes are faked (no OTP endpoint exists)",
+        !has(view.element, "otp"));
+}
+
+// ---- B2 venues ----
+section("B2 venues");
+{
+    const played = [];
+    const short = [];
+    const venues = new ProtoVenues({
+        document: makeDocument(),
+        balanceUnits: 3_000_000,
+        onPlay: (fee, tier, size) => played.push([fee, tier.id, size]),
+        onShortfall: (info) => short.push(info)
+    });
+    const text = allText(venues.element);
+    check("page chrome: back, Venues, Demo, wallet pill",
+        has(venues.element, "pt") && text.includes("Venues") &&
+        text.includes("Demo") && has(venues.element, "wm"));
+    check("16 venue cards with real names and fees",
+        Object.keys(venues.cards).length === 16 &&
+        text.includes("Downtown London") &&
+        text.includes("Manhattan Penthouse") &&
+        text.includes("1/16") && text.includes("16/16"));
+    check("winner gets is pot minus the fee (1 USDT 2X -> 1.8)",
+        text.includes("1.8"));
+    check("unaffordable venue says Add, affordable says Play",
+        text.includes("Add 1 USDT") && text.includes("Play"));
+    venues.cards.london.click();
+    check("affordable tap plays with fee, tier, mode",
+        played.length === 1 && played[0][0] === 1_000_000 &&
+        played[0][1] === "london" && played[0][2] === 2);
+    venues.cards.tokyo.click();
+    check("shortfall tap reports the missing amount, no play",
+        short.length === 1 &&
+        short[0].shortfallUnits === 5_000_000 &&
+        played.length === 1);
+    venues.setMode(4);
+    check("4X prize is the 4-player pot minus fee (3.6)",
+        allText(venues.element).includes("3.6"));
+    check("fkUnits compacts big fees like the prototype",
+        fkUnits(32_768_000_000) === "32.8K" &&
+        fkUnits(1_000_000) === "1");
+    venues.setActivity([
+        { size: 4, entryFeeUnits: 1_000_000, playing: 7, waiting: 1 }
+    ]);
+    check("server activity count renders, dash elsewhere",
+        allText(venues.element).includes("7 playing") &&
+        allText(venues.element).includes("— playing"));
+}
+
+// ---- B3 matchmaking ----
+section("B3 matchmaking");
+{
+    let cancels = 0;
+    const mm = new ProtoMatchmaking({
+        document: makeDocument(),
+        onCancel: () => { cancels += 1; },
+        setInterval: () => 1,
+        clearInterval: () => {}
+    });
+    mm.setMe({ username: "Me", level: 9, rating: 1400 });
+    mm.setStake({
+        id: "london", name: "DOWNTOWN LONDON",
+        entryFeeUnits: 1_000_000, environment: "london"
+    }, 2);
+    let text = allText(mm.element);
+    check("searching: radar, me, ghost opponent, venue card",
+        has(mm.element, "radar") && text.includes("Me") &&
+        text.includes("Rating 1,400") &&
+        text.includes("Downtown London") &&
+        text.includes("Rating plays no part") &&
+        text.includes("Nothing is charged"));
+    mm.setOpponent("Opp***1", 1420, 1400);
+    mm.setFound(true);
+    text = allText(mm.element);
+    check("found: VS, opponent, entry held, cancel disabled",
+        text.includes("VS") && text.includes("Opp***1") &&
+        text.includes("Opponent found") &&
+        mm.cancelButton.disabled === true);
+    mm.setStake({
+        id: "london", name: "DOWNTOWN LONDON",
+        entryFeeUnits: 1_000_000, environment: "london"
+    }, 4);
+    check("knockout seats render",
+        allText(mm.element).includes("1 of 4 seats"));
+    const cancelBtn = findByClass(mm.element, "b d")[0];
+    cancelBtn.click();
+    check("cancel search hands to onCancel once", cancels === 1);
+}
+
+// ---- B6 wallet ----
+section("B6 wallet");
+{
+    const panel = new WalletPanel({
+        doc: makeDocument(),
+        rewardsClient: { async me() { return { ok: true, coins: 42 }; } }
+    });
+    panel.setMoneyRails({ demoTopupEnabled: true });
+    panel.render({
+        balance: toBalanceModel({
+            available_balance: 2_000_000, locked_balance: 500_000,
+            currency: "USDT"
+        }),
+        history: toHistoryModel([{
+            id: "t1", type: "MATCH_WIN", amount: 1_800_000,
+            created_at: "2026-12-17T10:00:00Z"
+        }, {
+            id: "t2", type: "PURCHASE", amount: -1_000_000,
+            created_at: "2026-12-17T09:00:00Z"
+        }])
+    });
+    const text = allText(panel.element);
+    check("two cards: USDT + Coins, Demo tags",
+        text.includes("USDT") && text.includes("Coins") &&
+        text.includes("2.5 USDT") && has(panel.element, "two"));
+    check("demo top-up labelled, deposit/withdraw soon disabled",
+        text.includes("Demo top-up") &&
+        text.includes("Deposit soon") &&
+        text.includes("Withdraw soon"));
+    const dep = findByClass(panel.element, "off")
+        .find((n) => n.attributes["data-surface"] === "deposit");
+    check("deposit soon is disabled with no listener",
+        dep && dep.disabled === true &&
+        !(dep.listeners.click || []).length);
+    check("deposit limit row + history filter segments",
+        text.includes("Deposit limit") &&
+        text.includes("Set a limit") &&
+        text.includes("Matches") && text.includes("Top-ups"));
+    panel._txButtons.Shop.click();
+    const filtered = allText(panel.element);
+    check("Shop filter keeps purchases, drops match rows",
+        filtered.includes("Purchase") &&
+        !filtered.includes("Match winnings"));
+    panel._txButtons.All.click();
+    check("All filter restores every row",
+        allText(panel.element).includes("Match winnings"));
+}
+
+// ---- B7 shop ----
+section("B7 shop");
+{
+    const shop = new ShopView({
+        document: makeDocument(),
+        onNavigate: () => {},
+        cuesClient: {
+            async list() {
+                return { ok: true, equipped: "classic", skins: [
+                    { id: "classic", name: "Arena Classic",
+                      priceUnits: 0, owned: true, equipped: true },
+                    { id: "midnight", name: "Midnight",
+                      priceUnits: 1_000_000, owned: false,
+                      equipped: false }
+                ] };
+            }
+        },
+        rewardsClient: {
+            async me() {
+                return { ok: true, coins: 10, boards: [
+                    { id: "b1", name: "Neon Board", owned: false,
+                      priceUnits: 2_000_000 }
+                ], temporarySkins: [] };
+            }
+        },
+        profileClient: {
+            async getMyProfile() {
+                return { ok: true,
+                    profile: { username: "Me", avatar: null },
+                    cosmetics: {
+                        badges: [{ id: "level-10", name: "Level 10",
+                                   rarity: "common" }],
+                        featuredBadges: [],
+                        avatars: []
+                    } };
+            },
+            async updateProfile() { return { ok: true }; }
+        }
+    });
+    await shop.refresh();
+    const text = allText(shop.element);
+    check("tabs Cues/Skins/Badges/Avatars + deposit soon banner",
+        ["Cues", "Skins", "Badges", "Avatars", "DEPOSIT SOON"]
+            .every((t) => text.includes(t)));
+    check("cues pane: equipped hero + real cue cards",
+        text.includes("Equipped") &&
+        text.includes("Arena Classic") &&
+        text.includes("Midnight"));
+    check("skins pane: real board design with price",
+        text.includes("Neon Board") && text.includes("2 USDT"));
+    check("badges pane: earned copy, owned + locked badges",
+        text.includes("Badges are earned, not bought") &&
+        text.includes("Locked"));
+    check("avatars pane: real catalogue with Owned/Locked",
+        text.includes("Owned") && has(shop.element, "gd2"));
+    shop.setTab(2);
+    check("tab switch marks the pane on",
+        shop.panes[2].className.includes("on") &&
+        !shop.panes[0].className.includes(" on"));
+}
+
+// ---- B8 profile ----
+section("B8 profile");
+{
+    const view = new ProfileView({
+        document: makeDocument(),
+        profileClient: {
+            async getMyProfile() {
+                return { ok: true,
+                    profile: {
+                        id: "me-1", username: "PlayerOne",
+                        rating: 1372, level: 3, xp: 350,
+                        matchesPlayed: 25, wins: 18, losses: 7,
+                        winRate: 72, currentStreak: 3,
+                        bestStreak: 6, highestStakeUnits: 10_000_000,
+                        avatar: null
+                    },
+                    cosmetics: { badges: [], featuredBadges: [],
+                                 avatars: [] },
+                    play: { netUnits: 800_000 } };
+            },
+            async getHistory() {
+                return { ok: true, history: [{
+                    won: true, opponent: "PlayerTwo",
+                    entryFeeUnits: 10_000_000, ratingDelta: 16,
+                    xpAwarded: 132,
+                    playedAt: "2026-12-17T10:00:00Z"
+                }] };
+            },
+            async updateProfile() { return { ok: true }; }
+        }
+    });
+    await view.refresh();
+    const text = allText(view.element);
+    check("two columns, identity card, UID copy, featured badges",
+        has(view.element, "two") && text.includes("PlayerOne") &&
+        text.includes("UID: me-1") && text.includes("Copy") &&
+        text.includes("Featured badges"));
+    check("stats grid + match history rows",
+        has(view.element, "st") && text.includes("Win rate") &&
+        text.includes("72%") && text.includes("vs PlayerTwo"));
+    check("wallet pill in chrome", has(view.element, "wm"));
+}
+
+// ---- B9 leaderboard ----
+section("B9 leaderboard");
+{
+    const entries = [1, 2, 3, 4].map((n) => ({
+        id: `u${n}`, position: n, username: `Player${n}`,
+        level: 10, rating: 2200 - n * 10, wins: 40, losses: 10,
+        winRate: 80, totalWinningsUnits: 12_345_000_000,
+        avatar: null
+    }));
+    const view = new LeaderboardView({
+        document: makeDocument(),
+        profileClient: {
+            async getLeaderboard() {
+                return { ok: true, entries, page: 1,
+                         hasMore: false,
+                         me: { ...entries[3], position: 4 } };
+            }
+        },
+        leagueClient: {
+            async getLeague() {
+                return { ok: true, entries: entries.map((e) => ({
+                    ...e, points: 50 - e.position, played: 5
+                })), me: { ...entries[3], points: 12, played: 5 },
+                weekEnd: "2026-12-21", reward: null,
+                lastWeek: [] };
+            }
+        },
+        authClient: { userId: "u4" }
+    });
+    await view.refresh();
+    let text = allText(view.element);
+    check("weekly league first: tabs, league card, podium",
+        text.includes("Weekly league") &&
+        text.includes("By rating gained this week") &&
+        has(view.element, "pod"));
+    check("my-rank pinned bar",
+        Boolean(view.youEl) &&
+        allText(view.youEl).includes("You · Player4"));
+    await view.setMode("winnings");
+    text = allText(view.element);
+    check("total won tab: explainer + whole-USDT totals",
+        text.includes("Lifetime prize money") &&
+        text.includes("12,345 USDT"));
+}
+
+// ---- B10 seasons ----
+section("B10 seasons");
+{
+    const view = new SeasonsView({
+        document: makeDocument(),
+        ws5Client: {
+            async getSeason() {
+                return { ok: true, seasonId: "2026-12",
+                    endsAt: "2027-01-01T00:00:00Z",
+                    rewards: {
+                        BRONZE: { coins: 500 },
+                        SILVER: { coins: 1000 },
+                        GOLD: { coins: 2500, cueSkin: "royal-gold",
+                                frame: "frame-gold" },
+                        DIAMOND: { coins: 5000 }
+                    } };
+            },
+            async getMySeason() {
+                return { ok: true, seasonId: "2026-12",
+                    tier: "GOLD", rating: 1372,
+                    reward: { coins: 2500, cueSkin: "royal-gold",
+                              frame: "frame-gold" },
+                    ownedFrames: [] };
+            }
+        }
+    });
+    await view.refresh();
+    const text = allText(view.element);
+    check("season head, tier track, earn XP, your season",
+        text.includes("Season 2026-12") &&
+        has(view.element, "trk2") &&
+        text.includes("Earn XP") && text.includes("+40 XP") &&
+        text.includes("Your tier reward at season end"));
+    check("no invented pass price",
+        !text.includes("Unlock pass"));
+}
+
+console.log(`\n  ${passed} passed, ${failed} failed\n`);
+process.exit(failed === 0 ? 0 : 1);

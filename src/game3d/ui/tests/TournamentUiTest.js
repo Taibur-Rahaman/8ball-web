@@ -945,7 +945,7 @@ section("J. mobile and layout");
             /p3d-over__card/.test(src));
 
         check(`J6 the ${label} uses the shared button class`,
-            /"p3d-btn/.test(src));
+            /p3d-btn/.test(src));
 
         check(`J7 the ${label} pulls in no other UI framework`,
             !/import .*(react|vue|svelte|jquery|bootstrap)/i
@@ -1073,7 +1073,7 @@ section("L. no node is drawn that the server did not send");
         text.slice(0, 200));
 
     check("L4 an unnamed slot is TBD, not a guess",
-        text.includes("TBD"));
+        text.includes("To be decided"));
 }
 
 // ============================================================

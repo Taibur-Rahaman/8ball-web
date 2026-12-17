@@ -100,7 +100,9 @@ export function buildWinningCardModel(payload, opts = {}) {
     const winner = progression.winner || {};
     const loser = progression.loser || {};
 
-    const winnerName = str(winner.username) || "Winner";
+    const winnerName = opts.hideName === true
+        ? "Winner"
+        : (str(winner.username) || "Winner");
     const opponentMasked =
         maskUsername(str(loser.username) || "") || "Opponent";
 
@@ -231,27 +233,49 @@ export function renderWinningCard(canvas, model, images = {}) {
     const W = WINNING_CARD_WIDTH;
     const H = WINNING_CARD_HEIGHT;
 
-    // Felt-green ground with a gold frame.
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#14532d");
-    grad.addColorStop(1, "#052e16");
+    // Wave 26 B5 prototype share card: near-black ground,
+    // lime glow, cut-corner lime frame.
+    const grad = typeof ctx.createRadialGradient === "function"
+        ? ctx.createRadialGradient(
+            W * 0.85, H * 0.12, 60, W * 0.85, H * 0.12, W)
+        : ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, "#27391a");
+    grad.addColorStop(0.55, "#0B0E0A");
+    grad.addColorStop(1, "#050605");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "#e9c877";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(36, 36, W - 72, H - 72);
+    const cut = 44, inset = 36;
+    ctx.strokeStyle = "#C6FF5A";
+    ctx.lineWidth = 6;
+    if (typeof ctx.moveTo === "function") {
+        ctx.beginPath();
+        ctx.moveTo(inset + cut, inset);
+        ctx.lineTo(W - inset, inset);
+        ctx.lineTo(W - inset, H - inset - cut);
+        ctx.lineTo(W - inset - cut, H - inset);
+        ctx.lineTo(inset, H - inset);
+        ctx.lineTo(inset, inset + cut);
+        ctx.closePath();
+        ctx.stroke();
+    } else {
+        ctx.strokeRect(inset, inset, W - inset * 2,
+            H - inset * 2);
+    }
 
     ctx.textAlign = "center";
     let y = 170;
 
-    ctx.fillStyle = "#e9c877";
-    ctx.font = "800 44px system-ui, sans-serif";
-    ctx.fillText("8 B A L L X", W / 2, y);
+    ctx.fillStyle = "#EDEFE8";
+    ctx.font = "800 52px 'Barlow Condensed', sans-serif";
+    ctx.fillText("8BallX", W / 2, y);
     y += 120;
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 110px system-ui, sans-serif";
+    ctx.fillStyle = "#EDEFE8";
+    ctx.font = "900 130px 'Barlow Condensed', sans-serif";
+    ctx.shadowColor = "#4F7D12";
+    ctx.shadowOffsetY = 5;
     ctx.fillText("WINNER", W / 2, y);
+    ctx.shadowOffsetY = 0;
     y += 70;
 
     // Avatar disc: the emblem image, else initials.
@@ -264,22 +288,22 @@ export function renderWinningCard(canvas, model, images = {}) {
     if (images.avatar) {
         ctx.drawImage(images.avatar, W / 2 - r, cy - r, r * 2, r * 2);
     } else {
-        ctx.fillStyle = "#0c130e";
+        ctx.fillStyle = "#0B0E0A";
         ctx.fillRect(W / 2 - r, cy - r, r * 2, r * 2);
-        ctx.fillStyle = "#e9c877";
-        ctx.font = "900 110px system-ui, sans-serif";
+        ctx.fillStyle = "#C6FF5A";
+        ctx.font = "900 110px 'Barlow Condensed', sans-serif";
         ctx.fillText(initials(model.winnerName), W / 2, cy + 40);
     }
     ctx.restore();
-    ctx.strokeStyle = "#e9c877";
+    ctx.strokeStyle = "#C6FF5A";
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(W / 2, cy, r, 0, Math.PI * 2);
     ctx.stroke();
     y = cy + r + 90;
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 72px system-ui, sans-serif";
+    ctx.fillStyle = "#EDEFE8";
+    ctx.font = "800 84px 'Barlow Condensed', sans-serif";
     ctx.fillText(model.winnerName, W / 2, y, W - 160);
     y += 62;
 
@@ -289,14 +313,14 @@ export function renderWinningCard(canvas, model, images = {}) {
         model.partnerBadge
     ].filter(Boolean).join("  ·  ");
     if (sub) {
-        ctx.fillStyle = "#f0d79a";
-        ctx.font = "700 40px system-ui, sans-serif";
+        ctx.fillStyle = "#F7D250";
+        ctx.font = "700 42px 'Barlow Condensed', sans-serif";
         ctx.fillText(sub, W / 2, y, W - 160);
         y += 70;
     }
 
-    ctx.fillStyle = "rgba(255,255,255,0.8)";
-    ctx.font = "600 44px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(237,239,232,0.8)";
+    ctx.font = "600 46px 'Barlow', system-ui, sans-serif";
     ctx.fillText(`vs ${model.opponentMasked}`, W / 2, y);
     y += 64;
 
@@ -315,27 +339,27 @@ export function renderWinningCard(canvas, model, images = {}) {
     }
 
     if (model.amountText) {
-        ctx.fillStyle = "rgba(255,255,255,0.75)";
-        ctx.font = "700 36px system-ui, sans-serif";
+        ctx.fillStyle = "#A3AC9C";
+        ctx.font = "700 38px 'Barlow Condensed', sans-serif";
         ctx.fillText("AMOUNT WON", W / 2, y);
         y += 96;
-        ctx.fillStyle = "#8fe3a8";
-        ctx.font = "900 96px system-ui, sans-serif";
+        ctx.fillStyle = "#F7D250";
+        ctx.font = "900 110px 'Barlow Condensed', sans-serif";
         ctx.fillText(model.amountText, W / 2, y, W - 160);
         y += 70;
     }
 
     const foot = [model.venue, model.dateText].filter(Boolean).join(" · ");
     if (foot) {
-        ctx.fillStyle = "rgba(255,255,255,0.75)";
-        ctx.font = "600 38px system-ui, sans-serif";
+        ctx.fillStyle = "rgba(237,239,232,0.75)";
+        ctx.font = "600 38px 'Barlow', system-ui, sans-serif";
         ctx.fillText(foot, W / 2, y, W - 160);
         y += 60;
     }
 
     if (model.inviteLink) {
-        ctx.fillStyle = "#e9c877";
-        ctx.font = "600 34px system-ui, sans-serif";
+        ctx.fillStyle = "#C6FF5A";
+        ctx.font = "600 34px 'Barlow', system-ui, sans-serif";
         ctx.fillText(model.inviteLink, W / 2, H - 110, W - 160);
     }
     return true;

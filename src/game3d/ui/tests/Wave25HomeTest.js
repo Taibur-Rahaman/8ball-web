@@ -103,14 +103,22 @@ console.log("\nWAVE 25 HOME\n");
         lobby.depositButton.textContent === "DEPOSIT SOON" &&
         lobby.depositButton.disabled === true &&
         lobby.depositButton.listenerCount("click") === 0);
+    // Wave 26 stale pin updated: chat slot now lives nested
+    // in the prototype dock (.dkl), not as a direct child of
+    // the Wave 25 dock; mount contract unchanged.
+    let chatInDock = false;
+    walk(lobby.dockEl, (n) => {
+        if (n === lobby.chatBarSlot) chatInDock = true;
+    });
     check("B4 chat bar slot in dock, 4-tab drawer mount kept",
         Boolean(lobby.chatBarSlot) &&
         lobby.chatBarSlot.getAttribute("data-chatbar-mount") ===
-            "lobby" &&
-        lobby.dockEl.children.includes(lobby.chatBarSlot));
+            "lobby" && chatInDock);
+    // Wave 26 stale pin updated: prototype dock labels are
+    // title-case and COLLECT reads Collect/Daily spin.
     check("B5 dock tiles + friends + invite + collect",
-        ["MAIL", "LEAGUE", "CUES", "CLUBS", "FRIENDS",
-            "INVITE", "FREE REWARDS"]
+        ["Mail", "League", "Cues", "Clubs", "Friends",
+            "Invite", "Collect", "Daily spin"]
             .every((l) => allText(lobby.dockEl).includes(l)));
     check("B6 left league + right season/event/promo/timed",
         text.includes("WEEKLY LEAGUE") &&
@@ -174,18 +182,22 @@ console.log("\nWAVE 25 HOME\n");
         lobby.depositButton.textContent === "DEPOSIT SOON" &&
         lobby.depositButton.disabled === true);
 
-    // Button -> real action map.
-    lobby.dockEl.children
-        .find((n) => n.getAttribute &&
-            n.getAttribute("data-action") === "mail")
-        .click();
+    // Button -> real action map. Wave 26 stale pin updated:
+    // proto dock Mail opens the mail drawer, proto Shop opens
+    // the shop popup; Clubs/Cues/Invite legacy doors still
+    // navigate by real id.
+    lobby._protoHome.refs.mailButton.click();
+    const mailOpened = lobby.protoPopups.isOpen("mail-drawer");
+    lobby.protoPopups.closeAll();
     lobby.navEls.clubs.click();
     lobby.navEls.cues.click();
     lobby.navEls.affiliate.click();
-    lobby.shopButton.click();
+    lobby._protoHome.refs.shopButton.click();
+    const shopOpened = lobby.protoPopups.isOpen("shop");
+    lobby.protoPopups.closeAll();
     check("B12 dock/shop buttons navigate by real id",
-        went.join() ===
-        "notifications,clubs,cues,affiliate,shop",
+        mailOpened && shopOpened &&
+        went.join() === "clubs,cues,affiliate",
         went.join());
 
     lobby.collectButton.click();

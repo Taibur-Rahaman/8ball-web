@@ -1076,7 +1076,7 @@ section("G. wiring: views, menus, main3d");
         /\[VIEW\.SEASONS\]: "more",/.test(main) &&
         /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
         /\[VIEW\.REPLAYS\]: "more"/.test(main) &&
-        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView\]\)/.test(main));
+        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView, venuesView\]\)/.test(main));
 
     // 2026-12-15: registration without mounting shipped these
     // pages unreachable (show() flipped display on elements

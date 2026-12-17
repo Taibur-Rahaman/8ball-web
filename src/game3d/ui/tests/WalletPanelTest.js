@@ -480,7 +480,7 @@ section("C. DEPOSIT is live (NOWPayments TRC-20, 2026-12)");
 // ============================================================
 
 check("C1 a DEPOSIT control exists at all",
-    ready.text.includes("DEPOSIT"),
+    ready.text.includes("Deposit"),
     "NON-VACUITY: the assertions below need something to test");
 
 check("C2 it is labelled with the network",
@@ -533,7 +533,7 @@ const findSurface = (root, id) => {
 };
 
 check("D1 a WITHDRAW control exists",
-    ready.text.includes("WITHDRAW") &&
+    ready.text.includes("Withdraw") &&
     findSurface(ready.root, "withdraw") !== null);
 
 check("D2 it is ENABLED, not aria-disabled, and carries one click handler",
@@ -757,7 +757,7 @@ check("H4 an EMPTY statement is distinguished from a failed one",
         const empty = panelFor(
             toBalanceModel(serverWallet(1, 0)), toHistoryModel([]));
 
-        return empty.text.includes("No activity yet.") &&
+        return empty.text.includes("No transactions yet") &&
             !empty.text.includes("Activity unavailable.");
     })());
 
@@ -903,7 +903,7 @@ check("J5 the model never sums history into a balance",
         ].map((n) => String(n.textContent || "")).join(" | ");
 
         const rowText = findByClass(p.root, "p3d-wallet__row-amount")
-            .map((n) => String(n.textContent || "")).join(" | ");
+            .map((n) => allText(n)).join(" | ");
 
         return balanceText.includes("1 USDT") &&
             !balanceText.includes("999") &&
@@ -1172,8 +1172,7 @@ check("L7 the overlay element is STABLE across re-renders",
             first !== second &&
             // REPLACED, not stacked. Two balances on one page is
             // what a client keeping its own count looks like.
-            panel.element.children[0]
-                .children[1].children.length === 1;
+            panel.element.children[1].children.length === 1;
     })(),
     "ViewState registers the element once and shows it forever");
 
@@ -1228,9 +1227,9 @@ check("L9 BACK, DEPOSIT and WITHDRAW are the only controls that do anything",
             }
         });
 
-        // Since 2026-12 DEPOSIT and WITHDRAW are live: exactly two
-        // other listeners, one each. Both only open a view.
-        return backs === 1 && others === 2;
+        // Wave 26 B6: DEPOSIT and WITHDRAW (live) plus the four
+        // history filter segments. Nothing else listens.
+        return backs === 1 && others === 6;
     })(),
     "BACK, DEPOSIT and WITHDRAW are the only controls that do anything");
 
@@ -1274,7 +1273,7 @@ for (const [label, open, key] of [
     const shown = () => panel.backButton.style.display !== "none";
 
     check(`M1 ${label}: the wallet itself shows BACK TO LOBBY`,
-        shown() && panel.backButton.textContent === "BACK TO LOBBY");
+        shown() && allText(panel.backButton).includes("Back"));
 
     let view = null;
     let problem = "";
@@ -1323,7 +1322,7 @@ for (const [label, rails] of [
     const wit = findSurface(root, "withdraw");
 
     check(`N1 ${label}: DEPOSIT is SOON, disabled, listener-free`,
-        text.includes("SOON") && dep !== null &&
+        text.includes("soon") && dep !== null &&
         dep.disabled === true &&
         dep.attributes["aria-disabled"] === "true" &&
         !(dep.listeners && dep.listeners.click &&

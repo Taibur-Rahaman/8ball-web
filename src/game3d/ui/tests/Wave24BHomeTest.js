@@ -86,11 +86,16 @@ console.log("\nWAVE 24-B HOME\n");
     check("B4 PLAY SPECIAL button + panel entries",
         text.includes("PLAY SPECIAL"));
     lobby.specialButton.click();
+    // Wave 26 stale pin updated: PLAY SPECIAL now opens the
+    // prototype special popup (Tournament/Challenges cards),
+    // not the legacy merged panel.
     check("B5 special panel opens with merged entries",
-        lobby.specialEl.className.includes("--show") &&
-        allText(lobby.specialEl).includes("TOURNAMENTS") &&
-        allText(lobby.specialEl).includes("CHALLENGES") &&
-        allText(lobby.specialEl).includes("PLAY WITH FRIENDS"));
+        lobby.protoPopups.isOpen("special") &&
+        allText(lobby.protoPopups.element)
+            .includes("Tournament") &&
+        allText(lobby.protoPopups.element)
+            .includes("Challenges"));
+    lobby.protoPopups.closeAll();
     lobby.navEls.clubs.click();
     lobby.navEls.cues.click();
     lobby.navEls.rewards.click();
