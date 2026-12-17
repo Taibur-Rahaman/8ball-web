@@ -140,15 +140,58 @@ section("A. service list");
         !idsA.includes(others.id), idsA.join());
 
     const loaded = forA.challenges.find((x) => x.id === "x-loaded");
+
+    // A7 flake fix (2026-12-17, full-suite run 46): the old
+    // guard substring-scanned the whole JSON payload, so a
+    // random club UUID whose hex happened to contain "fee"
+    // (e.g. segment "4fee") tripped it with no fee field
+    // present. Scan recursively instead: every field NAME
+    // at any depth, plus every string VALUE (so a leaked
+    // sentinel like "WALLET-SENTINEL" still trips) — except
+    // UUID-shaped values, which are opaque ids whose hex
+    // digits carry no field meaning. Intent unchanged: no
+    // wallet / hidden / usdt / fee / balance field or value
+    // may reach the public shape.
+    const SENSITIVE = /wallet|hidden|usdt|fee|balance/i;
+    const UUID_SHAPED =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const leaksSensitive = (value) => {
+        if (Array.isArray(value)) return value.some(leaksSensitive);
+        if (value && typeof value === "object") {
+            return Object.entries(value).some(([key, inner]) =>
+                SENSITIVE.test(key) || leaksSensitive(inner));
+        }
+        return typeof value === "string" &&
+            !UUID_SHAPED.test(value) && SENSITIVE.test(value);
+    };
+
     check("A7 public shape is picked: club ids + names, format, " +
         "status, no user id / fee / wallet / hidden point",
         loaded &&
         loaded.fromClubName === "Rack Kings" &&
         loaded.toClubName === "Bank Shot" &&
         !("byUserId" in loaded) && !("entryFee" in loaded) &&
-        !/wallet|hidden|usdt|fee|balance/i
-            .test(JSON.stringify(forA.challenges)),
+        !leaksSensitive(forA.challenges),
         JSON.stringify(loaded));
+
+    // Regression for the run-46 flake: the exact UUID that
+    // tripped the old scan, plus fee-bearing hex in other
+    // segments, must not trip the guard.
+    check("A7b a UUID containing 'fee' hex does not trip A7",
+        !leaksSensitive([{
+            id: "4bb71b95-17d1-4fee-b078-3687d6829b1a",
+            fromClubId: "fee0fee0-fee0-4fee-8fee-fee0fee0fee0",
+            toClubId: "deadbeef-cafe-4fee-babe-0123456789ab",
+            format: "duel", status: "open"
+        }]));
+
+    // Negative control: real sensitive fields/values, flat
+    // or nested, still trip the guard.
+    check("A7c a real fee/wallet/hidden field still trips A7",
+        leaksSensitive([{ entryFee: 500 }]) &&
+        leaksSensitive([{ meta: { hiddenPoint: 1 } }]) &&
+        leaksSensitive([{ note: "WALLET-SENTINEL" }]) &&
+        leaksSensitive([{ usdtBalance: "0" }]));
 
     check("A8 a player in no club (or unknown) gets an empty list",
         clubs.listOpenChallenges("u9").challenges.length === 0 &&
