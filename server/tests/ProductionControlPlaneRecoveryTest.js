@@ -3901,11 +3901,11 @@ try {
         // RE-BASELINED 2026-12-17 (restart opt-in verification):
         // this check only runs with ALLOW_DISPOSABLE_CLUSTER_RESTART,
         // so its 033 pin was never exercised while migrations
-        // 034-077 were added deliberately (77 files, last 077).
-        // Last-applied re-pointed 033 -> 077 (title said 032);
+        // 034-078 were added deliberately (78 files, last 078).
+        // Last-applied re-pointed 033 -> 078 (title said 032);
         // the count-survival assertion is unchanged.
         check("DB1 MIGRATIONS SURVIVED - the same count, and "
-            + "077 is the last one applied",
+            + "078 is the last one applied",
             await (async () => {
                 const n = (await db.query(
                     `SELECT count(*)::int n
@@ -3915,7 +3915,7 @@ try {
                      ORDER BY name DESC LIMIT 1`))
                     .rows[0].name;
                 return n === BEFORE_RESTART.migrations &&
-                    last.startsWith("077_");
+                    last.startsWith("078_");
             })());
 
         check("DB2 AUTHORITY CONSTRAINTS SURVIVED - the same "

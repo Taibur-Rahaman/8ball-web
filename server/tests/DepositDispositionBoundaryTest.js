@@ -2528,13 +2528,14 @@ section("Q. the migration, and the four subject shapes");
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
+    // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
     check("Q1 migration 033 exists and is the only one CP257 "
         + "added",
         (() => {
             const files = fs
                 .readdirSync(path.join(ROOT, "database", "migrations"))
                 .filter((f) => f.endsWith(".sql")).sort();
-            return files.length === 77 &&
+            return files.length === 78 &&
                 files[32] === "033_deposit_disposition_subject.sql";
         })());
 

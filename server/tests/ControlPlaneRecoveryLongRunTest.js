@@ -573,7 +573,8 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
-    check("P0-5 there are SEVENTY-SEVEN migrations, 077 is the "
+    // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
+    check("P0-5 there are SEVENTY-EIGHT migrations, 078 is the "
         + "last, 033 is still the deposit disposition migration, "
         + "and 009 is still deliberately absent",
         (() => {
@@ -584,11 +585,11 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 77 &&
+            return files.length === 78 &&
                 files[32].startsWith("033_") &&
                 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                files[files.length - 1].startsWith("077_") &&
+                files[files.length - 1].startsWith("078_") &&
                 !files.some((n) => n.startsWith("009"));
         })());
 
@@ -3185,10 +3186,10 @@ await pool.end();
         // disposition migration, in its same position ([32]).
         // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
         // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-        check("SC1 ALL SEVENTY-SEVEN MIGRATIONS APPLIED, in "
+        check("SC1 ALL SEVENTY-EIGHT MIGRATIONS APPLIED, in "
             + "order, to a database created seconds ago - and "
             + "009 is still deliberately absent",
-            SC.migrations.length === 77 &&
+            SC.migrations.length === 78 &&
             SC.migrations[0].name.startsWith("000_") &&
             SC.migrations[32].name.startsWith("033_") &&
             SC.migrations[57].name.startsWith("058_") &&
@@ -3737,11 +3738,11 @@ await pool.end();
         // RE-BASELINED 2026-12-17 (restart opt-in verification):
         // this check only runs with ALLOW_DISPOSABLE_CLUSTER_RESTART,
         // so its 035 pin was never exercised while migrations
-        // 036-077 were added deliberately (P0-5/SC1 above pin 77
-        // files, last 077). Last-applied re-pointed 035 -> 077;
+        // 036-078 were added deliberately (P0-5/SC1 above pin 78
+        // files, last 078). Last-applied re-pointed 035 -> 078;
         // the count-survival assertion is unchanged.
         check("RS3 MIGRATIONS SURVIVED - the same count, and "
-            + "077 is still the last one applied",
+            + "078 is still the last one applied",
             await (async () => {
                 const n = Number((await q(
                     `SELECT count(*)::int n
@@ -3750,7 +3751,7 @@ await pool.end();
                     `SELECT name FROM schema_migrations
                      ORDER BY name DESC LIMIT 1`))[0].name;
                 return n === RS_BEFORE.migrations &&
-                    last.startsWith("077_");
+                    last.startsWith("078_");
             })());
 
         check("RS4 THE FINDING SURVIVED, AS THE SAME ROW - same "

@@ -15,10 +15,13 @@ import { formatUsdt } from "../../shared/money.js";
 //   World      embedded GlobalChatView (same /api/chat +
 //              socket; report/block/slow-mode unchanged)
 //   Club       my club's chat (Ws5Client club chat API)
-//   Friends    friend list (FriendsClient). NOTE: there is
-//              no private-DM backend yet, so this tab lists
-//              friends with CHALLENGE/WATCH and says so
-//              honestly instead of faking a message box.
+//   Friends    friend list (FriendsClient) + private DMs
+//              (DirectMessageClient, /api/dm, migration
+//              078): conversation list with unread counts,
+//              tap MESSAGE to open the thread, send, live
+//              dm:message delivery to my user room, report
+//              a received message. Accepted friends only -
+//              the server decides, this tab only renders.
 //   Challenges open duel cards (ChallengeClient.list),
 //              tap JOIN = ChallengeClient.join (server
 //              decides money/seat; nothing here charges).
@@ -141,6 +144,12 @@ const CSS = `
 .p3d-drawer__row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p3d-drawer__dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(237,239,232,.25); flex: none; }
 .p3d-drawer__dot--on { background: #C6FF5A; }
+.p3d-drawer__unread { flex: none; min-width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center; padding: 0 5px; background: #C6FF5A; color: #10140a; font-weight: 800; font-size: 11px; }
+.p3d-drawer__preview { color: rgba(237,239,232,.55); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p3d-drawer__dm-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(237,239,232,.12); margin-bottom: 10px; }
+.p3d-drawer__dm-title { flex: 1; min-width: 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p3d-drawer__dm-mine { text-align: right; }
+.p3d-drawer__report { background: none; border: 0; padding: 2px 4px; font: inherit; font-size: 11px; color: rgba(237,239,232,.45); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .p3d-profilecard {
     position: absolute; inset: auto 12px 12px 12px; z-index: 2;
     border-radius: 14px; padding: 16px; display: none;
@@ -174,6 +183,7 @@ export default class ChatDrawer {
             getSocket = null,
             clubClient = null,
             friendsClient = null,
+            dmClient = null,
             challengeClient = null,
             onChallengePlayer = null,
             onWatchPlayer = null,
@@ -185,7 +195,7 @@ export default class ChatDrawer {
                 (typeof document !== "undefined" ? document : null)
         } = options;
         Object.assign(this, {
-            chatClient, getSocket, clubClient, friendsClient,
+            chatClient, getSocket, clubClient, friendsClient, dmClient,
             challengeClient, onChallengePlayer, onWatchPlayer,
             onAddFriend, onBlockPlayer, onJoinChallenge,
             onComposeChallenge, doc
@@ -199,6 +209,11 @@ export default class ChatDrawer {
         this.clubMessages = [];
         this.friends = [];
         this.onlineIds = new Set();
+        this.conversations = [];
+        this.dmUnread = 0;
+        this.activeDm = null;
+        this.dmMessages = [];
+        this._dmSocket = null;
         this.challenges = [];
         this._joining = new Set();
         this._loaded = {};
@@ -293,7 +308,24 @@ export default class ChatDrawer {
         this.panes.club.append(this.clubScroll, this.clubStatus, clubCompose);
 
         this.friendsScroll = el("div", "p3d-drawer__scroll");
-        this.panes.friends.appendChild(this.friendsScroll);
+        this.friendsStatus = el("div", "p3d-drawer__status");
+        const dmCompose = el("div", "p3d-drawer__compose");
+        this.dmInput = el("input", "p3d-drawer__input");
+        this.dmInput.type = "text";
+        this.dmInput.placeholder = "Open a friend to message…";
+        this.dmInput.setAttribute?.("maxlength", "200");
+        this.dmInput.disabled = true;
+        this.dmInput.addEventListener("keydown", (e) => {
+            if (e && e.key === "Enter") this.sendDm(this.dmInput.value);
+        });
+        this.dmSend = el("button", "p3d-btn", "SEND");
+        this.dmSend.type = "button";
+        this.dmSend.disabled = true;
+        this.dmSend.addEventListener("click",
+            () => this.sendDm(this.dmInput.value));
+        dmCompose.append(this.dmInput, this.dmSend);
+        this.panes.friends.append(
+            this.friendsScroll, this.friendsStatus, dmCompose);
 
         this.challengesScroll = el("div", "p3d-drawer__scroll");
         this.challengeStatus = el("div", "p3d-drawer__status");
@@ -558,54 +590,294 @@ export default class ChatDrawer {
         return result;
     }
 
-    // ---- friends ----
+    // ---- friends + private DMs (migration 078) ----
     async refreshFriends() {
+        this._bindDmSocket();
         if (!this.friendsClient?.getFriends) {
             this._renderFriends("Friends are unavailable right now.");
             return { ok: false };
         }
-        const result = await this.friendsClient.getFriends()
-            .catch(() => null);
+        const [result, dm] = await Promise.all([
+            this.friendsClient.getFriends().catch(() => null),
+            this.dmClient?.listConversations
+                ? this.dmClient.listConversations().catch(() => null)
+                : null
+        ]);
         this.friends = result?.ok && Array.isArray(result.friends)
             ? result.friends : [];
         this.onlineIds = new Set(
             result?.ok && Array.isArray(result.online) ? result.online : []);
+        if (dm?.ok && Array.isArray(dm.conversations)) {
+            this.conversations = dm.conversations;
+            this.dmUnread = Number(dm.unreadCount || 0);
+        }
         this._renderFriends();
         return result || { ok: false };
     }
 
+    _conversationFor(username) {
+        const wanted = String(username || "").toLowerCase();
+        return this.conversations.find((c) =>
+            String(c.username || "").toLowerCase() === wanted) || null;
+    }
+
     _renderFriends(emptyText) {
         if (!this.friendsScroll) return;
+        if (this.activeDm) {
+            this._renderDmThread();
+            return;
+        }
         while (this.friendsScroll.firstChild) {
             this.friendsScroll.removeChild(this.friendsScroll.firstChild);
         }
-        const note = this._el("div", "p3d-drawer__empty",
-            "Private messages are not available yet. " +
-            "Tap a friend to challenge or watch them.");
-        this.friendsScroll.appendChild(note);
+        if (this.dmInput) this.dmInput.disabled = true;
+        if (this.dmSend) this.dmSend.disabled = true;
         if (!this.friends.length) {
             this.friendsScroll.appendChild(this._el(
                 "div", "p3d-drawer__empty",
                 emptyText || "No friends yet — add players from World chat."));
             return;
         }
-        const sorted = [...this.friends].sort((a, b) =>
-            Number(this.onlineIds.has(b.id)) -
-            Number(this.onlineIds.has(a.id)));
+        const isOnline = (f) => f.online === true ||
+            this.onlineIds.has(f.id);
+        // Unread conversations first, then online, then the
+        // server's order - the thread you owe a reply floats up.
+        const sorted = [...this.friends].sort((a, b) => {
+            const unread = (f) =>
+                this._conversationFor(f.username)?.unreadCount || 0;
+            return (unread(b) > 0) - (unread(a) > 0) ||
+                Number(isOnline(b)) - Number(isOnline(a));
+        });
         for (const friend of sorted) {
+            const convo = this._conversationFor(friend.username);
             const row = this._el("div", "p3d-drawer__row");
             const dot = this._el("span", "p3d-drawer__dot" +
-                (this.onlineIds.has(friend.id)
-                    ? " p3d-drawer__dot--on" : ""));
-            const name = this._el("button",
-                "p3d-drawer__name p3d-drawer__row-name",
+                (isOnline(friend) ? " p3d-drawer__dot--on" : ""));
+            const nameBox = this._el("div", "p3d-drawer__row-name");
+            const name = this._el("button", "p3d-drawer__name",
                 friend.username || "Player");
             name.type = "button";
             name.addEventListener("click", () => this.openProfileCard(
                 { username: friend.username, id: friend.id }));
-            row.append(dot, name);
+            nameBox.appendChild(name);
+            if (convo?.lastMessage?.body) {
+                nameBox.appendChild(this._el(
+                    "div", "p3d-drawer__preview",
+                    `${convo.lastMessage.mine ? "You: " : ""}` +
+                    convo.lastMessage.body));
+            }
+            row.append(dot, nameBox);
+            if (convo?.unreadCount > 0) {
+                row.appendChild(this._el("span", "p3d-drawer__unread",
+                    convo.unreadCount > 99
+                        ? "99+" : String(convo.unreadCount)));
+            }
+            const message = this._el("button", "p3d-btn", "MESSAGE");
+            message.type = "button";
+            message.disabled = !this.dmClient?.getThread;
+            message.addEventListener("click",
+                () => this.openDm(friend.username));
+            row.appendChild(message);
             this.friendsScroll.appendChild(row);
         }
+    }
+
+    /** Open one friend's thread: fetch, render, mark read. */
+    async openDm(username) {
+        if (!username || !this.dmClient?.getThread) {
+            return { ok: false, reason: "UNAVAILABLE" };
+        }
+        this._bindDmSocket();
+        const result = await this.dmClient.getThread(username)
+            .catch(() => null);
+        if (!result?.ok) {
+            if (this.friendsStatus) {
+                this.friendsStatus.textContent =
+                    result?.reason === "NOT_FRIENDS"
+                        ? "You can only message accepted friends."
+                        : "That conversation could not be opened.";
+            }
+            return result || { ok: false };
+        }
+        this.activeDm = result.username || username;
+        this.dmMessages = Array.isArray(result.messages)
+            ? result.messages : [];
+        if (this.friendsStatus) this.friendsStatus.textContent = "";
+        this._renderDmThread();
+        // Mark read after the thread is on screen; the badge
+        // clears locally, the server row is the truth on entry.
+        const marked = this.dmClient.markRead
+            ? await this.dmClient.markRead(this.activeDm)
+                .catch(() => null)
+            : null;
+        if (marked?.ok) {
+            const convo = this._conversationFor(this.activeDm);
+            if (convo) {
+                this.dmUnread = Math.max(
+                    0, this.dmUnread - (convo.unreadCount || 0));
+                convo.unreadCount = 0;
+            }
+        }
+        return result;
+    }
+
+    closeDm() {
+        this.activeDm = null;
+        this.dmMessages = [];
+        this._renderFriends();
+        this.refreshFriends();
+    }
+
+    _renderDmThread() {
+        if (!this.friendsScroll || !this.activeDm) return;
+        while (this.friendsScroll.firstChild) {
+            this.friendsScroll.removeChild(this.friendsScroll.firstChild);
+        }
+        const head = this._el("div", "p3d-drawer__dm-head");
+        const back = this._el("button", "p3d-btn", "← FRIENDS");
+        back.type = "button";
+        back.addEventListener("click", () => this.closeDm());
+        head.append(back, this._el(
+            "div", "p3d-drawer__dm-title", this.activeDm));
+        this.friendsScroll.appendChild(head);
+        if (!this.dmMessages.length) {
+            this.friendsScroll.appendChild(this._el(
+                "div", "p3d-drawer__empty",
+                "No messages yet — say hello."));
+        }
+        for (const m of this.dmMessages) {
+            const row = this._el("div", "p3d-drawer__msg" +
+                (m.mine ? " p3d-drawer__dm-mine" : ""));
+            const who = m.mine ? "You" : (m.from || this.activeDm);
+            row.appendChild(this._el(
+                "span", null, `${who}: ${m.body || ""}`));
+            if (!m.mine && m.id && this.dmClient?.reportMessage) {
+                const report = this._el(
+                    "button", "p3d-drawer__report", "report");
+                report.type = "button";
+                report.addEventListener("click",
+                    () => this.reportDm(m.id));
+                row.appendChild(report);
+            }
+            this.friendsScroll.appendChild(row);
+        }
+        if (this.dmInput) {
+            this.dmInput.disabled = false;
+            this.dmInput.placeholder =
+                `Message ${this.activeDm}… (max 200)`;
+        }
+        if (this.dmSend) this.dmSend.disabled = false;
+        this.friendsScroll.scrollTop =
+            this.friendsScroll.scrollHeight || 0;
+    }
+
+    async sendDm(text) {
+        const value = typeof text === "string" ? text.trim() : "";
+        if (!value || !this.activeDm || !this.dmClient?.send) {
+            return { ok: false, reason: "EMPTY_MESSAGE" };
+        }
+        const result = await this.dmClient
+            .send(this.activeDm, value).catch(() => null);
+        if (!result?.ok) {
+            if (this.friendsStatus) {
+                this.friendsStatus.textContent =
+                    result?.reason === "MUTED"
+                        ? "You are muted right now."
+                        : result?.reason === "CANNOT_MESSAGE"
+                            ? "This message cannot be delivered."
+                            : result?.reason === "NOT_FRIENDS"
+                                ? "You can only message accepted friends."
+                                : "That message was not sent.";
+            }
+            return result || { ok: false };
+        }
+        if (this.dmInput) this.dmInput.value = "";
+        if (this.friendsStatus) this.friendsStatus.textContent = "";
+        if (result.message) {
+            this.dmMessages.push(result.message);
+            this._upsertConversation(this.activeDm, result.message,
+                { unread: 0 });
+            this._renderDmThread();
+        }
+        return result;
+    }
+
+    async reportDm(messageId) {
+        if (!messageId || !this.dmClient?.reportMessage) {
+            return { ok: false, reason: "UNAVAILABLE" };
+        }
+        const result = await this.dmClient
+            .reportMessage(messageId).catch(() => null);
+        if (this.friendsStatus) {
+            this.friendsStatus.textContent = result?.ok
+                ? "Reported — staff will review it."
+                : result?.reason === "ALREADY_REPORTED"
+                    ? "You already reported that message."
+                    : "That report was not sent.";
+        }
+        return result || { ok: false };
+    }
+
+    /** Move a conversation to the top with its latest message
+     *  (live arrival or my own send) and adjust its unread. */
+    _upsertConversation(username, message, { unread = null } = {}) {
+        let convo = this._conversationFor(username);
+        if (!convo) {
+            convo = { username, unreadCount: 0 };
+            this.conversations.unshift(convo);
+        } else {
+            this.conversations = [convo, ...this.conversations
+                .filter((c) => c !== convo)];
+        }
+        convo.lastMessage = {
+            from: message.from || null,
+            mine: Boolean(message.mine),
+            body: message.body || "",
+            createdAt: message.createdAt || null
+        };
+        convo.lastAt = message.createdAt || convo.lastAt || null;
+        if (unread !== null) convo.unreadCount = unread;
+        return convo;
+    }
+
+    /** Live DMs arrive on my user room (dm:message). Bound
+     *  once per socket, the GlobalChatView pattern. */
+    _bindDmSocket() {
+        const socket = typeof this.getSocket === "function"
+            ? this.getSocket()
+            : null;
+        if (!socket || typeof socket.on !== "function" ||
+            socket === this._dmSocket) {
+            return;
+        }
+        this._dmSocket = socket;
+        socket.on("dm:message", (payload = {}) => {
+            const { username, message } = payload;
+            if (!username || !message) return;
+            const inThread = this.activeDm &&
+                String(this.activeDm).toLowerCase() ===
+                    String(username).toLowerCase();
+            if (inThread) {
+                if (!this.dmMessages.some((m) => m.id === message.id)) {
+                    this.dmMessages.push(message);
+                    this._renderDmThread();
+                }
+                this._upsertConversation(username, message,
+                    { unread: 0 });
+                this.dmClient?.markRead?.(username).catch(() => null);
+                return;
+            }
+            const convo = this._upsertConversation(username, message);
+            convo.unreadCount = (convo.unreadCount || 0) + 1;
+            this.dmUnread += 1;
+            if (!this.isOpen) {
+                this.unread += 1;
+                this._paintBadge();
+            }
+            if (this.tab === "friends" && !this.activeDm) {
+                this._renderFriends();
+            }
+        });
     }
 
     // ---- challenges ----

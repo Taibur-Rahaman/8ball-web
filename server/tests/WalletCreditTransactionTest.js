@@ -874,6 +874,14 @@ try {
         "destinations.routes.js GET /destinations",
         "destinations.routes.js GET /withdrawals",
         "destinations.routes.js POST /destinations",
+        // ---- 17 Dec 2026 (Friends DM, migration 078):
+        // accepted-friends-only private messages. No money
+        // route; FriendDirectMessageTest pins the gates.
+        "directMessages.routes.js GET /conversations",
+        "directMessages.routes.js GET /conversations/:username/messages",
+        "directMessages.routes.js POST /conversations/:username/messages",
+        "directMessages.routes.js POST /conversations/:username/read",
+        "directMessages.routes.js POST /messages/:messageId/report",
         // ---- 13 Dec 2026: drills.
         "drills.routes.js GET /",
         "drills.routes.js GET /feed",

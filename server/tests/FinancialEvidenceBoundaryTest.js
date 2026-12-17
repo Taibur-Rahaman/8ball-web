@@ -501,11 +501,12 @@ section("A. Phase 0 - database provenance freeze");
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
+    // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
     check("A4 the full migration chain really ran - all 72 "
         + "migrations are present on disk and the fifth "
         + "subject column exists in the live schema",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 77 &&
+            .filter((f) => f.endsWith(".sql")).length === 78 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -2993,9 +2994,9 @@ section("R. Phase 17 - production posture, unchanged");
     // 053, 054, 055), after CP260. CP260 itself still added none.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("R12 migrations = 77, unchanged by CP260",
+    check("R12 migrations = 78, unchanged by CP260",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 77);
+            .filter((f) => f.endsWith(".sql")).length === 78);
 }
 
 // ============================================================

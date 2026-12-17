@@ -103,6 +103,7 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
+    // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
     // clubs / members / club challenges. No money table.
     "club_challenges",
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub
@@ -158,6 +159,10 @@ const EXPECTED_TABLES = [
     "fair_play_flags",
     // 042: friend requests and friendships. No money column.
     // 043: pairs a player took apart, which Facebook sync leaves be.
+    // RE-BASELINED 2026-12-17 (Friends DM): 078 friend DM
+    // messages + reports. No money table.
+    "friend_dm_messages",
+    "friend_dm_reports",
     "friend_gifts",
     "friendship_dismissals",
     "friendships",
@@ -706,7 +711,8 @@ const MIGRATIONS = [
     "074_drills_persistence.sql",
     "075_match_board_snapshots.sql",
     "076_club_hub_roles_league_gifts.sql",
-    "077_gateway_topups.sql"
+    "077_gateway_topups.sql",
+    "078_friend_direct_messages.sql"
 ]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1056,6 +1062,12 @@ try {
         "idx_gateway_topups_external_identity",
         "idx_gateway_topups_idempotency",
         "idx_gateway_topups_user",
+        // 078 (Friends DM): thread pair read, unread badge,
+        // sender history, report lookup.
+        "idx_friend_dm_pair_recent",
+        "idx_friend_dm_recipient_unread",
+        "idx_friend_dm_reports_message",
+        "idx_friend_dm_sender_recent",
         "idx_deposit_incident_audit_incident",
         "idx_deposit_incident_audit_key",
         "idx_deposit_incidents_chain",

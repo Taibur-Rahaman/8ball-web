@@ -63,8 +63,28 @@ const drawer = new ChatDrawer({
     },
     friendsClient: {
         getFriends: async () => ({ ok: true,
-            friends: [{ id: "f1", username: "Mina" }], online: ["f1"] }),
+            friends: [{ id: "f1", username: "Mina", online: true }],
+            online: 1 }),
         request: async (u) => { calls.push(["add", u]); return { ok: true }; }
+    },
+    // Friend DMs (2026-12-17, migration 078): conversation
+    // with one unread, a thread, send + mark-read + report.
+    dmClient: {
+        listConversations: async () => ({ ok: true, unreadCount: 1,
+            conversations: [{ username: "Mina", unreadCount: 1,
+                lastMessage: { from: "Mina", mine: false,
+                    body: "dm hello" } }] }),
+        getThread: async (u) => { calls.push(["dm-open", u]);
+            return { ok: true, username: u, messages: [
+                { id: "dm1", from: "Mina", mine: false,
+                    body: "dm hello" }] }; },
+        send: async (u, text) => { calls.push(["dm-send", u, text]);
+            return { ok: true, message: { id: "dm2", from: "Me",
+                mine: true, body: text } }; },
+        markRead: async (u) => { calls.push(["dm-read", u]);
+            return { ok: true, marked: 1 }; },
+        reportMessage: async (id) => { calls.push(["dm-report", id]);
+            return { ok: true, reportCount: 1 }; }
     },
     challengeClient: {
         list: async () => ({ ok: true, challenges: [
@@ -103,9 +123,12 @@ check("D6 club send posts to my club",
 
 drawer.selectTab("friends");
 await new Promise((r) => setTimeout(r, 0));
-check("D7 friends tab lists friend + honest DM note",
+check("D7 friends tab lists friend + DM preview/unread, no not-available note",
     allText(drawer.panes.friends).includes("Mina") &&
-    allText(drawer.panes.friends).includes("Private messages are not available yet"));
+    allText(drawer.panes.friends).includes("dm hello") &&
+    allText(drawer.panes.friends).includes("MESSAGE") &&
+    !allText(drawer.panes.friends)
+        .includes("Private messages are not available yet"));
 
 drawer.selectTab("challenges");
 await new Promise((r) => setTimeout(r, 0));
@@ -138,6 +161,30 @@ check("E4 CHALLENGE wired and closes drawer",
 drawer.setLobbyVisible(false);
 check("E5 leaving lobby hides bar + drawer",
     !drawer.barElement.className.includes("--show") && !drawer.isOpen);
+
+// F friend DM thread (2026-12-17, migration 078)
+drawer.open("friends");
+await new Promise((r) => setTimeout(r, 0));
+await drawer.openDm("Mina");
+check("F1 opening a thread renders it + marks read",
+    allText(drawer.panes.friends).includes("Mina: dm hello") &&
+    calls.some((c) => c[0] === "dm-open" && c[1] === "Mina") &&
+    calls.some((c) => c[0] === "dm-read" && c[1] === "Mina") &&
+    drawer.dmUnread === 0);
+await drawer.sendDm("hi back");
+check("F2 send posts to the open friend + renders mine",
+    calls.some((c) => c[0] === "dm-send" && c[1] === "Mina" &&
+        c[2] === "hi back") &&
+    allText(drawer.panes.friends).includes("You: hi back"));
+await drawer.reportDm("dm1");
+check("F3 report wires the received message id",
+    calls.some((c) => c[0] === "dm-report" && c[1] === "dm1") &&
+    drawer.friendsStatus.textContent.includes("Reported"));
+drawer.closeDm();
+await new Promise((r) => setTimeout(r, 0));
+check("F4 back returns to the friend list",
+    drawer.activeDm === null &&
+    allText(drawer.panes.friends).includes("MESSAGE"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

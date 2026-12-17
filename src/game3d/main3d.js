@@ -40,6 +40,7 @@ import FriendsView from "./ui/FriendsView.js";
 import SpectatorResultView from "./ui/SpectatorResultView.js";
 import ChatDrawer from "./ui/ChatDrawer.js";
 import ChatClient from "../network/ChatClient.js";
+import DirectMessageClient from "../network/DirectMessageClient.js";
 import ChallengesBoard from "./ui/ChallengesBoard.js";
 import ChallengeClient from "../network/ChallengeClient.js";
 // WS5 views (2026-12-13): seasons, clubs, replays + shot
@@ -3164,6 +3165,7 @@ async function boot() {
             getSocket: () => network.socket,
             clubClient: lazyClubClient,
             friendsClient: FriendsClient,
+            dmClient: DirectMessageClient,
             challengeClient: ChallengeClient,
             onComposeChallenge: () => {
                 chatDrawer.close();

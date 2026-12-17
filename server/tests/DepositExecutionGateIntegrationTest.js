@@ -2754,9 +2754,10 @@ check("M8d the posture is derived, not a literal",
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
-    check("M12 seventy-seven migrations, CP252 added none and "
+    // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
+    check("M12 seventy-eight migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 77, String(migrations.n));
+        migrations.n === 78, String(migrations.n));
 }
 
 

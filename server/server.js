@@ -51,6 +51,9 @@ import ChallengeService from "./services/ChallengeService.js";
 import { createLobbyRouter } from "./routes/lobby.routes.js";
 import { createFriendsRouter } from "./routes/friends.routes.js";
 import { createChatRouter } from "./routes/chat.routes.js";
+import { createDirectMessagesRouter } from "./routes/directMessages.routes.js";
+import DirectMessageService, { PostgresDirectMessageStore } from "./services/DirectMessageService.js";
+import { bind as bindDirectMessageNotifier } from "./net/directMessageNotifier.js";
 import { createNotificationsRouter } from "./routes/notifications.routes.js";
 import NotificationService, {
     NOTIFICATION_KINDS,
@@ -2544,6 +2547,18 @@ app.use(
 // listening. See server/routes/chat.routes.js.
 app.use("/api/chat", createChatRouter({ chatService }));
 
+// Friend direct messages (2026-12-17, migration 078):
+// accepted-friends-only private threads. The service checks
+// friendship, block (either direction) and chat mute on
+// every send; a stored message is announced live to the
+// recipient's user room through directMessageNotifier, bound
+// below. See server/services/DirectMessageService.js.
+const directMessageService = new DirectMessageService({
+    store: new PostgresDirectMessageStore(pgPool)
+});
+app.use("/api/dm",
+    createDirectMessagesRouter({ directMessageService }));
+
 // Notifications (2026-12-13, plan P5): list + unread count,
 // mark one read, mark all read. Authenticated; acts for the
 // token's subject. The live announcement (notification:new)
@@ -2891,6 +2906,12 @@ setChatBlockCheck((viewerId, authorId) =>
 // this. Unbound it is a silent no-op, so a stored
 // notification is never lost for want of a socket.
 bindNotificationNotifier(io);
+
+// Same seam for friend DMs: a stored message is announced
+// live to its recipient's room (user:<id>) through this.
+// Unbound it is a silent no-op, so a stored DM is never lost
+// for want of a socket.
+bindDirectMessageNotifier(io);
 
 function createPaidGameSession(match, players) {
 

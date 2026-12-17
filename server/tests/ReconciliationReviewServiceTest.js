@@ -720,8 +720,11 @@ check("Z4 the reconciliation operator surface is its own router; the "
     // authenticate + signature-verified webhook, 404 unless
     // a gateway is enabled; not an operator surface. The
     // reconciliation router itself is unchanged.
+    // 34 -> 35 (2026-12-17, Friends DM):
+    // directMessages.routes.js - friend DMs behind
+    // authenticate; not an operator surface.
     fs.readdirSync(path.join(REPO_ROOT, "server/routes"))
-        .filter((n) => n.endsWith(".js")).length === 34 &&
+        .filter((n) => n.endsWith(".js")).length === 35 &&
     /authenticate/.test(read("server/routes/gatewayTopup.routes.js")) &&
     !/reconciliation/i.test(
         read("server/routes/gatewayTopup.routes.js")) &&

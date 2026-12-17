@@ -893,6 +893,14 @@ export class ChatService {
 
 export default ChatService;
 
+/** The same content rules as postMessage, for player speech
+ *  outside Global Chat (friend DMs, migration 078): one rule
+ *  set, checked the same way, never a second copy to drift.
+ *  validateBody reads no instance state, so this is exact. */
+export function validateChatBody(text) {
+    return ChatService.prototype.validateBody.call(null, text);
+}
+
 // ============================================================
 // POSTGRES STORE
 // ============================================================
