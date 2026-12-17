@@ -47,6 +47,17 @@
 //                          hardware, not a product defect, and
 //                          it is re-derived here from the
 //                          measurement, not tuned to pass.
+//   NOTE 2026-12-18: on the current VM one compare measures
+//   ~800 ms (5-run probe 784-827 ms), so the serialised
+//   floor is ~40 s — above the 30 s per-operation timeout
+//   below, which is itself below the 40 s p95 budget. L1/L2
+//   therefore fail deterministically here (30 logins land,
+//   20 time out: the pg pool's default max 10 admits the
+//   compares in batches) until password hashing moves off
+//   the main thread (native bcrypt / worker pool — a product
+//   decision, not a budget change). Neither number is
+//   loosened; see hidden_files/loadtest-rootcause-2026-12-18.md
+//   in the goal workspace.
 //   chat post p95   < 2 s
 //   notify list p95 < 2 s
 //   practice p95    < 5 s
@@ -321,18 +332,39 @@ function record(op, ms, ok, error = null) {
 }
 
 /**
+ * Underlying operations that outlived their timeout race.
+ * The race cannot cancel them (2026-12-18 root-cause:
+ * bcryptjs compare is pure-JS main-thread work in 100 ms
+ * setImmediate chunks, so 20 logins timed out at 30 s and
+ * kept burning the event loop into the chat wave, failing
+ * L3's row count and L8's chat p95 for work that was not
+ * chat's). drainTimed() awaits their settlement so each
+ * wave is measured on its own path; the timeout itself is
+ * still recorded as an error above — draining hides
+ * nothing, it only stops the cascade.
+ */
+const underlyingOps = [];
+
+async function drainTimed() {
+    await Promise.allSettled(underlyingOps.splice(0));
+}
+
+/**
  * Times one operation; a throw, a rejection, or a breach of
  * OP_TIMEOUT_MS is recorded as an error, never swallowed.
  * The timeout does not cancel the underlying work — a late
  * finish still lands its rows, and the row-count checks below
- * would catch a duplicate if one ever happened.
+ * would catch a duplicate if one ever happened. Callers must
+ * drainTimed() before row-count checks or the next wave.
  */
 async function timed(op, fn) {
     const start = Date.now();
     let timer = null;
+    const underlying = fn();
+    underlyingOps.push(underlying);
     try {
         const result = await Promise.race([
-            fn(),
+            underlying,
             new Promise((_, reject) => {
                 timer = setTimeout(() => reject(new Error(
                     `TIMEOUT after ${OP_TIMEOUT_MS}ms`)), OP_TIMEOUT_MS);
@@ -469,6 +501,12 @@ function printSummary() {
             userAgent: "load-test/1.0",
             ipAddress: "127.0.0.1"
         }))));
+
+    // Timed-out logins are still running (see drainTimed):
+    // let them land before counting refresh rows or timing
+    // the chat wave, so L3/L8 measure their own paths. L1/L2
+    // above the drain still fail on the recorded timeouts.
+    await drainTimed();
 
     {
         const s = summarize("login");
