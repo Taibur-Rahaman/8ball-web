@@ -31,6 +31,7 @@ import { execFileSync } from "child_process";
 
 let passed = 0;
 let failed = 0;
+let skipped = 0;
 
 function check(name, condition, detail = "") {
 
@@ -43,6 +44,15 @@ function check(name, condition, detail = "") {
             `  FAIL  ${name}${detail ? "  -> " + detail : ""}`);
     }
 
+}
+
+// Repository skip mechanism (same shape as
+// CommercialComplianceMonitoringTest / RematchAuthorityTest):
+// a gated assertion is reported SKIPPED, never as a pass, and
+// the suite exits 2 so the runner reports PARTIAL.
+function skip(name, reason) {
+    skipped += 1;
+    console.log(`  SKIP  ${name}  ${reason}`);
 }
 
 function section(title) {
@@ -337,6 +347,26 @@ section("D. release artifact: a dump cannot be committed");
 //
 // The gap CP200 found. Driven through git itself rather than by
 // reading .gitignore, because what matters is what git DOES.
+//
+// 2026-12-17: merge/work trees carry no .git, so every check in
+// this section is unanswerable there - check-ignore exits 128
+// (read as "not ignored", four false FAILs) and ls-files threw
+// uncaught, killing the suite before sections E-H and before
+// any summary line. When .git is absent at the repo root these
+// checks are now SKIPPED (not run, not passed; exit 2, runner
+// PARTIAL) and every other section still runs. When .git IS
+// present nothing changes: the same git commands decide the
+// same checks with the same strictness.
+
+const GIT_PRESENT = fs.existsSync(path.join(REPO_ROOT, ".git"));
+
+const gitCheck = (name, condition, detail = "") => {
+    if (!GIT_PRESENT) {
+        skip(name, "- no .git at repo root, NOT RUN");
+        return;
+    }
+    check(name, condition(), detail);
+};
 
 const ignored = (relative) => {
     try {
@@ -348,37 +378,37 @@ const ignored = (relative) => {
     }
 };
 
-check("D1 a dump inside backups/ is ignored",
-    ignored("backups/pool_platform-2026-01-01T00-00-00-000Z.dump"));
+gitCheck("D1 a dump inside backups/ is ignored",
+    () => ignored("backups/pool_platform-2026-01-01T00-00-00-000Z.dump"));
 
-check("D2 a STRAY dump anywhere is ignored - --out can point "
+gitCheck("D2 a STRAY dump anywhere is ignored - --out can point "
     + "outside backups/",
-    ignored("pool_platform.dump") &&
-    ignored("server/whatever.dump"));
+    () => ignored("pool_platform.dump") &&
+        ignored("server/whatever.dump"));
 
-check("D3 compressed dump forms are ignored",
-    ignored("db.sql.gz") && ignored("db.dump.gz") &&
-    ignored("db.backup"));
+gitCheck("D3 compressed dump forms are ignored",
+    () => ignored("db.sql.gz") && ignored("db.dump.gz") &&
+        ignored("db.backup"));
 
-check("D4 .env and its variants remain ignored",
-    ignored(".env") && ignored(".env.local"));
+gitCheck("D4 .env and its variants remain ignored",
+    () => ignored(".env") && ignored(".env.local"));
 
-check("D5 but the TEMPLATE is still tracked",
-    !ignored(".env.example") &&
-    fs.existsSync(path.join(REPO_ROOT, ".env.example")),
+gitCheck("D5 but the TEMPLATE is still tracked",
+    () => !ignored(".env.example") &&
+        fs.existsSync(path.join(REPO_ROOT, ".env.example")),
     "the negation must stay below .env.*");
 
-check("D6 no .env file is tracked by git",
-    (() => {
+gitCheck("D6 no .env file is tracked by git",
+    () => {
         const tracked = execFileSync("git",
             ["ls-files", ".env", ".env.local", ".env.production"],
             { cwd: REPO_ROOT }).toString().trim();
 
         return tracked === "";
-    })());
+    });
 
-check("D7 build output and dependencies stay out of the artifact",
-    ignored("node_modules/x") && ignored("dist/index.html"));
+gitCheck("D7 build output and dependencies stay out of the artifact",
+    () => ignored("node_modules/x") && ignored("dist/index.html"));
 
 // ============================================================
 section("E. dependency integrity");
@@ -624,6 +654,14 @@ check("H6 it makes no legal or compliance claim",
     !/we are compliant|fully compliant|legally approved|licen[cs]ed to operate/i
         .test(doc));
 
-console.log(`\n  ${passed} passed, ${failed} failed\n`);
+console.log(
+    `\n  ${passed} passed, ${failed} failed` +
+    (skipped ? `, ${skipped} skipped` : "") + "\n");
 
-process.exit(failed === 0 ? 0 : 1);
+if (skipped > 0) {
+    console.log(
+        "  NOTE: skipped assertions did NOT run and must not " +
+        "be reported as passing.\n");
+}
+
+process.exit(failed > 0 ? 1 : (skipped > 0 ? 2 : 0));
