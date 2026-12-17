@@ -119,7 +119,7 @@ const fakeClients = {
     preferences: {
         async get() {
             return { ok: true, preferences: {
-                sound: true, haptics: true,
+                sound: true, soundVolume: 65, haptics: true,
                 orientation: "landscape", quality: "auto" } };
         },
         async patch(p) {
@@ -302,7 +302,8 @@ lobby.setCoins(1250);
 lobby.setMoneyRails({ depositsEnabled: false,
     payoutsEnabled: false, demoTopupEnabled: true });
 lobby.setLeague({
-    weekEnd: "2099-01-04", reward: { name: "League cue" },
+    weekEnd: "2099-01-04",
+    reward: { name: "League Medal", top: 3, minMatches: 3 },
     me: { id: "u-9", position: 3, points: 77 },
     entries: [
         { id: "a", username: "ana", position: 1, points: 90 },
@@ -451,9 +452,25 @@ lobby.drawer.close();
     pop.open("settings-pop");
     await tick(); await tick();
     const text = allText(pop.element);
-    check("E10 settings real prefs, music soon disabled",
+    const inputs = [];
+    walk(pop.element, (n) => {
+        if (n.tagName === "INPUT") inputs.push(n);
+    });
+    check("E10 settings real prefs, music soon text only",
         text.includes("Sound") && text.includes("Music") &&
-        text.includes("soon"));
+        text.includes("soon") &&
+        // Exactly one input: the enabled sound slider.
+        // No disabled music slider/switch pretending.
+        inputs.length === 1 && !inputs[0].disabled &&
+        inputs[0].value === "65" &&
+        buttons(pop.element, "Music").length === 0,
+        `inputs=${inputs.length}`);
+    inputs[0].listeners.change[0](
+        { target: { value: "40" } });
+    await tick();
+    check("E10b sound slider patches soundVolume",
+        calls.includes('prefs:{"soundVolume":40}'),
+        calls.join());
 }
 
 // F. Play paths through guarded room logic.
@@ -509,10 +526,20 @@ lobby.drawer.close();
         calls.includes("friends.accept:f2"), calls.join());
     pop.closeAll();
     pop.open("gift", { id: "f1", username: "ana" });
-    check("G3 gift fixed 50, other amounts disabled",
+    const giftInputs = [];
+    walk(pop.element, (n) => {
+        if (n.tagName === "INPUT") giftInputs.push(n);
+    });
+    check("G3 gift honest fixed 50, no fake amount/note",
         allText(pop.element).includes("50 coins") &&
-        buttons(pop.element, "500")
-            .every((b) => b.disabled));
+        allText(pop.element).includes("After gift") &&
+        allText(pop.element).includes("1,200") &&
+        buttons(pop.element, "500").length === 0 &&
+        buttons(pop.element, "250").length === 0 &&
+        buttons(pop.element, "100").length === 0 &&
+        giftInputs.length === 0,
+        `inputs=${giftInputs.length} text=` +
+            allText(pop.element));
     button(pop.element, "Send 50 coins").click();
     await tick();
     check("G4 gift calls FriendsClient.gift",
@@ -576,8 +603,12 @@ lobby.drawer.close();
         allText(pop.element).includes("Weekend Cup"));
     pop.closeAll();
     pop.open("league-pop");
-    check("G13 league pop real rows",
-        allText(pop.element).includes("ana"));
+    check("G13 league pop real rows + real reward",
+        allText(pop.element).includes("ana") &&
+        allText(pop.element).includes("League Medal") &&
+        allText(pop.element).includes("top 3") &&
+        allText(pop.element).includes("min 3 matches"),
+        allText(pop.element));
     pop.closeAll();
     pop.open("special");
     await tick(); await tick();

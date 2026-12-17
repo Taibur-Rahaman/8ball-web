@@ -430,6 +430,31 @@ export default class SoundEngine {
         return this.setMuted(!this.muted);
     }
 
+    /**
+     * Master volume 0..1 (Wave 26 settings slider, stored as
+     * the soundVolume preference percent). Mute still wins:
+     * while muted the gain stays 0 and the new volume is what
+     * unmuting returns to. Non-finite input changes nothing.
+     */
+    setVolume(volume) {
+
+        const value = Number(volume);
+        if (!Number.isFinite(value)) {
+            return this.volume;
+        }
+        this.volume = Math.max(0, Math.min(1, value));
+
+        if (this.master && this.ctx) {
+            const g = this.master.gain;
+            const t = this.ctx.currentTime;
+            g.cancelScheduledValues(t);
+            g.setTargetAtTime(this.muted ? 0 : this.volume, t, 0.02);
+        }
+
+        return this.volume;
+
+    }
+
     // --------------------------------------------------------
     // The sounds
     // --------------------------------------------------------

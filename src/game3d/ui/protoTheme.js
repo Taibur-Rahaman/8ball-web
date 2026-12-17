@@ -52,6 +52,72 @@ const EXTRA = `
 .px .tile .h,.px .tile .t{overflow:hidden;text-overflow:ellipsis}
 .px .dock{min-width:0}
 .px .dock>*{min-width:0}
+/* Wave 26 round 2 Group A (2026-12-17 live QA): the port
+   dropped the prototype's heading margin reset, so the
+   hero h1 carried the UA .67em margin and slid under the
+   PLAY NOW CTA at every landscape size (measured 33px
+   overlap at 1920x1008); the venues h2 margin likewise
+   inflated the centre column. Headings are gap-laid-out
+   everywhere in the design, so margins are zero. */
+.px h1,.px h2,.px h3{margin:0}
+/* Hero stake glass must wrap inside the hero instead of
+   running past its right edge (portrait clip). */
+.px .hero .tl{max-width:calc(100% - 2.4em)}
+.px .hero .glass{flex-wrap:wrap;max-width:100%;row-gap:.3em;gap:.55em}
+.px .hero .glass .am{--z:1.35em}
+.px .hero .glass .px-ic{width:1.4em!important;height:1.4em!important}
+.px .hero .chipv{font-size:1.1em}
+/* Tile words wrap fully; ellipsis hid TOURNAMENTS /
+   PRACTICE / "Free vs computer" at design sizes. The
+   tile itself still clips (containment rule above). */
+.px .tile .h,.px .tile .t{white-space:normal;
+  text-overflow:clip;overflow-wrap:break-word}
+/* League empty/loading line wraps in full instead of
+   ellipsising ("League unavail..."). */
+.px .lg .px-league-empty{white-space:normal;overflow:visible;
+  text-overflow:clip;line-height:1.35}
+.px .lg .px-league-prize{white-space:normal;line-height:1.3}
+/* Invite: root-em box (its inline 4.2em min-height was
+   scaled by the .b.s 1.35em type and overflowed the
+   dock at 1280x720). */
+.px .dock .inv{min-height:3.11em;margin-left:.5em}
+/* COLLECT wheel spins only while the server-reported
+   daily reward is ready (HomeView toggles the class
+   from rewardCollectState). Reduced motion: the sheet's
+   global reduce rule kills animation; restated here so
+   the intent survives a port refresh. */
+@keyframes px-collect-spin{to{transform:rotate(360deg)}}
+@keyframes px-collect-spin-p{
+  from{transform:translateX(-50%) rotate(0deg)}
+  to{transform:translateX(-50%) rotate(360deg)}}
+.px .colw.px-collect-ready>.px-ic{
+  animation:px-collect-spin 2.4s linear infinite;
+  transform-origin:50% 50%}
+.px.P .colw.px-collect-ready>.px-ic{
+  animation-name:px-collect-spin-p}
+@media (prefers-reduced-motion:reduce){
+  .px .colw.px-collect-ready>.px-ic{animation:none}}
+/* Portrait dock: a fixed 4-column grid instead of the
+   wrapping flex row (FRIENDS label wider than its 4.8em
+   button, COLLECT/INVITE landing on stray rows).
+   Row 1 Friends/Mail/League/Cues, row 2 Clubs/Collect/
+   Invite (span 2), row 3 the world-chat bar full width. */
+.px.P .dock{display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:.5em .3em;align-items:stretch;height:auto}
+.px.P .dock .fr{order:1}
+.px.P .dock .n1{order:2}
+.px.P .dock .n2{order:3}
+.px.P .dock .n4{order:4}
+.px.P .dock .n5{order:5}
+.px.P .dock .colw{order:6;width:auto;height:5.2em}
+.px.P .dock .inv{order:7;grid-column:span 2;
+  margin-left:0;min-height:3.85em}
+.px.P .dock .proto-chat-slot{order:8;grid-column:1/-1;
+  min-width:0;width:100%}
+.px.P .dock .chatbar{width:100%;flex:none}
+.px.P .nav{width:auto;min-width:0}
+.px.P .nav .lb{font-size:1.05em;white-space:nowrap}
 `;
 
 export function ensureProtoTheme(){ if(done||typeof document==='undefined')return; const st=document.createElement('style'); if(st.dataset)st.dataset.protoTheme='1'; done=true; st.textContent=CSS+EXTRA; document.head.appendChild(st); }

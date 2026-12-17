@@ -748,6 +748,36 @@ section("G. starting on an iPhone (2026-12-07)");
         !/addEventListener\("pointerdown",\s*unlockSound/.test(main));
 }
 
+// H. Wave 26 volume slider: setVolume drives master gain,
+// mute still wins, unmute returns to the chosen volume.
+{
+    const { FakeContext } = fakeAudio();
+    const sound = new SoundEngine({
+        AudioContextImpl: FakeContext,
+        storage: memoryStorage(), audioSession: null });
+    sound.unlock();
+    check("H1 default volume 0.9 on the master gain",
+        sound.volume === 0.9 &&
+        sound.master.gain.value === 0.9);
+    sound.setVolume(0.4);
+    check("H2 setVolume applies to master gain",
+        sound.volume === 0.4 &&
+        sound.master.gain.value === 0.4);
+    sound.setMuted(true);
+    sound.setVolume(0.25);
+    check("H3 muted: gain stays 0, volume remembered",
+        sound.master.gain.value === 0 &&
+        sound.volume === 0.25);
+    sound.setMuted(false);
+    check("H4 unmute returns to chosen volume",
+        sound.master.gain.value === 0.25);
+    sound.setVolume(7);
+    check("H5 volume clamps to 1", sound.volume === 1);
+    sound.setVolume(Number.NaN);
+    check("H6 non-finite volume changes nothing",
+        sound.volume === 1);
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;

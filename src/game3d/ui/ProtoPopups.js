@@ -13,8 +13,8 @@
 // Markup/classes mirror the prototype def() screens under
 // .px (protoTheme.js). Data is real: server clients below,
 // LobbyView state via ctx.getState(). Where no backend
-// exists (coin packs, hourly/win-box timers, cue stats,
-// league prizes) the control is disabled/dash and says so -
+// exists (coin packs, hourly/win-box timers, cue stats)
+// the control is disabled/dash and says so -
 // no demo figures, no fake purchases. Deposits/payouts stay
 // OFF unless the server money rails say otherwise; demo
 // top-up is labelled DEMO and only when the rail is on.
@@ -749,10 +749,9 @@ export default class ProtoPopups {
                 protoMeter(doc, "Time", null)
             ], { style: { "--g": ".7em" } }),
             this.el("p", "t sm m",
-                "Force is break power, Aim is guide length, " +
-                "Time adds seconds to your shot clock. This " +
-                "cue has no published stats yet, so the bars " +
-                "stay empty rather than invented.")
+                "Cue skins are looks only — they do not change " +
+                "force, aim or your shot clock. The bars stay " +
+                "empty rather than invented.")
         ], { style: { "--g": "1.1em" } });
         let foot;
         if (skin.equipped) {
@@ -1168,33 +1167,65 @@ export default class ProtoPopups {
                 ? "Setting saved"
                 : "Setting saved on this device only");
         };
-        const slider = (value, label, disabled) =>
-            this.el("input", null, null, {
-                attrs: {
-                    type: "range", min: "0", max: "100",
-                    "aria-label": label
+        // Sound volume is a real preference (0-100, default
+        // 90): dragging applies live through the ctx hook /
+        // window event main3d listens for, releasing saves.
+        const applyVolume = (percent, commit = false) => {
+            this.ctx.setSoundVolume?.(percent);
+            const view = doc.defaultView ||
+                (typeof window !== "undefined"
+                    ? window : null);
+            if (view &&
+                typeof view.dispatchEvent === "function" &&
+                typeof CustomEvent === "function") {
+                view.dispatchEvent(new CustomEvent(
+                    "arena:sound-volume",
+                    { detail: { soundVolume: percent, commit } }));
+            }
+        };
+        const volumeOf = (event) => {
+            const value = Math.round(
+                Number(event?.target?.value));
+            return Number.isFinite(value)
+                ? Math.max(0, Math.min(100, value)) : null;
+        };
+        const soundSlider = this.el("input", null, null, {
+            attrs: {
+                type: "range", min: "0", max: "100",
+                "aria-label": "Sound volume"
+            },
+            value: String(
+                Number.isInteger(prefs.soundVolume)
+                    ? prefs.soundVolume : 90),
+            style: { width: "10em" },
+            on: {
+                input: (event) => {
+                    const value = volumeOf(event);
+                    if (value !== null) applyVolume(value);
                 },
-                value: String(value),
-                disabled,
-                style: { width: "10em" }
-            });
+                change: (event) => {
+                    const value = volumeOf(event);
+                    if (value === null) return;
+                    applyVolume(value, true);
+                    patch({ soundVolume: value });
+                }
+            }
+        });
         const body = this.el("div", "c", [
             this.el("div", "c", [
                 protoSwitchRow(doc, "Sound",
                     "Shots, pockets, taps",
                     this.el("span", "r", [
-                        slider(80, "Sound volume", true),
+                        soundSlider,
                         protoSwitch(doc, prefs.sound !== false,
                             "Sound",
                             (on) => patch({ sound: on }))
                     ], { style: { "--g": ".8em" } })),
+                // No music engine exists: honest text row
+                // only, no disabled slider/switch pretending.
                 protoSwitchRow(doc, "Music",
                     "Lobby and table music — soon",
-                    this.el("span", "r", [
-                        slider(40, "Music volume", true),
-                        protoSwitch(doc, false, "Music",
-                            null, true)
-                    ], { style: { "--g": ".8em" } })),
+                    this.el("span", "lb", "Soon")),
                 protoSwitchRow(doc, "Vibration",
                     "On pots and fouls",
                     protoSwitch(doc, prefs.haptics !== false,
@@ -1290,7 +1321,11 @@ export default class ProtoPopups {
                                 { style: { "--z": "1.7em" } }),
                             this.el("span", null,
                                 league?.reward?.name &&
-                                row.position === 1
+                                Number.isInteger(row.position) &&
+                                row.position <=
+                                    (Number.isInteger(
+                                        league.reward.top)
+                                        ? league.reward.top : 1)
                                     ? league.reward.name : "—",
                                 {
                                     style: {
@@ -1315,7 +1350,15 @@ export default class ProtoPopups {
                 "Tap a player to open their card. " +
                 (league?.reward?.name
                     ? `This week's reward: ` +
-                        `${league.reward.name}.`
+                        `${league.reward.name}` +
+                        (Number.isInteger(league.reward.top)
+                            ? ` for the top ` +
+                                `${league.reward.top}` : "") +
+                        (Number.isInteger(
+                            league.reward.minMatches)
+                            ? ` (min ` +
+                                `${league.reward.minMatches}` +
+                                " matches)" : "") + "."
                     : "No prize is listed for this week."))
         ], { style: { "--g": "1.1em" } });
         return {
@@ -1890,7 +1933,7 @@ export default class ProtoPopups {
                     which ? "Your cue" : "Club clash",
                     { style: { "--z": "3.4em" } }),
                 this.el("span", "h lm",
-                    which ? "Force, aim and time"
+                    which ? "Looks only — no stat change"
                         : "Team up, climb the club table",
                     { style: { "--z": "1.5em" } })
             ], {
@@ -1902,9 +1945,9 @@ export default class ProtoPopups {
                 }
             }),
             this.el("p", "t m", which
-                ? "Each cue changes three stats. Pick one " +
-                    "that fits how you play, then equip it " +
-                    "in Cues."
+                ? "Cue skins change how your cue looks, not how " +
+                    "it plays. Pick one you like, then equip " +
+                    "it in Cues."
                 : "Win matches for your club this week. " +
                     "The top clubs climb the weekly club " +
                     "league."),
@@ -1952,7 +1995,7 @@ export default class ProtoPopups {
             ? this.el("div", "c", [
                 this.el("div", "c ce", [
                     this.ic("gift", 10),
-                    this.el("span", "h go", "— / 5 wins",
+                    this.el("span", "h go", "Not live yet",
                         { style: { "--z": "3em" } }),
                     this.el("span", "br gold",
                         [this.el("i")],
@@ -1963,8 +2006,7 @@ export default class ProtoPopups {
                         "league and season.")
                 ], { style: { "--g": "1em" } }),
                 this.el("div", "c", [
-                    protoKv(doc, "Inside",
-                        "Coins, XP or a cue skin"),
+                    protoKv(doc, "Inside", "—"),
                     protoKv(doc, "Resets in", "—")
                 ], { style: { "--g": "0" } })
             ], { style: { "--g": "1.1em" } })
@@ -2841,20 +2883,12 @@ export default class ProtoPopups {
                 ], { style: { "--g": ".3em" } }),
                 this.ic("gift", 4.4)
             ], { style: { "--g": "1em" } }),
-            this.el("div", "c", [
-                this.el("span", "lb", "Amount"),
-                protoSeg(doc,
-                    [[50, "50"], [100, "100", true],
-                        [250, "250", true],
-                        [500, "500", true]],
-                    50, null)
-            ], { style: { "--g": ".5em" } }),
-            this.el("input", "in", null, {
-                placeholder: "Add a short note (optional)",
-                ariaLabel: "Note",
-                disabled: true,
-                attrs: { maxlength: "60" }
-            }),
+            // Backend gifts are a fixed 50/day with no
+            // amount or note support: show the real amount
+            // only, no disabled fake choices.
+            this.el("div", "cut pad c", [
+                protoKv(doc, "Amount", "50 coins")
+            ], { style: { "--g": "0" } }),
             this.el("div", "cut pad c", [
                 protoKv(doc, "Your coins",
                     Number.isSafeInteger(coins)

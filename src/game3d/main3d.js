@@ -857,6 +857,15 @@ function applyEffectivePreferences(options = {}) {
         gameSound.setMuted(!effectivePreferences.sound);
     }
 
+    // Wave 26: resolved soundVolume (percent, default 90)
+    // drives the engine master gain; mute still wins inside
+    // setVolume, so this is safe to apply unconditionally.
+    if (gameSound &&
+        typeof gameSound.setVolume === "function") {
+        gameSound.setVolume(
+            effectivePreferences.soundVolume / 100);
+    }
+
     if (soundToggle) {
         soundToggle.render();
     }
@@ -872,6 +881,43 @@ function applyEffectivePreferences(options = {}) {
 
     return effectivePreferences;
 
+}
+
+// The settings-pop volume slider (ProtoPopups) saves through
+// PreferencesClient itself and announces the change here so
+// the engine + device copy apply live, without waiting for
+// the next account-preferences refresh. No server patch is
+// sent from here - the popup already sent it.
+if (typeof window !== "undefined" &&
+    typeof window.addEventListener === "function") {
+    window.addEventListener("arena:sound-volume", (event) => {
+        const value = event && event.detail
+            ? event.detail.soundVolume : null;
+        if (!Number.isInteger(value) ||
+            value < 0 || value > 100) {
+            return;
+        }
+        if (!localPreferences) {
+            localPreferences = readLocalPreferences();
+        }
+        localPreferences = normalizePreferences({
+            ...localPreferences, soundVolume: value
+        });
+        writeLocalPreferences();
+        if (accountPreferences) {
+            accountPreferences = normalizePreferences({
+                ...accountPreferences, soundVolume: value
+            });
+        }
+        // Drag ticks (commit false) only move the gain;
+        // the release commit runs the full apply.
+        if (event.detail.commit) {
+            applyEffectivePreferences();
+        } else if (gameSound &&
+            typeof gameSound.setVolume === "function") {
+            gameSound.setVolume(value / 100);
+        }
+    });
 }
 
 /**

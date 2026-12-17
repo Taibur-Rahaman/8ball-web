@@ -314,6 +314,24 @@ const CSS = `
     .p3d-wallet__actions { grid-template-columns: 1fr; }
     .p3d-wallet__total { font-size: 26px; }
 }
+
+/* Wave 26 round 2 Group A: "BUY COINS SOON" clipped in
+   its grid cell (nowrap .b type at 1.6em, measured
+   scrollWidth 197 > clientWidth 179 at 1280x720).
+   Smaller type, tighter padding, wrap as the fallback
+   so the full label always fits. */
+.px .b.p3d-wallet__buy-coins {
+    font-size: 1.25em;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.05;
+    padding: 0 .6em;
+}
+.p3d-wallet__buy-coins-label {
+    min-width: 0;
+    overflow-wrap: break-word;
+    text-align: center;
+}
 `;
 
 export function ensureStyle(doc) {
@@ -736,7 +754,8 @@ export default class WalletPanel {
         setVar(coinActions, "--m", "11em");
         setVar(coinActions, "--g", ".6em");
         // Coins are earned, never sold: Buy coins stays SOON.
-        const buyCoins = el("button", "b w off");
+        const buyCoins = el("button",
+            "b w off p3d-wallet__buy-coins");
         buyCoins.type = "button";
         buyCoins.disabled = true;
         buyCoins.setAttribute("aria-disabled", "true");
@@ -744,7 +763,8 @@ export default class WalletPanel {
         buyCoins.setAttribute("title",
             "Coins are earned by playing, not bought.");
         buyCoins.append(svgIcon(this.doc, "lock", 14, 2.4),
-            el("span", null, "Buy coins soon"));
+            el("span", "p3d-wallet__buy-coins-label",
+                "Buy coins soon"));
         const openShop = el("button", "b q w", "Open shop");
         openShop.type = "button";
         openShop.setAttribute("data-surface", "open-shop");

@@ -284,6 +284,19 @@ await withScratchDatabase(async (name) => {
             (await FriendshipService.search(db, ann.id, "a")).error === "INVALID_QUERY" &&
             (await FriendshipService.search(db, ann.id, "a%")).error === "INVALID_QUERY");
 
+        // Wave 26 #20: the exact full username, underscores and
+        // all, must find the player (prefix search + escaped "_").
+        const demoCue = await make("demo_cue_player1");
+        const exact = await FriendshipService.search(
+            db, ann.id, "demo_cue_player1");
+        check("F6 an exact full username with underscores is found",
+            exact.ok && exact.players.some((p) =>
+                p.id === demoCue.id &&
+                p.username === "demo_cue_player1" &&
+                p.relation === "NONE"),
+            JSON.stringify(exact.players &&
+                exact.players.map((p) => p.username)));
+
         section("G. over HTTP");
 
         // MUST precede the two imports below: they bind the

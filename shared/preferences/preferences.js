@@ -9,6 +9,9 @@
 //                orientation the table is rendered in, forced
 //                whatever way the device is held (§2).
 //   sound        boolean - the table sounds.
+//   soundVolume  integer 0-100 - table-sound volume percent
+//                (Wave 26 settings-pop slider; default 90,
+//                matching SoundEngine's built-in 0.9).
 //   haptics      boolean - the vibration buzzes.
 //   allowWatch   boolean - friends may watch my live matches
 //                (§9 opt-out; default ON for friends).
@@ -38,8 +41,12 @@
 export const ORIENTATIONS = Object.freeze(["portrait", "landscape"]);
 
 export const PREFERENCE_KEYS = Object.freeze([
-    "orientation", "sound", "haptics", "allowWatch"
+    "orientation", "sound", "soundVolume", "haptics",
+    "allowWatch"
 ]);
+
+/** Volume a player who never chose gets (percent). */
+export const DEFAULT_SOUND_VOLUME = 90;
 
 /** localStorage key for the device copy (one JSON object). */
 export const PREFERENCES_STORAGE_KEY = "arena.preferences";
@@ -53,6 +60,11 @@ function cleanField(key, value) {
 
     if (key === "orientation") {
         return isOrientation(value) ? value : null;
+    }
+
+    if (key === "soundVolume") {
+        return Number.isInteger(value) &&
+            value >= 0 && value <= 100 ? value : null;
     }
 
     return typeof value === "boolean" ? value : null;
@@ -191,6 +203,7 @@ export function resolvePreferences(input = {}) {
     const defaults = {
         orientation: defaultOrientation(device),
         sound: true,
+        soundVolume: DEFAULT_SOUND_VOLUME,
         haptics: true,
         allowWatch: true
     };

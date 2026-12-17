@@ -154,6 +154,26 @@ export function leagueRowsAround(entries, myId, want = 7) {
  * "unknown" (dash); never claims readiness the server
  * did not report.
  */
+/**
+ * League prize line from the server reward verbatim
+ * (LeagueService overview: { name, top, minMatches }).
+ * "Top 3: League Medal · 5+ matches"; null without a real
+ * reward name, so the panel hides the line instead of
+ * inventing a prize or showing a dash.
+ */
+export function leaguePrizeLabel(reward) {
+    if (!reward || typeof reward !== "object" ||
+        typeof reward.name !== "string" || !reward.name.trim()) {
+        return null;
+    }
+    const top = Number.isInteger(reward.top) && reward.top > 0
+        ? `Top ${reward.top}: ` : "";
+    const min = Number.isInteger(reward.minMatches) &&
+        reward.minMatches > 0
+        ? ` · ${reward.minMatches}+ matches` : "";
+    return `${top}${reward.name.trim()}${min}`;
+}
+
 export function rewardCollectState(me) {
     if (!me || typeof me !== "object") {
         return Object.freeze({ state: "unknown", label: "—",
@@ -406,12 +426,19 @@ const PROTO_EXTRA_CSS = `
    prototype dock slot, so it must not fixed-position
    itself over the dock nav (ChatDrawer.css pins it
    bottom-left for the legacy mount). */
-.px .proto-chat-slot>.p3d-chatbar{position:static;left:auto;right:auto;bottom:auto;width:21em;max-width:100%;height:4.6em;min-height:0}
-.px .dock .p3d-chatbar{position:relative;left:auto;bottom:auto;
-  width:21em;height:4.6em;max-width:21em;border-radius:2px;
-  border:1px solid var(--ln);background:rgba(9,11,8,.86);
-  font:600 1.25em/1.25 var(--fb)}
-.px.P .dock .p3d-chatbar{width:auto;flex:1 1 14em}
+/* Root-em box: the old font:1.25em inflated every em in
+   the bar (21em wide = 26.25 root-em, min-height 5.2em
+   from ChatDrawer = 6.5 root-em), overflowing the dock
+   and pushing INVITE/FRIENDS off the 720p edge. Type
+   sizes live on the children instead. */
+.px .proto-chat-slot>.p3d-chatbar,.px .dock .p3d-chatbar{
+  position:relative;left:auto;right:auto;bottom:auto;
+  width:21em;max-width:21em;height:4.6em;min-height:0;
+  border-radius:2px;border:1px solid var(--ln);
+  background:rgba(9,11,8,.86);
+  font:600 1em/1.25 var(--fb)}
+.px .dock .p3d-chatbar .h{--z:1.5em}
+.px.P .dock .p3d-chatbar{width:100%;max-width:none;flex:none}
 .px .px-banner{position:absolute;top:5.6em;left:50%;
   transform:translateX(-50%);z-index:30;max-width:92%}
 .px .px-banner:empty{display:none}
@@ -910,9 +937,15 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     // ---- left weekly league ----
     refs.leagueDivEl = el("span", "h go", "—",
         { style: { "--z": "1.3em" } });
+    refs.leaguePrizeEl = el("span",
+        "t sm go px-league-prize", "");
+    refs.leaguePrizeRowEl = el("div", "r", [
+        ic("podium", 2), refs.leaguePrizeEl
+    ], { style: { "--g": ".45em" } });
+    refs.leaguePrizeRowEl.style.display = "none";
     refs.leagueRowsEl = el("div", "lst", [
         el("div", "li", [
-            el("span", "nm f1",
+            el("span", "nm f1 px-league-empty",
                 "League loading — play a ranked match",
                 { style: { fontSize: "1.25em" } })
         ])
@@ -933,6 +966,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             style: { "--g": ".45em" },
             on: { click: open("league-pop") }
         }),
+        refs.leaguePrizeRowEl,
         refs.leagueRowsEl,
         el("button", "r t sm m", [
             protoGlyph(doc, "clock", 13), refs.leagueResetEl
@@ -1147,7 +1181,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         { style: { "--z": "1.4em" } });
     refs.winBoxEl = el("span", "h go", "— wins",
         { style: { "--z": "1.4em" } });
-    refs.eventSubEl = el("span", "t sm go", "—");
+    refs.eventSubEl = el("span", "t sm go", "No live event");
     const side = el("aside", "side", [
         seasonTile,
         sideTile("bolt", "Hourly bonus",
@@ -1248,6 +1282,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         })
     ]);
     refs.collectButton = collectWrap.children[1];
+    refs.collectWrapEl = collectWrap;
 
     refs.mailBadgeEl = el("span", "bdg", "");
     refs.mailBadgeEl.style.display = "none";
@@ -1274,7 +1309,6 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         ], {
             type: "button",
             dataset: { go: "invite-pop" },
-            style: { marginLeft: ".5em", minHeight: "4.2em" },
             on: { click: open("invite-pop") }
         })
     ], {
@@ -1391,6 +1425,10 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 lg.division || "—";
             refs.leagueResetEl.textContent =
                 lg.resetText || "Resets in —";
+            const prize = leaguePrizeLabel(lg.reward);
+            refs.leaguePrizeEl.textContent = prize || "";
+            refs.leaguePrizeRowEl.style.display =
+                prize ? "" : "none";
             const rows = Array.isArray(lg.rows) ? lg.rows : [];
             if (typeof refs.leagueRowsEl.replaceChildren ===
                 "function") {
@@ -1401,7 +1439,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             if (!rows.length) {
                 refs.leagueRowsEl.appendChild(
                     el("div", "li", [
-                        el("span", "nm f1",
+                        el("span", "nm f1 px-league-empty",
                             lg.emptyText ||
                             "No league entries yet this week",
                             { style: { fontSize: "1.25em" } })
@@ -1422,7 +1460,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                                 }),
                             el("span", "nm f1",
                                 dash(row.username),
-                                { style: { fontSize: "1.25em" } }),
+                                { style: { fontSize: "1.15em" } }),
                             el("span", "h lm",
                                 dash(row.points),
                                 { style: { "--z": "1.4em" } })
@@ -1454,10 +1492,20 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 state.collect.label || "Collect";
             refs.collectSubEl.textContent =
                 state.collect.sub || "Daily spin";
+            // Spin only on the server-reported ready state
+            // (rewardCollectState state, passed through by
+            // the caller); claimed/unknown stay still.
+            const ready = state.collect.state === "ready" ||
+                state.collect.ready === true;
+            refs.collectWrapEl.className =
+                "colw" + (ready ? " px-collect-ready" : "");
         }
         if ("eventSub" in state) {
+            // Honest empty state instead of a bare dash
+            // beside the EVENT tag.
             refs.eventSubEl.textContent =
-                state.eventSub || "—";
+                state.eventSub && state.eventSub !== "—"
+                    ? state.eventSub : "No live event";
         }
     }
 

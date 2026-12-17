@@ -112,7 +112,7 @@ check("C1 unknown keys dropped, bad values null",
         orientation: "diagonal", sound: "yes",
         allowWatch: false, balance: 999
     })) === JSON.stringify({
-        orientation: null, sound: null,
+        orientation: null, sound: null, soundVolume: null,
         haptics: null, allowWatch: false
     }));
 check("C2 non-object normalises to all null",

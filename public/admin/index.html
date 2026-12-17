@@ -125,10 +125,21 @@ const API = apiOrigin() + "/api";
 const session = { token: sessionStorage.getItem("adminToken") || null, csrf: sessionStorage.getItem("adminCsrf") || null, user: JSON.parse(sessionStorage.getItem("adminUser") || "null") };
 function saveSession(){ sessionStorage.setItem("adminToken", session.token||""); sessionStorage.setItem("adminCsrf", session.csrf||""); sessionStorage.setItem("adminUser", JSON.stringify(session.user||null)); }
 
+let lastRefreshError = "";
 async function refresh(){
-  const r = await fetch(`${API}/auth/refresh`, { method:"POST", credentials:"include", headers:{ "x-csrf-token": session.csrf||"" } });
-  if (!r.ok) return false;
-  const j = await r.json(); if (!j.accessToken) return false;
+  let r;
+  try {
+    r = await fetch(`${API}/auth/refresh`, { method:"POST", credentials:"include", headers:{ "x-csrf-token": session.csrf||"" } });
+  } catch (err) { lastRefreshError = `network error (${err.message})`; return false; }
+  if (!r.ok) {
+    lastRefreshError = (r.status === 401 || r.status === 403)
+      ? "no active game session"
+      : `session refresh failed (HTTP ${r.status})`;
+    return false;
+  }
+  const j = await r.json().catch(()=>({}));
+  if (!j.accessToken) { lastRefreshError = "session refresh returned no access token"; return false; }
+  lastRefreshError = "";
   session.token = j.accessToken; if (j.csrfToken) session.csrf = j.csrfToken; saveSession(); return true;
 }
 async function api(path, init={}, retry=true){
@@ -185,9 +196,13 @@ let tab = "overview", pollT = null;
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
 function show(t){ tab = t; document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t)); render(); }
 function stopPolling(){ clearInterval(pollT); pollT=null; }
+function showLoginError(message){ signOut(); $("#loginErr").textContent = message; }
 async function boot(){
   try { await api("/admin/overview"); }
-  catch (err) { if (/not a platform admin/.test(err.message)) { $("#loginErr").textContent = err.message; signOut(); return; } throw err; }
+  // 403 is definitive for this identity: sign out and throw so
+  // callers surface the not-admin message instead of treating
+  // boot as a success or overwriting it with a retry error.
+  catch (err) { if (/not a platform admin/.test(err.message)) { signOut(); } throw err; }
   $("#login").style.display="none"; $("#app").classList.add("on");
   $("#meName").textContent = session.user?.username || session.user?.email || "admin";
   $("#meEnv").textContent = API;
@@ -857,11 +872,32 @@ async function bootFromGameSession(){
     const m = document.cookie.match(/(?:^|; )csrfToken=([^;]*)/);
     if (m) session.csrf = decodeURIComponent(m[1]);
   }
-  if (await refresh()) { await boot(); return true; }
-  return false;
+  if (!(await refresh()))
+    throw new Error(`Could not restore your game session (${lastRefreshError || "unknown error"}). Sign in below.`);
+  await boot();
+  return true;
 }
-if (session.token) boot().catch(()=>signOut());
-else bootFromGameSession().catch(()=>{});
+// A stale saved admin token must not lock the page on a blank
+// login: clear it, fall through to the game session, and if
+// that fails too, show the login WITH the reason.
+async function bootInitial(){
+  if (!session.token) {
+    try { await bootFromGameSession(); }
+    catch (err) { showLoginError(err.message); }
+    return;
+  }
+  try { await boot(); return; }
+  catch (err) {
+    if (/not a platform admin/.test(err.message)) { showLoginError(err.message); return; }
+    const stale = err.message;
+    // Clear the stale token/user; keep csrf only so the game
+    // session refresh below can still be attempted with it.
+    session.token = null; session.user = null; saveSession();
+    try { await bootFromGameSession(); }
+    catch (err2) { showLoginError(`Saved admin session expired (${stale}). ${err2.message}`); }
+  }
+}
+bootInitial();
 </script>
 </body>
 </html>

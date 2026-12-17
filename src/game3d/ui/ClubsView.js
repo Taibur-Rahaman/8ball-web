@@ -199,6 +199,19 @@ const CSS = `
 .px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 .px .p3d-clubs__pop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(2,3,2,.74); z-index:5; }
 .px .ly.p3d-clubs__pop--hide { display:none; }
+/* Wave 26 round 2 Group A: the chat compose box sat at
+   the viewport edge clipped (input height:4em scaled by
+   its 1.4em type = 5.6 root-em tall, pushed past the
+   body fold by the 14em-min message list). Root-em
+   input height, a shorter list floor, and the compose
+   row sticks to the body bottom with safe-area padding
+   so it is always fully visible. */
+.px .p3d-clubs__body { padding-bottom:calc(1.2em + env(safe-area-inset-bottom, 0px)); }
+.px .p3d-clubs__body .msgs { flex:none; min-height:0; max-height:38dvh; }
+.px .p3d-clubs__body .p3d-clubs__input, .px .p3d-clubs__body .p3d-clubs__select, .px .p3d-clubs__pop .p3d-clubs__input { height:2.86em; min-height:2.86em; padding:0 .79em; }
+.px .p3d-clubs__compose { position:sticky; bottom:0; z-index:2; flex:none; flex-wrap:nowrap; background:#0B0E0A; border-top:1px solid var(--ln); padding:.6em 0 calc(.6em + env(safe-area-inset-bottom, 0px)); }
+.px .p3d-clubs__compose .p3d-clubs__input { flex:1 1 auto; min-width:0; }
+.px .p3d-clubs__compose .p3d-btn { flex:none; }
 `;
 
 function ensureStyle(doc) {
@@ -1050,7 +1063,8 @@ export default class ClubsView {
             }
         }
         this.bodyEl.appendChild(msgs);
-        const compose = el("div", "cin p3d-clubs__row");
+        const compose = el("div",
+            "cin p3d-clubs__row p3d-clubs__compose");
         this.chatInput = el("input", "in p3d-clubs__input");
         this.chatInput.type = "text";
         this.chatInput.placeholder = "Message your club… (max 200 characters)";

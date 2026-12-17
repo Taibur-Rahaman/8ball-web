@@ -76,6 +76,35 @@ async function runPure() {
             local: { orientation: "portrait", sound: false },
             device: { touch: true, width: 390, height: 844 }
         }).orientation === "landscape");
+    check("P4 soundVolume defaults to 90, never chosen is null",
+        resolvePreferences({}).soundVolume === 90 &&
+        resolvePreferences({}).sources.soundVolume ===
+            "default" &&
+        normalizePreferences({}).soundVolume === null);
+    check("P5 soundVolume 0 and 100 are valid, account wins",
+        validatePreferencePatch({ soundVolume: 0 }).ok &&
+        validatePreferencePatch({ soundVolume: 100 }).ok &&
+        resolvePreferences({
+            account: { soundVolume: 40 },
+            local: { soundVolume: 70 }
+        }).soundVolume === 40);
+    check("P6 soundVolume refuses out-of-range/non-integer",
+        validatePreferencePatch({ soundVolume: 101 })
+            .errors.includes("INVALID_VALUE:soundVolume") &&
+        validatePreferencePatch({ soundVolume: -1 })
+            .errors.includes("INVALID_VALUE:soundVolume") &&
+        validatePreferencePatch({ soundVolume: 55.5 })
+            .errors.includes("INVALID_VALUE:soundVolume") &&
+        validatePreferencePatch({ soundVolume: "80" })
+            .errors.includes("INVALID_VALUE:soundVolume") &&
+        normalizePreferences({ soundVolume: 999 })
+            .soundVolume === null);
+    check("P7 soundVolume null clears back to default",
+        validatePreferencePatch({ soundVolume: null }).ok &&
+        resolvePreferences({
+            account: { soundVolume: null },
+            local: { soundVolume: null }
+        }).soundVolume === 90);
 
 }
 
@@ -166,7 +195,7 @@ try {
         JSON.stringify(
             await PreferencesService.getPreferences(db, alice)) ===
         JSON.stringify({
-            orientation: null, sound: null,
+            orientation: null, sound: null, soundVolume: null,
             haptics: null, allowWatch: null
         }));
 
