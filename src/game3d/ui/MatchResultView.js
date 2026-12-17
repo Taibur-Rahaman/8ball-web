@@ -5,6 +5,17 @@ import {
     buildWinningCardModel, winningCardPngBlob, shareWinningCard,
     downloadWinningCard, whatsAppShareUrl, facebookShareUrl
 } from "./winningCard.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 // ============================================================
 // MATCH RESULT VIEW
@@ -224,6 +235,146 @@ const CSS = `
         min-height: 52px;
     }
 }
+/* ===== Wave 26 B5: prototype result page - Win/Lose/Share
+   tabs, cut verdict card, settlement rows, share card. ===== */
+.px.p3d-result { color: #EDEFE8; font-family: "Barlow", system-ui, sans-serif; }
+.px.p3d-result .p3d-over__card {
+    width: min(860px, 96vw); text-align: left; border: 0;
+    border-radius: 0;
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
+        calc(100% - 16px) 100%, 0 100%, 0 16px);
+    background: radial-gradient(70% 90% at 50% -30%,
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42),
+        0 18px 50px rgba(0,0,0,0.6);
+}
+.px.p3d-result .tb { border-bottom: 1px solid rgba(237,239,232,0.16);
+    margin-bottom: 16px; }
+.px.p3d-result .tb button[disabled] { color: #6f786a; cursor: not-allowed; }
+.px.p3d-result .p3d-result__eyebrow {
+    font: 700 12px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C;
+    opacity: 1; text-align: center;
+}
+.px.p3d-result .p3d-result__verdict {
+    text-align: center;
+    font: 900 clamp(48px, 7vw, 84px)/0.9 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.02em; text-transform: uppercase;
+}
+.px.p3d-result .p3d-result__verdict--win {
+    color: #EDEFE8;
+    text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12,
+        0 18px 30px rgba(0,0,0,0.7);
+}
+.px.p3d-result .p3d-result__verdict--loss {
+    color: #A3AC9C; text-shadow: none;
+}
+.px.p3d-result .p3d-result__vs { text-align: center; color: #A3AC9C; }
+.p3d-result__amount {
+    text-align: center; margin-top: 10px;
+    font: 800 clamp(30px, 4.5vw, 48px)/1 "Barlow Condensed", sans-serif;
+    color: #F7D250;
+}
+.p3d-result__amount--loss { color: #FF7A7A; }
+.px.p3d-result .p3d-result__grid {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.px.p3d-result .p3d-result__cell {
+    border: 0; border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: rgba(237,239,232,0.05);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+}
+.px.p3d-result .p3d-result__label {
+    font: 700 11px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: #A3AC9C; opacity: 1;
+}
+.px.p3d-result .p3d-result__value {
+    font: 800 26px/1.1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+}
+.px.p3d-result .p3d-result__value--up { color: #C6FF5A; }
+.px.p3d-result .p3d-result__value--down { color: #FF7A7A; }
+.px.p3d-result .p3d-bar {
+    height: 10px; border-radius: 0; transform: skewX(-18deg);
+    background: rgba(237,239,232,0.13);
+}
+.px.p3d-result .p3d-bar__fill {
+    background: linear-gradient(90deg, #78B81C, #C6FF5A);
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px),
+        transparent 0 10%);
+    mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px),
+        transparent 0 10%);
+}
+.px.p3d-result .p3d-btn {
+    border: 0; border-radius: 0; min-height: 52px; padding: 0 22px;
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px),
+        calc(100% - 9px) 100%, 0 100%, 0 9px);
+    background: rgba(198,255,90,0.09); color: #C6FF5A;
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+    font: 800 19px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+}
+.px.p3d-result .p3d-btn:hover { filter: brightness(1.12); }
+.px.p3d-result .p3d-result__again,
+.px.p3d-result .p3d-result__share-main {
+    background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%,
+        #9BE22D 84%, #78B81C 84%, #3B5F0C);
+    color: #0B0F05; box-shadow: none; padding-bottom: 6px;
+}
+.px.p3d-result .p3d-btn--ghost {
+    background: rgba(237,239,232,0.05); color: #EDEFE8;
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+}
+.px.p3d-result .p3d-result__share-row .p3d-btn {
+    min-height: 44px; font-size: 16px; padding: 0 16px;
+}
+.px.p3d-result .p3d-result__pending { color: #F7D250; text-align: center; }
+.px.p3d-result .p3d-result__pendingnote { color: #A3AC9C; }
+/* Share pane: prototype .share card + switch rows. */
+.p3d-result__sharecard {
+    position: relative; width: min(100%, 640px); aspect-ratio: 1.91;
+    margin: 0 auto; display: flex; flex-direction: column;
+    justify-content: space-between; padding: 24px;
+    clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px),
+        calc(100% - 18px) 100%, 0 100%, 0 18px);
+    background: linear-gradient(100deg, rgba(5,6,5,0.94),
+        rgba(5,6,5,0.55) 55%, rgba(5,6,5,0.15)),
+        radial-gradient(80% 120% at 85% 20%,
+            rgba(198,255,90,0.35), rgba(5,6,5,0) 60%), #0B0E0A;
+    box-shadow: inset 0 0 0 1px #C6FF5A;
+}
+.p3d-result__sharecard-top {
+    display: flex; justify-content: space-between; align-items: center;
+}
+.p3d-result__sharecard-brand {
+    font: 800 28px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+}
+.p3d-result__sharecard-name {
+    font: 800 30px/1.1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+}
+.p3d-result__sharecard-venue { color: #A3AC9C; font-size: 13px; }
+.p3d-result__sharecard-amount {
+    font: 900 clamp(36px, 6vw, 64px)/0.9 "Barlow Condensed", sans-serif;
+    text-transform: uppercase; color: #EDEFE8;
+    text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12;
+}
+.p3d-result__switchrow {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 14px; padding: 12px 0;
+    border-bottom: 1px solid rgba(237,239,232,0.16);
+}
+.p3d-result__switchrow:last-of-type { border-bottom: 0; }
+.p3d-result__swlabel { display: flex; flex-direction: column; gap: 2px; }
+.p3d-result__swname { font-weight: 700; color: #EDEFE8; }
+.p3d-result__swsub { font-size: 12px; color: #A3AC9C; }
+.px.p3d-result .p3d-result__share { margin-top: 0; }
+.px.p3d-result .p3d-result__share-toggle { justify-content: flex-start; }
+@media (max-width: 900px) {
+    .px.p3d-result .p3d-over__card { width: 100vw; }
+    .p3d-result__sharecard { aspect-ratio: auto; min-height: 240px; }
+}
 `;
 
 function ensureStyle(doc) {
@@ -391,10 +542,11 @@ export default class MatchResultView {
 
     _build() {
 
+        ensureProto(this.doc);
         ensureStyle(this.doc);
 
         this.element = this._el(
-            "div", "p3d-over p3d-over--show p3d-result");
+            "div", "px p3d-over p3d-over--show p3d-result");
 
         this.card = this._el("div", "p3d-over__card");
 
@@ -484,6 +636,10 @@ export default class MatchResultView {
         this.xpFillEl = null;
         this.opponentEl = null;
         this.challengeStatusEl = null;
+        this.resultPaneEl = null;
+        this.sharePaneEl = null;
+        this.tabButtons = null;
+        this._tab = 0;
 
         if (typeof this.bodyEl.replaceChildren === "function") {
             this.bodyEl.replaceChildren();
@@ -537,6 +693,74 @@ export default class MatchResultView {
 
     }
 
+    /** Where result content lands (the Win/Lose pane). */
+    _pane() {
+        return this.resultPaneEl || this.bodyEl;
+    }
+
+    /**
+     * Prototype B5 tabs: Win card / Lose card (whichever this
+     * result is - the other outcome is never faked) and Share
+     * card (winner + settled only; otherwise disabled).
+     */
+    _buildTabs() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const canShare = this._canShareWinningCard();
+
+        const tabs = el("div", "tb");
+        tabs.setAttribute?.("role", "tablist");
+        this.tabButtons = [
+            el("button", "on", this.won ? "Win card" : "Lose card"),
+            el("button", null, "Share card")
+        ];
+        this.tabButtons.forEach((button, index) => {
+            button.type = "button";
+            button.setAttribute?.("role", "tab");
+            if (index === 1 && !canShare) {
+                button.disabled = true;
+                button.setAttribute?.("title", this.pending
+                    ? "Share opens once settlement is confirmed"
+                    : "Only the winner gets a share card");
+            }
+            button.addEventListener("click", () =>
+                this._selectTab(index));
+            tabs.appendChild(button);
+        });
+
+        this.resultPaneEl = el("div", "pn on");
+        this.sharePaneEl = el("div", "pn");
+        this._tab = 0;
+
+        this.bodyEl.append(tabs, this.resultPaneEl,
+            this.sharePaneEl);
+
+    }
+
+    _selectTab(index) {
+
+        if (index === 1 && !this._canShareWinningCard()) {
+            return false;
+        }
+        this._tab = index;
+        const toggleOn = (node, on) => {
+            if (!node) {
+                return;
+            }
+            const base = String(node.className || "")
+                .split(/\s+/).filter((c) => c && c !== "on");
+            node.className = base.join(" ") + (on ? " on" : "");
+        };
+        if (this.tabButtons) {
+            this.tabButtons.forEach((button, i) =>
+                toggleOn(button, i === index));
+        }
+        toggleOn(this.resultPaneEl, index === 0);
+        toggleOn(this.sharePaneEl, index === 1);
+        return true;
+
+    }
+
     // ============================================================
     // THE PENDING CARD
     // ============================================================
@@ -553,10 +777,11 @@ export default class MatchResultView {
     _renderPending() {
 
         this._clearBody();
+        this._buildTabs();
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.bodyEl.appendChild(
+        this._pane().appendChild(
             el("div", "p3d-result__eyebrow", "MATCH ENDED"));
 
         // The winner IS authoritative here. The server's own
@@ -570,12 +795,12 @@ export default class MatchResultView {
             this.won ? "VICTORY" : "DEFEAT"
         );
 
-        this.bodyEl.appendChild(this.verdictEl);
+        this._pane().appendChild(this.verdictEl);
 
         this.pendingEl = el(
             "div", "p3d-result__pending", "SETTLEMENT PENDING");
 
-        this.bodyEl.appendChild(this.pendingEl);
+        this._pane().appendChild(this.pendingEl);
 
         // ---- the wording is the deliverable ----
         //
@@ -609,20 +834,21 @@ export default class MatchResultView {
             "match."
         );
 
-        this.bodyEl.appendChild(this.pendingNoteEl);
+        this._pane().appendChild(this.pendingNoteEl);
 
-        this.bodyEl.appendChild(this._buildButtons());
+        this._pane().appendChild(this._buildButtons());
 
     }
 
     _render() {
 
         this._clearBody();
+        this._buildTabs();
 
         const el = (t, c, x) => this._el(t, c, x);
         const p = this.payload;
 
-        this.bodyEl.appendChild(
+        this._pane().appendChild(
             el("div", "p3d-result__eyebrow", "MATCH COMPLETE"));
 
         this.verdictEl = el(
@@ -632,7 +858,7 @@ export default class MatchResultView {
             this.won ? "VICTORY" : "DEFEAT"
         );
 
-        this.bodyEl.appendChild(this.verdictEl);
+        this._pane().appendChild(this.verdictEl);
 
         // ---- my side of the progression, picked by id ----
         //
@@ -659,7 +885,7 @@ export default class MatchResultView {
                 "div", "p3d-result__vs",
                 `vs ${maskUsername(theirs.username)}`);
 
-            this.bodyEl.appendChild(this.opponentEl);
+            this._pane().appendChild(this.opponentEl);
 
         }
 
@@ -752,7 +978,51 @@ export default class MatchResultView {
 
         }
 
-        this.bodyEl.appendChild(grid);
+        // Prototype amount line: the server's credited prize
+        // for the winner, the server's stake (signed) for the
+        // loser. Sign display only - no figure is worked out.
+        if (this.won && Number.isFinite(p.winnerPayout)) {
+            this.amountEl = el("div", "p3d-result__amount",
+                `+${formatUsdt(p.winnerPayout, { group: true })}`);
+            this._pane().appendChild(this.amountEl);
+        } else if (!this.won && stakeUnits !== null) {
+            this.amountEl = el("div",
+                "p3d-result__amount p3d-result__amount--loss",
+                `-${formatUsdt(stakeUnits, { group: true })}`);
+            this._pane().appendChild(this.amountEl);
+        }
+
+        this._pane().appendChild(grid);
+
+        // Settlement rows (prototype Entry / Fee): every
+        // figure is the server's own; a missing one omits
+        // its row rather than being derived.
+        const settle = el("div", "p3d-result__settle");
+        let settleRows = 0;
+        const kv = (label, value) => {
+            const row = el("div", "kv");
+            row.append(
+                el("span", "t m", label),
+                el("span", "h", value));
+            row.children[1].style?.setProperty?.(
+                "--z", "1.6em");
+            settle.appendChild(row);
+            settleRows += 1;
+        };
+        if (stakeUnits !== null) {
+            kv("Entry", formatUsdt(stakeUnits, { group: true }));
+        }
+        if (Number.isFinite(p.platformFee) &&
+            p.platformFee > 0) {
+            kv("Fee", formatUsdt(p.platformFee, { group: true }));
+        }
+        if (this.won && Number.isFinite(p.winnerPayout)) {
+            kv("Winner gets",
+                formatUsdt(p.winnerPayout, { group: true }));
+        }
+        if (settleRows > 0) {
+            this._pane().appendChild(settle);
+        }
 
         // ---- rating movement ----
         if (mine && Number.isFinite(mine.ratingBefore) &&
@@ -791,7 +1061,7 @@ export default class MatchResultView {
 
             }
 
-            this.bodyEl.appendChild(wrap);
+            this._pane().appendChild(wrap);
 
         }
 
@@ -808,7 +1078,7 @@ export default class MatchResultView {
 
             bar.appendChild(this.xpFillEl);
 
-            this.bodyEl.appendChild(bar);
+            this._pane().appendChild(bar);
 
             const line = el("div", "p3d-result__xpline");
 
@@ -824,11 +1094,11 @@ export default class MatchResultView {
                     : `${mine.progression.xp} XP`
             ));
 
-            this.bodyEl.appendChild(line);
+            this._pane().appendChild(line);
 
         }
 
-        this.bodyEl.appendChild(this._buildButtons());
+        this._pane().appendChild(this._buildButtons());
 
     }
 
@@ -1172,6 +1442,36 @@ export default class MatchResultView {
         const el = (t, c, x) => this._el(t, c, x);
         const wrap = el("div", "p3d-result__share");
 
+        // Prototype share-card preview, from this payload's
+        // own figures; the PNG below renders the same model.
+        const p = this.payload || {};
+        const mine = p.progression && p.progression.winner
+            ? p.progression.winner : null;
+        const card = el("div", "share p3d-result__sharecard");
+        const top = el("div", "p3d-result__sharecard-top");
+        top.append(
+            el("span", "p3d-result__sharecard-brand", "8BallX"),
+            el("span", "tg l", "Winner"));
+        const mid = el("div", "c");
+        this.shareNameEl = el("span",
+            "p3d-result__sharecard-name",
+            (mine && mine.username) || "Winner");
+        mid.appendChild(this.shareNameEl);
+        if (this.playAgainInfo && this.playAgainInfo.table) {
+            mid.appendChild(el("span",
+                "p3d-result__sharecard-venue",
+                this.playAgainInfo.table));
+        }
+        this.shareAmountEl = el("span",
+            "p3d-result__sharecard-amount", "");
+        mid.appendChild(this.shareAmountEl);
+        mid.appendChild(el("span",
+            "p3d-result__sharecard-venue",
+            "The card is an image. Nobody can see your " +
+            "balance from it."));
+        card.append(top, mid);
+        wrap.appendChild(card);
+
         this.shareButton = el(
             "button", "p3d-btn p3d-result__share-main",
             "SHARE WINNING CARD");
@@ -1188,6 +1488,57 @@ export default class MatchResultView {
             this.hideAmountInput,
             el("span", null, "Hide amount on card"));
         wrap.appendChild(toggle);
+
+        // Prototype switch rows, synced with the checkbox
+        // above (which stays the state the card model reads)
+        // and with the preview.
+        this.hideName = false;
+        const switchRow = (name, sub, initial, onChange) => {
+            const row = el("div", "p3d-result__switchrow");
+            const label = el("span", "p3d-result__swlabel");
+            label.append(
+                el("span", "p3d-result__swname", name),
+                el("span", "p3d-result__swsub", sub));
+            const sw = el("button",
+                "sw" + (initial ? " on" : ""));
+            sw.type = "button";
+            sw.setAttribute?.("role", "switch");
+            sw.setAttribute?.("aria-label", name);
+            sw.setAttribute?.("aria-checked", String(initial));
+            sw.addEventListener("click", () => {
+                const next = !String(sw.className)
+                    .split(/\s+/).includes("on");
+                sw.className = "sw" + (next ? " on" : "");
+                sw.setAttribute?.("aria-checked", String(next));
+                onChange(next);
+            });
+            row.append(label, sw);
+            wrap.appendChild(row);
+            return sw;
+        };
+        this.showAmountSwitch = switchRow(
+            "Show the amount",
+            "Turn off to share the win without the number",
+            true,
+            (on) => {
+                this.hideAmountInput.checked = !on;
+                this._paintSharePreview();
+            });
+        this.showNameSwitch = switchRow(
+            "Show my name", "", true,
+            (on) => {
+                this.hideName = !on;
+                this._paintSharePreview();
+            });
+        this.hideAmountInput.addEventListener?.("change", () => {
+            const on = !this.hideAmountInput.checked;
+            this.showAmountSwitch.className =
+                "sw" + (on ? " on" : "");
+            this.showAmountSwitch.setAttribute?.(
+                "aria-checked", String(on));
+            this._paintSharePreview();
+        });
+        this._paintSharePreview();
 
         const row = el("div", "p3d-result__share-row");
         const mk = (cls, label, fn) => {
@@ -1220,6 +1571,28 @@ export default class MatchResultView {
         this.shareEl = wrap;
         return wrap;
 
+    }
+
+    /** Preview follows the amount/name switches. */
+    _paintSharePreview() {
+        const p = this.payload || {};
+        if (this.shareAmountEl) {
+            const hide = Boolean(this.hideAmountInput &&
+                this.hideAmountInput.checked);
+            this.shareAmountEl.textContent = hide ||
+                !Number.isFinite(p.winnerPayout)
+                ? "Won the table"
+                : `Won ${formatUsdt(p.winnerPayout,
+                    { group: true })}`;
+        }
+        if (this.shareNameEl) {
+            const mine = p.progression &&
+                p.progression.winner
+                ? p.progression.winner : null;
+            this.shareNameEl.textContent = this.hideName
+                ? "Winner"
+                : ((mine && mine.username) || "Winner");
+        }
     }
 
     _setShareStatus(text) {
@@ -1270,6 +1643,7 @@ export default class MatchResultView {
             }
         }
         return buildWinningCardModel(this.payload, {
+            hideName: this.hideName === true,
             hideAmount: Boolean(
                 this.hideAmountInput && this.hideAmountInput.checked),
             inviteLink: this._inviteLink,
@@ -1450,6 +1824,16 @@ export default class MatchResultView {
         row.append(
             this.playAgainButton, this.challengeButton, this.lobbyButton);
 
+        if (this._canShareWinningCard()) {
+            this.shareTabButton = el(
+                "button", "p3d-btn p3d-result__share-tab",
+                "SHARE");
+            this.shareTabButton.type = "button";
+            this.shareTabButton.addEventListener("click", () =>
+                this._selectTab(1));
+            row.appendChild(this.shareTabButton);
+        }
+
         // The line setChallengeStatus() writes: what the
         // challenge tap just did, or why it could not be done.
         this.challengeStatusEl =
@@ -1460,7 +1844,12 @@ export default class MatchResultView {
         const share = this._buildShare();
 
         if (share) {
-            wrap.append(share);
+            // Share controls live on the Share tab (B5).
+            if (this.sharePaneEl) {
+                this.sharePaneEl.appendChild(share);
+            } else {
+                wrap.append(share);
+            }
         }
 
         const report = this._buildReport();

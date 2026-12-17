@@ -188,6 +188,7 @@ console.log("\n  -- B. the searching screen: no disclosure, no level --");
 
 {
     const main = read("../../main3d.js");
+    const venues = read("../ProtoVenues.js");
     const shell = read("../AppShell.js");
 
     check("B1 the searching screen has NO disclosure line or setter",
@@ -203,8 +204,8 @@ console.log("\n  -- B. the searching screen: no disclosure, no level --");
         !fs.existsSync(path.join(HERE, "../../../../shared/constants/BotDisclosure.js")));
 
     check("B5 a practice search shows no stake and no prize, not an entry/winner line",
-        /Free practice · no stake, no prize/.test(main) &&
-        /tier\.entryFeeUnits === 0/.test(main));
+        /Free practice · no stake, no prize/.test(venues) &&
+        /tier\.entryFeeUnits === 0/.test(venues));
 
     check("B6 AppShell shows NO server disclosure on matchmaking:joined",
         !/payload\.disclosure|setDisclosure/.test(shell));

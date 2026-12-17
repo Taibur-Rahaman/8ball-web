@@ -2,6 +2,10 @@ import { toBalanceModel, toHistoryModel } from "../../wallet/WalletModel.js";
 import DepositView from "./DepositView.js";
 import WithdrawView from "./WithdrawView.js";
 import LimitsView from "./LimitsView.js";
+import {
+    setVar, protoPage, protoIcon, svgIcon, demoTag,
+    protoSec, protoRow, protoEmpty, clearNode, fmtNum
+} from "./protoPage.js";
 
 // ============================================================
 // WALLET PANEL - HONEST ABOUT WHAT DOES NOT WORK YET
@@ -360,6 +364,12 @@ export default class WalletPanel {
         // same way ProfileView and LeaderboardView take it, so the
         // panel names no destination of its own.
         this.onBack = options.onBack || null;
+        // Wave 26 B6: Open shop tap, and the Coins balance
+        // (RewardsClient.me) for the second card + wallet pill.
+        this.onNavigate = options.onNavigate || null;
+        this.rewardsClient = options.rewardsClient || null;
+        this._coins = null;
+        this._txFilter = "All";
 
         // The server's word on the money rails (setMoneyRails).
         // Null = not known yet; unknown renders SOON, never live.
@@ -440,13 +450,13 @@ export default class WalletPanel {
         if (!this._railOpen("depositsEnabled")) {
             return this._pendingAction(PENDING_SURFACE.DEPOSIT);
         }
-        const button = this._el("button", "p3d-wallet__action");
+        const button = this._el("button", "b w p3d-wallet__action");
         button.type = "button";
         button.setAttribute("data-surface", "deposit");
         button.appendChild(
-            this._el("span", "p3d-wallet__action-label", "DEPOSIT"));
+            this._el("span", "p3d-wallet__action-label", "Deposit"));
         button.appendChild(
-            this._el("span", "p3d-wallet__badge", "TRC-20"));
+            this._el("span", "tg", "TRC-20"));
         button.addEventListener("click", () => this.openDeposit());
         return button;
     }
@@ -459,16 +469,14 @@ export default class WalletPanel {
      * reloads so the DEMO_TOPUP ledger row shows in history.
      */
     _demoTopupAction() {
-        const button = this._el("button", "p3d-wallet__action");
+        const button = this._el("button", "b l w p3d-wallet__action");
         button.type = "button";
         button.setAttribute("data-surface", "demo-topup");
         button.setAttribute("aria-label",
             "Demo topup, no real money");
         button.appendChild(
             this._el("span", "p3d-wallet__action-label",
-                "DEMO TOPUP"));
-        button.appendChild(
-            this._el("span", "p3d-wallet__badge", "DEMO"));
+                "Demo top-up"));
         button.addEventListener("click", async () => {
             if (!this.client ||
                 typeof this.client.demoTopup !== "function" ||
@@ -565,13 +573,13 @@ export default class WalletPanel {
         if (!this._railOpen("payoutsEnabled")) {
             return this._pendingAction(PENDING_SURFACE.WITHDRAW);
         }
-        const button = this._el("button", "p3d-wallet__action");
+        const button = this._el("button", "b w p3d-wallet__action");
         button.type = "button";
         button.setAttribute("data-surface", "withdraw");
         button.appendChild(
-            this._el("span", "p3d-wallet__action-label", "WITHDRAW"));
+            this._el("span", "p3d-wallet__action-label", "Withdraw"));
         button.appendChild(
-            this._el("span", "p3d-wallet__badge", "TRC-20"));
+            this._el("span", "tg", "TRC-20"));
         button.addEventListener("click", () => this.openWithdraw());
         return button;
     }
@@ -620,7 +628,8 @@ export default class WalletPanel {
 
     _pendingAction(surface) {
 
-        const button = this._el("button", "p3d-wallet__action");
+        const button = this._el("button",
+            "b w off p3d-wallet__action");
 
         button.type = "button";
         button.disabled = true;
@@ -628,10 +637,11 @@ export default class WalletPanel {
         button.setAttribute("data-surface", surface.id);
         button.setAttribute("title", surface.reason);
 
+        button.appendChild(svgIcon(this.doc, "lock", 14, 2.4));
         button.appendChild(
-            this._el("span", "p3d-wallet__action-label", surface.label));
-        button.appendChild(
-            this._el("span", "p3d-wallet__badge", surface.badge));
+            this._el("span", "p3d-wallet__action-label",
+                surface.id === "deposit"
+                    ? "Deposit soon" : "Withdraw soon"));
 
         return button;
 
@@ -648,81 +658,143 @@ export default class WalletPanel {
 
         ensureStyle(this.doc);
 
-        const root = this._el("section", "p3d-wallet");
+        const el = (t, c, x) => this._el(t, c, x);
+        const root = el("section", "c p3d-wallet");
+        setVar(root, "--g", "1.2em");
         root.setAttribute("aria-label", "Wallet");
 
-        root.appendChild(
-            this._el("h2", "p3d-wallet__title", "USDT Balance"));
+        const ready = Boolean(balance && balance.ok === true);
+        this.state = ready
+            ? WALLET_STATE.READY : WALLET_STATE.UNAVAILABLE;
+        if (ready) this._balance = balance;
+        if (history && history.ok === true) this._history = history;
 
-        if (!balance || balance.ok !== true) {
+        // ---- B6: the two balance cards ----
+        const two = el("div", "two");
 
-            this.state = WALLET_STATE.UNAVAILABLE;
+        const usdtCard = el("div", "cut gd pad c");
+        const usdtHead = el("div", "r sb");
+        const usdtLeft = el("div", "r");
+        setVar(usdtLeft, "--g", "1em");
+        const usdtText = el("div", "c");
+        setVar(usdtText, "--g", ".4em");
+        const usdtValue = el("span", "h go p3d-wallet__total",
+            ready ? balance.totalText : "—");
+        setVar(usdtValue, "--z", "3.6em");
+        usdtText.append(el("span", "lb", "USDT"), usdtValue);
+        usdtLeft.append(protoIcon(this.doc, "coin", 5.4), usdtText);
+        usdtHead.append(usdtLeft, demoTag(this.doc));
+        usdtCard.appendChild(usdtHead);
 
-            // The existing vocabulary, not a raw server message.
-            // A database error, a provider error or an exception
-            // string must never reach a player's screen.
-            root.appendChild(this._el(
-                "p", "p3d-wallet__empty", "Balance unavailable."));
-
+        if (!ready) {
+            usdtCard.appendChild(el(
+                "p", "t sm m p3d-wallet__empty",
+                "Balance unavailable."));
         } else {
-
-            this.state = WALLET_STATE.READY;
-            this._balance = balance;
-
-            root.appendChild(this._el(
-                "div", "p3d-wallet__total", balance.totalText));
-
-            const split = this._el("div", "p3d-wallet__split");
-
             for (const [label, value] of [
                 ["Available", balance.availableText],
                 ["Locked", balance.lockedText]
             ]) {
-
-                const cell = this._el("div", "p3d-wallet__cell");
-                cell.appendChild(this._el(
-                    "div", "p3d-wallet__cell-label", label));
-                cell.appendChild(this._el(
-                    "div", "p3d-wallet__cell-value", value));
-                split.appendChild(cell);
-
+                const kv = el("div", "kv");
+                const v = el("span", "h", value);
+                setVar(v, "--z", "1.6em");
+                kv.append(el("span", "t m", label), v);
+                usdtCard.appendChild(kv);
             }
-
-            root.appendChild(split);
-
         }
 
-        // ---- THE UNAVAILABLE SURFACES ----
-        const actions = this._el("div", "p3d-wallet__actions");
-        actions.appendChild(this._depositAction());
-        actions.appendChild(this._withdrawAction());
-        // Wave24-C wallet hook: DEMO TOPUP entry, drawn ONLY when
-        // the server says the demo gateway is enabled. Agent B
-        // re-homes home in parallel; this is the wallet-view hook
-        // it should carry over, labelled DEMO in text and badge.
+        const actions = el("div", "gd2 p3d-wallet__actions");
+        setVar(actions, "--m", "13em");
+        setVar(actions, "--g", ".6em");
         if (this._railOpen("demoTopupEnabled")) {
             actions.appendChild(this._demoTopupAction());
         }
-        root.appendChild(actions);
+        actions.appendChild(this._depositAction());
+        actions.appendChild(this._withdrawAction());
+        usdtCard.appendChild(actions);
+        usdtCard.appendChild(el("span", "t sm m p3d-wallet__reason",
+            "Demo USDT is play money. Real deposits use USDT " +
+            "on TRC-20 when they open. Withdrawals are reviewed " +
+            "and sent by our team; the amount is held until then."));
+        two.appendChild(usdtCard);
 
-        if (this.limitsClient) {
-            const limits = this._el(
-                "button", "p3d-wallet__limits", "LIMITS & TIME CHECK");
-            limits.type = "button";
-            limits.setAttribute("data-surface", "limits");
-            limits.addEventListener("click", () => this.openLimits());
-            root.appendChild(limits);
+        const coinsCard = el("div", "cut pad c");
+        const coinsHead = el("div", "r sb");
+        const coinsLeft = el("div", "r");
+        setVar(coinsLeft, "--g", "1em");
+        const coinsText = el("div", "c");
+        setVar(coinsText, "--g", ".4em");
+        const coinsValue = el("span", "h",
+            this._coins === null ? "—" : fmtNum(this._coins));
+        setVar(coinsValue, "--z", "3.6em");
+        coinsText.append(el("span", "lb", "Coins"), coinsValue);
+        coinsLeft.append(protoIcon(this.doc, "chip", 5.4), coinsText);
+        coinsHead.append(coinsLeft, demoTag(this.doc));
+        coinsCard.appendChild(coinsHead);
+
+        const coinActions = el("div", "gd2");
+        setVar(coinActions, "--m", "11em");
+        setVar(coinActions, "--g", ".6em");
+        // Coins are earned, never sold: Buy coins stays SOON.
+        const buyCoins = el("button", "b w off");
+        buyCoins.type = "button";
+        buyCoins.disabled = true;
+        buyCoins.setAttribute("aria-disabled", "true");
+        buyCoins.setAttribute("data-surface", "buy-coins");
+        buyCoins.setAttribute("title",
+            "Coins are earned by playing, not bought.");
+        buyCoins.append(svgIcon(this.doc, "lock", 14, 2.4),
+            el("span", null, "Buy coins soon"));
+        const openShop = el("button", "b q w", "Open shop");
+        openShop.type = "button";
+        openShop.setAttribute("data-surface", "open-shop");
+        if (typeof this.onNavigate === "function") {
+            openShop.addEventListener("click",
+                () => this.onNavigate("shop"));
+        } else {
+            openShop.disabled = true;
+            openShop.setAttribute("aria-disabled", "true");
         }
+        coinActions.append(buyCoins, openShop);
+        coinsCard.appendChild(coinActions);
+        coinsCard.appendChild(el("span", "t sm m",
+            "Coins buy cues, skins and gifts. They can't be " +
+            "turned back into USDT."));
+        two.appendChild(coinsCard);
+        root.appendChild(two);
+
+        // ---- deposit limit row ----
+        const limitRow = el("div", "cut pad r sb wr");
+        const limitText = el("div", "c");
+        setVar(limitText, "--g", ".3em");
+        limitText.append(el("span", "lb", "Deposit limit"),
+            el("span", "nm", this.limitsClient ? "Set by you" : "—"));
+        const limitNote = el("span", "t sm m f1",
+            "Set a daily, weekly or monthly cap on what you " +
+            "can deposit.");
+        const limitButton = el("button",
+            "b s q p3d-wallet__limits", "Set a limit");
+        limitButton.type = "button";
+        limitButton.setAttribute("data-surface", "limits");
+        if (this.limitsClient) {
+            limitButton.addEventListener("click",
+                () => this.openLimits());
+        } else {
+            limitButton.disabled = true;
+            limitButton.setAttribute("aria-disabled", "true");
+        }
+        limitRow.append(limitText, limitNote, limitButton);
+        root.appendChild(limitRow);
 
         this._emailRow = null;
 
         if (this._emailVerified === false &&
             typeof this.onVerifyEmail === "function") {
-            const row = this._el("div", "p3d-wallet__email");
-            row.appendChild(this._el("span", "p3d-wallet__email-text",
+            const row = el("div", "cut pad c p3d-wallet__email");
+            row.appendChild(el("span", "t sm p3d-wallet__email-text",
                 "Confirm your email to withdraw. It also makes sure " +
                 "a password reset link can reach you."));
-            const go = this._el("button", "p3d-wallet__email-go",
+            const go = el("button", "b l w p3d-wallet__email-go",
                 "CONFIRM EMAIL");
             go.type = "button";
             go.setAttribute("data-surface", "verify-email");
@@ -732,81 +804,123 @@ export default class WalletPanel {
             this._emailRow = row;
         }
 
-        root.appendChild(this._el("p", "p3d-wallet__reason",
-            "USDT on Tron (TRC-20) only. Withdrawals are reviewed and "
-            + "sent by our team; the amount is held until then."));
+        // ---- history: filter + rows, the server's ledger ----
+        root.appendChild(protoSec(this.doc, "History"));
 
-        // ---- HISTORY: REAL, BECAUSE THE ENDPOINT IS REAL ----
-        root.appendChild(this._el(
-            "h2", "p3d-wallet__title", "Recent activity"));
-
-        const list = this._el("div", "p3d-wallet__history");
-
-        if (!history || history.ok !== true) {
-
-            list.appendChild(this._el(
-                "p", "p3d-wallet__empty", "Activity unavailable."));
-
-        } else if (history.rows.length === 0) {
-
-            // An empty statement is a fact, not a failure.
-            list.appendChild(this._el(
-                "p", "p3d-wallet__empty", "No activity yet."));
-
-        } else {
-
-            this._history = history;
-
-            for (const row of history.rows) {
-
-                const item = this._el("div",
-                    `p3d-wallet__row p3d-wallet__row--`
-                    + `${row.direction === "CREDIT" ? "credit" : "debit"}`);
-
-                const left = this._el("div", "p3d-wallet__row-label",
-                    row.label);
-
-                if (row.occurredAt) {
-                    left.appendChild(this._el(
-                        "div", "p3d-wallet__row-when", row.occurredAt));
+        const seg = el("div", "r");
+        const sg = el("div", "sg");
+        this._txButtons = {};
+        for (const name of ["All", "Matches", "Top-ups", "Shop"]) {
+            const b = el("button",
+                name === this._txFilter ? "on" : "", name);
+            b.type = "button";
+            b.addEventListener("click", () => {
+                this._txFilter = name;
+                for (const [n, node] of
+                    Object.entries(this._txButtons)) {
+                    node.className = n === name ? "on" : "";
                 }
-
-                item.appendChild(left);
-                item.appendChild(this._el(
-                    "div", "p3d-wallet__row-amount", row.amountText));
-
-                list.appendChild(item);
-
-            }
-
+                this._paintHistory();
+            });
+            this._txButtons[name] = b;
+            sg.appendChild(b);
         }
+        seg.appendChild(sg);
+        root.appendChild(seg);
 
-        root.appendChild(list);
-
-        // ---- SURFACES THAT DO NOT EXIST YET ----
+        this._historyList = el("div", "lst p3d-wallet__history");
+        this._historyModel = history;
+        root.appendChild(this._historyList);
+        this._paintHistory();
 
         this.root = root;
 
-        // ---- INTO THE STABLE OVERLAY ----
-        //
-        // replaceChildren, never append: a second render must
-        // REPLACE the balance on screen, not stack another one
-        // underneath it. Two balances on one page is the exact
-        // shape of a client that has started keeping its own
-        // count.
         this._ensureShell();
         this._body.replaceChildren(root);
+        if (this._page) {
+            this._page.setBalances({
+                usdt: ready ? balance.totalText : null,
+                coins: this._coins
+            });
+        }
 
         return root;
 
     }
 
-    /**
-     * Builds the overlay once. Idempotent.
-     *
-     * Kept out of the constructor so a test may construct the
-     * panel, inspect it and never touch a document.
-     */
+    /** History rows for the active filter; real ledger only. */
+    _paintHistory() {
+
+        const list = this._historyList;
+        if (!list) return;
+        clearNode(list);
+        const el = (t, c, x) => this._el(t, c, x);
+        const history = this._historyModel;
+
+        if (!history || history.ok !== true) {
+            list.appendChild(el(
+                "p", "t sm m p3d-wallet__empty",
+                "Activity unavailable."));
+            return;
+        }
+
+        const inFilter = (row) => {
+            switch (this._txFilter) {
+                case "Matches":
+                    return row.type.startsWith("MATCH_");
+                case "Top-ups":
+                    return row.type === "DEPOSIT" ||
+                        row.type === "DEMO_TOPUP";
+                case "Shop":
+                    return row.type === "PURCHASE";
+                default:
+                    return true;
+            }
+        };
+        const iconFor = (row) => row.type.startsWith("MATCH_")
+            ? "trophy"
+            : row.type === "PURCHASE" ? "chip"
+            : row.type === "BONUS" ? "star" : "coin";
+
+        const rows = history.rows.filter(inFilter);
+        if (!rows.length) {
+            list.appendChild(protoEmpty(this.doc, "coin",
+                "No transactions yet",
+                "Top-ups, match entries, prizes and shop buys " +
+                "will be listed here.",
+                this._railOpen("demoTopupEnabled")
+                    ? this._demoTopupAction() : null));
+            return;
+        }
+
+        for (const row of rows) {
+            const amount = el("span",
+                "am u p3d-wallet__row-amount");
+            if (row.direction !== "CREDIT") {
+                amount.style.color = "var(--tx)";
+            }
+            amount.append(protoIcon(this.doc, "coin"),
+                el("span", null, row.amountText));
+            const item = protoRow(this.doc,
+                protoIcon(this.doc, iconFor(row), 3.4),
+                row.label,
+                row.occurredAt || "",
+                amount,
+                `p3d-wallet__row p3d-wallet__row--` +
+                `${row.direction === "CREDIT" ? "credit" : "debit"}`);
+            list.appendChild(item);
+        }
+
+    }
+
+    /** Coins balance from the shell, when it already has it. */
+    setCoins(coins) {
+        this._coins = Number.isSafeInteger(coins) ? coins : null;
+        if (this._page) {
+            this._page.setBalances({ coins: this._coins });
+        }
+    }
+
     /**
      * Records whether the email is confirmed. Becoming confirmed
      * takes the CONFIRM EMAIL line off the screen at once; becoming
@@ -834,36 +948,18 @@ export default class WalletPanel {
             return this.element;
         }
 
-        this.element = this._el(
-            "div", "p3d-over p3d-over--show p3d-wallet-over");
-
-        const card = this._el("div", "p3d-over__card");
-
-        const head = this._el("div", "p3d-wallet__head");
-
-        const brand = this._el("div");
-        brand.appendChild(this._el(
-            "div", "p3d-wallet__brand", "8BALLX"));
-        brand.appendChild(this._el(
-            "div", "p3d-wallet__sub", "WALLET"));
-
-        // The one control on this screen that does anything. Every
-        // other button here is deliberately inert.
-        this.backButton = this._el("button", "p3d-btn", "BACK TO LOBBY");
-        this.backButton.type = "button";
-
-        this.backButton.addEventListener("click", () => {
-            if (typeof this.onBack === "function") {
-                this.onBack();
+        // Wave 26 B6 page chrome: Back, Wallet, Demo, wallet pill.
+        this._page = protoPage(this.doc, {
+            title: "Wallet",
+            onBack: () => {
+                if (typeof this.onBack === "function") {
+                    this.onBack();
+                }
             }
         });
-
-        head.append(brand, this.backButton);
-
-        this._body = this._el("div", "p3d-wallet__body");
-
-        card.append(head, this._body);
-        this.element.appendChild(card);
+        this.element = this._page.root;
+        this.backButton = this._page.backButton;
+        this._body = this._page.body;
 
         return this.element;
 
@@ -903,6 +999,17 @@ export default class WalletPanel {
                 history = toHistoryModel(result.transactions);
             }
 
+        }
+
+        if (this.rewardsClient &&
+            typeof this.rewardsClient.me === "function") {
+            try {
+                const me = await this.rewardsClient.me();
+                if (me && me.ok !== false &&
+                    Number.isSafeInteger(me.coins)) {
+                    this._coins = me.coins;
+                }
+            } catch { /* coins card keeps its dash */ }
         }
 
         if (this._deposit && this._deposit.element) {

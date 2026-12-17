@@ -101,7 +101,12 @@ export const VIEW = Object.freeze({
 
     // Wave 24-B: the shop (deposit-soon honest while the
     // rail is OFF; cues/rewards/wallet gathered in one place).
-    SHOP: "SHOP"
+    SHOP: "SHOP",
+
+    // Wave 26: the prototype Venues page (all 16 tiers),
+    // reached from home's All-16 entry. Play goes through
+    // the lobby's guarded room path, like every venue tap.
+    VENUES: "VENUES"
 });
 
 /** True for a name that is one of the known views. */

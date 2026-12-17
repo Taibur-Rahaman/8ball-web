@@ -21,6 +21,7 @@ const server = read(root + "server/server.js");
 const matchService = read(root + "server/services/MatchService.js");
 const lobby = read("../LobbyView.js");
 const main = read("../../main3d.js");
+const venues = read("../ProtoVenues.js");
 const shell = read("../AppShell.js");
 const page = read("../FairPlayView.js");
 
@@ -92,7 +93,7 @@ check("C3 it cannot reach the wallet or the network", !/fetch\(|WalletClient|soc
 console.log("D. the fee is said where the prize is");
 check("D1 every mode card says the fee", /`of your entry · after \$\{platformFeePercentText\(\)\} fee`/.test(lobby));
 check("D2 every venue card's prize label says the fee", /`WINNER GETS · AFTER \$\{platformFeePercentText\(\)\} FEE`/.test(lobby));
-check("D3 the searching card names the prize after the fee", /winner gets \$\{formatUsdt\(winnerPrizeUnits\(tier\)/.test(main) && /after the \$\{platformFeePercentText\(\)\} fee/.test(main));
+check("D3 the searching card names the prize after the fee", /"Winner gets"/.test(venues) && /modePrizeUnits\(tier\.entryFeeUnits, n\)/.test(venues) && /after the \$\{platformFeePercentText\(\)\} fee/.test(venues));
 check("D4 1.8x is still what a 2-player pot leaves", modeWinnerMultiple(2) === "1.8×");
 check("D5 the lobby has the FAIR PLAY link and main3d opens the page", /"p3d-lobby__fair", "FAIR PLAY ›"/.test(lobby) && /onFairPlay: \(\) => \{ fairPlay\.open\(\); \}/.test(main));
 
@@ -101,7 +102,7 @@ check("E1 the seat query reads the rating", /SELECT mp\.\*, u\.username, u\.avat
 check("E2 matchmaking:update carries it as a whole number or nothing", /rating: Number\.isInteger\(p\.rating\)\s*\? p\.rating\s*: null/.test(server));
 check("E3 paidGame:started carries it too", /rating: Number\.isInteger\(player\.rating\)\s*\? player\.rating\s*: null/.test(server));
 check("E4 the shell hands both ratings to the card", /Number\.isInteger\(other\.rating\) \? other\.rating : null/.test(shell));
-check("E5 the card says how the pair was made", /Seated in the order players arrive at this venue\. Rating plays no part\./.test(main));
+check("E5 the card says how the pair was made", /Seated in the order players arrive at this/.test(venues) && /venue\. Rating plays no part\./.test(venues));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

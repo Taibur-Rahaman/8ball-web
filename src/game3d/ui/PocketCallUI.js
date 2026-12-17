@@ -55,6 +55,17 @@ import {
     visualPocketCircles,
     isCornerPocket
 } from "../table/PoolTable.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 /** How long the prompt stays on screen each time it speaks, in ms. */
 export const PROMPT_MS = 1000;
@@ -360,6 +371,52 @@ const CSS = `
         bottom: auto;
     }
 }
+/* Wave 26 B4: prototype dashed pocket rings, solid lime when
+   called, and the persistent Called pocket box. */
+.p3d-call-layer.px .p3d-call__pocket {
+    border: 2px dashed rgba(237,239,232,0.55);
+    background: transparent; box-shadow: none;
+}
+.p3d-call-layer.px .p3d-call__pocket:hover { border-color: #C6FF5A; }
+.p3d-call-layer.px .p3d-call__pocket.p3d-call__pocket--selected {
+    border: 2px solid #C6FF5A;
+    box-shadow: 0 0 18px #C6FF5A, inset 0 0 12px rgba(198,255,90,0.5);
+}
+.p3d-call.px {
+    border: 0; border-radius: 0;
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px),
+        calc(100% - 14px) 100%, 0 100%, 0 14px);
+    background: linear-gradient(180deg, #141b11, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+}
+.p3d-call__called {
+    position: absolute; right: calc(70px + env(safe-area-inset-right));
+    bottom: calc(252px + env(safe-area-inset-bottom)); z-index: 6;
+    display: none; flex-direction: column; align-items: center;
+    gap: 3px; padding: 9px 14px; pointer-events: none;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+    text-align: center;
+}
+.p3d-call__called--show { display: flex; }
+.p3d-call__called-cap {
+    font: 700 11px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C;
+}
+.p3d-call__called-name {
+    font: 800 20px/1 "Barlow Condensed", sans-serif; color: #C6FF5A;
+    text-transform: uppercase; letter-spacing: 0.03em;
+}
+@media (max-width: 900px) {
+    .p3d-call__called {
+        right: calc(58px + env(safe-area-inset-right));
+        bottom: calc(176px + env(safe-area-inset-bottom));
+        padding: 7px 10px;
+    }
+    .p3d-call__called-name { font-size: 16px; }
+}
 `;
 
 function ensureStyle() {
@@ -487,13 +544,14 @@ export default class PocketCallUI {
             return;
         }
 
+        ensureProto();
         ensureStyle();
 
         this.container = container;
 
         // ---- the prompt, under the table ----
         this.root = document.createElement("div");
-        this.root.className = "p3d-call";
+        this.root.className = "px p3d-call";
 
         this.title = document.createElement("div");
         this.title.className = "p3d-call__title";
@@ -508,7 +566,7 @@ export default class PocketCallUI {
 
         // ---- the rings, over the pockets ----
         this.layer = document.createElement("div");
-        this.layer.className = "p3d-call-layer";
+        this.layer.className = "px p3d-call-layer";
 
         // ---- DOM ORDER IS NOT IDENTITY ----
         //
@@ -553,8 +611,22 @@ export default class PocketCallUI {
 
         }
 
+        // Prototype B4 Called pocket box (display only; the
+        // rings above remain the control).
+        this.calledEl = document.createElement("div");
+        this.calledEl.className = "px p3d-call__called";
+        const calledCap = document.createElement("span");
+        calledCap.className = "p3d-call__called-cap";
+        calledCap.textContent = "Called pocket";
+        this.calledNameEl = document.createElement("span");
+        this.calledNameEl.className = "p3d-call__called-name";
+        this.calledNameEl.textContent = "Not called";
+        this.calledEl.appendChild(calledCap);
+        this.calledEl.appendChild(this.calledNameEl);
+
         container.appendChild(this.layer);
         container.appendChild(this.root);
+        container.appendChild(this.calledEl);
 
         this._render();
         this._renderStatus();
@@ -1028,6 +1100,7 @@ export default class PocketCallUI {
 
         this.root.remove();
         this.layer.remove();
+        if (this.calledEl) this.calledEl.remove();
 
         this.onCall = null;
 
@@ -1112,6 +1185,12 @@ export default class PocketCallUI {
                     ? `Called: ${this.names[this.selected]}`
                     : `8-ball → ${this.names[this.selected]}`;
 
+        if (this.calledNameEl) {
+            this.calledNameEl.textContent = this.selected === null
+                ? "Not called"
+                : this.names[this.selected];
+        }
+
     }
 
     _applyShown() {
@@ -1125,6 +1204,10 @@ export default class PocketCallUI {
         this.layer.classList.toggle(
             "p3d-call-layer--preview",
             Boolean(this.visible && this.previewing));
+        if (this.calledEl) {
+            this.calledEl.classList.toggle(
+                "p3d-call__called--show", shown);
+        }
 
     }
 

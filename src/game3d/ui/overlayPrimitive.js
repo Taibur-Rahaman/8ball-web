@@ -101,3 +101,20 @@ export function ensureOverlayStyles(doc) {
 
 
 export default ensureOverlayStyles;
+
+// ---- Wave 26: prototype layers ----
+// The Claude prototype stacks .ly layers: .ly.ov centred
+// dialog, .ly.dr drawer (R default, L for menu). ProtoPopups
+// builds every Part A open-state on these; the .px sheet
+// (protoTheme.js) owns the look. This helper only creates the
+// layer element with the prototype classes + dialog semantics.
+export function createProtoLayer(doc, { kind = "ov",
+    side = "R", label = "" } = {}) {
+    const layer = doc.createElement("div");
+    layer.className = kind === "dr"
+        ? `ly dr ${side}` : "ly ov";
+    if (label && layer.setAttribute) {
+        layer.setAttribute("aria-label", label);
+    }
+    return layer;
+}

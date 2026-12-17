@@ -98,9 +98,9 @@ section("A. structure");
 
     const hasToken = (node, token) => tokensOf(node).includes(token);
 
-    check("A2 the root wears the primitive's scrim classes",
-        hasToken(view.element, "p3d-scrim") &&
-        hasToken(view.element, "p3d-scrim--show") &&
+    check("A2 the root wears the Wave 26 prototype page classes",
+        hasToken(view.element, "ly") &&
+        hasToken(view.element, "pg") &&
         hasToken(view.element, "p3d-board"),
         String(view.element.className));
 
@@ -182,8 +182,8 @@ section("A. structure");
     // 2026-12-07 redesign: the title is LEADERBOARD, with the
     // scope said in an eyebrow above it.
     check("A3 the title renders",
-        allText(view.element).includes("LEADERBOARD") &&
-        allText(view.element).includes("GLOBAL"));
+        allText(view.element).includes("Leaderboard") &&
+        allText(view.element).includes("Demo"));
 
     check("A4 it starts loading",
         allText(view.element).includes("Loading"));
@@ -237,8 +237,8 @@ section("B. rows render every column (podium + list)");
     check("B8b the list row has its own position from the payload",
         listRow.includes("#4") && listRow.includes("1,912"), listRow);
 
-    check("B10 a column header row is present",
-        findByClass(view.element, "p3d-board__headrow").length === 1);
+    check("B10 prototype rows carry no column header row",
+        findByClass(view.element, "p3d-board__headrow").length === 0);
 
     // ---- the podium ----
     //
@@ -439,8 +439,8 @@ section("C-HONEST. every tab is a real server ordering");
     {
         const tab = view.tabEls.winnings;
 
-        check("C9 TOP WINNERS is visible with its label",
-            Boolean(tab) && allText(tab).includes("TOP WINNERS"),
+        check("C9 Total won tab is visible with its label",
+            Boolean(tab) && allText(tab).includes("Total won"),
             tab ? allText(tab) : "missing");
 
         check("C9b it carries no SOON badge - the endpoint orders it",
@@ -525,11 +525,11 @@ section("C-HONEST. every tab is a real server ordering");
         (() => {
             const containers = [];
             walkTree(view.element, (n) => {
-                if (hasClass(n, "p3d-board__tabs")) {
+                if (hasClass(n, "tb")) {
                     containers.push(n);
                 }
             });
-            return containers.length === 1 &&
+            return containers.length === 2 &&
                 !hasClass(containers[0], "p3d-board__tab");
         })());
 
@@ -884,8 +884,8 @@ section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
 
     const text = allText(view.element);
 
-    check("H3 the column is labelled TOTAL WON",
-        text.includes("TOTAL WON"));
+    check("H3 the tab is labelled Total won",
+        text.includes("Total won"));
 
     check("H4 list rows show whole-USDT totals",
         text.includes("12,345 USDT"), text.slice(0, 200));
@@ -915,8 +915,8 @@ section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
         sorts.join() === "rating,winnings" &&
         view.mode === "winnings", sorts.join());
 
-    check("H11 the eyebrow says BY TOTAL WON on that tab",
-        allText(view.element).includes("GLOBAL · BY TOTAL WON"));
+    check("H11 the explainer says what Total won means",
+        allText(view.element).includes("Lifetime prize money"));
 
     check("H12 an unknown mode is still refused",
         view.setMode("wins") === null && view.mode === "winnings");

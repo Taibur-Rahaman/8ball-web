@@ -9,6 +9,7 @@ import TournamentBracket, { roundLabel }
 // silently missing from the other.
 import { describeStatus } from "./TournamentLobbyView.js";
 import { uiTicker } from "./uiTicker.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // The SAME next-opponent derivation the session uses. Imported
 // rather than re-implemented: two copies of a rule about who a
@@ -304,6 +305,28 @@ const CSS = `
     font: 600 12px/1.4 system-ui, sans-serif;
     color: #ff9c86;
 }
+
+/* Wave 26 B15: prototype tournament page (detail half). */
+.px.p3d-tdet { display:flex; flex-direction:column; }
+.px:not(.P) .pst { display:none; }
+.px.p3d-tdet .p3d-over__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; display:flex; flex-direction:column; overflow:hidden; }
+.px .p3d-tdet__title { font:800 2.4em/1 var(--fc); text-transform:uppercase; color:var(--tx); }
+.px .p3d-tdet__badge { border-radius:2px; font:700 1.05em/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; }
+.px .p3d-tdet__stats { display:flex; gap:1.4em; flex-wrap:wrap; }
+.px .p3d-tdet__label { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
+.px .p3d-tdet__value { font:800 1.8em/1 var(--fc); color:var(--tx); }
+.px .p3d-tdet__value--gold { color:var(--go); }
+.px .p3d-tdet__you { border:0; border-radius:0; background:transparent; padding:0; font:600 1.3em/1.35 var(--fb); }
+.px .p3d-tdet__champion { border:0; border-radius:0; }
+.px .p3d-tdet__champion-name { font:800 2.2em/1 var(--fc); text-transform:uppercase; color:var(--go); }
+.px .p3d-tdet__status, .px .p3d-tdet__empty { font:600 1.2em/1.4 var(--fb); color:var(--mu); padding:0; text-align:left; }
+.px .p3d-tdet__error { color:var(--rd); }
+.px .p3d-tdet__prematch { border:0; border-radius:0; background:transparent; padding:0; }
+.px .p3d-tdet__prematch-title { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--li); }
+.px .p3d-tdet__prematch-round { font:800 1.8em/1 var(--fc); text-transform:uppercase; }
+.px .p3d-tdet__prematch-line { font:700 1.4em/1.15 var(--fb); }
+.px .p3d-tdet__prematch-wait { font:600 1.15em/1.35 var(--fb); color:var(--mu); }
+.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 `;
 
 function ensureStyle(doc) {
@@ -403,6 +426,8 @@ export default class TournamentDetailView {
             ticker = uiTicker,
             onSubscribe = null,
             onUnsubscribe = null,
+            wallet = null,
+            onWallet = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -429,6 +454,8 @@ export default class TournamentDetailView {
 
         this.onSubscribe = onSubscribe;
         this.onUnsubscribe = onUnsubscribe;
+        this.wallet = wallet;
+        this.onWallet = onWallet;
         this.doc = doc;
 
         this.tournamentId = null;
@@ -488,65 +515,95 @@ export default class TournamentDetailView {
 
     }
 
+    _walletPill() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const pill = el(typeof this.onWallet === "function"
+            ? "button" : "span", "r wm");
+        pill.setAttribute?.("aria-label", "Wallet");
+        pill.type = "button";
+        const w = this.wallet;
+        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+            if (w.usdt !== undefined) {
+                pill.appendChild(el("span", "am u", String(w.usdt)));
+            }
+            if (w.coins !== undefined) {
+                pill.appendChild(el("span", "am", String(w.coins)));
+            }
+        } else {
+            pill.appendChild(el("span", "am", "Wallet"));
+        }
+        if (typeof this.onWallet === "function") {
+            pill.addEventListener("click", () => this.onWallet());
+        }
+        this.walletPill = pill;
+        return pill;
+    }
+
     _build() {
 
         ensureStyle(this.doc);
+        ensureProtoTheme();
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.element = el("div", "p3d-over p3d-over--show p3d-tdet");
-
+        this.element = el("div",
+            "px ly pg bgx p3d-over p3d-over--show p3d-tdet");
+        if (typeof window !== "undefined") {
+            this._unwatchProtoFit = watchProtoFit(this.element);
+        }
         this.card = el("div", "p3d-over__card");
 
-        const head = el("div", "p3d-tdet__head");
-
-        const titleWrap = el("div");
-
-        this.titleEl = el("div", "p3d-tdet__title", "TOURNAMENT");
-        this.badgeEl = el("span", "p3d-tdet__badge", "");
-
-        titleWrap.append(this.titleEl, this.badgeEl);
-
-        this.backButton = el("button", "p3d-btn", "BACK");
+        const head = el("header", "pt");
+        this.backButton = el("button", "bk cut", "\u2039 Back");
         this.backButton.type = "button";
-
         this.backButton.addEventListener("click", () => {
-
-            // Leaving the screen leaves the room. A player who
-            // walked away should not keep receiving a bracket's
-            // events for the rest of the session.
             this.leave();
-
             if (typeof this.onBack === "function") {
                 this.onBack();
             }
-
         });
+        head.append(this.backButton,
+            el("h1", "h", "Tournament"),
+            el("span", "f1"), this._walletPill());
 
-        head.append(titleWrap, this.backButton);
+        // Hero (prototype cut gd): trophy, name + status tag,
+        // prize pool / entry / seats from the server row.
+        this.heroEl = el("div", "cut gd pad r wr");
+        this.titleEl = el("div", "h p3d-tdet__title", "TOURNAMENT");
+        this.badgeEl = el("span", "tg k p3d-tdet__badge", "");
+        const heroWords = el("div", "c f1");
+        const titleRow = el("span", "r wr");
+        titleRow.append(this.titleEl, this.badgeEl);
+        heroWords.append(titleRow,
+            el("span", "t m",
+                "Knockout bracket. Win every round to take " +
+                "the pool."));
+        this.statsEl = el("div", "r wr p3d-tdet__stats");
+        this.heroEl.append(el("span", "h go", "\u265b"),
+            heroWords, this.statsEl);
 
-        this.statsEl = el("div", "p3d-tdet__stats");
-        this.youEl = el("div", "p3d-tdet__you");
-        this.championEl = el("div", "p3d-tdet__champion");
-        // The board itself. The shared renderer owns this element
-        // - including its .p3d-tdet__rounds class - so it is
-        // placed directly rather than wrapped, which keeps the
-        // markup identical to the pre-split screen.
+        this.youEl = el("div", "cut on pad r wr p3d-tdet__you");
+        this.championEl = el("div",
+            "cut gd pad c p3d-tdet__champion");
         this.bracketView = new TournamentBracket({
             document: this.doc
         });
-
         this.roundsEl = this.bracketView.element;
-
         this.statusEl = el("div", "p3d-tdet__status", "");
+        this.statusEl.setAttribute?.("aria-live", "polite");
 
-        this.card.append(
-            head, this.statusEl, this.championEl, this.youEl,
-            this.statsEl, this.roundsEl
-        );
+        const bracketSec = el("div", "sec");
+        bracketSec.appendChild(el("span", "h", "Bracket"));
+        const prizeSec = el("div", "sec");
+        prizeSec.appendChild(el("span", "h", "Prize"));
+        this.prizeEl = el("div", "cut pad c");
 
+        const body = el("div", "pbd");
+        body.append(this.heroEl, this.statusEl, this.championEl,
+            this.youEl, bracketSec, this.roundsEl,
+            prizeSec, this.prizeEl);
+        this.card.append(head, body);
         this.element.appendChild(this.card);
-
         this._render();
 
     }
@@ -1067,13 +1124,13 @@ export default class TournamentDetailView {
         // ---- figures, all server-supplied ----
         const stat = (label, value, gold) => {
 
-            const wrap = el("div", "p3d-tdet__stat");
+            const wrap = el("div", "c p3d-tdet__stat");
 
-            wrap.appendChild(el("span", "p3d-tdet__label", label));
+            wrap.appendChild(el("span", "lb p3d-tdet__label", label));
 
             wrap.appendChild(el(
                 "span",
-                "p3d-tdet__value" +
+                "h p3d-tdet__value" +
                 (gold ? " p3d-tdet__value--gold" : ""),
                 value
             ));
@@ -1105,6 +1162,26 @@ export default class TournamentDetailView {
             "STATUS", this.tournament.status
                 ? describeStatus(this.tournament.status).label : "—"));
 
+        if (this.prizeEl) {
+            this.prizeEl.replaceChildren();
+            const kv = (label, value) => {
+                const row = el("div", "kv");
+                row.append(el("span", "t", label),
+                    el("span", "am u", value));
+                return row;
+            };
+            // Server figures only; no fee split is computed.
+            this.prizeEl.append(
+                kv("Prize pool",
+                    formatUsdt(this.tournament.prizePoolUnits || 0)),
+                kv("Entry",
+                    this.tournament.entryFeeUnits
+                        ? formatUsdt(this.tournament.entryFeeUnits)
+                        : "FREE"),
+                kv("Seats",
+                    `${this.tournament.registeredPlayers ?? 0} / ` +
+                    `${this.tournament.maxPlayers ?? 0}`));
+        }
         this._renderChampion();
         this._renderYou();
         this._renderBracket();
@@ -1201,7 +1278,7 @@ export default class TournamentDetailView {
         }
 
         this.youEl.style.display = "";
-        this.youEl.className = "p3d-tdet__you";
+        this.youEl.className = "cut on pad r wr p3d-tdet__you";
 
         if (!this.joinable) {
 
@@ -1223,7 +1300,7 @@ export default class TournamentDetailView {
         this.youEl.appendChild(el(
             "div", null, "You are not entered in this tournament."));
 
-        const join = el("button", "p3d-btn", "JOIN TOURNAMENT");
+        const join = el("button", "b l p3d-btn", "JOIN TOURNAMENT");
 
         join.type = "button";
 
@@ -1264,7 +1341,8 @@ export default class TournamentDetailView {
             this.you.status === "WITHDRAWN";
 
         this.youEl.className =
-            "p3d-tdet__you" + (out ? " p3d-tdet__you--out" : "");
+            "cut on pad r wr p3d-tdet__you" +
+            (out ? " p3d-tdet__you--out" : "");
 
         // The session's state when there is one - it is the finer
         // reading, and it is derived from the same server data
@@ -1358,7 +1436,7 @@ export default class TournamentDetailView {
 
         const fee = t.entryFeeUnits ? formatUsdt(t.entryFeeUnits) : null;
 
-        const leave = el("button", "p3d-btn p3d-tdet__leave",
+        const leave = el("button", "b s d p3d-btn p3d-tdet__leave",
             fee ? `LEAVE · GET ${fee} BACK` : "LEAVE");
         leave.type = "button";
 
@@ -1366,7 +1444,7 @@ export default class TournamentDetailView {
             leave.disabled = true;
             leave.textContent = "LEAVING…";
         } else if (this._leaveArmed) {
-            leave.className = "p3d-btn p3d-tdet__leave p3d-tdet__leave--armed";
+            leave.className = "b s d p3d-btn p3d-tdet__leave p3d-tdet__leave--armed";
             leave.textContent = "TAP AGAIN TO LEAVE";
         }
 
@@ -1466,7 +1544,7 @@ export default class TournamentDetailView {
             this._leaveArmed = true;
             this.leaveError = null;
             this.leaveButton.className =
-                "p3d-btn p3d-tdet__leave p3d-tdet__leave--armed";
+                "b s d p3d-btn p3d-tdet__leave p3d-tdet__leave--armed";
             this.leaveButton.textContent = "TAP AGAIN TO LEAVE";
 
             this._stopDisarm = this.ticker.after(4000, () => {
@@ -1569,7 +1647,7 @@ export default class TournamentDetailView {
             }
 
             const play = el(
-                "button", "p3d-btn p3d-tdet__play",
+                "button", "b s l p3d-btn p3d-tdet__play",
                 "PLAY YOUR MATCH");
 
             play.type = "button";

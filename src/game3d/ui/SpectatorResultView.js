@@ -3,6 +3,17 @@ import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 // ============================================================
 // SPECTATOR RESULT CARD (§9 finish, 2026-12-15)
@@ -86,6 +97,38 @@ const CSS = `
     padding: 0 22px;
     font-size: 12px;
 }
+/* Wave 26 B21: prototype dialog. */
+.px.p3d-watchresult { background: rgba(2,3,2,0.74);
+    font-family: "Barlow", system-ui, sans-serif; }
+.px.p3d-watchresult .p3d-watchresult__card {
+    border: 0; border-radius: 0;
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
+        calc(100% - 16px) 100%, 0 100%, 0 16px);
+    background: radial-gradient(70% 90% at 50% -30%,
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+}
+.px.p3d-watchresult .p3d-watchresult__eyebrow {
+    font: 700 12px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.08em; color: #A3AC9C;
+}
+.px.p3d-watchresult .p3d-watchresult__title {
+    font: 900 clamp(36px, 6vw, 56px)/0.95
+        "Barlow Condensed", sans-serif;
+    font-style: normal; text-transform: uppercase;
+    text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C, 0 3px 0 #4F7D12;
+}
+.px.p3d-watchresult .p3d-watchresult__note { color: #A3AC9C; }
+.px.p3d-watchresult .p3d-watchresult__back {
+    border: 0; border-radius: 0; min-height: 52px;
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px),
+        calc(100% - 9px) 100%, 0 100%, 0 9px);
+    background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%,
+        #9BE22D 84%, #78B81C 84%, #3B5F0C);
+    color: #0B0F05; padding-bottom: 6px;
+    font: 800 19px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+}
 `;
 
 function ensureStyle(doc) {
@@ -149,11 +192,12 @@ export default class SpectatorResultView {
 
     _build() {
 
+        ensureProto(this.doc);
         ensureStyle(this.doc);
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.element = el("div", "p3d-scrim p3d-watchresult");
+        this.element = el("div", "px p3d-scrim p3d-watchresult");
         this.element.setAttribute?.("role", "dialog");
         this.element.setAttribute?.("aria-modal", "true");
         this.element.setAttribute?.(
@@ -263,7 +307,7 @@ export default class SpectatorResultView {
 
         this.visible = true;
         this.element.className =
-            "p3d-scrim p3d-watchresult p3d-watchresult--show";
+            "px p3d-scrim p3d-watchresult p3d-watchresult--show";
 
         return true;
 
@@ -274,7 +318,7 @@ export default class SpectatorResultView {
         this.visible = false;
 
         if (this.element) {
-            this.element.className = "p3d-scrim p3d-watchresult";
+            this.element.className = "px p3d-scrim p3d-watchresult";
         }
 
     }

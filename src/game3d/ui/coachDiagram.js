@@ -33,12 +33,17 @@ const STYLE_ID = "pool3d-coach-diagram-style";
 const CSS = `
 .p3d-coachdiag {
     position: relative;
-    width: min(190px, 72vw);
+    width: min(220px, 72vw);
     aspect-ratio: 1 / 2;
     margin: 10px auto 4px;
-    border: 1px solid rgba(237, 239, 232, 0.16);
-    border-radius: 10px;
-    background: rgba(46, 90, 52, 0.55);
+    border: 0; border-radius: 0;
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px),
+        calc(100% - 12px) 100%, 0 100%, 0 12px);
+    background: radial-gradient(90% 60% at 50% 40%,
+        rgba(198,255,90,0.14), rgba(5,6,5,0) 70%),
+        linear-gradient(180deg, #175c33, #0d3d21);
+    box-shadow: inset 0 0 0 10px rgba(20,26,18,0.85),
+        inset 0 0 0 11px rgba(198,255,90,0.35);
     overflow: hidden;
 }
 .p3d-coachdiag__lines {
@@ -57,7 +62,9 @@ const CSS = `
     box-shadow: inset 0 0 0 1px rgba(237, 239, 232, 0.25);
 }
 .p3d-coachdiag__pocket--called {
-    box-shadow: inset 0 0 0 2px var(--arena-gold, #F7D250);
+    border: 2px solid #C6FF5A; box-sizing: border-box;
+    box-shadow: 0 0 14px rgba(198,255,90,0.8),
+        inset 0 0 8px rgba(198,255,90,0.5);
 }
 .p3d-coachdiag__ball {
     position: absolute;
@@ -74,7 +81,7 @@ const CSS = `
 }
 .p3d-coachdiag__ball--cue { background: #F5F2EA; }
 .p3d-coachdiag__ball--target {
-    box-shadow: 0 0 0 2px var(--arena-lime, #C6FF5A);
+    box-shadow: 0 0 0 2px #F7D250, 0 3px 6px rgba(0,0,0,0.55);
 }
 .p3d-coachdiag__ghost {
     position: absolute;
@@ -89,10 +96,11 @@ const CSS = `
 .p3d-coachdiag__legend {
     font-size: 12px;
     line-height: 1.45;
-    color: rgba(237, 239, 232, 0.62);
+    color: #A3AC9C;
     text-align: center;
     margin: 2px 0 4px;
 }
+.p3d-coachdiag__ball { box-shadow: 0 3px 6px rgba(0,0,0,0.55); }
 `;
 
 function ensureDiagramStyle(doc) {
@@ -364,8 +372,8 @@ export function buildCoachDiagram(doc, line) {
         svg.appendChild(node);
     };
 
-    addLine(model.cue, model.ghost, "#C6FF5A", "2 1.4");
-    addLine(model.target, model.pocketPos, "#F7D250", null);
+    addLine(model.cue, model.ghost, "#EDEFE8", "2 1.4");
+    addLine(model.target, model.pocketPos, "#C6FF5A", "2.4 1.2");
     table.appendChild(svg);
 
     COACH_POCKET_POSITIONS.forEach((pocket, index) => {
@@ -376,13 +384,26 @@ export function buildCoachDiagram(doc, line) {
                 : "")), pocket);
     });
 
+    const BALL_COLOURS = ["", "#F7D250", "#2f74c0", "#d6362b",
+        "#6b3fa0", "#e07b24", "#1e7a46", "#7a2e2e", "#141414"];
     for (const ball of model.balls) {
-        place(table, el("div",
+        const node = place(table, el("div",
             "p3d-coachdiag__ball" +
             (ball.number === model.targetBall
                 ? " p3d-coachdiag__ball--target"
                 : ""),
             String(ball.number)), ball);
+        const colour = BALL_COLOURS[ball.number > 8
+            ? ball.number - 8 : ball.number];
+        if (node.style && colour) {
+            node.style.background = ball.number > 8
+                ? `linear-gradient(180deg, #f2efe4 0 28%, ` +
+                    `${colour} 28% 72%, #f2efe4 72%)`
+                : colour;
+            if (ball.number === 8) {
+                node.style.color = "#EDEFE8";
+            }
+        }
     }
 
     place(table, el("div", "p3d-coachdiag__ghost"), model.ghost);
@@ -392,10 +413,10 @@ export function buildCoachDiagram(doc, line) {
 
     wrap.appendChild(table);
     wrap.appendChild(el("div", "p3d-coachdiag__legend",
-        "White = cue ball · dashed ring = ghost ball " +
-        "(aim here) · green ring = " +
-        `ball ${model.targetBall ?? "—"} · gold line to ` +
-        `${pocketPhrase(line)}.`));
+        "Shot diagram. White: cue ball path. Lime: object " +
+        "ball path. Gold ring: " +
+        `ball ${model.targetBall ?? "—"} · dashed ring = ` +
+        `ghost ball (aim here) · to ${pocketPhrase(line)}.`));
 
     return wrap;
 

@@ -68,7 +68,7 @@ view.setPreferences({
 const text = allText(view.element);
 
 check("A1 title and orientation words render",
-    text.includes("Settings") && text.includes("Orientation") &&
+    text.includes("Settings") && text.includes("Screen orientation") &&
     text.includes("Portrait") && text.includes("Landscape"));
 check("A2 sound, vibration and watch rows render",
     text.includes("Sound") && text.includes("Vibration") &&
@@ -177,7 +177,7 @@ check("C5 main3d routes the settings menu id",
         onChange: (patch) => patches.push(patch)
     });
     check("C7 quality renders Auto/High/Low, Auto pressed",
-        allText(qv.element).includes("Quality") &&
+        allText(qv.element).includes("Graphics quality") &&
         one(qv.element, "p3d-settings__quality-auto")
             .getAttribute("aria-pressed") === "true" &&
         one(qv.element, "p3d-settings__quality-high")

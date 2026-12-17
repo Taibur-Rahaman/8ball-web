@@ -1,4 +1,11 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import {
+    setVar, protoPage, protoIcon, protoSec, protoTag,
+    protoEmpty, clearNode
+} from "./protoPage.js";
+import {
+    XP_PER_MATCH, XP_WIN_BONUS
+} from "../../ranking/XpSystem.js";
 
 // ============================================================
 // SEASONS VIEW (2026-12-13, WS5 UI)
@@ -285,12 +292,14 @@ export default class SeasonsView {
         const {
             ws5Client = null,
             onBack = null,
+            onNavigate = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
 
         this.ws5Client = ws5Client;
         this.onBack = onBack;
+        this.onNavigate = onNavigate;
         this.doc = doc;
 
         this.season = null;
@@ -320,38 +329,33 @@ export default class SeasonsView {
 
     _build() {
         ensureStyle(this.doc);
-
         const el = (t, c, x) => this._el(t, c, x);
-
-        this.element = el("div", "p3d-scrim p3d-scrim--show p3d-seasons");
-        this.card = el("div", "p3d-panel p3d-seasons__card");
-
-        const head = el("div", "p3d-seasons__head");
-        const titles = el("div");
-        titles.append(
-            el("div", "p3d-seasons__eyebrow",
-                "ONE SEASON A MONTH · VISIBLE RANK ONLY"),
-            el("div", "p3d-seasons__title", "SEASONS")
-        );
-
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
-        this.backButton.type = "button";
-        this.backButton.addEventListener("click", () => {
-            if (typeof this.onBack === "function") {
-                this.onBack();
-            }
+        // Wave 26 B10 page chrome.
+        this._page = protoPage(this.doc, {
+            title: "Seasons",
+            onBack: () => {
+                if (typeof this.onBack === "function") {
+                    this.onBack();
+                }
+            },
+            onWallet: typeof this.onNavigate === "function"
+                ? () => this.onNavigate("wallet") : null
         });
-
-        head.append(titles, this.backButton);
-
-        this.bodyEl = el("div", "p3d-seasons__body");
-        this.statusEl = el("div", "p3d-seasons__status");
+        this.element = this._page.root;
+        this.element.className += " p3d-seasons";
+        this.backButton = this._page.backButton;
+        this.card = this._page.body;
+        this.card.className += " p3d-panel p3d-seasons__card";
+        this.bodyEl = el("div", "c p3d-seasons__body");
+        this.statusEl = el("div", "t sm m p3d-seasons__status");
         this.statusEl.setAttribute?.("aria-live", "polite");
-
-        this.card.append(head, this.bodyEl, this.statusEl);
-        this.element.appendChild(this.card);
-
+        this.card.append(this.bodyEl, this.statusEl);
         this._render();
+    }
+
+    /** Wallet pill figures from the shell (server text). */
+    setBalances(balances = {}) {
+        if (this._page) this._page.setBalances(balances);
     }
 
     mount(parent) {
@@ -434,117 +438,190 @@ export default class SeasonsView {
             return;
         }
         const el = (t, c, x) => this._el(t, c, x);
-        this.bodyEl.replaceChildren();
+        clearNode(this.bodyEl);
 
         if (this.state === "loading") {
             this.bodyEl.appendChild(
-                el("div", "p3d-seasons__line p3d-seasons__dim",
+                el("div", "emp p3d-seasons__line",
                     "Loading the season…"));
             return;
         }
 
         if (this.state === "error" || !this.season) {
-            this.bodyEl.appendChild(
-                el("div", "p3d-seasons__line",
-                    "The season could not be loaded. Try again from the lobby."));
+            this.bodyEl.appendChild(protoEmpty(this.doc, "crest",
+                "The season could not be loaded.",
+                "Try again from the lobby."));
             return;
         }
 
-        // ---- the season itself ----
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__section", "THIS SEASON"));
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__line p3d-seasons__line--big",
-                `Season ${this.season.seasonId || ""}`));
-        const ends = formatSeasonEnd(this.season.endsAt);
-        if (ends) {
-            this.bodyEl.appendChild(
-                el("div", "p3d-seasons__line p3d-seasons__dim", ends));
-        }
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__line p3d-seasons__dim",
-                "At season end your visible rating resets to 1000. " +
-                "Rewards are paid for the tier you finish in."));
+        const me = this.me;
+        const myTier = me && typeof me.tier === "string"
+            ? me.tier : null;
 
-        // ---- tier rewards ----
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__section", "TIER REWARDS"));
+        // ---- seasonHead ----
+        const head = el("div", "cut gd pad r sb wr");
+        const headMid = el("div", "c f1");
+        setVar(headMid, "--g", ".5em");
+        headMid.style.minWidth = "16em";
+        const titleRow = el("span", "r");
+        setVar(titleRow, "--g", ".6em");
+        const title = el("span", "h p3d-seasons__line--big",
+            `Season ${this.season.seasonId || ""}`);
+        setVar(title, "--z", "2.2em");
+        titleRow.append(title, protoTag(this.doc,
+            myTier ? `${tierName(myTier)} tier` : "This season", "g"));
+        headMid.appendChild(titleRow);
+        const progressRow = el("span", "r");
+        setVar(progressRow, "--g", ".7em");
+        const tierIndex = myTier
+            ? TIER_ORDER.indexOf(myTier) : -1;
+        const bar = el("span", "br f1");
+        setVar(bar, "--v", tierIndex >= 0
+            ? `${Math.round(((tierIndex + 1) / TIER_ORDER.length) * 100)}%`
+            : "0%");
+        bar.appendChild(el("i"));
+        progressRow.append(bar, el("span", "t sm m",
+            me && me.rating !== undefined && me.rating !== null
+                ? `${tierName(myTier)} · ${me.rating} rating`
+                : "Rating resets to 1000 at season end"));
+        headMid.appendChild(progressRow);
+        headMid.appendChild(el("span",
+            "t sm m p3d-seasons__line p3d-seasons__dim",
+            "At season end your visible rating resets to 1000. " +
+            "Rewards are paid for the tier you finish in."));
+
+        const ends = formatSeasonEnd(this.season.endsAt);
+        const endsBox = el("div", "c");
+        setVar(endsBox, "--g", ".4em");
+        endsBox.style.alignItems = "flex-end";
+        const endsValue = el("span", "h",
+            ends || "—");
+        setVar(endsValue, "--z", "1.6em");
+        endsBox.append(el("span", "lb", "Ends"), endsValue);
+
+        head.append(protoIcon(this.doc, "crest", 5.4),
+            headMid, endsBox);
+        this.bodyEl.appendChild(head);
+
+        // ---- pass row: no pass exists, say what does ----
+        const passRow = el("div", "r sb wr");
+        setVar(passRow, "--g", ".6em");
+        passRow.appendChild(el("span", "lb",
+            "Tier rewards are free. Finish in a tier to earn it."));
+        if (me && !this.meError) {
+            passRow.appendChild(protoTag(this.doc,
+                `Your tier: ${tierName(myTier)}`, "g"));
+        }
+        this.bodyEl.appendChild(passRow);
+
+        // ---- tier track (real tiers + rewards) ----
         const rewards = (this.season.rewards &&
             typeof this.season.rewards === "object")
-            ? this.season.rewards
-            : {};
+            ? this.season.rewards : {};
+        const track = el("div", "trk2");
         let shown = 0;
-        for (const tier of TIER_ORDER) {
-            if (!rewards[tier]) {
-                continue;
-            }
+        TIER_ORDER.forEach((tier, i) => {
+            if (!rewards[tier]) return;
             shown += 1;
-            const card = el("div", "p3d-seasons__reward" +
-                (this.me && this.me.tier === tier
-                    ? " p3d-seasons__reward--mine" : ""));
-            card.appendChild(
-                el("div", "p3d-seasons__line",
-                    tierName(tier) +
-                    (this.me && this.me.tier === tier
-                        ? " · your tier" : "")));
-            card.appendChild(
-                el("div", "p3d-seasons__line p3d-seasons__dim",
-                    rewardText(rewards[tier])));
-            this.bodyEl.appendChild(card);
-        }
+            const mine = myTier === tier;
+            const done = tierIndex > i;
+            const cell = el("div",
+                `tier${mine ? " cur" : done ? " done" : ""}`);
+            cell.appendChild(el("span", "no", String(i + 1)));
+            const rw = el("div",
+                `rw cut c ce p3d-seasons__reward` +
+                (mine ? " cl p3d-seasons__reward--mine" : ""));
+            setVar(rw, "--g", ".4em");
+            rw.appendChild(protoIcon(this.doc, "crest", 3.4));
+            const tierTitle = el("span", "h",
+                tierName(tier) + (mine ? " · your tier" : ""));
+            setVar(tierTitle, "--z", "1.3em");
+            rw.appendChild(tierTitle);
+            rw.appendChild(el("span",
+                "t sm m p3d-seasons__line p3d-seasons__dim",
+                rewardText(rewards[tier])));
+            if (done) rw.appendChild(protoTag(this.doc, "Passed", "m"));
+            cell.appendChild(rw);
+            track.appendChild(cell);
+        });
         if (shown === 0) {
-            this.bodyEl.appendChild(
-                el("div", "p3d-seasons__line p3d-seasons__dim",
-                    "No tier rewards listed for this season."));
+            this.bodyEl.appendChild(el("div",
+                "t sm m p3d-seasons__line p3d-seasons__dim",
+                "No tier rewards listed for this season."));
+        } else {
+            this.bodyEl.appendChild(track);
         }
 
-        // ---- my place in it ----
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__section", "YOUR SEASON"));
-        if (this.meError || !this.me) {
-            this.bodyEl.appendChild(
-                el("div", "p3d-seasons__line",
-                    "Your season could not be loaded. " +
-                    "The season above is still current."));
-            return;
+        // ---- two columns: earn XP / your season + frames ----
+        const two = el("div", "two");
+        const left = el("div", "c");
+        left.appendChild(protoSec(this.doc, "Earn XP"));
+        const xpList = el("div", "lst");
+        for (const [icon, label, xp] of [
+            ["cueball", "Play any match", XP_PER_MATCH],
+            ["ball8", "Win a match (bonus)", XP_WIN_BONUS]
+        ]) {
+            const row = el("div", "li");
+            const value = el("span", "h lm", `+${xp} XP`);
+            setVar(value, "--z", "1.6em");
+            row.append(protoIcon(this.doc, icon, 3.2),
+                el("span", "f1 nm", label), value);
+            xpList.appendChild(row);
         }
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__line p3d-seasons__line--big",
-                `${tierName(this.me.tier)} · ${this.me.rating ?? "—"} rating`));
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__line p3d-seasons__dim",
-                `Season ${this.me.seasonId || this.season.seasonId || ""}`));
-        const mine = el("div", "p3d-seasons__reward p3d-seasons__reward--mine");
-        mine.appendChild(
-            el("div", "p3d-seasons__line", "Your tier reward at season end"));
-        mine.appendChild(
-            el("div", "p3d-seasons__line p3d-seasons__gold",
-                rewardText(this.me.reward)));
-        this.bodyEl.appendChild(mine);
+        left.appendChild(xpList);
+        left.appendChild(el("p", "t sm m",
+            "Higher stakes earn more XP. XP raises your level, " +
+            "not your rating."));
+        two.appendChild(left);
 
-        // ---- frames already earned (migration 073) ----
-        // Display only, named fields only: season + frame
-        // name. No equip control - that design is Sir's.
-        this.bodyEl.appendChild(
-            el("div", "p3d-seasons__section", "YOUR FRAMES"));
-        const owned = Array.isArray(this.me.ownedFrames)
-            ? this.me.ownedFrames
-                .map((frame) => ownedFrameText(frame))
-                .filter(Boolean)
-            : [];
-        if (owned.length === 0) {
-            this.bodyEl.appendChild(
-                el("div", "p3d-seasons__line p3d-seasons__dim",
+        const right = el("div", "c");
+        right.appendChild(protoSec(this.doc, "Your season"));
+        if (this.meError || !me) {
+            right.appendChild(el("div",
+                "t m p3d-seasons__line",
+                "Your season could not be loaded. " +
+                "The season above is still current."));
+        } else {
+            const mine = el("div",
+                "cut gd pad c p3d-seasons__reward " +
+                "p3d-seasons__reward--mine");
+            mine.appendChild(el("span", "lb",
+                "Your tier reward at season end"));
+            const rewardLine = el("span",
+                "h go p3d-seasons__line p3d-seasons__gold",
+                rewardText(me.reward));
+            setVar(rewardLine, "--z", "1.7em");
+            mine.appendChild(rewardLine);
+            mine.appendChild(el("span", "t sm m",
+                `Season ${me.seasonId || this.season.seasonId || ""}`));
+            right.appendChild(mine);
+
+            right.appendChild(protoSec(this.doc, "YOUR FRAMES"));
+            const owned = Array.isArray(me.ownedFrames)
+                ? me.ownedFrames
+                    .map((frame) => ownedFrameText(frame))
+                    .filter(Boolean)
+                : [];
+            if (owned.length === 0) {
+                right.appendChild(el("div",
+                    "t sm m p3d-seasons__line p3d-seasons__dim",
                     "No season frames yet. Finish a season to " +
                     "earn your tier's profile frame."));
-        } else {
-            for (const line of owned) {
-                const card = el("div", "p3d-seasons__reward");
-                card.appendChild(
-                    el("div", "p3d-seasons__line", line));
-                this.bodyEl.appendChild(card);
+            } else {
+                const list = el("div", "lst");
+                for (const line of owned) {
+                    const row = el("div", "li p3d-seasons__reward");
+                    row.append(protoIcon(this.doc, "crest", 3.6),
+                        el("span", "f1 nm", line),
+                        protoTag(this.doc, "Ended", "m"));
+                    list.appendChild(row);
+                }
+                right.appendChild(list);
             }
         }
+        two.appendChild(right);
+        this.bodyEl.appendChild(two);
     }
+
 
 }

@@ -305,7 +305,7 @@ section("C. ReplaysView list + best-shot clip");
     await empty.refresh();
     check("C8 no matches yet is an honest empty state",
         allText(empty.element)
-            .includes("No recorded matches yet"));
+            .includes("No replays yet"));
 }
 
 section("D. wiring");

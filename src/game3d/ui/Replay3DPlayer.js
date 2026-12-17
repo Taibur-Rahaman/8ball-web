@@ -200,11 +200,14 @@ export default class Replay3DPlayer {
             this.renderer.domElement.style.display = "block";
             this.renderer.domElement.style.width = "100%";
             this.renderer.domElement.style.height = "100%";
+            // Wave 26 B19 chrome: prototype stage framing.
+            this.renderer.domElement.className =
+                "px p3d-replay3d__canvas";
             this.container.appendChild(this.renderer.domElement);
         }
 
         this.scene = new T.Scene();
-        this.scene.background = new T.Color(0x0b0d11);
+        this.scene.background = new T.Color(0x050605);
 
         this.camera = new T.PerspectiveCamera(40, 1.4, 0.1, 100);
         // Tilted broadcast view down the long axis: the whole

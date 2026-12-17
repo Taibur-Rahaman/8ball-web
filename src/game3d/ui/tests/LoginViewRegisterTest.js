@@ -410,7 +410,7 @@ section("H. Google and Facebook buttons: pending, then settled");
     const view = new LoginView({ authClient: auth, document: doc });
     const google = view.socialButtons && view.socialButtons.google;
     const facebook = view.socialButtons && view.socialButtons.facebook;
-    const label = (b) => b.children.map((c) => c.textContent).join(" ");
+    const label = (b) => b.children.map((c) => c.children && c.children.length ? c.children.map((x) => x.textContent).join(" ") : c.textContent).join(" ").replace(/\s+/g, " ").trim();
 
     check("H1 both buttons exist, as plain buttons (never submit)",
         Boolean(google && facebook) &&
@@ -420,7 +420,7 @@ section("H. Google and Facebook buttons: pending, then settled");
     // available - that flash lied on every cold load of an enabled
     // provider. Neutral/loading: name only, disabled, aria-busy.
     check("H2 initially neutral/loading: no SOON, no not-available",
-        label(google) === "Continue with Google" &&
+        label(google) === "G Continue with Google" &&
         label(facebook) === "Continue with Facebook" &&
         !/SOON|not available yet/.test(label(google) + label(facebook)) &&
         google.attributes["aria-label"] === "Continue with Google" &&
@@ -445,8 +445,8 @@ section("H. Google and Facebook buttons: pending, then settled");
     view.setProviderEnabled("google", false);
     view.setProviderEnabled("facebook", false);
     check("H3c settled off: SOON + not-available, tappable again",
-        label(google) === "Continue with Google SOON" &&
-        label(facebook) === "Continue with Facebook SOON" &&
+        label(google) === "G Continue with Google Soon" &&
+        label(facebook) === "Continue with Facebook Soon" &&
         /not available yet/.test(google.attributes["aria-label"]) &&
         google.disabled === false && facebook.disabled === false &&
         google.attributes["aria-busy"] === "false");
@@ -475,16 +475,16 @@ section("H. Google and Facebook buttons: pending, then settled");
     view.onSocial = (id) => socials.push(id);
     view.setProviderEnabled("google", true);
     check("H7b settled on: name only, no SOON, no not-available",
-        label(google) === "Continue with Google" &&
+        label(google) === "G Continue with Google" &&
         google.attributes["aria-label"] === "Continue with Google" &&
         google.disabled === false &&
         google.attributes["aria-busy"] === "false" &&
-        label(facebook) === "Continue with Facebook SOON");
+        label(facebook) === "Continue with Facebook Soon");
     google.fire("click");
     check("H7c ...and a tap hands 'google' to the shell",
         socials.length === 1 && socials[0] === "google");
 
-    const card = view.element.children[0];
+    const card = view.element.children[0].children[1];
     check("H8 the block sits outside both forms, so it shows in either",
         card.children.includes(view.socialEl) &&
         !view.form.children.includes(view.socialEl) &&

@@ -122,7 +122,7 @@ section("A. the friends screen: structure and honesty");
         String(view.card.className).split(/\s+/).includes("p3d-friends__card"));
 
     check("A2 titled FRIENDS, starts loading",
-        allText(view.element).includes("FRIENDS") &&
+        allText(view.element).includes("Friends") &&
         allText(view.element).includes("Loading"));
 
     view.backButton.click();
@@ -529,7 +529,7 @@ section("F. Facebook (2026-12-07)");
     login.socialButtons.google.click();
     check("F8 Google settled off stays SOON and starts nothing",
         socials.length === 1 &&
-        allText(login.socialButtons.google).includes("SOON"));
+        allText(login.socialButtons.google).includes("Soon"));
 }
 
 // ============================================================

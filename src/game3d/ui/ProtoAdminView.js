@@ -1,0 +1,511 @@
+// ============================================================
+// PROTO ADMIN VIEW - Wave 26 B22 (prototype Admin page)
+// ============================================================
+//
+// The prototype Admin screen on the REAL admin config API:
+//   GET  /api/admin/config         -> { success, config }
+//   PUT  /api/admin/config         -> platformFeeBps /
+//                                     aiWinTargetBands / ...
+//   GET  /api/admin/overview       -> stat tiles
+//   GET  /api/admin/config/audit   -> change log
+// The whole /api/admin router sits behind PLATFORM_ADMIN on
+// the server; this view only draws what that API returns and
+// a non-admin token simply gets an honest error state.
+//
+// Wired for real: platform fee % (platformFeeBps) and the AI
+// win-target cap (1 - DIAMOND.min of aiWinTargetBands; the
+// co-founder cap is 90%). Both save explicitly - the
+// prototype applied live, but a money setting should not
+// change on a slider drag.
+//
+// Honest disabled: deposits, payouts, demo top-up and the
+// world-chat level gate have NO admin config key, so their
+// switches are disabled OFF with the reason on the row.
+// Deposits and payouts stay OFF (standing order) - nothing
+// here can turn them on.
+//
+// WIRING NEEDED (coordinator, not done here): AppShell /
+// main3d must register this view behind an admin-only entry
+// and call load() on entry. Construct with
+// { onBack } or inject { adminClient } in tests. The default
+// client uses AuthClient.accessToken + API_BASE, the same
+// pattern as AffiliateClient.
+
+import { ensureProtoTheme } from "./protoTheme.js";
+
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
+
+const BAND_IDS = ["PRACTICE", "BRONZE", "SILVER", "GOLD",
+    "DIAMOND"];
+
+/** AI win-target cap % implied by the bands, or null. */
+export function aiCapPercent(bands) {
+    const min = bands && bands.DIAMOND
+        ? Number(bands.DIAMOND.min) : NaN;
+    if (!Number.isFinite(min) || min <= 0 || min >= 1) {
+        return null;
+    }
+    return Math.round((1 - min) * 100);
+}
+
+/**
+ * Bands with DIAMOND.min set from a cap %, or null when the
+ * cap cannot be expressed without breaking the server's
+ * rules (0 < min < max < 1, DIAMOND.min >= 0.01, bands never
+ * invert). DIAMOND.max is nudged only inside GOLD.max.
+ */
+export function bandsWithAiCap(bands, capPercent) {
+    if (!bands || typeof bands !== "object" ||
+        !Number.isFinite(capPercent)) {
+        return null;
+    }
+    const cap = Math.round(capPercent);
+    if (cap < 1 || cap > 99) {
+        return null;
+    }
+    const out = {};
+    for (const id of BAND_IDS) {
+        const band = bands[id];
+        if (!band || !Number.isFinite(Number(band.min)) ||
+            !Number.isFinite(Number(band.max))) {
+            return null;
+        }
+        out[id] = { min: Number(band.min), max: Number(band.max) };
+    }
+    const min = Math.round((1 - cap / 100) * 10000) / 10000;
+    if (min < 0.01 || min > out.GOLD.min) {
+        return null;
+    }
+    out.DIAMOND.min = min;
+    if (out.DIAMOND.max <= min) {
+        out.DIAMOND.max = Math.min(
+            out.GOLD.max,
+            Math.round((min + 0.05) * 10000) / 10000);
+    }
+    if (out.DIAMOND.max <= out.DIAMOND.min ||
+        out.DIAMOND.max > out.GOLD.max ||
+        out.DIAMOND.max >= 1) {
+        return null;
+    }
+    return out;
+}
+
+/** Prototype fee example line, from the fee alone. */
+export function feeExample(feePercent) {
+    const fee = Number(feePercent);
+    if (!Number.isFinite(fee)) {
+        return "";
+    }
+    const pot = 20;
+    const winner = pot - (pot * fee) / 100;
+    const text = Number.isInteger(winner)
+        ? String(winner) : winner.toFixed(2);
+    return `Example: 1 on 1 at 10 USDT entry pays the ` +
+        `winner ${text} USDT.`;
+}
+
+async function defaultAdminClient() {
+    const [{ API_BASE }, { default: AuthClient }] =
+        await Promise.all([
+            import("../../network/apiConfig.js"),
+            import("../../network/AuthClient.js")
+        ]);
+    const call = async (path, options = {}) => {
+        const token = AuthClient.accessToken;
+        if (!token) {
+            return { ok: false, reason: "UNAUTHENTICATED" };
+        }
+        try {
+            const response = await fetch(
+                `${API_BASE}/admin${path}`, {
+                    ...options,
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        ...(options.body
+                            ? { "Content-Type":
+                                "application/json" }
+                            : {})
+                    }
+                });
+            const payload = await response.json()
+                .catch(() => null);
+            if (!response.ok || !payload || !payload.success) {
+                return {
+                    ok: false,
+                    status: response.status,
+                    reason: (payload && payload.error) ||
+                        "REQUEST_FAILED"
+                };
+            }
+            return { ok: true, ...payload };
+        } catch {
+            return { ok: false, reason: "NETWORK" };
+        }
+    };
+    return {
+        getConfig: () => call("/config"),
+        getOverview: () => call("/overview"),
+        getAudit: () => call("/config/audit"),
+        putConfig: (change) => call("/config", {
+            method: "PUT",
+            body: JSON.stringify(change)
+        })
+    };
+}
+
+const CSS = `
+.px.p3d-admin { color: #EDEFE8; padding: 18px;
+    font-family: "Barlow", system-ui, sans-serif;
+    background: radial-gradient(70% 60% at 50% -20%,
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+    min-height: 100%; box-sizing: border-box; }
+.p3d-admin__title { font: 800 38px/1 "Barlow Condensed", sans-serif;
+    text-transform: uppercase; letter-spacing: 0.03em; }
+.p3d-admin__tiles { display: grid; gap: 12px; margin: 14px 0;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.p3d-admin__cols { display: grid; gap: 18px;
+    grid-template-columns: 1fr 1fr; align-items: start; }
+@media (max-width: 760px) {
+    .p3d-admin__cols { grid-template-columns: 1fr; }
+}
+.p3d-admin__slider { width: 100%; accent-color: #C6FF5A;
+    min-height: 44px; }
+.p3d-admin__switchrow { display: flex; justify-content: space-between;
+    align-items: center; gap: 14px; padding: 12px 0;
+    border-bottom: 1px solid rgba(237,239,232,0.16); }
+.p3d-admin__switchrow:last-child { border-bottom: 0; }
+.p3d-admin__status { margin: 10px 0; color: #A3AC9C; }
+.p3d-admin__status--bad { color: #FF7A7A; }
+.p3d-admin__status--good { color: #C6FF5A; }
+`;
+
+const STYLE_ID = "pool3d-admin-style";
+
+function ensureStyle(doc) {
+    if (!doc || typeof doc.getElementById !== "function" ||
+        doc.getElementById(STYLE_ID)) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (doc.head || doc.body).appendChild(style);
+}
+
+export default class ProtoAdminView {
+
+    /**
+     * @param {object} [options]
+     * @param {object} [options.adminClient] - injected;
+     *   getConfig/getOverview/getAudit/putConfig
+     * @param {Function} [options.onBack]
+     * @param {object} [options.document]
+     */
+    constructor(options = {}) {
+        const {
+            adminClient = null,
+            onBack = null,
+            document: doc = (typeof document !== "undefined"
+                ? document : null)
+        } = options;
+        this.adminClient = adminClient;
+        this.onBack = onBack;
+        this.doc = doc;
+        this.config = null;
+        this.overview = null;
+        this.audit = null;
+        this.state = "idle";
+        this.status = "";
+        this.statusKind = "";
+        this.element = null;
+        if (this.doc) {
+            ensureProto(this.doc);
+            ensureStyle(this.doc);
+            this.element = this._el("div", "px p3d-admin");
+            this._render();
+        }
+    }
+
+    _el(tag, className, text) {
+        const node = this.doc.createElement(tag);
+        if (className) {
+            node.className = className;
+        }
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+        return node;
+    }
+
+    async _client() {
+        if (!this.adminClient) {
+            this.adminClient = await defaultAdminClient();
+        }
+        return this.adminClient;
+    }
+
+    async load() {
+        this.state = "loading";
+        this._render();
+        const client = await this._client();
+        const [config, overview, audit] = await Promise.all([
+            client.getConfig(),
+            client.getOverview
+                ? client.getOverview()
+                : { ok: false },
+            client.getAudit ? client.getAudit() : { ok: false }
+        ]);
+        if (!config || !config.ok) {
+            this.state = "error";
+            this.status = config &&
+                config.reason === "UNAUTHENTICATED"
+                ? "Sign in with an admin account to open this."
+                : "Admin config could not be loaded. " +
+                    "This page needs a platform admin account.";
+            this.statusKind = "bad";
+            this._render();
+            return null;
+        }
+        this.config = config.config || {};
+        this.overview = overview && overview.ok
+            ? overview : null;
+        this.audit = audit && audit.ok &&
+            Array.isArray(audit.audit) ? audit.audit : null;
+        this.state = "ready";
+        this._render();
+        return this.config;
+    }
+
+    async _save(change, label) {
+        const client = await this._client();
+        const result = await client.putConfig(change);
+        if (!result || !result.ok) {
+            this.status = `${label} could not be saved: ` +
+                `${(result && result.reason) || "error"}`;
+            this.statusKind = "bad";
+            this._render();
+            return false;
+        }
+        if (result.config) {
+            this.config = result.config;
+        }
+        this.status = `${label} saved.`;
+        this.statusKind = "good";
+        this._render();
+        return true;
+    }
+
+    _switchRow(name, sub) {
+        const row = this._el("div", "p3d-admin__switchrow");
+        const label = this._el("span", "c");
+        label.append(
+            this._el("span", "h", name),
+            this._el("span", "t m", sub));
+        const sw = this._el("button", "sw");
+        sw.type = "button";
+        sw.disabled = true;
+        sw.setAttribute?.("role", "switch");
+        sw.setAttribute?.("aria-label", name);
+        sw.setAttribute?.("aria-checked", "false");
+        row.append(label, sw);
+        return row;
+    }
+
+    _render() {
+        if (!this.element) {
+            return;
+        }
+        const el = (t, c, x) => this._el(t, c, x);
+        this.element.replaceChildren();
+
+        const head = el("div", "r");
+        head.appendChild(el("div", "p3d-admin__title", "Admin"));
+        if (typeof this.onBack === "function") {
+            const back = el("button", "b q", "Back");
+            back.type = "button";
+            back.addEventListener("click", () => this.onBack());
+            head.appendChild(back);
+        }
+        this.element.appendChild(head);
+        this.element.appendChild(el("p", "note",
+            "Admin only. Fee and AI cap save to the live " +
+            "platform config. Deposits and payouts stay off."));
+
+        if (this.status) {
+            this.element.appendChild(el("div",
+                "p3d-admin__status" +
+                (this.statusKind
+                    ? ` p3d-admin__status--${this.statusKind}`
+                    : ""),
+                this.status));
+        }
+
+        if (this.state === "loading" || this.state === "idle") {
+            this.element.appendChild(el("div", "emp",
+                "Loading admin config…"));
+            return;
+        }
+        if (this.state === "error" || !this.config) {
+            return;
+        }
+
+        // Stat tiles from the real overview, labelled as sent.
+        const o = this.overview || {};
+        const tiles = el("div", "p3d-admin__tiles");
+        const tile = (value, label) => {
+            const node = el("div", "st");
+            node.append(
+                el("span", "n",
+                    value === null || value === undefined
+                        ? "—" : String(value)),
+                el("span", "t m", label));
+            tiles.appendChild(node);
+        };
+        tile(o.players && o.players.online, "Online now");
+        tile(o.matches && o.matches.live, "Matches live");
+        tile(o.matches && o.matches.finished24h,
+            "Matches finished (24h)");
+        tile(o.fees && o.fees.settled, "Fees settled (count)");
+        this.element.appendChild(tiles);
+
+        const cols = el("div", "p3d-admin__cols");
+        const money = el("div", "cut");
+        const gameplay = el("div", "cut");
+        cols.append(money, gameplay);
+        this.element.appendChild(cols);
+
+        // ---- Money: fee slider (real) + rails (disabled) ----
+        money.appendChild(el("div", "sec", "Money"));
+        const feeBps = Number.isFinite(this.config.platformFeeBps)
+            ? this.config.platformFeeBps : 1000;
+        const feePct = Math.round(feeBps / 100);
+        const feeRow = el("div", "r");
+        feeRow.append(
+            el("span", "h", "Platform fee"),
+            el("span", "h", `${feePct}%`));
+        money.appendChild(feeRow);
+        const feeSlider = el("input", "p3d-admin__slider");
+        feeSlider.type = "range";
+        feeSlider.min = "0";
+        feeSlider.max = "20";
+        feeSlider.step = "1";
+        feeSlider.value = String(Math.min(20, feePct));
+        feeSlider.setAttribute?.("aria-label", "Platform fee %");
+        money.appendChild(feeSlider);
+        const feeNote = el("p", "t m", feeExample(feePct));
+        money.appendChild(feeNote);
+        feeSlider.addEventListener?.("input", () => {
+            feeNote.textContent =
+                feeExample(Number(feeSlider.value));
+            feeRow.children[1].textContent =
+                `${feeSlider.value}%`;
+        });
+        const feeSave = el("button", "b l", "Save fee");
+        feeSave.type = "button";
+        feeSave.addEventListener("click", () => this._save(
+            { platformFeeBps: Number(feeSlider.value) * 100 },
+            "Platform fee"));
+        money.appendChild(feeSave);
+        this.feeSlider = feeSlider;
+
+        money.appendChild(this._switchRow("Deposits",
+            "Real USDT on TRC-20. Off - no admin switch " +
+            "exists yet, and deposits stay off until live " +
+            "payments are verified."));
+        money.appendChild(this._switchRow("Payouts",
+            "Withdrawal requests, reviewed by hand. Off - " +
+            "no admin switch exists yet."));
+        money.appendChild(this._switchRow("Demo top-up",
+            "Play money for testers. Controlled outside " +
+            "this config - no admin switch exists yet."));
+
+        // ---- Gameplay: AI cap (real) + gate (disabled) ----
+        gameplay.appendChild(el("div", "sec", "Gameplay"));
+        const bands = this.config.aiWinTargetBands;
+        const cap = aiCapPercent(bands);
+        const capRow = el("div", "r");
+        capRow.append(
+            el("span", "h", "AI win-target cap"),
+            el("span", "h", cap === null ? "—" : `${cap}%`));
+        gameplay.appendChild(capRow);
+        gameplay.appendChild(el("p", "t m",
+            "Ceiling on the win rate the computer opponent " +
+            "aims for."));
+        const capSlider = el("input", "p3d-admin__slider");
+        capSlider.type = "range";
+        capSlider.min = "0";
+        capSlider.max = "100";
+        capSlider.step = "5";
+        capSlider.value = String(cap === null ? 90 : cap);
+        capSlider.disabled = cap === null;
+        capSlider.setAttribute?.("aria-label",
+            "AI win-target cap %");
+        gameplay.appendChild(capSlider);
+        capSlider.addEventListener?.("input", () => {
+            capRow.children[1].textContent =
+                `${capSlider.value}%`;
+        });
+        const capSave = el("button", "b l", "Save AI cap");
+        capSave.type = "button";
+        capSave.disabled = cap === null;
+        capSave.addEventListener("click", () => {
+            const next = bandsWithAiCap(
+                bands, Number(capSlider.value));
+            if (!next) {
+                this.status = "That cap cannot be set with " +
+                    "the current win-target bands - the " +
+                    "bands would invert. Nothing was saved.";
+                this.statusKind = "bad";
+                this._render();
+                return;
+            }
+            this._save({ aiWinTargetBands: next },
+                "AI win-target cap");
+        });
+        gameplay.appendChild(capSave);
+        this.capSlider = capSlider;
+
+        gameplay.appendChild(this._switchRow(
+            "World chat level gate",
+            "No admin switch exists yet."));
+        const kv = (label, value) => {
+            const row = el("div", "kv");
+            row.append(
+                el("span", "t m", label),
+                el("span", "h", value));
+            gameplay.appendChild(row);
+        };
+        kv("Shot clock", "30 s, all modes");
+        kv("Deposits / payouts", "Off");
+
+        // ---- Change log (real audit, honest empty) ----
+        this.element.appendChild(el("div", "sec", "Change log"));
+        if (!this.audit || this.audit.length === 0) {
+            this.element.appendChild(el("div", "emp",
+                "No config changes recorded yet."));
+        } else {
+            for (const entry of this.audit.slice(0, 20)) {
+                const row = el("div", "li");
+                const when = entry && (entry.createdAt ||
+                    entry.at || entry.changedAt);
+                row.append(
+                    el("span", null,
+                        String((entry && (entry.key ||
+                            entry.field || entry.action)) ||
+                            "config")),
+                    el("span", "t m",
+                        when ? String(when) : ""));
+                this.element.appendChild(row);
+            }
+        }
+    }
+}

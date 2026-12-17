@@ -1,4 +1,5 @@
 import { formatUsdt } from "../../shared/money.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
 // TOURNAMENT LOBBY VIEW
@@ -204,6 +205,23 @@ const CSS = `
     .p3d-tour__actions .p3d-btn { min-height: 44px; }
     .p3d-tour__head .p3d-btn { min-height: 44px; }
 }
+
+/* Wave 26 B15: prototype tournament page (lobby half). */
+.px.p3d-tour { display:flex; flex-direction:column; }
+.px:not(.P) .pst { display:none; }
+.px.p3d-tour .p3d-over__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; display:flex; flex-direction:column; overflow:hidden; }
+.px .p3d-tour__grid { display:flex; flex-direction:column; gap:.4em; margin:0; }
+.px .p3d-tour__card { border:0; border-radius:0; padding:.7em 1em; background:rgba(237,239,232,.05); }
+.px .p3d-tour__card--featured { padding:1.2em; }
+.px .p3d-tour__name { font:800 2.4em/1 var(--fc); text-transform:uppercase; color:var(--tx); }
+.px .p3d-tour__badge { border-radius:2px; font:700 1.05em/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; padding:.35em .5em; }
+.px .p3d-tour__meta { display:flex; gap:1.4em; flex-wrap:wrap; }
+.px .p3d-tour__label { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
+.px .p3d-tour__value { font:800 1.8em/1 var(--fc); color:var(--tx); }
+.px .p3d-tour__value--gold { color:var(--go); }
+.px .p3d-tour__status, .px .p3d-tour__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); padding:0; text-align:left; }
+.px .p3d-tour__error { color:var(--rd); }
+.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 `;
 
 function ensureStyle(doc) {
@@ -303,6 +321,8 @@ export default class TournamentLobbyView {
             onBack = null,
             onOpen = null,
             onRegistered = null,
+            wallet = null,
+            onWallet = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -321,6 +341,8 @@ export default class TournamentLobbyView {
         // Unwired, the card falls back to the direct register()
         // it has always used.
         this.onConfirmJoin = options.onConfirmJoin || null;
+        this.wallet = wallet;
+        this.onWallet = onWallet;
 
         this.doc = doc;
 
@@ -359,47 +381,69 @@ export default class TournamentLobbyView {
 
     }
 
+    _walletPill() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const pill = el(typeof this.onWallet === "function"
+            ? "button" : "span", "r wm");
+        pill.setAttribute?.("aria-label", "Wallet");
+        pill.type = "button";
+        const w = this.wallet;
+        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+            if (w.usdt !== undefined) {
+                pill.appendChild(el("span", "am u", String(w.usdt)));
+            }
+            if (w.coins !== undefined) {
+                pill.appendChild(el("span", "am", String(w.coins)));
+            }
+        } else {
+            pill.appendChild(el("span", "am", "Wallet"));
+        }
+        if (typeof this.onWallet === "function") {
+            pill.addEventListener("click", () => this.onWallet());
+        }
+        this.walletPill = pill;
+        return pill;
+    }
+
     _build() {
 
         ensureStyle(this.doc);
+        ensureProtoTheme();
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.element = el("div", "p3d-over p3d-over--show p3d-tour");
-
+        this.element = el("div",
+            "px ly pg bgx p3d-over p3d-over--show p3d-tour");
+        if (typeof window !== "undefined") {
+            this._unwatchProtoFit = watchProtoFit(this.element);
+        }
         this.card = el("div", "p3d-over__card");
 
-        const head = el("div", "p3d-tour__head");
-
-        // Same header as the other pages (2026-12-08): a small line
-        // over the title.
-        const titles = el("div");
-
-        titles.append(
-            el("div", "p3d-tour__eyebrow", "KNOCKOUT BRACKETS"),
-            el("div", "p3d-tour__title", "TOURNAMENTS"));
-
-        head.appendChild(titles);
-
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
+        const head = el("header", "pt");
+        this.backButton = el("button", "bk cut", "\u2039 Back");
         this.backButton.type = "button";
-
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
                 this.onBack();
             }
         });
-
-        head.appendChild(this.backButton);
-
-        this.grid = el("div", "p3d-tour__grid");
+        head.append(this.backButton,
+            el("h1", "h p3d-tour__title", "Tournament"),
+            el("span", "f1"), this._walletPill());
 
         this.status = el("div", "p3d-tour__status", "");
+        this.status.setAttribute?.("aria-live", "polite");
+        this.featuredEl = el("div", "c");
+        this.comingSection = el("div", "sec");
+        this.comingSection.appendChild(
+            el("span", "h", "Coming up"));
+        this.grid = el("div", "lst p3d-tour__grid");
 
-        this.card.append(head, this.status, this.grid);
-
+        const body = el("div", "pbd");
+        body.append(this.status, this.featuredEl,
+            this.comingSection, this.grid);
+        this.card.append(head, body);
         this.element.appendChild(this.card);
-
         this._render();
 
     }
@@ -554,6 +598,11 @@ export default class TournamentLobbyView {
         const el = (t, c, x) => this._el(t, c, x);
 
         this.grid.replaceChildren();
+        if (this.featuredEl) this.featuredEl.replaceChildren();
+        if (this.comingSection) {
+            this.comingSection.style.display =
+                this.tournaments.length > 1 ? "" : "none";
+        }
 
         if (this.state === "loading") {
             this.status.className = "p3d-tour__status";
@@ -579,10 +628,11 @@ export default class TournamentLobbyView {
 
         if (this.tournaments.length === 0) {
 
-            const empty = el(
-                "div", "p3d-tour__empty",
-                "No tournaments are open right now."
-            );
+            const empty = el("div", "emp");
+            empty.append(
+                el("div", "h", "No tournaments"),
+                el("div", "t m p3d-tour__empty",
+                    "No tournaments are open right now."));
 
             this.grid.appendChild(empty);
 
@@ -590,9 +640,14 @@ export default class TournamentLobbyView {
 
         }
 
-        for (const tournament of this.tournaments) {
-            this.grid.appendChild(this._buildCard(tournament));
-        }
+        this.tournaments.forEach((tournament, i) => {
+            const card = this._buildCard(tournament, i === 0);
+            if (i === 0 && this.featuredEl) {
+                this.featuredEl.appendChild(card);
+            } else {
+                this.grid.appendChild(card);
+            }
+        });
 
     }
 
@@ -636,7 +691,7 @@ export default class TournamentLobbyView {
 
     }
 
-    _buildCard(tournament) {
+    _buildCard(tournament, featured = false) {
 
         const el = (t, c, x) => this._el(t, c, x);
 
@@ -645,8 +700,15 @@ export default class TournamentLobbyView {
 
         const card = el(
             "div",
-            "p3d-tour__card" + (mine ? " p3d-tour__card--mine" : "")
+            (featured
+                ? "cut gd pad r wr p3d-tour__card " +
+                  "p3d-tour__card--featured"
+                : "li p3d-tour__card") +
+            (mine ? " p3d-tour__card--mine" : "")
         );
+        if (featured) {
+            card.appendChild(el("span", "h go", "\u265b"));
+        }
 
         card.appendChild(el(
             "div", "p3d-tour__name", tournament.name || "Tournament"));
@@ -655,21 +717,21 @@ export default class TournamentLobbyView {
 
         card.appendChild(el(
             "div",
-            `p3d-tour__badge p3d-tour__badge--${display.tone}`,
+            `tg k p3d-tour__badge p3d-tour__badge--${display.tone}`,
             mine ? `${display.label} · ENTERED` : display.label
         ));
 
-        const meta = el("div", "p3d-tour__meta");
+        const meta = el("div", "r wr p3d-tour__meta");
 
         const cell = (label, value, gold) => {
 
-            const wrap = el("div", "p3d-tour__cell");
+            const wrap = el("div", "c p3d-tour__cell");
 
-            wrap.appendChild(el("span", "p3d-tour__label", label));
+            wrap.appendChild(el("span", "lb p3d-tour__label", label));
 
             wrap.appendChild(el(
                 "span",
-                "p3d-tour__value" +
+                "h p3d-tour__value" +
                 (gold ? " p3d-tour__value--gold" : ""),
                 value
             ));
@@ -706,7 +768,7 @@ export default class TournamentLobbyView {
 
         card.appendChild(meta);
 
-        const actions = el("div", "p3d-tour__actions");
+        const actions = el("div", "r wr p3d-tour__actions");
 
         const submitting = this._registering.has(tournament.id);
 
@@ -719,7 +781,7 @@ export default class TournamentLobbyView {
 
         const joinButton = el(
             "button",
-            "p3d-btn p3d-tour__join" +
+            "b s l p3d-btn p3d-tour__join" +
             (canJoin ? "" : " p3d-btn--disabled"),
             submitting
                 ? "JOINING…"
@@ -768,7 +830,7 @@ export default class TournamentLobbyView {
 
         actions.appendChild(joinButton);
 
-        const viewButton = el("button", "p3d-btn", "VIEW");
+        const viewButton = el("button", "b s q p3d-btn", "VIEW");
         viewButton.type = "button";
 
         viewButton.addEventListener("click", () => {

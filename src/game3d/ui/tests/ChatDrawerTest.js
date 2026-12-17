@@ -167,7 +167,8 @@ drawer.open("friends");
 await new Promise((r) => setTimeout(r, 0));
 await drawer.openDm("Mina");
 check("F1 opening a thread renders it + marks read",
-    allText(drawer.panes.friends).includes("Mina: dm hello") &&
+    allText(drawer.panes.friends).includes("Mina:") &&
+    allText(drawer.panes.friends).includes("dm hello") &&
     calls.some((c) => c[0] === "dm-open" && c[1] === "Mina") &&
     calls.some((c) => c[0] === "dm-read" && c[1] === "Mina") &&
     drawer.dmUnread === 0);
@@ -175,7 +176,8 @@ await drawer.sendDm("hi back");
 check("F2 send posts to the open friend + renders mine",
     calls.some((c) => c[0] === "dm-send" && c[1] === "Mina" &&
         c[2] === "hi back") &&
-    allText(drawer.panes.friends).includes("You: hi back"));
+    allText(drawer.panes.friends).includes("You:") &&
+    allText(drawer.panes.friends).includes("hi back"));
 await drawer.reportDm("dm1");
 check("F3 report wires the received message id",
     calls.some((c) => c[0] === "dm-report" && c[1] === "dm1") &&

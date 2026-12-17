@@ -1,3 +1,5 @@
+import { ensureProtoTheme } from "./protoTheme.js";
+
 // ============================================================
 // TOURNAMENT BRACKET - the board, and nothing else
 // ============================================================
@@ -231,6 +233,28 @@ const CSS = `
     font: 600 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.55);
 }
+
+/* Wave 26 B15 bracket: prototype .bkt/.rnd/.mtc over the
+   server board. Scores are not in the persisted bracket, so
+   no score figure is invented. */
+.px .p3d-tdet__tree { gap:2.4em; padding:.4em .2em 1em; min-height:22em; }
+.px .p3d-tdet__round { width:18em; gap:1em; }
+.px .p3d-tdet__round-name { font:800 1.5em/1 var(--fc); letter-spacing:.03em; text-transform:uppercase; color:var(--tx); padding:0; text-align:left; }
+.px .p3d-tdet__cells { justify-content:space-around; gap:1em; }
+.px .p3d-tdet__cell { min-height:0; padding:0; }
+.px .p3d-tdet__cell--feeds::after, .px .p3d-tdet__cell--fed::before { display:none; }
+.px .p3d-tdet__node { border:0; border-radius:0; background:transparent; overflow:visible; }
+.px .p3d-tdet__slot { padding:.55em .8em; font:700 1.3em/1 var(--fb); color:var(--tx); gap:.6em; justify-content:flex-start; }
+.px .p3d-tdet__slot + .p3d-tdet__slot { border-top:1px solid var(--ln); }
+.px .p3d-tdet__slot--won { color:var(--li); background:transparent; }
+.px .p3d-tdet__slot--lost { color:var(--mu); opacity:1; }
+.px .p3d-tdet__slot--tbd { color:var(--mu); opacity:1; font-style:normal; }
+.px .p3d-tdet__seed { font:700 1.05em/1 var(--fb); color:var(--mu); margin-left:auto; }
+.px .p3d-tdet__cup { border:0; border-radius:0; background:transparent; }
+.px .p3d-tdet__cup-name { font:700 1.3em/1 var(--fb); color:var(--mu); }
+.px .p3d-tdet__cup--won .p3d-tdet__cup-name { color:var(--go); }
+.px .p3d-tdet__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
+.px .p3d-tdet__road { border:0; border-radius:0; background:rgba(237,239,232,.05); }
 `;
 
 /** Injects the board's rules once per document. */
@@ -326,8 +350,9 @@ export default class TournamentBracket {
         }
 
         ensureBracketStyle(this.doc);
+        ensureProtoTheme();
 
-        this.element = this._el("div", "p3d-tdet__rounds");
+        this.element = this._el("div", "px p3d-tdet__rounds");
 
     }
 
@@ -382,7 +407,7 @@ export default class TournamentBracket {
             bracket.matches.length === 0) {
 
             this.element.appendChild(
-                this._el("div", "p3d-tdet__empty", emptyText));
+                this._el("div", "emp p3d-tdet__empty", emptyText));
 
             return this.element;
 
@@ -471,7 +496,7 @@ export default class TournamentBracket {
         }
 
         // ---- the tree ----
-        const tree = this._el("div", "p3d-tdet__tree");
+        const tree = this._el("div", "bkt p3d-tdet__tree");
         let focus = null;
 
         for (let round = 1; round <= totalRounds; round += 1) {
@@ -483,15 +508,15 @@ export default class TournamentBracket {
                 continue;
             }
 
-            const column = this._el("div", "p3d-tdet__round");
+            const column = this._el("div", "rnd p3d-tdet__round");
 
             column.appendChild(this._el(
                 "div",
-                "p3d-tdet__round-name",
+                "h p3d-tdet__round-name",
                 roundLabel(round, totalRounds)
             ));
 
-            const cells = this._el("div", "p3d-tdet__cells");
+            const cells = this._el("div", "rm p3d-tdet__cells");
 
             for (const node of nodes) {
 
@@ -502,7 +527,7 @@ export default class TournamentBracket {
                     winnerOf(node) === userId;
 
                 const cell = this._el("div",
-                    "p3d-tdet__cell" +
+                    "mw p3d-tdet__cell" +
                     (round < totalRounds ? " p3d-tdet__cell--feeds" : "") +
                     (round > 1 ? " p3d-tdet__cell--fed" : "") +
                     (mine ? " p3d-tdet__cell--mine" : "") +
@@ -525,17 +550,18 @@ export default class TournamentBracket {
         // The champion's place: a name once the server has named one.
         {
             const column = this._el("div",
-                "p3d-tdet__round p3d-tdet__round--cup");
+                "rnd p3d-tdet__round p3d-tdet__round--cup");
             column.appendChild(this._el(
-                "div", "p3d-tdet__round-name", "CHAMPION"));
+                "div", "h p3d-tdet__round-name", "CHAMPION"));
 
-            const cells = this._el("div", "p3d-tdet__cells");
+            const cells = this._el("div", "rm p3d-tdet__cells");
             const cell = this._el("div",
-                "p3d-tdet__cell p3d-tdet__cell--fed");
+                "mw p3d-tdet__cell p3d-tdet__cell--fed");
             const cup = this._el("div",
-                "p3d-tdet__cup" + (champion ? " p3d-tdet__cup--won" : ""));
+                "cut pad c ce p3d-tdet__cup" +
+                (champion ? " gd p3d-tdet__cup--won" : ""));
 
-            cup.appendChild(this._el("div", "p3d-tdet__cup-icon", "🏆"));
+            cup.appendChild(this._el("div", "h go p3d-tdet__cup-icon", "\u265b"));
             cup.appendChild(this._el("div", "p3d-tdet__cup-name",
                 champion ? this._nameFor(champion) : "To be decided"));
 
@@ -596,7 +622,8 @@ export default class TournamentBracket {
 
         const wrap = el(
             "div",
-            "p3d-tdet__node" + (mine ? " p3d-tdet__node--mine" : "")
+            "mtc cut p3d-tdet__node" +
+            (mine ? " mine p3d-tdet__node--mine" : "")
         );
 
         // `resolved` and the winner are the server's. This does
@@ -631,7 +658,12 @@ export default class TournamentBracket {
             if (!userId) {
 
                 row.className += " p3d-tdet__slot--tbd";
-                row.appendChild(el("span", "p3d-tdet__who", "TBD"));
+                const blank = el("span", "cut avw");
+                blank.style = blank.style || {};
+                blank.style["--s"] = "2.4em";
+                row.append(blank,
+                    el("span", "m p3d-tdet__who",
+                        "To be decided"));
 
                 return row;
 
@@ -640,8 +672,8 @@ export default class TournamentBracket {
             if (node.resolved) {
 
                 row.className += nodeWinner === userId
-                    ? " p3d-tdet__slot--won"
-                    : " p3d-tdet__slot--lost";
+                    ? " wn p3d-tdet__slot--won"
+                    : " ls p3d-tdet__slot--lost";
 
             }
 
@@ -649,8 +681,20 @@ export default class TournamentBracket {
                 row.className += " p3d-tdet__slot--me";
             }
 
+            const av = el("span", "cut avw",
+                (this._nameFor(userId) || "P").slice(0, 1)
+                    .toUpperCase());
+            av.style = av.style || {};
+            av.style["--s"] = "2.4em";
+            av.style.textAlign = "center";
+            row.appendChild(av);
             row.appendChild(el(
                 "span", "p3d-tdet__who", this._nameFor(userId)));
+            if (node.live === true ||
+                    node.status === "PLAYING" ||
+                    node.status === "IN_PROGRESS") {
+                row.appendChild(el("span", "tg v", "Live"));
+            }
 
             const seed = this._seedFor(userId);
 

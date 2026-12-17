@@ -403,7 +403,7 @@ section("G. the slot at the top of the lobby");
 
     check("G1 the first thing in the lobby is an empty slot (hidden while empty)",
         Boolean(slot) && slot === lobby.bannerSlot &&
-        slot.className === "p3d-lobby__banner" && slot.children.length === 0);
+        slot.className.includes("p3d-lobby__banner") && slot.children.length === 0);
 
     const { prompt } = makePrompt({ nav: NAV.iphone });
 

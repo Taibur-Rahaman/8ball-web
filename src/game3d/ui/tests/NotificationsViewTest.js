@@ -436,7 +436,7 @@ section("D. wiring: views, menus, main3d");
     check("D10 the bottom menu shows on its page, and its " +
         "BACK TO LOBBY button is hidden like the other pages",
         /\[VIEW\.NOTIFICATIONS\]: "more"/.test(main) &&
-        /seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView\]\)/.test(main));
+        /seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView, venuesView\]\)/.test(main));
     // 2026-12-15: registration without mounting shipped this
     // page unreachable. Pin the mount itself.
     check("D11 main3d mounts the view into the container",

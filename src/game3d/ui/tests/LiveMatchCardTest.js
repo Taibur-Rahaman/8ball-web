@@ -160,7 +160,7 @@ console.log("D. the card itself (fake DOM, fake ticker)");
     tickFn();
     check("D6 at zero the card hides and expiry fires once",
         !view.isOpen &&
-        view.element.className === "p3d-live-match" &&
+        view.element.className === "px p3d-live-match" &&
         expired.length === 1 && expired[0] === "match-1" &&
         tickFn === null);
 

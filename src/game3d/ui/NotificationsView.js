@@ -1,4 +1,5 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
 // NOTIFICATIONS VIEW (2026-12-13, plan P5)
@@ -156,6 +157,22 @@ const CSS = `
     .p3d-notifications__title { font-size: 28px; }
     .p3d-notifications .p3d-btn { min-height: 44px; }
 }
+
+/* Wave 26 B16: prototype mail page over the real list. */
+.px.p3d-notifications { display:flex; flex-direction:column; }
+.px:not(.P) .pst { display:none; }
+.px .p3d-notifications__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; overflow:hidden; }
+.px .p3d-notifications__list { gap:.4em; padding:0; }
+.px .p3d-notifications__item { border:0; border-radius:0; padding:.7em 1em; background:rgba(237,239,232,.05); font:600 1.3em/1.35 var(--fb); }
+.px .p3d-notifications__item--unread { box-shadow:inset 2px 0 0 var(--go); }
+.px .p3d-notifications__kind { font:700 1.15em/1 var(--fc); letter-spacing:.08em; color:var(--mu); }
+.px .p3d-notifications__item--unread .p3d-notifications__kind { color:var(--li); }
+.px .p3d-notifications__body { margin:0; }
+.px .p3d-notifications__time { font-size:1.15em; color:var(--mu); margin:0; }
+.px .p3d-notifications__badge { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
+.px .p3d-notifications__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
+.px .p3d-notifications__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
+.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 `;
 
 function ensureStyle(doc) {
@@ -269,6 +286,33 @@ export function isUnread(notification) {
     return Boolean(notification) && !notification.readAt;
 }
 
+/** B16 mail tab for a kind. Pure. */
+export function mailCategory(kind) {
+    switch (kind) {
+        case "SEASON_REWARD":
+        case "AFFILIATE_FIRST_MATCH":
+            return "rewards";
+        case "FRIEND_REQUEST":
+        case "FRIEND_ACCEPTED":
+        case "CLUB_CHALLENGE":
+            return "social";
+        case "CHALLENGE_JOINED":
+        case "CHALLENGE_STARTING":
+        case "CHALLENGE_INVITED":
+        case "YOUR_TURN":
+            return "events";
+        default:
+            return "all";
+    }
+}
+
+export const MAIL_TABS = Object.freeze([
+    Object.freeze({ id: "all", label: "All" }),
+    Object.freeze({ id: "rewards", label: "Rewards" }),
+    Object.freeze({ id: "social", label: "Social" }),
+    Object.freeze({ id: "events", label: "Events" })
+]);
+
 export default class NotificationsView {
 
     /**
@@ -288,6 +332,8 @@ export default class NotificationsView {
             getSocket = null,
             onBack = null,
             onNavigate = null,
+            wallet = null,
+            onWallet = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -296,6 +342,10 @@ export default class NotificationsView {
         this.getSocket = getSocket;
         this.onBack = onBack;
         this.onNavigate = onNavigate;
+        this.wallet = wallet;
+        this.onWallet = onWallet;
+        this.tab = "all";
+        this.selectedId = null;
         this.doc = doc;
 
         this.notifications = [];
@@ -325,49 +375,130 @@ export default class NotificationsView {
         return node;
     }
 
+    _walletPill() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const pill = el(typeof this.onWallet === "function"
+            ? "button" : "span", "r wm");
+        pill.setAttribute?.("aria-label", "Wallet");
+        pill.type = "button";
+        const w = this.wallet;
+        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+            if (w.usdt !== undefined) {
+                pill.appendChild(el("span", "am u", String(w.usdt)));
+            }
+            if (w.coins !== undefined) {
+                pill.appendChild(el("span", "am", String(w.coins)));
+            }
+        } else {
+            pill.appendChild(el("span", "am", "Wallet"));
+        }
+        if (typeof this.onWallet === "function") {
+            pill.addEventListener("click", () => this.onWallet());
+        }
+        this.walletPill = pill;
+        return pill;
+    }
+
+    _tabs() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const tabs = el("div", "tb");
+        tabs.setAttribute?.("role", "tablist");
+        for (const tab of MAIL_TABS) {
+            const b = el("button",
+                "p3d-notifications__tab" +
+                (this.tab === tab.id ? " on" : ""), tab.label);
+            b.type = "button";
+            b.setAttribute?.("role", "tab");
+            b.setAttribute?.("aria-selected",
+                this.tab === tab.id ? "true" : "false");
+            b.addEventListener("click", () => {
+                this.tab = tab.id;
+                this._buildChromeTabs();
+                this._renderNotifications(this.notifications);
+            });
+            tabs.appendChild(b);
+            (this.tabButtons ||= {})[tab.id] =
+                this.tabButtons[tab.id] || b;
+            if (!this._tabButtonSets) this._tabButtonSets = {};
+            (this._tabButtonSets[tab.id] ||= []).push(b);
+        }
+        return tabs;
+    }
+
+    _buildChromeTabs() {
+        for (const tab of MAIL_TABS) {
+            for (const b of this._tabButtonSets?.[tab.id] || []) {
+                b.className = "p3d-notifications__tab" +
+                    (this.tab === tab.id ? " on" : "");
+                b.setAttribute?.("aria-selected",
+                    this.tab === tab.id ? "true" : "false");
+            }
+        }
+    }
+
     _build() {
         ensureStyle(this.doc);
+        ensureProtoTheme();
 
         const el = (t, c, x) => this._el(t, c, x);
 
         this.element = el("div",
-            "p3d-scrim p3d-scrim--show p3d-notifications");
+            "px ly pg bgx p3d-scrim p3d-scrim--show " +
+            "p3d-notifications");
+        if (typeof window !== "undefined") {
+            this._unwatchProtoFit = watchProtoFit(this.element);
+        }
         this.card = el("div", "p3d-panel p3d-notifications__card");
 
-        const head = el("div", "p3d-notifications__head");
-        const titles = el("div");
-        titles.append(
-            el("div", "p3d-notifications__eyebrow", "WHAT HAPPENED"),
-            el("div", "p3d-notifications__title", "NOTIFICATIONS")
-        );
-
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
+        // Prototype layer('pg'): back / Mail / tabs / wallet,
+        // tabs repeated in .pst for portrait.
+        const head = el("header", "pt");
+        this.backButton = el("button", "bk cut", "\u2039 Back");
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
                 this.onBack();
             }
         });
+        this.tabButtons = {};
+        this._tabButtonSets = {};
+        head.append(this.backButton,
+            el("h1", "h p3d-notifications__title", "Mail"),
+            this._tabs(), el("span", "f1"), this._walletPill());
+        const pst = el("div", "pst");
+        pst.appendChild(this._tabs());
 
-        head.append(titles, this.backButton);
-
-        const actions = el("div", "p3d-notifications__head");
-        this.badgeEl = el("span", "p3d-notifications__badge", "");
-        this.markAllButton = el("button", "p3d-btn", "MARK ALL READ");
+        const body = el("div", "pbd");
+        const actions = el("div", "r sb");
+        this.badgeEl = el("span",
+            "lb p3d-notifications__badge", "");
+        this.markAllButton = el("button", "b q s p3d-btn",
+            "MARK ALL READ");
         this.markAllButton.type = "button";
         this.markAllButton.addEventListener("click", () => {
             this.markAllRead();
         });
         actions.append(this.badgeEl, this.markAllButton);
 
-        this.listEl = el("div", "p3d-notifications__list");
+        const two = el("div", "two");
+        two.style = two.style || {};
+        two.style["--cols"] = "1fr 1.1fr";
+        const left = el("div", "c");
+        this.listEl = el("div", "lst p3d-notifications__list");
         this.listEl.setAttribute?.("aria-live", "off");
+        left.appendChild(this.listEl);
+        this.detailEl = el("div", "cut pad c ne");
+        this.detailEl.style = this.detailEl.style || {};
+        this.detailEl.style.alignSelf = "start";
+        two.append(left, this.detailEl);
 
         this.statusEl = el("div", "p3d-notifications__status");
         this.statusEl.setAttribute?.("aria-live", "polite");
 
-        this.card.append(head, actions, this.listEl, this.statusEl);
+        body.append(actions, two, this.statusEl);
+        this.card.append(head, pst, body);
         this.element.appendChild(this.card);
+        this._renderDetail(null);
     }
 
     mount(parent) {
@@ -489,6 +620,13 @@ export default class NotificationsView {
         this._renderNotifications(this.notifications);
     }
 
+    _visible() {
+        return this.tab === "all"
+            ? this.notifications
+            : this.notifications.filter(
+                (n) => mailCategory(n.kind) === this.tab);
+    }
+
     _renderNotifications(notifications) {
         this.notifications = Array.isArray(notifications)
             ? notifications.slice(0, 50)
@@ -497,53 +635,111 @@ export default class NotificationsView {
         if (!this.listEl) {
             return;
         }
-        // Replace children without innerHTML: notification text
-        // is never parsed as HTML. replaceChildren (the WS5
-        // convention) rather than the firstChild loop: the test
-        // double models replaceChildren, and a firstChild loop
-        // would silently leave stale rows behind in it.
         this.listEl.replaceChildren();
-        if (this.notifications.length === 0) {
-            this.listEl.appendChild(this._el("div",
-                "p3d-notifications__empty",
-                "Nothing yet — friend requests, club challenges, " +
-                "season rewards and your turn at the table " +
-                "show up here."));
+        const visible = this._visible();
+        if (!visible.some((n) => n.id === this.selectedId)) {
+            this.selectedId = visible[0] ? visible[0].id : null;
+        }
+        if (visible.length === 0) {
+            const emp = this._el("div", "emp");
+            emp.append(
+                this._el("div", "h", "No notifications"),
+                this._el("div",
+                    "t m p3d-notifications__empty",
+                    this.notifications.length === 0
+                        ? "Nothing yet \u2014 friend requests, club " +
+                          "challenges, season rewards and your " +
+                          "turn at the table show up here."
+                        : "Nothing in this tab yet. Rewards, " +
+                          "friend requests and club news land " +
+                          "here."));
+            this.listEl.appendChild(emp);
+            this._renderDetail(null);
             return;
         }
-        for (const notification of this.notifications) {
-            this.listEl.appendChild(this._notificationNode(notification));
+        for (const notification of visible) {
+            this.listEl.appendChild(
+                this._notificationNode(notification));
         }
+        this._renderDetail(visible.find(
+            (n) => n.id === this.selectedId) || visible[0]);
+    }
+
+    _renderDetail(notification) {
+        if (!this.detailEl) return;
+        this.detailEl.replaceChildren();
+        if (!notification) {
+            this.detailEl.appendChild(this._el(
+                "div", "t m", "Select a message to read it."));
+            return;
+        }
+        const el = (t, c, x) => this._el(t, c, x);
+        const head = el("div", "r");
+        head.append(
+            el("span", "h go", "\u2709"),
+            el("span", "c f1"));
+        head.children[1].append(
+            el("span", "h", notification.title || ""),
+            el("span", "t sm m",
+                `${kindLabel(notification.kind)} \u00b7 ` +
+                `${timeAgo(notification.createdAt)}`));
+        this.detailEl.append(head,
+            el("p", "t", notification.body || ""));
+        const row = el("div", "r wr");
+        const link = deepLinkForNotification(notification);
+        if (link) {
+            const open = el("button", "b l s p3d-btn", "Open");
+            open.type = "button";
+            open.addEventListener("click", () => {
+                if (isUnread(notification)) {
+                    this.markRead(notification.id);
+                }
+                if (typeof this.onNavigate === "function") {
+                    this.onNavigate(link, notification);
+                }
+            });
+            this.detailOpenButton = open;
+            row.appendChild(open);
+        }
+        this.detailEl.appendChild(row);
     }
 
     _notificationNode(notification) {
         const unread = isUnread(notification);
+        const selected = notification.id === this.selectedId;
         const node = this._el("button",
-            "p3d-notifications__item" +
-            (unread ? " p3d-notifications__item--unread" : ""));
+            "li p3d-notifications__item" +
+            (unread ? " un p3d-notifications__item--unread" : "") +
+            (selected ? " me" : ""));
         node.type = "button";
         // Only the known keys are rendered: title, body, kind,
         // createdAt. A payload carrying a hidden point, a
         // balance or any other field renders none of it.
-        node.append(
-            this._el("div", "p3d-notifications__kind",
-                kindLabel(notification.kind)),
-            this._el("div", "p3d-notifications__body",
-                notification.title || ""),
-            this._el("div", "p3d-notifications__body",
+        const mid = this._el("span", "f1 c");
+        mid.append(
+            this._el("span", "nm", notification.title || ""),
+            this._el("span",
+                "t sm m p3d-notifications__body",
                 notification.body || ""),
-            this._el("div", "p3d-notifications__time",
-                timeAgo(notification.createdAt))
-        );
-        // Tapping a row reads it and follows its deep link
-        // (Wave 13). A read row still navigates - the link
-        // is the point of the row, not only the unread dot.
+            this._el("span", "p3d-notifications__kind",
+                kindLabel(notification.kind)));
+        node.append(
+            this._el("span", "h go", "\u2709"), mid,
+            this._el("span",
+                "t sm m p3d-notifications__time",
+                timeAgo(notification.createdAt)));
+        // Tapping a row selects it, marks it read and
+        // follows its deep link (the established behaviour;
+        // the detail pane's Open button does the same).
         node.addEventListener("click", () => {
+            this.selectedId = notification.id;
             if (isUnread(notification)) {
                 this.markRead(notification.id);
             }
+            this._renderNotifications(this.notifications);
             const link = deepLinkForNotification(notification);
-            if (link && typeof this.onNavigate === "function") {
+            if (link &&
+                typeof this.onNavigate === "function") {
                 this.onNavigate(link, notification);
             }
         });

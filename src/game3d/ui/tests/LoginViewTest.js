@@ -150,8 +150,8 @@ section("1-4. renders the expected controls");
     check("1  view element exists", Boolean(view.element));
 
     check(
-        "1b uses the existing overlay classes",
-        view.element.className.includes("p3d-over")
+        "1b uses the Wave 26 prototype raw-page classes",
+        view.element.className.includes("ly pg bgx")
     );
 
     check(

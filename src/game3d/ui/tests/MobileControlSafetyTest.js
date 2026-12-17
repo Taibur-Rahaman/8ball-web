@@ -968,7 +968,7 @@ console.log("\n  -- I. CP313.4D: terminal surface containment --");
         !/p3d-hud/.test(RESULT));
 
     check("I6 and it carries its own overlay classes",
-        /"p3d-over p3d-over--show p3d-result"/.test(RESULT));
+        /"px p3d-over p3d-over--show p3d-result"/.test(RESULT));
 }
 
 globalThis.window = previousGlobals.window;

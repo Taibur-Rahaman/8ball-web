@@ -84,12 +84,12 @@ async function run() {
         // never opens: CANCEL has to come back.
         const ms = Number((main.match(/const FOUND_STALL_MS = (\d+);/) || [])[1]);
         const setFound = main.slice(main.indexOf("setFound(found) {"),
-            main.indexOf("cancelButton.addEventListener(\"click\""));
+            main.indexOf("protoMatchmaking.onCancel"));
 
         check("A6 OPPONENT FOUND gives CANCEL back after a short stall",
             ms >= 5000 && ms <= 30000 &&
             /if \(found === true\) \{\s*foundStallTimer = setTimeout\(/.test(setFound) &&
-            /cancelButton\.disabled = false;/.test(setFound), `FOUND_STALL_MS=${ms}`);
+            /protoMatchmaking\.cancelButton\.disabled = false;/.test(setFound), `FOUND_STALL_MS=${ms}`);
 
         check("A7 and a new search or a start clears that timer",
             /clearTimeout\(foundStallTimer\);/.test(setFound));

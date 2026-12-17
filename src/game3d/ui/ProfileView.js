@@ -9,6 +9,10 @@ import { paintBadge } from "./badges.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
+import {
+    setVar, protoPage, protoSec, protoTag, protoEmpty,
+    svgIcon, protoIcon
+} from "./protoPage.js";
 
 // ============================================================
 // PROFILE VIEW
@@ -397,6 +401,7 @@ export default class ProfileView {
             onCueEquipped = null,
             onCuePurchased = null,
             onAvatarChanged = null,
+            onNavigate = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -428,6 +433,7 @@ export default class ProfileView {
 
         // The avatar picker (2026-12-08): closed until asked for.
         this.onAvatarChanged = onAvatarChanged;
+        this.onNavigate = onNavigate;
         this.avatarPickerOpen = false;
         this.avatarSaving = false;
         this.avatarMessage = "";
@@ -481,60 +487,45 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.element = el("div", "p3d-over p3d-over--show p3d-profile");
-
-        this.card = el("div", "p3d-over__card");
-
-        // ---- header ----
-        const head = el("div", "p3d-profile__head");
-
-        const brand = el("div");
-
-        brand.appendChild(
-            el("div", "p3d-profile__brand", "8BALLX"));
-
-        brand.appendChild(
-            el("div", "p3d-profile__sub", "PLAYER PROFILE"));
-
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
-        this.backButton.type = "button";
-
-        this.backButton.addEventListener("click", () => {
-            if (typeof this.onBack === "function") {
-                this.onBack();
-            }
+        // Wave 26 B8 page chrome: Back, Profile, Demo, wallet pill.
+        this._page = protoPage(this.doc, {
+            title: "Profile",
+            onBack: () => {
+                if (typeof this.onBack === "function") {
+                    this.onBack();
+                }
+            },
+            onWallet: typeof this.onNavigate === "function"
+                ? () => this.onNavigate("wallet") : null
         });
+        this.element = this._page.root;
+        this.element.className += " p3d-profile";
+        this.backButton = this._page.backButton;
+        this.bodyEl = this._page.body;
+        this.bodyEl.className += " p3d-profile__body";
 
-        head.append(brand, this.backButton);
-
-        // ---- body, replaced on each state change ----
-        this.bodyEl = el("div", "p3d-profile__body");
-
-        // ---- account: LOG OUT (moved here from the lobby) ----
-        //
-        // Outside bodyEl, which is replaced on every state change,
-        // so a player can sign out even while the profile is still
-        // loading or failed to load.
-        this.footEl = el("div", "p3d-profile__foot");
-
+        // Account: LOG OUT, outside the replaced body so a player
+        // can sign out while loading or failed.
+        this.footEl = el("div", "r p3d-profile__foot");
         this.logoutButton = el(
-            "button", "p3d-btn p3d-btn--danger p3d-profile__logout", "LOG OUT");
+            "button", "b d p3d-btn p3d-btn--danger p3d-profile__logout",
+            "LOG OUT");
         this.logoutButton.type = "button";
-
         this.logoutButton.addEventListener("click", () => {
             if (typeof this.onLogout === "function") {
                 this.onLogout();
             }
         });
-
         this.footEl.appendChild(this.logoutButton);
-
-        this.card.append(head, this.bodyEl, this.footEl);
-
-        this.element.appendChild(this.card);
+        this.element.appendChild(this.footEl);
 
         this._renderLoading();
 
+    }
+
+    /** Wallet pill figures from the shell (server text). */
+    setBalances(balances = {}) {
+        if (this._page) this._page.setBalances(balances);
     }
 
     /**
@@ -698,6 +689,8 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
+        this.bodyEl.appendChild(
+            el("div", "emp p3d-empty", "Loading profile…"));
         this.bodyEl.appendChild(buildSkeleton(this.doc, { rows: 6 }));
 
     }
@@ -708,9 +701,11 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const box = el("div", "p3d-empty", "Unable to load profile.");
+        const box = protoEmpty(this.doc, "cueball",
+            "Unable to load profile.",
+            "Check your connection and try again.");
 
-        this.retryButton = el("button", "p3d-btn", "RETRY");
+        this.retryButton = el("button", "b s l p3d-btn", "Retry");
         this.retryButton.type = "button";
 
         this.retryButton.addEventListener(
@@ -736,10 +731,24 @@ export default class ProfileView {
         this._clearBody();
 
         const p = this.profile || {};
+        const el = (t, c, x) => this._el(t, c, x);
 
-        this.bodyEl.appendChild(this._buildIdentity(p));
-        this.bodyEl.appendChild(this._buildBadges(p));
+        // B8: identity/badges/avatar left, stats/history right.
+        const two = el("div", "two");
+        setVar(two, "--cols", "1fr 1.25fr");
+        const left = el("div", "c");
+        const right = el("div", "c");
+        left.appendChild(this._buildIdentity(p));
+        right.appendChild(this._buildStats(p));
+        right.appendChild(this._buildHistory());
+        two.append(left, right);
+        this.bodyEl.appendChild(two);
+
+        // Everything the profile already carried stays below:
+        // rank ladder, badge collection, cues, rewards.
         this.bodyEl.appendChild(this._buildRank(p));
+        this._badgesSection = this._buildBadges(p);
+        this.bodyEl.appendChild(this._badgesSection);
 
         if (this.cueShop && this.cueShop.element) {
             this.bodyEl.appendChild(this.cueShop.element);
@@ -749,157 +758,168 @@ export default class ProfileView {
             this.bodyEl.appendChild(this.rewardsView.element);
         }
 
-        this.bodyEl.appendChild(this._buildStats(p));
-        this.bodyEl.appendChild(this._buildHistory());
-
     }
 
     _buildIdentity(p) {
 
         const el = (t, c, x) => this._el(t, c, x);
+        const block = el("div", "c");
 
-        const wrap = el("div", "p3d-profile__identity");
+        const card = el("div", "cut on pad c p3d-profile__identity");
+        const top = el("div", "r");
+        setVar(top, "--g", "1.2em");
 
+        // Prototype AV frame; avatarEl stays the painted face.
+        const avWrap = el("span", "avx");
+        const avFrame = el("span", "cut avw");
+        setVar(avFrame, "--s", "8.6em");
         this.avatarEl = el(
-            "div", "p3d-avatar", initialFor(p.username));
-
+            "div", "av p3d-avatar", initialFor(p.username));
         paintAvatar(this.avatarEl, p.avatar, initialFor(p.username));
-
-        const info = el("div");
-
-        this.nameEl = el(
-            "div", "p3d-profile__name", p.username || "Player");
-
-        info.appendChild(this.nameEl);
-
-        // Partner mark (plan §8): a marked account shows
-        // its badge beside its name - the badge is partial
-        // disclosure, never hidden. Ordinary players get
-        // no chip at all.
-        this.partnerBadgeEl = null;
-
-        const partnerLabel = partnerBadgeLabel(p);
-
-        if (partnerLabel) {
-            this.partnerBadgeEl = el(
-                "span", "p3d-profile__partner-badge",
-                partnerLabel);
-            info.appendChild(this.partnerBadgeEl);
-        }
-
-        // Rank name and colour come from the shared ladder, so
-        // the badge cannot disagree with the leaderboard.
-        const rank = (p.rank && p.rank.rank)
-            ? p.rank.rank
-            : RankManager.rankFor(p.rating);
-
-        this.badgeEl = el(
-            "span", "p3d-profile__badge", rank.name);
-
-        this.badgeEl.style.color = rank.tone;
-
-        info.appendChild(this.badgeEl);
+        avFrame.appendChild(this.avatarEl);
+        avWrap.appendChild(avFrame);
 
         const level = Number.isFinite(p.level)
             ? p.level
             : XpSystem.levelForXp(p.xp);
+        avWrap.appendChild(el("span", "lv", String(level)));
+        top.appendChild(avWrap);
+
+        const info = el("div", "c f1");
+        setVar(info, "--g", ".6em");
+
+        const rank = (p.rank && p.rank.rank)
+            ? p.rank.rank
+            : RankManager.rankFor(p.rating);
+
+        const nameRow = el("span", "r wr");
+        setVar(nameRow, "--g", ".6em");
+        this.nameEl = el("span", "h p3d-profile__name",
+            p.username || "Player");
+        setVar(this.nameEl, "--z", "3em");
+        this.badgeEl = el(
+            "span", "tg g p3d-profile__badge", rank.name);
+        this.badgeEl.style.color = rank.tone;
+        nameRow.append(this.nameEl, this.badgeEl);
+
+        this.partnerBadgeEl = null;
+        const partnerLabel = partnerBadgeLabel(p);
+        if (partnerLabel) {
+            this.partnerBadgeEl = el(
+                "span", "tg p3d-profile__partner-badge",
+                partnerLabel);
+            nameRow.appendChild(this.partnerBadgeEl);
+        }
+        info.appendChild(nameRow);
 
         this.metaEl = el(
-            "div",
-            "p3d-profile__meta",
+            "span",
+            "t sm m p3d-profile__meta",
             `LEVEL ${level}  ·  RATING ${p.rating ?? "—"}`
         );
-
         info.appendChild(this.metaEl);
 
-        // The player's own UID (owner order 2026-12-11: the UID
-        // must be VISIBLE on the profile). This view only ever
-        // renders the signed-in player's own /api/profile/me
-        // payload, whose id the server already sends; no other
-        // player's id is shown anywhere new. Absent id, no line -
-        // never an invented one.
+        // The player's own UID, visible (owner order 2026-12-11),
+        // with the prototype's copy affordance.
         this.uidEl = null;
-
         if (typeof p.id === "string" && p.id.trim()) {
-
+            const uid = p.id.trim();
             this.uidEl = el(
-                "div",
-                "p3d-profile__uid",
-                `UID: ${p.id.trim()}`
-            );
-
+                "button", "r t sm m uidb p3d-profile__uid");
+            this.uidEl.type = "button";
+            setVar(this.uidEl, "--g", ".4em");
+            this.uidEl.style.alignSelf = "flex-start";
+            const uidText = el("span", null, `UID: ${uid}`);
+            // uidEl.textContent stays the labelled UID for readers
+            // that take it plain; children carry the copy icon.
+            this.uidEl.textContent = `UID: ${uid}`;
+            this.uidEl.append(uidText, svgIcon(this.doc, "copy", 13),
+                el("span", "lm", "Copy"));
+            this.uidEl.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(uid);
+                } catch { /* copy is a convenience only */ }
+            });
             info.appendChild(this.uidEl);
-
         }
 
-        // ---- featured badge shelf (plan §3) ----
-        // Up to three featured badges, under LEVEL/RATING/UID.
-        // Empty slots stay visible so the shelf reads as a
-        // shelf; tapping an owned badge in the BADGES section
-        // below features or unfeatures it.
-        this.shelfEl = el("div", "p3d-badges__shelf");
+        top.appendChild(info);
+        card.appendChild(top);
 
-        const featured = this._featuredBadgeIds();
-
-        for (let slot = 0; slot < 3; slot += 1) {
-
-            const badgeId = featured[slot] || null;
-            const cell = el("div", "p3d-badges__slot" +
-                (badgeId ? " p3d-badges__slot--filled" : ""));
-
-            if (badgeId) {
-                paintBadge(cell, badgeId);
-            }
-
-            this.shelfEl.appendChild(cell);
-
-        }
-
-        info.appendChild(this.shelfEl);
-
-        // ---- XP bar ----
+        // Level / XP row: lb + br flat + counts.
         const progression = p.progression ||
             XpSystem.describe(p.xp || 0);
-
-        const bar = el("div", "p3d-bar");
-
-        this.xpFillEl = el("div", "p3d-bar__fill");
-
+        const xpRow = el("div", "r");
+        setVar(xpRow, "--g", ".7em");
+        const bar = el("span", "br flat f1 p3d-bar");
+        setVar(bar, "--v",
+            `${Math.round((progression.progress || 0) * 100)}%`);
+        this.xpFillEl = el("i", "p3d-bar__fill");
         this.xpFillEl.style.width =
             `${Math.round((progression.progress || 0) * 100)}%`;
-
         bar.appendChild(this.xpFillEl);
-
-        info.appendChild(bar);
-
-        const label = el("div", "p3d-bar__label");
-
-        label.appendChild(el("span", null, "XP"));
-
         this.xpLabelEl = el(
             "span",
-            null,
+            "t sm m",
             progression.levelSpan
                 ? `${progression.intoLevel} / ${progression.levelSpan}`
                 : `${progression.xp ?? 0}`
         );
+        xpRow.append(el("span", "lb", `Level ${level}`),
+            bar, this.xpLabelEl);
+        card.appendChild(xpRow);
+        block.appendChild(card);
 
-        label.appendChild(this.xpLabelEl);
+        // Featured badges: sec + Edit + three-card shelf.
+        const edit = el("button", "b s q", "Edit");
+        edit.type = "button";
+        edit.addEventListener("click", () => {
+            if (typeof this.onNavigate === "function") {
+                this.onNavigate("shop-badges");
+            } else if (this._badgesSection &&
+                typeof this._badgesSection.scrollIntoView ===
+                    "function") {
+                this._badgesSection.scrollIntoView(
+                    { behavior: "smooth", block: "start" });
+            }
+        });
+        block.appendChild(
+            protoSec(this.doc, "Featured badges", edit));
 
-        info.appendChild(label);
-
-        wrap.append(this.avatarEl, info);
-
-        // Without a client that can save, there is nothing to change.
-        if (!this.profileClient ||
-            typeof this.profileClient.updateProfile !== "function") {
-            return wrap;
+        this.shelfEl = el("div", "gd2 p3d-badges__shelf");
+        setVar(this.shelfEl, "--m", "9.5em");
+        setVar(this.shelfEl, "--g", ".6em");
+        const featured = this._featuredBadgeIds();
+        const ownedById = new Map(
+            this._ownedBadges().map((b) => [b.id, b]));
+        for (let slot = 0; slot < 3; slot += 1) {
+            const badgeId = featured[slot] || null;
+            const cell = el("div",
+                "cut pad c ce p3d-badges__slot" +
+                (badgeId ? " p3d-badges__slot--filled" : ""));
+            setVar(cell, "--g", ".5em");
+            if (badgeId) {
+                paintBadge(cell, badgeId);
+                const owned = ownedById.get(badgeId);
+                if (owned) {
+                    const nm = el("span", "h", owned.name);
+                    setVar(nm, "--z", "1.35em");
+                    cell.append(nm, protoTag(this.doc,
+                        owned.rarity,
+                        owned.rarity === "legendary" ? "g" : "k"));
+                }
+            } else {
+                cell.appendChild(el("span", "t sm m", "Empty slot"));
+            }
+            this.shelfEl.appendChild(cell);
         }
+        block.appendChild(this.shelfEl);
 
-        const block = el("div");
-
-        block.appendChild(wrap);
-        block.appendChild(this._buildAvatarPicker(p));
+        // Avatar picker (toggle preserved; proto row of emblems).
+        if (this.profileClient &&
+            typeof this.profileClient.updateProfile === "function") {
+            block.appendChild(this._buildAvatarPicker(p));
+        }
 
         return block;
 
@@ -918,9 +938,11 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const box = el("div", "p3d-avatars");
+        const box = el("div", "c p3d-avatars");
+        box.setAttribute("id", "avpick");
+        box.appendChild(protoSec(this.doc, "Avatar"));
 
-        this.avatarToggle = el("button", "p3d-btn p3d-btn--secondary p3d-avatars__toggle",
+        this.avatarToggle = el("button", "b s q p3d-btn p3d-btn--secondary p3d-avatars__toggle",
             this.avatarPickerOpen ? "DONE" : "CHANGE AVATAR");
         this.avatarToggle.type = "button";
         this.avatarToggle.addEventListener("click", () => {
@@ -938,7 +960,8 @@ export default class ProfileView {
         }
 
         const current = isAvatar(p.avatar) ? p.avatar : null;
-        const grid = el("div", "p3d-avatars__grid");
+        const grid = el("div", "r wr p3d-avatars__grid");
+        setVar(grid, "--g", ".6em");
 
         // Ownership per avatar (plan §4): the server's
         // cosmetics payload when it sent one; otherwise the
@@ -951,11 +974,18 @@ export default class ProfileView {
         const add = (id, label, paint, state = null) => {
 
             const locked = Boolean(state && !state.owned);
-            const button = el("button", "p3d-avatars__choice" +
+            const button = el("button", "cut avw p3d-avatars__choice" +
                 (current === id ? " p3d-avatars__choice--on" : "") +
                 (locked ? " p3d-avatars__choice--locked" : ""));
 
             button.type = "button";
+            setVar(button, "--s", "5.4em");
+            if (current === id) {
+                button.style.filter =
+                    "drop-shadow(0 0 .6em var(--li))";
+            } else if (locked) {
+                button.style.opacity = ".5";
+            }
             button.disabled = this.avatarSaving || locked;
             button.setAttribute("aria-label", locked
                 ? `${label} — locked. ${state.howToEarn}`
@@ -1008,7 +1038,9 @@ export default class ProfileView {
 
         box.appendChild(grid);
 
-        this.avatarMessageEl = el("div", "p3d-avatars__message", this.avatarMessage);
+        box.appendChild(el("span", "t sm m",
+            "Faded avatars are earned, not bought."));
+        this.avatarMessageEl = el("div", "t sm p3d-avatars__message", this.avatarMessage);
         this.avatarMessageEl.setAttribute("role", "status");
 
         box.appendChild(this.avatarMessageEl);
@@ -1135,10 +1167,9 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const section = el("div", "p3d-section");
+        const section = el("div", "c p3d-section");
 
-        section.appendChild(
-            el("div", "p3d-section__title", "BADGES"));
+        section.appendChild(protoSec(this.doc, "BADGES"));
 
         const owned = this._ownedBadges();
         const featured = this._featuredBadgeIds();
@@ -1147,15 +1178,11 @@ export default class ProfileView {
 
         if (owned.length === 0) {
 
-            const empty = el("div", "p3d-empty", "NO BADGES YET");
-
-            empty.appendChild(el(
-                "div",
-                "p3d-empty__hint",
+            const empty = protoEmpty(this.doc, "crest",
+                "NO BADGES YET",
                 "Earn badges from mystery and weekly boxes, " +
                 "season finishes, and level milestones " +
-                "(every 10 levels)."
-            ));
+                "(every 10 levels).");
 
             section.appendChild(empty);
 
@@ -1163,14 +1190,17 @@ export default class ProfileView {
 
         }
 
-        const grid = el("div", "p3d-badges__grid");
+        const grid = el("div", "gd2 p3d-badges__grid");
+        setVar(grid, "--m", "12em");
 
         for (const badge of owned) {
 
             const isFeatured = featured.includes(badge.id);
 
-            const cell = el("button", "p3d-badges__cell" +
-                (isFeatured ? " p3d-badges__cell--featured" : ""));
+            const cell = el("button", "cut pad c ce p3d-badges__cell" +
+                (isFeatured ? " on p3d-badges__cell--featured" : ""));
+            setVar(cell, "--g", ".5em");
+            cell.style.width = "100%";
 
             cell.type = "button";
             cell.disabled = this.badgeSaving;
@@ -1181,16 +1211,21 @@ export default class ProfileView {
                 (isFeatured ? " — featured" : ""));
 
             const art = el("div", "p3d-badges__art");
+            art.style.width = "4.6em";
+            art.style.height = "4.6em";
             paintBadge(art, badge.id);
             cell.appendChild(art);
 
-            cell.appendChild(
-                el("div", "p3d-badges__name", badge.name));
-            cell.appendChild(el(
-                "div", "p3d-badges__rarity",
+            const badgeName = el("span", "h p3d-badges__name",
+                badge.name);
+            setVar(badgeName, "--z", "1.35em");
+            cell.appendChild(badgeName);
+            cell.appendChild(protoTag(this.doc,
                 badge.seasonId
                     ? `${badge.rarity} · ${badge.seasonId}`
-                    : badge.rarity));
+                    : badge.rarity,
+                badge.rarity === "legendary" ? "g"
+                    : badge.rarity === "common" ? "m" : "k"));
 
             cell.addEventListener("click",
                 () => this.toggleFeaturedBadge(badge.id));
@@ -1203,7 +1238,7 @@ export default class ProfileView {
         section.appendChild(grid);
 
         this.badgeMessageEl = el(
-            "div", "p3d-badges__message", this.badgeMessage);
+            "div", "t sm p3d-badges__message", this.badgeMessage);
         this.badgeMessageEl.setAttribute("role", "status");
         section.appendChild(this.badgeMessageEl);
 
@@ -1284,25 +1319,27 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const section = el("div", "p3d-section");
+        const section = el("div", "cut gd pad c p3d-section");
 
-        section.appendChild(
-            el("div", "p3d-section__title", "CURRENT RANK"));
+        section.appendChild(protoSec(this.doc, "CURRENT RANK"));
 
         // The band layout comes from RankManager - never from a
         // threshold retyped here.
         const rank = p.rank || RankManager.describe(p.rating || 0);
 
         const name = el(
-            "div", "p3d-profile__name", rank.rank.name);
+            "div", "h p3d-profile__name", rank.rank.name);
+        setVar(name, "--z", "2.2em");
 
         name.style.color = rank.rank.tone;
 
         section.appendChild(name);
 
-        const bar = el("div", "p3d-bar");
+        const bar = el("div", "br p3d-bar");
+        setVar(bar, "--v",
+            `${Math.round((rank.progress || 0) * 100)}%`);
 
-        this.rankFillEl = el("div", "p3d-bar__fill");
+        this.rankFillEl = el("i", "p3d-bar__fill");
 
         this.rankFillEl.style.width =
             `${Math.round((rank.progress || 0) * 100)}%`;
@@ -1311,7 +1348,7 @@ export default class ProfileView {
 
         section.appendChild(bar);
 
-        const label = el("div", "p3d-bar__label");
+        const label = el("div", "r sb p3d-bar__label");
 
         label.appendChild(
             el("span", null, `RATING ${rank.rating}`));
@@ -1336,44 +1373,41 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const section = el("div", "p3d-section");
+        const section = el("div", "c p3d-section");
+        section.appendChild(protoSec(this.doc, "STATISTICS"));
 
-        section.appendChild(
-            el("div", "p3d-section__title", "STATISTICS"));
+        const grid = el("div", "gd2 p3d-stats");
+        setVar(grid, "--m", "10em");
+        setVar(grid, "--g", ".6em");
 
-        const grid = el("div", "p3d-stats");
-
-        // Every value straight from the server. winRate in
-        // particular is NOT derived here - the server computed
-        // it, so this figure and the leaderboard's agree.
+        // Every value straight from the server; NET RESULT is
+        // the server's ledger sum, never a client total.
         const cells = [
-            [p.matchesPlayed ?? 0, "MATCHES"],
-            [p.wins ?? 0, "WINS"],
-            [p.losses ?? 0, "LOSSES"],
-            [`${p.winRate ?? 0}%`, "WIN RATE"],
-            [p.currentStreak ?? 0, "CURRENT STREAK"],
-            [p.bestStreak ?? 0, "BEST STREAK"],
-            // NET RESULT, not TOTAL WON (2026-12-07). TOTAL WON
-            // added up payouts only, so a player one 1 USDT win up
-            // read 1.8 USDT "won" while 0.8 ahead, and a player well
-            // down still showed a healthy figure. This is payouts
-            // and refunds less entries, computed by the server from
-            // the ledger (see load()); signed, and red when down.
+            [p.matchesPlayed ?? 0, "MATCHES", "Matches"],
+            [p.wins ?? 0, "WINS", "Wins"],
+            [`${p.winRate ?? 0}%`, "WIN RATE", "Win rate"],
+            [p.bestStreak ?? 0, "BEST STREAK", "Best streak"],
             [this.play
                 ? formatUsdt(this.play.netUnits,
                     { sign: this.play.netUnits > 0 })
-                : "—", "NET RESULT"],
-            [formatUsdt(p.highestStakeUnits ?? 0), "HIGHEST STAKE"]
+                : "—", "NET RESULT", "Net result"],
+            [p.losses ?? 0, "LOSSES", "Losses"],
+            [p.currentStreak ?? 0, "CURRENT STREAK",
+                "Current streak"],
+            [formatUsdt(p.highestStakeUnits ?? 0),
+                "HIGHEST STAKE", "Highest stake"]
         ];
 
         this.statEls = {};
 
-        for (const [value, label] of cells) {
+        for (const [value, label, display] of cells) {
 
-            const cell = el("div", "p3d-stat");
+            const cell = el("div", "st p3d-stat");
+            cell.appendChild(el("span", "lb p3d-stat__label",
+                display));
 
             const valueEl = el(
-                "div", "p3d-stat__value", String(value));
+                "b", "p3d-stat__value", String(value));
 
             if (label === "NET RESULT" && this.play) {
                 valueEl.className += this.play.netUnits > 0
@@ -1384,8 +1418,6 @@ export default class ProfileView {
             }
 
             cell.appendChild(valueEl);
-            cell.appendChild(el("div", "p3d-stat__label", label));
-
             grid.appendChild(cell);
 
             this.statEls[label] = valueEl;
@@ -1402,27 +1434,17 @@ export default class ProfileView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const section = el("div", "p3d-section");
+        const section = el("div", "c p3d-section");
+        section.appendChild(protoSec(this.doc, "Match history"));
 
-        section.appendChild(
-            el("div", "p3d-section__title", "MATCH HISTORY"));
-
-        this.historyEl = el("div", "p3d-history");
+        this.historyEl = el("div", "lst p3d-history");
 
         if (!this.history.length) {
 
-            const empty = el("div", "p3d-empty", "NO MATCHES YET");
-
-            empty.appendChild(el(
-                "div",
-                "p3d-empty__hint",
-                "Play your first match to build your record."
-            ));
-
-            this.historyEl.appendChild(empty);
-
+            this.historyEl.appendChild(protoEmpty(this.doc,
+                "cueball", "NO MATCHES YET",
+                "Play your first match to build your record."));
             section.appendChild(this.historyEl);
-
             return section;
 
         }
@@ -1442,55 +1464,40 @@ export default class ProfileView {
         const el = (t, c, x) => this._el(t, c, x);
 
         const won = match.won === true;
+        const row = el("div", "li p3d-history__row");
 
-        const row = el("div", "p3d-history__row");
-
-        row.appendChild(el(
-            "div",
-            `p3d-history__result p3d-history__result--` +
-                (won ? "win" : "loss"),
-            won ? "WIN" : "LOSS"
-        ));
-
-        // The API supplies the opponent name. If it did not, say
-        // so rather than inventing one.
-        row.appendChild(el(
-            "div",
-            "p3d-history__opponent",
-            match.opponent ? `vs ${match.opponent}` : "vs —"
-        ));
-
-        row.appendChild(el(
-            "div",
-            "p3d-history__stake",
-            formatUsdt(match.entryFeeUnits ?? 0)
-        ));
-
-        const delta = match.ratingDelta;
-
-        row.appendChild(el(
-            "div",
-            "p3d-history__rating p3d-history__rating--" +
-                (Number.isFinite(delta) && delta < 0 ? "down" : "up"),
-            Number.isFinite(delta) ? `${signed(delta)} Rating` : "—"
-        ));
-
-        row.appendChild(el(
-            "div",
-            "p3d-history__xp",
+        const resultTag = protoTag(this.doc,
+            won ? "WIN" : "LOSS", won ? "l" : "m");
+        resultTag.className += " p3d-history__result " +
+            `p3d-history__result--${won ? "win" : "loss"}`;
+        row.appendChild(resultTag);
+        const mid = el("span", "f1 c");
+        setVar(mid, "--g", ".3em");
+        mid.appendChild(el("span", "nm p3d-history__opponent",
+            match.opponent ? `vs ${match.opponent}` : "vs —"));
+        const sub = [
+            shortDate(match.playedAt),
             Number.isFinite(match.xpAwarded)
-                ? `+${match.xpAwarded} XP`
-                : ""
-        ));
+                ? `+${match.xpAwarded} XP` : "",
+            Number.isFinite(match.ratingDelta)
+                ? `${signed(match.ratingDelta)} Rating` : ""
+        ].filter(Boolean).join(", ");
+        if (sub) {
+            mid.appendChild(el("span",
+                "t sm m p3d-history__date", sub));
+        }
+        row.appendChild(mid);
 
-        row.appendChild(el(
-            "div",
-            "p3d-history__date",
-            shortDate(match.playedAt)
-        ));
+        const amount = el("span", `am ${won ? "u" : ""} ` +
+            "p3d-history__stake");
+        amount.append(protoIcon(this.doc, "coin"),
+            el("span", null,
+                formatUsdt(match.entryFeeUnits ?? 0)));
+        row.appendChild(amount);
 
         return row;
 
     }
+
 
 }

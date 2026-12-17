@@ -51,15 +51,15 @@ section("A. structure and loading state");
 
     check("A1 an element is built", Boolean(view.element));
 
-    check("A2 it uses the existing overlay chrome",
-        view.element.className.includes("p3d-over"));
+    check("A2 it uses the Wave 26 prototype page chrome",
+        view.element.className.includes("ly pg bgx"));
 
     check("A3 it starts in the loading state",
         allText(view.element).includes("Loading"));
 
-    check("A4 the header names the product and the screen",
-        allText(view.element).includes("8BALLX") &&
-        allText(view.element).includes("PLAYER PROFILE"));
+    check("A4 the header names the screen",
+        allText(view.element).includes("Profile") &&
+        allText(view.element).includes("Demo"));
 
     check("A5 a back button exists",
         Boolean(view.backButton) &&

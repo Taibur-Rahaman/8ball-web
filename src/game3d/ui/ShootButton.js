@@ -27,6 +27,18 @@
 // headless DOM stub in the tests implements toggle/contains
 // only, and this file must stay constructible under it.
 
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
+
 const STYLE_ID = "pool3d-shoot-style";
 
 const CSS = `
@@ -89,6 +101,23 @@ const CSS = `
     overflow: hidden;
     text-overflow: ellipsis;
 }
+/* Wave 26 B4: prototype lime cut-corner button (.b.l). */
+.p3d-shoot.px {
+    border: 0; border-radius: 0;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px),
+        calc(100% - 10px) 100%, 0 100%, 0 10px);
+    background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%,
+        #9BE22D 84%, #78B81C 84%, #3B5F0C);
+    color: #0B0F05; padding-bottom: 6px;
+    font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+    font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase;
+}
+.p3d-shoot.px:active { filter: brightness(0.9); background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%, #9BE22D 84%, #78B81C 84%, #3B5F0C); }
+.p3d-shoot.px.p3d-shoot--charged { filter: brightness(1.12) drop-shadow(0 0 12px rgba(198,255,90,0.55)); }
+.p3d-shoot.px.p3d-shoot--blocked {
+    background: rgba(247,210,80,0.10); color: #F7D250;
+    box-shadow: inset 0 0 0 1px rgba(247,210,80,0.5);
+}
 @media (max-width: 900px) {
     .p3d-shoot {
         min-width: 104px;
@@ -141,13 +170,14 @@ export default class ShootButton {
             return;
         }
 
+        ensureProto();
         ensureStyle(document);
 
         this.container = container;
 
         this.root = document.createElement("button");
         this.root.type = "button";
-        this.root.className = "p3d-shoot";
+        this.root.className = "px b l p3d-shoot";
         this.root.textContent = "SHOOT";
 
         if (typeof this.root.setAttribute === "function") {

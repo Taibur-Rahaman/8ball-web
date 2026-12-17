@@ -35,6 +35,8 @@
 // and the sound/haptics engines are main3d wiring - the same
 // separation every other view keeps.
 
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+
 const STYLE_ID = "pool3d-settings-style";
 
 const CSS = `
@@ -125,6 +127,25 @@ const CSS = `
     min-height: 1.2em;
 }
 .p3d-settings__back { margin-top: 14px; }
+
+/* Wave 26 B17: prototype page chrome (layer pg) over the real
+   preference controls. Only preferences that exist render. */
+.px.p3d-settings { display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
+.px:not(.P) .pst { display:none; }
+.px .p3d-settings__back { display:none; }
+.px .p3d-settings__row { padding:.75em 0; border-bottom:1px solid var(--ln); gap:1em; }
+.px .p3d-settings__label { font:700 1.4em/1.15 var(--fb); }
+.px .p3d-settings__hint { font:600 1.15em/1.35 var(--fb); color:var(--mu); opacity:1; }
+.px .p3d-settings__note { font:600 1.3em/1.35 var(--fb); color:var(--mu); opacity:1; margin:0; }
+.px .p3d-settings__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); opacity:1; }
+.px .p3d-settings__segment { border:0; border-radius:0; overflow:visible; gap:.5em; }
+.px .p3d-settings__segment button { --c:.5em; --k:var(--ln); --f:linear-gradient(180deg,#11160F,#0B0E0A); position:relative; isolation:isolate; clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c)); background:var(--k); min-height:3.6em; padding:0 1.2em; font:800 1.45em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; color:var(--mu); opacity:1; }
+.px .p3d-settings__segment button::before { content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:var(--f); }
+.px .p3d-settings__segment button[aria-pressed="true"] { --k:var(--li); --f:linear-gradient(180deg,#263a18,#10160c); color:var(--li); background:var(--k); }
+.px .p3d-settings__switch { width:4.8em; height:2.6em; min-height:2.6em; border-radius:1.3em; background:#1a2017; border:1px solid var(--ln); }
+.px .p3d-settings__switch::after { left:.3em; top:.3em; width:1.8em; height:1.8em; transform:none; background:var(--mu); }
+.px .p3d-settings__switch[aria-checked="true"] { background:var(--l4); border-color:var(--li); }
+.px .p3d-settings__switch[aria-checked="true"]::after { left:2.5em; background:var(--li); }
 `;
 
 function ensureStyle(doc) {
@@ -175,12 +196,16 @@ export default class SettingsView {
         const {
             onChange = null,
             onBack = null,
+            wallet = null,
+            onWallet = null,
             document: doc = (typeof document !== "undefined"
                 ? document : null)
         } = options;
 
         this.onChange = onChange;
         this.onBack = onBack;
+        this.wallet = wallet;
+        this.onWallet = onWallet;
         this.doc = doc;
 
         // Effective preferences as last handed in. Defaults
@@ -201,8 +226,13 @@ export default class SettingsView {
 
         if (this.doc) {
             ensureStyle(this.doc);
+            ensureProtoTheme();
             this.element = this._el(
-                "div", "p3d-section p3d-settings");
+                "div", "px ly pg bgx p3d-section p3d-settings");
+            if (typeof window !== "undefined") {
+                this._unwatchProtoFit =
+                    watchProtoFit(this.element);
+            }
             this._render();
         }
 
@@ -275,17 +305,17 @@ export default class SettingsView {
     /** One labelled segmented choice row (Orientation, Quality). */
     _segmentRow({ key, label, hint, values }) {
 
-        const row = this._el("div", "p3d-settings__row");
-        const words = this._el("div", "p3d-settings__words");
+        const row = this._el("div", "kv p3d-settings__row");
+        const words = this._el("div", "c f1 p3d-settings__words");
         words.appendChild(this._el(
-            "div", "p3d-settings__label", label));
+            "div", "nm p3d-settings__label", label));
         words.appendChild(this._el(
-            "div", "p3d-settings__hint", hint));
+            "div", "t sm m p3d-settings__hint", hint));
         row.appendChild(words);
 
         const segment = this._el(
             "div",
-            `p3d-settings__segment p3d-settings__${key}`);
+            `sg p3d-settings__segment p3d-settings__${key}`);
         segment.setAttribute("role", "group");
         segment.setAttribute("aria-label", label);
 
@@ -293,7 +323,8 @@ export default class SettingsView {
 
             const button = this._el(
                 "button",
-                `p3d-settings__${key}-${value}`,
+                `p3d-settings__${key}-${value}` +
+                    (this.preferences[key] === value ? " on" : ""),
                 text);
 
             button.type = "button";
@@ -316,6 +347,75 @@ export default class SettingsView {
 
     }
 
+    _walletPill() {
+        const w = this.wallet;
+        const pill = this._el(
+            typeof this.onWallet === "function" ? "button" : "span",
+            "r wm");
+        pill.setAttribute?.("aria-label", "Wallet");
+        if (pill.tagName === "BUTTON" || pill.type !== undefined) {
+            pill.type = "button";
+        }
+        const amt = (cls, val) => {
+            const a = this._el("span", cls);
+            a.appendChild(this._el("span", "go", "\u25cf "));
+            a.appendChild(this._el("span", null, val));
+            return a;
+        };
+        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+            if (w.usdt !== undefined) {
+                pill.appendChild(amt("am u", String(w.usdt)));
+            }
+            if (w.coins !== undefined) {
+                pill.appendChild(amt("am", String(w.coins)));
+            }
+        } else {
+            pill.appendChild(this._el("span", "am", "Wallet"));
+        }
+        if (typeof this.onWallet === "function") {
+            pill.addEventListener("click", () => this.onWallet());
+        }
+        this.walletPill = pill;
+        return pill;
+    }
+
+    _card(title, rows) {
+        const card = this._el("div", "cut pad c");
+        const sec = this._el("div", "sec");
+        sec.appendChild(this._el("span", "h", title));
+        card.appendChild(sec);
+        for (const row of rows) card.appendChild(row);
+        return card;
+    }
+
+    _toggleRow(toggle) {
+        const row = this._el("div", "kv p3d-settings__row");
+        const words = this._el("div", "c f1 p3d-settings__words");
+        words.appendChild(this._el(
+            "div", "nm p3d-settings__label", toggle.label));
+        words.appendChild(this._el(
+            "div", "t sm m p3d-settings__hint", toggle.hint));
+        row.appendChild(words);
+        const button = this._el(
+            "button",
+            "sw p3d-settings__switch " +
+            `p3d-settings__toggle-${toggle.key}` +
+            (this.preferences[toggle.key] ? " on" : ""));
+        button.type = "button";
+        button.setAttribute("role", "switch");
+        button.setAttribute("aria-label", toggle.label);
+        button.setAttribute("aria-checked",
+            this.preferences[toggle.key] ? "true" : "false");
+        button.addEventListener("click", () => {
+            this._change({
+                [toggle.key]: !this.preferences[toggle.key]
+            });
+        });
+        this._controls[toggle.key] = button;
+        row.appendChild(button);
+        return row;
+    }
+
     _render() {
 
         if (!this.element) {
@@ -325,73 +425,10 @@ export default class SettingsView {
         this.element.replaceChildren();
         this._controls = {};
 
-        this.element.appendChild(
-            this._el("h3", "p3d-settings__title", "Settings"));
-        this.element.appendChild(this._el(
-            "p", "p3d-settings__note",
-            "Saved on this device and to your account."));
-
-        // ---- Orientation + Quality segments ----
-        this.element.appendChild(this._segmentRow({
-            key: "orientation",
-            label: "Orientation",
-            hint: "How the table is shown, whichever way you " +
-                "hold the phone.",
-            values: [
-                ["portrait", "Portrait"],
-                ["landscape", "Landscape"]
-            ]
-        }));
-
-        this.element.appendChild(this._segmentRow({
-            key: "quality",
-            label: "Quality",
-            hint: "Picture quality on this device. Auto " +
-                "lowers it if the game runs slowly.",
-            values: [
-                ["auto", "Auto"],
-                ["high", "High"],
-                ["low", "Low"]
-            ]
-        }));
-
-        // ---- Toggles ----
-        for (const toggle of TOGGLES) {
-
-            const row = this._el("div", "p3d-settings__row");
-            const words = this._el("div", "p3d-settings__words");
-            words.appendChild(this._el(
-                "div", "p3d-settings__label", toggle.label));
-            words.appendChild(this._el(
-                "div", "p3d-settings__hint", toggle.hint));
-            row.appendChild(words);
-
-            const button = this._el(
-                "button",
-                `p3d-settings__switch p3d-settings__toggle-${toggle.key}`);
-            button.type = "button";
-            button.setAttribute("role", "switch");
-            button.setAttribute("aria-label", toggle.label);
-            button.setAttribute("aria-checked",
-                this.preferences[toggle.key] ? "true" : "false");
-            button.addEventListener("click", () => {
-                this._change({
-                    [toggle.key]: !this.preferences[toggle.key]
-                });
-            });
-
-            this._controls[toggle.key] = button;
-            row.appendChild(button);
-            this.element.appendChild(row);
-
-        }
-
-        this.element.appendChild(this._el(
-            "p", "p3d-settings__status", this.status));
-
+        // Prototype layer('pg') chrome: back / title / wallet.
+        const head = this._el("header", "pt");
         const back = this._el(
-            "button", "p3d-btn p3d-settings__back",
-            "BACK TO LOBBY");
+            "button", "bk cut p3d-settings__backbtn", "\u2039 Back");
         back.type = "button";
         back.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
@@ -399,7 +436,63 @@ export default class SettingsView {
             }
         });
         this.backButton = back;
-        this.element.appendChild(back);
+        head.append(back,
+            this._el("h1", "h p3d-settings__title", "Settings"),
+            this._el("span", "f1"), this._walletPill());
+        this.element.appendChild(head);
+
+        const body = this._el("div", "pbd");
+        body.appendChild(this._el(
+            "p", "t m p3d-settings__note",
+            "Saved on this device and to your account."));
+
+        // B17 cards, real preferences only: Game / Sound /
+        // Privacy. Prototype rows with no backing preference
+        // (aim guide, music volume, notification switches,
+        // account links) are not rendered as dead controls.
+        const grid = this._el("div", "gd2");
+        grid.style = grid.style || {};
+        grid.style["--m"] = "32em";
+        grid.style["--g"] = "1.2em";
+        grid.style.alignItems = "start";
+
+        const byKey = {};
+        for (const toggle of TOGGLES) byKey[toggle.key] = toggle;
+
+        grid.appendChild(this._card("Game", [
+            this._segmentRow({
+                key: "orientation",
+                label: "Screen orientation",
+                hint: "How the table is shown, whichever way " +
+                    "you hold the phone.",
+                values: [
+                    ["portrait", "Portrait"],
+                    ["landscape", "Landscape"]
+                ]
+            }),
+            this._segmentRow({
+                key: "quality",
+                label: "Quality",
+                hint: "Graphics quality on this device. Auto " +
+                    "lowers it if the game runs slowly.",
+                values: [
+                    ["low", "Low"],
+                    ["high", "High"],
+                    ["auto", "Auto"]
+                ]
+            })
+        ]));
+        grid.appendChild(this._card("Sound", [
+            this._toggleRow(byKey.sound),
+            this._toggleRow(byKey.haptics)
+        ]));
+        grid.appendChild(this._card("Privacy", [
+            this._toggleRow(byKey.allowWatch)
+        ]));
+        body.appendChild(grid);
+        body.appendChild(this._el(
+            "p", "t sm m p3d-settings__status", this.status));
+        this.element.appendChild(body);
 
     }
 

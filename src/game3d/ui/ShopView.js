@@ -1,135 +1,503 @@
 // ============================================================
-// SHOP (Wave 24-B, 2026-12-17)
+// SHOP (Wave 26 B7; Wave 24-B origin, 2026-12-17)
 // ============================================================
 //
-// Sir's decision: the SHOP icon stays on home even while
-// deposits are OFF - but honestly. While the server says the
-// deposit rail is closed this screen says DEPOSIT SOON in
-// plain words and sells no USDT; what it does is gather the
-// money-adjacent destinations that were scattered (wallet,
-// cues, free rewards) into one place, Miniclip-style.
+// The prototype's shop page: Cues / Skins / Badges / Avatars
+// tabs over the real inventory - cues from GET /api/cues
+// (CueShop), board designs + temporary skins from
+// /api/rewards/me, badges + avatars from the profile cosmetics
+// payload. Nothing here invents a price or an owned flag: a
+// pane whose client was not wired says so and offers the way
+// to the screen that has it.
 //
-// Display only: balances are the server's, fed by main3d;
-// taps only navigate by id. Nothing here can take a payment.
+// Sir's Wave 24-B decision stands: while the server says the
+// deposit rail is closed this screen says DEPOSIT SOON in
+// plain words and sells no USDT. Coins are earned, never sold.
 
-const STYLE_ID = "pool3d-shop-style";
+import { formatUsdt } from "../../shared/money.js";
+import CueShop from "./CueShop.js";
+import {
+    pel, setVar, protoPage, protoIcon, protoTag, protoEmpty,
+    protoAvatar, clearNode
+} from "./protoPage.js";
+import { AVATARS, AVATAR_IDS, isAvatar } from "./avatars.js";
+import { paintBadge } from "./badges.js";
+import {
+    BADGES, BADGE_IDS
+} from "../../../shared/badges/badgeCatalogue.js";
 
-const CSS = `
-.p3d-shop__card { width: min(560px, 96vw); max-height: 92vh; padding: clamp(14px,2vw,26px); border-radius: 14px; background: rgba(20,15,12,0.96); text-align: left; }
-.p3d-shop__eyebrow { font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.2em; opacity: 0.65; }
-.p3d-shop__title { font: 800 clamp(22px,5vw,32px)/1.1 system-ui, sans-serif; letter-spacing: 0.06em; color: var(--p3d-gold, #e9c877); }
-.p3d-shop__soon { margin: 14px 0; padding: 14px; border-radius: 12px; border: 1px dashed rgba(243,198,73,0.55); background: rgba(243,198,73,0.07); }
-.p3d-shop__soon-title { font: 800 16px/1.2 system-ui, sans-serif; letter-spacing: 0.08em; }
-.p3d-shop__line { margin-top: 6px; font-size: 13px; line-height: 1.45; opacity: 0.85; }
-.p3d-shop__balances { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
-.p3d-shop__balance { flex: 1 1 140px; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.04); }
-.p3d-shop__balance-label { font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.16em; opacity: 0.65; }
-.p3d-shop__balance-value { margin-top: 5px; font: 800 18px/1.1 system-ui, sans-serif; }
-.p3d-shop__rows { display: grid; gap: 10px; margin-top: 14px; }
-.p3d-shop__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05); color: inherit; cursor: pointer; text-align: left; }
-.p3d-shop__row-title { font: 800 14px/1.2 system-ui, sans-serif; letter-spacing: 0.06em; }
-.p3d-shop__row-sub { margin-top: 3px; font-size: 12px; opacity: 0.75; }
-.p3d-shop__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-`;
-
-function ensureStyle(doc) {
-    if (!doc.head || doc.getElementById(STYLE_ID)) return;
-    const style = doc.createElement("style");
-    style.id = STYLE_ID;
-    style.textContent = CSS;
-    doc.head.appendChild(style);
-}
+const TABS = Object.freeze(["Cues", "Skins", "Badges", "Avatars"]);
 
 export default class ShopView {
 
+    /**
+     * @param {object} options
+     * @param {Function} [options.onNavigate] - (id) destinations
+     * @param {Function} [options.onBack]
+     * @param {object} [options.cuesClient] - CueShop's client
+     * @param {object} [options.rewardsClient] - me/purchaseBoard
+     * @param {object} [options.profileClient] - getMyProfile/
+     *   updateProfile (badges + avatars)
+     * @param {Function} [options.onCueEquipped]
+     * @param {Function} [options.onCuePurchased]
+     * @param {Function} [options.onAvatarChanged]
+     * @param {Document} [options.document]
+     */
     constructor(options = {}) {
         const {
             onNavigate = null,
             onBack = null,
+            cuesClient = null,
+            rewardsClient = null,
+            profileClient = null,
+            onCueEquipped = null,
+            onCuePurchased = null,
+            onAvatarChanged = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
         this.onNavigate = onNavigate;
         this.onBack = onBack;
+        this.rewardsClient = rewardsClient;
+        this.profileClient = profileClient;
+        this.onAvatarChanged = onAvatarChanged;
         this.doc = doc;
         this.moneyRails = null;
         this.element = null;
+        this.tab = 0;
+        this.rewards = null;
+        this.cosmetics = null;
+        this.profile = null;
+        this.message = "";
+        this._confirmBoard = null;
+        this.busy = false;
+        this.cueShop = cuesClient && doc
+            ? new CueShop({
+                cuesClient,
+                onEquipped: onCueEquipped,
+                onPurchased: onCuePurchased,
+                document: doc
+            })
+            : null;
         if (doc) this._build();
     }
 
     _el(tag, className, text) {
-        const n = this.doc.createElement(tag);
-        if (className) n.className = className;
-        if (text !== undefined) n.textContent = text;
-        return n;
+        return pel(this.doc, tag, className, text);
     }
 
     _build() {
-        ensureStyle(this.doc);
         const el = (t, c, x) => this._el(t, c, x);
-        this.element = el("div", "p3d-scrim p3d-scrim--show p3d-shop");
-        this.card = el("div", "p3d-panel p3d-shop__card");
-        const head = el("div", "p3d-shop__head");
-        const titles = el("div");
-        titles.append(el("div", "p3d-shop__eyebrow", "CUES · COINS · USDT"),
-            el("div", "p3d-shop__title", "SHOP"));
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
-        this.backButton.type = "button";
-        this.backButton.addEventListener("click", () => {
-            if (typeof this.onBack === "function") this.onBack();
+        this._page = protoPage(this.doc, {
+            title: "Shop",
+            tabs: [...TABS],
+            activeTab: 0,
+            onTab: (i) => this.setTab(i),
+            onBack: () => {
+                if (typeof this.onBack === "function") this.onBack();
+            },
+            onWallet: typeof this.onNavigate === "function"
+                ? () => this.onNavigate("wallet") : null
         });
-        head.append(titles, this.backButton);
-        this.card.appendChild(head);
+        this.element = this._page.root;
+        this.backButton = this._page.backButton;
+        this.usdtEl = this._page.usdtText;
+        this.coinsEl = this._page.coinsText;
+        const body = this._page.body;
 
-        this.soonEl = el("div", "p3d-shop__soon");
-        this.soonTitleEl = el("div", "p3d-shop__soon-title",
-            "DEPOSIT SOON");
-        this.soonEl.append(this.soonTitleEl,
-            el("div", "p3d-shop__line",
-                "USDT deposits are not open yet, so there is " +
-                "nothing to buy with real money here. Coins are " +
-                "free - earn them by playing and from daily " +
-                "rewards - and cues can be browsed and equipped."));
-        this.card.appendChild(this.soonEl);
+        // DEPOSIT SOON banner (Wave 24-B): honest while rails off.
+        const soon = el("div", "cut gd pad r wr");
+        setVar(soon, "--g", "1em");
+        this.soonTitleEl = el("span", "h", "DEPOSIT SOON");
+        setVar(this.soonTitleEl, "--z", "1.9em");
+        const soonLine = el("span", "t sm m f1",
+            "USDT deposits are not open yet, so there is " +
+            "nothing to buy with real money here. Coins are " +
+            "free - earn them by playing and from daily " +
+            "rewards - and cues can be browsed and equipped.");
+        soon.append(this.soonTitleEl, soonLine);
+        body.appendChild(soon);
 
-        const balances = el("div", "p3d-shop__balances");
-        const usdt = el("div", "p3d-shop__balance");
-        usdt.append(el("div", "p3d-shop__balance-label", "USDT"),
-            this.usdtEl = el("div", "p3d-shop__balance-value", "—"));
-        const coins = el("div", "p3d-shop__balance");
-        coins.append(el("div", "p3d-shop__balance-label", "COINS"),
-            this.coinsEl = el("div", "p3d-shop__balance-value", "—"));
-        balances.append(usdt, coins);
-        this.card.appendChild(balances);
+        this.panes = TABS.map((label, i) => {
+            const pane = el("div",
+                `pn c${i === 0 ? " on" : ""}`);
+            if (pane.dataset) pane.dataset.pane = `pg:${i}`;
+            body.appendChild(pane);
+            return pane;
+        });
 
-        const rows = el("div", "p3d-shop__rows");
         this.rows = {};
-        for (const [id, title, sub] of [
-            ["cues", "CUES", "Your collection, stats and equip"],
-            ["rewards", "FREE REWARDS", "Daily rewards, Coins and skins"],
-            ["wallet", "WALLET", "Balance, history and limits"]
-        ]) {
-            const row = el("button", "p3d-shop__row");
-            row.type = "button";
-            const text = el("span");
-            text.append(el("div", "p3d-shop__row-title", title),
-                el("div", "p3d-shop__row-sub", sub));
-            row.append(text, el("span", null, "›"));
-            row.addEventListener("click", () => {
-                if (typeof this.onNavigate === "function") {
-                    this.onNavigate(id);
-                }
-            });
-            this.rows[id] = row;
-            rows.appendChild(row);
-        }
-        this.card.appendChild(rows);
-        this.element.appendChild(this.card);
+        this._renderCues();
+        this._renderSkins();
+        this._renderBadges();
+        this._renderAvatars();
+
+        this.messageEl = el("div", "t sm", "");
+        this.messageEl.setAttribute("role", "status");
+        body.appendChild(this.messageEl);
+    }
+
+    setTab(index) {
+        if (index < 0 || index >= TABS.length) return;
+        this.tab = index;
+        this._page.setTab(index);
+        this.panes.forEach((pane, i) => {
+            pane.className = `pn c${i === index ? " on" : ""}`;
+        });
     }
 
     mount(parent) {
         if (parent && this.element) parent.appendChild(this.element);
         return this.element;
+    }
+
+    /** Refetches every pane's real inventory. Never throws. */
+    async refresh() {
+        const jobs = [];
+        if (this.cueShop) jobs.push(this.cueShop.refresh());
+        if (this.rewardsClient &&
+            typeof this.rewardsClient.me === "function") {
+            jobs.push((async () => {
+                try {
+                    const me = await this.rewardsClient.me();
+                    this.rewards = me && me.ok !== false ? me : null;
+                } catch { this.rewards = null; }
+                this._renderSkins();
+            })());
+        }
+        if (this.profileClient &&
+            typeof this.profileClient.getMyProfile === "function") {
+            jobs.push((async () => {
+                try {
+                    const r = await this.profileClient.getMyProfile();
+                    if (r && r.ok) {
+                        this.profile = r.profile || null;
+                        this.cosmetics = r.cosmetics || null;
+                    }
+                } catch { /* panes keep their honest empty */ }
+                this._renderBadges();
+                this._renderAvatars();
+            })());
+        }
+        await Promise.all(jobs);
+    }
+
+    _say(text) {
+        this.message = text;
+        if (this.messageEl) this.messageEl.textContent = text;
+    }
+
+    _fallback(pane, icon, title, sub, navId, navLabel) {
+        const btn = this._el("button", "b s l", navLabel);
+        btn.type = "button";
+        if (typeof this.onNavigate === "function") {
+            btn.addEventListener("click",
+                () => this.onNavigate(navId));
+        } else {
+            btn.disabled = true;
+        }
+        this.rows[navId] = btn;
+        pane.appendChild(protoEmpty(this.doc, icon, title, sub, btn));
+    }
+
+    _renderCues() {
+        const pane = this.panes[0];
+        clearNode(pane);
+        if (this.cueShop && this.cueShop.element) {
+            pane.appendChild(this.cueShop.element);
+            this.rows.cues = this._page.tabEls[0];
+            return;
+        }
+        this._fallback(pane, "cueball", "Cues live in your profile",
+            "Your collection, stats and equip are on the profile " +
+            "until the shop is wired to the cue list.",
+            "cues", "Open cues");
+    }
+
+    _renderSkins() {
+        const pane = this.panes[1];
+        if (!pane) return;
+        clearNode(pane);
+        const el = (t, c, x) => this._el(t, c, x);
+        pane.appendChild(el("p", "t m",
+            "Table skins change the cloth and rails on your " +
+            "side of the match."));
+        if (!this.rewardsClient) {
+            this._fallback(pane, "ball8", "Skins live in rewards",
+                "Board designs and temporary skins are in free " +
+                "rewards until the shop is wired to them.",
+                "rewards", "Open free rewards");
+            return;
+        }
+        const me = this.rewards;
+        if (!me) {
+            pane.appendChild(el("div", "emp p3d-empty",
+                "Loading skins…"));
+            return;
+        }
+        const boards = Array.isArray(me.boards) ? me.boards : [];
+        const grid = el("div", "gd2");
+        setVar(grid, "--m", "15em");
+        for (const design of boards) {
+            const card = el("div",
+                `cut pad c ce${design.featured ? " on" : ""}`);
+            setVar(card, "--g", ".6em");
+            card.appendChild(protoIcon(this.doc, "ball8", 6));
+            const name = el("span", "h", design.name || design.id);
+            setVar(name, "--z", "1.5em");
+            card.appendChild(name);
+            if (design.featured) {
+                card.appendChild(protoTag(this.doc,
+                    "Contest winner", "l"));
+            } else if (design.owned) {
+                card.appendChild(protoTag(this.doc, "Owned", "m"));
+            } else if (Number.isSafeInteger(design.priceUnits)) {
+                const am = el("span", "am u");
+                am.append(protoIcon(this.doc, "coin"),
+                    el("span", null, formatUsdt(design.priceUnits)));
+                card.appendChild(am);
+                const buy = el("button", "b s w",
+                    this._confirmBoard === design.id
+                        ? "Confirm" : "Buy");
+                buy.type = "button";
+                buy.disabled = this.busy;
+                buy.addEventListener("click",
+                    () => this._buyBoard(design));
+                card.appendChild(buy);
+            }
+            grid.appendChild(card);
+        }
+        if (boards.length) pane.appendChild(grid);
+
+        const skins = Array.isArray(me.temporarySkins)
+            ? me.temporarySkins : [];
+        if (skins.length) {
+            pane.appendChild(el("p", "t m", "Your temporary skins"));
+            const list = el("div", "lst");
+            for (const skin of skins) {
+                const left = Number.isFinite(skin.secondsLeft)
+                    ? `${Math.max(0, Math.floor(skin.secondsLeft / 3600))}h left`
+                    : "";
+                const row = el("div", "li");
+                row.append(protoIcon(this.doc, "star", 3.2),
+                    el("span", "f1 nm", skin.skinId),
+                    el("span", "t sm m", left));
+                list.appendChild(row);
+            }
+            pane.appendChild(list);
+        }
+        if (!boards.length && !skins.length) {
+            pane.appendChild(protoEmpty(this.doc, "ball8",
+                "No skins yet",
+                "Win matches or claim daily rewards to earn one."));
+        }
+    }
+
+    async _buyBoard(design) {
+        if (this.busy) return;
+        if (this._confirmBoard !== design.id) {
+            this._confirmBoard = design.id;
+            this._say(`Buy ${design.name} for ` +
+                `${formatUsdt(design.priceUnits)}? Tap Confirm.`);
+            this._renderSkins();
+            return;
+        }
+        this._confirmBoard = null;
+        this.busy = true;
+        let result = null;
+        try {
+            result = await this.rewardsClient.purchaseBoard(design.id);
+        } catch { result = null; }
+        this.busy = false;
+        this._say(result && result.ok
+            ? `${design.name} is yours.`
+            : "Couldn't buy that design. Try again.");
+        await this.refresh();
+    }
+
+    _ownedBadgeIds() {
+        const owned = this.cosmetics &&
+            Array.isArray(this.cosmetics.badges)
+            ? this.cosmetics.badges : [];
+        return new Set(owned.map((b) => b.id));
+    }
+
+    _renderBadges() {
+        const pane = this.panes[2];
+        if (!pane) return;
+        clearNode(pane);
+        const el = (t, c, x) => this._el(t, c, x);
+        pane.appendChild(el("p", "t m",
+            "Badges are earned, not bought. Pick three to " +
+            "feature on your profile."));
+        if (!this.profileClient) {
+            this._fallback(pane, "crest", "Badges live in your profile",
+                "Your badge shelf is on the profile until the " +
+                "shop is wired to it.", "profile", "Open profile");
+            return;
+        }
+        const owned = this._ownedBadgeIds();
+        const featured = this.cosmetics &&
+            Array.isArray(this.cosmetics.featuredBadges)
+            ? this.cosmetics.featuredBadges : [];
+        const grid = el("div", "gd2");
+        setVar(grid, "--m", "12em");
+        for (const id of BADGE_IDS) {
+            const badge = BADGES[id];
+            const isOwned = owned.has(id);
+            const isFeatured = featured.includes(id);
+            const card = el("button",
+                `cut pad c ce${isFeatured ? " on" : ""}`);
+            card.type = "button";
+            setVar(card, "--g", ".5em");
+            card.style.width = "100%";
+            if (!isOwned) card.style.opacity = ".5";
+            const art = el("span");
+            art.style.width = "4.6em";
+            art.style.height = "4.6em";
+            paintBadge(art, id);
+            const name = el("span", "h", badge.name);
+            setVar(name, "--z", "1.35em");
+            card.append(art, name, protoTag(this.doc,
+                !isOwned ? "Locked"
+                    : isFeatured ? "Featured" : badge.rarity,
+                !isOwned ? "m"
+                    : badge.rarity === "legendary" ? "g"
+                    : badge.rarity === "common" ? "m" : "k"));
+            card.disabled = !isOwned || this.busy;
+            card.setAttribute("aria-label", isOwned
+                ? `${badge.name} (${badge.rarity})` +
+                    (isFeatured ? " — featured" : "")
+                : `${badge.name} — locked. ${badge.howToEarn || ""}`);
+            if (isOwned) {
+                card.addEventListener("click",
+                    () => this._toggleBadge(id));
+            }
+            grid.appendChild(card);
+        }
+        pane.appendChild(grid);
+    }
+
+    async _toggleBadge(id) {
+        if (this.busy || !this.profileClient ||
+            typeof this.profileClient.updateProfile !== "function") {
+            return;
+        }
+        const featured = this.cosmetics &&
+            Array.isArray(this.cosmetics.featuredBadges)
+            ? this.cosmetics.featuredBadges : [];
+        const next = featured.includes(id)
+            ? featured.filter((x) => x !== id)
+            : [...featured, id];
+        if (next.length > 3) {
+            this._say("Your shelf holds three badges — " +
+                "unfeature one first.");
+            return;
+        }
+        this.busy = true;
+        let result = null;
+        try {
+            result = await this.profileClient.updateProfile(
+                { featuredBadges: next });
+        } catch { result = null; }
+        this.busy = false;
+        if (result && result.ok &&
+            Array.isArray(result.featuredBadges)) {
+            this.cosmetics = {
+                ...(this.cosmetics || {}),
+                featuredBadges: result.featuredBadges
+            };
+            this._say("Saved.");
+        } else {
+            this._say((result && result.message) ||
+                "Couldn't update your shelf. Try again.");
+        }
+        this._renderBadges();
+    }
+
+    _renderAvatars() {
+        const pane = this.panes[3];
+        if (!pane) return;
+        clearNode(pane);
+        const el = (t, c, x) => this._el(t, c, x);
+        if (!this.profileClient) {
+            this._fallback(pane, "ball8",
+                "Avatars live in your profile",
+                "Pick your emblem on the profile until the shop " +
+                "is wired to it.", "profile", "Open profile");
+            return;
+        }
+        const current = this.profile &&
+            isAvatar(this.profile.avatar)
+            ? this.profile.avatar : null;
+        const ownership = new Map(
+            (this.cosmetics && Array.isArray(this.cosmetics.avatars)
+                ? this.cosmetics.avatars : [])
+                .map((a) => [a.id, a]));
+        const grid = el("div", "gd2");
+        setVar(grid, "--m", "11em");
+        for (const id of AVATAR_IDS) {
+            const state = ownership.get(id) || {
+                owned: AVATARS[id].tier === "default",
+                howToEarn: AVATARS[id].howToEarn
+            };
+            const inUse = current === id;
+            const card = el("button",
+                `cut pad c ce${inUse ? " on" : ""}`);
+            card.type = "button";
+            setVar(card, "--g", ".6em");
+            card.style.width = "100%";
+            if (!state.owned) card.style.opacity = ".5";
+            card.appendChild(protoAvatar(this.doc, id,
+                AVATARS[id].name, 7));
+            card.appendChild(el("span", "t sm m", AVATARS[id].name));
+            card.appendChild(protoTag(this.doc,
+                inUse ? "In use" : state.owned ? "Owned" : "Locked",
+                inUse ? "l" : "m"));
+            card.disabled = this.busy || inUse;
+            card.setAttribute("aria-label", state.owned
+                ? AVATARS[id].name
+                : `${AVATARS[id].name} — locked. ` +
+                    `${state.howToEarn || ""}`);
+            card.addEventListener("click", () => {
+                if (!state.owned) {
+                    this._say(state.howToEarn ||
+                        "Earn this avatar by playing.");
+                    return;
+                }
+                this._chooseAvatar(id);
+            });
+            grid.appendChild(card);
+        }
+        pane.appendChild(grid);
+    }
+
+    async _chooseAvatar(id) {
+        if (this.busy || !this.profileClient ||
+            typeof this.profileClient.updateProfile !== "function") {
+            return;
+        }
+        this.busy = true;
+        let result = null;
+        try {
+            result = await this.profileClient.updateProfile(
+                { avatar: id });
+        } catch { result = null; }
+        this.busy = false;
+        if (result && result.ok) {
+            const saved = result.profile &&
+                typeof result.profile === "object"
+                ? (result.profile.avatar || null) : id;
+            this.profile = { ...(this.profile || {}), avatar: saved };
+            this._say("Avatar changed.");
+            if (typeof this.onAvatarChanged === "function") {
+                this.onAvatarChanged(saved);
+            }
+        } else {
+            this._say((result && result.message) ||
+                "Couldn't save your avatar. Try again.");
+        }
+        this._renderAvatars();
     }
 
     /** Server's word on the rails; only literal true opens deposit copy. */
@@ -146,12 +514,11 @@ export default class ShopView {
     }
 
     setBalances({ usdtText = null, coins = null } = {}) {
-        if (this.usdtEl && typeof usdtText === "string") {
-            this.usdtEl.textContent = usdtText;
-        }
-        if (this.coinsEl && Number.isSafeInteger(coins)) {
-            this.coinsEl.textContent =
-                `${coins.toLocaleString("en-US")} Coins`;
+        if (this._page) {
+            this._page.setBalances({
+                usdt: typeof usdtText === "string" ? usdtText : null,
+                coins: Number.isSafeInteger(coins) ? coins : null
+            });
         }
     }
 }

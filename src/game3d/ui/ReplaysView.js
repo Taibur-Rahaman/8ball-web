@@ -4,6 +4,17 @@ import { parseShareToken, shareLinkFor } from "./shareLink.js";
 import {
     buildCoachDiagram, coachLineText, tablePositionPercent
 } from "./coachDiagram.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 // The coach line + its ghost-ball diagram live in
 // coachDiagram.js (shared with CoachDrillsView);
@@ -225,6 +236,65 @@ const CSS = `
 }
 .p3d-replays__status--bad { color: #FF8A7A; }
 .p3d-replays__status--good { color: var(--rp-lime); }
+/* ===== Wave 26 B19: prototype Replays page. ===== */
+.px.p3d-replays { background: rgba(2,3,2,0.74); color: #EDEFE8;
+    font-family: "Barlow", system-ui, sans-serif; }
+.px.p3d-replays .p3d-replays__card {
+    width: min(980px, 97vw); border: 0; border-radius: 0;
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
+        calc(100% - 16px) 100%, 0 100%, 0 16px);
+    background: radial-gradient(70% 90% at 50% -30%,
+        rgba(198,255,90,0.15), rgba(5,6,5,0) 62%), #050605;
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+}
+.px.p3d-replays .p3d-replays__title {
+    font: 800 38px/1 "Barlow Condensed", sans-serif;
+    text-transform: uppercase; letter-spacing: 0.03em;
+}
+.px.p3d-replays .p3d-btn {
+    border: 0; border-radius: 0; min-height: 44px; padding: 0 18px;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: rgba(198,255,90,0.09); color: #C6FF5A;
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+    font: 800 17px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+}
+.px.p3d-replays .p3d-btn:hover { filter: brightness(1.12); }
+.px.p3d-replays .p3d-btn[disabled] {
+    background: #0d100c; color: #8b9486; box-shadow: none;
+    cursor: not-allowed;
+}
+.px.p3d-replays .p3d-replays__section {
+    display: flex; align-items: center; gap: 12px;
+    font: 800 22px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.03em; text-transform: uppercase;
+}
+.px.p3d-replays .p3d-replays__section::after {
+    content: ""; flex: 1; height: 1px;
+    background: rgba(237,239,232,0.16);
+}
+.px.p3d-replays .p3d-replays__shot {
+    border: 0; border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: rgba(237,239,232,0.05);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+    padding: 10px 14px;
+}
+.px.p3d-replays .p3d-replays__shot--current {
+    background: rgba(198,255,90,0.09);
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+    color: #C6FF5A;
+}
+.px.p3d-replays .p3d-replays__input {
+    border-radius: 2px; background: #070907;
+    border-color: rgba(237,239,232,0.16); color: #EDEFE8;
+}
+.p3d-replays__timeline { margin: 12px 0; }
+.p3d-replays__timeline .tl2 { width: 100%; }
+.p3d-replays__speedrow { display: flex; align-items: center;
+    gap: 10px; flex-wrap: wrap; margin: 8px 0; }
 @media (max-width: 560px) {
     .p3d-replays__card {
         height: 100vh;
@@ -496,11 +566,12 @@ export default class ReplaysView {
     }
 
     _build() {
+        ensureProto(this.doc);
         ensureStyle(this.doc);
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.element = el("div", "p3d-scrim p3d-scrim--show p3d-replays");
+        this.element = el("div", "px p3d-scrim p3d-scrim--show p3d-replays");
         this.card = el("div", "p3d-panel p3d-replays__card");
 
         const head = el("div", "p3d-replays__head");
@@ -1365,6 +1436,19 @@ export default class ReplaysView {
     }
 
     /** Cycles 1x -> 0.5x -> 0.25x (slow-mo) -> 2x. */
+    /** Prototype speed segmented: set the 3D speed directly. */
+    setSpeed3D(speed) {
+        if (!this.play3d ||
+            ![0.25, 0.5, 1, 2].includes(speed)) {
+            return { ok: false, reason: "NO_SESSION" };
+        }
+        this.play3d.speed = speed;
+        this.play3d.lastNow = this._now();
+        this._render();
+        this._draw3D();
+        return { ok: true, speed };
+    }
+
     cycleSpeed3D() {
         if (!this.play3d) {
             return { ok: false, reason: "NO_SESSION" };
@@ -1517,10 +1601,14 @@ export default class ReplaysView {
                     el("div", "p3d-replays__line p3d-replays__dim",
                         "Loading your recorded matches…"));
             } else if (this.matches.length === 0) {
-                this.bodyEl.appendChild(
-                    el("div", "p3d-replays__line p3d-replays__dim",
-                        "No recorded matches yet — finish a match " +
-                        "and its replay will be here."));
+                const empty = el("div", "emp");
+                empty.append(
+                    el("span", "h", "No replays yet"),
+                    el("span", "t m",
+                        "Every match you finish is saved here. " +
+                        "Finish a match and its replay will " +
+                        "be here."));
+                this.bodyEl.appendChild(empty);
             } else {
                 for (const summary of this.matches) {
                     const node = el("div", "p3d-replays__shot");
@@ -1684,6 +1772,39 @@ export default class ReplaysView {
                     `Shot ${this.currentShot + 1} of ${shots.length}`));
             this.bodyEl.appendChild(stepRow);
 
+            // Prototype timeline: one marker per shot,
+            // tapping a marker seeks to that shot.
+            const timeline = el("div",
+                "p3d-replays__timeline");
+            const track = el("div", "tl2");
+            const fill = el("i", null);
+            if (fill.style) {
+                fill.style.width = shots.length > 1
+                    ? Math.round((this.currentShot /
+                        (shots.length - 1)) * 100) + "%"
+                    : "100%";
+            }
+            track.appendChild(fill);
+            for (let i = 0; i < shots.length; i += 1) {
+                const marker = el("button",
+                    "p3d-replays__marker" +
+                    (i === this.currentShot ? " on" : ""));
+                marker.type = "button";
+                marker.setAttribute?.("aria-label",
+                    `Shot ${i + 1}`);
+                if (marker.style) {
+                    marker.style.left = shots.length > 1
+                        ? (i / (shots.length - 1)) * 100 + "%"
+                        : "50%";
+                }
+                const at = i;
+                marker.addEventListener("click", () =>
+                    this._step(at - this.currentShot));
+                track.appendChild(marker);
+            }
+            timeline.appendChild(track);
+            this.bodyEl.appendChild(timeline);
+
             for (let i = 0; i < shots.length; i += 1) {
                 const shot = shots[i];
                 const node = el("div",
@@ -1795,6 +1916,20 @@ export default class ReplaysView {
             speed3d.addEventListener("click", () =>
                 this.cycleSpeed3D());
             row3d.appendChild(speed3d);
+            const speedSeg = el("div", "sg");
+            for (const speed of [0.25, 0.5, 1, 2]) {
+                const button = el("button",
+                    "p3d-replays__speed" +
+                    (this.play3d && this.play3d.speed === speed
+                        ? " on" : ""),
+                    `${speed}x`);
+                button.type = "button";
+                button.disabled = !this.play3d;
+                button.addEventListener("click", () =>
+                    this.setSpeed3D(speed));
+                speedSeg.appendChild(button);
+            }
+            row3d.appendChild(speedSeg);
             const stop3d = el("button", "p3d-btn", "STOP 3D");
             stop3d.type = "button";
             stop3d.addEventListener("click", () => this.stop3D());

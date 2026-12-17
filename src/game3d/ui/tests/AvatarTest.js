@@ -166,7 +166,7 @@ section("D. where it is seen");
     const matches = read("../../../../server/services/MatchService.js");
 
     check("D1 the leaderboard draws each player's avatar, initials otherwise",
-        /paintAvatar\(ava, entry\.avatar, initialsFor\(entry\.username\)\)/.test(board));
+        /protoAvatar\(this\.doc, entry\.avatar,/.test(board));
     check("D2 the match cards draw each seat's avatar, P1 / P2 otherwise",
         /setSeatAvatars\(players = \[\]\)/.test(hud) &&
         /paintAvatar\(panel\.avatar, bySeat\.get\(index \+ 1\), `P\$\{index \+ 1\}`\)/.test(hud));

@@ -161,7 +161,7 @@ export default class WithdrawView {
 
     mount(parent) {
         ensureStyle(this.doc, STYLE_ID, CSS);
-        this.element = this._el("section", "p3d-withdraw");
+        this.element = this._el("section", "cut pad c p3d-withdraw");
         this.element.setAttribute("aria-label", "Withdraw USDT");
         parent.appendChild(this.element);
         this.refresh();
@@ -190,19 +190,19 @@ export default class WithdrawView {
         const root = this.element;
         root.replaceChildren();
 
-        root.appendChild(el("h3", "p3d-withdraw__title", "Withdraw USDT · TRC-20"));
+        root.appendChild(el("h3", "h p3d-withdraw__title", "Withdraw USDT · TRC-20"));
         if (this.availableUnits !== null) {
-            root.appendChild(el("p", "p3d-withdraw__note",
+            root.appendChild(el("p", "t sm m p3d-withdraw__note",
                 `Available: ${formatUsdt(this.availableUnits)}`));
         }
 
         if (this.emailConfirmed === false && typeof this.onVerifyEmail === "function") {
-            const gate = el("div", "p3d-withdraw__gate");
+            const gate = el("div", "cut gd pad c p3d-withdraw__gate");
             gate.setAttribute("role", "note");
             gate.appendChild(el("p", "p3d-withdraw__gate-text",
                 "Withdrawals need a confirmed email. It takes a minute: " +
                 "we send a 6-digit code to your address."));
-            const go = el("button", "p3d-withdraw__secondary", "CONFIRM EMAIL");
+            const go = el("button", "b l w p3d-withdraw__secondary", "CONFIRM EMAIL");
             go.type = "button";
             go.addEventListener("click", () => this.onVerifyEmail());
             gate.appendChild(go);
@@ -210,9 +210,9 @@ export default class WithdrawView {
         }
 
         // ---- destination ----
-        root.appendChild(el("h3", "p3d-withdraw__title", "Send to"));
+        root.appendChild(el("h3", "h p3d-withdraw__title", "Send to"));
         for (const d of this.destinations) {
-            const b = el("button", "p3d-withdraw__dest");
+            const b = el("button", "cut pad p3d-withdraw__dest");
             b.type = "button";
             b.setAttribute("aria-pressed", String(d.id === this.selectedId));
             b.appendChild(el("span", "p3d-withdraw__addr", d.address));
@@ -220,30 +220,30 @@ export default class WithdrawView {
             root.appendChild(b);
         }
         const addrField = el("label", "p3d-withdraw__field");
-        const addr = el("input");
+        const addr = el("input", "in");
         addr.type = "text";
         addr.placeholder = this.destinations.length ? "Add another TRON address (T…)" : "Your TRON address (T…)";
         addr.autocomplete = "off";
         addr.spellcheck = false;
         addrField.appendChild(addr);
         root.appendChild(addrField);
-        const addBtn = el("button", "p3d-withdraw__secondary", "SAVE ADDRESS");
+        const addBtn = el("button", "b q p3d-withdraw__secondary", "Save address");
         addBtn.type = "button";
         addBtn.addEventListener("click", () => this.addAddress(addr.value));
         root.appendChild(addBtn);
 
         // ---- amount ----
-        root.appendChild(el("h3", "p3d-withdraw__title", "Amount"));
+        root.appendChild(el("h3", "h p3d-withdraw__title", "Amount"));
         const amtField = el("label", "p3d-withdraw__field p3d-withdraw__field--amount");
-        const amt = el("input");
+        const amt = el("input", "in");
         amt.type = "text";
         amt.inputMode = "decimal";
         amt.placeholder = String(WITHDRAW_MIN_USDT);
         amtField.appendChild(amt);
-        amtField.appendChild(el("span", "p3d-withdraw__unit", "USDT"));
+        amtField.appendChild(el("span", "lb p3d-withdraw__unit", "USDT"));
         root.appendChild(amtField);
 
-        root.appendChild(el("p", "p3d-withdraw__note",
+        root.appendChild(el("p", "t sm m p3d-withdraw__note",
             `Minimum ${WITHDRAW_MIN_USDT} USDT. Send only to a TRON (TRC-20) address — ` +
             "funds sent to another network cannot be recovered. Your request is " +
             "reviewed and sent by our team; the amount is held from your balance " +
@@ -253,7 +253,7 @@ export default class WithdrawView {
             root.appendChild(el("p", message.ok ? "p3d-withdraw__ok" : "p3d-withdraw__error", message.text));
         }
 
-        const submit = el("button", "p3d-withdraw__primary", "REQUEST WITHDRAWAL");
+        const submit = el("button", "b l w p3d-withdraw__primary", "Request withdrawal");
         submit.type = "button";
         submit.disabled = this.busy || !this.selectedId;
         submit.addEventListener("click", () => this.submit(amt.value));
@@ -261,10 +261,10 @@ export default class WithdrawView {
 
         // ---- requests ----
         if (this.withdrawals.length) {
-            root.appendChild(el("h3", "p3d-withdraw__title", "Your requests"));
-            const list = el("div", "p3d-withdraw__list");
+            root.appendChild(el("h3", "h p3d-withdraw__title", "Your requests"));
+            const list = el("div", "lst p3d-withdraw__list");
             for (const w of this.withdrawals) {
-                const item = el("div", "p3d-withdraw__item");
+                const item = el("div", "li p3d-withdraw__item");
                 const left = el("div");
                 left.appendChild(el("div", null, `${formatUsdt(Number(w.amount))}`));
                 left.appendChild(el("div", "p3d-withdraw__note", STATUS_TEXT[w.status] || w.status));
@@ -275,7 +275,7 @@ export default class WithdrawView {
                 const right = el("div");
                 right.appendChild(el("span", `p3d-withdraw__status p3d-withdraw__status--${w.status}`, w.status.replace("_", " ")));
                 if (w.status === "RESERVED") {
-                    const cancel = el("button", "p3d-withdraw__secondary", "CANCEL");
+                    const cancel = el("button", "b s d p3d-withdraw__secondary", "Cancel");
                     cancel.type = "button";
                     cancel.style.marginLeft = "8px";
                     cancel.addEventListener("click", () => this.cancel(w.id));
@@ -287,7 +287,7 @@ export default class WithdrawView {
             root.appendChild(list);
         }
 
-        const back = el("button", "p3d-withdraw__secondary", "BACK");
+        const back = el("button", "b q p3d-withdraw__secondary", "Back");
         back.type = "button";
         back.addEventListener("click", () => { if (this.onBack) this.onBack(); });
         root.appendChild(back);

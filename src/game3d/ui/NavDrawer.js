@@ -12,37 +12,24 @@
 // through it.
 
 import { DRAWER_ITEMS, DRAWER_GROUPS } from "./HomeShell.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import {
+    ensureProtoExtraCss, protoEl, protoAvatar, protoGlyph
+} from "./HomeView.js";
 
 const STYLE_ID = "pool3d-drawer-style";
 
 const CSS = `
-.p3d-drawer { position: fixed; inset: 0; z-index: 60; display: none; }
-.p3d-drawer--show { display: block; }
-.p3d-drawer__scrim { position: absolute; inset: 0; background: rgba(4,6,4,0.62); }
-.p3d-drawer__panel {
-    position: absolute; top: 0; bottom: 0; left: 0;
-    width: min(320px, 86vw); overflow-y: auto;
-    padding: calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
-    background: rgba(14,11,8,0.98);
-    border-right: 1px solid rgba(243,198,73,0.35);
-    box-shadow: 12px 0 32px rgba(0,0,0,0.55);
-}
-.p3d-drawer__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.p3d-drawer__title { font: 800 18px/1 system-ui, sans-serif; letter-spacing: 0.08em; color: var(--p3d-gold, #e9c877); }
-.p3d-drawer__close { min-width: 44px; min-height: 44px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); color: inherit; cursor: pointer; font-size: 16px; }
-.p3d-drawer__group { margin: 14px 2px 6px; font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.18em; opacity: 0.6; }
-.p3d-drawer__item {
-    display: flex; align-items: center; gap: 12px; width: 100%;
-    min-height: 48px; padding: 8px 10px; margin: 2px 0;
-    border: 1px solid transparent; border-radius: 10px;
-    background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.9);
-    font: 700 13px/1.15 system-ui, sans-serif; letter-spacing: 0.05em;
-    text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
-}
-.p3d-drawer__item:hover, .p3d-drawer__item:focus-visible { border-color: rgba(243,198,73,0.5); outline: none; }
-.p3d-drawer__icon { flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; color: var(--p3d-gold, #e9c877); }
+.p3d-drawer { position: fixed; inset: 0; z-index: 90; display: none; }
+.p3d-drawer--show { display: flex; }
+.p3d-drawer__scrim { position: absolute; inset: 0; }
+.p3d-drawer__panel { position: relative; z-index: 1; }
+.p3d-drawer__group { margin: 1em .2em .5em; }
+.p3d-drawer__item { width: 100%; text-align: left; }
+.p3d-drawer__icon { flex: none; width: 2.2em; height: 2.2em;
+    display: inline-flex; color: var(--li); }
 .p3d-drawer__icon svg { width: 100%; height: 100%; display: block; }
-.p3d-drawer__badge { margin-left: auto; padding: 2px 7px; border-radius: 999px; background: #d93b3b; color: #fff; font-size: 10px; font-weight: 800; }
+.p3d-drawer__badge { margin-left: auto; }
 .p3d-drawer__badge--hidden { display: none; }
 `;
 
@@ -65,81 +52,163 @@ export default class NavDrawer {
     constructor(options = {}) {
         const {
             onNavigate = null,
+            onLogout = null,
             icons = {},
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
         this.onNavigate = onNavigate;
+        this.onLogout = onLogout;
         this.doc = doc;
         this.open = false;
         this.items = {};
         this.element = null;
         this._badge = null;
+        this._identity = null;
         if (!doc) return;
+        ensureProtoTheme();
+        ensureProtoExtraCss(doc);
         ensureStyle(doc);
-        const el = (t, c, x) => {
-            const n = doc.createElement(t);
-            if (c) n.className = c;
-            if (x !== undefined) n.textContent = x;
-            return n;
-        };
-        this.element = el("div", "p3d-drawer");
+        const el = (t, c, kids, opts) =>
+            protoEl(doc, t, c, kids, opts);
+        // Wave 26 A9: prototype left drawer (.px .ly.dr.L .drw).
+        this.element = el("div", "px ly dr L p3d-drawer");
         this.element.setAttribute?.("role", "dialog");
-        this.element.setAttribute?.("aria-label", "All options");
+        this.element.setAttribute?.("aria-label", "Menu");
+        if (!this.element.dataset) this.element.dataset = {};
+        this.element.dataset.go = "menu";
         const scrim = el("div", "p3d-drawer__scrim");
         scrim.addEventListener("click", () => this.close());
-        const panel = el("div", "p3d-drawer__panel");
-        const head = el("div", "p3d-drawer__head");
-        head.appendChild(el("div", "p3d-drawer__title", "8BALLX"));
-        this.closeButton = el("button", "p3d-drawer__close", "✕");
-        this.closeButton.type = "button";
-        this.closeButton.setAttribute?.("aria-label", "Close menu");
-        this.closeButton.addEventListener("click", () => this.close());
-        head.appendChild(this.closeButton);
-        panel.appendChild(head);
-        for (const group of DRAWER_GROUPS) {
-            panel.appendChild(el("div", "p3d-drawer__group",
-                group.toUpperCase()));
-            for (const item of DRAWER_ITEMS.filter(
-                (i) => i.group === group)) {
-                const button = el("button", "p3d-drawer__item");
-                button.type = "button";
-                if (icons[item.id]) {
-                    const icon = el("span", "p3d-drawer__icon");
-                    icon.setAttribute?.("aria-hidden", "true");
-                    icon.innerHTML = icons[item.id];
-                    button.appendChild(icon);
-                }
-                button.appendChild(
-                    el("span", "p3d-drawer__label", item.label));
-                if (item.id === "notifications") {
-                    this._badge = el("span",
-                        "p3d-drawer__badge p3d-drawer__badge--hidden", "");
-                    button.appendChild(this._badge);
-                }
-                button.addEventListener("click", () => {
+        const panel = el("aside", "drw p3d-drawer__panel",
+            null, { style: { "--w": "36em" } });
+        this.closeButton = el("button", "x",
+            [protoGlyph(doc, "x")], {
+                type: "button", ariaLabel: "Close menu",
+                on: { click: () => this.close() }
+            });
+        panel.appendChild(el("header", "dh", [
+            el("h2", "h", "Menu"), this.closeButton
+        ]));
+        const body = el("div", "db", null,
+            { style: { paddingTop: "0" } });
+        // Profile head (prototype menu top card).
+        this._avatarWrap = protoAvatar(doc, { sizeEm: 5 });
+        this._profileNameEl = el("span", "h", "—",
+            { style: { "--z": "2em" } });
+        this._profileUidEl = el("span", "t sm m", "UID —");
+        this.profileButton = el("button", "cut pad r", [
+            this._avatarWrap,
+            el("span", "c f1", [
+                this._profileNameEl, this._profileUidEl
+            ], { style: { "--g": ".4em" } }),
+            protoGlyph(doc, "r")
+        ], {
+            type: "button",
+            style: { "--g": "1em", width: "100%" },
+            on: {
+                click: () => {
                     this.close();
                     if (typeof this.onNavigate === "function") {
-                        this.onNavigate(item.id);
+                        this.onNavigate("profile");
                     }
-                });
-                this.items[item.id] = button;
-                panel.appendChild(button);
+                }
             }
+        });
+        body.appendChild(this.profileButton);
+        for (const group of DRAWER_GROUPS) {
+            body.appendChild(el("div",
+                "lb p3d-drawer__group", group));
+            const grid = el("div", "gd2", null, {
+                style: { "--m": "12.5em", "--g": ".4em" }
+            });
+            for (const item of DRAWER_ITEMS.filter(
+                (i) => i.group === group)) {
+                const kids = [];
+                if (icons[item.id]) {
+                    const icon = el("span",
+                        "p3d-drawer__icon");
+                    icon.setAttribute?.("aria-hidden", "true");
+                    icon.innerHTML = icons[item.id];
+                    kids.push(icon);
+                }
+                kids.push(el("span", "nm f1", item.label));
+                const button = el("button",
+                    "li p3d-drawer__item", kids, {
+                        type: "button",
+                        style: { minHeight: "4.4em" },
+                        on: {
+                            click: () => {
+                                this.close();
+                                if (typeof this.onNavigate ===
+                                    "function") {
+                                    this.onNavigate(item.id);
+                                }
+                            }
+                        }
+                    });
+                if (item.id === "notifications") {
+                    this._badge = el("span",
+                        "bdg p3d-drawer__badge " +
+                        "p3d-drawer__badge--hidden", "");
+                    button.appendChild(this._badge);
+                }
+                this.items[item.id] = button;
+                grid.appendChild(button);
+            }
+            body.appendChild(grid);
         }
+        panel.appendChild(body);
+        this.logoutButton = el("button", "b d w",
+            "Log out", {
+                type: "button",
+                on: {
+                    click: () => {
+                        this.close();
+                        if (typeof this.onLogout === "function") {
+                            this.onLogout();
+                        } else if (typeof this.onNavigate ===
+                            "function") {
+                            this.onNavigate("profile");
+                        }
+                    }
+                }
+            });
+        panel.appendChild(el("div", "df", [this.logoutButton]));
         this.element.append(scrim, panel);
+        if (typeof window !== "undefined") {
+            watchProtoFit(this.element);
+        }
+    }
+
+    /** Profile head data (server-reported identity). */
+    setIdentity({ username = null, level = null,
+        uid = null } = {}) {
+        this._identity = { username, level, uid };
+        if (this._profileNameEl) {
+            this._profileNameEl.textContent = username || "—";
+        }
+        if (this._profileUidEl) {
+            this._profileUidEl.textContent =
+                `UID ${uid || "—"}`;
+        }
+        if (this._avatarWrap && this._avatarWrap._initialEl) {
+            this._avatarWrap._initialEl.textContent = username
+                ? username.trim().slice(0, 1).toUpperCase()
+                : "8";
+        }
     }
 
     show() {
         this.open = true;
         if (this.element) {
-            this.element.className = "p3d-drawer p3d-drawer--show";
+            this.element.className =
+                "px ly dr L p3d-drawer p3d-drawer--show";
         }
     }
 
     close() {
         this.open = false;
-        if (this.element) this.element.className = "p3d-drawer";
+        if (this.element) this.element.className = "px ly dr L p3d-drawer";
     }
 
     /** Unread mail count on the MAIL row; unknown/zero hides. */
@@ -147,7 +216,7 @@ export default class NavDrawer {
         if (!this._badge) return;
         const n = Number.isInteger(count) && count > 0 ? count : 0;
         this._badge.textContent = n > 99 ? "99+" : String(n || "");
-        this._badge.className = "p3d-drawer__badge" +
+        this._badge.className = "bdg p3d-drawer__badge" +
             (n ? "" : " p3d-drawer__badge--hidden");
     }
 }
