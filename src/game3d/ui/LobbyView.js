@@ -2052,6 +2052,7 @@ export default class LobbyView {
                         "T00:00:00Z")}`
                     : "Resets in —",
                 rows,
+                reward: lg && lg.reward ? lg.reward : null,
                 emptyText: lg
                     ? "No league entries yet this week"
                     : "League unavailable right now"
@@ -2065,6 +2066,7 @@ export default class LobbyView {
                     ? state.season.fraction : null
             },
             collect: {
+                state: collect.state,
                 label: collect.state === "claimed"
                     ? "Claimed" : "Collect",
                 sub: "Daily spin"
