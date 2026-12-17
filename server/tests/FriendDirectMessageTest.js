@@ -51,14 +51,14 @@ import {
     cleanupScratchDatabase
 } from "./support/scratchDatabase.js";
 
-import DirectMessageService, {
-    MemoryDirectMessageStore,
-    PostgresDirectMessageStore
-} from "../services/DirectMessageService.js";
-import {
-    bind as bindDmNotifier,
-    reset as resetDmNotifier
-} from "../net/directMessageNotifier.js";
+// DirectMessageService / directMessageNotifier are imported
+// DYNAMICALLY inside the try, after redirectProcessToScratch
+// (ChatModeration shape, fixed 17 Dec 2026 run 51): the service
+// reaches config/database.js statically through ChatService, so
+// a static import here bound the application pool to the
+// inherited DB_* before the redirect and tripped
+// ApplicationPoolSeveranceTest R1, ScratchIdentityGateTest G4
+// and TestDatabaseBoundaryTest D3/D4.
 
 const REPO_ROOT = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -130,6 +130,23 @@ try {
     await migrateScratchDatabase(scratch);
     redirectProcessToScratch(scratch);
     pool = await scratchPool(scratch);
+
+    // ---- IMPORTED AFTER THE REDIRECT, INSIDE THE TRY ----
+    const {
+        default: DirectMessageService,
+        MemoryDirectMessageStore,
+        PostgresDirectMessageStore
+    } = await import("../services/DirectMessageService.js");
+    const {
+        bind: bindDmNotifier,
+        reset: resetDmNotifier
+    } = await import("../net/directMessageNotifier.js");
+
+    // Inner try/catch records a section crash in dbError; the
+    // OUTER try keeps the ChatModeration try/finally shape (no
+    // catch between try and finally) that ScratchIdentityGate
+    // G4 recognises as holding the redirect.
+    try {
 
     // ========================================================
     section("A. memory service: friends only, block, mute");
@@ -548,8 +565,9 @@ try {
     check("S5 main3d injects DirectMessageClient into the drawer",
         main.includes("dmClient: DirectMessageClient"));
 
-} catch (error) {
-    dbError = error;
+    } catch (error) {
+        dbError = error;
+    }
 } finally {
     try { if (pool) await pool.end(); } catch { /* closed */ }
     try {
