@@ -356,8 +356,8 @@ section("D. the join itself");
     check("D7 and the registered status",
         text.includes("REGISTERED"));
 
-    check("D8 VIEW TOURNAMENT is offered",
-        text.includes("VIEW TOURNAMENT"));
+    check("D8 VIEW BRACKET is offered",
+        text.includes("VIEW BRACKET"));
 
     check("D9 a second confirm is refused",
         (await dialog.confirm()).ok === false &&

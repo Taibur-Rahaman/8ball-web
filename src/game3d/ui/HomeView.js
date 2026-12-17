@@ -94,8 +94,8 @@ export const TIMED_TILES = Object.freeze([
         icon: "challenges", title: "CHALLENGES",
         sub: "Duels & king of the table" }),
     Object.freeze({ action: "tournaments", id: "tournament",
-        icon: "tournament", title: "TOURNAMENTS",
-        sub: "Brackets & knockouts" }),
+        icon: "tournament", title: "KNOCKOUTS",
+        sub: "Knockout brackets" }),
     Object.freeze({ action: "coach", id: "coach", icon: "coach",
         title: "COACH & DRILLS", sub: "Practice free, learn the table" })
 ]);
@@ -107,6 +107,19 @@ export function dash(value) {
         return "—";
     }
     return String(value);
+}
+
+/**
+ * Font size (em) for a venue short name inside a fixed-width
+ * card/tile: long names (Manhattan, Las Vegas) scale down
+ * instead of being cut with an ellipsis. Pure, pinned by
+ * Wave27QuickMatchKnockoutsTest.
+ */
+export function venueNameFontEm(name, baseEm = 1.4) {
+    const len = String(name || "").trim().length;
+    if (!len) return baseEm;
+    return Math.max(0.95,
+        Math.min(baseEm, baseEm * 7 / len));
 }
 
 /** "3d 21h" / "1h 3m" / "4m" left, or "—" without a real end. */
@@ -443,6 +456,57 @@ const PROTO_EXTRA_CSS = `
   transform:translateX(-50%);z-index:30;max-width:92%}
 .px .px-banner:empty{display:none}
 .px .tst{z-index:120}
+/* Wave 27 Group A: Quick Match tile (merged prototype QM).
+   Venue name wraps/scales in full - never ellipsis-cut. */
+.px .stiles .tile.qm{flex:2.8;flex-direction:column;
+  align-items:stretch;justify-content:center;gap:.35em;
+  padding:.7em .8em;
+  --f:linear-gradient(180deg,#1d2c12,#0B0E0A 80%)}
+.px .qm .qt{display:flex;align-items:center;gap:.4em;min-width:0}
+.px .stiles .tile.qm .h{--z:1.55em!important;white-space:nowrap;
+  overflow:visible;text-overflow:clip}
+.px .qm .qv{color:var(--li);white-space:normal;
+  overflow:visible;text-overflow:clip;line-height:1.15;
+  letter-spacing:.06em}
+.px .qm .qw{display:flex;align-items:center;gap:.6em;min-width:0}
+.px .qm .qwa{display:flex;flex-direction:column;gap:.1em;
+  flex:1;min-width:0}
+.px .qm .qlive{white-space:normal;line-height:1.2}
+.px .qm .qgo{display:flex;align-items:center;padding-left:.35em;
+  justify-content:center;gap:.3em;flex:none;width:5.6em;
+  height:2.6em;font:900 1.5em/1 var(--fc);
+  letter-spacing:.05em;text-transform:uppercase;
+  color:var(--ink);
+  background:linear-gradient(180deg,#E2FF93,var(--li) 40%,var(--l2));
+  clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em)}
+.px .vc .h{white-space:nowrap;overflow:visible;
+  text-overflow:clip}
+.px .hero .chipv{white-space:nowrap}
+.px.P .stiles .tile.qm{flex:1.6;padding:.6em .7em}
+.px.P .stiles .tile.qm .h{--z:1.4em!important}
+.px.P .qm .qgo{width:4.6em;height:2.3em;font-size:1.3em}
+.px .stiles .tile .px-ic{width:2.6em!important;height:2.6em!important}
+.px .stiles .tile.qm .qt .px-ic{width:1.6em!important;height:1.6em!important}
+.px .stiles .tile.qm .qw .px-ic{width:1.5em!important;height:1.5em!important}
+.px .qm .qt{flex-wrap:wrap;row-gap:.1em}
+.px .stiles .tile .t{font-size:.95em;line-height:1.15}
+.px .stiles .tile{padding:.35em .6em;gap:.45em;flex:1}
+.px .stiles .tile .h{--z:1.2em!important}
+.px .vc .px-ic{width:1.1em!important;height:1.1em!important}
+.px .vc .lb{font-size:.95em}
+.px .stiles .tile.qm{padding:.35em .7em;gap:.15em}
+.px .stiles .tile.qm .h{--z:1.4em!important}
+.px .qm .am{font-size:1.35em}
+.px .qm .qgo{width:3.9em;height:1.6em;font-size:1.3em}
+.px.P .qm .qgo{width:3.6em}
+.px .stiles{gap:.5em}
+.px .stiles .tile .h{white-space:nowrap}
+.px.P .stiles .tile:not(.qm) .h{white-space:normal}
+.px.P .stiles .tile{flex-direction:column;align-items:flex-start;
+  justify-content:center;gap:.4em}
+.px.P .stiles .tile.qm{align-items:stretch}
+.px.P .stiles .tile .h{--z:1.35em!important}
+.px.P .stiles .tile.qm .h{--z:1.3em!important}
 `;
 
 let protoExtraDone = false;
@@ -1051,7 +1115,47 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             dataset: { go: goId },
             on: { click: open(goId, param) }
         });
+    // Wave 27: Quick Match, one tap into a 1 on 1 at the
+    // selected (last-used) venue. LobbyView wires it to the
+    // same guarded room path PLAY NOW uses; figures and the
+    // live count are fed from real state in update() below.
+    refs.quickVenueEl = el("span", "lb qv", "—");
+    refs.quickWinEl = el("span", null, "—");
+    refs.quickLiveEl = el("span", "t sm lm qlive", "");
+    refs.quickLiveEl.style.display = "none";
+    refs.quickButton = el("button", "tile cut on qm", [
+        el("span", "qt", [
+            ic("bolt", 1.6),
+            el("span", "h", "Quick match")
+        ]),
+        el("span", "qw", [
+            el("span", "qwa", [
+                el("span", "lb", "Win"),
+                el("span", "am u",
+                    [ic("coin", 1.8), refs.quickWinEl],
+                    { style: { "--z": "1.9em" } }),
+                refs.quickLiveEl
+            ]),
+            el("span", "qgo", [
+                el("span", null, "Play"),
+                protoGlyph(doc, "r", 14, 2.6)
+            ])
+        ]),
+        refs.quickVenueEl
+    ], {
+        type: "button",
+        dataset: { act: "quick" },
+        ariaLabel: "Quick match, one tap",
+        on: {
+            click: () => {
+                if (actions.quickMatch) {
+                    actions.quickMatch();
+                }
+            }
+        }
+    });
     const stiles = el("div", "stiles", [
+        refs.quickButton,
         tile("trophy", "Play special", "Cups, duels", "special"),
         tile("cueball", "Practice", "Free vs computer",
             "practice")
@@ -1066,15 +1170,21 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         if (venue.artSvg) thumb.innerHTML = venue.artSvg;
         const card = el("button", "vc cut", [
             el("span", "h", venue.short || venue.name,
-                { style: { "--z": "1.4em" } }),
+                { style: { "--z":
+                    `${venueNameFontEm(
+                        venue.short || venue.name)}em` } }),
             el("span", "r sb", [
                 el("span", "am u", [ic("coin", 1.6),
-                    el("span", null, venue.entryText)],
-                    { style: { "--z": "1.35em" } }),
+                    el("span", null, venue.entryShort || venue.entryText)],
+                    { style: { "--z":
+                        `${venueNameFontEm(
+                            venue.entryText, 1.2)}em` } }),
                 el("span", "am u", [
                     el("span", "lb", "Win"),
-                    el("span", null, venue.winText)
-                ], { style: { "--z": "1.35em" } })
+                    el("span", null, venue.winShort || venue.winText)
+                ], { style: { "--z":
+                    `${venueNameFontEm(
+                        venue.winText, 1.2)}em` } })
             ], { style: { "--g": ".3em" } })
         ], {
             type: "button",
@@ -1199,7 +1309,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                     protoTag(doc, "Event", "g"),
                     refs.eventSubEl
                 ], { style: { "--g": ".5em" } }),
-                el("span", "h", "Tournaments",
+                el("span", "h", "Knockouts",
                     { style: { "--z": "1.5em" } })
             ], { style: { "--g": ".35em" } })
         ], {
@@ -1409,6 +1519,29 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 refs.heroBg.innerHTML !== state.hero.artSvg) {
                 refs.heroBg.innerHTML = state.hero.artSvg;
             }
+        }
+        if (state.quick) {
+            const q = state.quick;
+            refs.quickVenueEl.textContent = q.venueLabel
+                ? q.venueLabel + (q.entryText
+                    ? ` · Entry ${q.entryText}` : "")
+                : "—";
+            refs.quickVenueEl.style.fontSize =
+                `${venueNameFontEm(q.venueLabel, 1.05)}em`;
+            refs.quickWinEl.textContent = q.winText || "—";
+            // Real server activity only; omitted when the
+            // server has not reported anyone there.
+            refs.quickLiveEl.textContent = q.liveText || "";
+            refs.quickLiveEl.style.display =
+                q.liveText ? "" : "none";
+            refs.quickButton.setAttribute?.("aria-label",
+                "Quick match, one tap" +
+                (q.venueLabel
+                    ? ` at ${q.venueLabel}` : "") +
+                (q.entryText
+                    ? `, entry ${q.entryText} USDT` : "") +
+                (q.winText
+                    ? `, win ${q.winText} USDT` : ""));
         }
         if ("formatSize" in state) {
             refs.formatSeg._set(state.formatSize);

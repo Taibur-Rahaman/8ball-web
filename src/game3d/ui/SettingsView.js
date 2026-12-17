@@ -28,6 +28,11 @@
 //                 matches; public high-stake listing is a
 //                 separate rule and is not changed by this.
 //
+//   Safety and fair play (Wave 27 Group C, prototype settings):
+//                 Fair play / Limits and time check / Muted and
+//                 blocked rows, reported through onNavigateTrust
+//                 and rendered only when wired - never dead rows.
+//
 // The view is display and intent only: it renders the
 // effective preferences it is handed and reports each change
 // as a one-field patch through onChange. Persistence
@@ -198,6 +203,7 @@ export default class SettingsView {
             onBack = null,
             wallet = null,
             onWallet = null,
+            onNavigateTrust = null,
             document: doc = (typeof document !== "undefined"
                 ? document : null)
         } = options;
@@ -206,6 +212,7 @@ export default class SettingsView {
         this.onBack = onBack;
         this.wallet = wallet;
         this.onWallet = onWallet;
+        this.onNavigateTrust = onNavigateTrust;
         this.doc = doc;
 
         // Effective preferences as last handed in. Defaults
@@ -490,6 +497,37 @@ export default class SettingsView {
             this._toggleRow(byKey.allowWatch)
         ]));
         body.appendChild(grid);
+
+        // Prototype settings: "Safety and fair play" list.
+        if (typeof this.onNavigateTrust === "function") {
+            const rows = [];
+            for (const [id, label, hint] of [
+                ["fair-play", "Fair play", "How a match is decided"],
+                ["limits", "Limits and time check",
+                    "Deposit limit, breaks, time check"],
+                ["muted", "Muted and blocked",
+                    "People you muted or blocked"]
+            ]) {
+                const row = this._el("button",
+                    `li p3d-settings__trust p3d-settings__trust-${id}`);
+                row.type = "button";
+                row.setAttribute("data-trust", id);
+                const words = this._el("span", "c f1 p3d-settings__words");
+                words.appendChild(this._el(
+                    "span", "nm p3d-settings__label", label));
+                words.appendChild(this._el(
+                    "span", "t sm m p3d-settings__hint", hint));
+                row.append(words, this._el("span", null, "\u203a"));
+                row.addEventListener("click",
+                    () => this.onNavigateTrust(id));
+                this._controls[`trust-${id}`] = row;
+                rows.push(row);
+            }
+            const safety = this._card("Safety and fair play", rows);
+            safety.className += " p3d-settings__safety";
+            body.appendChild(safety);
+        }
+
         body.appendChild(this._el(
             "p", "t sm m p3d-settings__status", this.status));
         this.element.appendChild(body);

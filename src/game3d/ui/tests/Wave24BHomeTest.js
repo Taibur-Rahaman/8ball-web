@@ -92,7 +92,7 @@ console.log("\nWAVE 24-B HOME\n");
     check("B5 special panel opens with merged entries",
         lobby.protoPopups.isOpen("special") &&
         allText(lobby.protoPopups.element)
-            .includes("Tournament") &&
+            .includes("Knockouts") &&
         allText(lobby.protoPopups.element)
             .includes("Challenges"));
     lobby.protoPopups.closeAll();

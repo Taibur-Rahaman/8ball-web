@@ -1,4 +1,7 @@
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
+import {
+    modePrizeUnits, platformFeePercentText
+} from "../../match/StakeConfig.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
@@ -58,6 +61,29 @@ const CSS = `
 .px .p3d-chal__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
 .px .p3d-tour__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+
+/* Wave 27 B: challenge flow states (new / sent-waiting /
+   incoming / accepted), merged prototype §5. */
+.px .p3d-chal__flow { display:flex; flex-direction:column; gap:1em; }
+.px .p3d-chal__flow:empty { display:none; }
+.px .p3d-chal__flowcard { display:flex; flex-direction:column;
+    gap:.8em; padding:1.2em; }
+.px .p3d-chal__steps { display:flex; gap:.6em; flex-wrap:wrap; }
+.px .p3d-chal__step { display:flex; align-items:center; gap:.5em;
+    font:700 1.2em/1 var(--fc); letter-spacing:.05em;
+    text-transform:uppercase; color:var(--mu); }
+.px .p3d-chal__step .n { width:1.9em; height:1.9em; display:grid;
+    place-items:center; border:1px solid var(--ln);
+    clip-path:polygon(.35em 0,100% 0,100% calc(100% - .35em),
+        calc(100% - .35em) 100%,0 100%,0 .35em); }
+.px .p3d-chal__step.done { color:var(--li); }
+.px .p3d-chal__step.done .n { background:var(--li); color:var(--ink);
+    border-color:var(--li); }
+.px .p3d-chal__step.cur { color:var(--tx); }
+.px .p3d-chal__step.cur .n { border-color:var(--li); color:var(--li); }
+.px .p3d-chal__countdown { font:800 1.7em/1 var(--fc);
+    color:var(--li); font-variant-numeric:tabular-nums; }
+.px .p3d-chal__summary { flex-basis:100%; }
 `;
 
 function ensureStyle(doc) {
@@ -100,6 +126,59 @@ export function timeLeftText(expiresAt, nowMs = Date.now()) {
     }
 
     return `${minutes}m ${seconds}s left`;
+
+}
+
+/** m:ss until expiry (prototype countdown), never negative. */
+export function countdownText(expiresAt, nowMs = Date.now()) {
+
+    const ms = new Date(expiresAt).getTime() - nowMs;
+
+    if (!Number.isFinite(ms) || ms <= 0) {
+        return "0:00";
+    }
+
+    const totalSeconds = Math.ceil(ms / 1000);
+    return `${Math.floor(totalSeconds / 60)}:` +
+        String(totalSeconds % 60).padStart(2, "0");
+
+}
+
+/**
+ * Which flow state a server challenge is in FOR THIS VIEWER
+ * (Wave 27 B). Derived only from server fields: status +
+ * viewerRole/canEnter (ChallengeService.publicChallenge).
+ * The payload carries no creator username/rating and no
+ * "seen" flag, so the cards name nobody they cannot name
+ * and the waiting steps are Sent -> Waiting -> Accepted,
+ * never a faked "Seen".
+ */
+export function challengeFlowState(challenge) {
+
+    if (!challenge) {
+        return null;
+    }
+
+    if (challenge.status === "OPEN" &&
+            challenge.viewerRole === "INVITEE") {
+        return "incoming";
+    }
+
+    if (challenge.status === "OPEN" &&
+            challenge.viewerRole === "CREATOR") {
+        return "waiting";
+    }
+
+    if ((challenge.status === "IN_PROGRESS" ||
+            challenge.status === "PLAYING") &&
+            (challenge.canEnter === true ||
+                challenge.viewerRole === "CREATOR" ||
+                challenge.viewerRole === "INVITEE" ||
+                challenge.viewerRole === "PLAYER")) {
+        return "accepted";
+    }
+
+    return null;
 
 }
 
@@ -167,6 +246,26 @@ export default class ChallengesBoard {
         // the server has replied.
         this._joining = new Set();
         this._acting = new Set();
+        // Wave 27 B flow clock: 1s countdown ticks while a
+        // waiting/incoming card is up, a quiet re-read every
+        // pollMs so sent -> accepted (and expiry) lands
+        // without a manual refresh. Injectable for tests.
+        const timers = options.timers || {};
+        this._setTimer = timers.setInterval ||
+            (typeof setInterval === "function"
+                ? (fn, ms) => setInterval(fn, ms) : null);
+        this._clearTimer = timers.clearInterval ||
+            (typeof clearInterval === "function"
+                ? (id) => clearInterval(id) : null);
+        this._now = typeof options.now === "function"
+            ? options.now : () => Date.now();
+        this._pollMs = Number.isInteger(options.pollMs) &&
+            options.pollMs >= 1000 ? options.pollMs : 5000;
+        this._flowTimer = null;
+        this._flowTicks = 0;
+        this._countdowns = [];
+        this._refreshing = false;
+        this._lastInviteName = null;
         // Private invite being composed (Wave 6): the friend
         // whose CHALLENGE button brought the player here, or
         // null for an open board challenge. Cleared on a
@@ -322,9 +421,16 @@ export default class ChallengesBoard {
         this.createButton.addEventListener("click", () => {
             this._create();
         });
+        this.createSummary = el("div",
+            "t sm m p3d-chal__meta p3d-chal__summary", "");
+        this.createSummary.setAttribute?.("aria-live", "polite");
+        this.feeInput.addEventListener?.("input",
+            () => this._renderCreateSummary());
+        this.sizeSelect.addEventListener?.("change",
+            () => this._renderCreateSummary());
         form.append(
             this.categorySelect, this.feeInput, this.sizeSelect,
-            this.createButton);
+            this.createButton, this.createSummary);
         this.throwForm = form;
 
         this.friendNote = el("div", "note k p3d-chal__meta", "");
@@ -353,8 +459,14 @@ export default class ChallengesBoard {
             this.openSection, this.openGrid);
         this.panes.mine.append(this.mineSection, this.mineGrid);
 
+        // Flow states sit above both panes: an incoming
+        // challenge must be answerable from whichever tab
+        // the player is on.
+        this.flowEl = el("div", "p3d-chal__flow");
+
         const body = el("div", "pbd");
-        body.append(this.status, this.panes.open, this.panes.mine);
+        body.append(this.status, this.flowEl,
+            this.panes.open, this.panes.mine);
         this.card.append(head, pst, body);
         this.element.appendChild(this.card);
         this._paintTabs();
@@ -380,14 +492,20 @@ export default class ChallengesBoard {
      * that filled two seconds ago must not still offer a Join
      * button, and a pot grows with every join.
      */
-    async refresh() {
+    async refresh(options = {}) {
 
         if (!this.challengeClient) {
             return { ok: false, reason: "NO_CLIENT" };
         }
 
-        this.state = "loading";
-        this._render();
+        // Quiet = the flow poll: same server read, but no
+        // "Loading…" flash over a waiting card every 5s.
+        const quiet = options.quiet === true;
+        this._refreshing = true;
+        if (!quiet) {
+            this.state = "loading";
+            this._render();
+        }
 
         // ChallengeClient's contract is never-throw, but the
         // loading state must clear on EVERY exit - success,
@@ -406,7 +524,17 @@ export default class ChallengesBoard {
             mine = { ok: false, challenges: [] };
         }
 
+        this._refreshing = false;
+
         if (!open || !open.ok) {
+            // A failed quiet poll keeps the last good lists
+            // (and the countdown) instead of erroring the
+            // whole board over one dropped read.
+            if (quiet) {
+                return { ok: false,
+                    reason: (open && open.reason) ||
+                        "REQUEST_FAILED" };
+            }
             this.state = "error";
             this.error = (open && open.reason) || "REQUEST_FAILED";
             this._render();
@@ -504,10 +632,18 @@ export default class ChallengesBoard {
             this.onMatchReady(result.challenge);
         }
 
-        this._setStatus(result.challenge &&
+        this._lastInviteName = this.pendingInvite
+            ? this.pendingInvite.username : null;
+        const held = result.challenge &&
+            result.challenge.entryFeeUnits > 0
+            ? " Your stake is held meanwhile and comes back " +
+              "if you cancel or it expires."
+            : "";
+        this._setStatus((result.challenge &&
                 result.challenge.isPrivate
-            ? "Private challenge sent — only your friend can join."
-            : "Challenge thrown — it is on the board.");
+            ? "Challenge sent — waiting for your friend."
+            : "Challenge thrown — waiting for a player to " +
+              "join.") + held);
         this.pendingInvite = null;
         if (this.friendNote) {
             this.friendNote.textContent = "";
@@ -541,8 +677,13 @@ export default class ChallengesBoard {
             this.onChallengePosted(result.challenge);
         }
 
-        if (result.started && typeof this.onMatchReady === "function") {
-            this.onMatchReady(result.challenge);
+        if (result.started) {
+            this._setStatus(
+                "Challenge accepted — your table is ready. " +
+                "Tap Enter your table when you are set.");
+            if (typeof this.onMatchReady === "function") {
+                this.onMatchReady(result.challenge);
+            }
         } else {
             this._setStatus("Joined — your entry fee is held in escrow.");
         }
@@ -681,6 +822,270 @@ export default class ChallengesBoard {
     /** Public status line (used by main3d's onMatchReady). */
     setStatus(text) {
         this._setStatus(text);
+    }
+
+    // ---- Wave 27 B: flow states ----
+    //
+    // new (throw form + summary) -> sent/waiting (creator,
+    // OPEN) -> incoming (invitee, OPEN) -> accepted (filled,
+    // IN_PROGRESS/PLAYING) -> Enter your table (the existing
+    // P0-1 enter path; never auto-seated at a paid table).
+    // Every figure is the server challenge's own; winner-gets
+    // is the display-fee pot maths the board already uses.
+
+    _flowMoney(challenge) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const box = el("div", "cut pad c");
+        const kv = (label, value) => {
+            const row = el("div", "kv");
+            row.append(el("span", "t m", label),
+                el("span", "h", value));
+            box.appendChild(row);
+        };
+        const entry = challenge.entryFeeUnits || 0;
+        const size = challenge.size || 2;
+        if (entry <= 0) {
+            kv("Entry", "Free practice");
+            kv("Prize", "None — practice");
+            return box;
+        }
+        kv("Stake each", formatUsdt(entry));
+        kv(`Pot (${size} players)`, formatUsdt(entry * size));
+        kv(`Platform fee ${platformFeePercentText()}`,
+            formatUsdt(entry * size -
+                modePrizeUnits(entry, size)));
+        kv("Winner gets",
+            formatUsdt(modePrizeUnits(entry, size)));
+        return box;
+    }
+
+    _flowSteps(labels, current) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const wrap = el("div", "p3d-chal__steps");
+        labels.forEach((label, i) => {
+            const step = el("span", "p3d-chal__step" +
+                (i < current ? " done" : i === current ? " cur" : ""));
+            step.append(
+                el("span", "n", i < current ? "✓" : String(i + 1)),
+                el("span", null, label));
+            wrap.appendChild(step);
+        });
+        return wrap;
+    }
+
+    _flowCountdown(challenge, label) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const wrap = el("span", "r");
+        const value = el("span", "p3d-chal__countdown",
+            countdownText(challenge.expiresAt, this._now()));
+        value.setAttribute?.("aria-label",
+            `${label} ${value.textContent}`);
+        this._countdowns.push(
+            { el: value, expiresAt: challenge.expiresAt });
+        wrap.append(el("span", "lb", label), value);
+        return wrap;
+    }
+
+    _flowButton(label, cls, challenge, action) {
+        const button = this._el("button",
+            `b ${cls} p3d-btn`, label);
+        button.type = "button";
+        button.disabled = this._joining.has(challenge.id) ||
+            this._acting.has(challenge.id);
+        button.addEventListener("click", () => action(challenge));
+        return button;
+    }
+
+    _flowCard(challenge, state) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const card = el("div",
+            "cut on pad p3d-chal__flowcard");
+        card.setAttribute?.("data-flow-state", state);
+        card.setAttribute?.("data-challenge-id", challenge.id);
+        const format = `${CATEGORY_LABELS[challenge.category] ||
+            challenge.category} · ${challenge.tier} · ` +
+            `${challenge.slotsFilled}/${challenge.size} players`;
+        const head = el("div", "r sb wr");
+        const titles = el("div", "c f1");
+
+        if (state === "incoming") {
+            // No creator username in the payload: name them
+            // only if a future payload carries one.
+            const who = challenge.creatorUsername ||
+                challenge.creator?.username || null;
+            titles.append(
+                el("span", "lb lm", "Incoming challenge"),
+                el("span", "h", who
+                    ? `${who} challenges you`
+                    : "A friend challenges you"),
+                el("span", "t sm m", format +
+                    (Number.isInteger(challenge.creatorRating)
+                        ? ` · rating ${challenge.creatorRating}`
+                        : "")));
+            head.append(titles,
+                this._flowCountdown(challenge, "Answer in"));
+            card.append(head, this._flowMoney(challenge),
+                el("p", "t sm m",
+                    "Accepting holds your stake and starts " +
+                    "the table. Declining costs nothing — " +
+                    "their stake is refunded."));
+            const row = el("div", "r wr");
+            if (challenge.canJoin !== false) {
+                row.appendChild(this._flowButton(
+                    challenge.entryFeeUnits > 0
+                        ? `Accept challenge · ` +
+                          formatUsdt(challenge.entryFeeUnits)
+                        : "Accept challenge",
+                    "l", challenge, (c) => this._join(c)));
+            }
+            if (challenge.canDecline) {
+                row.appendChild(this._flowButton(
+                    "Decline challenge", "q", challenge,
+                    (c) => this._decline(c)));
+            }
+            card.appendChild(row);
+            return card;
+        }
+
+        if (state === "waiting") {
+            const who = challenge.isPrivate
+                ? (this._lastInviteName || "your friend")
+                : null;
+            titles.append(
+                el("span", "lb lm", "Challenge sent"),
+                el("span", "h", who
+                    ? `Waiting for ${who}`
+                    : "Waiting for a player"),
+                el("span", "t sm m", format));
+            head.append(titles,
+                this._flowCountdown(challenge, "Expires in"));
+            card.append(head,
+                this._flowSteps(
+                    ["Sent", "Waiting", "Accepted"], 1),
+                this._flowMoney(challenge),
+                el("p", "t sm m",
+                    (challenge.entryFeeUnits > 0
+                        ? "Your stake is held while you wait. " +
+                          "Cancel, or let it expire, and it " +
+                          "comes back in full. "
+                        : "Free practice — nothing is held. ") +
+                    "This page checks itself — when they " +
+                    "accept, your table appears here."));
+            const row = el("div", "r wr");
+            if (challenge.canCancel !== false) {
+                row.appendChild(this._flowButton(
+                    "Cancel challenge", "d", challenge,
+                    (c) => this._cancel(c)));
+            }
+            card.appendChild(row);
+            return card;
+        }
+
+        // accepted
+        titles.append(
+            el("span", "lb lm", "Challenge accepted"),
+            el("span", "h", challenge.canEnter
+                ? "Your table is ready"
+                : "Setting up your table"),
+            el("span", "t sm m", format));
+        head.appendChild(titles);
+        card.append(head,
+            this._flowSteps(["Sent", "Waiting", "Accepted"], 3),
+            this._flowMoney(challenge),
+            el("p", "t sm m", challenge.canEnter
+                ? "Both stakes are in the pot. Enter when " +
+                  "you are ready — the frame starts when " +
+                  "both players are at the table."
+                : "The challenge filled. Your table is " +
+                  "being set up — this page checks itself."));
+        if (challenge.canEnter) {
+            const row = el("div", "r wr");
+            row.appendChild(this._flowButton(
+                "Enter your table", "l", challenge,
+                (c) => this._enter(c)));
+            card.appendChild(row);
+        }
+        return card;
+    }
+
+    _renderFlow() {
+        if (!this.flowEl) return;
+        this._countdowns = [];
+        const seen = new Set();
+        const cards = [];
+        // Incoming first: it is the one with a deadline.
+        const all = [...this.mine, ...this.challenges];
+        for (const state of ["incoming", "accepted", "waiting"]) {
+            for (const challenge of all) {
+                if (!challenge || seen.has(challenge.id)) continue;
+                if (challengeFlowState(challenge) !== state) {
+                    continue;
+                }
+                seen.add(challenge.id);
+                cards.push(this._flowCard(challenge, state));
+            }
+        }
+        this.flowEl.replaceChildren(...cards);
+        this._syncFlowTimer(cards.length > 0);
+    }
+
+    _syncFlowTimer(active) {
+        if (active && !this._flowTimer && this._setTimer) {
+            this._flowTicks = 0;
+            this._flowTimer = this._setTimer(
+                () => this._flowTick(), 1000);
+            this._flowTimer?.unref?.();
+        } else if (!active && this._flowTimer) {
+            if (this._clearTimer) this._clearTimer(this._flowTimer);
+            this._flowTimer = null;
+        }
+    }
+
+    _flowTick() {
+        const now = this._now();
+        let expired = false;
+        for (const { el, expiresAt } of this._countdowns) {
+            el.textContent = countdownText(expiresAt, now);
+            if (new Date(expiresAt).getTime() <= now) {
+                expired = true;
+            }
+        }
+        this._flowTicks += 1;
+        const pollDue = this._flowTicks * 1000 >= this._pollMs;
+        if ((expired || pollDue) && !this._refreshing &&
+                this._acting.size === 0 &&
+                this._joining.size === 0) {
+            this._flowTicks = 0;
+            this.refresh({ quiet: true });
+        }
+    }
+
+    _renderCreateSummary() {
+        if (!this.createSummary || !this.categorySelect) return;
+        const category = this.categorySelect.value;
+        const feeUsdt = Math.max(0,
+            Math.floor(Number(this.feeInput?.value) || 0));
+        const size = category === "BRACKET"
+            ? Number(this.sizeSelect?.value) || 4 : 2;
+        const who = this.pendingInvite?.username
+            ? `Private duel for ${this.pendingInvite.username}. `
+            : "New challenge. ";
+        this.createSummary.textContent = category === "PRACTICE"
+            ? `${who}Free practice — no stake, no prize. ` +
+              "Expires in 10 minutes if unanswered."
+            : `${who}Stake ${formatUsdt(feeUsdt * UNITS_PER_USDT)}` +
+              ` · winner gets ${formatUsdt(modePrizeUnits(
+                  feeUsdt * UNITS_PER_USDT, size))} after the ` +
+              `${platformFeePercentText()} fee. Your stake is ` +
+              "held when you throw it and refunded if you " +
+              "cancel or it expires unanswered in 10 minutes.";
+    }
+
+    destroy() {
+        this._syncFlowTimer(false);
+        if (typeof this._unwatchProtoFit === "function") {
+            this._unwatchProtoFit();
+        }
     }
 
     _card(challenge, mine) {
@@ -927,6 +1332,8 @@ export default class ChallengesBoard {
             this.status.textContent = "";
         }
 
+        this._renderFlow();
+        this._renderCreateSummary();
         this._renderKing();
         this._renderTiers();
         this._renderFilters();

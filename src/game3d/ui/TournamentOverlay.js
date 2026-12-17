@@ -191,7 +191,7 @@ export const OVERLAY_STATE_TEXT = Object.freeze({
     FINAL: "You are in the final",
     ELIMINATED: "Knocked out",
     CHAMPION: "Champion",
-    FINISHED: "Tournament finished"
+    FINISHED: "Knockout finished"
 });
 
 export default class TournamentOverlay {
@@ -264,7 +264,7 @@ export default class TournamentOverlay {
 
         const titleWrap = el("div");
 
-        this.titleEl = el("div", "p3d-tover__title", "TOURNAMENT");
+        this.titleEl = el("div", "p3d-tover__title", "KNOCKOUT");
         this.stateEl = el("div", "p3d-tover__state", "");
 
         titleWrap.append(this.titleEl, this.stateEl);
@@ -366,11 +366,11 @@ export default class TournamentOverlay {
 
         if (!snap) {
 
-            this.titleEl.textContent = "TOURNAMENT";
+            this.titleEl.textContent = "KNOCKOUT";
             this.stateEl.textContent = "";
 
             this.bracketView.render({
-                emptyText: "No tournament is being played."
+                emptyText: "No knockout is being played."
             });
 
             return true;
@@ -379,7 +379,7 @@ export default class TournamentOverlay {
 
         const name = snap.tournament && snap.tournament.name
             ? snap.tournament.name
-            : "TOURNAMENT";
+            : "KNOCKOUT";
 
         this.titleEl.textContent = String(name).toUpperCase();
 

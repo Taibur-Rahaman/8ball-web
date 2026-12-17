@@ -7,6 +7,16 @@
 //   - an amount in integer units and the chosen destination id
 //   - an idempotency key, so a double tap cannot reserve twice
 //
+// Wave 27 Group C (merged prototype W3): DESIGN-ONLY mode.
+// While the server says payouts are off, WalletPanel opens this
+// view with designOnly:true - the withdraw screen under a
+// WITHDRAW SOON banner, every control disabled, the address box
+// empty and locked. In this mode refresh/submit/addAddress/
+// cancel refuse before touching the client: no destination is
+// saved and no withdrawal is requested. The balance shown is
+// still the server's real figure (or a dash), never invented;
+// the network fee is not invented either.
+//
 // What it never does: compute a balance, decide a request is
 // paid, or show "sent" before the server says PAID. A request is
 // RESERVED (funds locked) until an operator sends it and records
@@ -52,6 +62,29 @@ const CSS = `
   border:1px solid rgba(255,255,255,.2); }
 .p3d-withdraw__status--PAID { color:var(--arena-lime,#C6FF5A); border-color:rgba(198,255,90,.4); }
 .p3d-withdraw__status--FAILED, .p3d-withdraw__status--CANCELLED { color:#ff8a85; border-color:rgba(255,138,133,.4); }
+.p3d-withdraw__soon { position:sticky; top:0; z-index:6; display:flex; align-items:center; gap:12px;
+  padding:12px 14px; border:1px solid rgba(247,210,80,.55);
+  background:linear-gradient(90deg,rgba(247,210,80,.18),rgba(247,210,80,.06));
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+.p3d-withdraw__soon-words { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.p3d-withdraw__soon-h { font:900 20px/1 var(--arena-font-display,system-ui,sans-serif);
+  letter-spacing:.03em; text-transform:uppercase; }
+.p3d-withdraw__locked { display:flex; flex-direction:column; gap:14px;
+  opacity:.55; filter:saturate(.6); pointer-events:none; }
+.p3d-withdraw__chips { display:flex; gap:8px; flex-wrap:wrap; }
+.p3d-withdraw__chip { min-height:44px; padding:0 16px; border:1px solid rgba(255,255,255,.16);
+  background:transparent; color:inherit; font:800 14px/1 var(--arena-font-display,system-ui,sans-serif);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
+.p3d-withdraw__chip--on { border-color:var(--arena-lime,#C6FF5A); color:var(--arena-lime,#C6FF5A); }
+.p3d-withdraw__row { display:flex; justify-content:space-between; gap:10px; font-size:14px;
+  padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); }
+.p3d-withdraw__steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+.p3d-withdraw__step { display:flex; gap:10px; align-items:flex-start; font-size:14px; }
+.p3d-withdraw__step-n { flex:none; width:26px; height:26px; display:grid; place-items:center;
+  border:1px solid rgba(255,255,255,.2); font:800 13px/1 var(--arena-font-display,system-ui,sans-serif);
+  color:rgba(237,239,232,.66);
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px); }
+.p3d-withdraw__step-words { display:flex; flex-direction:column; gap:2px; }
 .p3d-withdraw__status--RESERVED, .p3d-withdraw__status--REVIEW_REQUIRED,
 .p3d-withdraw__status--SUBMITTING, .p3d-withdraw__status--SUBMITTED { color:var(--arena-gold,#F7D250); border-color:rgba(247,210,80,.4); }
 `;
@@ -144,6 +177,7 @@ export default class WithdrawView {
         this.emailConfirmed = typeof options.emailConfirmed === "boolean"
             ? options.emailConfirmed : null;
         this.onVerifyEmail = options.onVerifyEmail || null;
+        this.designOnly = options.designOnly === true;
         this.element = null;
         this.destinations = [];
         this.withdrawals = [];
@@ -164,11 +198,13 @@ export default class WithdrawView {
         this.element = this._el("section", "cut pad c p3d-withdraw");
         this.element.setAttribute("aria-label", "Withdraw USDT");
         parent.appendChild(this.element);
-        this.refresh();
+        if (this.designOnly) this.renderDesign();
+        else this.refresh();
         return this.element;
     }
 
     async refresh() {
+        if (this.designOnly) { this.renderDesign(); return; }
         if (!this.client) return;
         const [dest, list] = await Promise.all([
             typeof this.client.listDestinations === "function"
@@ -185,6 +221,7 @@ export default class WithdrawView {
     }
 
     render(message = null) {
+        if (this.designOnly) return this.renderDesign();
         if (!this.element) return;
         const el = (t, c, x) => this._el(t, c, x);
         const root = this.element;
@@ -294,6 +331,7 @@ export default class WithdrawView {
     }
 
     async addAddress(text) {
+        if (this.designOnly) return null;
         const address = String(text || "").trim();
         if (!address) return;
         this.busy = true;
@@ -309,6 +347,7 @@ export default class WithdrawView {
     }
 
     async submit(text) {
+        if (this.designOnly) return null;
         const units = parseAmountUnits(text);
         if (units === null || units < WITHDRAW_MIN_USDT * UNITS_PER_USDT) {
             this.render({ ok: false, text: `Enter at least ${WITHDRAW_MIN_USDT} USDT.` });
@@ -330,11 +369,116 @@ export default class WithdrawView {
     }
 
     async cancel(id) {
+        if (this.designOnly) return null;
         const r = await this.client.cancelWithdrawal(id);
         if (this.onChanged) this.onChanged();
         await this.refresh();
         this.render(r.ok ? { ok: true, text: "Cancelled. Funds returned." }
             : { ok: false, text: explainReason(r.reason) });
+    }
+
+    // ---- design-only screen (prototype W3, locked) ----
+    renderDesign() {
+        if (!this.element) return;
+        const el = (t, c, x) => this._el(t, c, x);
+        const root = this.element;
+        root.replaceChildren();
+        root.appendChild(el("h3", "h p3d-withdraw__title", "Withdraw"));
+
+        const banner = el("div", "p3d-withdraw__soon");
+        banner.setAttribute("role", "note");
+        banner.setAttribute("data-surface", "withdraw-soon");
+        const words = el("span", "p3d-withdraw__soon-words");
+        words.append(
+            el("span", "p3d-withdraw__soon-h", "Withdraw soon"),
+            el("span", "t sm",
+                "Design only. Real payouts are off, so nothing on " +
+                "this screen can be used yet."));
+        banner.appendChild(words);
+        root.appendChild(banner);
+
+        const locked = el("div", "p3d-withdraw__locked");
+        locked.setAttribute("aria-disabled", "true");
+        const add = (node) => locked.appendChild(node);
+        const off = (node) => {
+            node.disabled = true;
+            node.setAttribute("aria-disabled", "true");
+            return node;
+        };
+
+        add(el("p", "t sm m p3d-withdraw__note",
+            this.availableUnits !== null
+                ? `Can withdraw: ${formatUsdt(this.availableUnits)}`
+                : "Can withdraw: \u2014"));
+
+        add(el("h3", "h p3d-withdraw__title", "Amount"));
+        const chips = el("div", "p3d-withdraw__chips");
+        for (const v of [5, 10, 20, "All"]) {
+            const chip = off(el("button", "p3d-withdraw__chip" +
+                (v === 10 ? " p3d-withdraw__chip--on" : ""), `${v}`));
+            chip.type = "button";
+            chip.setAttribute("aria-pressed", String(v === 10));
+            chips.appendChild(chip);
+        }
+        add(chips);
+
+        add(el("h3", "h p3d-withdraw__title",
+            "To address, USDT on TRC-20"));
+        const addrField = el("label", "p3d-withdraw__field");
+        const addr = el("input", "in");
+        addr.type = "text";
+        addr.placeholder = "T... your own wallet address";
+        addr.autocomplete = "off";
+        addr.spellcheck = false;
+        off(addr);
+        addrField.appendChild(addr);
+        add(addrField);
+        add(el("p", "t sm m p3d-withdraw__note",
+            "Check every character. A payment to a wrong address " +
+            "can't be pulled back."));
+
+        for (const [k, v] of [
+            ["You withdraw", "10 USDT"],
+            ["Network fee", "Shown before you confirm"],
+            ["You receive", "Shown before you confirm"],
+            ["Review", "By a person"]
+        ]) {
+            const row = el("div", "kv p3d-withdraw__row");
+            row.append(el("span", "", k), el("span", "", v));
+            add(row);
+        }
+        const submit = off(el("button",
+            "b l w p3d-withdraw__primary", "Review and request"));
+        submit.type = "button";
+        add(submit);
+
+        add(el("h3", "h p3d-withdraw__title", "Status"));
+        const steps = el("ol", "p3d-withdraw__steps");
+        const stepWords = [
+            ["Requested", "Locked from your balance while it is reviewed"],
+            ["Under review", "A person checks the account and match history"],
+            ["Sent on chain", "Transaction link appears here"],
+            ["Done", "In your wallet"]
+        ];
+        stepWords.forEach(([title, sub], i) => {
+            const item = el("li", "p3d-withdraw__step");
+            const w = el("span", "p3d-withdraw__step-words");
+            w.append(el("span", "", title),
+                el("span", "p3d-withdraw__note", sub));
+            item.append(el("span", "p3d-withdraw__step-n", `${i + 1}`), w);
+            steps.appendChild(item);
+        });
+        add(steps);
+        add(el("p", "t sm m p3d-withdraw__note",
+            "You can cancel while it is under review. The money " +
+            "goes straight back."));
+        root.appendChild(locked);
+
+        const back = el("button", "b q p3d-withdraw__secondary",
+            "Back to wallet");
+        back.type = "button";
+        back.addEventListener("click", () => { if (this.onBack) this.onBack(); });
+        root.appendChild(back);
     }
 
     destroy() {

@@ -116,7 +116,7 @@ export const PROTO_MENU_ITEMS = Object.freeze([
         id: "proto:play-setup" }),
     Object.freeze({ icon: "cueball", label: "Practice",
         id: "proto:practice" }),
-    Object.freeze({ icon: "trophy", label: "Tournament",
+    Object.freeze({ icon: "trophy", label: "Knockouts",
         id: "tournament" }),
     Object.freeze({ icon: "target", label: "Challenges",
         id: "challenges" }),

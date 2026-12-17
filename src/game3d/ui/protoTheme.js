@@ -118,6 +118,23 @@ const EXTRA = `
 .px.P .dock .chatbar{width:100%;flex:none}
 .px.P .nav{width:auto;min-width:0}
 .px.P .nav .lb{font-size:1.05em;white-space:nowrap}
+/* Wave 26 round 3 Group B (2026-12-17 live QA): the season
+   pass tile clipped its label beside the tier badge
+   ("SEASOI / PASS" at 1920x1008, label scrollWidth 92px in
+   an 83px box). The side column is 15.5em; icon 4em +
+   padding/gaps left the label+badge row 9.5em, but the
+   one-line label at the side-tile 1.3em plus a BRONZE
+   badge needs ~12em. Shrink this tile's icon, label and
+   badge so both fit on one line, and let the row wrap
+   (badge under the label) instead of clipping if a longer
+   tier name ever arrives. No ellipsis, no mid-word clip. */
+.px .side .tile.pass{padding:.5em .55em;gap:.5em}
+.px .side .tile.pass>.px-ic{
+  width:2.8em!important;height:2.8em!important}
+.px .tile.pass .r{flex-wrap:wrap;row-gap:.3em;--g:.4em!important}
+.px .side .tile.pass .h{--z:1.1em!important;
+  white-space:nowrap;overflow:visible;flex:0 1 auto}
+.px .tile.pass .tg{font-size:.92em;padding:0 .4em}
 `;
 
 export function ensureProtoTheme(){ if(done||typeof document==='undefined')return; const st=document.createElement('style'); if(st.dataset)st.dataset.protoTheme='1'; done=true; st.textContent=CSS+EXTRA; document.head.appendChild(st); }

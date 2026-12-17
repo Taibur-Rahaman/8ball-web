@@ -15,21 +15,21 @@ import {
 //
 // ---- WHAT THIS SCREEN MUST NEVER DO ----
 //
-// Deposit and withdrawal are NOT operational. No payment rail is
-// selected, no chain is chosen, and `WITHDRAWAL_SEND_IMPLEMENTED`
-// is false. So both buttons are rendered DISABLED and labelled
-// SOON, and this file contains:
+// Deposit and withdrawal are NOT operational while the server
+// says the rails are off. Wave 27 Group C: the SOON buttons now
+// open the merged prototype's DESIGN-ONLY screens (DepositView /
+// WithdrawView designOnly) - locked under a DEPOSIT SOON /
+// WITHDRAW SOON banner, every payment control disabled, no real
+// address, no QR code, no client call. This file still contains:
 //
 //   no deposit address        no QR code
-//   no checkout URL           no network selector
-//   no "send USDT here"       no fee calculation
-//   no address input          no submit handler
+//   no checkout URL           no fee calculation
+//   no address input          no payment submit handler
 //
-// That is not a placeholder to be filled in later by whoever
-// notices. A wallet screen that shows an address before a rail
-// exists is a screen that invites someone to send real money into
-// a void, and the money would be genuinely gone. The disabled
-// state IS the feature until a provider is chosen.
+// A wallet screen that shows a real address before a rail exists
+// invites someone to send real money into a void. The locked
+// design IS the feature until the server opens a rail; only the
+// server's word (setMoneyRails) arms the real flow.
 //
 // ---- THE BALANCE IS THE SERVER'S ----
 //
@@ -77,9 +77,10 @@ export const PENDING_SURFACE = Object.freeze({
     // GET /api/lobby/money-rails, derived from the enforced
     // allowlists. Until the server says a rail is open - and
     // while it says off - the action is this pending surface:
-    // disabled, SOON, no listener (live-check defect
-    // 2026-12-14: bright DEPOSIT/WITHDRAW while both rails
-    // were off server-side).
+    // SOON-styled, opening only the locked design screen
+    // (Wave 27; supersedes the 2026-12-14 listener-free pin,
+    // whose point - never bright, never a live flow while off -
+    // the designOnly views now pin directly).
 });
 
 export const STYLE_ID = "p3d-wallet";
@@ -432,15 +433,6 @@ export default class WalletPanel {
 
     }
 
-    /**
-     * Renders an unavailable action.
-     *
-     * Disabled THREE ways, because each covers a different
-     * failure: `disabled` stops activation, `aria-disabled` tells
-     * a screen reader, and the absent listener means that even if
-     * styling or attributes were lost there is still nothing to
-     * fire. There is no handler on this element at all.
-     */
     /** The server's word on the rails; only literal true is open. */
     setMoneyRails(rails) {
         this.moneyRails = rails && typeof rails === "object"
@@ -496,20 +488,26 @@ export default class WalletPanel {
             this._el("span", "p3d-wallet__action-label",
                 "Demo top-up"));
         button.addEventListener("click", async () => {
-            if (!this.client ||
-                typeof this.client.demoTopup !== "function" ||
-                button.disabled) {
-                return;
-            }
+            if (button.disabled) return;
             button.disabled = true;
             try {
-                await this.client.demoTopup(10_000_000);
+                await this._runDemoTopup();
             } finally {
                 button.disabled = false;
-                this.load();
             }
         });
         return button;
+    }
+
+    /** The one demo-topup path: existing demo gateway only. */
+    async _runDemoTopup() {
+        if (!this._railOpen("demoTopupEnabled") || !this.client ||
+            typeof this.client.demoTopup !== "function") {
+            return null;
+        }
+        const result = await this.client.demoTopup(10_000_000);
+        this.load();
+        return result;
     }
 
     /**
@@ -518,15 +516,22 @@ export default class WalletPanel {
      * the balance. The view credits nothing itself.
      */
     openDeposit(options = {}) {
-        if (!this._body || !this._railOpen("depositsEnabled")) {
+        if (!this._body) {
             return null;
         }
         if (this._deposit) {
             this._deposit.destroy();
         }
+        const designOnly = !this._railOpen("depositsEnabled");
         this._deposit = new DepositView({
             doc: this.doc,
-            client: this.client,
+            // Design only gets NO client at all: there is no
+            // path from the locked screen to a payment call.
+            client: designOnly ? null : this.client,
+            designOnly,
+            onDemoTopup: designOnly &&
+                this._railOpen("demoTopupEnabled")
+                ? () => this._runDemoTopup() : null,
             suggestedUnits: options.suggestedUnits,
             note: options.note,
             onBack: () => {
@@ -573,6 +578,9 @@ export default class WalletPanel {
         this._limits = new LimitsView({
             doc: this.doc,
             client: this.limitsClient,
+            depositsEnabled: this.moneyRails
+                ? this.moneyRails.depositsEnabled === true : null,
+            onPreviewTimeCheck: this.onPreviewTimeCheck || null,
             onBack: () => {
                 this._limits.destroy();
                 this._limits = null;
@@ -604,7 +612,7 @@ export default class WalletPanel {
 
     /** Swaps the panel body for the withdraw form and request list. */
     openWithdraw() {
-        if (!this._body || !this._railOpen("payoutsEnabled")) {
+        if (!this._body) {
             return null;
         }
         if (this._withdraw) {
@@ -612,12 +620,14 @@ export default class WalletPanel {
         }
         const available = this._balance && this._balance.ok === true
             ? this._balance.availableUnits : null;
+        const designOnly = !this._railOpen("payoutsEnabled");
         this._withdraw = new WithdrawView({
             doc: this.doc,
-            client: this.client,
+            client: designOnly ? null : this.client,
+            designOnly,
             availableUnits: available,
             emailConfirmed: this._emailVerified,
-            onVerifyEmail: this.onVerifyEmail
+            onVerifyEmail: !designOnly && this.onVerifyEmail
                 ? () => this.onVerifyEmail() : null,
             onBack: () => {
                 this._withdraw.destroy();
@@ -646,20 +656,31 @@ export default class WalletPanel {
 
     _pendingAction(surface) {
 
+        // SOON-styled, and it opens ONLY the locked design
+        // screen for that rail (prototype W1/W3). It can never
+        // start a payment: openDeposit/openWithdraw hand the
+        // design view no client while the rail is off.
         const button = this._el("button",
             "b w off p3d-wallet__action");
 
         button.type = "button";
-        button.disabled = true;
-        button.setAttribute("aria-disabled", "true");
         button.setAttribute("data-surface", surface.id);
+        button.setAttribute("data-design-only", "true");
         button.setAttribute("title", surface.reason);
+        button.setAttribute("aria-label",
+            (surface.id === "deposit"
+                ? "Deposit soon" : "Withdraw soon") +
+            " - see the design, deposits are off");
 
         button.appendChild(svgIcon(this.doc, "lock", 14, 2.4));
         button.appendChild(
             this._el("span", "p3d-wallet__action-label",
                 surface.id === "deposit"
                     ? "Deposit soon" : "Withdraw soon"));
+        button.addEventListener("click", () => {
+            if (surface.id === "deposit") this.openDeposit();
+            else this.openWithdraw();
+        });
 
         return button;
 
@@ -787,7 +808,7 @@ export default class WalletPanel {
         const limitRow = el("div", "cut pad r sb wr");
         const limitText = el("div", "c");
         setVar(limitText, "--g", ".3em");
-        limitText.append(el("span", "lb", "Deposit limit"),
+        limitText.append(el("span", "lb", "Limits and time check"),
             el("span", "nm", this.limitsClient ? "Set by you" : "—"));
         const limitNote = el("span", "t sm m f1",
             "Set a daily, weekly or monthly cap on what you " +

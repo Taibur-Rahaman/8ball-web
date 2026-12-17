@@ -356,7 +356,7 @@ export const PLAYER_STATUS_TEXT = Object.freeze({
     PLAYING: "You are still in.",
     ELIMINATED: "You were knocked out.",
     WITHDRAWN: "You withdrew; your entry fee was returned.",
-    CHAMPION: "You won this tournament."
+    CHAMPION: "You won this knockout."
 });
 
 /** Why a leave was refused, in words. Keyed on the server's reason. */
@@ -387,7 +387,7 @@ export const SESSION_STATE_TEXT = Object.freeze({
     FINAL: "You are in the final",
     ELIMINATED: "Knocked out",
     CHAMPION: "Champion",
-    FINISHED: "Tournament finished"
+    FINISHED: "Knockout finished"
 });
 
 export default class TournamentDetailView {
@@ -563,13 +563,13 @@ export default class TournamentDetailView {
             }
         });
         head.append(this.backButton,
-            el("h1", "h", "Tournament"),
+            el("h1", "h", "Knockouts"),
             el("span", "f1"), this._walletPill());
 
         // Hero (prototype cut gd): trophy, name + status tag,
         // prize pool / entry / seats from the server row.
         this.heroEl = el("div", "cut gd pad r wr");
-        this.titleEl = el("div", "h p3d-tdet__title", "TOURNAMENT");
+        this.titleEl = el("div", "h p3d-tdet__title", "KNOCKOUT");
         this.badgeEl = el("span", "tg k p3d-tdet__badge", "");
         const heroWords = el("div", "c f1");
         const titleRow = el("span", "r wr");
@@ -593,7 +593,7 @@ export default class TournamentDetailView {
         this.statusEl.setAttribute?.("aria-live", "polite");
 
         const bracketSec = el("div", "sec");
-        bracketSec.appendChild(el("span", "h", "Bracket"));
+        bracketSec.appendChild(el("span", "h", "Knockout bracket"));
         const prizeSec = el("div", "sec");
         prizeSec.appendChild(el("span", "h", "Prize"));
         this.prizeEl = el("div", "cut pad c");
@@ -855,15 +855,15 @@ export default class TournamentDetailView {
         NOT_YOUR_MATCH:
             "That match is not yours to play.",
         ELIMINATED:
-            "You are out of this tournament.",
+            "You are out of this knockout.",
         NODE_ALREADY_RESOLVED:
             "That match has already been decided.",
         MATCH_FINISHED:
             "That match has already finished.",
         TOURNAMENT_NOT_RUNNING:
-            "This tournament is not running.",
+            "This knockout is not running.",
         NOT_A_PARTICIPANT:
-            "You are not entered in this tournament.",
+            "You are not entered in this knockout.",
         MATCH_NOT_FOUND:
             "That match no longer exists."
     });
@@ -884,16 +884,16 @@ export default class TournamentDetailView {
      */
     static SUBSCRIPTION_TEXT = Object.freeze({
         NOT_A_PARTICIPANT:
-            "You are not entered in this tournament, so it " +
+            "You are not entered in this knockout, so it " +
             "will not update by itself.",
         UNAUTHENTICATED:
             "Your session expired. Sign in again for live " +
             "updates.",
         INVALID_TOURNAMENT_ID:
-            "This tournament could not be followed.",
+            "This knockout could not be followed.",
         SUBSCRIPTION_FAILED:
             "Live updates are unavailable right now. Reopen " +
-            "the tournament to refresh."
+            "the knockout to refresh."
     });
 
     /**
@@ -1076,7 +1076,7 @@ export default class TournamentDetailView {
 
         if (this.state === "loading") {
             this.statusEl.className = "p3d-tdet__status";
-            this.statusEl.textContent = "Loading tournament…";
+            this.statusEl.textContent = "Loading knockout…";
             return;
         }
 
@@ -1084,8 +1084,8 @@ export default class TournamentDetailView {
             this.statusEl.className =
                 "p3d-tdet__status p3d-tdet__error";
             this.statusEl.textContent = isCodeShaped(this.error)
-                ? `Tournament unavailable (${this.error}).`
-                : "This tournament is unavailable right now.";
+                ? `Knockout unavailable (${this.error}).`
+                : "This knockout is unavailable right now.";
             return;
         }
 
@@ -1114,7 +1114,7 @@ export default class TournamentDetailView {
         }
 
         this.titleEl.textContent =
-            this.tournament.name || "Tournament";
+            this.tournament.name || "Knockout";
 
         // The lobby's words for a status ("IN PROGRESS"), not the
         // server's code ("IN_PROGRESS") - 2026-12-08.
@@ -1290,7 +1290,7 @@ export default class TournamentDetailView {
             this.youEl.appendChild(el(
                 "div", null,
                 display.label === "FULL"
-                    ? "This tournament is full."
+                    ? "This knockout is full."
                     : "Registration is closed."));
 
             return false;
@@ -1298,9 +1298,9 @@ export default class TournamentDetailView {
         }
 
         this.youEl.appendChild(el(
-            "div", null, "You are not entered in this tournament."));
+            "div", null, "You are not entered in this knockout."));
 
-        const join = el("button", "b l p3d-btn", "JOIN TOURNAMENT");
+        const join = el("button", "b l p3d-btn", "JOIN KNOCKOUT");
 
         join.type = "button";
 

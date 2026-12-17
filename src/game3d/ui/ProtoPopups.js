@@ -1591,7 +1591,7 @@ export default class ProtoPopups {
             });
         const body = this.el("div", "c", [
             this.el("div", "two", [
-                card("trophy", "Tournament",
+                card("trophy", "Knockouts",
                     "Knockout brackets. Win every round " +
                     "to take the pool.",
                     [this.el("span", "r sb", [
@@ -1630,7 +1630,7 @@ export default class ProtoPopups {
                     this.el("span", "nm",
                         "Featured event: " +
                         (data.tournament?.name ||
-                            "Tournaments")),
+                            "Knockouts")),
                     this.el("span", "t sm m",
                         data.tournament
                             ? `${data.tournament.capacity ||
@@ -1872,7 +1872,7 @@ export default class ProtoPopups {
                 ], { style: { "--g": ".6em" } }),
                 this.el("div", "c", [
                     this.el("span", "big",
-                        t?.name || "Tournaments",
+                        t?.name || "Knockouts",
                         { style: { "--z": "4em" } }),
                     this.el("span", "t",
                         t ? "Knockout bracket. Win every " +
@@ -2636,10 +2636,16 @@ export default class ProtoPopups {
             challenge.creator?.username ||
             challenge.username || "—";
         const short = this._shortfall(entryUnits);
+        const incoming = challenge.viewerRole === "INVITEE" &&
+            challenge.status === "OPEN";
         const body = this.el("div", "c", [
             this.el("div", "cut on pad r", [
                 this.ic("target", 5),
                 this.el("div", "c f1", [
+                    incoming
+                        ? this.el("span", "lb lm",
+                            "Incoming challenge")
+                        : null,
                     this.el("span", "h", category,
                         { style: { "--z": "2.1em" } }),
                     this.el("span", "t sm m",
@@ -2681,7 +2687,9 @@ export default class ProtoPopups {
                 this.btn("Cancel", () => this.back(), "q")
             ]
             : [
-                this.btn(`Join for ${money(entryUnits)}`,
+                this.btn(incoming
+                    ? `Accept for ${money(entryUnits)}`
+                    : `Join for ${money(entryUnits)}`,
                     async () => {
                         if (!challenge.id) {
                             this.navigate("challenges");
@@ -2691,12 +2699,28 @@ export default class ProtoPopups {
                             this.clients.challenge
                                 .join(challenge.id));
                         this.toast(result?.ok
-                            ? "Challenge joined"
+                            ? (incoming
+                                ? "Challenge accepted — " +
+                                  "your table is on the " +
+                                  "Challenges page"
+                                : "Challenge joined")
                             : "Could not join that challenge");
                         if (result?.ok) {
                             this.navigate("challenges");
                         }
                     }, "l w"),
+                ...(incoming && challenge.canDecline &&
+                        challenge.id
+                    ? [this.btn("Decline challenge", async () => {
+                        const result = await this._call(() =>
+                            this.clients.challenge
+                                .decline(challenge.id));
+                        this.toast(result?.ok
+                            ? "Declined — nothing was charged"
+                            : "Could not decline that challenge");
+                        if (result?.ok) this.back();
+                    }, "q")]
+                    : []),
                 this.btn("Cancel", () => this.back(), "q")
             ];
         return { body, foot };
@@ -2709,7 +2733,7 @@ export default class ProtoPopups {
             typeof entry.param === "object"
             ? entry.param : null;
         const local = entry.local || {
-            type: "Duel", tier: 0, vis: "Open", ex: "15 min"
+            type: "Duel", tier: 0, vis: "Open", ex: "10 min"
         };
         entry.local = local;
         const tiers = [
@@ -2800,10 +2824,11 @@ export default class ProtoPopups {
                 ], { style: { "--g": ".5em" } }),
                 this.el("div", "c", [
                     this.el("span", "lb", "Expires"),
+                    // Real server expiry is a fixed 10 minutes
+                    // (CHALLENGE_EXPIRY_MS); no choice exists,
+                    // so none is offered.
                     protoSeg(doc,
-                        [["5 min", "5 min", true],
-                            ["15 min", "15 min"],
-                            ["1 hour", "1 hour", true]],
+                        [["10 min", "10 min"]],
                         local.ex,
                         (v) => { local.ex = v; })
                 ], { style: { "--g": ".5em" } })
@@ -2817,7 +2842,13 @@ export default class ProtoPopups {
                         modePrizeUnits(entryUnits, size))),
                 protoKv(doc, "Winner gets",
                     money(modePrizeUnits(entryUnits, size)))
-            ], { style: { "--g": "0" } })
+            ], { style: { "--g": "0" } }),
+            this.el("p", "t sm m",
+                "Your stake is held when you throw it. " +
+                "Cancel, or let it expire unanswered in " +
+                "10 minutes, and it comes back in full. " +
+                "Then you wait on the Challenges page until " +
+                "they accept.")
         ], { style: { "--g": "1.1em" } });
         const foot = short
             ? this.btn(`Add ${money(short)}`,
@@ -2841,7 +2872,7 @@ export default class ProtoPopups {
                                 : null
                         }));
                     this.toast(result?.ok
-                        ? "Challenge posted"
+                        ? "Challenge sent — waiting for an answer"
                         : "Could not post that challenge");
                     if (result?.ok) {
                         this.navigate("challenges");

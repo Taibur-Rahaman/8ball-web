@@ -802,7 +802,7 @@ section("H. events refetch rather than patch");
         text.slice(0, 400));
 
     check("H7 the player is told they won",
-        text.includes("You won this tournament"));
+        text.includes("You won this knockout"));
 }
 
 // ============================================================
@@ -874,7 +874,7 @@ section("I. labels, and failing safe");
     await empty.refresh();
 
     check("I13 an empty list says so",
-        allText(empty.element).includes("No tournaments"));
+        allText(empty.element).includes("No knockouts"));
 }
 
 {
@@ -1275,7 +1275,7 @@ section("O. the detail screen is a real entry point");
 
     check("O1 an unregistered player is offered JOIN",
         view.joinButton !== null &&
-        text.includes("JOIN TOURNAMENT"),
+        text.includes("JOIN KNOCKOUT"),
         text.slice(0, 240));
 
     check("O2 and is told they are not entered",
@@ -1332,7 +1332,7 @@ section("O. the detail screen is a real entry point");
 
     check("O7 a registered player is never offered JOIN",
         view.joinButton === null &&
-        !text.includes("JOIN TOURNAMENT"),
+        !text.includes("JOIN KNOCKOUT"),
         text.slice(0, 240));
 
     check("O8 and is shown a waiting state instead",
@@ -2094,7 +2094,7 @@ function makeDeferredClient(byId) {
     const during = allText(view.element);
 
     check("T1 a screen awaiting the server shows LOADING",
-        during.includes("Loading tournament"),
+        during.includes("Loading knockout"),
         during.slice(0, 200));
 
     check("T2 and fabricates NO player state",
@@ -2210,7 +2210,7 @@ function makeDeferredClient(byId) {
         String(view.derivedFor));
 
     check("T12 and B shows only a neutral loading state",
-        duringB.includes("Loading tournament") &&
+        duringB.includes("Loading knockout") &&
         !duringB.includes("vs "),
         duringB.slice(0, 240));
 

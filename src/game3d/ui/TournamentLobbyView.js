@@ -428,7 +428,7 @@ export default class TournamentLobbyView {
             }
         });
         head.append(this.backButton,
-            el("h1", "h p3d-tour__title", "Tournament"),
+            el("h1", "h p3d-tour__title", "Knockouts"),
             el("span", "f1"), this._walletPill());
 
         this.status = el("div", "p3d-tour__status", "");
@@ -440,7 +440,12 @@ export default class TournamentLobbyView {
         this.grid = el("div", "lst p3d-tour__grid");
 
         const body = el("div", "pbd");
-        body.append(this.status, this.featuredEl,
+        body.append(
+            el("div", "t sm m",
+                "Knockout brackets. Seats show only paid " +
+                "players; an unfilled knockout refunds " +
+                "every entry in full."),
+            this.status, this.featuredEl,
             this.comingSection, this.grid);
         this.card.append(head, body);
         this.element.appendChild(this.card);
@@ -606,15 +611,15 @@ export default class TournamentLobbyView {
 
         if (this.state === "loading") {
             this.status.className = "p3d-tour__status";
-            this.status.textContent = "Loading tournaments…";
+            this.status.textContent = "Loading knockouts…";
             return;
         }
 
         if (this.state === "error") {
             this.status.className = "p3d-tour__status p3d-tour__error";
             this.status.textContent = isCodeShaped(this.error)
-                ? `Tournaments unavailable (${this.error}).`
-                : "Tournaments are unavailable right now.";
+                ? `Knockouts unavailable (${this.error}).`
+                : "Knockouts are unavailable right now.";
             return;
         }
 
@@ -630,9 +635,9 @@ export default class TournamentLobbyView {
 
             const empty = el("div", "emp");
             empty.append(
-                el("div", "h", "No tournaments"),
+                el("div", "h", "No knockouts"),
                 el("div", "t m p3d-tour__empty",
-                    "No tournaments are open right now."));
+                    "No knockouts are open right now."));
 
             this.grid.appendChild(empty);
 
@@ -658,15 +663,15 @@ export default class TournamentLobbyView {
         }
 
         if (reason === "ALREADY_REGISTERED") {
-            return "You are already entered in that tournament.";
+            return "You are already entered in that knockout.";
         }
 
         if (reason === "TOURNAMENT_FULL") {
-            return "That tournament filled up.";
+            return "That knockout filled up.";
         }
 
         if (reason === "REGISTRATION_CLOSED") {
-            return "Registration has closed for that tournament.";
+            return "Registration has closed for that knockout.";
         }
 
         // ---- CP167: THE FALLBACK STOPPED ECHOING ITS INPUT ----
@@ -687,7 +692,7 @@ export default class TournamentLobbyView {
         // SQL, a stack frame, a path or a uuid can never render.
         return isCodeShaped(reason)
             ? `Could not enter (${reason}).`
-            : "Could not enter that tournament.";
+            : "Could not enter that knockout.";
 
     }
 
@@ -711,7 +716,7 @@ export default class TournamentLobbyView {
         }
 
         card.appendChild(el(
-            "div", "p3d-tour__name", tournament.name || "Tournament"));
+            "div", "p3d-tour__name", tournament.name || "Knockout"));
 
         const display = describeStatus(tournament.status);
 

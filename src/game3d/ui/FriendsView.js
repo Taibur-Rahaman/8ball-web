@@ -280,6 +280,55 @@ const CSS = `
 .px .p3d-friends__fb { border-radius:0; }
 .px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 .px .p3d-friends__act { min-height:3.2em; padding:0 1em; font-size:1.35em; }
+
+/* Wave 26 round 3 Group B (2026-12-17 live QA): Friends is
+   a full page, not a scrim card. Three stacked causes hid
+   its header/tab bar: (1) main3d keeps the fixed
+   CurrencyHud (z-index 45) shown on this view, and this
+   root had no z-index, so the HUD covered the .pt header
+   and tabs and swallowed their clicks; (2) arenaTheme
+   injects last and its .p3d-friends .p3d-friends__card
+   width:min(640px,96vw) tied .px .p3d-friends__card on
+   specificity and won, shrinking the page to a 640px
+   card; (3) .px .bgx / .px .ly are descendant selectors
+   and never match this root (it carries px+ly+bgx itself),
+   so the translucent scrim background rgba(6,8,10,.55)
+   showed through. The three-class selectors below beat
+   arenaTheme regardless of injection order: opaque page
+   background, z-index above the HUD (45) and bottom nav
+   (40; main3d cuts this element's bottom by the nav
+   height, so the nav stays visible) and below the nav
+   drawer (90), card at full width/height. */
+.px.p3d-friends.p3d-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(70% 90% at 50% -30%,
+            rgba(198, 255, 90, .15), rgba(5, 6, 5, 0) 62%),
+        radial-gradient(50% 50% at 50% 118%,
+            rgba(198, 255, 90, .12), rgba(5, 6, 5, 0) 70%),
+        var(--bg, #050605);
+}
+.px.p3d-friends .p3d-friends__card {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.px.p3d-friends .pt,
+.px.p3d-friends .pst { position: relative; z-index: 1; flex: none; }
 `;
 
 function ensureStyle(doc) {

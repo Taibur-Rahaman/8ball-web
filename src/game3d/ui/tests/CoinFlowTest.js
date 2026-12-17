@@ -82,7 +82,7 @@ console.log("C. when it runs");
 
 console.log("D. only for a paid, settled win");
 check("D1 the card starts coins only for the winner of a payout above zero",
-    /if \(this\.won && p\.winnerPayout > 0\) \{\s*this\._startCoins\(this\.prizeEl\);/.test(view));
+    /stage >= 1 && !this\._sequenceCoinsStarted &&\s*this\.won && this\.balanceEl &&[\s\S]*?this\.payload\.winnerPayout > 0\) \{\s*this\._sequenceCoinsStarted = true;\s*this\._startCoins\(this\.balanceEl\);/.test(view));
 check("D2 from one place only", (view.match(/_startCoins\(/g) || []).length === 2);
 const pending = view.slice(view.indexOf("_renderPending() {"), view.indexOf("    _render() {"));
 check("D3 never from the unsettled card", !/_startCoins|playCoinFlow/.test(pending));

@@ -393,7 +393,7 @@ section("E. the player is told why, in words");
     view.setRefusalNotice("ELIMINATED");
 
     check("E3 ELIMINATED reads as plain English",
-        allText(view.element).includes("out of this tournament"));
+        allText(view.element).includes("out of this knockout"));
 
     view.setRefusalNotice("NODE_ALREADY_RESOLVED");
 
@@ -417,7 +417,7 @@ section("E. the player is told why, in words");
         (() => {
             view.setRefusalNotice("ELIMINATED");
             const text = allText(view.element);
-            return text.includes("out of this tournament") &&
+            return text.includes("out of this knockout") &&
                 text.includes("Cup");
         })(),
         "the player needs the reason AND the board");
@@ -703,7 +703,7 @@ section("H. the player is told, in words, without jargon");
     view.setSubscriptionNotice("SUBSCRIPTION_FAILED");
 
     check("H8 a match refusal and a live-update notice coexist",
-        allText(view.element).includes("out of this tournament") &&
+        allText(view.element).includes("out of this knockout") &&
         allText(view.element).includes("Live updates are unavailable"),
         allText(view.element).slice(0, 260));
 
@@ -711,7 +711,7 @@ section("H. the player is told, in words, without jargon");
 
     check("H9 clearing one does not clear the other",
         view.refusal !== null &&
-        allText(view.element).includes("out of this tournament"),
+        allText(view.element).includes("out of this knockout"),
         "G2's behaviour must survive G1");
 
     check("H10 repeated notices do not stack up",

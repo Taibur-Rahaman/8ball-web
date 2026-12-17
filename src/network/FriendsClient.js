@@ -1,5 +1,5 @@
 import { API_BASE } from "./apiConfig.js";
-import AuthClient from "./AuthClient.js";
+import { authedRequest } from "./authedRequest.js";
 
 // ============================================================
 // FRIENDS CLIENT (2026-12-07)
@@ -13,68 +13,10 @@ import AuthClient from "./AuthClient.js";
 // Same {ok, ...} result and never-throw contract as ProfileClient
 // and WalletClient, so a caller that handles one handles this.
 
-const REQUEST_TIMEOUT_MS = 15000;
-
-async function request(path, { method = "GET", body } = {}) {
-
-    const token = AuthClient.accessToken;
-
-    if (!token) {
-        return { ok: false, reason: "UNAUTHENTICATED" };
-    }
-
-    const controller = typeof AbortController !== "undefined"
-        ? new AbortController()
-        : null;
-
-    const timer = controller
-        ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-        : null;
-
-    try {
-
-        const response = await fetch(`${API_BASE}${path}`, {
-            method,
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`
-            },
-            body: body ? JSON.stringify(body) : undefined,
-            signal: controller ? controller.signal : undefined
-        });
-
-        const payload = await response.json().catch(() => null);
-
-        if (!response.ok || !payload || !payload.success) {
-
-            return {
-                ok: false,
-                status: response.status,
-                reason: (payload && payload.error) || "REQUEST_FAILED"
-            };
-
-        }
-
-        return { ok: true, ...payload };
-
-    } catch (error) {
-
-        return {
-            ok: false,
-            reason: error && error.name === "AbortError"
-                ? "TIMEOUT"
-                : "NETWORK"
-        };
-
-    } finally {
-
-        if (timer) {
-            clearTimeout(timer);
-        }
-
-    }
-
-}
+// The 401 refresh-retry lives in authedRequest.js: the access
+// token lives 15 minutes, and a friends list or search opened
+// after it aged out used to come back empty while signed in.
+const request = (path, options) => authedRequest(path, options);
 
 const id = (userId) => encodeURIComponent(String(userId || ""));
 

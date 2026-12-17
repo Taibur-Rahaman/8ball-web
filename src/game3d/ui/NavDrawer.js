@@ -10,6 +10,12 @@
 // It only asks to go somewhere: an id goes to onNavigate, the
 // same handler the rail used. No stake or match can pass
 // through it.
+//
+// Wave 27 Group C: the merged prototype's menu also carries
+// Fair play / Limits and time check / Muted and blocked. They
+// are appended here (not in HomeShell.DRAWER_ITEMS, which other
+// groups own) under a Safety group, same onNavigate ids
+// main3d routes: "fair-play", "limits", "muted".
 
 import { DRAWER_ITEMS, DRAWER_GROUPS } from "./HomeShell.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
@@ -157,6 +163,39 @@ export default class NavDrawer {
             }
             body.appendChild(grid);
         }
+        // Safety and fair play (prototype menu).
+        body.appendChild(el("div",
+            "lb p3d-drawer__group", "Safety"));
+        const trustGrid = el("div", "gd2", null, {
+            style: { "--m": "12.5em", "--g": ".4em" }
+        });
+        for (const [id, label] of [
+            ["fair-play", "FAIR PLAY"],
+            ["limits", "LIMITS AND TIME CHECK"],
+            ["muted", "MUTED AND BLOCKED"]
+        ]) {
+            const button = el("button",
+                "li p3d-drawer__item", [
+                    el("span", "nm f1", label)
+                ], {
+                    type: "button",
+                    style: { minHeight: "4.4em" },
+                    on: {
+                        click: () => {
+                            this.close();
+                            if (typeof this.onNavigate ===
+                                "function") {
+                                this.onNavigate(id);
+                            }
+                        }
+                    }
+                });
+            if (button.dataset) button.dataset.trust = id;
+            else button.dataset = { trust: id };
+            this.items[id] = button;
+            trustGrid.appendChild(button);
+        }
+        body.appendChild(trustGrid);
         panel.appendChild(body);
         this.logoutButton = el("button", "b d w",
             "Log out", {

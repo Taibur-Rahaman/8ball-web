@@ -32,7 +32,11 @@
 // never typed here twice.
 //
 // Words only. Nothing on this page can queue a match, read a
-// balance or reach the wallet.
+// balance or reach the wallet. The two footer buttons (Wave 27
+// Group C, merged prototype T1) only ask the caller to open
+// Replays / Limits; they render only when wired, never dead.
+// The prototype's daily-spin odds are NOT copied: no spin-odds
+// table exists in the rewards config to hold them against.
 
 import {
     PLATFORM_FEE_BPS,
@@ -59,27 +63,48 @@ const CSS = `
   padding:max(12px, env(safe-area-inset-top,0px)) 12px max(12px, env(safe-area-inset-bottom,0px));
   background:rgba(3,4,3,.82); backdrop-filter:blur(4px); }
 .p3d-fair--open { display:grid; }
-.p3d-fair__card { width:min(520px,100%); max-height:100%; box-sizing:border-box; display:flex; flex-direction:column;
-  border-radius:20px; border:1px solid #2a3a26; color:var(--arena-text,#EDEFE8);
-  background:linear-gradient(180deg,#141b12 0%,#0a0d09 100%); box-shadow:0 18px 40px rgba(0,0,0,.6); overflow:hidden; }
+.p3d-fair__card { width:min(760px,100%); max-height:100%; box-sizing:border-box; display:flex; flex-direction:column;
+  border:1px solid #2a3a26; color:var(--arena-text,#EDEFE8);
+  background:linear-gradient(180deg,#0F130E 0%,#050605 100%); box-shadow:0 18px 40px rgba(0,0,0,.6); overflow:hidden;
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); }
 .p3d-fair__head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px 12px;
   border-bottom:1px solid rgba(255,255,255,.08); }
 .p3d-fair__kicker { font:700 11px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.2em;
   color:var(--arena-lime,#C6FF5A); }
 .p3d-fair__title { margin:6px 0 0; font:900 26px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.02em; }
-.p3d-fair__close { flex:0 0 auto; width:44px; height:44px; border-radius:12px; border:1px solid rgba(237,239,232,.18);
-  background:transparent; color:inherit; font:700 20px/1 system-ui,sans-serif; cursor:pointer; }
-.p3d-fair__body { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 18px 18px; }
-.p3d-fair__item { padding:14px 0; border-bottom:1px solid rgba(255,255,255,.07); }
-.p3d-fair__item:last-child { border-bottom:0; }
-.p3d-fair__h { margin:0 0 6px; font:800 15px/1.2 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.04em;
-  color:var(--arena-text,#EDEFE8); }
+.p3d-fair__close { flex:0 0 auto; width:44px; height:44px; border:1px solid rgba(237,239,232,.18);
+  background:transparent; color:inherit; font:700 20px/1 system-ui,sans-serif; cursor:pointer;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
+.p3d-fair__body { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 18px 18px;
+  display:flex; flex-direction:column; gap:14px; }
+.p3d-fair__hero { display:flex; gap:16px; align-items:flex-start; padding:16px;
+  border:1px solid rgba(198,255,90,.45); background:linear-gradient(180deg,#1b2812,#0B0E0A 75%);
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px); }
+.p3d-fair__shield { flex:0 0 auto; width:52px; height:52px; display:grid; place-items:center;
+  border:1px solid rgba(198,255,90,.5); color:var(--arena-lime,#C6FF5A);
+  font:900 24px/1 var(--arena-font-display,system-ui,sans-serif);
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+.p3d-fair__hero-words { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.p3d-fair__hero-h { margin:0; font:900 30px/1.02 var(--arena-font-display,system-ui,sans-serif);
+  letter-spacing:.01em; text-transform:uppercase; }
+.p3d-fair__hero-p { margin:0; font-size:13.5px; line-height:1.5; color:rgba(237,239,232,.78); }
+.p3d-fair__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+.p3d-fair__item { padding:14px; border:1px solid rgba(255,255,255,.09);
+  background:linear-gradient(180deg,#11160F,#0B0E0A);
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+.p3d-fair__h { margin:0 0 6px; font:800 16px/1.2 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.03em;
+  text-transform:uppercase; color:var(--arena-text,#EDEFE8); }
 .p3d-fair__p { margin:0; font:400 13.5px/1.5 var(--arena-font-body,system-ui,sans-serif); color:rgba(237,239,232,.74); }
 .p3d-fair__sum { margin:10px 0 0; display:grid; grid-template-columns:1fr auto; gap:6px 14px; padding:10px 12px;
-  border-radius:12px; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.08); font-size:13px; }
+  background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.08); font-size:13px; }
 .p3d-fair__sum dt { color:rgba(237,239,232,.62); }
 .p3d-fair__sum dd { margin:0; font-weight:700; text-align:right; }
 .p3d-fair__sum .p3d-fair__win { color:var(--arena-gold,#F7D250); }
+.p3d-fair__actions { display:flex; flex-wrap:wrap; gap:10px; }
+.p3d-fair__action { min-height:48px; padding:0 18px; cursor:pointer;
+  border:1px solid rgba(237,239,232,.22); background:transparent; color:inherit;
+  font:800 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.05em; text-transform:uppercase;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
 `;
 
 function ensureStyle(doc) {
@@ -191,9 +216,15 @@ export default class FairPlayView {
      * @param {Document} [options.doc]
      * @param {HTMLElement} [options.host] - where the sheet is added
      */
-    constructor({ doc = typeof document !== "undefined" ? document : null, host = null } = {}) {
+    constructor({ doc = typeof document !== "undefined" ? document : null,
+        host = null, onReport = null, onLimits = null } = {}) {
         this.doc = doc;
         this.host = host;
+        // Footer doors (prototype T1). Assignable after build so
+        // main3d can wire them once the lobby exists; a button
+        // renders only while its callback is a function.
+        this.onReport = onReport;
+        this.onLimits = onLimits;
         this.element = null;
         this._builtFeeBps = null;
         this.isOpen = false;
@@ -243,6 +274,31 @@ export default class FairPlayView {
         const body = doc.createElement("div");
         body.className = "p3d-fair__body";
 
+        // Prototype T1 hero: the claim, then the proof below it.
+        const hero = doc.createElement("div");
+        hero.className = "p3d-fair__hero";
+        const shield = doc.createElement("span");
+        shield.className = "p3d-fair__shield";
+        shield.setAttribute("aria-hidden", "true");
+        shield.textContent = "8";
+        const heroWords = doc.createElement("div");
+        heroWords.className = "p3d-fair__hero-words";
+        const heroH = doc.createElement("h3");
+        heroH.className = "p3d-fair__hero-h";
+        heroH.textContent = "Skill decides every match";
+        const heroP = doc.createElement("p");
+        heroP.className = "p3d-fair__hero-p";
+        heroP.textContent = "Your phone sends your aim, power and spin. " +
+            "Our server runs the physics, checks the shot and settles " +
+            "the result. No device can decide a winner.";
+        heroWords.append(heroH, heroP);
+        hero.append(shield, heroWords);
+        body.append(hero);
+
+        const grid = doc.createElement("div");
+        grid.className = "p3d-fair__grid";
+        body.append(grid);
+
         for (const section of fairPlaySections()) {
 
             const item = doc.createElement("section");
@@ -273,9 +329,31 @@ export default class FairPlayView {
                 item.append(dl);
             }
 
-            body.append(item);
+            grid.append(item);
 
         }
+
+        const actions = doc.createElement("div");
+        actions.className = "p3d-fair__actions";
+        this.actionButtons = {};
+        for (const [id, label, go] of [
+            ["report", "Report a match", () => this.onReport],
+            ["limits", "Limits and time check", () => this.onLimits]
+        ]) {
+            if (typeof go() !== "function") continue;
+            const b = doc.createElement("button");
+            b.type = "button";
+            b.className = "p3d-fair__action";
+            b.setAttribute("data-fair-action", id);
+            b.textContent = label;
+            b.addEventListener("click", () => {
+                const fn = go();
+                if (typeof fn === "function") { this.close(); fn(); }
+            });
+            this.actionButtons[id] = b;
+            actions.append(b);
+        }
+        if (actions.children && actions.children.length) body.append(actions);
 
         card.append(head, body);
         root.append(card);
@@ -290,6 +368,7 @@ export default class FairPlayView {
         const host = this.host || doc.body;
         host.appendChild(root);
         this._builtFeeBps = getDisplayFeeBps();
+        this._builtActions = `${typeof this.onReport}/${typeof this.onLimits}`;
 
     }
 
@@ -300,7 +379,9 @@ export default class FairPlayView {
         // if it arrived after this page was first built,
         // rebuild so the page never quotes the stale default.
         if (this.element &&
-            this._builtFeeBps !== getDisplayFeeBps()) {
+            (this._builtFeeBps !== getDisplayFeeBps() ||
+             this._builtActions !==
+                `${typeof this.onReport}/${typeof this.onLimits}`)) {
             if (typeof this.element.remove === "function") {
                 this.element.remove();
             } else if (this.element.parentNode) {

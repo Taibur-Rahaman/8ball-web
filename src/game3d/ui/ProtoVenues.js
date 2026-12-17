@@ -264,6 +264,67 @@ export class ProtoVenues {
 
 }
 
+// ---- Wave 27 B: matchmaking animation states ----
+// searching -> opponent found -> entries into the pot -> into
+// the table (merged prototype §1), driven by the REAL events
+// AppShell already delivers: setStake (queue joined, entry
+// escrowed by the server at join - MatchmakingService locks
+// the wallet in the join transaction, so the prototype's
+// "nothing is charged until found" line is NOT used) and
+// setFound(true) (matchmaking:update JOINED / BOT_FILLED /
+// resume-full). The pot stage counts the real pot
+// (tier entry x mode size); the table itself still opens on
+// the server's paidGame:started, never on this animation.
+// FOUND_STALL (main3d) re-enables cancelButton and sets the
+// status after 15s: the button stays in the header at every
+// stage and an external status set after found is never
+// overwritten by stage copy.
+const MM_STYLE_ID = "p3d-matchmaking-style";
+const MM_CSS = `
+.p3d-mm-steps { display:flex; gap:.5em; justify-content:center; }
+.p3d-mm-steps span { width:3.2em; height:.55em;
+    background:rgba(237,239,232,.16);
+    clip-path:polygon(.3em 0,100% 0,calc(100% - .3em) 100%,0 100%); }
+.p3d-mm-steps span.on { background:var(--li,#C6FF5A); }
+.p3d-mm-mid { position:relative; display:flex;
+    flex-direction:column; align-items:center; gap:.8em; }
+.p3d-mm-pot { display:flex; flex-direction:column;
+    align-items:center; gap:.3em; }
+.p3d-mm-fly { position:absolute; top:38%; width:2em; height:2em;
+    border-radius:50%; pointer-events:none;
+    background:radial-gradient(circle at 35% 30%,#fff3b0,
+        #F7D250 55%,#b8860b);
+    box-shadow:0 .2em .5em rgba(0,0,0,.6);
+    animation:p3d-mm-fly .9s ease-in both; }
+.p3d-mm-fly.l { left:-3.4em; }
+.p3d-mm-fly.r { right:-3.4em; animation-name:p3d-mm-flyr; }
+@keyframes p3d-mm-fly {
+    from { transform:translate(0,1.6em) scale(.7); opacity:0; }
+    35% { opacity:1; }
+    to { transform:translate(3.4em,-.6em) scale(.45); opacity:0; } }
+@keyframes p3d-mm-flyr {
+    from { transform:translate(0,1.6em) scale(.7); opacity:0; }
+    35% { opacity:1; }
+    to { transform:translate(-3.4em,-.6em) scale(.45); opacity:0; } }
+@media (prefers-reduced-motion:reduce) {
+    .p3d-mm-fly { display:none; } }
+`;
+function ensureMmStyle(doc) {
+    if (!doc || !doc.head ||
+            (typeof doc.getElementById === "function" &&
+                doc.getElementById(MM_STYLE_ID))) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = MM_STYLE_ID;
+    style.textContent = MM_CSS;
+    doc.head.appendChild(style);
+}
+
+export const MATCHMAKING_STAGES = Object.freeze([
+    "Searching", "Opponent found", "Into the pot", "Into the table"
+]);
+
 export class ProtoMatchmaking {
 
     constructor(options = {}) {
@@ -271,7 +332,10 @@ export class ProtoMatchmaking {
             document: doc =
                 (typeof document !== "undefined" ? document : null),
             setInterval: setTimer = null,
-            clearInterval: clearTimer = null
+            clearInterval: clearTimer = null,
+            setTimeout: setDelay = null,
+            clearTimeout: clearDelay = null,
+            reducedMotion = null
         } = options;
         this.doc = doc;
         this.onCancel = options.onCancel || null;
@@ -281,9 +345,19 @@ export class ProtoMatchmaking {
         this._clearTimer = clearTimer ||
             (typeof clearInterval === "function"
                 ? (id) => clearInterval(id) : null);
+        this._setDelay = setDelay ||
+            (typeof setTimeout === "function"
+                ? (fn, ms) => setTimeout(fn, ms) : null);
+        this._clearDelay = clearDelay ||
+            (typeof clearTimeout === "function"
+                ? (id) => clearTimeout(id) : null);
+        this._reducedMotionOption = reducedMotion;
         this._timer = null;
+        this._stageTimers = [];
         this._seconds = 0;
         this.found = false;
+        this.stage = 0;
+        this._statusOverride = null;
         this.tier = null;
         this.modeSize = 2;
         this.me = null;
@@ -302,7 +376,8 @@ export class ProtoMatchmaking {
     _build() {
         const doc = this.doc;
         const el = (t, c, x) => pel(doc, t, c, x);
-        this.element = el("div", "ly pg bgx");
+        ensureMmStyle(doc);
+        this.element = el("div", "ly pg bgx p3d-mm");
         protoRoot(doc, this.element);
 
         const head = el("header", "pt");
@@ -313,14 +388,21 @@ export class ProtoMatchmaking {
         this.cancelButton.addEventListener("click", () => {
             this.cancelButton.disabled = true;
             this._stopClock();
+            this._clearStageTimers();
             if (typeof this.onCancel === "function") {
                 this.onCancel();
             }
         });
         this.titleEl = el("h1", "h", "Searching");
+        // Prototype "Entry held" tag, shown once found. The
+        // Cancel button itself stays mounted (disabled) so
+        // main3d's FOUND_STALL escape can re-enable it.
+        this.heldTagEl = el("span", "tg k", "Entry held");
+        this.heldTagEl.style.display = "none";
         this.crowdEl = el("span", "r t sm");
         setVar(this.crowdEl, "--g", ".4em");
-        head.append(this.cancelButton, this.titleEl, demoTag(doc),
+        head.append(this.cancelButton, this.titleEl,
+            this.heldTagEl, demoTag(doc),
             el("span", "f1"), this.crowdEl);
         this.element.appendChild(head);
 
@@ -354,6 +436,14 @@ export class ProtoMatchmaking {
 
     setStatus(text) {
         this.status = text || "";
+        // A status set AFTER found (FOUND_STALL's "opponent
+        // has not connected", a cancelling note) outranks the
+        // stage copy and is never overwritten by it. AppShell
+        // sets its found status BEFORE setFound, and setFound
+        // clears this, so the sequence copy still shows.
+        if (this.found && this.status) {
+            this._statusOverride = this.status;
+        }
         if (this.statusEl) this.statusEl.textContent = this.status;
     }
 
@@ -362,12 +452,88 @@ export class ProtoMatchmaking {
         this.modeSize = [2, 4, 8, 16].includes(modeSize)
             ? modeSize : 2;
         this.found = false;
+        this.stage = 0;
+        this._statusOverride = null;
+        this._clearStageTimers();
         this.opponent = null;
         this._seconds = 0;
         if (this.cancelButton) this.cancelButton.disabled = false;
         this._render();
         if (tier) this._startClock();
         else this._stopClock();
+    }
+
+    _reducedMotion() {
+        if (typeof this._reducedMotionOption === "boolean") {
+            return this._reducedMotionOption;
+        }
+        try {
+            return typeof matchMedia === "function" &&
+                matchMedia("(prefers-reduced-motion: reduce)")
+                    .matches;
+        } catch {
+            return false;
+        }
+    }
+
+    _clearStageTimers() {
+        for (const id of this._stageTimers) {
+            if (this._clearDelay) this._clearDelay(id);
+        }
+        this._stageTimers = [];
+        this._potToken = null;
+    }
+
+    /** Real pot for the queued room, or null when unknown/free. */
+    _potUnits() {
+        if (!this.tier ||
+                !Number.isSafeInteger(this.tier.entryFeeUnits) ||
+                this.tier.entryFeeUnits <= 0) {
+            return null;
+        }
+        return this.tier.entryFeeUnits * this.modeSize;
+    }
+
+    _advance(stage) {
+        if (!this.found || stage <= this.stage) return;
+        this.stage = stage;
+        this._render();
+        if (stage === 2) this._countPot();
+    }
+
+    /** Counts the pot figure up to the real pot (stage 2). */
+    _countPot() {
+        const pot = this._potUnits();
+        if (!this.potEl || pot === null) return;
+        const final = formatUsdt(pot, { group: true });
+        const raf = typeof requestAnimationFrame === "function"
+            ? requestAnimationFrame : null;
+        if (!raf || this._reducedMotion()) {
+            this.potEl.textContent = final;
+            return;
+        }
+        const token = {};
+        this._potToken = token;
+        const target = this.potEl;
+        let start = null;
+        const frame = (now) => {
+            if (this._potToken !== token || this.potEl !== target) {
+                return;
+            }
+            if (start === null) start = now;
+            const t = Math.min(1, (now - start) / 1200);
+            if (t >= 1) {
+                target.textContent = final;
+                return;
+            }
+            const eased = 1 - Math.pow(1 - t, 3);
+            target.textContent = formatUsdt(
+                Math.floor(pot * eased / 10_000) * 10_000,
+                { group: true });
+            raf(frame);
+        };
+        target.textContent = formatUsdt(0, { group: true });
+        raf(frame);
     }
 
     setOpponent(name, rating = null, myRating = null) {
@@ -382,8 +548,32 @@ export class ProtoMatchmaking {
     }
 
     setFound(found) {
-        this.found = found === true;
-        if (this.found) this._stopClock();
+        const next = found === true;
+        // Duplicate matchmaking:update events are expected;
+        // a second found must not restart the sequence.
+        if (next && this.found) return;
+        this.found = next;
+        this._clearStageTimers();
+        this._statusOverride = null;
+        if (this.found) {
+            this._stopClock();
+            this.stage = 1;
+            if (this._setDelay) {
+                // Reduced motion: stages still step (the state
+                // change is information) but without the dwell
+                // or the coin flight.
+                const dwell = this._reducedMotion() ? 250 : 1400;
+                const potDwell = this._reducedMotion() ? 250 : 1800;
+                this._stageTimers.push(
+                    this._setDelay(() => this._advance(2), dwell),
+                    this._setDelay(
+                        () => this._advance(3), dwell + potDwell));
+            } else {
+                this.stage = 3;
+            }
+        } else {
+            this.stage = 0;
+        }
         if (this.cancelButton) {
             this.cancelButton.disabled = this.found;
         }
@@ -416,6 +606,7 @@ export class ProtoMatchmaking {
 
     destroy() {
         this._stopClock();
+        this._clearStageTimers();
         if (this.element && this.element.parentNode) {
             this.element.parentNode.removeChild(this.element);
         }
@@ -429,14 +620,29 @@ export class ProtoMatchmaking {
         clearNode(this.bodyEl);
         this._renderCrowd();
         if (this.titleEl) {
-            this.titleEl.textContent = this.found
-                ? "Opponent found" : "Searching";
+            this.titleEl.textContent =
+                MATCHMAKING_STAGES[this.stage] || "Searching";
+        }
+        if (this.heldTagEl) {
+            this.heldTagEl.style.display = this.found ? "" : "none";
+        }
+        if (this.element) {
+            this.element.setAttribute?.(
+                "data-stage", String(this.stage));
         }
 
         const tier = this.tier;
         const n = this.modeSize;
         const me = this.me || {};
         const opp = this.opponent;
+
+        const steps = el("div", "p3d-mm-steps");
+        steps.setAttribute?.("aria-hidden", "true");
+        for (let i = 0; i < MATCHMAKING_STAGES.length; i += 1) {
+            steps.appendChild(
+                el("span", i <= this.stage ? "on" : ""));
+        }
+        this.bodyEl.appendChild(steps);
 
         const versus = el("div", "r");
         setVar(versus, "--g", "2.2em");
@@ -455,8 +661,41 @@ export class ProtoMatchmaking {
         versus.appendChild(meCol);
 
         if (this.found) {
-            versus.appendChild(el("span", "vs", "VS"));
+            const mid = el("div", "p3d-mm-mid");
+            mid.appendChild(el("span", "vs", "VS"));
+            const pot = this._potUnits();
+            if (pot !== null) {
+                const potBox = el("div", "p3d-mm-pot");
+                potBox.appendChild(el("span", "lb", "The pot"));
+                this.potEl = el("span", "h",
+                    formatUsdt(this.stage >= 3 ? pot : 0,
+                        { group: true }));
+                setVar(this.potEl, "--z", "2.2em");
+                potBox.appendChild(this.potEl);
+                potBox.appendChild(el("span", "t sm m",
+                    `Winner gets ${formatUsdt(
+                        modePrizeUnits(tier.entryFeeUnits, n),
+                        { group: true })} after the ` +
+                    `${platformFeePercentText()} fee`));
+                mid.appendChild(potBox);
+                if (this.stage === 2 && !this._reducedMotion()) {
+                    for (let i = 0; i < 3; i += 1) {
+                        for (const side of ["l", "r"]) {
+                            const coin = el("span",
+                                `p3d-mm-fly ${side}`);
+                            coin.style.animationDelay =
+                                `${i * 0.18 + (side === "r" ? 0.09 : 0)}s`;
+                            coin.setAttribute?.("aria-hidden", "true");
+                            mid.appendChild(coin);
+                        }
+                    }
+                }
+            } else {
+                this.potEl = null;
+            }
+            versus.appendChild(mid);
         } else {
+            this.potEl = null;
             const radar = el("div", "radar");
             radar.append(el("i", "rg"),
                 protoIcon(doc, "ball8", 6));
@@ -548,10 +787,11 @@ export class ProtoMatchmaking {
             }
             const waitCol = el("div", "c");
             setVar(waitCol, "--g", ".3em");
-            this.clockEl = el("span", "h", this._clockText());
+            this.clockEl = el("span", "h",
+                this.found ? "Now" : this._clockText());
             setVar(this.clockEl, "--z", "1.6em");
             waitCol.append(el("span", "lb",
-                this.found ? "Starts soon" : "Waiting"),
+                this.found ? "Starts" : "Waiting"),
                 this.clockEl);
             card.appendChild(waitCol);
             this.bodyEl.appendChild(card);
@@ -573,12 +813,28 @@ export class ProtoMatchmaking {
         }
         this.bodyEl.appendChild(actions);
 
-        this.statusEl = el("p", "t sm m", this.status ||
-            (this.found
-                ? "Your entry is held now. Leaving from here " +
-                  "forfeits it."
-                : "Nothing is charged until an opponent is " +
-                  "found. Cancel any time."));
+        const paid = tier && tier.entryFeeUnits > 0;
+        const stageCopy = [
+            paid
+                ? "Your entry is held while you search. Cancel " +
+                  "any time before an opponent is found and it " +
+                  "comes back in full."
+                : "Free practice — no entry, no prize. " +
+                  "Cancel any time.",
+            paid
+                ? "Opponent found. Both entries are held now — " +
+                  "leaving from here forfeits yours."
+                : "Opponent found. Opening your table…",
+            paid
+                ? "Both entries are in the pot. The winner " +
+                  "gets the pot minus the " +
+                  `${platformFeePercentText()} fee.`
+                : "Opening your table…",
+            "Into the table — opening your match…"
+        ][this.stage];
+        this.statusEl = el("p", "t sm m",
+            this._statusOverride || stageCopy);
+        this.statusEl.setAttribute?.("aria-live", "polite");
         this.bodyEl.appendChild(this.statusEl);
         this.bodyEl.appendChild(el("p", "t sm m",
             "Seated in the order players arrive at this " +

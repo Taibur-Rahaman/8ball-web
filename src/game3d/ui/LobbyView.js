@@ -111,6 +111,25 @@ const STYLE_ID = "pool3d-lobby-style";
  */
 const money = (units) => formatUsdt(units, { group: true });
 
+/** Exact 2dp prize under 1,000 USDT ("1.80", never rounded
+ * up past the fee); larger prizes use grouped money. */
+/** Venue-strip card amount: 32,768 reads 32.8K so the
+ * Manhattan card fits unclipped (prototype fk()). */
+function cardAmountText(units) {
+    const usdt = units / 1_000_000;
+    return usdt >= 10_000
+        ? `${(usdt / 1000).toFixed(1).replace(/\.0$/, "")}K`
+        : money(units).replace(/\s*USDT$/i, "");
+}
+
+function exactWinText(units) {
+    return units < 1_000_000_000 && units % 10_000 === 0
+        ? `${Math.floor(units / 1_000_000)}.` +
+            String(Math.floor((units % 1_000_000) / 10_000))
+                .padStart(2, "0")
+        : money(units).replace(/\s*USDT$/i, "");
+}
+
 /**
  * The default stake, in smallest units.
  *
@@ -1846,6 +1865,11 @@ export default class LobbyView {
                 entryUnits: tier.entryFeeUnits,
                 entryText: money(tier.entryFeeUnits)
                     .replace(/\s*USDT$/i, ""),
+                // Card-width forms (32.8K) so Manhattan's
+                // amounts fit the strip card unclipped.
+                entryShort: cardAmountText(tier.entryFeeUnits),
+                winShort: cardAmountText(modePrizeUnits(
+                    tier.entryFeeUnits, 2)),
                 winText: money(modePrizeUnits(
                     tier.entryFeeUnits, 2))
                     .replace(/\s*USDT$/i, ""),
@@ -1926,6 +1950,7 @@ export default class LobbyView {
                             "to go back to 1 on 1"
                         : "1 on 1 selected");
                 },
+                quickMatch: () => this._protoQuickMatch(),
                 chat: () => this._goHome("chat")
             }
         });
@@ -2033,11 +2058,29 @@ export default class LobbyView {
                     (size > 2 ? ` · ${size}X knockout`
                         : " · 1 on 1"),
                 entryText: venue.entryText,
-                winText: money(modePrizeUnits(
-                    venue.entryUnits, size))
-                    .replace(/\s*USDT$/i, ""),
+                winText: exactWinText(modePrizeUnits(
+                    venue.entryUnits, size)),
                 cta: size > 2 ? `Play ${size}X` : "Play now",
                 artSvg: venue.artSvg
+            } : null,
+            quick: venue ? {
+                venueLabel: venue.short,
+                entryText: venue.entryText,
+                // 1 on 1 prize at the displayed fee:
+                // entry x2 less fee (1.80x at the 10% fee).
+                winText: exactWinText(modePrizeUnits(
+                    venue.entryUnits, 2)),
+                liveText: (() => {
+                    const row = this._tableActivity(
+                        2, venue.entryUnits);
+                    if (!row) return "";
+                    return [
+                        row.playing > 0 &&
+                            `${row.playing} playing here`,
+                        row.waiting > 0 &&
+                            `${row.waiting} waiting`
+                    ].filter(Boolean).join(" · ");
+                })()
             } : null,
             formatSize: size,
             venueIndex: state.venueIndex,
@@ -2098,6 +2141,19 @@ export default class LobbyView {
         }
         this._onRoomClicked(room);
         return true;
+    }
+
+    /**
+     * Wave 27 Quick Match: one tap into a 1 on 1 at the
+     * selected venue (the last table used; London, the
+     * cheapest, before any selection). Same guarded room
+     * path as PLAY NOW / play-setup confirm - balance,
+     * debounce and onPlay matchmaking are _onRoomClicked's,
+     * so Quick Match can never queue differently.
+     */
+    _protoQuickMatch() {
+        return this._protoPlayVenue(
+            this.activeVenueIndex(), 2);
     }
 
     _protoCopyText(text, message) {
@@ -2597,7 +2653,7 @@ export default class LobbyView {
             "p3d-lobby__special-btn", "PLAY SPECIAL");
         this.specialButton.type = "button";
         this.specialButton.setAttribute?.(
-            "aria-label", "Play special: tournaments, challenges, friends, practice");
+            "aria-label", "Play special: knockouts, challenges, friends, practice");
         this.specialButton.setAttribute?.(
             "data-action", "play.special");
         this.specialButton.addEventListener("click", () =>
@@ -3000,8 +3056,8 @@ export default class LobbyView {
         };
         this.eventTile = tile({
             action: "tournaments", id: "tournament",
-            icon: "tournament", title: "EVENT · TOURNAMENTS",
-            sub: "Brackets and knockout events"
+            icon: "tournament", title: "EVENT · KNOCKOUTS",
+            sub: "Knockout brackets and events"
         }, "p3d-home-event");
         rail.appendChild(this.eventTile);
         for (const item of PROMO_TILES) {
@@ -4666,6 +4722,8 @@ export default class LobbyView {
         }
 
         this._renderPulse();
+        // Quick Match live count follows the same answer.
+        this._syncProtoHome();
 
     }
 

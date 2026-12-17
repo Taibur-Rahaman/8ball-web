@@ -392,7 +392,7 @@ export default class TournamentBracket {
         players = [],
         userId = null,
         emptyText =
-            "The bracket is drawn when the tournament fills."
+            "The bracket is drawn when the knockout fills."
     } = {}) {
 
         if (!this.element) {

@@ -266,11 +266,11 @@ function ensureStyle(doc) {
 export const JOIN_ERROR_TEXT = Object.freeze({
     INSUFFICIENT_BALANCE:
         "You do not have enough balance for this entry fee.",
-    ALREADY_REGISTERED: "You are already entered in this tournament.",
-    TOURNAMENT_FULL: "This tournament filled up.",
+    ALREADY_REGISTERED: "You are already entered in this knockout.",
+    TOURNAMENT_FULL: "This knockout filled up.",
     REGISTRATION_CLOSED: "Registration has closed.",
-    TOURNAMENT_NOT_FOUND: "This tournament is no longer available.",
-    INVALID_TOURNAMENT_ID: "This tournament could not be opened.",
+    TOURNAMENT_NOT_FOUND: "This knockout is no longer available.",
+    INVALID_TOURNAMENT_ID: "This knockout could not be opened.",
     UNAUTHENTICATED: "Your session expired. Sign in again.",
     REGISTRATION_FAILED: "Registration could not be completed."
 });
@@ -614,11 +614,11 @@ export default class TournamentJoinDialog {
         }
 
         this.bodyEl.appendChild(
-            el("div", "p3d-tjoin__eyebrow", "JOIN TOURNAMENT"));
+            el("div", "p3d-tjoin__eyebrow", "JOIN KNOCKOUT"));
 
         this.bodyEl.appendChild(el(
             "div", "p3d-tjoin__name",
-            String(t.name || "TOURNAMENT").toUpperCase()));
+            String(t.name || "KNOCKOUT").toUpperCase()));
 
         const rows = el("div", "p3d-tjoin__rows");
 
@@ -731,7 +731,7 @@ export default class TournamentJoinDialog {
 
         this.bodyEl.appendChild(el(
             "div", "p3d-tjoin__name",
-            String(t.name || "TOURNAMENT").toUpperCase()));
+            String(t.name || "KNOCKOUT").toUpperCase()));
 
         const rows = el("div", "p3d-tjoin__rows");
 
@@ -773,7 +773,7 @@ export default class TournamentJoinDialog {
 
         const view = el(
             "button", "p3d-tjoin__btn p3d-tjoin__btn--confirm",
-            "VIEW TOURNAMENT");
+            "VIEW BRACKET");
 
         view.type = "button";
 

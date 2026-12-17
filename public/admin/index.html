@@ -26,6 +26,11 @@ input:focus,select:focus{border-color:var(--lime3)}
 .btn.danger{background:transparent;border:1px solid #5a2323;color:var(--red)}.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
 .btn[disabled]{opacity:.5;cursor:default}
 .err{color:var(--red);margin-top:12px;min-height:18px;font-size:13px}
+.err:not(:empty){border:1px solid #5a2323;background:rgba(255,92,92,.08);border-radius:10px;padding:10px 12px;line-height:1.45}
+#googleBtn{display:block;text-align:center;text-decoration:none;width:100%;padding:14px 16px;font-size:18px}
+#googleHint{margin:10px 0 0;font-size:13px;line-height:1.45}
+.or{display:flex;align-items:center;gap:12px;margin:18px 0 2px;color:var(--ink3);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line2)}
 #app{display:none;min-height:100vh}
 #app.on{display:grid;grid-template-columns:220px 1fr}
 nav{background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
@@ -81,11 +86,13 @@ tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
   <form id="loginForm" autocomplete="on">
     <h1>Arena <span>Admin</span></h1>
     <p>Sign in with a platform-admin account.</p>
+    <a id="googleBtn" class="btn" href="/auth/google/start">Continue with Google</a>
+    <p id="googleHint">Use the admin Google account — the Google account that has platform-admin access. If you are already signed in to the game with that account, this page opens on its own; otherwise sign in with Google, then return here.</p>
+    <div class="err" id="loginErr" role="alert" aria-live="polite"></div>
+    <div class="or">or sign in with password</div>
     <label>Email or username</label><input id="email" type="text" required autocomplete="username" autocapitalize="off" spellcheck="false">
     <label>Password</label><input id="password" type="password" required autocomplete="current-password">
-    <div class="err" id="loginErr"></div>
-    <button class="btn" style="width:100%" type="submit">Sign in</button>
-    <a id="googleBtn" class="btn" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="/auth/google/start">Continue with Google</a>
+    <button class="btn ghost" style="width:100%;margin-top:16px" type="submit">Sign in</button>
     <p style="margin-top:14px;font-size:13px">Forgot the password? Use "Forgot password" on the game sign-in page, or sign in with Google above, then return here.</p>
   </form>
 </div>
@@ -863,7 +870,16 @@ views.config = async () => {
   };
 };
 
-$("googleBtn").href = apiOrigin() + "/auth/google/start";
+// Round 3 Group B root cause (2026-12-17 live recheck: no
+// Google button behaviour, no session carry, no error): this
+// read $("googleBtn") — a tag selector, not #googleBtn — so
+// it returned null, setting .href threw, and everything
+// below (bootFromGameSession, bootInitial) never ran. The
+// button stayed a dead /auth/google/start link and the
+// login never explained itself. Guarded now so a missing
+// button can never kill the boot path again.
+const googleBtn = $("#googleBtn");
+if (googleBtn) googleBtn.href = apiOrigin() + "/auth/google/start";
 // Already signed in to the game (e.g. with Google)? The refresh
 // cookie + readable CSRF cookie mint an admin access token, so
 // /admin opens without a second password sign-in.
@@ -897,7 +913,10 @@ async function bootInitial(){
     catch (err2) { showLoginError(`Saved admin session expired (${stale}). ${err2.message}`); }
   }
 }
-bootInitial();
+// Never a silent blank login: any boot failure that escapes
+// bootInitial's own handling still lands in #loginErr.
+bootInitial().catch((err) =>
+  showLoginError(`Could not start the admin page (${err && err.message ? err.message : err}). Sign in below.`));
 </script>
 </body>
 </html>

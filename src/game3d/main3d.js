@@ -123,6 +123,7 @@ import LobbyClient from "../network/LobbyClient.js";
 import ResponsibleClient from "../network/ResponsibleClient.js";
 import RealityCheck from "./ui/RealityCheck.js";
 import FairPlayView from "./ui/FairPlayView.js";
+import MutedBlockedView from "./ui/MutedBlockedView.js";
 import StreakChip from "./ui/StreakChip.js";
 import EmoteBar from "./ui/EmoteBar.js";
 import {
@@ -2896,7 +2897,31 @@ async function boot() {
 
         // FAIR PLAY (2026-12-08): the page that says how matches are
         // judged and paid. Built on first open; words only.
-        const fairPlay = new FairPlayView({ doc: document });
+        const fairPlay = new FairPlayView({
+            doc: document,
+            onReport: () => lobbyView.onNavigate("replays"),
+            onLimits: async () => {
+                viewState.show(VIEW.WALLET);
+                await walletPanel.load();
+                walletPanel.openLimits();
+            }
+        });
+
+        // MUTED AND BLOCKED (Wave 27 Group C): real block list
+        // via ChatClient; muted tab is an honest empty state.
+        const mutedBlocked = new MutedBlockedView({
+            doc: document,
+            client: ChatClient
+        });
+        const openTrustPage = async (id) => {
+            if (id === "fair-play") { fairPlay.open(); return; }
+            if (id === "muted") { mutedBlocked.open(); return; }
+            if (id === "limits") {
+                viewState.show(VIEW.WALLET);
+                await walletPanel.load();
+                walletPanel.openLimits();
+            }
+        };
 
         const lobbyView = new LobbyView({
             authClient: AuthClient,
@@ -3363,7 +3388,8 @@ async function boot() {
         // applies them. Resolved preferences render on entry.
         settingsView = new SettingsView({
             onChange: (patch) => changePreference(patch),
-            onBack: () => viewState.show(VIEW.LOBBY)
+            onBack: () => viewState.show(VIEW.LOBBY),
+            onNavigateTrust: (id) => openTrustPage(id)
         });
 
         const settingsPage = document.createElement("div");
@@ -4376,6 +4402,12 @@ async function boot() {
                 return;
             }
 
+            if (id === "fair-play" || id === "limits" ||
+                id === "muted") {
+                openTrustPage(id);
+                return;
+            }
+
             if (id === "settings") {
                 viewState.show(VIEW.SETTINGS);
                 applyEffectivePreferences();
@@ -4787,6 +4819,8 @@ async function boot() {
             }
         });
         realityCheck.start();
+        // Limits page "Preview the time check" (Wave 27).
+        walletPanel.onPreviewTimeCheck = () => realityCheck.show();
 
         // ---- THE DAILY STREAK (2026-12-08) ----
         //

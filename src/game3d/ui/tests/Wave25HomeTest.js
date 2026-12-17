@@ -123,7 +123,7 @@ console.log("\nWAVE 25 HOME\n");
     check("B6 left league + right season/event/promo/timed",
         text.includes("WEEKLY LEAGUE") &&
         text.includes("SEASON PASS") &&
-        text.includes("EVENT · TOURNAMENTS") &&
+        text.includes("EVENT · KNOCKOUTS") &&
         text.includes("CLUB CLASH") &&
         text.includes("CHALLENGES") &&
         text.includes("COACH & DRILLS"));

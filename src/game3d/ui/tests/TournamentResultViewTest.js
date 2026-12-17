@@ -320,7 +320,7 @@ section("B. victory, defeat, and the round it happened in");
 
     check("B11 a missing bracket falls back safely",
         view.isOpen() === true &&
-        allText(view.element).includes("TOURNAMENT MATCH") &&
+        allText(view.element).includes("KNOCKOUT MATCH") &&
         allText(view.element).includes("VICTORY"),
         allText(view.element).slice(0, 160));
 

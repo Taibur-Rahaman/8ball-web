@@ -1297,18 +1297,24 @@ for (const [label, open, key] of [
 }
 
 // ============================================================
-section("N. rails off or unknown: SOON, disabled, no flow (2026-12-14)");
+section("N. rails off or unknown: SOON design only, no payment flow (Wave 27)");
 // ============================================================
 //
-// Live-check defect: bright DEPOSIT/WITHDRAW while both rails
-// were off server-side. The server's word (setMoneyRails, from
-// GET /api/lobby/money-rails) is the only thing that arms them.
+// Live-check defect 2026-12-14: bright DEPOSIT/WITHDRAW while
+// both rails were off server-side. Wave 27 supersedes the
+// listener-free pin: the SOON buttons open the prototype's
+// locked design screens, and what is pinned instead is that
+// those screens are designOnly, hold NO client, label
+// themselves DEPOSIT SOON / WITHDRAW SOON, and disable every
+// payment control. The server's word (setMoneyRails, from
+// GET /api/lobby/money-rails) is still the only thing that
+// arms a real flow.
 
 for (const [label, rails] of [
     ["unknown", null],
     ["off", { depositsEnabled: false, payoutsEnabled: false }]
 ]) {
-    const doc = makeDocument();
+    const doc = datasetDocument();
     const panel = new WalletPanel({ doc });
     if (rails) {
         panel.setMoneyRails(rails);
@@ -1321,26 +1327,39 @@ for (const [label, rails] of [
     const dep = findSurface(root, "deposit");
     const wit = findSurface(root, "withdraw");
 
-    check(`N1 ${label}: DEPOSIT is SOON, disabled, listener-free`,
-        text.includes("soon") && dep !== null &&
-        dep.disabled === true &&
-        dep.attributes["aria-disabled"] === "true" &&
-        !(dep.listeners && dep.listeners.click &&
-            dep.listeners.click.length));
-    check(`N2 ${label}: WITHDRAW is SOON, disabled, listener-free`,
-        wit !== null && wit.disabled === true &&
-        wit.attributes["aria-disabled"] === "true" &&
-        !(wit.listeners && wit.listeners.click &&
-            wit.listeners.click.length));
-    check(`N3 ${label}: openDeposit/openWithdraw refuse`,
-        panel.openDeposit() === null &&
-        panel.openWithdraw() === null &&
-        !panel._deposit && !panel._withdraw);
+    check(`N1 ${label}: DEPOSIT is SOON-styled design entry`,
+        text.includes("Deposit soon") && dep !== null &&
+        dep.disabled !== true &&
+        dep.attributes["data-design-only"] === "true" &&
+        dep.listeners.click.length === 1);
+    check(`N2 ${label}: WITHDRAW is SOON-styled design entry`,
+        text.includes("Withdraw soon") && wit !== null &&
+        wit.disabled !== true &&
+        wit.attributes["data-design-only"] === "true" &&
+        wit.listeners.click.length === 1);
+
+    const depView = panel.openDeposit();
+    const depText = depView ? allText(depView.element) : "";
+    check(`N3 ${label}: openDeposit opens locked design, no client`,
+        depView !== null && depView.designOnly === true &&
+        depView.client === null &&
+        depText.includes("Deposit soon") &&
+        depText.includes("Design only"));
+    if (depView && typeof depView.onBack === "function") depView.onBack();
+
+    const witView = panel.openWithdraw();
+    const witText = witView ? allText(witView.element) : "";
+    check(`N4 ${label}: openWithdraw opens locked design, no client`,
+        witView !== null && witView.designOnly === true &&
+        witView.client === null &&
+        witText.includes("Withdraw soon") &&
+        witText.includes("Design only"));
+    if (witView && typeof witView.onBack === "function") witView.onBack();
 }
 
-check("N4 server says open: actions arm on re-render",
+check("N5 server says open: deposit arms, withdraw stays design",
     (() => {
-        const doc = makeDocument();
+        const doc = datasetDocument();
         const panel = new WalletPanel({ doc });
         panel.render({
             balance: toBalanceModel(serverWallet(5, 0)),
@@ -1353,7 +1372,8 @@ check("N4 server says open: actions arm on re-render",
         const wit = findSurface(panel.root, "withdraw");
         return dep.disabled !== true &&
             dep.listeners.click.length === 1 &&
-            wit.disabled === true;
+            dep.attributes["data-design-only"] !== "true" &&
+            wit.attributes["data-design-only"] === "true";
     })());
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

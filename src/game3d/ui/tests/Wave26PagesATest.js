@@ -133,7 +133,8 @@ section("B3 matchmaking");
         text.includes("Rating 1,400") &&
         text.includes("Downtown London") &&
         text.includes("Rating plays no part") &&
-        text.includes("Nothing is charged"));
+        text.includes("Your entry is held while you search") &&
+        !text.includes("Nothing is charged"));
     mm.setOpponent("Opp***1", 1420, 1400);
     mm.setFound(true);
     text = allText(mm.element);
@@ -177,17 +178,20 @@ section("B6 wallet");
     check("two cards: USDT + Coins, Demo tags",
         text.includes("USDT") && text.includes("Coins") &&
         text.includes("2.5 USDT") && has(panel.element, "two"));
-    check("demo top-up labelled, deposit/withdraw soon disabled",
+    check("demo top-up labelled, deposit/withdraw soon (Wave 27 design)",
         text.includes("Demo top-up") &&
         text.includes("Deposit soon") &&
         text.includes("Withdraw soon"));
     const dep = findByClass(panel.element, "off")
         .find((n) => n.attributes["data-surface"] === "deposit");
-    check("deposit soon is disabled with no listener",
-        dep && dep.disabled === true &&
-        !(dep.listeners.click || []).length);
-    check("deposit limit row + history filter segments",
-        text.includes("Deposit limit") &&
+    // Wave 27 Group C supersedes the listener-free pin: the
+    // SOON button opens only the locked design screen.
+    check("deposit soon opens design only, never a payment flow",
+        dep && dep.disabled !== true &&
+        dep.attributes["data-design-only"] === "true" &&
+        (dep.listeners.click || []).length === 1);
+    check("limits row + history filter segments",
+        text.includes("Limits and time check") &&
         text.includes("Set a limit") &&
         text.includes("Matches") && text.includes("Top-ups"));
     panel._txButtons.Shop.click();

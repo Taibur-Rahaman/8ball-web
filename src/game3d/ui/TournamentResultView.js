@@ -353,9 +353,9 @@ export const NEXT_TEXT = Object.freeze({
     MATCH_READY: "Your next match is ready.",
     FINAL: "You are through to the final.",
     WAITING: "You are through. Waiting for your next opponent.",
-    ELIMINATED: "You are out of this tournament.",
-    CHAMPION: "You won the tournament.",
-    FINISHED: "The tournament has finished."
+    ELIMINATED: "You are out of this knockout.",
+    CHAMPION: "You won the knockout.",
+    FINISHED: "The knockout has finished."
 });
 
 /**
@@ -381,7 +381,7 @@ export const PROGRESSION = Object.freeze({
 export const PROGRESSION_TITLE = Object.freeze({
     READY: "NEXT MATCH READY",
     ADVANCED: "YOU'RE THROUGH!",
-    ELIMINATED: "TOURNAMENT OVER",
+    ELIMINATED: "KNOCKOUT OVER",
     CHAMPION: "\u{1F3C6} TOURNAMENT CHAMPION"
 });
 
@@ -705,7 +705,7 @@ export default class TournamentResultView {
 
         this.bodyEl.appendChild(el(
             "div", "p3d-tres__eyebrow",
-            this._roundName() || "TOURNAMENT MATCH"));
+            this._roundName() || "KNOCKOUT MATCH"));
 
         // ---- the verdict ----
         //

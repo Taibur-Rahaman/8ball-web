@@ -442,7 +442,7 @@ section("D. it reads the ONE session, live");
     overlay.show(null);
 
     check("D7 with no snapshot it says so plainly",
-        allText(overlay.element).includes("No tournament"),
+        allText(overlay.element).includes("No knockout"),
         allText(overlay.element).slice(0, 160));
 
     check("D8 and still opened without throwing",

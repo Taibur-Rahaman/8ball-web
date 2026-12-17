@@ -16,6 +16,14 @@
 //     no game-session retry overwriting it
 //   E game session refreshes but account is not admin ->
 //     not-admin message surfaced
+//   F round 3 Group B: the Google button is wired, first
+//     and hinted; the stub DOM now answers selectors like
+//     a browser (a bare "googleBtn" tag selector finds
+//     nothing), which is the exact bug that killed
+//     bootInitial live — $("googleBtn").href threw on null
+//     before bootInitial was even defined
+//   G API unreachable (fetch rejects): the network error
+//     surfaces in #loginErr, never a silent blank login
 //
 // Run: node server/tests/AdminBootTest.js
 
@@ -80,9 +88,14 @@ function makeElement() {
  * routes: array of [urlIncludes, status, body] consumed in
  * order per matching URL (last match repeats).
  */
-async function runPage({ stored = {}, routes = [] }) {
+async function runPage({ stored = {}, routes = [],
+        rejectFetch = false }) {
     const elements = new Map();
+    // Browser-true selectors: every $() in the page is an
+    // #id; a bare tag name like "googleBtn" matches no
+    // element and returns null (the round-3 live bug).
     const el = (sel) => {
+        if (!/^[#.]/.test(sel)) return null;
         if (!elements.has(sel)) elements.set(sel, makeElement());
         return elements.get(sel);
     };
@@ -112,6 +125,9 @@ async function runPage({ stored = {}, routes = [] }) {
         },
         fetch: async (url) => {
             calls.push(String(url));
+            if (rejectFetch) {
+                throw new TypeError("Failed to fetch");
+            }
             const route = queues.find(
                 (q) => String(url).includes(q.match));
             const status = route ? route.status : 404;
@@ -170,6 +186,7 @@ console.log("\nADMIN BOOT\n");
 {
     const elements = new Map();
     const el = (sel) => {
+        if (!/^[#.]/.test(sel)) return null;
         if (!elements.has(sel)) elements.set(sel, makeElement());
         return elements.get(sel);
     };
@@ -274,6 +291,51 @@ console.log("\nADMIN BOOT\n");
         el("#loginErr").textContent
             .includes("not a platform admin"),
         el("#loginErr").textContent);
+}
+
+// F. Google button: wired by script, first in the form,
+//    generic hint (no hardcoded owner email), error region
+//    announced. The href pin runs the real script: with the
+//    old $("googleBtn") selector this threw before boot.
+{
+    const { el } = await runPage({
+        routes: [["/auth/refresh", 401, {}]]
+    });
+    check("F1 script wires #googleBtn to the API origin",
+        el("#googleBtn").href.endsWith("/auth/google/start") &&
+        el("#googleBtn").href.includes("test"),
+        el("#googleBtn").href);
+    const form = page.slice(page.indexOf('id="loginForm"'),
+        page.indexOf("</form>"));
+    check("F2 Google button comes before the password form",
+        form.indexOf('id="googleBtn"') >= 0 &&
+        form.indexOf('id="googleBtn"') <
+            form.indexOf('id="email"') &&
+        form.includes("Continue with Google"));
+    const hint = (form.match(
+        /id="googleHint"[^>]*>([^<]*)</) || [])[1] || "";
+    check("F3 hint names the admin Google account, no email",
+        hint.includes("admin Google account") &&
+        !hint.includes("@"),
+        hint);
+    check("F4 loginErr is a visible announced error region",
+        form.includes('id="loginErr"') &&
+        form.includes('role="alert"') &&
+        page.includes(".err:not(:empty)"));
+    check("F5 bootInitial failures cannot go silent",
+        page.includes("bootInitial().catch"));
+}
+
+// G. API unreachable: fetch rejects, error still surfaces.
+{
+    const { el } = await runPage({ rejectFetch: true });
+    check("G1 network failure surfaces in #loginErr",
+        el("#loginErr").textContent.includes("network error") &&
+        el("#loginErr").textContent.includes("Sign in below"),
+        el("#loginErr").textContent);
+    check("G2 Google button still wired when API is down",
+        el("#googleBtn").href.endsWith("/auth/google/start"),
+        el("#googleBtn").href);
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

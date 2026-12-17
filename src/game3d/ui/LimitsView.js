@@ -8,6 +8,16 @@
 // player's choice and draws the server's answer; it never decides
 // that a limit has changed and never works out what is left.
 //
+// Wave 27 Group C (merged prototype T2): the page is "Limits
+// and time check". The last-24-hours card is the server's
+// session summary (ResponsibleClient.getSession(1440): entries,
+// payouts, net - no match count or played time exists, so none
+// is shown). Loss limit / highest table / take a break /
+// self-exclusion have NO backing API: they render as disabled
+// SOON cards, never as controls that pretend to save. The time
+// check interval is the real fixed 30 minutes (RealityCheck);
+// the prototype's 30/60/90/Off choice has no config behind it.
+//
 // The one thing it does work out is the button's wording before the
 // tap - "applies now" or "applies in 24 hours" - with the same rule
 // the server uses (ResponsiblePlayService.isTighter). The answer
@@ -42,11 +52,12 @@ export function appliesNow(current, next) {
 }
 
 const CSS = `
-.p3d-limits { display:flex; flex-direction:column; gap:14px; padding:16px;
+.p3d-limits { display:flex; flex-direction:column; align-items:stretch; gap:14px; padding:16px; width:100%; box-sizing:border-box;
   padding-bottom:calc(16px + env(safe-area-inset-bottom,0px)); color:var(--arena-text,#EDEFE8); }
 .p3d-limits__title { margin:0; font:900 24px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.02em; }
 .p3d-limits__intro { margin:0; font-size:13px; line-height:1.45; color:rgba(237,239,232,.66); }
-.p3d-limits__card { display:flex; flex-direction:column; gap:12px; padding:14px 16px; border-radius:18px;
+.p3d-limits__card { display:flex; flex-direction:column; gap:12px; padding:14px 16px; width:100%; box-sizing:border-box;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
   border:1px solid #2a3a26; background:linear-gradient(180deg,#141b12 0%,#0a0d09 100%); }
 .p3d-limits__head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
 .p3d-limits__label { font:700 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.08em; color:#A3AA9E; }
@@ -78,6 +89,14 @@ const CSS = `
 .p3d-limits__message { margin:0; font-size:13px; line-height:1.45; }
 .p3d-limits__message--ok { color:var(--arena-lime,#C6FF5A); }
 .p3d-limits__message--bad { color:#FF8A85; }
+.p3d-limits__stats { display:flex; flex-wrap:wrap; gap:18px; }
+.p3d-limits__stat { display:flex; flex-direction:column; gap:3px; }
+.p3d-limits__stat-value { font:900 22px/1 var(--arena-font-display,system-ui,sans-serif); }
+.p3d-limits__stat-value--neg { color:#FF8A85; }
+.p3d-limits__soon { opacity:.62; }
+.p3d-limits__tag { font:800 10px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.14em;
+  text-transform:uppercase; color:var(--arena-gold,#F7D250); border:1px solid rgba(247,210,80,.45);
+  padding:4px 7px; }
 `;
 
 export function ensureStyle(doc) {
@@ -104,6 +123,12 @@ export default class LimitsView {
         this.doc = options.doc || (typeof document !== "undefined" ? document : null);
         this.client = options.client || null;
         this.onBack = options.onBack || null;
+        // The server's word on deposits (WalletPanel passes it):
+        // false draws the "applies when deposits open" note.
+        this.depositsEnabled = typeof options.depositsEnabled === "boolean"
+            ? options.depositsEnabled : null;
+        this.onPreviewTimeCheck = options.onPreviewTimeCheck || null;
+        this.session = null;
         this.element = null;
         // The server's last answer: { limit, pending, usage } or null.
         this.limits = null;
@@ -140,6 +165,18 @@ export default class LimitsView {
             return null;
         }
         this._accept(result);
+        // Last 24 hours, from the ledger. A failure shows no
+        // figures rather than stale or invented ones.
+        this.session = null;
+        if (this.client && typeof this.client.getSession === "function") {
+            const session = await this.client.getSession(1440)
+                .catch(() => null);
+            if (session && session.ok === true &&
+                Number.isSafeInteger(session.netUnits)) {
+                this.session = session;
+            }
+        }
+        if (!this.element) return this.limits;
         this.render();
         return this.limits;
     }
@@ -180,7 +217,7 @@ export default class LimitsView {
 
     renderLoading() {
         this.element.replaceChildren(
-            this._el("h2", "p3d-limits__title", "LIMITS"),
+            this._el("h2", "p3d-limits__title", "LIMITS AND TIME CHECK"),
             this._el("p", "p3d-limits__intro", "Loading your limits…"));
     }
 
@@ -189,7 +226,7 @@ export default class LimitsView {
         retry.type = "button";
         retry.addEventListener("click", () => { this.renderLoading(); this.load(); });
         this.element.replaceChildren(
-            this._el("h2", "p3d-limits__title", "LIMITS"),
+            this._el("h2", "p3d-limits__title", "LIMITS AND TIME CHECK"),
             this._el("p", "p3d-limits__message p3d-limits__message--bad",
                 "Your limits couldn't be loaded just now."),
             retry,
@@ -210,10 +247,41 @@ export default class LimitsView {
         const { limit, pending, usage } = this.limits || {};
         root.replaceChildren();
 
-        root.appendChild(this._el("h2", "p3d-limits__title", "LIMITS"));
+        root.appendChild(this._el("h2", "p3d-limits__title", "LIMITS AND TIME CHECK"));
         root.appendChild(this._el("p", "p3d-limits__intro",
             "Lowering a limit works straight away. Raising or removing one " +
             "takes 24 hours, so a bad session can't change it on the spot."));
+
+        // Prototype T2 "Today", as the server can answer it: the
+        // last 24 hours of entries, payouts and net, together.
+        const today = this._el("section", "p3d-limits__card");
+        today.setAttribute("aria-label", "Last 24 hours");
+        const todayHead = this._el("div", "p3d-limits__head");
+        todayHead.append(this._el("span", "p3d-limits__label", "LAST 24 HOURS"));
+        today.appendChild(todayHead);
+        if (this.session) {
+            const stats = this._el("div", "p3d-limits__stats");
+            for (const [label, value, neg] of [
+                ["Entries paid", formatUsdt(this.session.stakedUnits), false],
+                ["Paid out to you", formatUsdt(this.session.paidOutUnits), false],
+                ["Net", formatUsdt(this.session.netUnits, { sign: true }),
+                    this.session.netUnits < 0]
+            ]) {
+                const stat = this._el("span", "p3d-limits__stat");
+                stat.append(
+                    this._el("span", "p3d-limits__resets", label),
+                    this._el("span", "p3d-limits__stat-value" +
+                        (neg ? " p3d-limits__stat-value--neg" : ""), value));
+                stats.appendChild(stat);
+            }
+            today.appendChild(stats);
+            today.appendChild(this._el("p", "p3d-limits__intro",
+                "Shown as it is, wins and losses together."));
+        } else {
+            today.appendChild(this._el("p", "p3d-limits__intro",
+                "Your last 24 hours couldn't be loaded just now."));
+        }
+        root.appendChild(today);
 
         const card = this._el("section", "p3d-limits__card");
         card.setAttribute("aria-label", "Deposit limit");
@@ -224,6 +292,11 @@ export default class LimitsView {
             this._el("span", "p3d-limits__resets",
                 limit ? PERIOD_WORDS[limit.period].resets : "None set"));
         card.appendChild(head);
+        if (this.depositsEnabled === false) {
+            card.appendChild(this._el("p", "p3d-limits__intro",
+                "Deposits are off now. This cap is saved and will apply " +
+                "when they open."));
+        }
 
         const save = this._el("button", "p3d-limits__primary", "");
         save.type = "button";
@@ -335,7 +408,49 @@ export default class LimitsView {
         check.appendChild(this._el("p", "p3d-limits__intro",
             "Every 30 minutes, the lobby shows how long you've been playing " +
             "and your result for the session."));
+        if (typeof this.onPreviewTimeCheck === "function") {
+            const preview = this._el("button", "p3d-limits__ghost",
+                "PREVIEW THE TIME CHECK");
+            preview.type = "button";
+            preview.setAttribute("data-surface", "preview-time-check");
+            preview.addEventListener("click", () => this.onPreviewTimeCheck());
+            check.appendChild(preview);
+            this.previewButton = preview;
+        }
         root.appendChild(check);
+
+        // Prototype T2 sections with no backing API yet: shown,
+        // labelled SOON, and disabled - never fake-saved.
+        for (const [label, text] of [
+            ["LOSS LIMIT",
+                "The most you can lose in money matches each day. " +
+                "Not available yet - nothing here can be set."],
+            ["HIGHEST TABLE",
+                "Hide venues with an entry above a cap you pick. " +
+                "Not available yet."],
+            ["TAKE A BREAK",
+                "Lock money matches for 24 hours, 7 days or 30 days " +
+                "while practice stays open. Not available yet."],
+            ["SELF-EXCLUSION",
+                "Close money play for 6 months or more. " +
+                "Not available yet - contact support to close your account."]
+        ]) {
+            const soon = this._el("section", "p3d-limits__card p3d-limits__soon");
+            soon.setAttribute("aria-label", label);
+            const soonHead = this._el("div", "p3d-limits__head");
+            soonHead.append(
+                this._el("span", "p3d-limits__label", label),
+                this._el("span", "p3d-limits__tag", "Soon"));
+            soon.appendChild(soonHead);
+            soon.appendChild(this._el("p", "p3d-limits__intro", text));
+            const off = this._el("button", "p3d-limits__ghost", "SOON");
+            off.type = "button";
+            off.disabled = true;
+            off.setAttribute("aria-disabled", "true");
+            off.setAttribute("data-soon", label);
+            soon.appendChild(off);
+            root.appendChild(soon);
+        }
 
         root.appendChild(this._backButton());
     }

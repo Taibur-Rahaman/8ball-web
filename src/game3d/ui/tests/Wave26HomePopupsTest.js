@@ -613,7 +613,7 @@ lobby.drawer.close();
     pop.open("special");
     await tick(); await tick();
     check("G14 special tournament/challenges cards",
-        allText(pop.element).includes("Tournament") &&
+        allText(pop.element).includes("Knockouts") &&
         allText(pop.element).includes("Challenges"));
     pop.closeAll();
 }

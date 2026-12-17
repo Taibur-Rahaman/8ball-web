@@ -212,6 +212,51 @@ const CSS = `
 .px .p3d-clubs__compose { position:sticky; bottom:0; z-index:2; flex:none; flex-wrap:nowrap; background:#0B0E0A; border-top:1px solid var(--ln); padding:.6em 0 calc(.6em + env(safe-area-inset-bottom, 0px)); }
 .px .p3d-clubs__compose .p3d-clubs__input { flex:1 1 auto; min-width:0; }
 .px .p3d-clubs__compose .p3d-btn { flex:none; }
+
+/* Wave 26 round 3 Group B (2026-12-17 live QA): same
+   full-page defect as FriendsView, confirmed in the QA
+   harness — the fixed CurrencyHud (z-index 45, kept shown
+   on this view by main3d) covered the .pt header/tab bar
+   and swallowed tab clicks, this root had no z-index,
+   and .px .bgx never matches the root itself (px+ly+bgx
+   on one element), so the translucent scrim background
+   rgba(6,8,10,.55) showed through. The card already
+   filled the page here (no arenaTheme width tie), but
+   the three-class rules below pin the whole treatment
+   regardless of stylesheet injection order: opaque page
+   background, z-index above HUD (45) / bottom nav (40;
+   main3d cuts this element's bottom by the nav height)
+   and below the nav drawer (90), card full width/height. */
+.px.p3d-clubs.p3d-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(70% 90% at 50% -30%,
+            rgba(198, 255, 90, .15), rgba(5, 6, 5, 0) 62%),
+        radial-gradient(50% 50% at 50% 118%,
+            rgba(198, 255, 90, .12), rgba(5, 6, 5, 0) 70%),
+        var(--bg, #050605);
+}
+.px.p3d-clubs .p3d-clubs__card {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.px.p3d-clubs .pt,
+.px.p3d-clubs .pst { position: relative; z-index: 1; flex: none; }
 `;
 
 function ensureStyle(doc) {

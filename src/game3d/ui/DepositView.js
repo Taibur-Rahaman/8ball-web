@@ -11,6 +11,18 @@
 // "Confirmed" is shown only when the server says the intent was
 // CONSUMED, which happens after a verified provider event credited
 // the ledger. The view never adds to a balance itself.
+//
+// Wave 27 Group C (merged prototype W1/W2): DESIGN-ONLY mode.
+// While the server says deposits are off, WalletPanel opens this
+// view with designOnly:true - the coin/network and send-and-track
+// screens under a DEPOSIT SOON banner, every payment control
+// disabled, a masked demo address that is not an address, and a
+// DEMO-labelled box instead of a QR code. In this mode open()
+// and poll() refuse before touching the client: no intent is
+// created, no address or QR is fetched or drawn, nothing can be
+// sent. The only live button is the demo top-up, wired by the
+// caller to the existing demo gateway, and the design-preview
+// step between the two screens.
 
 import QRCode from "qrcode";
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
@@ -18,6 +30,19 @@ import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 export const DEPOSIT_MIN_USDT = 10;
 export const POLL_MS = 5000;
 export const STYLE_ID = "p3d-deposit";
+
+/** The design screens' networks (prototype W1). Design only. */
+export const DESIGN_NETWORKS = Object.freeze([
+    Object.freeze({ id: "trc", name: "USDT on TRC-20",
+        sub: "Tron. Fee about 1 USDT. 1 to 3 min", conf: "19 confirmations" }),
+    Object.freeze({ id: "bep", name: "USDT on BEP-20",
+        sub: "BNB Chain. Low fee. About 1 min", conf: "15 confirmations" }),
+    Object.freeze({ id: "erc", name: "USDT on ERC-20",
+        sub: "Ethereum. High fee. 2 to 5 min", conf: "12 confirmations" })
+]);
+
+/** Not an address. Masked on purpose; nothing can be sent to it. */
+export const DESIGN_ADDRESS = "TDEMO\u2022\u2022\u2022NOT\u2022A\u2022REAL\u2022ADDRESS\u2022\u2022\u20228BX";
 
 const CSS = `
 .p3d-deposit { display:flex; flex-direction:column; gap:14px; padding:16px;
@@ -69,6 +94,32 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .p3d-deposit__step--current .p3d-deposit__mark { animation:none; border-right-color:#5ab0ff; }
 }
+.p3d-deposit__soon { position:sticky; top:0; z-index:6; display:flex; align-items:center; gap:12px;
+  padding:12px 14px; border:1px solid rgba(247,210,80,.55);
+  background:linear-gradient(90deg,rgba(247,210,80,.18),rgba(247,210,80,.06));
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+.p3d-deposit__soon-words { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.p3d-deposit__soon-h { font:900 20px/1 var(--arena-font-display,system-ui,sans-serif);
+  letter-spacing:.03em; text-transform:uppercase; }
+.p3d-deposit__locked { display:flex; flex-direction:column; gap:14px;
+  opacity:.55; filter:saturate(.6); pointer-events:none; }
+.p3d-deposit__sec { font:800 13px/1 var(--arena-font-display,system-ui,sans-serif);
+  letter-spacing:.14em; text-transform:uppercase; color:rgba(237,239,232,.66); margin:0; }
+.p3d-deposit__nets { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; }
+.p3d-deposit__net { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left;
+  padding:12px; border:1px solid rgba(255,255,255,.14); background:linear-gradient(180deg,#11160F,#0B0E0A);
+  color:inherit; font:inherit; clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+.p3d-deposit__net--on { border-color:var(--arena-lime,#C6FF5A); background:linear-gradient(180deg,#1b2812,#0B0E0A 75%); }
+.p3d-deposit__net-name { font-weight:800; }
+.p3d-deposit__net-sub { font-size:12px; opacity:.7; line-height:1.4; }
+.p3d-deposit__demoqr { width:176px; height:176px; flex:none; display:grid; place-items:center; text-align:center;
+  padding:14px; box-sizing:border-box; background:#EDEFE8; color:#B3261E;
+  font:900 19px/1.15 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.04em; }
+.p3d-deposit__demo { min-height:48px; padding:0 16px; border:0; cursor:pointer;
+  background:linear-gradient(180deg,var(--arena-lime,#C6FF5A),var(--arena-lime-2,#9BE22D)); color:#0B0F05;
+  font:800 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.05em; text-transform:uppercase;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
+.p3d-deposit__demo[disabled] { opacity:.5; cursor:default; }
 .p3d-deposit__ghost { min-height:44px; border-radius:12px; border:1px solid rgba(255,255,255,.18);
   background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
 `;
@@ -192,6 +243,13 @@ export default class DepositView {
             ? Math.max(this.minUsdt, Math.ceil(options.suggestedUnits / 1_000_000))
             : 25;
         this.note = typeof options.note === "string" ? options.note : null;
+        // DESIGN ONLY (deposits off): see the header. The demo
+        // top-up is the caller's existing demo gateway, or absent.
+        this.designOnly = options.designOnly === true;
+        this.onDemoTopup = options.onDemoTopup || null;
+        this._designStep = 1;
+        this._designNet = "trc";
+        this._designAmt = 20;
     }
 
     _el(tag, className, text) {
@@ -206,7 +264,8 @@ export default class DepositView {
         this.element = this._el("section", "cut pad c p3d-deposit");
         this.element.setAttribute("aria-label", "Deposit USDT");
         if (parent) parent.appendChild(this.element);
-        this.renderForm();
+        if (this.designOnly) this.renderDesign();
+        else this.renderForm();
         return this.element;
     }
 
@@ -304,6 +363,8 @@ export default class DepositView {
     }
 
     async open(button) {
+        // Design only: refuse before the client is ever touched.
+        if (this.designOnly) return null;
         const units = this._requestUnits();
         if (units === null) {
             return this.renderForm(`Enter at least ${this.minUsdt} USDT.`);
@@ -447,6 +508,7 @@ export default class DepositView {
     }
 
     async poll() {
+        if (this.designOnly) return;
         if (!this.deposit || !this.client || typeof this.client.getDeposit !== "function") return;
         const result = await this.client.getDeposit(this.deposit.intentId);
         if (result.ok && result.deposit && result.deposit.stage) {
@@ -461,6 +523,205 @@ export default class DepositView {
             if (this.stage === "EXPIRED" || this.stage === "CANCELLED") { this._stopPoll(); return; }
         }
         this._schedulePoll();
+    }
+
+    // ---- design-only screens (prototype W1/W2, locked) ----
+    _soonBanner() {
+        const banner = this._el("div", "p3d-deposit__soon");
+        banner.setAttribute("role", "note");
+        banner.setAttribute("data-surface", "deposit-soon");
+        const words = this._el("span", "p3d-deposit__soon-words");
+        words.append(
+            this._el("span", "p3d-deposit__soon-h", "Deposit soon"),
+            this._el("span", "t sm",
+                "Design only. Real deposits are off, so nothing on " +
+                "this screen can be used yet."));
+        banner.appendChild(words);
+        if (typeof this.onDemoTopup === "function") {
+            const demo = this._el("button", "p3d-deposit__demo",
+                "Demo top-up \u00b7 DEMO");
+            demo.type = "button";
+            demo.setAttribute("data-surface", "demo-topup");
+            demo.setAttribute("aria-label",
+                "Demo top-up, no real money");
+            demo.addEventListener("click", async () => {
+                if (demo.disabled) return;
+                demo.disabled = true;
+                try { await this.onDemoTopup(); }
+                finally { demo.disabled = false; }
+            });
+            banner.appendChild(demo);
+            this.demoButton = demo;
+        }
+        return banner;
+    }
+
+    _locked(children) {
+        const box = this._el("div", "p3d-deposit__locked");
+        box.setAttribute("aria-disabled", "true");
+        for (const child of children) box.appendChild(child);
+        return box;
+    }
+
+    _designButton(className, text) {
+        const b = this._el("button", className, text);
+        b.type = "button";
+        b.disabled = true;
+        b.setAttribute("aria-disabled", "true");
+        return b;
+    }
+
+    renderDesign() {
+        if (this._designStep === 2) return this._renderDesignSend();
+        const root = this.element;
+        root.replaceChildren();
+        root.appendChild(this._el("h2", "h p3d-deposit__title",
+            "Deposit"));
+        if (this.note) {
+            root.appendChild(this._el("p", "t sm m p3d-deposit__note", this.note));
+        }
+        root.appendChild(this._soonBanner());
+
+        const locked = [];
+        locked.push(this._el("h3", "p3d-deposit__sec", "1. Coin"));
+        const coins = this._el("div", "p3d-deposit__nets");
+        const usdt = this._designButton(
+            "p3d-deposit__net p3d-deposit__net--on", "");
+        usdt.append(
+            this._el("span", "p3d-deposit__net-name", "USDT"),
+            this._el("span", "p3d-deposit__net-sub",
+                "Tether, a dollar stablecoin"));
+        const other = this._designButton("p3d-deposit__net", "");
+        other.append(
+            this._el("span", "p3d-deposit__net-name", "Other coins"),
+            this._el("span", "p3d-deposit__net-sub", "Not planned"));
+        coins.append(usdt, other);
+        locked.push(coins);
+
+        locked.push(this._el("h3", "p3d-deposit__sec", "2. Network"));
+        const nets = this._el("div", "p3d-deposit__nets");
+        for (const net of DESIGN_NETWORKS) {
+            const b = this._designButton("p3d-deposit__net" +
+                (net.id === this._designNet ? " p3d-deposit__net--on" : ""), "");
+            b.setAttribute("data-network", net.id);
+            b.append(
+                this._el("span", "p3d-deposit__net-name", net.name),
+                this._el("span", "p3d-deposit__net-sub", net.sub),
+                this._el("span", "p3d-deposit__net-sub", net.conf));
+            nets.appendChild(b);
+        }
+        locked.push(nets);
+        locked.push(this._el("p", "t sm m p3d-deposit__note",
+            "Send only USDT on the network you pick. Coins sent on " +
+            "another network can be lost for good."));
+
+        locked.push(this._el("h3", "p3d-deposit__sec", "3. Amount"));
+        const chips = this._el("div", "sg p3d-deposit__chips");
+        for (const v of [10, 20, 50, 100]) {
+            const chip = this._designButton("p3d-deposit__chip" +
+                (v === this._designAmt ? " on" : ""), `${v}`);
+            chip.setAttribute("aria-pressed", String(v === this._designAmt));
+            chips.appendChild(chip);
+        }
+        locked.push(chips);
+        for (const [k, v] of [
+            ["You send", `${this._designAmt} USDT`],
+            ["Network fee", "Paid by your wallet"],
+            ["8BallX fee", "None on deposits"],
+            ["Minimum", `${this.minUsdt} USDT`]
+        ]) {
+            const row = this._el("div", "kv p3d-deposit__row");
+            row.append(this._el("span", "", k), this._el("span", "", v));
+            locked.push(row);
+        }
+        locked.push(this._designButton(
+            "b l w p3d-deposit__primary", "Continue"));
+        locked.push(this._el("p", "t sm m p3d-deposit__note",
+            "Credited only after our server sees the confirmations " +
+            "on chain. Never sooner."));
+        root.appendChild(this._locked(locked));
+
+        // Design preview only: stepping between the two locked
+        // screens is not a payment action.
+        const next = this._el("button", "b q p3d-deposit__ghost",
+            "Next screen: send and track");
+        next.type = "button";
+        next.setAttribute("data-surface", "design-next");
+        next.addEventListener("click", () => {
+            this._designStep = 2;
+            this.renderDesign();
+        });
+        root.appendChild(next);
+        root.appendChild(this._designBack());
+    }
+
+    _renderDesignSend() {
+        const root = this.element;
+        const net = DESIGN_NETWORKS.find((n) => n.id === this._designNet) ||
+            DESIGN_NETWORKS[0];
+        root.replaceChildren();
+        root.appendChild(this._el("h2", "h p3d-deposit__title",
+            "Send and track"));
+        root.appendChild(this._soonBanner());
+
+        const locked = [];
+        locked.push(this._el("h3", "p3d-deposit__sec",
+            "Send to this address"));
+        const qr = this._el("div", "p3d-deposit__demoqr",
+            "DEMO - DO NOT SEND");
+        qr.setAttribute("aria-label",
+            "Demo placeholder, not a QR code and not a real address");
+        locked.push(qr);
+        locked.push(this._el("div", "lb", net.name));
+        const addr = this._el("div", "cut pad t sm p3d-deposit__addr",
+            DESIGN_ADDRESS);
+        addr.setAttribute("aria-label", "Demo address, not a real address");
+        locked.push(addr);
+        locked.push(this._designButton(
+            "b q w p3d-deposit__ghost", "Copy address"));
+        locked.push(this._el("p", "t sm m p3d-deposit__note",
+            "Demo address. There is no real address yet, and " +
+            "nothing should be sent anywhere."));
+
+        locked.push(this._el("h3", "p3d-deposit__sec", "Track it"));
+        const steps = this._el("ol", "p3d-deposit__steps");
+        for (const [state, text] of [
+            ["current", "Waiting for your transfer"],
+            ["todo", "Seen on chain"],
+            ["todo", `Confirming (${net.conf})`],
+            ["todo", "Credited by the server"]
+        ]) {
+            const item = this._el("li",
+                `p3d-deposit__step p3d-deposit__step--${state}`);
+            item.append(
+                this._el("span", "p3d-deposit__mark"),
+                this._el("span", "p3d-deposit__step-text", text));
+            steps.appendChild(item);
+        }
+        locked.push(steps);
+        locked.push(this._el("p", "t sm m p3d-deposit__note",
+            "The balance changes only when the server confirms. " +
+            "This screen never marks money as arrived on its own."));
+        root.appendChild(this._locked(locked));
+
+        const prev = this._el("button", "b q p3d-deposit__ghost",
+            "Back to coin and network");
+        prev.type = "button";
+        prev.setAttribute("data-surface", "design-prev");
+        prev.addEventListener("click", () => {
+            this._designStep = 1;
+            this.renderDesign();
+        });
+        root.appendChild(prev);
+        root.appendChild(this._designBack());
+    }
+
+    _designBack() {
+        const back = this._el("button", "b q p3d-deposit__ghost",
+            "Back to wallet");
+        back.type = "button";
+        back.addEventListener("click", () => this._back());
+        return back;
     }
 
     _back() {

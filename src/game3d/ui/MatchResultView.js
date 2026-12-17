@@ -375,6 +375,43 @@ const CSS = `
     .px.p3d-result .p3d-over__card { width: 100vw; }
     .p3d-result__sharecard { aspect-ratio: auto; min-height: 240px; }
 }
+/* Wave 27 B: victory sequence stages - verdict + prize
+   count-up -> coins to balance -> next step. All DOM is
+   present from the first frame (buttons stay clickable);
+   stages only settle opacity/transform. */
+.p3d-result__seqbar { display:flex; gap:6px; justify-content:center;
+    margin-top:14px; }
+.p3d-result__seqbar span { width:44px; height:6px;
+    background:rgba(237,239,232,0.16);
+    clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%); }
+.p3d-result__seqbar span.on { background:#C6FF5A; }
+.p3d-result__balance { display:flex; justify-content:space-between;
+    align-items:center; gap:12px; margin-top:14px; padding:12px 16px;
+    background:rgba(247,210,80,0.08);
+    box-shadow:inset 0 0 0 1px rgba(247,210,80,0.42);
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),
+        calc(100% - 8px) 100%,0 100%,0 8px);
+    transition:opacity .35s, transform .35s; }
+.p3d-result__balance-amt { font:800 24px/1 "Barlow Condensed",sans-serif;
+    color:#F7D250; }
+.p3d-result__balance--loss { background:rgba(237,239,232,0.04);
+    box-shadow:inset 0 0 0 1px rgba(237,239,232,0.16); }
+.p3d-result__balance--loss .p3d-result__balance-amt { color:#FF7A7A; }
+.p3d-result__next { margin-top:16px; transition:opacity .35s,
+    transform .35s; }
+.p3d-result__next-cards { display:grid; gap:10px; margin-top:10px;
+    grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); }
+.p3d-result[data-sequence-stage="0"] .p3d-result__balance,
+.p3d-result[data-sequence-stage="0"] .p3d-result__next,
+.p3d-result[data-sequence-stage="1"] .p3d-result__next {
+    opacity:.25; transform:translateY(8px); }
+.p3d-result__skip { margin-top:10px; }
+@media (prefers-reduced-motion:reduce) {
+    .p3d-result__balance, .p3d-result__next { transition:none; }
+    .p3d-result[data-sequence-stage] .p3d-result__balance,
+    .p3d-result[data-sequence-stage] .p3d-result__next {
+        opacity:1; transform:none; }
+}
 `;
 
 function ensureStyle(doc) {
@@ -512,6 +549,21 @@ export default class MatchResultView {
             ? options.onCoins : null;
         this.pending = false;
 
+        // Wave 27 B victory sequence timers (injectable).
+        this._setDelay = typeof options.setTimeout === "function"
+            ? options.setTimeout
+            : (typeof setTimeout === "function"
+                ? (fn, ms) => setTimeout(fn, ms) : null);
+        this._clearDelay = typeof options.clearTimeout === "function"
+            ? options.clearTimeout
+            : (typeof clearTimeout === "function"
+                ? (id) => clearTimeout(id) : null);
+        this._reducedMotionOption =
+            typeof options.reducedMotion === "boolean"
+                ? options.reducedMotion : null;
+        this.sequenceStage = null;
+        this._sequenceTimers = [];
+
         // What PLAY AGAIN replays - { table, fee } from the lobby -
         // or null when there is nothing to name.
         this.playAgainInfo = null;
@@ -623,6 +675,18 @@ export default class MatchResultView {
     _clearBody() {
 
         this._stopCoins();
+        for (const id of this._sequenceTimers) {
+            if (this._clearDelay) this._clearDelay(id);
+        }
+        this._sequenceTimers = [];
+        this.sequenceStage = null;
+        this.balanceEl = null;
+        this.nextEl = null;
+        this.seqBarEl = null;
+        this.skipButton = null;
+        if (this.element?.removeAttribute) {
+            this.element.removeAttribute("data-sequence-stage");
+        }
 
         // The two renderers own different element handles. A
         // stale handle from the card that was just replaced
@@ -932,12 +996,10 @@ export default class MatchResultView {
                 this._countUp(this.prizeEl.valueEl, p.winnerPayout);
             }
 
-            // Coins rain into the prize (2026-12-08, the owner's
-            // request). Only here: the settled card, the winner, a
-            // payout above zero. Looks only - see CoinFlow.js.
-            if (this.won && p.winnerPayout > 0) {
-                this._startCoins(this.prizeEl);
-            }
+            // Coins fly to the balance pill at sequence
+            // stage 1 (Wave 27 B; CoinFlow, looks only).
+            // Only the settled card, the winner, a payout
+            // above zero - never a loss, never pending.
 
         }
 
@@ -985,6 +1047,9 @@ export default class MatchResultView {
             this.amountEl = el("div", "p3d-result__amount",
                 `+${formatUsdt(p.winnerPayout, { group: true })}`);
             this._pane().appendChild(this.amountEl);
+            // The big figure counts up with the prize cell
+            // (stage 0); reduced motion lands it at once.
+            this._countUp(this.amountEl, p.winnerPayout, "+");
         } else if (!this.won && stakeUnits !== null) {
             this.amountEl = el("div",
                 "p3d-result__amount p3d-result__amount--loss",
@@ -1098,7 +1163,115 @@ export default class MatchResultView {
 
         }
 
+        // ---- Wave 27 B sequence: balance + next step ----
+        //
+        // The settled payload carries winnerPayout/platformFee
+        // and progression, but NO balance-after and NO league
+        // movement (server.js pool:gameOver). So the balance
+        // pill states the credited amount - a server fact on
+        // a settled card - and never a balance total, and
+        // the next-step cards are the real progression
+        // figures. A league card renders only if a future
+        // payload actually carries league fields.
+        this.seqBarEl = el("div", "p3d-result__seqbar");
+        this.seqBarEl.setAttribute?.("aria-hidden", "true");
+        for (let i = 0; i < 3; i += 1) {
+            this.seqBarEl.appendChild(el("span", null));
+        }
+        // Sequence block sits above the stats grid so the
+        // balance pill the coins fly to is on screen, not
+        // below the fold of the scrolling card.
+        const seqNodes = [this.seqBarEl];
+
+        if (this.won && Number.isFinite(p.winnerPayout)) {
+            this.balanceEl = el("div", "p3d-result__balance");
+            const words = el("div", null);
+            words.append(
+                el("div", "p3d-result__label", "BALANCE"),
+                el("div", null, p.winnerPayout > 0
+                    ? "Prize credited to your balance"
+                    : "No prize on this match"));
+            this.balanceEl.append(words,
+                el("span", "p3d-result__balance-amt",
+                    `+${formatUsdt(p.winnerPayout,
+                        { group: true })}`));
+            seqNodes.push(this.balanceEl);
+        } else if (!this.won && stakeUnits !== null) {
+            this.balanceEl = el("div",
+                "p3d-result__balance p3d-result__balance--loss");
+            const words = el("div", null);
+            words.append(
+                el("div", "p3d-result__label", "BALANCE"),
+                el("div", null,
+                    "Your entry went to the winner. " +
+                    "No prize on this match."));
+            this.balanceEl.append(words,
+                el("span", "p3d-result__balance-amt",
+                    `-${formatUsdt(stakeUnits, { group: true })}`));
+            seqNodes.push(this.balanceEl);
+        }
+
+        this.nextEl = el("div", "p3d-result__next");
+        this.nextEl.appendChild(
+            el("div", "p3d-result__label", "NEXT STEP"));
+        const nextCards = el("div", "p3d-result__next-cards");
+        const league = p.league && typeof p.league === "object"
+            ? p.league : null;
+        if (league && (Number.isFinite(league.rank) ||
+                Number.isFinite(league.pointsDelta))) {
+            nextCards.appendChild(this._cell("WEEKLY LEAGUE",
+                (Number.isFinite(league.rank)
+                    ? `#${league.rank}` : "") +
+                (Number.isFinite(league.pointsDelta)
+                    ? ` ${signed(league.pointsDelta)} pts` : "")));
+        }
+        if (mine && Number.isFinite(mine.ratingDelta)) {
+            nextCards.appendChild(this._cell("RATING",
+                `${signed(mine.ratingDelta)}` +
+                (Number.isFinite(mine.rating)
+                    ? ` → ${mine.rating}` : ""),
+                mine.ratingDelta < 0 ? "down" : "up"));
+        }
+        if (mine && Number.isFinite(mine.xpAwarded)) {
+            nextCards.appendChild(this._cell("XP",
+                `+${mine.xpAwarded}` +
+                (Number.isFinite(mine.level)
+                    ? ` · Level ${mine.level}` : ""), "up"));
+        }
+        if (nextCards.children.length > 0) {
+            this.nextEl.appendChild(nextCards);
+        }
+        this.nextEl.appendChild(el("div",
+            "p3d-result__pendingnote",
+            this.won
+                ? "Rematch the same table, challenge a " +
+                  "friend, or head back to the lobby."
+                : "Rematch, challenge a friend, or take a " +
+                  "break in the lobby."));
+        seqNodes.push(this.nextEl);
+
+        if (this.won && !this._reducedMotion()) {
+            this.skipButton = el("button",
+                "p3d-btn p3d-btn--ghost p3d-result__skip",
+                "SKIP");
+            this.skipButton.type = "button";
+            this.skipButton.addEventListener("click",
+                () => this.skipSequence());
+            seqNodes.push(this.skipButton);
+        }
+
+        const pane = this._pane();
+        for (const node of seqNodes) {
+            if (typeof pane.insertBefore === "function" &&
+                    grid.parentNode === pane) {
+                pane.insertBefore(node, grid);
+            } else {
+                pane.appendChild(node);
+            }
+        }
+
         this._pane().appendChild(this._buildButtons());
+        this._startSequence();
 
     }
 
@@ -1135,28 +1308,25 @@ export default class MatchResultView {
      * or on a device that asks for reduced motion, the figure is
      * shown at once. A newer card stops an older count.
      */
-    _countUp(valueEl, units) {
+    _countUp(valueEl, units, prefix = "") {
 
         if (!valueEl) {
             return;
         }
 
-        const final = formatUsdt(units, { group: true });
+        const final = prefix + formatUsdt(units, { group: true });
 
         const raf = typeof requestAnimationFrame === "function"
             ? requestAnimationFrame
             : null;
 
-        let reduce = false;
+        const reduce = this._reducedMotion();
 
-        try {
-            reduce = typeof matchMedia === "function" &&
-                matchMedia("(prefers-reduced-motion: reduce)").matches;
-        } catch {
-            reduce = false;
-        }
-
+        // Per-element token: the prize cell and the big
+        // amount line count up together (Wave 27 B); a newer
+        // card replaces both elements, orphaning old frames.
         const token = {};
+        valueEl._countToken = token;
         this._countToken = token;
 
         if (!raf || reduce || !Number.isSafeInteger(units) || units <= 0) {
@@ -1164,17 +1334,18 @@ export default class MatchResultView {
             return;
         }
 
-        const DURATION_MS = 700;
+        const DURATION_MS = 900;
         // 0.01 USDT steps, so the last digits do not flicker.
         const STEP_UNITS = 10_000;
         let start = null;
 
         valueEl.className += " p3d-result__value--counting";
-        valueEl.textContent = formatUsdt(0, { group: true });
+        valueEl.textContent =
+            prefix + formatUsdt(0, { group: true });
 
         const frame = (now) => {
 
-            if (this._countToken !== token) {
+            if (valueEl._countToken !== token) {
                 return;
             }
 
@@ -1193,13 +1364,92 @@ export default class MatchResultView {
             const shown = Math.floor(units * eased / STEP_UNITS) *
                 STEP_UNITS;
 
-            valueEl.textContent = formatUsdt(shown, { group: true });
+            valueEl.textContent =
+                prefix + formatUsdt(shown, { group: true });
 
             raf(frame);
 
         };
 
         raf(frame);
+
+    }
+
+    _reducedMotion() {
+
+        if (typeof this._reducedMotionOption === "boolean") {
+            return this._reducedMotionOption;
+        }
+
+        try {
+            return typeof matchMedia === "function" &&
+                matchMedia("(prefers-reduced-motion: reduce)").matches;
+        } catch {
+            return false;
+        }
+
+    }
+
+    /**
+     * Wave 27 B sequence driver. Stage 0 verdict + prize
+     * count-up (already running), 1 coins fly to the balance
+     * pill, 2 next step settles. Reduced motion, a loss, or
+     * no timers: straight to the final stage - a defeat is
+     * calm and honest, with no coin theatre. Skip does the
+     * same on tap. The pending card never sequences.
+     */
+    _startSequence() {
+
+        const settle = (stage) => {
+            this.sequenceStage = stage;
+            if (this.element?.setAttribute) {
+                this.element.setAttribute(
+                    "data-sequence-stage", String(stage));
+            }
+            if (this.seqBarEl) {
+                [...this.seqBarEl.children].forEach((seg, i) => {
+                    seg.className = i <= stage ? "on" : "";
+                });
+            }
+            if (this.skipButton) {
+                this.skipButton.style.display =
+                    stage >= 2 ? "none" : "";
+            }
+            if (stage >= 1 && !this._sequenceCoinsStarted &&
+                    this.won && this.balanceEl &&
+                    Number.isFinite(this.payload?.winnerPayout) &&
+                    this.payload.winnerPayout > 0) {
+                this._sequenceCoinsStarted = true;
+                this._startCoins(this.balanceEl);
+            }
+        };
+        this._sequenceCoinsStarted = false;
+        this._settleSequence = settle;
+
+        if (!this.won || this._reducedMotion() || !this._setDelay) {
+            // CoinFlow itself refuses reduced motion; the
+            // sound hook only fires for coins really shown.
+            settle(2);
+            return;
+        }
+
+        settle(0);
+        this._sequenceTimers.push(
+            this._setDelay(() => settle(1), 1000),
+            this._setDelay(() => settle(2), 2100));
+
+    }
+
+    /** Skip the victory sequence to its final stage. */
+    skipSequence() {
+
+        for (const id of this._sequenceTimers) {
+            if (this._clearDelay) this._clearDelay(id);
+        }
+        this._sequenceTimers = [];
+        if (typeof this._settleSequence === "function") {
+            this._settleSequence(2);
+        }
 
     }
 
