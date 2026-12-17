@@ -3734,8 +3734,14 @@ await pool.end();
             })(),
             `restart exit ${RESTART.code}`);
 
+        // RE-BASELINED 2026-12-17 (restart opt-in verification):
+        // this check only runs with ALLOW_DISPOSABLE_CLUSTER_RESTART,
+        // so its 035 pin was never exercised while migrations
+        // 036-077 were added deliberately (P0-5/SC1 above pin 77
+        // files, last 077). Last-applied re-pointed 035 -> 077;
+        // the count-survival assertion is unchanged.
         check("RS3 MIGRATIONS SURVIVED - the same count, and "
-            + "035 is still the last one applied",
+            + "077 is still the last one applied",
             await (async () => {
                 const n = Number((await q(
                     `SELECT count(*)::int n
@@ -3744,7 +3750,7 @@ await pool.end();
                     `SELECT name FROM schema_migrations
                      ORDER BY name DESC LIMIT 1`))[0].name;
                 return n === RS_BEFORE.migrations &&
-                    last.startsWith("035_");
+                    last.startsWith("077_");
             })());
 
         check("RS4 THE FINDING SURVIVED, AS THE SAME ROW - same "
