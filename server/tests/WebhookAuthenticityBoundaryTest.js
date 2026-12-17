@@ -485,10 +485,11 @@ section("A. Phase 0 - the CP262 baseline, re-measured");
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
-    check("A2 migrations = 75, and this is the scratch "
+    // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
+    check("A2 migrations = 77, and this is the scratch "
         + "database, not production",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 75 &&
+            .filter((f) => f.endsWith(".sql")).length === 77 &&
         String(scratch).startsWith("8ball_integration_") &&
         scratch !== "pool_platform");
 
@@ -3312,10 +3313,10 @@ section("R. Phase 19 - production fail-closed");
     // reads zero.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("R14 migrations = 75, and NO new persisted financial "
+    check("R14 migrations = 77, and NO new persisted financial "
         + "state exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 75 &&
+            .filter((f) => f.endsWith(".sql")).length === 77 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns

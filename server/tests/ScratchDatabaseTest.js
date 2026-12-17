@@ -102,9 +102,16 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 user season frames added deliberately; count 72 -> 73 files, highest 72 -> 73, sentinel 074, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
+    // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
     // clubs / members / club challenges. No money table.
     "club_challenges",
+    // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub
+    // gift requests / league claims / weekly points +
+    // friend gifts; 077 gateway topups (demo-labelled).
+    "club_gift_requests",
+    "club_league_claims",
     "club_members",
+    "club_weekly_points",
     "clubs",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 coin balances.
     "coin_balances",
@@ -151,8 +158,10 @@ const EXPECTED_TABLES = [
     "fair_play_flags",
     // 042: friend requests and friendships. No money column.
     // 043: pairs a player took apart, which Facebook sync leaves be.
+    "friend_gifts",
     "friendship_dismissals",
     "friendships",
+    "gateway_topups",
     // RE-BASELINED 2026-12-15 (Wave 3, plan section 8): 062
     // partner profiles / settings / audit / match log.
     // Ships disabled; promo money never mixes with real.
@@ -330,6 +339,7 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (Wave 14 merge): 073 season
     // RE-BASELINED 2026-12-15 (Wave 15 merge): 074 drills persistence added deliberately; count 73 -> 74 files, highest 73 -> 74, sentinel 075, 009 still the only gap.
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
+    // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
     // tier-frame rewards, one row per player per season.
     // Cosmetic only; no money table.
     "user_season_frames",
@@ -694,7 +704,9 @@ const MIGRATIONS = [
     "072_notification_producers_deep_links.sql",
     "073_user_season_frames.sql",
     "074_drills_persistence.sql",
-    "075_match_board_snapshots.sql"
+    "075_match_board_snapshots.sql",
+    "076_club_hub_roles_league_gifts.sql",
+    "077_gateway_topups.sql"
 ]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1036,6 +1048,14 @@ try {
         "idx_club_challenges_open_pair",
         "idx_club_challenges_from",
         "idx_club_challenges_to",
+        // 076/077 (Wave24): club gift open lookups, weekly
+        // points by week, gateway topup identity/idempotency.
+        "idx_club_gift_club_open",
+        "idx_club_gift_open_per_user",
+        "idx_club_weekly_points_week",
+        "idx_gateway_topups_external_identity",
+        "idx_gateway_topups_idempotency",
+        "idx_gateway_topups_user",
         "idx_deposit_incident_audit_incident",
         "idx_deposit_incident_audit_key",
         "idx_deposit_incidents_chain",

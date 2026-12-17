@@ -835,20 +835,31 @@ try {
         // ---- 13 Dec 2026: clubs.
         "clubs.routes.js GET /:id",
         "clubs.routes.js GET /:id/chat",
+        "clubs.routes.js GET /:id/gift-requests", // Wave24-B 076
         // 15 Dec 2026 (Wave 11): open club-vs-club challenges
         // for the requester's club. Authenticated read-only;
         // no fee, no wallet figure, no user id; private
         // friend challenges are never listed. No money moves.
         "clubs.routes.js GET /challenges",
         "clubs.routes.js GET /leaderboard",
+        "clubs.routes.js GET /league", // Wave24-B 076
         "clubs.routes.js GET /mine",
+        "clubs.routes.js GET /search", // Wave24-B 076
         "clubs.routes.js POST /",
         "clubs.routes.js POST /:id/challenge",
         "clubs.routes.js POST /:id/chat",
+        "clubs.routes.js POST /:id/gift-requests", // Wave24-B 076
         "clubs.routes.js POST /:id/join",
         "clubs.routes.js POST /:id/leave",
+        "clubs.routes.js POST /:id/members/:userId/kick", // Wave24-B 076
+        "clubs.routes.js POST /:id/members/:userId/role", // Wave24-B 076
         "clubs.routes.js POST /challenges/:id/accept",
         "clubs.routes.js POST /challenges/:id/result",
+        "clubs.routes.js POST /gift-requests/:id/donate", // Wave24-B 076 Coins only
+        "clubs.routes.js POST /league/claim", // Wave24-B 076 Coins only
+        // ---- 17 Dec 2026 (Wave24-B club hub, migration 076):
+        // roles/kick, search, weekly league + Coins claim,
+        // gift requests + Coins donate. Coins only, no USDT.
         // ---- 13 Dec 2026: cue skins (migration 045).
         "cues.routes.js GET /",
         "cues.routes.js POST /:skinId/equip",
@@ -878,8 +889,21 @@ try {
         "friends.routes.js GET /",
         "friends.routes.js GET /search",
         "friends.routes.js POST /:userId/accept",
+        "friends.routes.js POST /:userId/gift", // Wave24-B 50 Coins, daily cap
         "friends.routes.js POST /:userId/remove",
         "friends.routes.js POST /requests",
+        // 17 Dec 2026 (Wave24-B): 50 Coins friend gift,
+        // accepted friends only, once per pair per UTC day.
+        // ---- 17 Dec 2026 (Wave24-C demo gateway, migration
+        // 077): 404 unless PAYMENT_GATEWAY selects a gateway
+        // (demo also needs DEMO_TOPUP_ENABLED=true). Demo
+        // credit is DEMO_TOPUP-labelled; non-DEMO credit is
+        // fail-closed until CP250 is wired (merge guard).
+        "gatewayTopup.routes.js GET /posture",
+        "gatewayTopup.routes.js GET /topups/:id",
+        "gatewayTopup.routes.js POST /topups",
+        "gatewayTopup.routes.js POST /topups/:id/demo-action",
+        "gatewayTopup.routes.js POST /webhook/:provider",
         // ---- 13 Dec 2026: Google sign-in (048).
         "googleAuth.routes.js GET /callback",
         "googleAuth.routes.js GET /start",
