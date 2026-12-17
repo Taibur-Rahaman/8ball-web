@@ -28,8 +28,11 @@ import NavDrawer from "./NavDrawer.js";
 import {
     HOME_CSS, DOCK_TILES, PROMO_TILES, TIMED_TILES,
     resolvePoolHomeAction, dash, countdownLabel,
-    leagueRowsAround, rewardCollectState
+    leagueRowsAround, rewardCollectState, buildProtoHome
 } from "./HomeView.js";
+import ProtoPopups from "./ProtoPopups.js";
+import { ensureProtoTheme, watchProtoFit }
+    from "./protoTheme.js";
 
 
 import {
@@ -1482,6 +1485,42 @@ ${VENUE_RULE_LABEL_CSS}
     .p3d-lobby__icons { grid-template-columns: repeat(3, minmax(0,1fr)); }
     .p3d-lobby__special--show { grid-template-columns: minmax(0,1fr); }
 }
+/* ---- Wave 26: prototype home is the visible lobby ----
+ * The Wave 25 header/body/footer stay mounted (guarded room
+ * PLAY, practice, collect, drawer refs and their tests) but
+ * hidden; the Claude prototype home (.px .home) + Part A
+ * popups are what the player sees. ChatDrawer mounts into
+ * chatBarSlot, which now lives in the prototype dock. */
+.p3d-lobby__card--proto {
+    width: min(100vw, 1792px);
+    max-width: 100vw;
+    height: min(100dvh, 896px);
+    max-height: 100dvh;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: #050605;
+    position: relative;
+}
+.p3d-lobby__card--proto > .p3d-lobby__header,
+.p3d-lobby__card--proto > .p3d-lobby__body,
+.p3d-lobby__card--proto > .p3d-lobby__footer {
+    display: none;
+}
+.p3d-lobby__card--proto > .px.app {
+    width: 100%;
+    height: 100%;
+}
+.p3d-lobby__card--proto > .p3d-lobby__status {
+    position: absolute;
+    left: 50%;
+    bottom: 88px;
+    transform: translateX(-50%);
+    z-index: 130;
+    max-width: 92%;
+}
 ` + HOME_CSS;
 
 function ensureStyle(doc) {
@@ -1541,6 +1580,7 @@ export default class LobbyView {
             onWatchMatch = null,
             onWatchRefresh = null,
             onCollectDaily = null,
+            protoClients = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -1650,6 +1690,17 @@ export default class LobbyView {
         // RewardsClient.claimDaily path; null = the wheel is
         // a door to the rewards section, never a fake claim.
         this.onCollectDaily = onCollectDaily;
+        // Wave 26 prototype home/popups. protoClients is a
+        // test seam only; production uses ProtoPopups' real
+        // network clients plus the friends/notifications
+        // clients already handed to this view.
+        this._protoClients = protoClients;
+        this._identity = null;
+        this._coins = null;
+        this._season = null;
+        this._streakWords = null;
+        this._protoHome = null;
+        this.protoPopups = null;
         this._homeLeague = null;
         this._homeRewards = null;
         this._uid = null;
@@ -1746,8 +1797,316 @@ export default class LobbyView {
         card.appendChild(this.statusEl);
         card.appendChild(this._buildFooter());
 
+        // Wave 26: prototype home over the (hidden) legacy
+        // lobby. Built last so chatBarSlot/bannerSlot/drawer
+        // already exist to move into it.
+        this._buildProtoHome(card);
+
         this.element.appendChild(card);
 
+    }
+
+    // --------------------------------------------------------
+    // Wave 26 prototype home + Part A popups
+    // --------------------------------------------------------
+
+    /** Venue rows for the prototype home/popups (real tiers). */
+    _protoVenues() {
+        return STAKE_TIERS.map((tier) => {
+            const words = tier.name.split(" ");
+            const short = tier.id === "las-vegas"
+                ? "Las Vegas"
+                : words[words.length - 1] === "LONDON"
+                    ? "London"
+                    : words[0].charAt(0) +
+                        words[0].slice(1).toLowerCase();
+            return {
+                id: tier.id,
+                name: tier.name,
+                short,
+                subtitle: tier.subtitle || "",
+                entryUnits: tier.entryFeeUnits,
+                entryText: money(tier.entryFeeUnits)
+                    .replace(/\s*USDT$/i, ""),
+                winText: money(modePrizeUnits(
+                    tier.entryFeeUnits, 2))
+                    .replace(/\s*USDT$/i, ""),
+                artSvg: (venueArt(tier.environment) || {}).svg || "",
+                online: null
+            };
+        });
+    }
+
+    _buildProtoHome(card) {
+        const doc = this.doc;
+        ensureProtoTheme();
+        card.className += " p3d-lobby__card--proto";
+
+        const wrap = this._el("div", "px app px-home-wrap");
+        this.protoHomeWrap = wrap;
+
+        this.protoPopups = new ProtoPopups({
+            document: doc,
+            icons: NAV_ICONS,
+            getState: () => this._protoState(),
+            navigate: (id) => this._goHome(id),
+            playVenue: (index, size) =>
+                this._protoPlayVenue(index, size),
+            setVenue: (index) => {
+                this._setActiveVenue(
+                    Math.max(0, Math.min(
+                        STAKE_TIERS.length - 1, index)));
+                this._syncProtoHome();
+            },
+            practice: (levelId) =>
+                this._onPracticeClicked(levelId),
+            practiceQueue: () =>
+                this._onPracticeQueueClicked(),
+            collectDaily: async () => {
+                if (typeof this.onCollectDaily ===
+                    "function") {
+                    return this.onCollectDaily();
+                }
+                this._goHome("rewards");
+                return { ok: false };
+            },
+            copyText: (text, message) =>
+                this._protoCopyText(text, message),
+            logout: () => this.logout(),
+            openMenu: () => this.openDrawer(),
+            playAgain: () => this.playAgain(),
+            refreshHome: () => this._protoRefreshHome(),
+            clients: {
+                ...(this.friendsClient
+                    ? { friends: this.friendsClient } : {}),
+                ...(this.notificationsClient
+                    ? { notifications:
+                        this.notificationsClient } : {}),
+                ...(this.walletClient
+                    ? { wallet: this.walletClient } : {}),
+                ...(this._protoClients || {})
+            }
+        });
+
+        this._protoHome = buildProtoHome(doc, {
+            icons: NAV_ICONS,
+            venues: this._protoVenues(),
+            chatBarSlot: this.chatBarSlot,
+            actions: {
+                open: (id, param) => id === "venues"
+                    ? this._goHome("venues")
+                    : this.protoPopups.open(id, param),
+                navigate: (id) => this._goHome(id),
+                copyUid: () =>
+                    this.protoPopups.open("copy-uid"),
+                format: (size) => {
+                    const mode = findMode(`${size}x`);
+                    if (mode) this._applyMode(mode);
+                    this._syncProtoHome();
+                    this.protoPopups.toast(size > 2
+                        ? `${size}X selected. Tap it again ` +
+                            "to go back to 1 on 1"
+                        : "1 on 1 selected");
+                },
+                chat: () => this._goHome("chat")
+            }
+        });
+        wrap.appendChild(this._protoHome.element);
+
+        // Install banner overlays the prototype home instead
+        // of sitting in the hidden legacy main column.
+        if (this.bannerSlot) {
+            this.bannerSlot.className += " px-banner";
+            wrap.appendChild(this.bannerSlot);
+        }
+
+        this.protoPopups.mount(wrap);
+        card.appendChild(wrap);
+
+        // The prototype dock is now THE dock (chat slot lives
+        // in it); keep the legacy dock reachable for tests.
+        this.legacyDockEl = this.dockEl;
+        this.dockEl = this._protoHome.refs.dockEl;
+        this.homeIconsEl = this.dockEl;
+
+        if (typeof window !== "undefined") {
+            watchProtoFit(wrap);
+        }
+        this._syncProtoHome();
+    }
+
+    /** Real state handed to ProtoPopups (no demo figures). */
+    _protoState() {
+        const identity = this._identity || {};
+        const streak = this._streakWords;
+        return {
+            identity: {
+                username: identity.username || null,
+                level: identity.level ?? null,
+                xp: identity.xp ?? null,
+                xpNext: identity.xpNext ?? null,
+                uid: this._uid || identity.uid || null
+            },
+            balanceUnits: this._balanceUnits,
+            balanceText: Number.isInteger(this._balanceUnits)
+                ? money(this._balanceUnits)
+                    .replace(/\s*USDT$/i, "")
+                : "—",
+            coins: this._coins,
+            moneyRails: this.moneyRails,
+            demo: Boolean(this.moneyRails &&
+                this.moneyRails.demoTopupEnabled === true),
+            league: this._homeLeague,
+            season: this._season
+                ? {
+                    ...this._season,
+                    fraction: Number.isFinite(
+                        this._season.rating)
+                        ? seasonProgress(
+                            this._season.rating).fraction
+                        : null
+                }
+                : null,
+            rewards: this._homeRewards,
+            streak: streak && streak.day
+                ? [streak.day, streak.note, streak.earned]
+                    .filter(Boolean).join(" · ")
+                : null,
+            venueIndex: this.activeVenueIndex(),
+            formatSize: this.currentMode().size,
+            venues: this._protoVenues(),
+            playAgain: this.playAgainSummary()
+        };
+    }
+
+    /** Repaint the prototype home from real lobby state. */
+    _syncProtoHome() {
+        if (!this._protoHome) return;
+        const state = this._protoState();
+        const venue = state.venues[state.venueIndex] ||
+            state.venues[0];
+        const size = state.formatSize;
+        const lg = this._homeLeague;
+        const entries = lg && Array.isArray(lg.entries)
+            ? lg.entries : [];
+        const me = lg && lg.me && typeof lg.me === "object"
+            ? lg.me : null;
+        const rows = leagueRowsAround(
+            entries, me && me.id, 5).map((row) => ({
+                ...row,
+                me: Boolean(me &&
+                    String(row.id) === String(me.id))
+            }));
+        const collect = rewardCollectState(this._homeRewards);
+        this._protoHome.update({
+            identity: state.identity,
+            balanceText: state.balanceText,
+            coins: state.coins,
+            demo: state.demo,
+            depositReady: Boolean(this.moneyRails &&
+                this.moneyRails.depositsEnabled === true &&
+                typeof this.onDeposit === "function"),
+            mailUnread: this._notificationUnread,
+            friendsBadge: this._friends &&
+                Array.isArray(this._friends.incoming)
+                ? this._friends.incoming.length : 0,
+            hero: venue ? {
+                venueLabel: venue.short +
+                    (size > 2 ? ` · ${size}X knockout`
+                        : " · 1 on 1"),
+                entryText: venue.entryText,
+                winText: money(modePrizeUnits(
+                    venue.entryUnits, size))
+                    .replace(/\s*USDT$/i, ""),
+                cta: size > 2 ? `Play ${size}X` : "Play now",
+                artSvg: venue.artSvg
+            } : null,
+            formatSize: size,
+            venueIndex: state.venueIndex,
+            league: {
+                division: me &&
+                    Number.isInteger(me.position)
+                    ? `#${me.position} this week`
+                    : "Unranked",
+                resetText: lg && lg.weekEnd
+                    ? `Resets in ${countdownLabel(
+                        `${String(lg.weekEnd).slice(0, 10)}` +
+                        "T00:00:00Z")}`
+                    : "Resets in —",
+                rows,
+                emptyText: lg
+                    ? "No league entries yet this week"
+                    : "League unavailable right now"
+            },
+            season: {
+                tierLabel: this._season &&
+                    typeof this._season.tier === "string" &&
+                    this._season.tier
+                    ? this._season.tier.toUpperCase() : "—",
+                fraction: state.season
+                    ? state.season.fraction : null
+            },
+            collect: {
+                label: collect.state === "claimed"
+                    ? "Claimed" : "Collect",
+                sub: "Daily spin"
+            },
+            eventSub: "—"
+        });
+    }
+
+    /**
+     * Prototype play-setup/venue confirm: same guarded room
+     * path as the legacy PLAY button. Returns false (popup
+     * stays open) when the lobby is not armed yet.
+     */
+    _protoPlayVenue(index, size) {
+        const tier = STAKE_TIERS[index];
+        const room = tier ? this.rooms.get(tier.id) : null;
+        if (!room) return false;
+        const mode = findMode(`${size || 2}x`);
+        if (mode) this._applyMode(mode);
+        this._setActiveVenue(index);
+        this._syncProtoHome();
+        if (!this.playEnabled ||
+            room.button.disabled === true &&
+            !room.handler) {
+            this.setStatus(
+                "Play is still loading — try again " +
+                "in a moment.");
+            return false;
+        }
+        this._onRoomClicked(room);
+        return true;
+    }
+
+    _protoCopyText(text, message) {
+        const value = String(text || "");
+        if (!value || value === "—") {
+            this.setStatus("Nothing to copy yet.");
+            return;
+        }
+        try {
+            const clip = typeof navigator !== "undefined"
+                ? navigator.clipboard : null;
+            if (clip && clip.writeText) {
+                clip.writeText(value).then(
+                    () => this.setStatus(message || "Copied."),
+                    () => this.setStatus(value));
+            } else {
+                this.setStatus(value);
+            }
+        } catch {
+            this.setStatus(value);
+        }
+    }
+
+    _protoRefreshHome() {
+        try { this.refreshBalance(); } catch { /* retry UI */ }
+        try { this.refreshNotificationUnread(); }
+        catch { /* badge stays */ }
+        try { this.refreshFriends(); } catch { /* strip */ }
+        this._syncProtoHome();
     }
 
     _buildHeader() {
@@ -1966,6 +2325,7 @@ export default class LobbyView {
             : null;
 
         this._syncDepositButton();
+        this._syncProtoHome();
 
     }
 
@@ -2040,7 +2400,8 @@ export default class LobbyView {
         this.drawer = new NavDrawer({
             icons: NAV_ICONS,
             document: this.doc,
-            onNavigate: (id) => this._goHome(id)
+            onNavigate: (id) => this._goHome(id),
+            onLogout: () => this.logout()
         });
         if (this.drawer.element && this.element) {
             this.element.appendChild(this.drawer.element);
@@ -2826,6 +3187,7 @@ export default class LobbyView {
     setLeague(league) {
         this._homeLeague =
             league && typeof league === "object" ? league : null;
+        this._syncProtoHome();
         if (!this.leagueRowsEl) return;
         const el = (t, c, x) => this._el(t, c, x);
         const lg = this._homeLeague;
@@ -2907,6 +3269,7 @@ export default class LobbyView {
             Number.isSafeInteger(this._homeRewards.coins)) {
             this.setCoins(this._homeRewards.coins);
         }
+        this._syncProtoHome();
     }
 
     /**
@@ -3662,6 +4025,7 @@ export default class LobbyView {
         // Venue lines are per mode: 2X counts a 1v1 queue, 8X an
         // 8-player event.
         this._renderActivity();
+        this._syncProtoHome();
 
     }
 
@@ -3857,6 +4221,7 @@ export default class LobbyView {
         if (this.nextButton) {
             this.nextButton.disabled = index === STAKE_TIERS.length - 1;
         }
+        this._syncProtoHome();
 
     }
 
@@ -3951,6 +4316,8 @@ export default class LobbyView {
      */
     setStreak(words) {
 
+        this._streakWords = words && typeof words === "object"
+            ? words : null;
         const host = this.streakEl;
 
         if (!host) {
@@ -4362,6 +4729,15 @@ export default class LobbyView {
     }
 
     togglePlaySpecial() {
+        // Wave 26: the prototype special popup is the panel.
+        if (this.protoPopups) {
+            if (this.protoPopups.isOpen("special")) {
+                this.protoPopups.back();
+            } else {
+                this.protoPopups.open("special");
+            }
+            return;
+        }
         if (!this.specialEl) return;
         const open = this.specialEl.className
             .includes("p3d-lobby__special--show");
@@ -4370,6 +4746,10 @@ export default class LobbyView {
     }
 
     openPlaySpecial() {
+        if (this.protoPopups) {
+            this.protoPopups.open("special");
+            return;
+        }
         if (this.specialEl) {
             this.specialEl.className =
                 "p3d-lobby__special p3d-lobby__special--show";
@@ -4383,6 +4763,7 @@ export default class LobbyView {
      */
     setIdentity({ username = null, level = null, xp = null,
         xpNext = null, uid = null } = {}) {
+        this._identity = { username, level, xp, xpNext, uid };
         if (typeof username === "string" && username.trim()) {
             if (this.avatarEl) {
                 this.avatarEl.textContent =
@@ -4420,15 +4801,26 @@ export default class LobbyView {
             this.uidEl.textContent =
                 `UID ${this._uid || "—"}`;
         }
+        if (this.drawer &&
+            typeof this.drawer.setIdentity === "function") {
+            this.drawer.setIdentity({
+                username, level, uid: this._uid
+            });
+        }
+        this._syncProtoHome();
     }
 
     /** Coins chip (server-reported; unknown keeps the dash). */
     setCoins(coins) {
-        if (!this.coinsButton) return;
-        this.coinsButton.textContent =
-            Number.isSafeInteger(coins) && coins >= 0
-                ? `${coins.toLocaleString("en-US")} Coins +`
-                : "— Coins +";
+        this._coins = Number.isSafeInteger(coins) && coins >= 0
+            ? coins : null;
+        if (this.coinsButton) {
+            this.coinsButton.textContent =
+                this._coins !== null
+                    ? `${coins.toLocaleString("en-US")} Coins +`
+                    : "— Coins +";
+        }
+        this._syncProtoHome();
     }
 
     /**
@@ -4436,6 +4828,9 @@ export default class LobbyView {
      * GET /api/seasons/me. Null hides it again.
      */
     setSeasonProgress(season) {
+        this._season = season && typeof season === "object"
+            ? season : null;
+        this._syncProtoHome();
         if (!this.seasonButton) return;
         if (!season || typeof season !== "object" ||
             !Number.isFinite(season.rating)) {
@@ -4475,6 +4870,7 @@ export default class LobbyView {
 
         this._notificationUnread =
             Number.isInteger(count) && count >= 0 ? count : null;
+        this._syncProtoHome();
 
         if (!this.notificationBadgeEl) {
             return;
@@ -4823,6 +5219,7 @@ export default class LobbyView {
 
     _renderFriends() {
 
+        this._syncProtoHome();
         if (!this.friendsListEl) {
             return;
         }
@@ -5245,6 +5642,7 @@ export default class LobbyView {
         this._resetRoomLabels();
 
         this._applyAll();
+        this._syncProtoHome();
 
     }
 
@@ -5339,6 +5737,7 @@ export default class LobbyView {
         this._resetRoomLabels();
 
         this._applyAll();
+        this._syncProtoHome();
 
     }
 
@@ -5373,6 +5772,17 @@ export default class LobbyView {
         this.selectedModeId = DEFAULT_MODE_ID;
         this.activeVenueId = null;
         this._lastPlay = null;
+        this._identity = null;
+        this._uid = null;
+        this._coins = null;
+        this._season = null;
+        this._streakWords = null;
+        this._homeLeague = null;
+        this._homeRewards = null;
+        this._friends = null;
+        if (this.protoPopups) this.protoPopups.closeAll();
+        if (this.drawer) this.drawer.close();
+        this._syncProtoHome();
 
         // The next player sees no counts until their own arrive.
         this._activity = null;

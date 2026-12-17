@@ -25,6 +25,10 @@
 import {
     captureRefFromLocation, clearStoredRef
 } from "../../network/affiliateRef.js";
+import {
+    setVar, protoRoot, svgIcon, demoTag, soonTag
+} from "./protoPage.js";
+import { venueArt } from "./venueArt.js";
 
 const STYLE_ID = "pool3d-login-style";
 
@@ -363,6 +367,10 @@ export default class LoginView {
         // (the verify-email page). The view only reports.
         this.onForgot = options.onForgot || null;
         this.onRegistered = options.onRegistered || null;
+        // Wave 26 B1: the prototype's Back button. The shell may
+        // wire it (e.g. back to a guest lobby); without it the
+        // button only leaves the create-account form.
+        this.onBack = options.onBack || null;
 
         // Guards against a double submit from a fast second click
         // or an Enter keypress landing while the first request is
@@ -400,27 +408,92 @@ export default class LoginView {
 
         };
 
-        // Same overlay shell as the game-over card, so the login
-        // screen inherits the existing centring, backdrop and
-        // responsive sizing rather than reinventing them.
-        this.element = el("div", "p3d-over p3d-over--show");
+        // Wave 26 B1: the prototype's raw login screen - hero
+        // panel left, sign-in column right, full-bleed. The
+        // prototype's email+OTP step has no server behind it
+        // (no OTP endpoint exists), so the email section carries
+        // the real username/email + password form in the same
+        // slots; Google/Facebook keep their real enabled state.
+        this.element = el("div", "ly pg bgx");
+        protoRoot(doc, this.element);
 
-        const card = el("div", "p3d-over__card");
+        const two = el("div", "two fill");
+        setVar(two, "--cols", "1.15fr 1fr");
+        two.style.gap = "0";
+        two.style.width = "100%";
+        two.style.height = "100%";
 
-        card.appendChild(el("div", "p3d-over__winner", "8BALLX"));
+        const hero = el("div", "lon");
+        hero.style.position = "relative";
+        hero.style.overflow = "hidden";
+        const heroBg = el("div", "hero-bg");
+        heroBg.style.position = "absolute";
+        heroBg.style.inset = "0";
+        const art = venueArt("london");
+        if (art) heroBg.innerHTML = art.svg;
+        const shade = el("div");
+        shade.style.position = "absolute";
+        shade.style.inset = "0";
+        shade.style.background =
+            "linear-gradient(90deg,rgba(5,6,5,.25),rgba(5,6,5,.96))";
+        const heroText = el("div", "c");
+        heroText.style.position = "absolute";
+        heroText.style.left = "2.4em";
+        heroText.style.bottom = "2.4em";
+        setVar(heroText, "--g", ".8em");
+        const heroBig = el("span", "big", "8BallX");
+        setVar(heroBig, "--z", "7.5em");
+        const heroSub = el("span", "h",
+            "Call your pocket. Take the pot.");
+        setVar(heroSub, "--z", "1.9em");
+        heroText.append(heroBig, heroSub);
+        hero.append(heroBg, shade, heroText);
+
+        const card = el("div", "c scy");
+        card.style.padding = "1.6em 2.4em";
+        card.style.justifyContent = "center";
+        setVar(card, "--g", "1.1em");
+
+        this.backButton = el("button", "bk cut");
+        this.backButton.type = "button";
+        this.backButton.style.alignSelf = "flex-start";
+        this.backButton.append(svgIcon(doc, "back"),
+            el("span", null, "Back"));
+        this.backButton.addEventListener("click", () => {
+            if (this.mode === "register") {
+                this.showSignIn();
+            } else if (typeof this.onBack === "function") {
+                this.onBack();
+            }
+        });
+        card.appendChild(this.backButton);
+
+        const pon = el("span", "big pon", "8BallX");
+        setVar(pon, "--z", "5em");
+        card.appendChild(pon);
+
+        const titleRow = el("div", "r");
+        setVar(titleRow, "--g", ".7em");
+        this.titleEl = el("h1", "h", "Sign in");
+        setVar(this.titleEl, "--z", "2.8em");
+        titleRow.append(this.titleEl, demoTag(doc));
+        card.appendChild(titleRow);
 
         // A real <form> so Enter submits, and semantic input
         // types so password managers and mobile keyboards behave.
-        this.form = el("form", "p3d-login__form");
+        this.form = el("form", "p3d-login__form c");
+        setVar(this.form, "--g", "1.1em");
         this.form.setAttribute("novalidate", "novalidate");
 
-        this.identifierInput = el("input", "p3d-login__input");
+        this.identifierInput = el("input", "in p3d-login__input");
         this.identifierInput.type = "text";
         this.identifierInput.name = "identifier";
-        this.identifierInput.placeholder = "Username or email";
+        this.identifierInput.placeholder = "you@mail.com";
+        this.identifierInput.setAttribute("aria-label",
+            "Username or email");
         this.identifierInput.autocomplete = "username";
 
-        this.passwordInput = el("input", "p3d-login__input");
+        this.passwordInput = el("input", "in p3d-login__input");
         this.passwordInput.type = "password";
         this.passwordInput.name = "password";
         this.passwordInput.placeholder = "Password";
@@ -429,7 +502,7 @@ export default class LoginView {
         // ---- FORGOT PASSWORD (design 1.3) ----
         // Hands what was typed in the first box to the shell, which
         // opens the reset-link page with it if it is an address.
-        this.forgotButton = el("button", "p3d-login__forgot",
+        this.forgotButton = el("button", "pc p3d-login__forgot",
             "Forgot password?");
         this.forgotButton.type = "button";
         this.forgotButton.addEventListener("click", () => {
@@ -439,7 +512,7 @@ export default class LoginView {
             }
         });
 
-        this.submitButton = el("button", "p3d-btn", "SIGN IN");
+        this.submitButton = el("button", "b l w p3d-btn", "Sign in");
         this.submitButton.type = "submit";
 
         this.messageEl = el("div", "p3d-login__msg", "");
@@ -470,7 +543,8 @@ export default class LoginView {
         // rule is not obvious, and an error line of its own, so a
         // problem shows beside the box it is about. The password can
         // be shown, and an account needs the 18+ box ticked.
-        this.registerForm = el("form", "p3d-login__form");
+        this.registerForm = el("form", "p3d-login__form c");
+        setVar(this.registerForm, "--g", "1.1em");
         this.registerForm.setAttribute("novalidate", "novalidate");
         this.registerForm.style.display = "none";
 
@@ -514,24 +588,24 @@ export default class LoginView {
 
         };
 
-        this.regUsernameInput = el("input", "p3d-login__input");
+        this.regUsernameInput = el("input", "in p3d-login__input");
         this.regUsernameInput.type = "text";
         this.regUsernameInput.name = "username";
         this.regUsernameInput.placeholder = "e.g. cue_master";
         this.regUsernameInput.autocomplete = "username";
 
-        this.regEmailInput = el("input", "p3d-login__input");
+        this.regEmailInput = el("input", "in p3d-login__input");
         this.regEmailInput.type = "email";
         this.regEmailInput.name = "email";
         this.regEmailInput.placeholder = "you@example.com";
         this.regEmailInput.autocomplete = "email";
 
-        this.regPasswordInput = el("input", "p3d-login__input");
+        this.regPasswordInput = el("input", "in p3d-login__input");
         this.regPasswordInput.type = "password";
         this.regPasswordInput.name = "new-password";
         this.regPasswordInput.autocomplete = "new-password";
 
-        this.regConfirmInput = el("input", "p3d-login__input");
+        this.regConfirmInput = el("input", "in p3d-login__input");
         this.regConfirmInput.type = "password";
         this.regConfirmInput.name = "confirm-password";
         this.regConfirmInput.autocomplete = "new-password";
@@ -550,7 +624,7 @@ export default class LoginView {
         // code typed by hand. The server attributes once at
         // account creation; an unknown code never blocks
         // signup.
-        this.regReferralInput = el("input", "p3d-login__input");
+        this.regReferralInput = el("input", "in p3d-login__input");
         this.regReferralInput.type = "text";
         this.regReferralInput.name = "referral-code";
         this.regReferralInput.placeholder = "e.g. ABCD2345";
@@ -606,7 +680,7 @@ export default class LoginView {
             wrap: ageField, input: this.regAgeInput, error: ageError
         };
 
-        this.registerButton = el("button", "p3d-btn", "CREATE ACCOUNT");
+        this.registerButton = el("button", "b l w p3d-btn", "Create account");
         this.registerButton.type = "submit";
 
         this.registerForm.append(
@@ -628,8 +702,8 @@ export default class LoginView {
 
         // ---- Google / Facebook: design only (see SOCIAL_PROVIDERS) ----
         // Outside both forms, so it shows under whichever is in use.
-        this.socialEl = el("div", "p3d-login__social");
-        this.socialEl.appendChild(el("div", "p3d-login__or", "or"));
+        this.socialEl = el("div", "p3d-login__social c");
+        setVar(this.socialEl, "--g", "1.1em");
         this.socialButtons = {};
         this.socialEnabled = {};
         // Unknown until the shell settles it from the status
@@ -639,7 +713,8 @@ export default class LoginView {
         for (const provider of SOCIAL_PROVIDERS) {
 
             const button = el("button",
-                `p3d-login__social-btn p3d-login__social-btn--${provider.id}`);
+                `b w p3d-login__social-btn ` +
+                `p3d-login__social-btn--${provider.id}`);
             button.type = "button";
             // Neutral/loading, NOT unavailable: no SOON badge, no
             // "(not available yet)" - the status is not known yet.
@@ -647,6 +722,18 @@ export default class LoginView {
             button.setAttribute("aria-busy", "true");
             button.setAttribute("aria-label",
                 `Continue with ${provider.name}`);
+            if (provider.id === "google") {
+                const g = el("span", "h", "G");
+                setVar(g, "--z", "1.6em");
+                g.style.width = "2.2em";
+                g.style.height = "2.2em";
+                g.style.display = "grid";
+                g.style.placeItems = "center";
+                g.style.background = "var(--tx)";
+                g.style.color = "var(--ink)";
+                g.style.borderRadius = "50%";
+                button.appendChild(g);
+            }
             button.append(
                 el("span", "p3d-login__social-label",
                     `Continue with ${provider.name}`)
@@ -669,6 +756,10 @@ export default class LoginView {
 
         }
 
+        const sec = el("div", "sec");
+        sec.appendChild(el("span", "lb", "or use your email"));
+        this.socialEl.appendChild(sec);
+
         // ---- the switch between the two ----
         this.switchEl = el("div", "p3d-login__switch");
         this.switchText = el("span", null, "New here? ");
@@ -684,13 +775,19 @@ export default class LoginView {
         this.switchEl.append(this.switchText, this.switchButton);
 
         this.mode = "signin";
+        if (this.titleEl) this.titleEl.textContent = "Sign in";
+
+        const terms = el("p", "t sm m",
+            "18+ only. By continuing you accept the terms " +
+            "and the fair play rules.");
 
         card.append(
+            this.socialEl,
             this.form,
             this.registerForm,
             this.messageEl,
-            this.socialEl,
-            this.switchEl
+            this.switchEl,
+            terms
         );
 
         // Only the form in use stays in the document (see
@@ -700,7 +797,8 @@ export default class LoginView {
             this.registerForm.remove();
         }
 
-        this.element.appendChild(card);
+        two.append(hero, card);
+        this.element.appendChild(two);
 
     }
 
@@ -759,12 +857,26 @@ export default class LoginView {
             button.children = [];
         }
 
+        if (provider.id === "google") {
+            const g = span("h", "G");
+            setVar(g, "--z", "1.6em");
+            g.style.width = "2.2em";
+            g.style.height = "2.2em";
+            g.style.display = "grid";
+            g.style.placeItems = "center";
+            g.style.background = "var(--tx)";
+            g.style.color = "var(--ink)";
+            g.style.borderRadius = "50%";
+            button.appendChild(g);
+        }
         button.append(span("p3d-login__social-label", `Continue with ${provider.name}`));
 
         if (enabled) {
             button.setAttribute("aria-label", `Continue with ${provider.name}`);
         } else {
-            button.append(span("p3d-login__soon", "SOON"));
+            const soon = soonTag(this.doc);
+            soon.className += " p3d-login__soon";
+            button.appendChild(soon);
             button.setAttribute("aria-label",
                 `Continue with ${provider.name} (not available yet)`);
         }
@@ -1029,6 +1141,7 @@ export default class LoginView {
             return;
         }
         this.mode = "register";
+        if (this.titleEl) this.titleEl.textContent = "Create account";
         this._swapForms(this.form, this.registerForm);
         this.switchText.textContent = "Already have an account? ";
         this.switchButton.textContent = "Sign in";

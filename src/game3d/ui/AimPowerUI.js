@@ -50,6 +50,17 @@
 // itself is the Arena theme's (ui/arenaTheme.js).
 
 import { MIN_SHOT_POWER } from "../gameplay/InputController3D.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 const STYLE_ID = "pool3d-aimpower-style";
 
@@ -209,6 +220,32 @@ const CSS = `
     right: calc(62px + env(safe-area-inset-right));
     bottom: calc(28px + env(safe-area-inset-bottom));
 }
+/* Wave 26 B4: prototype .pow column - cut panel, lime-to-red
+   track, POWER caption and percent readout. Anchors and the
+   pull gesture are unchanged (right edge: english owns left). */
+.p3d-power.px {
+    border: 0; border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+}
+.p3d-power.px .p3d-power__fill {
+    background: linear-gradient(to top, #78B81C, #C6FF5A 55%,
+        #F7D250 80%, #FF7A7A);
+}
+.p3d-power__label.px {
+    display: flex; flex-direction: column; align-items: flex-end;
+    gap: 2px; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+}
+.p3d-power__label.px .p3d-power__cap {
+    font: 700 11px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: #A3AC9C;
+}
+.p3d-power__label.px .p3d-power__pct {
+    font: 900 24px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+}
 `;
 
 function ensureStyle() {
@@ -244,12 +281,13 @@ export default class AimPowerUI {
             return;
         }
 
+        ensureProto();
         ensureStyle();
 
         this.container = container;
 
         this.root = document.createElement("div");
-        this.root.className = "p3d-power";
+        this.root.className = "px p3d-power";
 
         // The groove the fill rises in, and the grip on top of it.
         this.track = document.createElement("div");
@@ -266,8 +304,16 @@ export default class AimPowerUI {
         this.root.appendChild(this.grip);
 
         this.label = document.createElement("div");
-        this.label.className = "p3d-power__label";
-        this.label.textContent = "";
+        this.label.className = "px p3d-power__label";
+        // Prototype B4 readout: POWER caption over the percent.
+        this.labelCap = document.createElement("span");
+        this.labelCap.className = "p3d-power__cap";
+        this.labelCap.textContent = "Power";
+        this.labelPct = document.createElement("span");
+        this.labelPct.className = "p3d-power__pct";
+        this.labelPct.textContent = "0%";
+        this.label.appendChild(this.labelCap);
+        this.label.appendChild(this.labelPct);
 
         container.appendChild(this.root);
         container.appendChild(this.label);
@@ -499,8 +545,8 @@ export default class AimPowerUI {
      * @param {number} power - 0..1
      *
      * Callers still pass the speed in m/s as a second argument; it
-     * is no longer shown. The fill is the whole readout - no
-     * percentage, no speed - and the label stays empty.
+     * is not shown. Wave 26 B4: the prototype percent readout
+     * beside the track (display only; power itself is unchanged).
      */
     update(power) {
 
@@ -519,7 +565,10 @@ export default class AimPowerUI {
 
         this.root.classList.toggle("p3d-power--live", p > 0.001);
 
-        this.label.textContent = "";
+        const pct = `${Math.round(p * 100)}%`;
+        if (this.labelPct && this.labelPct.textContent !== pct) {
+            this.labelPct.textContent = pct;
+        }
 
     }
 

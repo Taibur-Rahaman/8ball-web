@@ -1,6 +1,9 @@
 import { formatUsdt } from "../../shared/money.js";
 import { paintCuePreview } from "./cuePainting.js";
 import { cuePalette } from "./cuePalettes.js";
+import {
+    setVar, protoSec, protoTag, protoIcon, protoEmpty
+} from "./protoPage.js";
 
 // ============================================================
 // THE CUE SHOP, IN THE PROFILE (2026-12-08)
@@ -488,9 +491,9 @@ export default class CueShop {
 
     }
 
-    _picture(skin) {
+    _picture(skin, hero = false) {
 
-        const box = this._el("div", "p3d-cue__picture");
+        const box = this._el("div", hero ? "cq" : "cq p3d-cue__picture");
 
         // The handle up close, where the work is, and the whole cue
         // under it.
@@ -559,20 +562,23 @@ export default class CueShop {
 
         this.buttons = {};
 
-        this.element.appendChild(el("div", "p3d-section__title", "CUES"));
-        this.element.appendChild(el("div", "p3d-cues__note",
+        this.element.appendChild(protoSec(this.doc, "CUES"));
+        this.element.appendChild(el("p", "t m p3d-cues__note",
             "A cue skin is a look only. Every cue plays exactly the same."));
 
         if (this.state === "loading" || this.state === "idle") {
-            this.element.appendChild(el("div", "p3d-empty", "Loading cues…"));
+            this.element.appendChild(el("div", "emp p3d-empty",
+                "Loading cues…"));
             return;
         }
 
         if (this.state === "error") {
 
-            const box = el("div", "p3d-empty", "Unable to load the cues.");
+            const box = protoEmpty(this.doc, "cueball",
+                "Unable to load the cues.",
+                "Check your connection and try again.");
 
-            this.retryButton = el("button", "p3d-btn", "RETRY");
+            this.retryButton = el("button", "b s l p3d-btn", "Retry");
             this.retryButton.type = "button";
             this.retryButton.addEventListener("click", () => this.refresh());
 
@@ -583,41 +589,90 @@ export default class CueShop {
 
         }
 
-        const grid = el("div", "p3d-cues__grid");
+        // B7 equipped hero: the cue in use, large.
+        const equippedSkin = this.skins.find((s) => s.equipped);
+        if (equippedSkin) {
+            const hero = el("div", "cut on pad r wr");
+            setVar(hero, "--g", "1.2em");
+            const picWrap = el("div", "f1");
+            picWrap.style.minWidth = "22em";
+            picWrap.appendChild(this._picture(equippedSkin, true));
+            const heroText = el("div", "c");
+            setVar(heroText, "--g", ".3em");
+            const heroName = el("span", "h", equippedSkin.name);
+            setVar(heroName, "--z", "1.9em");
+            heroText.append(el("span", "lb", "Equipped"), heroName);
+            const heroNote = el("div", "c f1");
+            setVar(heroNote, "--g", ".4em");
+            heroNote.style.minWidth = "20em";
+            heroNote.appendChild(el("span", "t sm m",
+                "Equipped cues show on your side of the table. " +
+                "Stats never change: every cue plays the same."));
+            hero.append(picWrap, heroText, heroNote);
+            this.element.appendChild(hero);
+        }
+
+        const grid = el("div", "gd2 p3d-cues__grid");
+        setVar(grid, "--m", "19em");
 
         for (const skin of this.skins) {
 
-            const card = el("div", "p3d-cue" +
-                (skin.priceUnits !== null && skin.priceUnits >= PREMIUM_FROM_UNITS ? " p3d-cue--premium" : "") +
-                (skin.equipped ? " p3d-cue--equipped" : ""));
+            const premium = skin.priceUnits !== null &&
+                skin.priceUnits >= PREMIUM_FROM_UNITS;
+            const card = el("div", "cut pad c p3d-cue" +
+                (skin.equipped ? " on p3d-cue--equipped" : "") +
+                (premium ? " gd p3d-cue--premium" : ""));
+            setVar(card, "--g", ".7em");
+            card.style.width = "100%";
 
             card.appendChild(this._picture(skin));
 
-            const row = el("div", "p3d-cue__row");
-            const text = el("div");
+            const nameRow = el("span", "r sb");
+            const name = el("span", "h p3d-cue__name", skin.name);
+            setVar(name, "--z", "1.6em");
+            nameRow.append(name, protoTag(this.doc,
+                premium ? "Premium"
+                    : skin.earned ? "Earned"
+                    : skin.priceUnits === 0 ? "Common" : "Rare",
+                premium ? "g" : skin.earned ? "k" : "m"));
+            card.appendChild(nameRow);
 
-            text.appendChild(el("div", "p3d-cue__name", skin.name));
-            text.appendChild(el("div", "p3d-cue__price",
-                skin.earned
-                    ? (skin.owned ? "Earned" : earnedLabel(skin.earned))
-                    : (skin.owned
-                        ? (skin.priceUnits === 0 ? "Free" : "Owned")
-                        : (skin.priceUnits === null ? "—" : formatUsdt(skin.priceUnits)))));
+            const row = el("span", "r sb p3d-cue__row");
 
-            row.appendChild(text);
+            const priceText = skin.earned
+                ? (skin.owned ? "Earned" : earnedLabel(skin.earned))
+                : (skin.owned
+                    ? (skin.priceUnits === 0 ? "Free" : "Owned")
+                    : (skin.priceUnits === null
+                        ? "—" : formatUsdt(skin.priceUnits)));
+            const price = el("span", "p3d-cue__price");
+            if (!skin.owned && !skin.earned &&
+                skin.priceUnits !== null && skin.priceUnits > 0) {
+                const am = el("span", "am u");
+                am.append(protoIcon(this.doc, "coin"),
+                    el("span", null, priceText));
+                price.appendChild(am);
+            } else {
+                price.appendChild(protoTag(this.doc, priceText,
+                    skin.equipped ? "l" : "m"));
+            }
+            row.appendChild(price);
 
             if (skin.equipped) {
-                row.appendChild(el("div", "p3d-cue__inuse", "IN USE"));
+                row.appendChild(el("span",
+                    "tg l p3d-cue__inuse", "IN USE"));
             } else {
 
                 const confirming = this.confirming === skin.id;
                 const label = skin.owned
                     ? "USE"
-                    : (skin.earned ? "HOW" : (confirming ? "CONFIRM" : "BUY"));
+                    : (skin.earned ? "HOW"
+                        : (confirming ? "CONFIRM" : "BUY"));
 
                 const button = el("button",
-                    "p3d-btn p3d-cue__action" +
-                    (skin.owned ? " p3d-btn--secondary" : ""), label);
+                    "b s p3d-btn p3d-cue__action" +
+                    (skin.owned ? " q p3d-btn--secondary" : " l"),
+                    label);
 
                 button.type = "button";
                 button.disabled = this.busy;
@@ -645,7 +700,7 @@ export default class CueShop {
         this.element.appendChild(grid);
 
         this.messageEl = el("div",
-            "p3d-cues__message" +
+            "t sm p3d-cues__message" +
             (this.messageKind ? ` p3d-cues__message--${this.messageKind}` : ""),
             this.message);
         this.messageEl.setAttribute("role", "status");
@@ -653,5 +708,6 @@ export default class CueShop {
         this.element.appendChild(this.messageEl);
 
     }
+
 
 }

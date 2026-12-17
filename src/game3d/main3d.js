@@ -106,6 +106,9 @@ import PageNav, { PAGE_NAV_HEIGHT } from "./ui/PageNav.js";
 import CurrencyHud from "./ui/CurrencyHud.js";
 import NavDrawer from "./ui/NavDrawer.js";
 import ShopView from "./ui/ShopView.js";
+import {
+    ProtoVenues, ProtoMatchmaking
+} from "./ui/ProtoVenues.js";
 import FineAim from "./ui/FineAim.js";
 import Haptics from "./audio/Haptics.js";
 import { installTapFeedback } from "./audio/tapFeedback.js";
@@ -123,7 +126,8 @@ import FairPlayView from "./ui/FairPlayView.js";
 import StreakChip from "./ui/StreakChip.js";
 import EmoteBar from "./ui/EmoteBar.js";
 import {
-    winnerPrizeUnits, platformFeePercentText, setDisplayFeeBps
+    winnerPrizeUnits, platformFeePercentText, setDisplayFeeBps,
+    STAKE_TIERS
 } from "../match/StakeConfig.js";
 import InstallPrompt from "./ui/InstallPrompt.js";
 import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
@@ -2291,6 +2295,15 @@ async function startEngine(container) {
             applyEffectivePreferences();
 
             if (gameplay.hud && gameplay.hud.root) {
+                // Wave 26 pause menu: sound is the one switch
+                // with a real preference behind it; music and
+                // long-press stay honestly disabled.
+                gameplay.hud.setPauseOptions({
+                    sound: !effectivePreferences ||
+                        effectivePreferences.sound !== false,
+                    onSound: (on) =>
+                        changePreference({ sound: on })
+                });
                 soundToggle = new SoundToggle({ sound: gameSound });
                 soundToggle.mount(gameplay.hud.root);
 
@@ -2949,130 +2962,16 @@ async function boot() {
         // whenever it is not the current view.
         searchingEl.className = "p3d-overlay p3d-over p3d-over--show";
 
-        const searchingCard = document.createElement("div");
-
-        // An arena card (2026-12-07). "p3d-card" was never styled
-        // anywhere, so the search showed as loose text over the
-        // table. p3d-over__card is the panel every other overlay
-        // uses; p3d-search lays it out (arenaTheme.js), and
-        // p3d-search--found is added while both seats are filled.
-        searchingCard.className = "p3d-card p3d-over__card p3d-search";
-
-        // The radar: two rings that keep widening out from a cue
-        // ball while the server looks. Decoration only, hidden from
-        // screen readers; it stops (and turns lime) once an
-        // opponent is found, and is still for anyone whose device
-        // asks for reduced motion.
-        const searchingRadar = document.createElement("div");
-
-        searchingRadar.className = "p3d-search__radar";
-        searchingRadar.setAttribute("aria-hidden", "true");
-
-        for (let i = 0; i < 2; i += 1) {
-            const ring = document.createElement("span");
-            ring.className = "p3d-search__ring";
-            searchingRadar.append(ring);
+        // Wave 26 B3: the prototype Finding-opponent screen
+        // (ProtoMatchmaking) is the searching internals. The
+        // overlay wrapper + ViewState registration stay as
+        // they were; the component owns radar/clock/seats and
+        // its own Cancel button. searchingView below keeps
+        // the AppShell shape and the FOUND_STALL escape.
+        const protoMatchmaking = new ProtoMatchmaking({});
+        if (protoMatchmaking.element) {
+            searchingEl.appendChild(protoMatchmaking.element);
         }
-
-        const searchingBall = document.createElement("span");
-
-        searchingBall.className = "p3d-search__ball";
-        searchingRadar.append(searchingBall);
-
-        const searchingTitle = document.createElement("div");
-
-        searchingTitle.className = "p3d-search__title";
-        searchingTitle.textContent = "FINDING OPPONENT";
-
-        // Which room, and what it costs. Filled from the tier the
-        // player picked; both lines stay empty until then rather
-        // than showing a stake nobody selected.
-        const searchingRoom = document.createElement("div");
-
-        searchingRoom.className = "p3d-search__room";
-
-        const searchingFee = document.createElement("div");
-
-        searchingFee.className = "p3d-search__fee";
-
-
-        // The OPPONENT FOUND panel. Hidden until both seats are
-        // filled. Player identity is shown by SEAT, not by name:
-        // the session payload carries userId and seatNumber only,
-        // and inventing a display name here would mean either a
-        // server protocol change or a guess.
-        const searchingVs = document.createElement("div");
-
-        searchingVs.className = "p3d-search__vs p3d-hidden";
-
-        // YOU  VS  <name>. The name arrives with the server's
-        // matchmaking:update once the second seat is filled (the
-        // same username the table shows) - until then, and if it
-        // never does, the seat just says OPPONENT.
-        const searchingYou = document.createElement("span");
-
-        searchingYou.className = "p3d-search__seat";
-        searchingYou.textContent = "YOU";
-
-        const searchingVsMid = document.createElement("span");
-
-        searchingVsMid.className = "p3d-search__vs-mid";
-        searchingVsMid.textContent = "VS";
-
-        const searchingThem = document.createElement("span");
-
-        searchingThem.className = "p3d-search__seat p3d-search__seat--them";
-        searchingThem.textContent = "OPPONENT";
-
-        searchingVs.append(searchingYou, searchingVsMid, searchingThem);
-
-        // Both players' ratings once the seats are filled, and how
-        // the two were put together (2026-12-08). The server pairs
-        // on the venue and time waited, nothing else, so that is
-        // what the line says.
-        const searchingRatings = document.createElement("div");
-
-        searchingRatings.className = "p3d-search__ratings";
-
-
-        const searchingFair = document.createElement("div");
-
-        searchingFair.className = "p3d-search__fair";
-        searchingFair.textContent =
-            "Seated in the order players arrive at this venue. Rating plays no part.";
-
-        // How long this search has been running, m:ss. Counts while
-        // looking, holds once an opponent is found.
-        const searchingClock = document.createElement("div");
-
-        searchingClock.className = "p3d-search__clock";
-
-        const searchingStatus = document.createElement("div");
-
-        searchingStatus.className = "p3d-lobby__status";
-
-        // Secondary, not lime: on this screen the thing to do is
-        // wait, and CANCEL is the way out rather than the action.
-        const cancelButton = document.createElement("button");
-
-        cancelButton.type = "button";
-        cancelButton.className = "p3d-btn p3d-btn--secondary";
-        cancelButton.textContent = "CANCEL";
-
-        searchingCard.append(
-            searchingRadar,
-            searchingTitle,
-            searchingRoom,
-            searchingFee,
-            searchingClock,
-            searchingVs,
-            searchingRatings,
-            searchingFair,
-            searchingStatus,
-            cancelButton
-        );
-
-        searchingEl.append(searchingCard);
 
         container.append(matchEl, searchingEl);
 
@@ -3097,7 +2996,13 @@ async function boot() {
             // rewards, temporary skins, board designs. The view
             // is display-only; the server decides every reward.
             rewardsClient: RewardsClient,
-            onAvatarChanged: (avatar) => { myAvatar = avatar; }
+            onAvatarChanged: (avatar) => { myAvatar = avatar; },
+            // Wave 26: page wallet pill + shop-badges door.
+            onNavigate: (id) => {
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate(id);
+                }
+            }
         });
 
         const leaderboardView = new LeaderboardView({
@@ -3106,7 +3011,12 @@ async function boot() {
             // THIS WEEK (2026-12-08): the league table.
             leagueClient: LeagueClient,
             authClient: AuthClient,
-            onBack: () => viewState.show(VIEW.LOBBY)
+            onBack: () => viewState.show(VIEW.LOBBY),
+            onNavigate: (id) => {
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate(id);
+                }
+            }
         });
 
         // Friends (2026-12-07): requests, the list and who is
@@ -3125,6 +3035,17 @@ async function boot() {
                     friend && friend.username,
                     friend && friend.id);
                 challengesBoard.refresh();
+            },
+
+            // MESSAGE (Wave 26): the chat drawer's Friends
+            // tab owns DM threads; open it over the lobby
+            // straight onto this friend's thread.
+            onMessage: (friend) => {
+                if (!friend || !friend.username) return;
+                viewState.show(VIEW.LOBBY);
+                chatDrawer.setLobbyVisible(true);
+                chatDrawer.open("friends");
+                chatDrawer.openDm(friend.username);
             },
 
             // WATCH (2026-12-08): asks the server; it decides.
@@ -3257,7 +3178,13 @@ async function boot() {
                 ]);
                 return new SeasonsView({
                     ws5Client: Ws5Client,
-                    onBack: () => viewState.show(VIEW.LOBBY)
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onNavigate: (id) => {
+                        if (typeof lobbyView.onNavigate ===
+                            "function") {
+                            lobbyView.onNavigate(id);
+                        }
+                    }
                 });
             }
         });
@@ -3448,7 +3375,14 @@ async function boot() {
             // The player's own deposit limit, under LIMITS & TIME
             // CHECK. The server enforces it; this only shows it.
             limitsClient: ResponsibleClient,
-            onBack: () => viewState.show(VIEW.LOBBY)
+            onBack: () => viewState.show(VIEW.LOBBY),
+            // Wave 26: coins pill + shop door on the page.
+            rewardsClient: RewardsClient,
+            onNavigate: (id) => {
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate(id);
+                }
+            }
         });
 
         // Are the money rails open? (2026-12-14) The server
@@ -3460,9 +3394,47 @@ async function boot() {
         // honestly DEPOSIT SOON; gathers cues/rewards/wallet.
         const shopView = new ShopView({
             onBack: () => viewState.show(VIEW.LOBBY),
+            // Wave 26 B7: real inventory clients (cues /
+            // skins+boards / badges+avatars). Same callbacks
+            // the profile sections use, so an equip or avatar
+            // change here repaints the table/home at once.
+            cuesClient: CuesClient,
+            rewardsClient: RewardsClient,
+            profileClient: ProfileClient,
+            onCueEquipped: (skinId) => applyCueSkin(skinId),
+            onCuePurchased: () => lobbyView.refreshBalance(),
+            onAvatarChanged: (avatar) => { myAvatar = avatar; },
             onNavigate: (id) => {
                 if (typeof lobbyView.onNavigate === "function") {
                     lobbyView.onNavigate(id);
+                }
+            }
+        });
+
+        // VENUES (Wave 26 B2): the prototype all-16 page.
+        // Play goes through the lobby's guarded room path
+        // (_protoPlayVenue: same debounce/shortfall rules as
+        // every venue tap); a shortfall lands on the wallet,
+        // whose deposit state is the server's word.
+        const venuesView = new ProtoVenues({
+            onBack: () => viewState.show(VIEW.LOBBY),
+            onNavigate: (id) => {
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate(id);
+                }
+            },
+            onPlay: (entryFeeUnits, tier, modeSize) => {
+                const index = STAKE_TIERS.findIndex(
+                    (t) => t.id === (tier && tier.id));
+                if (index < 0) return;
+                if (lobbyView._protoPlayVenue(index, modeSize)) {
+                    // The search screen replaces this page;
+                    // AppShell shows SEARCHING on join.
+                }
+            },
+            onShortfall: () => {
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate("wallet");
                 }
             }
         });
@@ -4061,6 +4033,7 @@ async function boot() {
         // show() flipped display on elements that were not in
         // the document and the pages were unreachable. Mounting
         // here, with every other page, is the whole fix.
+        venuesView.mount(container);
         seasonsView.mount(container);
         clubsView.mount(container);
         replaysView.mount(container);
@@ -4077,120 +4050,41 @@ async function boot() {
         const FOUND_STALL_MS = 15000;
         let foundStallTimer = null;
 
-        // The search clock (2026-12-07). Started by setStake, which
-        // AppShell calls as each search begins; held by setFound;
-        // it stops itself once the screen is no longer showing.
-        let searchStartedAt = 0;
-        let searchClockTimer = null;
-
-        const stopSearchClock = () => {
-            clearTimeout(searchClockTimer);
-            searchClockTimer = null;
-        };
-
-        const showSearchClock = () => {
-            const seconds = Math.max(0,
-                Math.floor((Date.now() - searchStartedAt) / 1000));
-            searchingClock.textContent =
-                `${Math.floor(seconds / 60)}:` +
-                String(seconds % 60).padStart(2, "0");
-        };
-
-        // A chain of one-second timeouts rather than an interval:
-        // each tick books the next only while the screen is showing,
-        // so a hidden search screen costs nothing.
-        const startSearchClock = () => {
-            stopSearchClock();
-            searchStartedAt = Date.now();
-            showSearchClock();
-            const tick = () => {
-                if (searchingEl.style.display === "none") {
-                    searchClockTimer = null;
-                    return;
-                }
-                showSearchClock();
-                searchClockTimer = setTimeout(tick, 1000);
-            };
-            searchClockTimer = setTimeout(tick, 1000);
-        };
-
         // The shape AppShell expects: a status line and an
         // onCancel slot it fills in. setStake and setFound are
         // additive - AppShell probes for them and works without
         // them, which is what keeps its DOM-free tests valid.
+        // Wave 26: every method delegates to ProtoMatchmaking
+        // (radar, clock, seats); the FOUND_STALL escape and
+        // opponent masking stay here, unchanged.
         const searchingView = {
             element: searchingEl,
             onCancel: null,
 
             setStatus(text) {
-                searchingStatus.textContent = text || "";
+                protoMatchmaking.setStatus(text || "");
             },
 
             /** The room the player queued for. */
-            setStake(tier) {
-
-                // Venues carry their own full names since
-                // 2026-12-07 ("DOWNTOWN LONDON"), so no " ROOM".
-                searchingRoom.textContent = tier
-                    ? tier.name
-                    : "";
-
-                // Entry, and what the winner is paid once the fee
-                // is off the pot (2026-12-08) - the same figure the
-                // venue card shows, from the same function.
-                //
-                // Practice (2026-12-13): entryFeeUnits 0 is the free
-                // queue — no stake, no prize, so the entry/winner
-                // line would be a lie. The fee line says so instead.
-                searchingFee.textContent = tier
-                    ? (tier.entryFeeUnits === 0
-                        ? "Free practice · no stake, no prize"
-                        : `Entry ${formatUsdt(tier.entryFeeUnits, { group: true })}` +
-                          ` · winner gets ${formatUsdt(winnerPrizeUnits(tier), { group: true })}` +
-                          ` after the ${platformFeePercentText()} fee`)
-                    : "";
-
-                // A new search: the clock starts again from 0:00 and
-                // the opponent's seat forgets the last name.
-                searchingThem.textContent = "OPPONENT";
-                searchingRatings.textContent = "";
-
-                if (tier) {
-                    startSearchClock();
-                } else {
-                    stopSearchClock();
-                    searchingClock.textContent = "";
-                }
-
+            setStake(tier, modeSize) {
+                protoMatchmaking.setStake(tier, modeSize);
+                clearTimeout(foundStallTimer);
+                foundStallTimer = null;
             },
 
             /**
              * The other seat's username, from the server's
-             * matchmaking:update (AppShell probes for this). Shown
-             * as text, never as markup, and masked (decision 12:
-             * first three characters plus "###") - AppShell masks
-             * before handing it over and maskUsername is
-             * idempotent, so this seat can never show a full
-             * opponent name whoever calls it.
+             * matchmaking:update (AppShell probes for this).
+             * Masked (decision 12: first three characters plus
+             * "###") before it reaches the component -
+             * maskUsername is idempotent, so this seat can
+             * never show a full opponent name whoever calls it.
              */
             setOpponent(name, rating = null, myRating = null) {
-                searchingThem.textContent =
-                    maskUsername(name) || "OPPONENT";
-
-                // Both ratings, as the server sent them with the
-                // seats (2026-12-08). Whole numbers only; anything
-                // else and the line stays empty rather than guess.
-                const theirs = Number.isInteger(rating) ? rating : null;
-                const mine = Number.isInteger(myRating) ? myRating : null;
-
-                searchingRatings.textContent = theirs === null
-                    ? ""
-                    : (mine === null
-                        ? `Their rating ${theirs.toLocaleString("en-US")}`
-                        : `Your rating ${mine.toLocaleString("en-US")}` +
-                          ` · theirs ${theirs.toLocaleString("en-US")}`);
+                protoMatchmaking.setOpponent(
+                    maskUsername(name) || "OPPONENT",
+                    rating, myRating);
             },
-
 
             /**
              * Both seats are filled. Informational only - the
@@ -4200,27 +4094,7 @@ async function boot() {
              */
             setFound(found) {
 
-                searchingTitle.textContent = found
-                    ? "OPPONENT FOUND"
-                    : "FINDING OPPONENT";
-
-                searchingVs.className = found
-                    ? "p3d-search__vs"
-                    : "p3d-search__vs p3d-hidden";
-
-                searchingCard.className = found
-                    ? "p3d-card p3d-over__card p3d-search p3d-search--found"
-                    : "p3d-card p3d-over__card p3d-search";
-
-                if (found === true) {
-                    stopSearchClock();
-                }
-
-                cancelButton.className = found
-                    ? "p3d-btn p3d-btn--secondary p3d-btn--disabled"
-                    : "p3d-btn p3d-btn--secondary";
-
-                cancelButton.disabled = found === true;
+                protoMatchmaking.setFound(found === true);
 
                 // ---- AN OPPONENT WHO NEVER ARRIVES (2026-12-07) ----
                 //
@@ -4239,30 +4113,28 @@ async function boot() {
                 if (found === true) {
                     foundStallTimer = setTimeout(() => {
                         foundStallTimer = null;
-                        cancelButton.className = "p3d-btn p3d-btn--secondary";
-                        cancelButton.disabled = false;
-                        searchingStatus.textContent =
+                        if (protoMatchmaking.cancelButton) {
+                            protoMatchmaking.cancelButton.disabled = false;
+                        }
+                        protoMatchmaking.setStatus(
                             "Your opponent has not connected. " +
-                            "Cancel to get your entry back.";
+                            "Cancel to get your entry back.");
                     }, FOUND_STALL_MS);
                 }
 
             }
         };
 
-        cancelButton.addEventListener("click", () => {
-
-            // Disabled immediately: cancelling twice would emit a
-            // second matchmaking:cancel, which the server treats
-            // as an already-cancelled no-op but which has no
-            // business being sent.
-            cancelButton.disabled = true;
-
+        // The component's Cancel disables itself on tap
+        // (cancelling twice would emit a second
+        // matchmaking:cancel, which the server treats as an
+        // already-cancelled no-op but which has no business
+        // being sent) and hands over to AppShell's slot.
+        protoMatchmaking.onCancel = () => {
             if (typeof searchingView.onCancel === "function") {
                 searchingView.onCancel();
             }
-
-        });
+        };
 
         loginView.mount(container);
         lobbyView.mount(container);
@@ -4298,6 +4170,7 @@ async function boot() {
         viewState.register(VIEW.PROFILE, profileView.element);
         viewState.register(VIEW.WALLET, walletPanel.mount(container));
         viewState.register(VIEW.SHOP, shopView.element);
+        viewState.register(VIEW.VENUES, venuesView.element);
         viewState.register(
             VIEW.LEADERBOARD, leaderboardView.element);
         viewState.register(VIEW.FRIENDS, friendsView.element);
@@ -4342,8 +4215,32 @@ async function boot() {
                 return;
             }
 
-            if (id === "shop") {
+            if (id === "venues") {
+                venuesView.setMode(lobbyView.currentMode().size);
+                viewState.show(VIEW.VENUES);
+                refreshHud();
+                // Real crowd counts, same read the lobby
+                // polls; a failure leaves dashes, never a
+                // remembered crowd.
+                LobbyClient.getActivity()
+                    .then((r) => {
+                        if (r && r.ok &&
+                            Array.isArray(r.tables)) {
+                            venuesView.setActivity(r.tables);
+                            protoMatchmaking.setActivity(
+                                Number.isInteger(r.online)
+                                    ? r.online : null);
+                        }
+                    }).catch(() => {});
+                return;
+            }
+
+            if (id === "shop" || id === "shop-badges") {
                 viewState.show(VIEW.SHOP);
+                if (id === "shop-badges") {
+                    shopView.setTab(2);
+                }
+                shopView.refresh();
                 refreshHud();
                 return;
             }
@@ -4484,6 +4381,20 @@ async function boot() {
                             usdtText: formatUsdt(
                                 r.availableBalance,
                                 { group: true }) });
+                        const usdtText = formatUsdt(
+                            r.availableBalance,
+                            { group: true })
+                            .replace(/\s*USDT$/i, "");
+                        profileView.setBalances(
+                            { usdt: usdtText });
+                        leaderboardView.setBalances(
+                            { usdt: usdtText });
+                        seasonsView.loadedView?.setBalances(
+                            { usdt: usdtText });
+                        venuesView.setBalances(
+                            { usdt: usdtText });
+                        venuesView.setBalance(
+                            r.availableBalance);
                     }
                 }).catch(() => {});
             RewardsClient.me()
@@ -4495,6 +4406,11 @@ async function boot() {
                         currencyHud.setCoins(coins);
                         lobbyView.setCoins(coins);
                         shopView.setBalances({ coins });
+                        profileView.setBalances({ coins });
+                        leaderboardView.setBalances({ coins });
+                        seasonsView.loadedView?.setBalances(
+                            { coins });
+                        venuesView.setBalances({ coins });
                     }
                     // Wave 25 COLLECT wheel state, same read.
                     lobbyView.setRewardsState(
@@ -4578,7 +4494,8 @@ async function boot() {
             [VIEW.NOTIFICATIONS]: "more",
             [VIEW.AFFILIATE]: "more",
             [VIEW.SETTINGS]: "more",
-            [VIEW.CHAT]: "more"
+            [VIEW.CHAT]: "more",
+            [VIEW.VENUES]: "play"
         };
 
         // The menu replaces BACK TO LOBBY on these pages. The buttons
@@ -4587,7 +4504,7 @@ async function boot() {
         for (const page of [profileView, leaderboardView, friendsView,
             walletPanel, tournamentLobbyView, challengesBoard,
             seasonsView, clubsView, replaysView, coachDrillsView,
-            notificationsView]) {
+            notificationsView, venuesView]) {
             if (page && page.backButton && page.backButton.style) {
                 page.backButton.style.display = "none";
             }
@@ -4611,9 +4528,16 @@ async function boot() {
             // Currency HUD: every screen except sign-in, the
             // table (its own HUD) and home (its header is the
             // HUD). Refresh is throttled inside refreshHud.
+            // Wave 26: proto pages carry their own header +
+            // wallet pill; the fixed CurrencyHud bar would
+            // sit on top of it. It stays on the pages with
+            // no pill of their own (friends/clubs/...).
             currencyHud.show(
                 name !== VIEW.LOGIN && name !== VIEW.MATCH &&
-                name !== VIEW.LOBBY);
+                name !== VIEW.LOBBY && name !== VIEW.PROFILE &&
+                name !== VIEW.LEADERBOARD &&
+                name !== VIEW.WALLET && name !== VIEW.SHOP &&
+                name !== VIEW.SEASONS && name !== VIEW.VENUES);
             if (name !== VIEW.LOGIN && name !== VIEW.MATCH) {
                 refreshHud();
             }
@@ -4675,8 +4599,6 @@ async function boot() {
             // startNetworkMatch() parks and drains if the
             // opponent arrives first.
             ensureEngine();
-
-            cancelButton.disabled = false;
 
             searchingView.setFound(false);
             searchingView.setStake(tier);

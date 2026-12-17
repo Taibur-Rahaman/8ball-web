@@ -203,7 +203,7 @@ export default class DepositView {
 
     mount(parent) {
         ensureStyle(this.doc);
-        this.element = this._el("section", "p3d-deposit");
+        this.element = this._el("section", "cut pad c p3d-deposit");
         this.element.setAttribute("aria-label", "Deposit USDT");
         if (parent) parent.appendChild(this.element);
         this.renderForm();
@@ -214,19 +214,19 @@ export default class DepositView {
     renderForm(error = null) {
         const root = this.element;
         root.replaceChildren();
-        root.appendChild(this._el("h2", "p3d-deposit__title", "Deposit USDT · TRC-20"));
+        root.appendChild(this._el("h2", "h p3d-deposit__title", "Deposit USDT · TRC-20"));
         if (this.note) {
-            root.appendChild(this._el("p", "p3d-deposit__note", this.note));
+            root.appendChild(this._el("p", "t sm m p3d-deposit__note", this.note));
         }
 
         // Built first so the amount controls can keep its label in
         // step with what they hold; appended after the note below.
-        const go = this._el("button", "p3d-deposit__primary", this.ctaText());
+        const go = this._el("button", "b l w p3d-deposit__primary", this.ctaText());
         go.type = "button";
         go.addEventListener("click", () => this.open(go));
 
-        const box = this._el("div", "p3d-deposit__amount");
-        const input = this._el("input");
+        const box = this._el("div", "r p3d-deposit__amount");
+        const input = this._el("input", "in");
         input.type = "text";
         input.inputMode = "decimal";
         input.value = Number.isFinite(this._amountUsdt) ? String(this._amountUsdt) : "";
@@ -240,38 +240,40 @@ export default class DepositView {
             this._amountUsdt = Number.isFinite(v) ? v : NaN;
             for (const chip of chips.children) {
                 chip.setAttribute("aria-pressed", String(Number(chip.dataset.v) === v));
+                chip.className = "p3d-deposit__chip" + (Number(chip.dataset.v) === v ? " on" : "");
             }
             go.textContent = this.ctaText();
         });
-        box.append(input, this._el("span", "p3d-deposit__unit", "USDT"));
+        box.append(input, this._el("span", "lb p3d-deposit__unit", "USDT"));
         root.appendChild(box);
 
-        const chips = this._el("div", "p3d-deposit__chips");
+        const chips = this._el("div", "sg p3d-deposit__chips");
         for (const v of [10, 25, 50, 100]) {
             const chip = this._el("button", "p3d-deposit__chip", `${v}`);
             chip.type = "button";
             chip.dataset.v = String(v);
             chip.setAttribute("aria-pressed", String(v === this._amountUsdt));
+            if (v === this._amountUsdt) chip.className += " on";
             chip.addEventListener("click", () => {
                 this._amountUsdt = v;
                 input.value = String(v);
-                for (const c of chips.children) c.setAttribute("aria-pressed", String(c === chip));
+                for (const c of chips.children) { c.setAttribute("aria-pressed", String(c === chip)); c.className = "p3d-deposit__chip" + (c === chip ? " on" : ""); }
                 go.textContent = this.ctaText();
             });
             chips.appendChild(chip);
         }
         root.appendChild(chips);
 
-        root.appendChild(this._el("p", "p3d-deposit__note",
+        root.appendChild(this._el("p", "t sm m p3d-deposit__note",
             `Minimum ${this.minUsdt} USDT. Send USDT on the Tron network (TRC-20) only; `
             + "coins sent on another network cannot be recovered. "
             + "Your balance updates after the network confirms the transfer."));
 
-        if (error) root.appendChild(this._el("p", "p3d-deposit__error", error));
+        if (error) root.appendChild(this._el("p", "t sm p3d-deposit__error", error));
 
         root.appendChild(go);
 
-        const back = this._el("button", "p3d-deposit__ghost", "BACK");
+        const back = this._el("button", "b q p3d-deposit__ghost", "Back");
         back.type = "button";
         back.addEventListener("click", () => this._back());
         root.appendChild(back);
@@ -344,11 +346,11 @@ export default class DepositView {
         const root = this.element;
         const d = this.deposit;
         root.replaceChildren();
-        root.appendChild(this._el("h2", "p3d-deposit__title", "Send exactly"));
+        root.appendChild(this._el("h2", "h p3d-deposit__title", "Send exactly"));
         // payAmount is the provider's figure as a string ("25.0");
         // without it, the intent's own amount (formatUsdt already
         // says "USDT" - this used to print "25 USDT USDT").
-        root.appendChild(this._el("div", "p3d-wallet__total",
+        root.appendChild(this._el("div", "h go p3d-wallet__total",
             d.payAmount ? `${d.payAmount} USDT` : formatUsdt(d.amount)));
 
         const qrBox = this._el("div", "p3d-deposit__qr");
@@ -361,21 +363,21 @@ export default class DepositView {
             qrBox.replaceChildren(this._el("span", "", "QR unavailable"));
         }
 
-        const addr = this._el("div", "p3d-deposit__addr", d.payAddress);
+        const addr = this._el("div", "cut pad t sm p3d-deposit__addr", d.payAddress);
         addr.setAttribute("aria-label", "Deposit address");
         root.appendChild(addr);
 
-        const actions = this._el("div", "p3d-deposit__actions");
-        const copy = this._el("button", "p3d-deposit__ghost", "COPY ADDRESS");
+        const actions = this._el("div", "gd2 p3d-deposit__actions");
+        const copy = this._el("button", "b q w p3d-deposit__ghost", "Copy address");
         copy.type = "button";
         copy.addEventListener("click", async () => {
             try {
                 await navigator.clipboard.writeText(d.payAddress);
-                copy.textContent = "COPIED";
-                this.setTimer(() => { copy.textContent = "COPY ADDRESS"; }, 1500);
+                copy.textContent = "Copied";
+                this.setTimer(() => { copy.textContent = "Copy address"; }, 1500);
             } catch { copy.textContent = "SELECT & COPY"; }
         });
-        const fresh = this._el("button", "p3d-deposit__ghost", "NEW AMOUNT");
+        const fresh = this._el("button", "b q w p3d-deposit__ghost", "New amount");
         fresh.type = "button";
         fresh.addEventListener("click", () => { this._stopPoll(); this.renderForm(); });
         actions.append(copy, fresh);
@@ -386,16 +388,16 @@ export default class DepositView {
             ["Reference", d.reference],
             ["Expires", d.expiresAt ? new Date(d.expiresAt).toLocaleTimeString() : "—"]
         ]) {
-            const row = this._el("div", "p3d-deposit__row");
+            const row = this._el("div", "kv p3d-deposit__row");
             row.append(this._el("span", "", k), this._el("span", "", v));
             root.appendChild(row);
         }
 
         // Where the deposit is, as the server reports it: the steps,
         // then one sentence in a live region for screen readers.
-        const status = this._el("section", "p3d-deposit__status");
+        const status = this._el("section", "cut pad c p3d-deposit__status");
         status.setAttribute("aria-label", "Deposit status");
-        status.appendChild(this._el("div", "p3d-deposit__status-title", "STATUS"));
+        status.appendChild(this._el("div", "lb p3d-deposit__status-title", "Status"));
         this._stepsEl = this._el("ol", "p3d-deposit__steps");
         status.appendChild(this._stepsEl);
         this._stageEl = this._el("div", "p3d-deposit__stage");
@@ -405,7 +407,7 @@ export default class DepositView {
         root.appendChild(status);
         this._paintStage();
 
-        const back = this._el("button", "p3d-deposit__ghost", "BACK TO WALLET");
+        const back = this._el("button", "b q p3d-deposit__ghost", "Back to wallet");
         back.type = "button";
         back.addEventListener("click", () => this._back());
         root.appendChild(back);

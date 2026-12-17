@@ -1,5 +1,6 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { paintBadge } from "./badges.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
 // GLOBAL CHAT VIEW (2026-12-12, Phase 1)
@@ -252,6 +253,27 @@ button.p3d-chat__name {
     .p3d-chat__title { font-size: 28px; }
     .p3d-chat .p3d-btn { min-height: 44px; }
 }
+
+/* Wave 26 A20/B13 world pane: prototype chat. */
+.px.p3d-chat { display:flex; flex-direction:column; }
+.px:not(.P) .pst { display:none; }
+.px .p3d-chat__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; overflow:hidden; }
+.px.p3d-chat--embedded .p3d-chat__card { padding:0; }
+.px .p3d-chat__body { flex:1; min-height:0; display:flex; flex-direction:column; gap:.7em; padding:.2em 1.2em 1.2em; }
+.px.p3d-chat--embedded .p3d-chat__body { padding:.2em .2em .6em; }
+.px .p3d-chat__strip { border:0; border-radius:0; margin:0; font:600 1.3em/1.35 var(--fb); color:var(--go); }
+.px .p3d-chat__list { gap:.7em; padding:.2em .2em .6em; }
+.px .p3d-chat__msg { font:600 1.3em/1.35 var(--fb); }
+.px .p3d-chat__name { color:var(--mu); font:700 1.15em/1 var(--fb); }
+.px .p3d-chat__time { font-size:1.15em; color:var(--mu); }
+.px .p3d-chat__blocks { border:0; border-radius:0; margin:0; font:600 1.3em/1.35 var(--fb); }
+.px .p3d-chat__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
+.px .p3d-chat__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; font:600 1.4em var(--fb); padding:0 1.1em; }
+.px .p3d-chat__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
+.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .gate .p3d-chat__compose { display:none; }
+.px .lkrow { display:none; }
+.px .gate .lkrow { display:flex; }
 `;
 
 function ensureStyle(doc) {
@@ -364,6 +386,8 @@ export default class GlobalChatView {
             embedded = false,
             onNameTap = null,
             onActivity = null,
+            wallet = null,
+            onWallet = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -375,6 +399,9 @@ export default class GlobalChatView {
         this.embedded = embedded === true;
         this.onNameTap = onNameTap;
         this.onActivity = onActivity;
+        this.wallet = wallet;
+        this.onWallet = onWallet;
+        this.level = null;
         this.canPost = true;
         this.minLevel = null;
         this.doc = doc;
@@ -410,58 +437,76 @@ export default class GlobalChatView {
         return node;
     }
 
+    _walletPill() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const pill = el(typeof this.onWallet === "function"
+            ? "button" : "span", "r wm");
+        pill.setAttribute?.("aria-label", "Wallet");
+        pill.type = "button";
+        const w = this.wallet;
+        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+            if (w.usdt !== undefined) {
+                pill.appendChild(el("span", "am u", String(w.usdt)));
+            }
+            if (w.coins !== undefined) {
+                pill.appendChild(el("span", "am", String(w.coins)));
+            }
+        } else {
+            pill.appendChild(el("span", "am", "Wallet"));
+        }
+        if (typeof this.onWallet === "function") {
+            pill.addEventListener("click", () => this.onWallet());
+        }
+        this.walletPill = pill;
+        return pill;
+    }
+
     _build() {
         ensureStyle(this.doc);
+        ensureProtoTheme();
 
         const el = (t, c, x) => this._el(t, c, x);
 
         this.element = el("div", this.embedded
-            ? "p3d-chat p3d-chat--embedded"
-            : "p3d-scrim p3d-scrim--show p3d-chat");
+            ? "px p3d-chat p3d-chat--embedded"
+            : "px ly pg bgx p3d-scrim p3d-scrim--show p3d-chat");
+        if (!this.embedded &&
+                typeof window !== "undefined") {
+            this._unwatchProtoFit = watchProtoFit(this.element);
+        }
         this.card = el("div", "p3d-panel p3d-chat__card");
 
-        const head = el("div", "p3d-chat__head");
-        const titles = el("div");
-        titles.append(
-            el("div", "p3d-chat__eyebrow", "ONE ROOM, EVERY PLAYER"),
-            el("div", "p3d-chat__title", "GLOBAL CHAT")
-        );
-
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
+        const head = el("header", "pt p3d-chat__head");
+        this.backButton = el("button", "bk cut", "\u2039 Back");
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
                 this.onBack();
             }
         });
+        head.append(this.backButton,
+            el("h1", "h p3d-chat__title", "Chat"),
+            el("span", "f1"), this._walletPill());
 
-        this.blockedButton = el("button", "p3d-btn", "BLOCKED");
+        // CoC gate row (prototype): lock + level words. The
+        // server's canPost/minLevel/level paint it in
+        // _applyGate; no level is invented before that.
+        this.gateEl = el("div", "r sb wr");
+        this.gateText = el("span", "t sm m",
+            "World chat");
+        this.blockedButton = el("button",
+            "b q s p3d-btn", "BLOCKED");
         this.blockedButton.type = "button";
         this.blockedButton.addEventListener("click", () => {
             this.toggleBlocks();
         });
+        this.gateEl.append(this.gateText, this.blockedButton);
 
-        const headButtons = el("div");
-        headButtons.append(this.blockedButton, this.backButton);
-        head.append(titles, headButtons);
+        this.stripEl = el("div",
+            "cut pad p3d-chat__strip", NO_CHALLENGE_LINE);
 
-        // Pinned strip: the latest live challenge line from
-        // the server, else the latest system line, else a
-        // pointer at the board. The strip stays because a
-        // challenge card in the scrolling list is buried by
-        // fast chat within seconds; the strip is where a
-        // challenge stays visible. It never promises anything
-        // "coming soon" any more: the cards it shows are real,
-        // posted challenges.
-        this.stripEl = el("div", "p3d-chat__strip", NO_CHALLENGE_LINE);
-
-        // Challenge-card compose entry (2026-12-15): navigates
-        // to the board's compose flow and nothing more - no
-        // challenge is created, no message is sent, by the
-        // tap itself. Hidden until main3d wires the callback,
-        // so it can never render as a dead button.
         this.challengeButton = el(
-            "button", "p3d-btn", "THROW A CHALLENGE");
+            "button", "b y w p3d-btn", "THROW A CHALLENGE");
         this.challengeButton.type = "button";
         this.challengeButton.addEventListener("click", () => {
             if (typeof this.onComposeChallenge === "function") {
@@ -474,25 +519,22 @@ export default class GlobalChatView {
             typeof this.onComposeChallenge === "function" ? "" : "none";
         this.challengeRow = challengeRow;
 
-        // Blocked-players panel, hidden until the BLOCKED
-        // button opens it. Usernames only - the client never
-        // sees a user id, so there is nothing here to leak.
-        this.blocksEl = el("div", "p3d-chat__blocks");
+        this.blocksEl = el("div", "cut pad p3d-chat__blocks");
         this.blocksEl.style.display = "none";
         this.blocksListEl = el("div");
         this.blocksEl.appendChild(this.blocksListEl);
 
-        this.listEl = el("div", "p3d-chat__list");
+        this.listEl = el("div", "msgs p3d-chat__list");
         this.listEl.setAttribute?.("aria-live", "off");
 
-        this.newButton = el("button", "p3d-btn p3d-chat__new", "New messages ↓");
+        this.newButton = el("button",
+            "b q s p3d-btn p3d-chat__new", "New messages \u2193");
         this.newButton.type = "button";
         this.newButton.style.display = "none";
         this.newButton.addEventListener("click", () => {
             this._scrollToBottom();
             this._setUnseen(0);
         });
-
         this.listEl.addEventListener("scroll", () => {
             if (this._isNearBottom()) {
                 this._setUnseen(0);
@@ -502,11 +544,13 @@ export default class GlobalChatView {
         this.statusEl = el("div", "p3d-chat__status");
         this.statusEl.setAttribute?.("aria-live", "polite");
 
-        const compose = el("div", "p3d-chat__compose");
-        this.input = el("input", "p3d-chat__input");
+        const compose = el("div", "cin p3d-chat__compose");
+        this.input = el("input", "in p3d-chat__input");
         this.input.type = "text";
-        this.input.placeholder = "Message everyone… (max 200 characters)";
-        this.input.setAttribute?.("aria-label", "Message Global Chat");
+        this.input.placeholder =
+            "Message World chat\u2026 (max 200 characters)";
+        this.input.setAttribute?.("aria-label",
+            "Message World chat");
         this.input.setAttribute?.("autocomplete", "off");
         this.input.setAttribute?.("maxlength", "200");
         this.input.addEventListener("keydown", (event) => {
@@ -514,20 +558,30 @@ export default class GlobalChatView {
                 this.send(this.input.value);
             }
         });
-
-        this.sendButton = el("button", "p3d-btn", "SEND");
+        this.sendButton = el("button", "b l p3d-btn", "SEND");
         this.sendButton.type = "button";
-        this.sendButton.addEventListener("click", () => this.send(this.input.value));
-
+        this.sendButton.setAttribute?.("aria-label", "Send");
+        this.sendButton.addEventListener("click",
+            () => this.send(this.input.value));
         compose.append(this.input, this.sendButton);
+        this.composeEl = compose;
+
+        this.lockRow = el("div", "lkrow cut pad r");
+        this.lockText = el("span", "t f1",
+            "Reach the level gate to post in World chat. " +
+            "You can still read it.");
+        this.lockRow.append(el("span", "h go", "\u1f512"),
+            this.lockText);
 
         if (this.embedded) {
             head.style.display = "none";
         }
-        this.card.append(
-            head, this.stripEl, this.challengeRow, this.blocksEl,
-            this.listEl, this.newButton,
-            this.statusEl, compose);
+        const body = el("div", "p3d-chat__body");
+        body.append(this.gateEl, this.stripEl, challengeRow,
+            this.blocksEl, this.listEl, this.newButton,
+            this.statusEl, compose, this.lockRow);
+        this.bodyEl = body;
+        this.card.append(head, body);
         this.element.appendChild(this.card);
     }
 
@@ -627,6 +681,25 @@ export default class GlobalChatView {
         }
         if (payload && Number.isFinite(payload.minLevel)) {
             this.minLevel = payload.minLevel;
+        }
+        if (payload && Number.isFinite(payload.level)) {
+            this.level = payload.level;
+        }
+        if (this.gateText) {
+            const gate = this.minLevel || 3;
+            this.gateText.textContent =
+                `\u1f512 World chat opens at level ${gate}.` +
+                (this.level !== null
+                    ? ` You are level ${this.level}.` : "");
+        }
+        if (this.lockText) {
+            this.lockText.textContent =
+                `Reach level ${this.minLevel || 3} to post ` +
+                "in World chat. You can still read it.";
+        }
+        if (this.bodyEl) {
+            this.bodyEl.className = "p3d-chat__body" +
+                (this.canPost ? "" : " gate");
         }
         if (this.input) {
             this.input.disabled = !this.canPost;
@@ -835,12 +908,13 @@ export default class GlobalChatView {
         }
         if (!blocks.length) {
             this.blocksEl.className =
-                "p3d-chat__blocks p3d-chat__blocks--empty";
+                "cut pad p3d-chat__blocks " +
+                "p3d-chat__blocks--empty";
             this.blocksListEl.textContent =
                 "Nobody blocked — players you block won't show up in your chat.";
             return;
         }
-        this.blocksEl.className = "p3d-chat__blocks";
+        this.blocksEl.className = "cut pad p3d-chat__blocks";
         for (const entry of blocks) {
             const row = this._el("div", "p3d-chat__blockrow");
             row.append(this._el("span", null, entry.username || "Player"));
@@ -911,7 +985,8 @@ export default class GlobalChatView {
         if (latestChallenge) {
             this.stripEl.textContent = latestChallenge.body;
             this.stripEl.className =
-                "p3d-chat__strip p3d-chat__strip--challenge";
+                "cut pad p3d-chat__strip " +
+                "p3d-chat__strip--challenge";
             return;
         }
         // Winning cards shared the system strip slot when they
@@ -922,7 +997,7 @@ export default class GlobalChatView {
         this.stripEl.textContent = latest
             ? latest.body
             : NO_CHALLENGE_LINE;
-        this.stripEl.className = "p3d-chat__strip" +
+        this.stripEl.className = "cut pad p3d-chat__strip" +
             (latest ? " p3d-chat__strip--system" : "");
     }
 
@@ -969,22 +1044,44 @@ export default class GlobalChatView {
     }
 
     _messageNode(message) {
-        // §6: kind 'winning' since 065; legacy system/WINNER:
+        // \u00a76: kind 'winning' since 065; legacy system/WINNER:
         // rows render as the same gold card (isWinningCardMessage).
         const isWinningCard = isWinningCardMessage(message);
-        const node = this._el("div",
-            "p3d-chat__msg" +
-            (message.kind === "system" ? " p3d-chat__msg--system" : "") +
-            (message.kind === "challenge" ? " p3d-chat__msg--challenge" : "") +
-            (isWinningCard ? " p3d-chat__msg--winning" : ""));
-        if (message.kind === "system" || message.kind === "winning") {
+        if (message.kind === "system" &&
+                !isWinningCard) {
+            return this._el("div",
+                "sys p3d-chat__msg p3d-chat__msg--system",
+                message.body);
+        }
+        if (message.kind === "winning" || isWinningCard) {
+            const node = this._el("div",
+                "cut gd pad p3d-chat__msg " +
+                "p3d-chat__msg--winning");
             node.textContent = message.body;
             return node;
         }
+        if (message.kind === "challenge") {
+            const node = this._el("div",
+                "cut gd pad r wr p3d-chat__msg " +
+                "p3d-chat__msg--challenge");
+            node.append(
+                this._el("span", "who p3d-chat__name",
+                    `${message.username || "Player"}: `),
+                this._el("span", "t", message.body));
+            return node;
+        }
+        const node = this._el("div", "msg p3d-chat__msg");
+        const av = this._el("span", "cut avw",
+            (message.username || "P").slice(0, 1).toUpperCase());
+        av.style = av.style || {};
+        av.style["--s"] = "3.2em";
+        av.style.textAlign = "center";
+        const col = this._el("div", "c");
         const tappable = message.kind === "message" &&
             typeof this.onNameTap === "function" && message.username;
         const name = this._el(tappable ? "button" : "span",
-            "p3d-chat__name", `${message.username || "Player"}: `);
+            "who p3d-chat__name",
+            `${message.username || "Player"}: `);
         if (tappable) {
             name.type = "button";
             name.setAttribute?.("aria-label",
@@ -993,44 +1090,45 @@ export default class GlobalChatView {
                 this.onNameTap({ username: message.username });
             });
         }
-        const body = this._el("span", null, message.body);
-        // Featured badge chip beside the name (plan §3,
-        // Wave 4): the author's slot-1 badge, cosmetic;
-        // absent/unknown draws nothing. Player speech only -
-        // system lines returned above, challenge cards are
-        // server speech with a null badge.
+        const whoRow = this._el("span", "r wr");
+        whoRow.appendChild(name);
+        // Featured badge chip beside the name (plan \u00a73,
+        // Wave 4): cosmetic; absent/unknown draws nothing.
         if (message.kind === "message" && message.featuredBadge) {
             const chip = this._el(
                 "span", "p3d-chat__featured-badge");
             if (paintBadge(chip, message.featuredBadge)) {
-                node.append(chip);
+                whoRow.appendChild(chip);
             }
         }
-        node.append(name, body);
         if (message.createdAt) {
             const time = new Date(message.createdAt);
             if (!Number.isNaN(time.getTime())) {
-                node.append(this._el("span", "p3d-chat__time",
+                whoRow.appendChild(this._el(
+                    "span", "p3d-chat__time",
                     time.toLocaleTimeString([], {
                         hour: "2-digit", minute: "2-digit"
                     })));
             }
         }
-        // Player speech only: system lines, challenge cards and
-        // winning cards are server speech and cannot be
-        // reported or blocked.
-        // The view does not know who the signed-in player is,
-        // so it offers the actions on every player message and
-        // lets the server refuse your own - the status line
-        // says why.
+        col.append(whoRow,
+            this._el("span", "bub", message.body));
+        node.append(av, col);
+        // Player speech only: server speech cannot be
+        // reported or blocked. The view does not know who
+        // the signed-in player is, so it offers the actions
+        // on every player message and lets the server refuse
+        // your own - the status line says why.
         if (message.kind === "message") {
             const actions = this._el("span", "p3d-chat__actions");
-            const report = this._el("button", "p3d-chat__mini", "Report");
+            const report = this._el("button",
+                "b q s p3d-chat__mini", "Report");
             report.type = "button";
             report.addEventListener("click", () => {
                 this.report(message.id);
             });
-            const block = this._el("button", "p3d-chat__mini", "Block");
+            const block = this._el("button",
+                "b q s p3d-chat__mini", "Block");
             block.type = "button";
             block.addEventListener("click", () => {
                 this.block(message.username);

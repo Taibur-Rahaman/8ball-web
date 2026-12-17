@@ -15,46 +15,27 @@
 // Taps only ask to navigate, by id.
 
 import { formatUsdt } from "../../shared/money.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import {
+    ensureProtoExtraCss, protoEl, protoIcon, protoGlyph
+} from "./HomeView.js";
 
 const STYLE_ID = "pool3d-hud-style";
 
 const CSS = `
-.p3d-hud {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 45;
-    display: none; align-items: center; gap: 8px;
-    padding: calc(6px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
-    background: linear-gradient(180deg, rgba(7,9,6,0.96), rgba(7,9,6,0.82));
-    border-bottom: 1px solid rgba(243,198,73,0.28);
-}
+.p3d-hud { position: fixed; top: 0; left: 0; right: 0; z-index: 45;
+    display: none; align-items: center; gap: .8em;
+    padding: calc(.6em + env(safe-area-inset-top))
+        max(1em, env(safe-area-inset-right)) .6em
+        max(1em, env(safe-area-inset-left));
+    background: linear-gradient(180deg, rgba(7,9,6,.96),
+        rgba(7,9,6,.82));
+    border-bottom: 1px solid var(--ll); }
 .p3d-hud--show { display: flex; }
 .p3d-hud__spacer { flex: 1 1 auto; }
-.p3d-hud__chip, .p3d-hud__icon-btn, .p3d-hud__identity {
-    display: inline-flex; align-items: center; gap: 6px;
-    min-height: 40px; padding: 4px 10px; border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.18);
-    background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.92);
-    font: 700 12px/1 system-ui, sans-serif; letter-spacing: 0.04em;
-    cursor: pointer; -webkit-tap-highlight-color: transparent;
-}
-.p3d-hud__chip--usdt { border-color: #28a745; background: linear-gradient(180deg,#153e1b,#0a220e); color: #3ddc6b; }
-.p3d-hud__chip--coins { border-color: rgba(243,198,73,0.6); color: var(--p3d-gold, #e9c877); }
-.p3d-hud__plus { font-weight: 800; opacity: 0.85; }
-.p3d-hud__avatar {
-    width: 28px; height: 28px; border-radius: 50%; flex: 0 0 auto;
-    display: inline-flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 35% 30%, #3a3a3a, #101010);
-    border: 2px solid rgba(243,198,73,0.65); color: #fff; font-size: 12px;
-}
-.p3d-hud__level { opacity: 0.85; font-size: 11px; }
-.p3d-hud__icon-btn { position: relative; padding: 4px 9px; }
-.p3d-hud__icon { width: 20px; height: 20px; display: inline-flex; }
-.p3d-hud__icon svg { width: 100%; height: 100%; display: block; }
-.p3d-hud__badge {
-    position: absolute; top: -4px; right: -4px; min-width: 18px;
-    padding: 1px 5px; border-radius: 999px; background: #d93b3b;
-    color: #fff; font-size: 10px; font-weight: 800; text-align: center;
-}
+.p3d-hud__badge { position: absolute; right: -.2em; top: -.2em; }
 .p3d-hud__badge--hidden { display: none; }
+.p3d-hud .ib { position: relative; }
 @media (max-width: 520px) { .p3d-hud__level { display: none; } }
 `;
 
@@ -92,74 +73,97 @@ export default class CurrencyHud {
         this.visible = false;
         this.element = null;
         if (!doc) return;
+        ensureProtoTheme();
+        ensureProtoExtraCss(doc);
         ensureStyle(doc);
-        const el = (t, c, x) => {
-            const n = doc.createElement(t);
-            if (c) n.className = c;
-            if (x !== undefined) n.textContent = x;
-            return n;
-        };
+        const el = (t, c, kids, opts) =>
+            protoEl(doc, t, c, kids, opts);
         const go = (id) => () => {
             if (typeof this.onNavigate === "function") {
                 this.onNavigate(id);
             }
         };
-        this.element = el("div", "p3d-hud");
-        this.element.setAttribute?.("aria-label", "Balance and mail");
+        // Wave 26: prototype top-bar pills on sub-pages.
+        this.element = el("div", "px hud p3d-hud");
+        this.element.setAttribute?.(
+            "aria-label", "Balance and mail");
 
-        this.identityButton = el("button", "p3d-hud__identity");
-        this.identityButton.type = "button";
-        this.identityButton.setAttribute?.("aria-label", "Your profile");
-        this.avatarEl = el("span", "p3d-hud__avatar", "8");
-        this.levelEl = el("span", "p3d-hud__level", "");
-        this.identityButton.append(this.avatarEl, this.levelEl);
-        this.identityButton.addEventListener("click", go("profile"));
+        this.avatarEl = el("span", "px-av", "8");
+        this.levelEl = el("span", "h lm p3d-hud__level", "",
+            { style: { "--z": "1.25em" } });
+        this.identityButton = el("button", "prof p3d-hud__identity", [
+            el("span", "avx", [
+                el("span", "cut avw", [this.avatarEl],
+                    { style: { "--s": "4.4em" } })
+            ]),
+            this.levelEl
+        ], {
+            type: "button", ariaLabel: "Your profile",
+            on: { click: go("profile") }
+        });
 
-        this.usdtButton = el("button", "p3d-hud__chip p3d-hud__chip--usdt");
-        this.usdtButton.type = "button";
-        this.usdtButton.setAttribute?.("aria-label", "USDT balance, open wallet");
-        this.usdtEl = el("span", "p3d-hud__amount", "— USDT");
-        this.usdtButton.append(this.usdtEl,
-            el("span", "p3d-hud__plus", "+"));
-        this.usdtButton.addEventListener("click", go("wallet"));
+        const pill = (icon, label, amountClass, goId,
+            aria) => {
+            const amount = el("span",
+                `h ${amountClass} p3d-hud__amount`,
+                label === "USDT" ? "— USDT" : "— Coins",
+                { style: { "--z": "1.9em" } });
+            const button = el("button",
+                "pill cut p3d-hud__chip", [
+                    protoIcon(doc, icons, icon, 2.8),
+                    el("span", "c f1", [
+                        el("span", "lb", label), amount
+                    ], { style: { "--g": ".3em" } }),
+                    el("span", "pls p3d-hud__plus",
+                        [protoGlyph(doc, "plus", 16, 2.6)])
+                ], {
+                    type: "button", ariaLabel: aria,
+                    on: { click: go(goId) }
+                });
+            return { button, amount };
+        };
+        const usdt = pill("coin", "USDT", "go", "wallet",
+            "USDT balance, open wallet");
+        this.usdtButton = usdt.button;
+        this.usdtButton.className += " p3d-hud__chip--usdt";
+        this.usdtEl = usdt.amount;
+        const coins = pill("chip", "Coins", "", "shop",
+            "Coins balance, open shop");
+        this.coinsButton = coins.button;
+        this.coinsButton.className += " p3d-hud__chip--coins";
+        this.coinsEl = coins.amount;
 
-        this.coinsButton = el("button", "p3d-hud__chip p3d-hud__chip--coins");
-        this.coinsButton.type = "button";
-        this.coinsButton.setAttribute?.("aria-label", "Coins balance, open shop");
-        this.coinsEl = el("span", "p3d-hud__amount", "— Coins");
-        this.coinsButton.append(this.coinsEl,
-            el("span", "p3d-hud__plus", "+"));
-        this.coinsButton.addEventListener("click", go("shop"));
-
-        this.mailButton = el("button", "p3d-hud__icon-btn");
-        this.mailButton.type = "button";
-        this.mailButton.setAttribute?.("aria-label", "Mail and notifications");
-        const mailIcon = el("span", "p3d-hud__icon");
-        mailIcon.setAttribute?.("aria-hidden", "true");
-        if (icons.mail) mailIcon.innerHTML = icons.mail;
-        this.badgeEl = el("span", "p3d-hud__badge p3d-hud__badge--hidden", "");
-        this.mailButton.append(mailIcon, this.badgeEl);
-        this.mailButton.addEventListener("click", go("notifications"));
-
-        this.settingsButton = el("button", "p3d-hud__icon-btn");
-        this.settingsButton.type = "button";
-        this.settingsButton.setAttribute?.("aria-label", "Settings");
-        const gearIcon = el("span", "p3d-hud__icon");
-        gearIcon.setAttribute?.("aria-hidden", "true");
-        if (icons.settings) gearIcon.innerHTML = icons.settings;
-        this.settingsButton.appendChild(gearIcon);
-        this.settingsButton.addEventListener("click", go("settings"));
+        this.badgeEl = el("span",
+            "bdg p3d-hud__badge p3d-hud__badge--hidden", "");
+        this.mailButton = el("button",
+            "ib cut p3d-hud__icon-btn", [
+                protoIcon(doc, icons, "mail", 3.2),
+                this.badgeEl
+            ], {
+                type: "button",
+                ariaLabel: "Mail and notifications",
+                on: { click: go("notifications") }
+            });
+        this.settingsButton = el("button",
+            "ib cut p3d-hud__icon-btn",
+            [protoIcon(doc, icons, "gear", 3.2)], {
+                type: "button", ariaLabel: "Settings",
+                on: { click: go("settings") }
+            });
 
         this.element.append(this.identityButton,
-            el("span", "p3d-hud__spacer"),
+            el("span", "f1 sp p3d-hud__spacer"),
             this.usdtButton, this.coinsButton,
             this.mailButton, this.settingsButton);
+        if (typeof window !== "undefined") {
+            watchProtoFit(this.element);
+        }
     }
 
     show(visible) {
         this.visible = visible === true;
         if (this.element) {
-            this.element.className = "p3d-hud" +
+            this.element.className = "px hud p3d-hud" +
                 (this.visible ? " p3d-hud--show" : "");
         }
     }
@@ -197,7 +201,7 @@ export default class CurrencyHud {
         if (!this.badgeEl) return;
         const text = hudBadgeText(count);
         this.badgeEl.textContent = text;
-        this.badgeEl.className = "p3d-hud__badge" +
+        this.badgeEl.className = "bdg p3d-hud__badge" +
             (text ? "" : " p3d-hud__badge--hidden");
         this.mailButton?.setAttribute?.("aria-label", text
             ? `Mail and notifications, ${count} unread`

@@ -10,6 +10,17 @@ import {
 import { GROUP } from "../game/GameState.js";
 
 import { TURN_PHASE, SHOT_CLOCK_WARNING_SECONDS } from "../network/TurnClock.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 // ============================================================
 // GAMEPLAY HUD
@@ -1036,6 +1047,239 @@ const CSS = `
     line-height: 1.5;
     opacity: 0.32;
 }
+
+/* ===== Wave 26 B4/B21: prototype match HUD around the canvas.
+   Anchors, hit areas and every handler are unchanged; only the
+   surfaces become the prototype's cut panels (.pbar/.clock/.ib),
+   pause menu and reconnect card. ===== */
+.px.p3d-hud {
+    font-family: "Barlow", system-ui, sans-serif; color: #EDEFE8;
+}
+.px.p3d-hud .p3d-player {
+    border: 0; border-radius: 0;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px),
+        calc(100% - 10px) 100%, 0 100%, 0 10px);
+    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+    backdrop-filter: none;
+}
+.px.p3d-hud .p3d-player--active {
+    background: linear-gradient(180deg, #1b2812, #0B0E0A);
+    box-shadow: inset 0 0 0 1px #C6FF5A,
+        0 0 22px rgba(198,255,90,0.22);
+}
+.px.p3d-hud .p3d-player__avatar {
+    border-radius: 0;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
+        calc(100% - 6px) 100%, 0 100%, 0 6px);
+    background: radial-gradient(circle at 50% 30%, #22301a, #0B0E0A 75%);
+    border: 0; box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+    color: #C6FF5A;
+    font-family: "Barlow Condensed", sans-serif;
+}
+.px.p3d-hud .p3d-player__name {
+    font: 700 15px/1.15 "Barlow", system-ui, sans-serif;
+    letter-spacing: 0; color: #EDEFE8;
+}
+.px.p3d-hud .p3d-player__group,
+.px.p3d-hud .p3d-player__turn,
+.px.p3d-hud .p3d-player__eight {
+    font-family: "Barlow Condensed", sans-serif; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C;
+}
+.px.p3d-hud .p3d-player--active .p3d-player__group,
+.px.p3d-hud .p3d-player__turn { color: #C6FF5A; }
+.px.p3d-hud .p3d-player__eight--ready { color: #C6FF5A; }
+.px.p3d-hud .p3d-player__partner-badge {
+    border-radius: 2px; border-color: rgba(247,210,80,0.5);
+    color: #F7D250;
+}
+/* Prototype .clock: conic ring, number centred. The label sits
+   under the number inside the ring. */
+.px.p3d-hud .p3d-turnclock {
+    width: 64px; height: 64px; padding: 0; border: 0;
+    border-radius: 50%; display: grid; place-content: center;
+    background: conic-gradient(#C6FF5A var(--left, 70%),
+        rgba(237,239,232,0.14) 0);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+}
+.px.p3d-hud .p3d-turnclock::before {
+    content: ""; position: absolute; inset: 5px;
+    border-radius: 50%; background: #0a0d09;
+}
+.px.p3d-hud .p3d-turnclock__value,
+.px.p3d-hud .p3d-turnclock__label { position: relative; }
+.px.p3d-hud .p3d-turnclock__value {
+    font: 900 26px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+}
+.px.p3d-hud .p3d-turnclock__label {
+    font: 700 8px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.08em; color: #A3AC9C; opacity: 1;
+}
+.px.p3d-hud .p3d-turnclock--urgent {
+    background: conic-gradient(#FF7A7A var(--left, 70%),
+        rgba(237,239,232,0.14) 0);
+    color: #FF7A7A;
+}
+.px.p3d-hud .p3d-turnclock--urgent .p3d-turnclock__value {
+    color: #FF7A7A;
+}
+@media (max-width: 900px) {
+    .px.p3d-hud .p3d-turnclock { width: 52px; height: 52px; }
+    .px.p3d-hud .p3d-turnclock__value { font-size: 20px; }
+}
+/* Prototype .ib pause button + .b buttons, scoped to the HUD. */
+.px.p3d-hud .p3d-btn {
+    border: 0; border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: rgba(198,255,90,0.09); color: #C6FF5A;
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+    font: 800 15px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    min-height: 44px; padding: 0 18px;
+}
+.px.p3d-hud .p3d-btn:hover { filter: brightness(1.12); background: rgba(198,255,90,0.14); }
+.px.p3d-hud .p3d-btn--secondary {
+    background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%,
+        #9BE22D 84%, #78B81C 84%, #3B5F0C);
+    color: #0B0F05; box-shadow: none; padding-bottom: 5px;
+}
+.px.p3d-hud .p3d-btn--danger {
+    background: rgba(255,122,122,0.08); color: #FF7A7A;
+    box-shadow: inset 0 0 0 1px rgba(255,122,122,0.5);
+}
+.px.p3d-hud .p3d-hud__exit,
+.px.p3d-hud .p3d-hud__tournament {
+    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    color: #EDEFE8;
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+}
+/* Bottom match line / prize / strip / banner / spectator. */
+.px.p3d-hud .p3d-strip,
+.px.p3d-hud .p3d-spectator,
+.px.p3d-hud .p3d-hud__prize {
+    border: 0; border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: rgba(5,6,5,0.86);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+    color: #EDEFE8;
+    font-family: "Barlow Condensed", sans-serif;
+    letter-spacing: 0.05em; text-transform: uppercase;
+}
+.px.p3d-hud .p3d-strip--bad { color: #FF7A7A; }
+.px.p3d-hud .p3d-hud__prize-amount { color: #F7D250; }
+.px.p3d-hud .p3d-banner__title {
+    font: 900 clamp(20px, 2.4vw, 34px)/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.03em; text-transform: uppercase;
+    text-shadow: 0 1px 0 #9BE22D, 0 2px 0 #78B81C,
+        0 10px 22px rgba(0,0,0,0.7);
+}
+.px.p3d-hud .p3d-banner--bad .p3d-banner__title {
+    color: #FF7A7A; text-shadow: 0 8px 22px rgba(0,0,0,0.7);
+}
+.px.p3d-hud .p3d-banner--good .p3d-banner__title { color: #C6FF5A; }
+.px.p3d-hud .p3d-banner--neutral .p3d-banner__title { color: #EDEFE8; }
+.px.p3d-hud .p3d-groupcall,
+.px.p3d-hud .p3d-mobile-balls {
+    border: 0; border-radius: 0;
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px),
+        calc(100% - 14px) 100%, 0 100%, 0 14px);
+    background: linear-gradient(180deg, #141b11, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42),
+        0 18px 50px rgba(0,0,0,0.6);
+}
+.px.p3d-hud .p3d-groupcall__row {
+    border-radius: 0; background: rgba(237,239,232,0.05);
+}
+.px.p3d-hud .p3d-groupcall__row--mine {
+    background: linear-gradient(90deg, rgba(198,255,90,0.24),
+        rgba(198,255,90,0.04));
+    box-shadow: inset 2px 0 0 #C6FF5A;
+}
+/* Pause menu / game-over dialog (.dlg) and its rows. */
+.px.p3d-hud .p3d-over { background: rgba(2,3,2,0.74); }
+.px.p3d-hud .p3d-over__card {
+    border: 0; border-radius: 0; text-align: left;
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px),
+        calc(100% - 16px) 100%, 0 100%, 0 16px);
+    background: linear-gradient(180deg, #141b11, #0B0E0A 130px);
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42),
+        0 18px 50px rgba(0,0,0,0.6);
+    color: #EDEFE8;
+}
+.px.p3d-hud .p3d-exit__title,
+.px.p3d-hud .p3d-over__winner {
+    font: 800 clamp(24px, 2.4vw, 34px)/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.03em; text-transform: uppercase; color: #EDEFE8;
+}
+.px.p3d-hud .p3d-exit__body { color: #A3AC9C; opacity: 1; }
+.px.p3d-hud .p3d-exit__stake { color: #F7D250; }
+.p3d-pause__note {
+    margin-top: 12px; padding: 10px 12px;
+    border-left: 2px solid #C6FF5A;
+    background: rgba(198,255,90,0.07); color: #dcefb9;
+    font: 600 13px/1.4 "Barlow", system-ui, sans-serif;
+}
+.p3d-pause__rows { margin-top: 6px; }
+.p3d-pause__row {
+    display: flex; justify-content: space-between;
+    align-items: center; gap: 14px; padding: 10px 0;
+    border-bottom: 1px solid rgba(237,239,232,0.16);
+}
+.p3d-pause__row:last-child { border-bottom: 0; }
+.p3d-pause__label { display: flex; flex-direction: column; gap: 2px; }
+.p3d-pause__name {
+    font: 700 15px/1.15 "Barlow", system-ui, sans-serif; color: #EDEFE8;
+}
+.p3d-pause__sub { font: 600 12px/1.3 "Barlow", system-ui, sans-serif;
+    color: #A3AC9C; }
+.p3d-pause__value {
+    font: 800 17px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
+    text-transform: uppercase; letter-spacing: 0.03em;
+}
+.px.p3d-hud .p3d-pause__sw { flex: none; }
+.px.p3d-hud .p3d-pause__sw[disabled] { opacity: 0.45; cursor: not-allowed; }
+/* Reconnect card (prototype match-reconnect, banner form: the
+   HUD is told a state, not a countdown, so no timer is faked). */
+.px.p3d-hud .p3d-connection {
+    position: absolute; z-index: 40; pointer-events: none;
+    top:calc(8px + env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px;
+    max-width: calc(100vw - 24px); padding: 12px 18px;
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px),
+        calc(100% - 12px) 100%, 0 100%, 0 12px);
+    background: linear-gradient(180deg, #241616, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(255,122,122,0.5),
+        0 18px 50px rgba(0,0,0,0.6);
+    color: #EDEFE8; text-align: left;
+}
+.p3d-connection__glyph { color: #FF7A7A; font-size: 22px; line-height: 1; }
+.p3d-connection__title {
+    display: block;
+    font: 800 22px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.03em; text-transform: uppercase;
+}
+.p3d-connection__sub {
+    display: block; margin-top: 3px;
+    font: 600 12px/1.3 "Barlow", system-ui, sans-serif; color: #A3AC9C;
+}
+/* Spectate note (B21): watcher-only line under the pill. */
+.p3d-watchnote {
+    position: absolute; left: var(--pad);
+    bottom: calc(var(--pad) + 44px); z-index: 5;
+    display: none; max-width: min(320px, 70vw);
+    padding: 8px 12px; pointer-events: none;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: rgba(5,6,5,0.86);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+    font: 600 12px/1.35 "Barlow", system-ui, sans-serif;
+    color: #A3AC9C;
+}
+.px.p3d-hud--watching .p3d-watchnote { display: block; }
 `;
 
 // How long a shot banner stays up.
@@ -1144,6 +1388,10 @@ export default class GameplayHUD {
         // tournament, a socket or a match.
         this.onTournament = options.onTournament || null;
         this.onExit = options.onExit || null;
+        // Pause-menu switches (Wave 26 B4): wired only when the
+        // app hands a callback; without one the switch is
+        // honestly disabled rather than a dead control.
+        this.pauseOptions = options.pause || null;
 
         // A practice game against the computer, or null (see
         // setPracticeMode).
@@ -1158,11 +1406,12 @@ export default class GameplayHUD {
             return;
         }
 
+        ensureProto();
         ensureStyle();
 
         this.container = container;
 
-        this.root = el("div", "p3d-hud p3d-hud--inactive");
+        this.root = el("div", "px p3d-hud p3d-hud--inactive");
 
         this._buildPlayers();
         this._buildMobileBallPanel();
@@ -1744,6 +1993,12 @@ export default class GameplayHUD {
         this._watcherCount = 0;
         this.root.appendChild(this.spectatorEl);
 
+        // Prototype B21 spectate line, watcher-only (CSS gates
+        // it on the watching class setWatchMode already owns).
+        this.watchNoteEl = el("div", "p3d-watchnote",
+            "You're watching. You can't affect the match.");
+        this.root.appendChild(this.watchNoteEl);
+
     }
 
     /**
@@ -2001,6 +2256,77 @@ export default class GameplayHUD {
         card.appendChild(this.exitBodyEl);
         this.exitStakeEl = el("div", "p3d-exit__stake", "");
         card.appendChild(this.exitStakeEl);
+
+        // Prototype match-pause: the clock keeps running, the
+        // three switches, and the rules rows. A switch with no
+        // app callback behind it is disabled, never decorative.
+        card.appendChild(el("div", "p3d-pause__note",
+            "The table keeps running. Your shot clock does " +
+            "not stop while this menu is open."));
+        const pauseRows = el("div", "p3d-pause__rows");
+        const pause = this.pauseOptions || {};
+        this.pauseSwitches = {};
+        for (const [key, name, sub] of [
+            ["sound", "Sound", ""],
+            ["music", "Music", ""],
+            ["longPress", "Long press to shoot",
+                "Stops accidental shots"]
+        ]) {
+            const row = el("div", "p3d-pause__row");
+            const label = el("span", "p3d-pause__label");
+            label.appendChild(el("span", "p3d-pause__name", name));
+            if (sub) {
+                label.appendChild(el("span", "p3d-pause__sub", sub));
+            }
+            const sw = el("button", "sw p3d-pause__sw");
+            sw.type = "button";
+            sw.setAttribute?.("role", "switch");
+            sw.setAttribute?.("aria-label", name);
+            const on = pause[key] === true;
+            sw.classList?.toggle("on", on);
+            sw.setAttribute?.("aria-checked", String(on));
+            const handlerName =
+                "on" + key[0].toUpperCase() + key.slice(1);
+            if (typeof pause[handlerName] !== "function") {
+                sw.disabled = true;
+                sw.setAttribute?.("title",
+                    "Not available in this build");
+            }
+            // Reads pauseOptions live: main3d hands the real
+            // settings prefs in after construction
+            // (setPauseOptions), so the sheet built here must
+            // not capture a stale handler.
+            sw.addEventListener("click", () => {
+                const live = this.pauseOptions || {};
+                const handler = live[handlerName];
+                if (typeof handler !== "function") return;
+                const next = !sw.classList.contains("on");
+                if (handler(next) !== false) {
+                    sw.classList.toggle("on", next);
+                    sw.setAttribute?.(
+                        "aria-checked", String(next));
+                }
+            });
+            this.pauseSwitches[key] = sw;
+            row.append(label, sw);
+            pauseRows.appendChild(row);
+        }
+        for (const [name, value] of [
+            ["Rules", "8-ball, call pocket"],
+            ["Shot clock", null],
+            ["Ball in hand", "Move it freely"]
+        ]) {
+            const row = el("div", "p3d-pause__row");
+            row.appendChild(el("span", "p3d-pause__name", name));
+            const v = el("span", "p3d-pause__value",
+                value || "—");
+            if (value === null) {
+                this.pauseClockEl = v;
+            }
+            row.appendChild(v);
+            pauseRows.appendChild(row);
+        }
+        card.appendChild(pauseRows);
         const buttons = el("div", "p3d-over__buttons");
         const stay = el("button", "p3d-btn p3d-btn--secondary", "KEEP PLAYING");
         stay.type = "button";
@@ -2128,6 +2454,33 @@ export default class GameplayHUD {
     }
 
     /** Shows the confirm sheet. `stakeText` names what is at risk. */
+    /**
+     * Wave 26 integration: the app's real settings prefs for
+     * the pause switches ({sound, onSound, ...}). A switch
+     * with no callback stays disabled - music/long-press have
+     * no preference behind them yet and say so.
+     */
+    setPauseOptions(options) {
+        this.pauseOptions = options || null;
+        const pause = this.pauseOptions || {};
+        for (const [key, sw] of
+            Object.entries(this.pauseSwitches || {})) {
+            const handler = pause[
+                "on" + key[0].toUpperCase() + key.slice(1)];
+            const wired = typeof handler === "function";
+            sw.disabled = !wired;
+            if (wired) {
+                sw.removeAttribute?.("title");
+            } else {
+                sw.setAttribute?.("title",
+                    "Not available in this build");
+            }
+            const on = pause[key] === true;
+            sw.classList?.toggle("on", on);
+            sw.setAttribute?.("aria-checked", String(on));
+        }
+    }
+
     openExitSheet(stakeText = null) {
         if (!this.exitEl) return;
         // A watcher has no stake to be reminded of.
@@ -2223,6 +2576,18 @@ export default class GameplayHUD {
         if (!this.connectionEl) {
 
             this.connectionEl = el("div", "p3d-connection");
+            this.connectionEl.setAttribute?.("role", "alert");
+            const glyph = el("span",
+                "p3d-connection__glyph", "⌁");
+            glyph.setAttribute?.("aria-hidden", "true");
+            const words = el("span", null);
+            this.connectionTitleEl = el("span",
+                "p3d-connection__title", "");
+            this.connectionSubEl = el("span",
+                "p3d-connection__sub", "");
+            words.append(this.connectionTitleEl,
+                this.connectionSubEl);
+            this.connectionEl.append(glyph, words);
 
             this.root.appendChild(this.connectionEl);
 
@@ -2232,30 +2597,22 @@ export default class GameplayHUD {
         const hidden =
             state === "CONNECTED" || state === "OFFLINE" || !state;
 
-        this.connectionEl.style.display = hidden ? "none" : "block";
+        this.connectionEl.style.display = hidden ? "none" : "flex";
 
         if (hidden) {
             return;
         }
 
-        this.connectionEl.textContent =
+        // Prototype match-reconnect words; the safe-area top
+        // inset lives in the stylesheet rule now (CP170).
+        this.connectionTitleEl.textContent =
             state === "RECONNECTING"
-                ? "RECONNECTING - shooting disabled"
-                : "NETWORK DISCONNECTED - shooting disabled";
-
-        // CP170: top:8px put the bar under the notch in portrait
-        // on a notched phone - and this bar is what tells a
-        // player their shots are disabled. env() resolves to 0
-        // where it does not apply, so nothing else changes.
-        this.connectionEl.style.cssText +=
-            ";position:absolute;" +
-            "top:calc(8px + env(safe-area-inset-top));left:50%;" +
-            "transform:translateX(-50%);z-index:40;" +
-            "padding:6px 14px;border-radius:6px;" +
-            "font:600 13px/1.2 system-ui,sans-serif;" +
-            "letter-spacing:.04em;color:#fff;" +
-            "background:rgba(190,40,40,.92);" +
-            "pointer-events:none;display:block";
+                ? "Reconnecting you"
+                : "Connection lost";
+        this.connectionSubEl.textContent =
+            (state === "RECONNECTING"
+                ? "RECONNECTING" : "NETWORK DISCONNECTED") +
+            " - shooting disabled until you are back.";
 
     }
 
@@ -2407,6 +2764,15 @@ export default class GameplayHUD {
         // a 60fps render loop writes to the DOM roughly once a
         // second instead of sixty times.
         const windowSeconds = model.turnWindowSeconds;
+
+        if (this.pauseClockEl &&
+            typeof windowSeconds === "number" &&
+            windowSeconds > 0) {
+            const text = `${windowSeconds} seconds`;
+            if (this.pauseClockEl.textContent !== text) {
+                this.pauseClockEl.textContent = text;
+            }
+        }
 
         const key = running
             ? `${seconds}|${model.turnPhase}|${windowSeconds}`

@@ -4,6 +4,7 @@ import RankManager from "../../ranking/RankManager.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 import { initialsFor } from "./initials.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
 // FRIENDS VIEW (2026-12-07)
@@ -259,6 +260,26 @@ const CSS = `
     .p3d-friends__title { font-size: 32px; }
     .p3d-friends .p3d-btn { min-height: 44px; }
 }
+
+/* Wave 26 B12: prototype friends page. No money chrome on
+   this screen (standing no-money rule). */
+.px.p3d-friends { display:flex; flex-direction:column; }
+.px:not(.P) .pst { display:none; }
+.px .p3d-friends__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; overflow:hidden; }
+.px .p3d-friends__row { border:0; border-radius:0; background:rgba(237,239,232,.05); min-height:4.8em; padding:.7em 1em; margin:0; gap:1em; }
+.px .p3d-friends__ava { width:4em; height:4em; border-radius:0; font:800 1.4em/1 var(--fc); }
+.px .p3d-friends__name { font:700 1.4em/1.15 var(--fb); }
+.px .p3d-friends__sub { font:600 1.15em/1.35 var(--fb); letter-spacing:0; color:var(--mu); }
+.px .p3d-friends__sub--on { color:var(--li); }
+.px .p3d-friends__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
+.px .p3d-friends__count { border-radius:1em; background:var(--li); color:var(--ink); font:900 1.3em/1.9em var(--fc); padding:0 .5em; }
+.px .p3d-friends__search { border:0; border-radius:0; padding:0; background:transparent; gap:.6em; }
+.px .p3d-friends__input { height:4em; min-height:4em; padding:0 1.1em; background:#070907; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); }
+.px .p3d-friends__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
+.px .p3d-friends__empty { border:0; border-radius:0; font:600 1.3em/1.35 var(--fb); color:var(--mu); }
+.px .p3d-friends__fb { border-radius:0; }
+.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-friends__act { min-height:3.2em; padding:0 1em; font-size:1.35em; }
 `;
 
 function ensureStyle(doc) {
@@ -318,6 +339,7 @@ export default class FriendsView {
             onChange = null,
             onWatch = null,
             onChallenge = null,
+            onMessage = null,
             // How the browser is sent to connect Facebook. A test
             // passes a recorder; the page uses a real navigation.
             navigate = (url) => {
@@ -342,6 +364,10 @@ export default class FriendsView {
         // Challenges board compose naming this friend; sends
         // nothing by itself.
         this.onChallenge = onChallenge;
+        // DM entry (B12): opens the chat Friends thread for
+        // this friend; sending stays in ChatDrawer.
+        this.onMessage = onMessage;
+        this.tab = "friends";
         this.navigate = navigate;
         this.doc = doc;
 
@@ -351,7 +377,7 @@ export default class FriendsView {
         this._facebookAsked = false;
 
         this.state = "idle";
-        this.data = { friends: [], incoming: [], outgoing: [] };
+        this.data = { friends: [], incoming: [], outgoing: [], recent: [] };
         this.results = null;
         this.busy = false;
 
@@ -391,40 +417,88 @@ export default class FriendsView {
 
     }
 
+    _tabs() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const tabs = el("div", "tb");
+        tabs.setAttribute?.("role", "tablist");
+        const incoming = this.data?.incoming?.length || 0;
+        for (const [id, label] of [["friends", "Friends"],
+                ["requests", "Requests"], ["find", "Find"],
+                ["recent", "Recent"]]) {
+            const b = el("button",
+                "p3d-friends__tab" +
+                (this.tab === id ? " on" : ""));
+            b.type = "button";
+            b.setAttribute?.("role", "tab");
+            b.appendChild(el("span", null, label));
+            if (id === "requests" && incoming > 0) {
+                b.appendChild(el("span", "bdg",
+                    String(incoming)));
+            }
+            b.addEventListener("click", () => {
+                this.tab = id;
+                this._paintTabs();
+            });
+            (this._tabButtonSets ||= {})[id] ||= [];
+            this._tabButtonSets[id].push(b);
+            (this.tabButtons ||= {})[id] =
+                this.tabButtons[id] || b;
+            tabs.appendChild(b);
+        }
+        return tabs;
+    }
+
+    _paintTabs() {
+        for (const id of ["friends", "requests", "find",
+                "recent"]) {
+            for (const b of this._tabButtonSets?.[id] || []) {
+                b.className = "p3d-friends__tab" +
+                    (this.tab === id ? " on" : "");
+            }
+            if (this.panes?.[id]) {
+                this.panes[id].className = "pn" +
+                    (this.tab === id ? " on" : "");
+            }
+        }
+    }
+
     _build() {
 
         ensureStyle(this.doc);
+        ensureProtoTheme();
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.element = el("div", "p3d-scrim p3d-scrim--show p3d-friends");
+        this.element = el("div",
+            "px ly pg bgx p3d-scrim p3d-scrim--show p3d-friends");
+        if (typeof window !== "undefined") {
+            this._unwatchProtoFit = watchProtoFit(this.element);
+        }
         this.card = el("div", "p3d-panel p3d-friends__card");
 
-        const head = el("div", "p3d-friends__head");
-        const titles = el("div");
-
-        titles.append(
-            el("div", "p3d-friends__eyebrow", "PLAY WITH PEOPLE YOU KNOW"),
-            el("div", "p3d-friends__title", "FRIENDS")
-        );
-
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
+        const head = el("header", "pt");
+        this.backButton = el("button", "bk cut", "\u2039 Back");
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
                 this.onBack();
             }
         });
+        this.tabButtons = {};
+        this._tabButtonSets = {};
+        head.append(this.backButton,
+            el("h1", "h p3d-friends__title", "Friends"),
+            this._tabs(), el("span", "f1"));
+        const pst = el("div", "pst");
+        pst.appendChild(this._tabs());
 
-        head.append(titles, this.backButton);
-
-        // ---- search ----
-        const search = el("div", "p3d-friends__search");
-
-        this.input = el("input", "p3d-friends__input");
+        // ---- search (Find tab) ----
+        const search = el("div", "cin p3d-friends__search");
+        this.input = el("input", "in p3d-friends__input");
         this.input.type = "search";
-        this.input.placeholder = "Add a friend by username";
-        this.input.setAttribute?.("aria-label", "Find a player by username");
+        this.input.placeholder = "Name or UID";
+        this.input.setAttribute?.("aria-label",
+            "Find a player by username");
         this.input.setAttribute?.("autocomplete", "off");
         this.input.setAttribute?.("maxlength", "30");
         this.input.addEventListener("keydown", (event) => {
@@ -432,23 +506,41 @@ export default class FriendsView {
                 this.search(this.input.value);
             }
         });
-
-        this.searchButton = el("button", "p3d-btn", "FIND");
+        this.searchButton = el("button", "b l p3d-btn", "FIND");
         this.searchButton.type = "button";
         this.searchButton.addEventListener(
             "click", () => this.search(this.input.value));
-
         search.append(this.input, this.searchButton);
 
         this.statusEl = el("div", "p3d-friends__status");
         this.statusEl.setAttribute?.("aria-live", "polite");
+        this.resultsEl = el("div", "lst p3d-friends__results");
 
-        this.resultsEl = el("div", "p3d-friends__results");
-        this.bodyEl = el("div", "p3d-friends__body");
+        this.panes = {
+            friends: el("div", "pn on"),
+            requests: el("div", "pn"),
+            find: el("div", "pn"),
+            recent: el("div", "pn")
+        };
+        this.paneEls = {
+            friends: el("div", "c p3d-friends__body"),
+            requests: el("div", "c"),
+            recent: el("div", "c")
+        };
+        this.bodyEl = this.paneEls.friends;
+        this.panes.friends.appendChild(this.paneEls.friends);
+        this.panes.requests.appendChild(this.paneEls.requests);
+        this.panes.find.append(search,
+            el("span", "lb", "Suggested"), this.resultsEl);
+        this.panes.recent.appendChild(this.paneEls.recent);
 
-        this.card.append(head, search, this.statusEl, this.resultsEl, this.bodyEl);
+        const body = el("div", "pbd");
+        body.append(this.statusEl, this.panes.friends,
+            this.panes.requests, this.panes.find,
+            this.panes.recent);
+        this.card.append(head, pst, body);
         this.element.appendChild(this.card);
-
+        this._paintTabs();
         this._renderBody();
 
     }
@@ -522,6 +614,7 @@ export default class FriendsView {
                     friends: Array.isArray(result.friends) ? result.friends : [],
                     incoming: Array.isArray(result.incoming) ? result.incoming : [],
                     outgoing: Array.isArray(result.outgoing) ? result.outgoing : [],
+                    recent: Array.isArray(result.recent) ? result.recent : [],
                     facebookLinked: result.facebookLinked === true
                 };
 
@@ -698,7 +791,7 @@ export default class FriendsView {
     _button(label, onClick, ghost = false, extraClass = "") {
 
         const b = this._el("button",
-            "p3d-btn p3d-friends__act" + (ghost ? " p3d-friends__ghost" : "") +
+            "b s p3d-btn p3d-friends__act" + (ghost ? " q p3d-friends__ghost" : " l") +
                 (extraClass ? ` ${extraClass}` : ""),
             label);
 
@@ -714,31 +807,31 @@ export default class FriendsView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const row = el("div", "p3d-friends__row");
+        const row = el("div", "li p3d-friends__row");
 
         const tier = tierOf(player);
 
-        const ava = el("div", "p3d-friends__ava", initialsFor(player.username));
+        const ava = el("span", "cut avw p3d-friends__ava", initialsFor(player.username));
 
         ava.style.borderColor = tier.tone;
 
         if (online !== null) {
             ava.appendChild(el("span",
-                "p3d-friends__dot" + (online ? " p3d-friends__dot--on" : "")));
+                "dot p3d-friends__dot" + (online ? " on p3d-friends__dot--on" : "")));
         }
 
-        const who = el("div", "p3d-friends__who");
+        const who = el("span", "f1 c p3d-friends__who");
 
-        who.appendChild(el("div", "p3d-friends__name", player.username || "—"));
+        who.appendChild(el("span", "nm p3d-friends__name", player.username || "—"));
 
-        who.appendChild(el("div",
-            "p3d-friends__sub" + (live
+        who.appendChild(el("span",
+            "t sm m p3d-friends__sub" + (live
                 ? " p3d-friends__sub--live"
                 : online ? " p3d-friends__sub--on" : ""),
             sub || `LV ${player.level ?? 1} · ${tier.name} · ` +
                 `${Number(player.rating || 0).toLocaleString("en-US")}`));
 
-        const acts = el("div", "p3d-friends__actions");
+        const acts = el("span", "r wr p3d-friends__actions");
 
         for (const a of actions) {
             acts.appendChild(a);
@@ -752,10 +845,12 @@ export default class FriendsView {
 
     _section(label, count) {
 
-        const head = this._el("div", "p3d-friends__section", label);
+        const head = this._el("div", "r sb");
+        head.appendChild(this._el("span",
+            "lb p3d-friends__section", label));
 
         if (count !== undefined) {
-            head.appendChild(this._el("span", "p3d-friends__count", String(count)));
+            head.appendChild(this._el("span", "bdg p3d-friends__count", String(count)));
         }
 
         return head;
@@ -799,105 +894,153 @@ export default class FriendsView {
             return;
         }
 
-        this._clear(this.bodyEl);
-
         const el = (t, c, x) => this._el(t, c, x);
+        const friendsEl = this.paneEls.friends;
+        const requestsEl = this.paneEls.requests;
+        const recentEl = this.paneEls.recent;
+        this._clear(friendsEl);
+        this._clear(requestsEl);
+        this._clear(recentEl);
+        this.bodyEl = friendsEl;
 
         if (this.state === "loading" || this.state === "idle") {
-            this.bodyEl.appendChild(buildSkeleton(this.doc, { rows: 4 }));
+            friendsEl.appendChild(
+                buildSkeleton(this.doc, { rows: 4 }));
             return;
         }
 
         if (this.state === "error") {
-            const box = el("div", "p3d-friends__empty",
+            const box = el("div", "emp p3d-friends__empty",
                 "Couldn't load your friends. ");
-            this.retryButton = this._button("RETRY", () => this.refresh(), true);
+            this.retryButton = this._button(
+                "RETRY", () => this.refresh(), true);
             box.appendChild(this.retryButton);
-            this.bodyEl.appendChild(box);
+            friendsEl.appendChild(box);
             return;
         }
 
         const { friends, incoming, outgoing } = this.data;
+        const recent = Array.isArray(this.data.recent)
+            ? this.data.recent : [];
 
-        this._renderFacebook();
+        this._renderFacebook(friendsEl);
 
-        if (incoming.length) {
-
-            this.bodyEl.appendChild(this._section("REQUESTS", incoming.length));
-
-            for (const p of incoming) {
-                this.bodyEl.appendChild(this._row(p, {
-                    sub: "WANTS TO BE FRIENDS",
-                    actions: [
-                        this._button("ACCEPT", () => this.accept(p)),
-                        this._button("DECLINE", () => this.remove(p, "decline"), true)
-                    ]
+        // ---- Requests tab: incoming + sent ----
+        requestsEl.appendChild(
+            this._section("REQUESTS", incoming.length));
+        if (!incoming.length) {
+            const emp = el("div", "emp");
+            emp.append(el("div", "h", "No requests"),
+                el("div", "t m p3d-friends__empty",
+                    "When someone adds you, it shows up here."));
+            requestsEl.appendChild(emp);
+        }
+        for (const p of incoming) {
+            requestsEl.appendChild(this._row(p, {
+                sub: "WANTS TO BE FRIENDS",
+                actions: [
+                    this._button("ACCEPT", () => this.accept(p)),
+                    this._button("DECLINE",
+                        () => this.remove(p, "decline"), true)
+                ]
+            }));
+        }
+        if (outgoing.length) {
+            requestsEl.appendChild(
+                this._section("SENT", outgoing.length));
+            for (const p of outgoing) {
+                requestsEl.appendChild(this._row(p, {
+                    sub: "WAITING FOR AN ANSWER",
+                    actions: [this._button("CANCEL",
+                        () => this.remove(p, "cancel"), true)]
                 }));
             }
-
         }
 
+        // ---- Friends tab ----
         const online = friends.filter((f) => f.online).length;
-
-        this.bodyEl.appendChild(this._section(
-            online ? `FRIENDS · ${online} ONLINE` : "FRIENDS", friends.length));
-
+        friendsEl.appendChild(this._section(
+            online ? `FRIENDS \u00b7 ${online} ONLINE` : "FRIENDS",
+            friends.length));
+        const summary = el("div", "r sb");
+        summary.appendChild(el("span", "lb",
+            `${friends.length} friends, ${online} online`));
+        friendsEl.appendChild(summary);
         if (!friends.length) {
-
-            this.bodyEl.appendChild(el("div", "p3d-friends__empty",
-                "No friends yet. Find a player by name above and send a request."));
-
+            const emp = el("div", "emp");
+            emp.append(el("div", "h", "No friends yet"),
+                el("div", "t m p3d-friends__empty",
+                    "No friends yet. Find a player by name " +
+                    "in Find and send a request."));
+            friendsEl.appendChild(emp);
         }
-
-        // Playing friends first (§9: the LIVE entry point is the
-        // point of this list while a match is on), then the
-        // server's order - online first, then by name. Stable:
-        // nobody else moves relative to anyone else.
         const ordered = [...friends].sort((a, b) =>
             (b.playing === true) - (a.playing === true));
-
         for (const f of ordered) {
             const tier = tierOf(f);
-            const rating = Number(f.rating || 0).toLocaleString("en-US");
+            const rating =
+                Number(f.rating || 0).toLocaleString("en-US");
             const playing = f.playing === true;
-
-            this.bodyEl.appendChild(this._row(f, {
+            friendsEl.appendChild(this._row(f, {
                 online: f.online === true,
                 live: playing,
                 sub: (playing
-                    ? `LIVE NOW · ${rating}`
+                    ? `LIVE NOW \u00b7 ${rating}`
                     : f.online
-                    ? `ONLINE · ${rating}`
-                    : `LV ${f.level ?? 1} · ${tier.name} · ${rating}`) +
-                    (f.fromFacebook ? " · FACEBOOK" : ""),
+                    ? `ONLINE \u00b7 ${rating}`
+                    : `LV ${f.level ?? 1} \u00b7 ${tier.name} ` +
+                      `\u00b7 ${rating}`) +
+                    (f.fromFacebook ? " \u00b7 FACEBOOK" : ""),
                 actions: [
+                    ...(typeof this.onMessage === "function"
+                        ? [this._button("MESSAGE",
+                            () => this.onMessage(f), true)]
+                        : []),
                     ...(typeof this.onChallenge === "function"
                         ? [this._button("CHALLENGE",
                             () => this.onChallenge(f))]
                         : []),
                     this._button("GIFT 50 COINS",
-                        () => this._gift(f)),
-                    ...(playing && typeof this.onWatch === "function"
-                        ? [this._button("LIVE · WATCH",
+                        () => this._gift(f), true),
+                    ...(playing &&
+                        typeof this.onWatch === "function"
+                        ? [this._button("LIVE \u00b7 WATCH",
                             () => this.onWatch(f), false,
                             "p3d-friends__live")]
                         : []),
-                    this._button("REMOVE", () => this._confirmRemove(f), true)
+                    this._button("REMOVE",
+                        () => this._confirmRemove(f), true)
                 ]
             }));
         }
 
-        if (outgoing.length) {
-
-            this.bodyEl.appendChild(this._section("SENT", outgoing.length));
-
-            for (const p of outgoing) {
-                this.bodyEl.appendChild(this._row(p, {
-                    sub: "WAITING FOR AN ANSWER",
-                    actions: [this._button("CANCEL", () => this.remove(p, "cancel"), true)]
-                }));
-            }
-
+        // ---- Recent tab: server recent opponents if sent,
+        // honest empty state until then ----
+        recentEl.appendChild(el("span", "lb",
+            "Players you met recently"));
+        if (!recent.length) {
+            const emp = el("div", "emp");
+            emp.append(el("div", "h", "No recent players"),
+                el("div", "t m p3d-friends__empty",
+                    "Players you meet at a table will show " +
+                    "up here."));
+            recentEl.appendChild(emp);
+        }
+        for (const p of recent) {
+            recentEl.appendChild(this._row(p, {
+                online: p.online === true,
+                sub: p.recentNote || undefined,
+                actions: [
+                    ...(typeof this.onChallenge === "function"
+                        ? [this._button("REMATCH",
+                            () => this.onChallenge(p))]
+                        : []),
+                    ...(p.relation === "NONE" || !p.relation
+                        ? [this._button("ADD",
+                            () => this.add(p), true)]
+                        : [])
+                ]
+            }));
         }
 
     }
@@ -906,14 +1049,14 @@ export default class FriendsView {
      * The Facebook line above the lists: a way to connect it, or a
      * note that it is connected. Nothing when sign-in is off.
      */
-    _renderFacebook() {
+    _renderFacebook(target = this.bodyEl) {
 
         const el = (t, c, x) => this._el(t, c, x);
 
         this.facebookButton = null;
 
         if (this.data.facebookLinked) {
-            this.bodyEl.appendChild(el("div", "p3d-friends__fbline",
+            target.appendChild(el("div", "p3d-friends__fbline",
                 "Facebook connected · friends of yours who play are added here automatically"));
             return;
         }
@@ -940,7 +1083,7 @@ export default class FriendsView {
         });
 
         card.append(text, this.facebookButton);
-        this.bodyEl.appendChild(card);
+        target.appendChild(card);
 
     }
 

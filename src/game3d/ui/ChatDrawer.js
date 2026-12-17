@@ -1,5 +1,6 @@
 import GlobalChatView from "./GlobalChatView.js";
 import { formatUsdt } from "../../shared/money.js";
+import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
 // CHAT DRAWER + LOBBY CHAT BAR (Wave24-A, 2026-12-17)
@@ -163,6 +164,28 @@ const CSS = `
     .p3d-drawer { left: 0; right: 0; bottom: 0; width: 100vw; height: min(78dvh, 640px); border-radius: 16px 16px 0 0; }
     .p3d-chatbar { left: 8px; right: 8px; max-width: none; }
 }
+
+/* Wave 26 A20/B13: prototype chat drawer + full page. */
+.px.p3d-drawer { top:0; right:0; bottom:0; width:min(42em,94%); max-width:none; background:linear-gradient(180deg,#1a2416,#0a0d08 70%); border-left:.25em solid var(--lm); border-radius:0; box-shadow:-2em 0 5em #000a; padding:0; font-family:var(--fb); color:var(--tx); }
+.px.p3d-drawer--full { left:0; width:100%; }
+.px.p3d-drawer .dh { flex:none; }
+.px.p3d-drawer .tb { flex:none; padding:0 1.2em; }
+.px.p3d-drawer .p3d-drawer__pane { flex:1; min-height:0; overflow:auto; padding:1.2em; }
+.px.p3d-drawer .p3d-drawer__pane--world { padding:.6em 1.2em; overflow:hidden; }
+.px.p3d-drawer .df { flex:none; }
+.px.p3d-chatbar { left:1.2em; right:auto; bottom:1.2em; width:min(34em,calc(100% - 2.4em)); height:auto; min-height:5.2em; border-radius:0; background:linear-gradient(90deg,#10130eF2,#10130e88); border:1px solid var(--ln); border-left:.3em solid var(--lm); color:var(--tx); font-family:var(--fb); }
+.px.p3d-chatbar .p3d-chatbar__preview { font:600 1.25em/1.3 var(--fb); color:var(--mu); }
+.px .p3d-drawer__line { font:600 1.3em/1.4 var(--fb); color:var(--tx); }
+.px .p3d-drawer__dim { color:var(--mu); }
+.px .p3d-drawer__section { font:800 1.5em/1 var(--fc); letter-spacing:.06em; text-transform:uppercase; color:var(--mu); margin:.6em 0 .2em; }
+.px .p3d-drawer__msg { font:600 1.3em/1.35 var(--fb); }
+.px .p3d-drawer__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; font:600 1.4em var(--fb); padding:0 1.1em; }
+.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-drawer__profile { border:0; border-radius:0; background:linear-gradient(180deg,#1a2416,#0d110b); font-family:var(--fb); color:var(--tx); }
+.px .p3d-drawer__profile-name { font:800 2em/1 var(--fc); letter-spacing:.04em; text-transform:uppercase; }
+.px .p3d-drawer__status { font:600 1.25em/1.4 var(--fb); color:var(--mu); }
+.px .p3d-drawer__badge { position:static; margin-left:auto; }
+.px.p3d-drawer--full .p3d-drawer__pane--friends { display:flex; flex-direction:column; }
 `;
 
 function ensureStyle(doc) {
@@ -232,25 +255,90 @@ export default class ChatDrawer {
         return node;
     }
 
+    _walletPill() {
+        const pill = this._el(
+            typeof this.onWallet === "function"
+                ? "button" : "span", "r wm");
+        pill.type = "button";
+        pill.setAttribute?.("aria-label", "Wallet");
+        const w = this.wallet;
+        if (w && (w.usdt !== undefined ||
+                w.coins !== undefined)) {
+            if (w.usdt !== undefined) {
+                pill.appendChild(this._el(
+                    "span", "am u", String(w.usdt)));
+            }
+            if (w.coins !== undefined) {
+                pill.appendChild(this._el(
+                    "span", "am", String(w.coins)));
+            }
+        } else {
+            pill.appendChild(this._el("span", "am", "Wallet"));
+        }
+        if (typeof this.onWallet === "function") {
+            pill.addEventListener("click",
+                () => this.onWallet());
+        }
+        pill.style.display = "none";
+        return pill;
+    }
+
+    /** B13: the same four tabs as a full page (prototype
+     *  chat-page). Back returns to the A20 drawer. */
+    setFullMode(on) {
+        this.fullMode = Boolean(on);
+        if (this.backButton) {
+            this.backButton.style.display =
+                this.fullMode ? "" : "none";
+        }
+        if (this.walletPill) {
+            this.walletPill.style.display =
+                this.fullMode ? "" : "none";
+        }
+        if (this.fullChatButton) {
+            this.fullChatButton.textContent = this.fullMode
+                ? "Back to drawer" : "Open full chat";
+        }
+        this._paintOpen();
+    }
+
     _build() {
         ensureStyle(this.doc);
         const el = (t, c, x) => this._el(t, c, x);
 
         // Lobby chat bar (PUBG): preview + unread, tap = drawer.
-        this.barElement = el("button", "p3d-chatbar");
+        ensureProtoTheme();
+        this.barElement = el("button", "px cut chatbar p3d-chatbar");
         this.barElement.type = "button";
         this.barElement.setAttribute?.("aria-label", "Open chat");
         this.barElement.setAttribute?.("data-action", "chat.open");
+        const barWords = el("span", "c f1");
+        barWords.appendChild(el("span", "h", "World chat"));
         this.previewEl = el("span", "p3d-chatbar__preview",
             previewLine([]));
-        this.badgeEl = el("span", "p3d-chatbar__badge", "");
-        this.barElement.append(this.previewEl, this.badgeEl);
+        barWords.appendChild(this.previewEl);
+        this.badgeEl = el("span",
+            "bdg p3d-chatbar__badge", "");
+        this.barElement.append(el("span", "h lm", "\u25cf"),
+            barWords, this.badgeEl);
         this.barElement.addEventListener("click", () => this.open());
 
-        this.element = el("section", "p3d-drawer");
+        this.element = el("section", "px drw p3d-drawer");
+        if (typeof window !== "undefined") {
+            this._unwatchProtoFit = watchProtoFit(this.element);
+        }
         this.element.setAttribute?.("aria-label", "Chat");
-        const head = el("div", "p3d-drawer__head");
-        const tabs = el("div", "p3d-drawer__tabs");
+        const head = el("header", "dh p3d-drawer__head");
+        this.backButton = el("button", "bk cut", "\u2039 Back");
+        this.backButton.type = "button";
+        this.backButton.style.display = "none";
+        this.backButton.addEventListener("click",
+            () => this.setFullMode(false));
+        this.titleEl = el("span", "h p3d-drawer__title", "Chat");
+        this.walletPill = this._walletPill();
+        head.append(this.backButton, this.titleEl,
+            el("span", "f1"), this.walletPill);
+        const tabs = el("nav", "tb p3d-drawer__tabs");
         this.tabButtons = {};
         for (const tab of CHAT_TABS) {
             const b = el("button", "p3d-drawer__tab", tab.label);
@@ -259,15 +347,17 @@ export default class ChatDrawer {
             this.tabButtons[tab.id] = b;
             tabs.appendChild(b);
         }
-        this.closeButton = el("button", "p3d-drawer__close", "✕");
+        this.closeButton = el("button",
+            "x p3d-drawer__close", "\u2715");
         this.closeButton.type = "button";
         this.closeButton.setAttribute?.("aria-label", "Close chat");
         this.closeButton.addEventListener("click", () => this.close());
-        head.append(tabs, this.closeButton);
+        head.appendChild(this.closeButton);
 
         this.panes = {};
         for (const tab of CHAT_TABS) {
-            this.panes[tab.id] = el("div", "p3d-drawer__pane");
+            this.panes[tab.id] = el("div",
+                `pn p3d-drawer__pane p3d-drawer__pane--${tab.id}`);
         }
 
         // World: the existing view, embedded (moderation kept).
@@ -290,27 +380,29 @@ export default class ChatDrawer {
             this.panes.world.appendChild(this.worldView.element);
         }
 
-        this.clubScroll = el("div", "p3d-drawer__scroll");
+        this.clubHead = el("div", "r wr");
+        this.clubScroll = el("div", "msgs p3d-drawer__scroll");
         this.clubStatus = el("div", "p3d-drawer__status");
-        const clubCompose = el("div", "p3d-drawer__compose");
-        this.clubInput = el("input", "p3d-drawer__input");
+        const clubCompose = el("div", "cin p3d-drawer__compose");
+        this.clubInput = el("input", "in p3d-drawer__input");
         this.clubInput.type = "text";
         this.clubInput.placeholder = "Message your club… (max 200)";
         this.clubInput.setAttribute?.("maxlength", "200");
         this.clubInput.addEventListener("keydown", (e) => {
             if (e && e.key === "Enter") this.sendClub(this.clubInput.value);
         });
-        this.clubSend = el("button", "p3d-btn", "SEND");
+        this.clubSend = el("button", "b l p3d-btn", "SEND");
         this.clubSend.type = "button";
         this.clubSend.addEventListener("click",
             () => this.sendClub(this.clubInput.value));
         clubCompose.append(this.clubInput, this.clubSend);
-        this.panes.club.append(this.clubScroll, this.clubStatus, clubCompose);
+        this.panes.club.append(this.clubHead, this.clubScroll,
+            this.clubStatus, clubCompose);
 
-        this.friendsScroll = el("div", "p3d-drawer__scroll");
+        this.friendsScroll = el("div", "c p3d-drawer__scroll");
         this.friendsStatus = el("div", "p3d-drawer__status");
-        const dmCompose = el("div", "p3d-drawer__compose");
-        this.dmInput = el("input", "p3d-drawer__input");
+        const dmCompose = el("div", "cin p3d-drawer__compose");
+        this.dmInput = el("input", "in p3d-drawer__input");
         this.dmInput.type = "text";
         this.dmInput.placeholder = "Open a friend to message…";
         this.dmInput.setAttribute?.("maxlength", "200");
@@ -318,7 +410,7 @@ export default class ChatDrawer {
         this.dmInput.addEventListener("keydown", (e) => {
             if (e && e.key === "Enter") this.sendDm(this.dmInput.value);
         });
-        this.dmSend = el("button", "p3d-btn", "SEND");
+        this.dmSend = el("button", "b l p3d-btn", "SEND");
         this.dmSend.type = "button";
         this.dmSend.disabled = true;
         this.dmSend.addEventListener("click",
@@ -327,37 +419,50 @@ export default class ChatDrawer {
         this.panes.friends.append(
             this.friendsScroll, this.friendsStatus, dmCompose);
 
-        this.challengesScroll = el("div", "p3d-drawer__scroll");
+        this.challengesScroll = el("div", "c p3d-drawer__scroll");
         this.challengeStatus = el("div", "p3d-drawer__status");
         this.panes.challenges.append(
             this.challengesScroll, this.challengeStatus);
 
         // Profile card (name tap).
-        this.profileCard = el("div", "p3d-profilecard");
-        this.profileName = el("div", "p3d-profilecard__name", "");
+        this.profileCard = el("div", "cut pad p3d-profilecard");
+        this.profileName = el("div", "h p3d-profilecard__name", "");
         const actions = el("div", "p3d-profilecard__actions");
         this.profileButtons = {};
         for (const [id, label] of [
             ["challenge", "CHALLENGE"], ["add", "ADD"],
             ["watch", "WATCH"], ["block", "BLOCK"]
         ]) {
-            const b = el("button", "p3d-btn", label);
+            const b = el("button", "b q p3d-btn", label);
             b.type = "button";
             b.addEventListener("click", () => this.profileAction(id));
             this.profileButtons[id] = b;
             actions.appendChild(b);
         }
-        const dismiss = el("button", "p3d-btn", "CLOSE");
+        const dismiss = el("button", "b q p3d-btn", "CLOSE");
         dismiss.type = "button";
         dismiss.addEventListener("click", () => this.closeProfileCard());
         this.profileStatus = el("div", "p3d-drawer__status");
         this.profileCard.append(
             this.profileName, actions, this.profileStatus, dismiss);
 
-        this.element.append(head,
+        const foot = el("div", "df");
+        this.fullChatButton = el("button", "b q w p3d-btn",
+            "Open full chat");
+        this.fullChatButton.type = "button";
+        this.fullChatButton.addEventListener("click", () => {
+            if (typeof this.onOpenFullChat === "function") {
+                this.onOpenFullChat();
+            } else {
+                this.setFullMode(!this.fullMode);
+            }
+        });
+        foot.appendChild(this.fullChatButton);
+        this.footEl = foot;
+        this.element.append(head, tabs,
             this.panes.world, this.panes.club,
             this.panes.friends, this.panes.challenges,
-            this.profileCard);
+            foot, this.profileCard);
         this._paintTabs();
     }
 
@@ -371,7 +476,7 @@ export default class ChatDrawer {
         if (!this.badgeEl) return;
         this.badgeEl.textContent =
             this.unread > 99 ? "99+" : String(this.unread);
-        this.badgeEl.className = "p3d-chatbar__badge" +
+        this.badgeEl.className = "bdg p3d-chatbar__badge" +
             (this.unread > 0 ? " p3d-chatbar__badge--show" : "");
     }
 
@@ -380,11 +485,13 @@ export default class ChatDrawer {
             const on = tab.id === this.tab;
             if (this.tabButtons?.[tab.id]) {
                 this.tabButtons[tab.id].className =
-                    "p3d-drawer__tab" + (on ? " p3d-drawer__tab--on" : "");
+                    "p3d-drawer__tab" +
+                    (on ? " on p3d-drawer__tab--on" : "");
             }
             if (this.panes?.[tab.id]) {
                 this.panes[tab.id].className =
-                    "p3d-drawer__pane" + (on ? " p3d-drawer__pane--on" : "");
+                    `pn p3d-drawer__pane p3d-drawer__pane--${tab.id}` +
+                    (on ? " on p3d-drawer__pane--on" : "");
             }
         }
     }
@@ -394,7 +501,8 @@ export default class ChatDrawer {
         this.lobbyVisible = visible === true;
         if (!this.lobbyVisible) this.close();
         if (this.barElement) {
-            this.barElement.className = "p3d-chatbar" +
+            this.barElement.className =
+                "px cut chatbar p3d-chatbar" +
                 (this.lobbyVisible && !this.isOpen
                     ? " p3d-chatbar--show" : "");
         }
@@ -404,16 +512,28 @@ export default class ChatDrawer {
         }
     }
 
+    _paintOpen() {
+        if (this.element) {
+            this.element.className = "px drw p3d-drawer" +
+                (this.fullMode
+                    ? " p3d-drawer--full ly pg bgx" : "") +
+                (this.isOpen ? " p3d-drawer--open" : "");
+        }
+        if (this.barElement) {
+            this.barElement.className =
+                "px cut chatbar p3d-chatbar" +
+                (!this.isOpen && this.lobbyVisible
+                    ? " p3d-chatbar--show" : "");
+        }
+    }
+
     open(tab) {
         if (tab) this.tab = normalizeTab(tab);
         this.isOpen = true;
         this.unread = 0;
         this._paintBadge();
         this._paintTabs();
-        if (this.element) {
-            this.element.className = "p3d-drawer p3d-drawer--open";
-        }
-        if (this.barElement) this.barElement.className = "p3d-chatbar";
+        this._paintOpen();
         this._loadTab(this.tab);
         return this.tab;
     }
@@ -421,11 +541,7 @@ export default class ChatDrawer {
     close() {
         this.isOpen = false;
         this.closeProfileCard();
-        if (this.element) this.element.className = "p3d-drawer";
-        if (this.barElement) {
-            this.barElement.className = "p3d-chatbar" +
-                (this.lobbyVisible ? " p3d-chatbar--show" : "");
-        }
+        this._paintOpen();
     }
 
     selectTab(id) {
@@ -452,7 +568,8 @@ export default class ChatDrawer {
         if (this.profileStatus) this.profileStatus.textContent = "";
         if (this.profileCard) {
             this.profileCard.className =
-                "p3d-profilecard p3d-profilecard--open";
+                "cut pad p3d-profilecard " +
+                "p3d-profilecard--open";
         }
         return true;
     }
@@ -460,7 +577,8 @@ export default class ChatDrawer {
     closeProfileCard() {
         this.profilePlayer = null;
         if (this.profileCard) {
-            this.profileCard.className = "p3d-profilecard";
+            this.profileCard.className =
+                "cut pad p3d-profilecard";
         }
     }
 
@@ -542,6 +660,23 @@ export default class ChatDrawer {
 
     _renderClub(emptyText) {
         if (!this.clubScroll) return;
+        if (this.clubHead) {
+            while (this.clubHead.firstChild) {
+                this.clubHead.removeChild(
+                    this.clubHead.firstChild);
+            }
+            if (this.club) {
+                const words = this._el("span", "c f1");
+                words.append(
+                    this._el("span", "h", this.club.name),
+                    this._el("span", "t sm m",
+                        this.club.memberCount !== undefined
+                            ? `${this.club.memberCount} members`
+                            : "Club chat"));
+                this.clubHead.append(
+                    this._el("span", "h go", "\u265f"), words);
+            }
+        }
         this.clubScroll.replaceChildren?.();
         while (this.clubScroll.firstChild) {
             this.clubScroll.removeChild(this.clubScroll.firstChild);
@@ -551,22 +686,32 @@ export default class ChatDrawer {
         if (this.clubSend) this.clubSend.disabled = !composeOn;
         if (!this.clubMessages.length) {
             this.clubScroll.appendChild(this._el(
-                "div", "p3d-drawer__empty",
-                emptyText || "No messages yet — say hello to your club."));
+                "div", "emp p3d-drawer__empty",
+                emptyText || "No messages yet \u2014 say hello to your club."));
             return;
         }
         for (const m of this.clubMessages) {
-            const row = this._el("div", "p3d-drawer__msg");
-            if (m.username) {
-                const name = this._el("button", "p3d-drawer__name",
-                    `${m.username}: `);
-                name.type = "button";
-                name.addEventListener("click",
-                    () => this.openProfileCard({ username: m.username }));
-                row.append(name, this._el("span", null, m.body || ""));
-            } else {
-                row.textContent = m.body || "";
+            if (!m.username) {
+                this.clubScroll.appendChild(this._el(
+                    "div", "sys p3d-drawer__msg", m.body || ""));
+                continue;
             }
+            const row = this._el("div", "msg p3d-drawer__msg");
+            const av = this._el("span", "cut avw",
+                m.username.slice(0, 1).toUpperCase());
+            av.style = av.style || {};
+            av.style["--s"] = "3.2em";
+            av.style.textAlign = "center";
+            const col = this._el("div", "c");
+            const name = this._el("button",
+                "who p3d-drawer__name", `${m.username}: `);
+            name.type = "button";
+            name.addEventListener("click",
+                () => this.openProfileCard(
+                    { username: m.username }));
+            col.append(name,
+                this._el("span", "bub", m.body || ""));
+            row.append(av, col);
             this.clubScroll.appendChild(row);
         }
     }
@@ -634,8 +779,8 @@ export default class ChatDrawer {
         if (this.dmSend) this.dmSend.disabled = true;
         if (!this.friends.length) {
             this.friendsScroll.appendChild(this._el(
-                "div", "p3d-drawer__empty",
-                emptyText || "No friends yet — add players from World chat."));
+                "div", "emp p3d-drawer__empty",
+                emptyText || "No friends yet \u2014 add players from World chat."));
             return;
         }
         const isOnline = (f) => f.online === true ||
@@ -650,11 +795,21 @@ export default class ChatDrawer {
         });
         for (const friend of sorted) {
             const convo = this._conversationFor(friend.username);
-            const row = this._el("div", "p3d-drawer__row");
-            const dot = this._el("span", "p3d-drawer__dot" +
-                (isOnline(friend) ? " p3d-drawer__dot--on" : ""));
-            const nameBox = this._el("div", "p3d-drawer__row-name");
-            const name = this._el("button", "p3d-drawer__name",
+            const row = this._el("div", "li p3d-drawer__row");
+            const av = this._el("span", "cut avw",
+                (friend.username || "P").slice(0, 1)
+                    .toUpperCase());
+            av.style = av.style || {};
+            av.style["--s"] = "3.6em";
+            av.style.textAlign = "center";
+            const dot = this._el("span",
+                "dot p3d-drawer__dot" +
+                (isOnline(friend)
+                    ? " on p3d-drawer__dot--on" : ""));
+            const nameBox = this._el("div",
+                "f1 c p3d-drawer__row-name");
+            const name = this._el("button",
+                "nm p3d-drawer__name",
                 friend.username || "Player");
             name.type = "button";
             name.addEventListener("click", () => this.openProfileCard(
@@ -662,17 +817,19 @@ export default class ChatDrawer {
             nameBox.appendChild(name);
             if (convo?.lastMessage?.body) {
                 nameBox.appendChild(this._el(
-                    "div", "p3d-drawer__preview",
+                    "div", "t sm m p3d-drawer__preview",
                     `${convo.lastMessage.mine ? "You: " : ""}` +
                     convo.lastMessage.body));
             }
-            row.append(dot, nameBox);
+            row.append(av, dot, nameBox);
             if (convo?.unreadCount > 0) {
-                row.appendChild(this._el("span", "p3d-drawer__unread",
+                row.appendChild(this._el("span",
+                    "bdg p3d-drawer__unread",
                     convo.unreadCount > 99
                         ? "99+" : String(convo.unreadCount)));
             }
-            const message = this._el("button", "p3d-btn", "MESSAGE");
+            const message = this._el("button",
+                "b s l p3d-btn", "MESSAGE");
             message.type = "button";
             message.disabled = !this.dmClient?.getThread;
             message.addEventListener("click",
@@ -733,12 +890,14 @@ export default class ChatDrawer {
         while (this.friendsScroll.firstChild) {
             this.friendsScroll.removeChild(this.friendsScroll.firstChild);
         }
-        const head = this._el("div", "p3d-drawer__dm-head");
-        const back = this._el("button", "p3d-btn", "← FRIENDS");
+        const head = this._el("div",
+            "r wr p3d-drawer__dm-head");
+        const back = this._el("button", "b q s p3d-btn",
+            "\u2190 FRIENDS");
         back.type = "button";
         back.addEventListener("click", () => this.closeDm());
         head.append(back, this._el(
-            "div", "p3d-drawer__dm-title", this.activeDm));
+            "div", "h p3d-drawer__dm-title", this.activeDm));
         this.friendsScroll.appendChild(head);
         if (!this.dmMessages.length) {
             this.friendsScroll.appendChild(this._el(
@@ -746,14 +905,17 @@ export default class ChatDrawer {
                 "No messages yet — say hello."));
         }
         for (const m of this.dmMessages) {
-            const row = this._el("div", "p3d-drawer__msg" +
-                (m.mine ? " p3d-drawer__dm-mine" : ""));
+            const row = this._el("div", "msg p3d-drawer__msg" +
+                (m.mine ? " me p3d-drawer__dm-mine" : ""));
             const who = m.mine ? "You" : (m.from || this.activeDm);
-            row.appendChild(this._el(
-                "span", null, `${who}: ${m.body || ""}`));
+            const col = this._el("div", "c");
+            col.append(this._el("span", "who", `${who}: `),
+                this._el("span", "bub", m.body || ""));
+            row.appendChild(col);
             if (!m.mine && m.id && this.dmClient?.reportMessage) {
                 const report = this._el(
-                    "button", "p3d-drawer__report", "report");
+                    "button", "b q s p3d-drawer__report",
+                    "report");
                 report.type = "button";
                 report.addEventListener("click",
                     () => this.reportDm(m.id));
@@ -900,26 +1062,40 @@ export default class ChatDrawer {
         }
         if (!this.challenges.length) {
             this.challengesScroll.appendChild(this._el(
-                "div", "p3d-drawer__empty",
+                "div", "emp p3d-drawer__empty",
                 emptyText ||
-                "No open duels right now — throw one from the CHALLENGES board."));
+                "No open duels right now \u2014 throw one from the CHALLENGES board."));
             return;
         }
         for (const c of this.challenges) {
-            const card = this._el("div", "p3d-drawer__card");
+            const card = this._el("div",
+                "cut pad r sb p3d-drawer__card");
             const label = c.category === "PRACTICE"
                 ? "Practice duel" : "1v1 Duel";
-            card.appendChild(this._el("div", "p3d-drawer__card-title",
+            const words = this._el("span", "c f1");
+            words.appendChild(this._el("div",
+                "h p3d-drawer__card-title",
                 `${label} · ${c.tier || ""}`.trim()));
-            card.appendChild(this._el("div", "p3d-drawer__card-meta",
-                `Entry ${formatUsdt(c.entryFeeUnits)} · ` +
+            words.appendChild(this._el("div",
+                "t sm m p3d-drawer__card-meta",
+                `Entry ${formatUsdt(c.entryFeeUnits)} \u00b7 ` +
                 `${c.slotsFilled ?? 1}/${c.size ?? 2} players`));
-            const join = this._el("button", "p3d-btn", "JOIN");
+            card.appendChild(words);
+            const join = this._el("button",
+                "b s l p3d-btn", "JOIN");
             join.type = "button";
             join.disabled = this._joining.has(c.id);
             join.addEventListener("click", () => this.joinChallenge(c));
             card.appendChild(join);
             this.challengesScroll.appendChild(card);
+        }
+        if (typeof this.onComposeChallenge === "function") {
+            const throwButton = this._el("button",
+                "b y w p3d-btn", "THROW A CHALLENGE");
+            throwButton.type = "button";
+            throwButton.addEventListener("click",
+                () => this.onComposeChallenge());
+            this.challengesScroll.appendChild(throwButton);
         }
     }
 

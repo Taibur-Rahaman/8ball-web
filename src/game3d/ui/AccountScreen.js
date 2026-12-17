@@ -20,6 +20,7 @@
 // server's, carried by AccountClient.
 
 import { uiTicker } from "./uiTicker.js";
+import { protoRoot, svgIcon, setVar } from "./protoPage.js";
 
 export const STYLE_ID = "p3d-acct";
 
@@ -222,7 +223,11 @@ export class AccountScreen {
     }
 
     _button(className, text, onClick) {
-        const b = this._el("button", className, text);
+        // Wave 26: prototype button dress for the shared kinds.
+        const proto = className.includes("p3d-acct__primary")
+            ? "b l w xl " : className.includes("p3d-acct__link")
+                ? "pc " : "";
+        const b = this._el("button", proto + className, text);
         b.type = "button";
         b.addEventListener("click", (event) => {
             if (event && event.preventDefault) event.preventDefault();
@@ -233,7 +238,7 @@ export class AccountScreen {
 
     /** A lead line with one bold part: "We sent a code to <b>x</b>". */
     _lead(before, bold = null, after = "") {
-        const p = this._el("p", "p3d-acct__lead");
+        const p = this._el("p", "t m p3d-acct__lead");
         this._setLead(p, before, bold, after);
         return p;
     }
@@ -257,16 +262,19 @@ export class AccountScreen {
      */
     _frame({ label = null, back = null, backLabel = "Back" } = {}) {
         ensureStyle(this.doc);
-        const overlay = this._el("div", "p3d-acct");
+        const overlay = this._el("div", "ly pg bgx p3d-acct");
+        protoRoot(this.doc, overlay);
         overlay.setAttribute("role", "dialog");
         overlay.setAttribute("aria-modal", "true");
         overlay.appendChild(this._el("div", "p3d-acct__glow"));
         const col = this._el("div", "p3d-acct__col");
         const head = this._el("header", "p3d-acct__head");
         if (back) {
-            const b = this._button("p3d-acct__back", undefined, back);
+            const b = this._button(
+                "bk cut p3d-acct__back", undefined, back);
             b.setAttribute("aria-label", backLabel);
-            b.appendChild(this._icon("back"));
+            b.append(svgIcon(this.doc, "back"),
+                this._el("span", null, "Back"));
             head.appendChild(b);
         }
         if (label) {
@@ -283,7 +291,8 @@ export class AccountScreen {
         if (icon) {
             hero.appendChild(this._icon(icon, "p3d-acct__ring"));
         }
-        const h1 = this._el("h1", "p3d-acct__title");
+        const h1 = this._el("h1", "h p3d-acct__title");
+        setVar(h1, "--z", "4.4em");
         const lines = String(title).split("\n");
         lines.forEach((line, i) => {
             if (i > 0) h1.appendChild(this._el("br"));
@@ -303,7 +312,8 @@ export class AccountScreen {
             return null;
         }
         slot.style.display = "";
-        const box = this._el("div", `p3d-acct__status p3d-acct__status--${kind}`);
+        const box = this._el("div",
+            `cut pad r t sm p3d-acct__status p3d-acct__status--${kind}`);
         box.setAttribute("role", kind === "bad" ? "alert" : "status");
         box.appendChild(this._icon(kind === "ok" ? "check" : "warn", "p3d-acct__status-icon"));
         box.appendChild(this._el("span", "p3d-acct__status-text", text));

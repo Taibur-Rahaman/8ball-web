@@ -350,3 +350,1116 @@ export const HOME_CSS = `
     .p3d-home-venues__track { scroll-behavior: auto; }
 }
 `;
+
+// ============================================================
+// WAVE 26 GROUP 1: prototype home (Claude 2026-12-17) DOM.
+// Markup/classes mirror homeHTML in the prototype file; the
+// .px stylesheet is protoTheme.js (foundation). Sprites from
+// the prototype are not in the foundation sheet, so icons are
+// the app's own NAV_ICONS line drawings at prototype sizes,
+// avatars are the player's initial, venue thumbs are
+// venueArt.js scenes. Data is fed by LobbyView._syncProtoHome
+// from server-reported state only; absent data is a dash.
+// ============================================================
+
+/** Part A screen ids (A1-A27; A20 chat is ChatDrawer). */
+export const PROTO_PART_A = Object.freeze([
+    "profile-pop", "copy-uid", "shop", "deposit-soon",
+    "wallet-pop", "buy-coins", "mail-drawer", "settings-pop",
+    "menu", "league-pop", "play-setup", "formats", "venue",
+    "special", "practice", "season-pop", "event", "promo",
+    "timed", "chat", "friends-pop", "collect", "leaderboard",
+    "invite-pop", "player", "challenge-join", "gift",
+    "cue-detail", "challenge-create"
+]);
+
+/** Prototype icon name -> NAV_ICONS key in LobbyView. */
+export const PROTO_ICON_ALIAS = Object.freeze({
+    coin: "wallet", chip: "rewards", bag: "shop",
+    gear: "settings", trophy: "tournament", target: "coach",
+    crest: "seasons", crestB: "seasons", crestS: "seasons",
+    crestD: "seasons", chat: "chat", friends: "friends",
+    gift: "rewards", wheel: "rewards", shield: "clubs",
+    cue: "cues", podium: "leaderboard", mail: "mail",
+    bolt: "challenges", ball8: "play", cueball: "play",
+    star: "special", crown: "special", lock: "wallet",
+    menu: "more"
+});
+
+const PROTO_EXTRA_CSS = `
+.px .px-ic{display:inline-flex;flex:none;color:var(--li)}
+.px .px-ic svg{width:100%;height:100%;display:block}
+.px .tile .px-ic,.px .nav .px-ic{color:var(--li)}
+.px .pill .px-ic{color:var(--go)}
+.px .avw .px-av{display:grid;place-items:center;width:100%;height:100%;
+  font:900 1.9em/1 var(--fc);color:var(--li)}
+.px .vn{overflow:hidden;background:#0B0E0A}
+.px .vn svg{width:100%;height:100%;display:block}
+.px .hero .bg svg{width:100%;height:100%;display:block}
+.px .px-cue{display:block;width:100%;height:.9em;border-radius:.45em;
+  background:linear-gradient(90deg,#3a2a18,#c9a44a 55%,var(--li));
+  box-shadow:0 .4em .5em rgba(0,0,0,.7)}
+.px .px-home-root{position:absolute;inset:0}
+.px .proto-chat-slot{display:flex;flex:none;min-width:0}
+.px .proto-chat-slot:has(>.p3d-chatbar)>.chatbar{display:none}
+/* Wave 26 integration: the ChatDrawer bar lives IN the
+   prototype dock slot, so it must not fixed-position
+   itself over the dock nav (ChatDrawer.css pins it
+   bottom-left for the legacy mount). */
+.px .proto-chat-slot>.p3d-chatbar{position:static;left:auto;right:auto;bottom:auto;width:21em;max-width:100%;height:4.6em;min-height:0}
+.px .dock .p3d-chatbar{position:relative;left:auto;bottom:auto;
+  width:21em;height:4.6em;max-width:21em;border-radius:2px;
+  border:1px solid var(--ln);background:rgba(9,11,8,.86);
+  font:600 1.25em/1.25 var(--fb)}
+.px.P .dock .p3d-chatbar{width:auto;flex:1 1 14em}
+.px .px-banner{position:absolute;top:5.6em;left:50%;
+  transform:translateX(-50%);z-index:30;max-width:92%}
+.px .px-banner:empty{display:none}
+.px .tst{z-index:120}
+`;
+
+let protoExtraDone = false;
+export function ensureProtoExtraCss(doc) {
+    if (protoExtraDone || !doc || !doc.head ||
+        typeof doc.createElement !== "function") return;
+    if (typeof doc.getElementById === "function" &&
+        doc.getElementById("px-extra-style")) {
+        protoExtraDone = true;
+        return;
+    }
+    protoExtraDone = true;
+    const style = doc.createElement("style");
+    style.id = "px-extra-style";
+    style.textContent = PROTO_EXTRA_CSS;
+    doc.head.appendChild(style);
+}
+
+/**
+ * Tiny DOM builder (the test stub has no innerHTML parser, and
+ * user text must never reach innerHTML). Children: nodes,
+ * strings, nested arrays, null/false skipped.
+ * opts: {attrs, on:{click}, style:{}, dataset, disabled, type,
+ *        ariaLabel, title, value, placeholder}
+ */
+export function protoEl(doc, tag, className, children, opts = {}) {
+    const node = doc.createElement(tag);
+    if (className) node.className = className;
+    if (opts.type) node.type = opts.type;
+    if (opts.disabled) node.disabled = true;
+    if (opts.title && node.setAttribute) {
+        node.setAttribute("title", opts.title);
+    }
+    if (opts.ariaLabel && node.setAttribute) {
+        node.setAttribute("aria-label", opts.ariaLabel);
+    }
+    if (opts.attrs) {
+        for (const [k, v] of Object.entries(opts.attrs)) {
+            if (v !== null && v !== undefined && node.setAttribute) {
+                node.setAttribute(k, String(v));
+            }
+        }
+    }
+    if (opts.dataset) {
+        if (!node.dataset) node.dataset = {};
+        for (const [k, v] of Object.entries(opts.dataset)) {
+            node.dataset[k] = String(v);
+            if (node.setAttribute) {
+                node.setAttribute(
+                    "data-" + k.replace(/[A-Z]/g,
+                        (c) => "-" + c.toLowerCase()), String(v));
+            }
+        }
+    }
+    if (opts.style && node.style) {
+        for (const [k, v] of Object.entries(opts.style)) {
+            if (k.startsWith("--")) {
+                if (typeof node.style.setProperty === "function") {
+                    node.style.setProperty(k, String(v));
+                } else {
+                    node.style[k] = String(v);
+                }
+            } else {
+                node.style[k] = v;
+            }
+        }
+    }
+    if (opts.value !== undefined) node.value = opts.value;
+    if (opts.placeholder !== undefined) {
+        node.placeholder = opts.placeholder;
+        if (node.setAttribute) {
+            node.setAttribute("placeholder", opts.placeholder);
+        }
+    }
+    if (opts.on) {
+        for (const [ev, fn] of Object.entries(opts.on)) {
+            if (typeof node.addEventListener === "function") {
+                node.addEventListener(ev, fn);
+            }
+        }
+    }
+    const add = (child) => {
+        if (child === null || child === undefined ||
+            child === false) return;
+        if (Array.isArray(child)) { child.forEach(add); return; }
+        if (typeof child === "object") {
+            node.appendChild(child);
+        } else {
+            node.appendChild(
+                protoEl(doc, "span", null, null, {}));
+            node.children[node.children.length - 1].textContent =
+                String(child);
+        }
+    };
+    if (typeof children === "string" ||
+        typeof children === "number") {
+        node.textContent = String(children);
+    } else if (children) {
+        add(children);
+    }
+    return node;
+}
+
+/** Prototype icon at em size, from the app's NAV_ICONS. */
+export function protoIcon(doc, icons, name, sizeEm = 3) {
+    const key = PROTO_ICON_ALIAS[name] || name;
+    const span = protoEl(doc, "i", "px-ic", null, {
+        style: { width: `${sizeEm}em`, height: `${sizeEm}em` },
+        attrs: { "aria-hidden": "true" }
+    });
+    span.innerHTML = (icons && icons[key]) || "";
+    return span;
+}
+
+/** Small inline SVG glyphs the prototype draws with SV(). */
+const PROTO_GLYPHS = Object.freeze({
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    r: '<path d="M9 5l7 7-7 7"/>',
+    up: '<path d="M5 15l7-7 7 7"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+    send: '<path d="M4 12l16-7-6 16-3-6z"/>',
+    ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    add: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M18 7v6M15 10h6"/>'
+});
+
+export function protoGlyph(doc, name, sizePx = 16, width = 2) {
+    const span = protoEl(doc, "span", "px-ic", null, {
+        style: {
+            width: `${sizePx / 10}em`, height: `${sizePx / 10}em`
+        },
+        attrs: { "aria-hidden": "true" }
+    });
+    span.innerHTML =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" ' +
+        `stroke="currentColor" stroke-width="${width}" ` +
+        'stroke-linecap="round" stroke-linejoin="round">' +
+        (PROTO_GLYPHS[name] || "") + "</svg>";
+    return span;
+}
+
+/** Avatar box with level badge + optional presence dot. */
+export function protoAvatar(doc, { name = "", level = null,
+    sizeEm = 4.4, online = null } = {}) {
+    const initial = typeof name === "string" && name.trim()
+        ? name.trim().slice(0, 1).toUpperCase() : "8";
+    const box = protoEl(doc, "span", "cut avw", [
+        protoEl(doc, "span", "px-av", initial)
+    ], { style: { "--s": `${sizeEm}em` } });
+    const wrap = protoEl(doc, "span", "avx", [box]);
+    if (Number.isInteger(level) && level > 0) {
+        wrap.appendChild(
+            protoEl(doc, "span", "lv", String(level)));
+    }
+    if (online !== null && online !== undefined) {
+        wrap.appendChild(protoEl(doc, "span",
+            "dot" + (online === true || online === 1 ? " on"
+                : online === 2 ? " pl2" : "")));
+    }
+    wrap._initialEl = box.children[0];
+    return wrap;
+}
+
+export function protoTag(doc, text, tone = "") {
+    return protoEl(doc, "span", `tg ${tone}`.trim(), text);
+}
+
+export function protoDemoTag(doc) {
+    return protoTag(doc, "Demo");
+}
+
+export function protoSection(doc, title, extra = null) {
+    return protoEl(doc, "div", "sec", [
+        protoEl(doc, "h3", "h", title), extra
+    ]);
+}
+
+export function protoKv(doc, key, value) {
+    return protoEl(doc, "div", "kv", [
+        protoEl(doc, "span", "t m", key),
+        typeof value === "object" && value !== null
+            ? value
+            : protoEl(doc, "span", "h", dash(value),
+                { style: { "--z": "1.6em" } })
+    ]);
+}
+
+export function protoStat(doc, label, value) {
+    return protoEl(doc, "div", "st", [
+        protoEl(doc, "span", "lb", label),
+        protoEl(doc, "b", null, dash(value))
+    ]);
+}
+
+/** Force/Aim/Time style meter; null value = dash, empty bar. */
+export function protoMeter(doc, label, value) {
+    const known = Number.isFinite(value);
+    const bar = protoEl(doc, "span", "br", [
+        protoEl(doc, "i")
+    ], { style: { "--v": known ? `${value}%` : "0%" } });
+    return protoEl(doc, "div", "mt", [
+        protoEl(doc, "span", "lb", label), bar,
+        protoEl(doc, "span", "h", known ? String(value) : "—",
+            { style: { "--z": "1.4em", textAlign: "right" } })
+    ]);
+}
+
+export function protoEmpty(doc, icons, icon, title, sub,
+    action = null) {
+    return protoEl(doc, "div", "emp", [
+        protoIcon(doc, icons, icon, 6),
+        protoEl(doc, "div", "h", title,
+            { style: { "--z": "2em" } }),
+        protoEl(doc, "div", "t m", sub,
+            { style: { maxWidth: "34em" } }),
+        action
+    ]);
+}
+
+/** Segmented control; options [[value,label,disabled],...]. */
+export function protoSeg(doc, options, current, onPick) {
+    const seg = protoEl(doc, "div", "sg");
+    const buttons = new Map();
+    for (const opt of options) {
+        const [value, label, disabled] =
+            Array.isArray(opt) ? opt : [opt, opt];
+        const button = protoEl(doc, "button",
+            String(value) === String(current) ? "on" : "",
+            label, {
+                type: "button",
+                disabled: disabled === true,
+                attrs: {
+                    "aria-pressed":
+                        String(String(value) === String(current))
+                },
+                on: {
+                    click: () => {
+                        const was =
+                            button.className.includes("on");
+                        for (const b of buttons.values()) {
+                            b.className = "";
+                            b.setAttribute?.(
+                                "aria-pressed", "false");
+                        }
+                        button.className = "on";
+                        button.setAttribute?.(
+                            "aria-pressed", "true");
+                        if (onPick) onPick(value, was, button);
+                    }
+                }
+            });
+        buttons.set(String(value), button);
+        seg.appendChild(button);
+    }
+    seg._buttons = buttons;
+    seg._set = (value) => {
+        for (const [v, b] of buttons) {
+            b.className = v === String(value) ? "on" : "";
+            b.setAttribute?.("aria-pressed",
+                String(v === String(value)));
+        }
+    };
+    return seg;
+}
+
+/** Tabs + panes; returns {tabsEl, panes, show(i)}. */
+export function protoTabs(doc, labels, panes, current = 0) {
+    const tabsEl = protoEl(doc, "div", "tb",
+        null, { attrs: { role: "tablist" } });
+    const tabButtons = [];
+    const show = (index) => {
+        tabButtons.forEach((b, i) => {
+            b.className = i === index ? "on" : "";
+        });
+        panes.forEach((p, i) => {
+            p.className = "pn" + (i === index ? " on" : "");
+        });
+    };
+    labels.forEach((label, i) => {
+        const button = protoEl(doc, "button",
+            i === current ? "on" : "", label, {
+                type: "button",
+                attrs: { role: "tab" },
+                on: { click: () => show(i) }
+            });
+        tabButtons.push(button);
+        tabsEl.appendChild(button);
+    });
+    panes.forEach((p, i) => {
+        p.className = "pn" + (i === current ? " on" : "");
+    });
+    return { tabsEl, panes, show, tabButtons };
+}
+
+export function protoSwitch(doc, on, label, onToggle,
+    disabled = false) {
+    const button = protoEl(doc, "button",
+        "sw" + (on ? " on" : ""), null, {
+            type: "button",
+            disabled,
+            ariaLabel: label,
+            attrs: {
+                role: "switch",
+                "aria-checked": String(Boolean(on))
+            },
+            on: {
+                click: () => {
+                    const next =
+                        !button.className.includes("on");
+                    button.className =
+                        "sw" + (next ? " on" : "");
+                    button.setAttribute?.(
+                        "aria-checked", String(next));
+                    if (onToggle) onToggle(next, button);
+                }
+            }
+        });
+    return button;
+}
+
+export function protoSwitchRow(doc, label, sub, control) {
+    return protoEl(doc, "div", "kv", [
+        protoEl(doc, "span", "c f1", [
+            protoEl(doc, "span", "nm", label),
+            sub ? protoEl(doc, "span", "t sm m", sub) : null
+        ], { style: { "--g": ".2em" } }),
+        control
+    ]);
+}
+
+export function protoButton(doc, label, onClick,
+    tone = "", opts = {}) {
+    return protoEl(doc, "button", `b ${tone}`.trim(), label, {
+        type: "button",
+        disabled: opts.disabled === true,
+        ariaLabel: opts.ariaLabel,
+        title: opts.title,
+        dataset: opts.dataset,
+        on: onClick ? { click: onClick } : undefined
+    });
+}
+
+/**
+ * The prototype home lobby (homeHTML), built as DOM.
+ * actions: {open(id,param), navigate(id), copyUid(),
+ *   format(size), venueScroll(dir), chat()}
+ * venues: [{name, short, entryText, winText, artSvg}]
+ * chatBarSlot: element ChatDrawer mounts into (dock left);
+ *   the prototype chat bar inside it is the fallback and
+ *   calls actions.chat (existing ChatDrawer open via nav).
+ * Returns {element, refs, update(state)}.
+ */
+export function buildProtoHome(doc, { icons = {}, actions = {},
+    venues = [], chatBarSlot = null } = {}) {
+    ensureProtoExtraCss(doc);
+    const el = (t, c, kids, opts) =>
+        protoEl(doc, t, c, kids, opts);
+    const ic = (n, s) => protoIcon(doc, icons, n, s);
+    const open = (id, param) => () => {
+        if (actions.open) actions.open(id, param);
+    };
+    const refs = {};
+
+    // ---- top bar ----
+    const menuButton = el("button", "ib cut hm",
+        [protoGlyph(doc, "menu", 22)], {
+            type: "button", ariaLabel: "Menu",
+            dataset: { go: "menu" },
+            on: { click: open("menu") }
+        });
+    refs.avatarWrap = protoAvatar(doc, { sizeEm: 4.4 });
+    const avatarButton = el("button", null, [refs.avatarWrap], {
+        type: "button", ariaLabel: "Open profile",
+        dataset: { go: "profile-pop" },
+        on: { click: open("profile-pop") }
+    });
+    refs.nameEl = el("span", "h", "—",
+        { style: { "--z": "1.9em" } });
+    refs.levelEl = el("span", "h lm lvt", "Level —",
+        { style: { "--z": "1.25em" } });
+    refs.xpFill = el("i");
+    const xpBar = el("span", "br flat", [refs.xpFill], {
+        style: { width: "10.5em", height: ".5em", "--v": "0%" }
+    });
+    refs.xpBar = xpBar;
+    const profileButton = el("button", "c", [
+        el("span", "r", [refs.nameEl, refs.levelEl],
+            { style: { "--g": ".6em" } }),
+        xpBar
+    ], {
+        type: "button",
+        ariaLabel: "Profile",
+        dataset: { go: "profile-pop" },
+        style: { "--g": ".35em" },
+        on: { click: open("profile-pop") }
+    });
+    refs.uidText = el("span", null, "UID —");
+    refs.uidButton = el("button", "r t sm m uidb", [
+        refs.uidText, protoGlyph(doc, "copy", 12)
+    ], {
+        type: "button", ariaLabel: "Copy UID",
+        dataset: { act: "copyuid" },
+        style: { "--g": ".4em" },
+        on: {
+            click: () => {
+                if (actions.copyUid) actions.copyUid();
+            }
+        }
+    });
+    const prof = el("div", "prof", [
+        avatarButton,
+        el("div", "c", [profileButton, refs.uidButton],
+            { style: { "--g": ".35em", minWidth: "0" } })
+    ]);
+
+    refs.shopButton = el("button", "nav shp", [
+        ic("bag", 2.8), el("span", "lb", "Shop")
+    ], {
+        type: "button",
+        dataset: { go: "shop" },
+        style: { height: "4.4em", width: "4.6em" },
+        on: { click: open("shop") }
+    });
+    refs.depositButton = el("button", "b s off depb", [
+        protoGlyph(doc, "lock", 13, 2.4),
+        el("span", null, "Deposit soon")
+    ], {
+        type: "button",
+        dataset: { go: "deposit-soon" },
+        ariaLabel: "Deposits coming soon",
+        on: { click: open("deposit-soon") }
+    });
+
+    const pill = (icon, label, goId, plusLabel) => {
+        const amount = el("span", "h go", "—",
+            { style: { "--z": "1.9em" } });
+        const demo = el("span", "go", "Demo ");
+        demo.style.display = "none";
+        const node = el("div", "pill cut", [
+            ic(icon, 2.8),
+            el("button", "c f1", [
+                el("span", "lb", [demo,
+                    el("span", null, label)]),
+                amount
+            ], {
+                type: "button",
+                ariaLabel: plusLabel,
+                style: { "--g": ".3em" },
+                on: { click: open(goId) }
+            }),
+            el("button", "pls", [protoGlyph(doc, "plus", 16, 2.6)],
+                {
+                    type: "button", ariaLabel: plusLabel,
+                    dataset: { go: goId },
+                    on: { click: open(goId) }
+                })
+        ]);
+        return { node, amount, demo };
+    };
+    const usdtPill = pill("coin", "USDT", "wallet-pop", "Add USDT");
+    usdtPill.node.className = "pill cut pu";
+    refs.usdtEl = usdtPill.amount;
+    refs.usdtDemoEl = usdtPill.demo;
+    const coinsPill = pill("chip", "coins", "buy-coins",
+        "Buy coins");
+    coinsPill.node.className = "pill cut pc2";
+    coinsPill.amount.className = "h";
+    refs.coinsEl = coinsPill.amount;
+    refs.coinsDemoEl = coinsPill.demo;
+
+    refs.settingsButton = el("button", "ib cut gr",
+        [ic("gear", 3.2)], {
+            type: "button", ariaLabel: "Settings",
+            dataset: { go: "settings-pop" },
+            on: { click: open("settings-pop") }
+        });
+
+    const hud = el("header", "hud", [
+        menuButton, prof, el("span", "f1 sp"),
+        refs.shopButton, refs.depositButton,
+        usdtPill.node, coinsPill.node, refs.settingsButton,
+        el("i", "brk")
+    ]);
+
+    // ---- left weekly league ----
+    refs.leagueDivEl = el("span", "h go", "—",
+        { style: { "--z": "1.3em" } });
+    refs.leagueRowsEl = el("div", "lst", [
+        el("div", "li", [
+            el("span", "nm f1",
+                "League loading — play a ranked match",
+                { style: { fontSize: "1.25em" } })
+        ])
+    ]);
+    refs.leagueResetEl = el("span", null, "Resets in —");
+    const league = el("section", "lg cut", [
+        el("button", "c", [
+            el("span", "r sb", [
+                el("span", "h", "Weekly league",
+                    { style: { "--z": "1.75em" } }),
+                ic("podium", 3)
+            ]),
+            el("span", "r", [refs.leagueDivEl],
+                { style: { "--g": ".6em" } })
+        ], {
+            type: "button",
+            dataset: { go: "league-pop" },
+            style: { "--g": ".45em" },
+            on: { click: open("league-pop") }
+        }),
+        refs.leagueRowsEl,
+        el("button", "r t sm m", [
+            protoGlyph(doc, "clock", 13), refs.leagueResetEl
+        ], {
+            type: "button",
+            dataset: { go: "league-pop" },
+            style: { "--g": ".4em" },
+            on: { click: open("league-pop") }
+        })
+    ], { attrs: { "aria-label": "Weekly league" } });
+
+    // ---- centre hero ----
+    refs.heroBg = el("div", "bg hero-bg");
+    refs.heroVenueEl = el("span", "chipv", "—");
+    refs.heroEntryEl = el("span", null, "—");
+    refs.heroWinEl = el("span", null, "—");
+    refs.heroDemoEl = protoDemoTag(doc);
+    refs.heroDemoEl.style.display = "none";
+    refs.heroCtaEl = el("span", null, "Play now");
+    refs.formatSeg = protoSeg(doc,
+        [[4, "4X"], [8, "8X"], [16, "16X"]], 2,
+        (value, was) => {
+            // Prototype A12: tap again = back to 1 on 1.
+            const size = was ? 2 : Number(value);
+            if (was) refs.formatSeg._set(2);
+            if (actions.format) actions.format(size);
+        });
+    refs.formatSeg.id = "fmt";
+    const hero = el("div", "hero cut", [
+        refs.heroBg,
+        el("button", null, null, {
+            type: "button",
+            ariaLabel: "Play 1 on 1",
+            dataset: { go: "play-setup" },
+            style: { position: "absolute", inset: "0" },
+            on: { click: open("play-setup") }
+        }),
+        el("div", "tl", [
+            el("div", "glass r", [
+                refs.heroVenueEl,
+                el("span", "r", [
+                    el("span", "lb", "Entry"),
+                    el("span", "am u",
+                        [ic("coin", 1.8), refs.heroEntryEl])
+                ], { style: { "--g": ".4em" } }),
+                el("span", "r", [
+                    el("span", "lb", "Win"),
+                    el("span", "am u",
+                        [ic("coin", 1.8), refs.heroWinEl])
+                ], { style: { "--g": ".4em" } }),
+                refs.heroDemoEl
+            ], { style: { "--g": ".9em" } }),
+            el("h1", "big", [
+                el("span", null, "Play "),
+                el("br", "pon"),
+                el("span", null, "1 on 1")
+            ])
+        ], { style: { pointerEvents: "none" } }),
+        el("span", "b l xl cta", [
+            refs.heroCtaEl, protoGlyph(doc, "r", 20, 3)
+        ], { style: { pointerEvents: "none" } }),
+        el("div", "fmt", [
+            el("span", "lb", "Knockout",
+                { style: { color: "var(--tx)" } }),
+            refs.formatSeg
+        ])
+    ]);
+    refs.heroEl = hero;
+
+    const tile = (icon, title, sub, goId, param, cls = "") =>
+        el("button", `tile cut ${cls}`.trim(), [
+            ic(icon, 5.4),
+            el("span", "c", [
+                el("span", "h", title,
+                    { style: { "--z": "2em" } }),
+                typeof sub === "object" && sub !== null
+                    ? sub
+                    : el("span", "t sm m", sub)
+            ], { style: { "--g": ".4rem" } })
+        ], {
+            type: "button",
+            dataset: { go: goId },
+            on: { click: open(goId, param) }
+        });
+    const stiles = el("div", "stiles", [
+        tile("trophy", "Play special", "Cups, duels", "special"),
+        tile("cueball", "Practice", "Free vs computer",
+            "practice")
+    ]);
+    const hrow = el("div", "hrow", [hero, stiles]);
+
+    // ---- venue strip ----
+    refs.venueTrack = el("div", "vtr");
+    refs.venueTrack.id = "vtr";
+    refs.venueCards = venues.map((venue, i) => {
+        const thumb = el("i", "vn");
+        if (venue.artSvg) thumb.innerHTML = venue.artSvg;
+        const card = el("button", "vc cut", [
+            el("span", "h", venue.short || venue.name,
+                { style: { "--z": "1.4em" } }),
+            el("span", "r sb", [
+                el("span", "am u", [ic("coin", 1.6),
+                    el("span", null, venue.entryText)],
+                    { style: { "--z": "1.35em" } }),
+                el("span", "am u", [
+                    el("span", "lb", "Win"),
+                    el("span", null, venue.winText)
+                ], { style: { "--z": "1.35em" } })
+            ], { style: { "--g": ".3em" } })
+        ], {
+            type: "button",
+            dataset: { go: "venue", venue: venue.id || i },
+            ariaLabel:
+                `${venue.name}, entry ${venue.entryText} USDT`,
+            on: { click: open("venue", i) }
+        });
+        const wrap = el("div", "vcw", [card, thumb]);
+        refs.venueTrack.appendChild(wrap);
+        return card;
+    });
+    const ven = el("div", "ven", [
+        el("div", "r sb", [
+            el("div", "r", [
+                el("h2", "h", "Venues",
+                    { style: { "--z": "1.6em" } }),
+                el("span", "t sm m lon",
+                    "Entry doubles each tier")
+            ], { style: { "--g": ".7em", minWidth: "0" } }),
+            el("div", "r", [
+                el("button", "b q s",
+                    `All ${venues.length || 16}`, {
+                        type: "button",
+                        dataset: { go: "venues" },
+                        on: { click: open("venues") }
+                    }),
+                el("button", "x", [protoGlyph(doc, "back")], {
+                    type: "button",
+                    ariaLabel: "Previous venues",
+                    on: {
+                        click: () => {
+                            if (actions.venueScroll) {
+                                actions.venueScroll(-1);
+                            } else if (
+                                refs.venueTrack.scrollBy) {
+                                refs.venueTrack.scrollBy({
+                                    left: -refs.venueTrack
+                                        .clientWidth * .8,
+                                    behavior: "smooth"
+                                });
+                            }
+                        }
+                    }
+                }),
+                el("button", "x", [protoGlyph(doc, "r")], {
+                    type: "button",
+                    ariaLabel: "Next venues",
+                    on: {
+                        click: () => {
+                            if (actions.venueScroll) {
+                                actions.venueScroll(1);
+                            } else if (
+                                refs.venueTrack.scrollBy) {
+                                refs.venueTrack.scrollBy({
+                                    left: refs.venueTrack
+                                        .clientWidth * .8,
+                                    behavior: "smooth"
+                                });
+                            }
+                        }
+                    }
+                })
+            ], { style: { "--g": ".4em" } })
+        ]),
+        refs.venueTrack
+    ]);
+    const mid = el("section", "mid", [hrow, ven]);
+
+    // ---- right rail ----
+    refs.seasonTierEl = protoTag(doc, "—", "g");
+    refs.seasonFill = el("i");
+    refs.seasonBar = el("span", "br", [refs.seasonFill],
+        { style: { "--v": "0%" } });
+    const seasonTile = el("button", "tile cut pass", [
+        ic("crest", 4),
+        el("span", "c f1", [
+            el("span", "r", [
+                el("span", "h", "Season pass",
+                    { style: { "--z": "1.6em" } }),
+                refs.seasonTierEl
+            ], { style: { "--g": ".6em" } }),
+            refs.seasonBar
+        ], { style: { "--g": ".5em" } })
+    ], {
+        type: "button",
+        dataset: { go: "season-pop" },
+        on: { click: open("season-pop") }
+    });
+    const sideTile = (icon, title, subNode, goId, param,
+        cls = "") => el("button", `tile cut ${cls}`.trim(), [
+            ic(icon, 4),
+            el("span", "c", [
+                el("span", "h", title,
+                    { style: { "--z": "1.5em" } }),
+                subNode
+            ], { style: { "--g": ".3em" } })
+        ], {
+            type: "button",
+            dataset: { go: goId },
+            on: { click: open(goId, param) }
+        });
+    refs.hourlyEl = el("span", "h lm", "—",
+        { style: { "--z": "1.4em" } });
+    refs.winBoxEl = el("span", "h go", "— wins",
+        { style: { "--z": "1.4em" } });
+    refs.eventSubEl = el("span", "t sm go", "—");
+    const side = el("aside", "side", [
+        seasonTile,
+        sideTile("bolt", "Hourly bonus",
+            el("span", "r", [refs.hourlyEl],
+                { style: { "--g": ".5em" } }),
+            "timed", 0),
+        sideTile("gift", "Win box",
+            el("span", "r", [refs.winBoxEl],
+                { style: { "--g": ".5em" } }),
+            "timed", 1),
+        el("button", "tile cut gd", [
+            ic("trophy", 4),
+            el("span", "c", [
+                el("span", "r", [
+                    protoTag(doc, "Event", "g"),
+                    refs.eventSubEl
+                ], { style: { "--g": ".5em" } }),
+                el("span", "h", "Tournaments",
+                    { style: { "--z": "1.5em" } })
+            ], { style: { "--g": ".35em" } })
+        ], {
+            type: "button",
+            dataset: { go: "event" },
+            on: { click: open("event") }
+        }),
+        sideTile("shield", "Club clash",
+            el("span", "t sm m", "Weekly club race"),
+            "promo", 0)
+    ]);
+
+    const lob = el("main", "lob", [league, mid, side]);
+
+    // ---- bottom dock ----
+    const chatFallback = el("button", "chatbar cut", [
+        ic("chat", 3.2),
+        el("span", "c f1", [
+            el("span", "h", "World chat",
+                { style: { "--z": "1.5em" } }),
+            el("span", "t sm m nm",
+                "Club, Friends, Challenges",
+                { style: { fontWeight: "600" } })
+        ], { style: { "--g": ".3em" } }),
+        el("span", "lm", [protoGlyph(doc, "up", 16, 2.4)])
+    ], {
+        type: "button",
+        dataset: { go: "chat" },
+        ariaLabel: "World chat",
+        on: {
+            click: () => {
+                if (actions.chat) actions.chat();
+                else if (actions.navigate) {
+                    actions.navigate("chat");
+                }
+            }
+        }
+    });
+    refs.chatFallback = chatFallback;
+    let chatSlot = chatBarSlot;
+    if (!chatSlot) {
+        chatSlot = el("div", "proto-chat-slot");
+        chatSlot.setAttribute?.("data-chatbar-mount", "lobby");
+    } else {
+        chatSlot.className =
+            `${chatSlot.className || ""} proto-chat-slot`.trim();
+    }
+    chatSlot.appendChild(chatFallback);
+    refs.chatSlot = chatSlot;
+
+    const navBtn = (icon, label, onClick, cls, goId) =>
+        el("button", `nav ${cls}`, [
+            ic(icon, 3.4), el("span", "lb", label)
+        ], {
+            type: "button",
+            dataset: goId ? { go: goId } : undefined,
+            ariaLabel: label,
+            on: { click: onClick }
+        });
+    refs.friendsButton = navBtn("friends", "Friends",
+        open("friends-pop"), "fr", "friends-pop");
+    refs.friendsBadgeEl = el("span", "bdg", "");
+    refs.friendsBadgeEl.style.display = "none";
+    refs.friendsButton.appendChild(refs.friendsBadgeEl);
+
+    refs.collectLabelEl = el("span", "h lm", "Collect",
+        { style: { "--z": "1.8em" } });
+    refs.collectSubEl = el("span", "lb", "Daily spin");
+    const collectWrap = el("div", "colw", [
+        ic("wheel", 6.4),
+        el("button", "col2 cut", [
+            el("span", "c", [
+                refs.collectSubEl, refs.collectLabelEl
+            ], { style: { "--g": ".3em" } })
+        ], {
+            type: "button",
+            dataset: { go: "collect" },
+            ariaLabel: "Daily spin, collect",
+            on: { click: open("collect") }
+        })
+    ]);
+    refs.collectButton = collectWrap.children[1];
+
+    refs.mailBadgeEl = el("span", "bdg", "");
+    refs.mailBadgeEl.style.display = "none";
+    const mailButton = navBtn("mail", "Mail",
+        open("mail-drawer"), "n1", "mail-drawer");
+    mailButton.appendChild(refs.mailBadgeEl);
+    refs.mailButton = mailButton;
+    const dockRight = el("div", "r dkr", [
+        mailButton,
+        navBtn("podium", "League",
+            () => actions.navigate &&
+                actions.navigate("leaderboard"),
+            "n2", "leaderboard"),
+        navBtn("cue", "Cues",
+            () => actions.navigate &&
+                actions.navigate("cues"),
+            "n4", "shop-page"),
+        navBtn("shield", "Clubs",
+            () => actions.navigate &&
+                actions.navigate("clubs"),
+            "n5", "clubs"),
+        el("button", "b y s inv", [
+            ic("gift", 2.6), el("span", null, "Invite")
+        ], {
+            type: "button",
+            dataset: { go: "invite-pop" },
+            style: { marginLeft: ".5em", minHeight: "4.2em" },
+            on: { click: open("invite-pop") }
+        })
+    ], {
+        style: { "--g": ".3em", alignItems: "flex-end" }
+    });
+    const dock = el("footer", "dock", [
+        el("div", "r dkl", [chatSlot, refs.friendsButton],
+            { style: { "--g": ".7em", alignItems: "flex-end" } }),
+        collectWrap,
+        dockRight
+    ]);
+    refs.dockEl = dock;
+
+    const element = el("div", "home bgx",
+        [hud, lob, dock]);
+    refs.hudEl = hud;
+    refs.leagueEl = league;
+
+    function update(state = {}) {
+        if (state.identity) {
+            const idn = state.identity;
+            refs.nameEl.textContent =
+                idn.username || "—";
+            refs.levelEl.textContent =
+                Number.isInteger(idn.level) && idn.level > 0
+                    ? `Level ${idn.level}` : "Level —";
+            if (refs.avatarWrap._initialEl) {
+                refs.avatarWrap._initialEl.textContent =
+                    idn.username
+                        ? idn.username.trim()
+                            .slice(0, 1).toUpperCase()
+                        : "8";
+            }
+            const hasXp = Number.isFinite(idn.xp) &&
+                Number.isFinite(idn.xpNext) && idn.xpNext > 0;
+            refs.xpBar.style["--v"] = hasXp
+                ? `${Math.max(0, Math.min(100,
+                    Math.round(idn.xp / idn.xpNext * 100)))}%`
+                : "0%";
+            if (refs.xpBar.style.setProperty) {
+                refs.xpBar.style.setProperty("--v",
+                    refs.xpBar.style["--v"]);
+            }
+            refs.uidText.textContent =
+                `UID ${idn.uid || "—"}`;
+        }
+        if ("balanceText" in state) {
+            refs.usdtEl.textContent = state.balanceText || "—";
+        }
+        if ("coins" in state) {
+            refs.coinsEl.textContent =
+                Number.isSafeInteger(state.coins) &&
+                state.coins >= 0
+                    ? state.coins.toLocaleString("en-US")
+                    : "—";
+        }
+        if ("demo" in state) {
+            const show = state.demo === true ? "" : "none";
+            refs.usdtDemoEl.style.display = show;
+            refs.coinsDemoEl.style.display = show;
+            refs.heroDemoEl.style.display = show;
+        }
+        if ("depositReady" in state) {
+            const ready = state.depositReady === true;
+            refs.depositButton.className =
+                "b s depb " + (ready ? "l" : "off");
+            refs.depositButton.children[1].textContent =
+                ready ? "Deposit" : "Deposit soon";
+            refs.depositButton.setAttribute?.("aria-label",
+                ready ? "Deposit" : "Deposits coming soon");
+        }
+        if ("mailUnread" in state) {
+            const n = Number.isInteger(state.mailUnread) &&
+                state.mailUnread > 0 ? state.mailUnread : 0;
+            refs.mailBadgeEl.textContent =
+                n > 99 ? "99+" : String(n || "");
+            refs.mailBadgeEl.style.display = n ? "" : "none";
+        }
+        if ("friendsBadge" in state) {
+            const n = Number.isInteger(state.friendsBadge) &&
+                state.friendsBadge > 0
+                ? state.friendsBadge : 0;
+            refs.friendsBadgeEl.textContent =
+                n > 99 ? "99+" : String(n || "");
+            refs.friendsBadgeEl.style.display =
+                n ? "" : "none";
+        }
+        if (state.hero) {
+            refs.heroVenueEl.textContent =
+                state.hero.venueLabel || "—";
+            refs.heroEntryEl.textContent =
+                state.hero.entryText || "—";
+            refs.heroWinEl.textContent =
+                state.hero.winText || "—";
+            refs.heroCtaEl.textContent =
+                state.hero.cta || "Play now";
+            if (state.hero.artSvg &&
+                refs.heroBg.innerHTML !== state.hero.artSvg) {
+                refs.heroBg.innerHTML = state.hero.artSvg;
+            }
+        }
+        if ("formatSize" in state) {
+            refs.formatSeg._set(state.formatSize);
+        }
+        if ("venueIndex" in state) {
+            refs.venueCards.forEach((card, i) => {
+                card.className = "vc cut" +
+                    (i === state.venueIndex ? " on" : "");
+            });
+        }
+        if (state.league) {
+            const lg = state.league;
+            refs.leagueDivEl.textContent =
+                lg.division || "—";
+            refs.leagueResetEl.textContent =
+                lg.resetText || "Resets in —";
+            const rows = Array.isArray(lg.rows) ? lg.rows : [];
+            if (typeof refs.leagueRowsEl.replaceChildren ===
+                "function") {
+                refs.leagueRowsEl.replaceChildren();
+            } else {
+                refs.leagueRowsEl.children = [];
+            }
+            if (!rows.length) {
+                refs.leagueRowsEl.appendChild(
+                    el("div", "li", [
+                        el("span", "nm f1",
+                            lg.emptyText ||
+                            "No league entries yet this week",
+                            { style: { fontSize: "1.25em" } })
+                    ]));
+            }
+            rows.slice(0, 5).forEach((row) => {
+                refs.leagueRowsEl.appendChild(
+                    el("button",
+                        "li" + (row.me ? " me" : ""), [
+                            el("span",
+                                "rk" + (row.position === 1
+                                    ? " t1" : ""),
+                                dash(row.position), {
+                                    style: {
+                                        fontSize: "1.5em",
+                                        width: "1.4em"
+                                    }
+                                }),
+                            el("span", "nm f1",
+                                dash(row.username),
+                                { style: { fontSize: "1.25em" } }),
+                            el("span", "h lm",
+                                dash(row.points),
+                                { style: { "--z": "1.4em" } })
+                        ], {
+                            type: "button",
+                            dataset: { go: "player" },
+                            ariaLabel:
+                                `Player ${dash(row.username)}`,
+                            on: {
+                                click: open("player", row)
+                            }
+                        }));
+            });
+        }
+        if (state.season) {
+            refs.seasonTierEl.textContent =
+                state.season.tierLabel || "—";
+            const v = Number.isFinite(state.season.fraction)
+                ? `${Math.round(Math.max(0, Math.min(1,
+                    state.season.fraction)) * 100)}%`
+                : "0%";
+            refs.seasonBar.style["--v"] = v;
+            if (refs.seasonBar.style.setProperty) {
+                refs.seasonBar.style.setProperty("--v", v);
+            }
+        }
+        if (state.collect) {
+            refs.collectLabelEl.textContent =
+                state.collect.label || "Collect";
+            refs.collectSubEl.textContent =
+                state.collect.sub || "Daily spin";
+        }
+        if ("eventSub" in state) {
+            refs.eventSubEl.textContent =
+                state.eventSub || "—";
+        }
+    }
+
+    return { element, refs, update };
+}

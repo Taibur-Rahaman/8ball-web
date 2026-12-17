@@ -33,6 +33,17 @@
 import { EMOTES, findEmote, emoteAllowed, MATCH_CHAT_MAX_BODY } from "../../../shared/constants/Emotes.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { uiTicker } from "./uiTicker.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 export const STYLE_ID = "p3d-emote";
 export const BUBBLE_MS = 2600;
@@ -89,6 +100,69 @@ const CSS = `
   .p3d-emote__button { width:34px; height:34px; }
   .p3d-emote__button svg { width:17px; height:17px; }
   .p3d-emote__bubble { top:46px; }
+}
+/* Wave 26 B4/B21: prototype Quick chat panel - cut card, phrase
+   grid (.phr), emotes row (.emo), quiet note. Same ids/handlers. */
+.p3d-emote.px .p3d-emote__button {
+    border: 0; border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+}
+.p3d-emote.px .p3d-emote__list {
+    width: min(340px, calc(100vw - 76px)); gap: 10px; padding: 14px;
+    border: 0; border-radius: 0;
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px),
+        calc(100% - 12px) 100%, 0 100%, 0 12px);
+    background: linear-gradient(180deg, #11160F, #0B0E0A);
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42),
+        0 12px 28px rgba(0,0,0,0.55);
+}
+.p3d-emote__head { display: flex; align-items: center;
+  justify-content: space-between; gap: 8px; }
+.p3d-emote__title { font: 800 20px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.03em; text-transform: uppercase; color: #EDEFE8; }
+.p3d-emote__close { width: 34px; height: 34px; display: grid;
+  place-items: center; color: #A3AC9C; border: 1px solid rgba(237,239,232,0.16);
+  border-radius: 2px; background: none; cursor: pointer; font-size: 16px; }
+.p3d-emote__phr { display: grid; gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.p3d-emote.px .p3d-emote__phrase {
+    border: 0; border-radius: 0; text-align: center; min-height: 38px;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
+        calc(100% - 6px) 100%, 0 100%, 0 6px);
+    background: rgba(237,239,232,0.05); color: #EDEFE8;
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+    font: 800 15px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.04em; text-transform: uppercase;
+}
+.p3d-emote.px .p3d-emote__phrase:hover { color: #C6FF5A; }
+.p3d-emote__cap { font: 700 11px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C; }
+.p3d-emote__emos { display: flex; gap: 4px; flex-wrap: wrap; }
+.p3d-emote.px .p3d-emote__phrase--emoji {
+    flex: 1 1 0; min-width: 0; font-size: 22px; min-height: 46px;
+    text-transform: none;
+}
+.p3d-emote__note { font: 600 12px/1.4 "Barlow", system-ui, sans-serif;
+  color: #A3AC9C; }
+.p3d-emote.px .p3d-emote__text {
+    border-radius: 2px; background: #070907;
+    border-color: rgba(237,239,232,0.16);
+}
+.p3d-emote.px .p3d-emote__send {
+    border: 0; border-radius: 0;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
+        calc(100% - 6px) 100%, 0 100%, 0 6px);
+    background: rgba(198,255,90,0.09);
+    font-family: "Barlow Condensed", sans-serif; letter-spacing: 0.05em;
+}
+.p3d-emote__bubble.px {
+    border: 0; border-radius: 0;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px),
+        calc(100% - 6px) 100%, 0 100%);
+    background: rgba(198,255,90,0.16);
 }
 `;
 
@@ -190,10 +264,11 @@ export default class EmoteBar {
 
         const doc = this.doc;
 
+        ensureProto();
         ensureStyle(doc);
 
         const root = doc.createElement("div");
-        root.className = "p3d-emote";
+        root.className = "px p3d-emote";
 
         const button = doc.createElement("button");
         button.type = "button";
@@ -216,20 +291,46 @@ export default class EmoteBar {
         list.className = "p3d-emote__list";
         list.setAttribute("role", "menu");
 
+        // Prototype B4 Quick chat head + close (same toggle).
+        const head = doc.createElement("div");
+        head.className = "p3d-emote__head";
+        const title = doc.createElement("span");
+        title.className = "p3d-emote__title";
+        title.textContent = "Quick chat";
+        const close = doc.createElement("button");
+        close.type = "button";
+        close.className = "p3d-emote__close";
+        close.textContent = "×";
+        close.setAttribute("aria-label", "Close quick chat");
+        close.addEventListener("click", () => this.toggle());
+        head.append(title, close);
+        list.appendChild(head);
+
+        const phr = doc.createElement("div");
+        phr.className = "p3d-emote__phr";
+        const cap = doc.createElement("span");
+        cap.className = "p3d-emote__cap";
+        cap.textContent = "Emotes";
+        const emos = doc.createElement("div");
+        emos.className = "p3d-emote__emos";
+
         this.phraseButtons = [];
 
         for (const emote of EMOTES) {
 
             const b = doc.createElement("button");
             b.type = "button";
-            b.className = "p3d-emote__phrase";
+            const emoji = !/[A-Za-z]/.test(emote.text);
+            b.className = "p3d-emote__phrase" +
+                (emoji ? " p3d-emote__phrase--emoji" : "");
             b.textContent = emote.text;
             b.setAttribute("role", "menuitem");
             b.addEventListener("click", () => this.send(emote.id));
             this.phraseButtons.push(b);
-            list.appendChild(b);
+            (emoji ? emos : phr).appendChild(b);
 
         }
+        list.append(phr, cap, emos);
 
         const textRow = doc.createElement("div");
         textRow.className = "p3d-emote__textrow";
@@ -253,6 +354,11 @@ export default class EmoteBar {
         this.textInput = textInput;
         list.appendChild(textRow);
 
+        this.chatNote = doc.createElement("div");
+        this.chatNote.className = "p3d-emote__note";
+        list.appendChild(this.chatNote);
+        this._paintChatNote();
+
         const mute = doc.createElement("button");
         mute.type = "button";
         mute.className = "p3d-emote__mute";
@@ -263,7 +369,7 @@ export default class EmoteBar {
         root.append(button, list);
 
         const bubble = doc.createElement("div");
-        bubble.className = "p3d-emote__bubble";
+        bubble.className = "px p3d-emote__bubble";
         bubble.setAttribute("role", "status");
         this.bubbleEl = bubble;
 
@@ -316,7 +422,7 @@ export default class EmoteBar {
             return;
         }
 
-        this.element.className = "p3d-emote" +
+        this.element.className = "px p3d-emote" +
             (this.active ? " p3d-emote--on" : "") +
             (this.active && this.open ? " p3d-emote--open" : "");
 
@@ -432,9 +538,19 @@ export default class EmoteBar {
         }
 
         if (this.bubbleEl) {
-            this.bubbleEl.className = "p3d-emote__bubble";
+            this.bubbleEl.className = "px p3d-emote__bubble";
         }
 
+    }
+
+    /** Prototype note, honest about the typing gate. */
+    _paintChatNote() {
+        if (this.chatNote) {
+            this.chatNote.textContent = this.freeTextAllowed
+                ? "Phrases, emotes, or type to your friend."
+                : "Free typing is off during matches. " +
+                    "Phrases and emotes only.";
+        }
     }
 
     /** Server said friend/clubmate (or not): show/hide typing. */
@@ -445,6 +561,7 @@ export default class EmoteBar {
     }
 
     _paintTextRow() {
+        this._paintChatNote();
         if (this.textRow) {
             this.textRow.className = "p3d-emote__textrow" +
                 (this.freeTextAllowed ? " p3d-emote__textrow--on" : "");
@@ -488,10 +605,10 @@ export default class EmoteBar {
         this.bubbleText = label;
         this.bubbleEl.textContent = label;
         if (this._hideBubble) this._hideBubble();
-        this.bubbleEl.className = "p3d-emote__bubble p3d-emote__bubble--on";
+        this.bubbleEl.className = "px p3d-emote__bubble p3d-emote__bubble--on";
         this._hideBubble = this.ticker.after(BUBBLE_MS, () => {
             this._hideBubble = null;
-            if (this.bubbleEl) this.bubbleEl.className = "p3d-emote__bubble";
+            if (this.bubbleEl) this.bubbleEl.className = "px p3d-emote__bubble";
         });
         return true;
     }
@@ -555,12 +672,12 @@ export default class EmoteBar {
             this._hideBubble();
         }
 
-        this.bubbleEl.className = "p3d-emote__bubble p3d-emote__bubble--on";
+        this.bubbleEl.className = "px p3d-emote__bubble p3d-emote__bubble--on";
 
         this._hideBubble = this.ticker.after(BUBBLE_MS, () => {
             this._hideBubble = null;
             if (this.bubbleEl) {
-                this.bubbleEl.className = "p3d-emote__bubble";
+                this.bubbleEl.className = "px p3d-emote__bubble";
             }
         });
 

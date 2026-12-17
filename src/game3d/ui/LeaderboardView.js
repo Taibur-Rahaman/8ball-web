@@ -1,4 +1,3 @@
-import { paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
 import {
     partnerBadgeLabel
@@ -9,6 +8,10 @@ import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 import { initialsFor } from "./initials.js";
+import {
+    setVar, protoPage, protoIcon, protoAvatar, protoEmpty,
+    fmtNum
+} from "./protoPage.js";
 
 // ============================================================
 // LEADERBOARD VIEW
@@ -518,11 +521,11 @@ export const TABS = Object.freeze([
     // THE LEAGUE (2026-12-08): this week's table, by rating gained
     // since Monday 00:00 UTC. Real - the server reads it from the
     // week's settled matches (LeagueService).
-    Object.freeze({ id: "week", label: "WEEKLY LEAGUE", enabled: true }),
-    Object.freeze({ id: "rating", label: "RATING", enabled: true }),
+    Object.freeze({ id: "week", label: "Weekly league", enabled: true }),
+    Object.freeze({ id: "rating", label: "Rating", enabled: true }),
     // TOP WINNERS (plan §1, 2026-12-15): lifetime gross winnings
     // DESC, ordered and paginated by the server like the ladder.
-    Object.freeze({ id: "winnings", label: "TOP WINNERS", enabled: true })
+    Object.freeze({ id: "winnings", label: "Total won", enabled: true })
 ]);
 
 /**
@@ -647,6 +650,7 @@ export default class LeaderboardView {
             leagueClient = null,
             authClient = null,
             onBack = null,
+            onNavigate = null,
             now = () => Date.now(),
             document: doc =
                 (typeof document !== "undefined" ? document : null)
@@ -665,6 +669,7 @@ export default class LeaderboardView {
 
         this.authClient = authClient;
         this.onBack = onBack;
+        this.onNavigate = onNavigate;
         this.doc = doc;
 
         this.entries = [];
@@ -708,91 +713,44 @@ export default class LeaderboardView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        // --show is baked in: ViewState mounts and unmounts this
-        // view, it has no visibility state of its own.
-        this.element = el("div", "p3d-scrim p3d-scrim--show p3d-board");
-
-        this.card = el("div", "p3d-panel p3d-board__card");
-
-        const head = el("div", "p3d-board__head");
-
-        const titles = el("div", "p3d-board__titles");
-
-        this.eyebrowEl = el("div", "p3d-board__eyebrow", "GLOBAL · BY RATING");
-
-        titles.append(
-            this.eyebrowEl,
-            el("div", "p3d-board__title", "LEADERBOARD")
-        );
-
-        head.appendChild(titles);
-
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
-        this.backButton.type = "button";
-
-        this.backButton.addEventListener("click", () => {
-            if (typeof this.onBack === "function") {
-                this.onBack();
-            }
+        // Wave 26 B9 page chrome with prototype tabs.
+        const active = Math.max(0,
+            TABS.findIndex((t) => t.id === this.mode));
+        this._page = protoPage(this.doc, {
+            title: "Leaderboard",
+            tabs: TABS.map((t) => t.label),
+            activeTab: active,
+            onTab: (i) => this.setMode(TABS[i].id),
+            onBack: () => {
+                if (typeof this.onBack === "function") {
+                    this.onBack();
+                }
+            },
+            onWallet: typeof this.onNavigate === "function"
+                ? () => this.onNavigate("wallet") : null
         });
-
-        head.appendChild(this.backButton);
-
-        // ---- tabs ----
-        const tabs = el("div", "p3d-board__tabs");
+        this.element = this._page.root;
+        this.element.className += " p3d-board";
+        this.backButton = this._page.backButton;
+        this.card = this._page.body;
+        this.card.className += " p3d-panel p3d-board__card";
+        this.bodyEl = el("div", "c p3d-board__body");
+        this.youSlot = el("div", "p3d-board__youslot");
+        this.card.append(this.bodyEl, this.youSlot);
 
         this.tabEls = {};
-
-        for (const tab of TABS) {
-
-            // A real tab is a button; one that is not built yet stays
-            // an inert label, exactly as before.
-            const node = el(
-                tab.enabled ? "button" : "div",
-                "p3d-board__tab " + (tab.enabled
-                    ? "p3d-board__tab--on"
-                    : "p3d-board__tab--off p3d-board__tab--soon"),
-                tab.label
-            );
-
-            if (tab.enabled) {
-
-                // _markTabs (below) says which one is on screen.
-                node.type = "button";
-                node.addEventListener("click", () => this.setMode(tab.id));
-
-            } else {
-
-                // The badge is its own node so the label stays
-                // exactly "WINS" and SOON is separately assertable.
-                node.appendChild(el("span", "p3d-board__soon", "SOON"));
-
-                node.setAttribute?.("aria-disabled", "true");
-
-            }
-
-            // No listener on a tab with no endpoint behind it.
-            tabs.appendChild(node);
-
-            this.tabEls[tab.id] = node;
-
-        }
-
-        this.bodyEl = el("div", "p3d-board__body");
-
-        // The pinned "you" bar lives in its own slot after the
-        // body, so it can stick to the bottom of the card while
-        // the list scrolls under it.
-        this.youSlot = el("div", "p3d-board__youslot");
-
-        this.card.append(head, tabs, this.bodyEl, this.youSlot);
+        TABS.forEach((tab, i) => {
+            this.tabEls[tab.id] = this._page.tabEls[i];
+        });
 
         this._markTabs();
-
-        this.element.appendChild(this.card);
-
         this._renderLoading();
 
+    }
+
+    /** Wallet pill figures from the shell (server text). */
+    setBalances(balances = {}) {
+        if (this._page) this._page.setBalances(balances);
     }
 
     mount(parent) {
@@ -831,33 +789,24 @@ export default class LeaderboardView {
     /** Marks which real tab is showing. */
     _markTabs() {
 
+        const active = TABS.findIndex((t) => t.id === this.mode);
+        if (this._page) this._page.setTab(active);
+
         for (const tab of TABS) {
-
             const node = this.tabEls && this.tabEls[tab.id];
-
-            if (!node || !tab.enabled) {
-                continue;
-            }
-
+            if (!node) continue;
             const current = tab.id === this.mode;
-
-            node.className = "p3d-board__tab p3d-board__tab--on" +
-                (current ? " p3d-board__tab--current" : "");
-
+            const tokens = String(node.className || "")
+                .split(/\s+/)
+                .filter((t) => t && !t.startsWith("p3d-board__tab"));
+            tokens.push("p3d-board__tab", "p3d-board__tab--on");
+            if (current) tokens.push("p3d-board__tab--current");
+            node.className = tokens.join(" ");
             if (current) {
                 node.setAttribute?.("aria-current", "page");
             } else {
                 node.removeAttribute?.("aria-current");
             }
-
-        }
-
-        if (this.eyebrowEl) {
-            this.eyebrowEl.textContent = this.mode === "week"
-                ? "WEEKLY LEAGUE · BY RATING GAINED"
-                : this.mode === "winnings"
-                    ? "GLOBAL · BY TOTAL WON"
-                    : "GLOBAL · BY RATING";
         }
 
     }
@@ -1057,7 +1006,7 @@ export default class LeaderboardView {
         this._clearBody();
 
         this.bodyEl.appendChild(
-            this._el("div", "p3d-empty", "Loading…"));
+            this._el("div", "emp p3d-empty", "Loading…"));
 
         for (let k = 0; k < 6; k += 1) {
             this.bodyEl.appendChild(this._el("div", "p3d-board__skel"));
@@ -1069,10 +1018,11 @@ export default class LeaderboardView {
 
         this._clearBody();
 
-        const box = this._el(
-            "div", "p3d-empty", "Unable to load the leaderboard.");
+        const box = protoEmpty(this.doc, "trophy",
+            "Unable to load the leaderboard.",
+            "Check your connection and try again.");
 
-        this.retryButton = this._el("button", "p3d-btn", "RETRY");
+        this.retryButton = this._el("button", "b s l p3d-btn", "Retry");
         this.retryButton.type = "button";
 
         this.retryButton.addEventListener(
@@ -1100,94 +1050,85 @@ export default class LeaderboardView {
         this._clearBody();
 
         const el = (t, c, x) => this._el(t, c, x);
-
         const week = this.mode === "week";
 
-        // The week table has no TOTAL WON column (see the CSS).
-        this.bodyEl.className = "p3d-board__body" +
+        this.bodyEl.className = "c p3d-board__body" +
             (week ? " p3d-board__body--week" : "");
         this.youSlot.className = "p3d-board__youslot" +
             (week ? " p3d-board__youslot--week" : "");
 
-        if (week) {
-            this.bodyEl.appendChild(this._buildLeagueNote());
-        }
-
         if (!this.entries.length) {
-
-            this.bodyEl.appendChild(
-                el("div", "p3d-empty", week
-                    ? "NO MATCHES FINISHED THIS WEEK YET"
-                    : "NO RANKED PLAYERS YET"));
-
+            if (week) this.bodyEl.appendChild(this._buildLeagueNote());
+            this.bodyEl.appendChild(protoEmpty(this.doc, "trophy",
+                week ? "NO MATCHES FINISHED THIS WEEK YET"
+                    : "NO RANKED PLAYERS YET",
+                week ? "Finish a ranked match to open the week."
+                    : "Play a ranked match to join the ladder."));
             this._renderYou(null);
-
             return;
-
         }
 
         const myId = this._myId();
-
         this.rowEls = [];
         this.myRow = null;
 
-        // Page 1 opens on a podium of its first three entries.
         const podiumCount = this.page === 1
-            ? Math.min(3, this.entries.length)
-            : 0;
+            ? Math.min(3, this.entries.length) : 0;
+
+        // B9 two columns: podium + league/explainer left,
+        // list + pinned me right.
+        const two = el("div", "two");
+        setVar(two, "--cols", "1fr 1.2fr");
+        const left = el("div", "c");
+        const right = el("div", "c");
 
         if (podiumCount > 0) {
-
-            const podium = el("div", "p3d-board__podium");
-
-            this.entries.slice(0, podiumCount).forEach((entry, place) => {
-                podium.appendChild(
-                    this._buildStep(entry, place, myId));
-            });
-
-            this.bodyEl.appendChild(podium);
-
+            const podium = el("div", "pod p3d-board__podium");
+            this.entries.slice(0, podiumCount)
+                .forEach((entry, place) => {
+                    podium.appendChild(
+                        this._buildStep(entry, place, myId));
+                });
+            left.appendChild(podium);
         }
+        left.appendChild(week
+            ? this._buildLeagueNote()
+            : this._buildExplainer());
 
         const rest = this.entries.slice(podiumCount);
-
         if (rest.length) {
-
-            const header = el("div", "p3d-board__headrow");
-
-            const labels = week
-                ? ["#", "PLAYER", "W–L", "WEEK"]
-                : ["#", "PLAYER", "W–L", "TOTAL WON", "RATING"];
-
-            for (const label of labels) {
-                header.appendChild(el("div", null, label));
-            }
-
-            this.bodyEl.appendChild(header);
-
-            const list = el("div", "p3d-board__list");
-
+            const list = el("div", "lst p3d-board__list");
             for (const entry of rest) {
                 list.appendChild(this._buildRow(entry, myId));
             }
-
-            this.bodyEl.appendChild(list);
-
+            right.appendChild(list);
         }
+        two.append(left, right);
+        this.bodyEl.appendChild(two);
 
-        // The league is one page: the week's top fifty.
         if (!week) {
             this.bodyEl.appendChild(this._buildPager());
         }
 
-        // The server's count first; the on-page row only when an
-        // older server sent none. Never a guess from the offset.
         const onPage = myId
-            ? this.entries.find((e) => e.id === myId)
-            : null;
-
+            ? this.entries.find((e) => e.id === myId) : null;
         this._renderYou(this.me || onPage || null);
 
+    }
+
+    _buildExplainer() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const card = el("div", "cut pad c");
+        setVar(card, "--g", ".5em");
+        card.appendChild(el("span", "lb",
+            this.mode === "winnings" ? "Total won" : "Global rating"));
+        card.appendChild(el("span", "t m",
+            this.mode === "winnings"
+                ? "Lifetime prize money from matches and " +
+                  "tournaments, after the fee."
+                : "Rating from ranked matches. Practice and " +
+                  "friendly challenges don't count."));
+        return card;
     }
 
     _track(node, entry, myId) {
@@ -1195,7 +1136,7 @@ export default class LeaderboardView {
         const mine = Boolean(myId) && entry.id === myId;
 
         if (mine) {
-            node.className += " p3d-board__row--me";
+            node.className += " me p3d-board__row--me";
             this.myRow = node;
         }
 
@@ -1205,20 +1146,12 @@ export default class LeaderboardView {
 
     }
 
-    _avatar(entry, tone) {
-
-        const ava = this._el(
-            "div", "p3d-board__ava", initialsFor(entry.username));
-
-        // the player's chosen emblem, if they chose one (2026-12-08)
-        paintAvatar(ava, entry.avatar, initialsFor(entry.username));
-
-        if (tone) {
-            ava.style.borderColor = tone;
-        }
-
-        return ava;
-
+    _avatar(entry, tone, sizeEm = 3.4) {
+        const wrap = protoAvatar(this.doc, entry.avatar,
+            entry.username, sizeEm, entry.level ?? null);
+        wrap.className += " p3d-board__ava";
+        if (tone) wrap.style.borderColor = tone;
+        return wrap;
     }
 
     /** One podium step. `place` is 0, 1 or 2 down the page. */
@@ -1226,75 +1159,77 @@ export default class LeaderboardView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        const step = el(
-            "div",
-            `p3d-board__row p3d-board__step p3d-board__step--${place + 1}`
-        );
+        const step = el("div",
+            "cut pad c ce p3d-board__row p3d-board__step " +
+            `p3d-board__step--${place + 1}` +
+            (place === 0 ? " gd" : ""));
+        setVar(step, "--g", ".5em");
+        step.style.width = "100%";
+        // Prototype podium stands #2, #1, #3; DOM keeps order.
+        step.style.order = String([2, 1, 3][place]);
 
         if (place === 0) {
-            step.appendChild(el("div", "p3d-board__crown"));
+            const crown = protoIcon(this.doc, "crown", 3.8);
+            crown.className += " p3d-board__crown";
+            step.appendChild(crown);
+        } else {
+            const rk = el("span", "rk", `#${place + 1}`);
+            rk.style.width = "auto";
+            step.appendChild(rk);
         }
 
-        step.appendChild(this._avatar(entry, PODIUM_TONES[place]));
+        step.appendChild(this._avatar(entry,
+            PODIUM_TONES[place], place === 0 ? 6.2 : 5));
 
-        const stepName = el(
-            "div", "p3d-board__step-name", entry.username || "—");
-
+        const stepName = el("span",
+            "h p3d-board__step-name", entry.username || "—");
+        setVar(stepName, "--z", place === 0 ? "1.8em" : "1.5em");
+        stepName.style.whiteSpace = "nowrap";
+        stepName.style.overflow = "hidden";
+        stepName.style.textOverflow = "ellipsis";
+        stepName.style.maxWidth = "100%";
         step.appendChild(stepName);
 
         if (entry.featuredBadge) {
-
             const chip = el("div", "p3d-board__featured-badge");
-
+            chip.style.width = "2.4em";
+            chip.style.height = "2.4em";
             if (paintBadge(chip, entry.featuredBadge)) {
                 step.appendChild(chip);
             }
-
         }
 
-        // Partner mark (plan §8): partner accounts are
-        // excluded from this board server-side; the chip
-        // is defensive so a partner row can never render
-        // unmarked if the exclusion is ever relaxed.
         const partnerLabel = partnerBadgeLabel(entry);
-
         if (partnerLabel) {
-            step.appendChild(el(
-                "div", "p3d-board__partner-badge",
-                partnerLabel));
+            step.appendChild(el("span",
+                "tg p3d-board__partner-badge", partnerLabel));
         }
 
         const tier = tierOf(entry);
-
-        const sub = el("div", "p3d-board__step-sub",
+        const sub = el("span", "t sm m p3d-board__step-sub",
             `LV ${entry.level ?? 1} · `);
-
         const tierEl = el("span", "p3d-board__tier", tier.name);
-
         tierEl.style.color = tier.tone;
-
         sub.appendChild(tierEl);
-
         step.appendChild(sub);
 
-        const block = el("div", "p3d-board__block");
+        const value = this.mode === "week"
+            ? signedPoints(entry.points)
+            : this.mode === "winnings"
+                ? formatTotalWon(entry.totalWinningsUnits)
+                : fmtNum(entry.rating);
+        const valueEl = el("span", "h lm p3d-board__pts", value);
+        setVar(valueEl, "--z", place === 0 ? "2em" : "1.6em");
+        step.appendChild(valueEl);
 
-        block.append(
-            el("div", "p3d-board__place", `#${entry.position}`),
-            el("div", "p3d-board__pts",
-                this.mode === "week"
-                    ? `${signedPoints(entry.points)} THIS WEEK`
-                    : `${formatNumber(entry.rating)} RATING`)
-        );
-
-        // Total won on the podium too (plan §1) - gross, whole
-        // USDT, never "profit". The week table has no figure.
-        if (this.mode !== "week") {
-            block.appendChild(el(
-                "div", "p3d-board__step-won",
+        const block = el("div", "c ce p3d-board__block");
+        block.appendChild(el("span", "rk p3d-board__place",
+            `#${entry.position}`));
+        if (this.mode === "rating") {
+            block.appendChild(el("span",
+                "t sm m p3d-board__step-won",
                 `Total won ${formatTotalWon(entry.totalWinningsUnits)}`));
         }
-
         step.appendChild(block);
 
         return this._track(step, entry, myId);
@@ -1305,76 +1240,64 @@ export default class LeaderboardView {
     _fillCells(node, entry, label) {
 
         const el = (t, c, x) => this._el(t, c, x);
+        const tier = tierOf(entry);
 
-        node.appendChild(el(
-            "div", "p3d-board__pos", `#${entry.position}`));
+        const rk = el("span",
+            `rk p3d-board__pos${entry.position === 1 ? " t1" : ""}`,
+            `#${entry.position}`);
+        node.appendChild(rk);
+        node.appendChild(this._avatar(entry, tier.tone));
 
-        const who = el("div", "p3d-board__who");
-
-        const names = el("div", "p3d-board__names");
-
-        // One featured badge beside the name (plan §3), when
-        // the server sent one. Cosmetic only.
-        const nameRow = el("div", "p3d-board__name-row");
-
-        nameRow.appendChild(el(
-            "div", "p3d-board__player", label));
-
+        const mid = el("span", "f1 c p3d-board__who");
+        setVar(mid, "--g", ".25em");
+        const nameRow = el("span", "r p3d-board__names");
+        setVar(nameRow, "--g", ".4em");
+        nameRow.appendChild(el("span",
+            "nm p3d-board__player", label));
         if (entry.featuredBadge) {
-
             const chip = el("div", "p3d-board__featured-badge");
-
+            chip.style.width = "2em";
+            chip.style.height = "2em";
             if (paintBadge(chip, entry.featuredBadge)) {
                 nameRow.appendChild(chip);
             }
-
         }
-
         const partnerLabel = partnerBadgeLabel(entry);
-
         if (partnerLabel) {
-            nameRow.appendChild(el(
-                "span", "p3d-board__partner-badge",
-                partnerLabel));
+            nameRow.appendChild(el("span",
+                "tg p3d-board__partner-badge", partnerLabel));
         }
+        mid.appendChild(nameRow);
 
-        names.appendChild(nameRow);
-
-        const tier = tierOf(entry);
-
-        const sub = el("div", "p3d-board__sub",
+        const sub = el("span", "t sm m p3d-board__sub",
             `LV ${entry.level ?? 1} · `);
-
         const tierEl = el("span", "p3d-board__tier", tier.name);
-
         tierEl.style.color = tier.tone;
-
         sub.append(tierEl,
             el("span", null, ` · ${entry.winRate ?? 0}%`));
+        mid.appendChild(sub);
+        node.appendChild(mid);
 
-        names.appendChild(sub);
-
-        who.append(this._avatar(entry, tier.tone), names);
-
-        node.appendChild(who);
-
-        node.appendChild(el(
-            "div", "p3d-board__wl",
+        node.appendChild(el("span", "t sm m p3d-board__wl",
             `${entry.wins ?? 0}–${entry.losses ?? 0}`));
 
-        // TOTAL WON (plan §1): gross lifetime payout, whole
-        // USDT. The pinned "you" bar goes through here too.
-        if (this.mode !== "week") {
-            node.appendChild(el(
-                "div", "p3d-board__won",
+        if (this.mode === "rating") {
+            node.appendChild(el("span",
+                "t sm go p3d-board__won",
                 formatTotalWon(entry.totalWinningsUnits)));
         }
 
-        node.appendChild(el(
-            "div", "p3d-board__rating",
-            this.mode === "week"
-                ? signedPoints(entry.points)
-                : formatNumber(entry.rating)));
+        const value = this.mode === "week"
+            ? signedPoints(entry.points)
+            : this.mode === "winnings"
+                ? formatTotalWon(entry.totalWinningsUnits)
+                : fmtNum(entry.rating);
+        const valueEl = el("span",
+            "h lm p3d-board__rating" +
+            (this.mode === "winnings" ? " go p3d-board__won" : ""),
+            value);
+        setVar(valueEl, "--z", "1.7em");
+        node.appendChild(valueEl);
 
         return node;
 
@@ -1382,10 +1305,8 @@ export default class LeaderboardView {
 
     _buildRow(entry, myId) {
 
-        const row = this._el("div", "p3d-board__row");
-
+        const row = this._el("div", "li p3d-board__row");
         this._fillCells(row, entry, entry.username || "—");
-
         return this._track(row, entry, myId);
 
     }
@@ -1393,107 +1314,123 @@ export default class LeaderboardView {
     _renderYou(me) {
 
         this._clear(this.youSlot);
-
         this.youEl = null;
 
         if (!me || me.position === undefined || me.position === null) {
             return;
         }
 
-        const bar = this._el("div", "p3d-board__you");
-
+        const bar = this._el("div", "li me p3d-board__you");
+        bar.style.position = "sticky";
+        bar.style.bottom = "0";
+        bar.style.zIndex = "2";
+        bar.style.background =
+            "linear-gradient(90deg,#2b3d1a,#111a0d)";
         this._fillCells(bar, me, `You · ${me.username || "—"}`);
 
         this.youEl = bar;
-
         this.youSlot.appendChild(bar);
 
     }
 
     /**
-     * The lines above the league table: when the week ends, what the
-     * top places earn, and who took last week. Every figure is the
-     * server's; the only thing worked out here is the time left.
+     * The weekly league card: reset countdown, reward and last
+     * week - every figure the server's.
      */
     _buildLeagueNote() {
 
         const el = (t, c, x) => this._el(t, c, x);
         const league = this.league || {};
-        const note = el("div", "p3d-board__league");
+        const card = el("div", "cut gd pad c p3d-board__league");
+        setVar(card, "--g", ".7em");
 
         const end = league.weekEnd
-            ? Date.parse(`${league.weekEnd}T00:00:00Z`)
-            : NaN;
+            ? Date.parse(`${league.weekEnd}T00:00:00Z`) : NaN;
 
-        note.appendChild(el("div", "p3d-board__league-line",
+        const head = el("div", "r sb");
+        const left = el("span", "r");
+        setVar(left, "--g", ".7em");
+        const titles = el("span", "c");
+        setVar(titles, "--g", ".3em");
+        const title = el("span", "h go", "Weekly league");
+        setVar(title, "--z", "1.9em");
+        titles.append(title,
+            el("span", "t sm m", "By rating gained this week"));
+        left.append(protoIcon(this.doc, "crest", 3.4), titles);
+        const resets = el("span", "c");
+        setVar(resets, "--g", ".3em");
+        resets.style.alignItems = "flex-end";
+        const cd = el("span", "h",
+            Number.isFinite(end)
+                ? timeLeft(end, this.now()) : "Monday 00:00 UTC");
+        setVar(cd, "--z", "1.6em");
+        resets.append(el("span", "lb", "Resets in"), cd);
+        head.append(left, resets);
+        card.appendChild(head);
+
+        card.appendChild(el("div",
+            "t sm m p3d-board__league-line",
             Number.isFinite(end)
                 ? `Week ends in ${timeLeft(end, this.now())} · Monday 00:00 UTC`
                 : "Week ends Monday 00:00 UTC"));
 
         const reward = league.reward;
-
         if (reward && typeof reward.name === "string" &&
-            Number.isInteger(reward.top) && Number.isInteger(reward.minMatches)) {
-            note.appendChild(el("div", "p3d-board__league-line",
+            Number.isInteger(reward.top) &&
+            Number.isInteger(reward.minMatches)) {
+            card.appendChild(el("div",
+                "t sm p3d-board__league-line",
                 `Top ${reward.top} with ${reward.minMatches}+ matches and a gain earn ` +
                 `the ${reward.name} cue. A look only.`));
         }
 
-        const last = Array.isArray(league.lastWeek) ? league.lastWeek : [];
-
+        const last = Array.isArray(league.lastWeek)
+            ? league.lastWeek : [];
         if (last.length) {
-            note.appendChild(el("div", "p3d-board__league-line p3d-board__league-last",
+            card.appendChild(el("div",
+                "t sm m p3d-board__league-line p3d-board__league-last",
                 "Last week: " + last
                     .filter((r) => r && typeof r.username === "string")
                     .map((r) => `${r.position}. ${r.username} ${signedPoints(r.points)}`)
                     .join(" · ")));
         }
 
-        return note;
+        return card;
 
     }
 
     _buildPager() {
 
         const el = (t, c, x) => this._el(t, c, x);
+        const pager = el("div", "r sb p3d-board__pager");
 
-        const pager = el("div", "p3d-board__pager");
-
-        this.prevButton = el("button", "p3d-btn", "PREVIOUS");
+        this.prevButton = el("button", "b s q p3d-btn", "Previous");
         this.prevButton.type = "button";
         this.prevButton.disabled = this.page <= 1;
-
         if (this.page <= 1) {
-            this.prevButton.className = "p3d-btn p3d-btn--disabled";
+            this.prevButton.className += " p3d-btn--disabled";
         }
-
         this.prevButton.addEventListener("click", () => {
-            if (this.page > 1) {
-                this.refresh(this.page - 1);
-            }
+            if (this.page > 1) this.refresh(this.page - 1);
         });
 
-        this.pageEl = el(
-            "div", "p3d-board__page", `PAGE ${this.page}`);
+        this.pageEl = el("div", "lb p3d-board__page",
+            `PAGE ${this.page}`);
 
-        this.nextButton = el("button", "p3d-btn", "NEXT");
+        this.nextButton = el("button", "b s q p3d-btn", "Next");
         this.nextButton.type = "button";
         this.nextButton.disabled = !this.hasMore;
-
         if (!this.hasMore) {
-            this.nextButton.className = "p3d-btn p3d-btn--disabled";
+            this.nextButton.className += " p3d-btn--disabled";
         }
-
         this.nextButton.addEventListener("click", () => {
-            if (this.hasMore) {
-                this.refresh(this.page + 1);
-            }
+            if (this.hasMore) this.refresh(this.page + 1);
         });
 
         pager.append(this.prevButton, this.pageEl, this.nextButton);
-
         return pager;
 
     }
+
 
 }

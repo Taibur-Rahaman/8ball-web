@@ -24,6 +24,17 @@
 // server.js.
 
 import { formatUsdt } from "../../shared/money.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 const STYLE_ID = "pool3d-affiliate-style";
 
@@ -84,6 +95,55 @@ const CSS = `
     opacity: 0.8;
     margin: 8px 0;
 }
+/* ===== Wave 26 B20: prototype Invite page. ===== */
+.px.p3d-affiliate { color: #EDEFE8;
+    font-family: "Barlow", system-ui, sans-serif; }
+.px.p3d-affiliate .p3d-affiliate__title {
+    font: 800 38px/1 "Barlow Condensed", sans-serif;
+    text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 6px;
+}
+.px.p3d-affiliate .p3d-affiliate__note { color: #A3AC9C; opacity: 1; }
+.p3d-affiliate__cols { display: grid; gap: 18px;
+    grid-template-columns: 1.6fr 1fr; align-items: start; }
+@media (max-width: 760px) {
+    .p3d-affiliate__cols { grid-template-columns: 1fr; }
+}
+.px.p3d-affiliate .p3d-affiliate__linkbox {
+    display: flex; gap: 10px; align-items: stretch; margin: 8px 0;
+}
+.px.p3d-affiliate .p3d-affiliate__linkinput {
+    flex: 1; min-width: 0; border-radius: 2px; background: #070907;
+    border: 1px solid rgba(237,239,232,0.16); color: #EDEFE8;
+    padding: 0 12px; min-height: 44px;
+}
+.px.p3d-affiliate .p3d-btn {
+    border: 0; border-radius: 0; min-height: 44px; padding: 0 18px;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: linear-gradient(180deg, #E2FF93, #C6FF5A 34%,
+        #9BE22D 84%, #78B81C 84%, #3B5F0C);
+    color: #0B0F05; padding-bottom: 5px;
+    font: 800 17px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+}
+.px.p3d-affiliate .p3d-affiliate__card {
+    border: 0; border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 0 100%, 0 8px);
+    background: rgba(237,239,232,0.05);
+    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
+}
+.px.p3d-affiliate .p3d-affiliate__card strong {
+    font: 800 30px/1 "Barlow Condensed", sans-serif;
+}
+.px.p3d-affiliate .p3d-affiliate__card span { color: #A3AC9C; opacity: 1; }
+.px.p3d-affiliate .p3d-affiliate__row {
+    border-bottom: 1px solid rgba(237,239,232,0.16);
+}
+.px.p3d-affiliate .p3d-affiliate__subtitle {
+    font: 800 22px/1 "Barlow Condensed", sans-serif;
+    text-transform: uppercase; letter-spacing: 0.03em;
+}
 `;
 
 function ensureStyle(doc) {
@@ -142,9 +202,10 @@ export default class AffiliateView {
         this.element = null;
 
         if (this.doc) {
+            ensureProto(this.doc);
             ensureStyle(this.doc);
             this.element = this._el(
-                "div", "p3d-section p3d-affiliate");
+                "div", "px p3d-section p3d-affiliate");
             this._render();
         }
 
@@ -271,6 +332,33 @@ export default class AffiliateView {
 
         const stats = this.stats;
 
+        const cols = this._el("div", "p3d-affiliate__cols");
+        const left = this._el("div", "c");
+        const right = this._el("div", "c");
+        cols.append(left, right);
+        this.element.appendChild(cols);
+
+        const linkCard = this._el("div", "cut on");
+        linkCard.appendChild(this._el(
+            "span", "t m", "Your invite link"));
+        const linkBox = this._el("div",
+            "p3d-affiliate__linkbox");
+        const linkInput = this._el("input",
+            "p3d-affiliate__linkinput");
+        linkInput.type = "text";
+        linkInput.readOnly = true;
+        linkInput.value = this.inviteLink();
+        linkInput.setAttribute?.("aria-label", "Your invite link");
+        const copyLinkButton = this._el(
+            "button", "p3d-btn p3d-affiliate__copy-link",
+            "Copy");
+        copyLinkButton.type = "button";
+        copyLinkButton.addEventListener("click", () =>
+            this._copyLink());
+        linkBox.append(linkInput, copyLinkButton);
+        linkCard.appendChild(linkBox);
+        left.appendChild(linkCard);
+
         const codeRow = this._el("div", "p3d-affiliate__code");
         codeRow.appendChild(
             this._el("span", null, "Your code"));
@@ -284,9 +372,9 @@ export default class AffiliateView {
         copyButton.type = "button";
         copyButton.addEventListener("click", () => this._copyLink());
         codeRow.appendChild(copyButton);
-        this.element.appendChild(codeRow);
+        left.appendChild(codeRow);
 
-        this.element.appendChild(this._el(
+        left.appendChild(this._el(
             "div", "p3d-affiliate__link", this.inviteLink()));
 
         const grid = this._el("div", "p3d-affiliate__grid");
@@ -309,7 +397,26 @@ export default class AffiliateView {
 
         }
 
-        this.element.appendChild(grid);
+        left.appendChild(grid);
+
+        // How it works - tracking only, said plainly. The
+        // prototype coin rewards do not exist yet and are
+        // not promised here.
+        left.appendChild(this._el(
+            "h4", "p3d-affiliate__subtitle", "How it works"));
+        [
+            "Share your link with a friend.",
+            "They sign up with it and are counted here.",
+            "When they play, their matches show in your " +
+                "stats. Invite rewards are not live yet - " +
+                "nothing is earned from invites today."
+        ].forEach((text, index) => {
+            const row = this._el("div", "step");
+            row.append(
+                this._el("span", "n", String(index + 1)),
+                this._el("span", null, text));
+            left.appendChild(row);
+        });
 
         for (const [kind, label] of KIND_LABELS) {
 
@@ -324,28 +431,41 @@ export default class AffiliateView {
                     ? `${total.count} · ` +
                         `${formatUsdt(total.amountUnits)}`
                     : String(total.count)));
-            this.element.appendChild(row);
+            right.appendChild(row);
 
         }
 
         const referred = Array.isArray(stats.referred)
             ? stats.referred : [];
 
-        if (referred.length) {
+        right.appendChild(this._el(
+            "h4", "p3d-affiliate__subtitle", "Your referrals"));
 
-            this.element.appendChild(this._el(
-                "h4", "p3d-affiliate__subtitle", "Your invites"));
+        if (referred.length) {
 
             for (const friend of referred) {
 
-                const row = this._el("div", "p3d-affiliate__row");
+                const row = this._el("div",
+                    "li p3d-affiliate__row");
                 row.appendChild(
                     this._el("span", null, friend.name || ""));
-                row.appendChild(this._el("span", null,
-                    friend.hasPlayed ? "Playing" : "Joined"));
-                this.element.appendChild(row);
+                row.appendChild(this._el("span",
+                    "tg " + (friend.hasPlayed ? "l" : ""),
+                    friend.hasPlayed
+                        ? "Played a match" : "Signed up"));
+                right.appendChild(row);
 
             }
+
+        } else {
+
+            const empty = this._el("div", "emp");
+            empty.append(
+                this._el("span", "h", "No referrals yet"),
+                this._el("span", "t m",
+                    "Friends who join with your link will " +
+                    "appear here."));
+            right.appendChild(empty);
 
         }
 

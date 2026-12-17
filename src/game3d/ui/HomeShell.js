@@ -102,3 +102,44 @@ export const REACHABILITY = Object.freeze([
 /** Drawer groups in display order. */
 export const DRAWER_GROUPS = Object.freeze(
     ["Play", "Social", "You", "Money"]);
+
+/**
+ * Wave 26 prototype menu drawer (A9) items, in prototype
+ * order, mapped to real navigation ids. The prototype's
+ * Admin panel + screen Index entries are NOT player UI and
+ * are deliberately absent; Practice opens the practice
+ * popup and Venues opens play-setup (handled by LobbyView
+ * via the proto: ids).
+ */
+export const PROTO_MENU_ITEMS = Object.freeze([
+    Object.freeze({ icon: "ball8", label: "Venues",
+        id: "proto:play-setup" }),
+    Object.freeze({ icon: "cueball", label: "Practice",
+        id: "proto:practice" }),
+    Object.freeze({ icon: "trophy", label: "Tournament",
+        id: "tournament" }),
+    Object.freeze({ icon: "target", label: "Challenges",
+        id: "challenges" }),
+    Object.freeze({ icon: "podium", label: "Leaderboard",
+        id: "leaderboard" }),
+    Object.freeze({ icon: "crest", label: "Seasons",
+        id: "seasons" }),
+    Object.freeze({ icon: "shield", label: "Clubs",
+        id: "clubs" }),
+    Object.freeze({ icon: "friends", label: "Friends",
+        id: "friends" }),
+    Object.freeze({ icon: "chat", label: "Chat", id: "chat" }),
+    Object.freeze({ icon: "cue", label: "Shop", id: "shop" }),
+    Object.freeze({ icon: "coin", label: "Wallet",
+        id: "wallet" }),
+    Object.freeze({ icon: "mail", label: "Mail",
+        id: "notifications" }),
+    Object.freeze({ icon: "target", label: "Coach",
+        id: "coach" }),
+    Object.freeze({ icon: "star", label: "Replays",
+        id: "replays" }),
+    Object.freeze({ icon: "gift", label: "Invite",
+        id: "affiliate" }),
+    Object.freeze({ icon: "gear", label: "Settings",
+        id: "settings" })
+]);

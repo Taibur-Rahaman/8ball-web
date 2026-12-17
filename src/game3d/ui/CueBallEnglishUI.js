@@ -27,6 +27,17 @@
 // and the physics would start disagreeing about the boundary.
 
 import { normaliseTipOffset } from "../physics/CueStrike.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 const STYLE_ID = "pool3d-english-style";
 
@@ -204,6 +215,28 @@ const CSS = `
     pointer-events: none;
 }
 
+/* Wave 26 B4: prototype .spin ball and cut preset chips. */
+.p3d-english.px {
+    background: radial-gradient(circle at 35% 30%, #ffffff,
+        #d9d6c8 60%, #9d9a8c);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.6),
+        inset 0 -6px 12px rgba(0,0,0,0.22);
+}
+.p3d-english.px .p3d-english__tip {
+    background: #d6362b; border: 2px solid #ffffff;
+}
+.p3d-english.px .p3d-english__preset {
+    border: 0; border-radius: 0;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
+        calc(100% - 6px) 100%, 0 100%, 0 6px);
+    background: rgba(198,255,90,0.09); color: #C6FF5A;
+    box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
+    font-family: "Barlow Condensed", sans-serif; font-weight: 800;
+    letter-spacing: 0.05em; text-transform: uppercase;
+}
+.p3d-english.px .p3d-english__preset:active {
+    background: rgba(198,255,90,0.28); color: #EDEFE8;
+}
 @media (max-width: 900px) {
     .p3d-english {
         width: 78px;
@@ -260,12 +293,13 @@ export default class CueBallEnglishUI {
             return;
         }
 
+        ensureProto();
         ensureStyle();
 
         this.container = container;
 
         this.root = document.createElement("div");
-        this.root.className = "p3d-english";
+        this.root.className = "px p3d-english";
 
         this.ring = document.createElement("div");
         this.ring.className = "p3d-english__ring";

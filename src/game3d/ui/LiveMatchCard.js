@@ -47,6 +47,17 @@
 // player's string.
 
 import { uiTicker } from "./uiTicker.js";
+import { ensureProtoTheme } from "./protoTheme.js";
+// Headless DOM stubs may lack dataset; the theme is decoration.
+const ensureProto = (doc) => {
+    try {
+        const d = doc || (typeof document !== "undefined"
+            ? document : null);
+        if (d && d.createElement("style").dataset) {
+            ensureProtoTheme();
+        }
+    } catch { /* theme only */ }
+};
 
 export const STYLE_ID = "p3d-live-match";
 
@@ -85,6 +96,44 @@ const CSS = `
   font:900 16px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.06em;
   cursor:pointer; }
 .p3d-live-match__rejoin:disabled { opacity:.55; cursor:default; }
+/* Wave 26 match-reconnect: prototype cut card + clock ring. */
+.px.p3d-live-match { border:0; border-radius:0;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),
+    calc(100% - 12px) 100%,0 100%,0 12px);
+  background:radial-gradient(70% 120% at 50% -40%,
+    rgba(198,255,90,.18),rgba(5,6,5,0) 62%),#050605;
+  box-shadow:inset 0 0 0 1px rgba(198,255,90,.42);
+  font-family:"Barlow",system-ui,sans-serif; }
+.px.p3d-live-match .p3d-live-match__kicker {
+  font:700 12px/1 "Barlow Condensed",sans-serif;
+  letter-spacing:.08em; color:#A3AC9C; }
+.px.p3d-live-match .p3d-live-match__title {
+  font:800 28px/1.05 "Barlow Condensed",sans-serif;
+  text-transform:uppercase; }
+.px.p3d-live-match .p3d-live-match__sub { color:#A3AC9C; }
+.px.p3d-live-match .p3d-live-match__clock {
+  width:76px; height:76px; border-radius:50%;
+  display:grid; place-items:center;
+  font:800 24px/1 "Barlow Condensed",sans-serif; color:#EDEFE8;
+  background:radial-gradient(closest-side,#050605 78%,
+      transparent 79%),
+    conic-gradient(#C6FF5A calc(var(--left,1) * 1turn),
+      rgba(237,239,232,.16) 0); }
+.px.p3d-live-match .p3d-live-match__clock--urgent {
+  color:#FF7A7A;
+  background:radial-gradient(closest-side,#050605 78%,
+      transparent 79%),
+    conic-gradient(#FF7A7A calc(var(--left,1) * 1turn),
+      rgba(237,239,232,.16) 0); }
+.px.p3d-live-match .p3d-live-match__rejoin {
+  border-radius:0; min-height:52px;
+  clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),
+    calc(100% - 9px) 100%,0 100%,0 9px);
+  background:linear-gradient(180deg,#E2FF93,#C6FF5A 34%,
+    #9BE22D 84%,#78B81C 84%,#3B5F0C);
+  color:#0B0F05; padding-bottom:6px;
+  font:800 19px/1 "Barlow Condensed",sans-serif;
+  letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
 `;
 
 function ensureStyle(doc) {
@@ -217,6 +266,7 @@ export default class LiveMatchCard {
     _build() {
 
         const doc = this.doc;
+        ensureProto(doc);
         ensureStyle(doc);
 
         const el = (tag, className, text) => {
@@ -226,7 +276,7 @@ export default class LiveMatchCard {
             return node;
         };
 
-        const root = el("section", "p3d-live-match");
+        const root = el("section", "px p3d-live-match");
         root.setAttribute("role", "alert");
         root.setAttribute("aria-label", "Your live match");
 
@@ -304,7 +354,7 @@ export default class LiveMatchCard {
         this._stopTicking();
 
         if (this.element) {
-            this.element.className = "p3d-live-match";
+            this.element.className = "px p3d-live-match";
         }
 
     }
@@ -376,7 +426,7 @@ export default class LiveMatchCard {
 
         if (!this.element) return;
 
-        this.element.className = "p3d-live-match p3d-live-match--show";
+        this.element.className = "px p3d-live-match p3d-live-match--show";
         this.titleEl.textContent = model.opponentUsername
             ? `Your match vs ${model.opponentUsername}`
             : "Your match is still on";
@@ -385,6 +435,16 @@ export default class LiveMatchCard {
               "goes to your opponent."
             : "Tap REJOIN to go back to your table.";
         this.clockEl.textContent = model.countdownText || "";
+        if (this.clockEl.style &&
+            typeof this.clockEl.style.setProperty === "function") {
+            this.clockEl.style.setProperty("--left",
+                model.remainingMs === null ||
+                model.remainingMs === undefined
+                    ? "1"
+                    : String(Math.max(0, Math.min(1,
+                        model.remainingMs /
+                        RECONNECT_WINDOW_MS))));
+        }
         this.clockEl.className = model.urgent
             ? "p3d-live-match__clock p3d-live-match__clock--urgent"
             : "p3d-live-match__clock";
