@@ -272,11 +272,30 @@ export default class FriendshipService {
     /**
      * Gift 50 Coins to an accepted friend (Wave 24-B:
      * friends as a play mode). A transfer, once per pair
-     * per UTC day; Coins only, never USDT. The gift row is
-     * written first inside the caller's transaction shape:
-     * spend failure rolls the row back with it when db is a
-     * transaction client; on a bare pool the row is deleted
-     * again so a failed gift does not burn the day.
+     * per UTC day; Coins only, never USDT.
+     *
+     * ATOMIC (2026-12-17): the gift row, the spend and the
+     * earn run in ONE transaction on one pooled client, so
+     * any refusal or database throw after the spend rolls
+     * all three back together - the sender keeps the Coins
+     * and the day is not burned. Before this the route ran
+     * on the bare pool (autocommit per statement): a throw
+     * in earn() after spendAmount() had committed lost the
+     * 50 Coins and kept the gift row. A `db` without
+     * connect() is a caller-owned transaction client (or a
+     * test stub) and is used as-is, exactly as ClubService
+     * ._withTx treats it; the production route passes the
+     * pool, so it always gets the transaction.
+     *
+     * LOCK ORDER: the gift row first (its primary key is
+     * the once-a-day guard; a concurrent same-pair gift
+     * waits on it, then sees the conflict), then both
+     * coin_balances rows in user_id order - so two friends
+     * gifting each other at once take the same locks in
+     * the same order and cannot deadlock. A missing
+     * balance row locks nothing: that player cannot spend
+     * anyway, and earn()'s upsert serialises on the
+     * primary key for a first-ever credit.
      */
     static async giftCoins(db, senderId, recipientId) {
         if (!UUID_PATTERN.test(String(senderId || "")) ||
@@ -286,37 +305,65 @@ export default class FriendshipService {
         if (senderId === recipientId) {
             return fail("CANNOT_ADD_SELF");
         }
-        if (!(await FriendshipService.areFriends(
-            db, senderId, recipientId))) {
-            return fail("NOT_FRIENDS");
-        }
         const coins = 50;
-        const inserted = await db.query(
-            `INSERT INTO friend_gifts
-                (sender_id, recipient_id, gift_day, coins)
-             VALUES ($1, $2, (now() AT TIME ZONE 'UTC')::date, $3)
-             ON CONFLICT DO NOTHING RETURNING gift_day`,
-            [senderId, recipientId, coins]);
-        if (!inserted.rows.length) {
-            return fail("GIFT_ALREADY_SENT_TODAY");
+        const client = typeof db.connect === "function"
+            ? await db.connect()
+            : null;
+        const tx = client || db;
+        const rollback = async () => {
+            if (client) {
+                await client.query("ROLLBACK").catch(() => {});
+            }
+        };
+        try {
+            if (client) {
+                await client.query("BEGIN");
+            }
+            if (!(await FriendshipService.areFriends(
+                tx, senderId, recipientId))) {
+                await rollback();
+                return fail("NOT_FRIENDS");
+            }
+            const inserted = await tx.query(
+                `INSERT INTO friend_gifts
+                    (sender_id, recipient_id, gift_day, coins)
+                 VALUES ($1, $2, (now() AT TIME ZONE 'UTC')::date, $3)
+                 ON CONFLICT DO NOTHING RETURNING gift_day`,
+                [senderId, recipientId, coins]);
+            if (!inserted.rows.length) {
+                await rollback();
+                return fail("GIFT_ALREADY_SENT_TODAY");
+            }
+            await tx.query(
+                `SELECT user_id FROM coin_balances
+                  WHERE user_id IN ($1, $2)
+                  ORDER BY user_id
+                  FOR UPDATE`,
+                [senderId, recipientId]);
+            const spent = await CoinsService.spendAmount(
+                tx, senderId, coins, "CLUB_GIFT", recipientId);
+            if (!spent.ok) {
+                await rollback();
+                return fail(spent.error);
+            }
+            const earned = await CoinsService.earn(
+                tx, recipientId, coins, "CLUB_GIFT", senderId);
+            if (!earned.ok) {
+                await rollback();
+                return fail(earned.error);
+            }
+            if (client) {
+                await client.query("COMMIT");
+            }
+            return { ok: true, coins, balance: spent.coins };
+        } catch (error) {
+            await rollback();
+            throw error;
+        } finally {
+            if (client) {
+                client.release();
+            }
         }
-        const spent = await CoinsService.spendAmount(
-            db, senderId, coins, "CLUB_GIFT", recipientId);
-        if (!spent.ok) {
-            await db.query(
-                `DELETE FROM friend_gifts
-                  WHERE sender_id = $1 AND recipient_id = $2
-                    AND gift_day = $3`,
-                [senderId, recipientId,
-                    inserted.rows[0].gift_day]).catch(() => {});
-            return fail(spent.error);
-        }
-        const earned = await CoinsService.earn(
-            db, recipientId, coins, "CLUB_GIFT", senderId);
-        if (!earned.ok) {
-            return fail(earned.error);
-        }
-        return { ok: true, coins, balance: spent.coins };
     }
 
     /**

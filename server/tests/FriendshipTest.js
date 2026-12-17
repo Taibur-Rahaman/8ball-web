@@ -359,6 +359,147 @@ await withScratchDatabase(async (name) => {
             await new Promise((resolve) => server.close(resolve));
         }
 
+        section("H. giftCoins is one transaction (2026-12-17)");
+
+        // ann and bob are friends again (section E); cat and
+        // dan are friends (section B). Balances seeded directly.
+        const seedCoins = async (u, amount) => {
+            await db.query(
+                `INSERT INTO coin_balances (user_id, balance)
+                 VALUES ($1, $2)
+                 ON CONFLICT (user_id) DO UPDATE
+                 SET balance = EXCLUDED.balance`,
+                [u.id, amount]);
+        };
+        const coinsOf = async (u) => {
+            const r = await db.query(
+                "SELECT balance FROM coin_balances WHERE user_id = $1",
+                [u.id]);
+            return r.rows.length ? Number(r.rows[0].balance) : 0;
+        };
+        const giftRows = async (from, to) => (await db.query(
+            `SELECT COUNT(*)::int n FROM friend_gifts
+              WHERE sender_id = $1 AND recipient_id = $2`,
+            [from.id, to.id])).rows[0].n;
+
+        await seedCoins(ann, 120);
+        await seedCoins(bob, 10);
+        const gift = await FriendshipService.giftCoins(db, ann.id, bob.id);
+        check("H1 a gift moves exactly 50 Coins, sender balance reported",
+            gift.ok && gift.coins === 50 && gift.balance === 70 &&
+            await coinsOf(ann) === 70 && await coinsOf(bob) === 60 &&
+            await giftRows(ann, bob) === 1,
+            JSON.stringify(gift));
+        check("H2 both ledger rows land with the gift",
+            (await db.query(
+                `SELECT COUNT(*)::int n FROM coin_transactions
+                  WHERE source = 'CLUB_GIFT'
+                    AND user_id IN ($1, $2)`,
+                [ann.id, bob.id])).rows[0].n === 2);
+
+        const againToday =
+            await FriendshipService.giftCoins(db, ann.id, bob.id);
+        check("H3 a second gift the same day is refused, nothing moves",
+            !againToday.ok &&
+            againToday.error === "GIFT_ALREADY_SENT_TODAY" &&
+            await coinsOf(ann) === 70 && await coinsOf(bob) === 60 &&
+            await giftRows(ann, bob) === 1,
+            JSON.stringify(againToday));
+
+        check("H4 not friends / self are refused before any write",
+            (await FriendshipService.giftCoins(db, ann.id, dan.id))
+                .error === "NOT_FRIENDS" &&
+            (await FriendshipService.giftCoins(db, ann.id, ann.id))
+                .error === "CANNOT_ADD_SELF" &&
+            await giftRows(ann, dan) === 0);
+
+        // Insufficient Coins: refusal must not burn the day.
+        await seedCoins(cat, 30);
+        await seedCoins(dan, 5);
+        const broke = await FriendshipService.giftCoins(db, cat.id, dan.id);
+        check("H5 insufficient Coins refuses and writes no gift row",
+            !broke.ok && broke.error === "INSUFFICIENT_COINS" &&
+            await coinsOf(cat) === 30 && await coinsOf(dan) === 5 &&
+            await giftRows(cat, dan) === 0,
+            JSON.stringify(broke));
+        await seedCoins(cat, 80);
+        const topped = await FriendshipService.giftCoins(db, cat.id, dan.id);
+        check("H6 the same day still gifts after topping up (day not burned)",
+            topped.ok && await coinsOf(cat) === 30 &&
+            await coinsOf(dan) === 55 && await giftRows(cat, dan) === 1,
+            JSON.stringify(topped));
+
+        // Injected failure AFTER the spend: a trigger makes the
+        // earn ledger insert throw, which is after both the
+        // spend and the earn balance upsert have run. On the
+        // old bare-pool code the sender lost the 50 Coins and
+        // the gift row stayed; in one transaction all of it
+        // must roll back.
+        const fay = await make(`fay_${tag}`);
+        const gil = await make(`gil_${tag}`);
+        await FriendshipService.request(db, fay.id, gil.username);
+        await FriendshipService.accept(db, gil.id, fay.id);
+        await seedCoins(fay, 100);
+        await db.query(`
+            CREATE OR REPLACE FUNCTION gift_tx_boom()
+            RETURNS trigger AS $$
+            BEGIN
+                RAISE EXCEPTION 'injected earn failure';
+            END;
+            $$ LANGUAGE plpgsql`);
+        await db.query(`
+            CREATE TRIGGER gift_tx_boom_trigger
+            BEFORE INSERT ON coin_transactions
+            FOR EACH ROW
+            WHEN (NEW.type = 'EARN' AND NEW.source = 'CLUB_GIFT')
+            EXECUTE FUNCTION gift_tx_boom()`);
+        let threw = null;
+        try {
+            await FriendshipService.giftCoins(db, fay.id, gil.id);
+        } catch (error) {
+            threw = error;
+        } finally {
+            await db.query(
+                "DROP TRIGGER gift_tx_boom_trigger ON coin_transactions");
+            await db.query("DROP FUNCTION gift_tx_boom()");
+        }
+        check("H7 an earn failure after the spend throws (not a fake success)",
+            threw !== null &&
+            /injected earn failure/.test(threw.message),
+            threw ? threw.message : "did not throw");
+        check("H8 rollback: sender whole, receiver untouched, no gift row, no ledger",
+            await coinsOf(fay) === 100 && await coinsOf(gil) === 0 &&
+            await giftRows(fay, gil) === 0 &&
+            (await db.query(
+                `SELECT COUNT(*)::int n FROM coin_transactions
+                  WHERE user_id IN ($1, $2)`,
+                [fay.id, gil.id])).rows[0].n === 0);
+        const retry = await FriendshipService.giftCoins(db, fay.id, gil.id);
+        check("H9 the day was not burned: the retry gifts cleanly",
+            retry.ok && await coinsOf(fay) === 50 &&
+            await coinsOf(gil) === 50 && await giftRows(fay, gil) === 1,
+            JSON.stringify(retry));
+
+        // Opposite-direction gifts at once: sorted coin-row
+        // locks mean neither deadlocks; both land, balances net
+        // to the same 100/100.
+        const hal = await make(`hal_${tag}`);
+        const ida = await make(`ida_${tag}`);
+        await FriendshipService.request(db, hal.id, ida.username);
+        await FriendshipService.accept(db, ida.id, hal.id);
+        await seedCoins(hal, 100);
+        await seedCoins(ida, 100);
+        const [there, back] = await Promise.all([
+            FriendshipService.giftCoins(db, hal.id, ida.id),
+            FriendshipService.giftCoins(db, ida.id, hal.id)
+        ]);
+        check("H10 simultaneous opposite gifts both land, no deadlock",
+            there.ok && back.ok &&
+            await coinsOf(hal) === 100 && await coinsOf(ida) === 100 &&
+            await giftRows(hal, ida) === 1 &&
+            await giftRows(ida, hal) === 1,
+            JSON.stringify({ there, back }));
+
     } finally {
 
         await db.end();
