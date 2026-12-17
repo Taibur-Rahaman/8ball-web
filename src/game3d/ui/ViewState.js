@@ -97,7 +97,11 @@ export const VIEW = Object.freeze({
     // orientation, sound, vibration, allow-friends-to-watch.
     // Reachable only from the lobby, like the others; the
     // orientation it sets applies in the lobby and the match.
-    SETTINGS: "SETTINGS"
+    SETTINGS: "SETTINGS",
+
+    // Wave 24-B: the shop (deposit-soon honest while the
+    // rail is OFF; cues/rewards/wallet gathered in one place).
+    SHOP: "SHOP"
 });
 
 /** True for a name that is one of the known views. */

@@ -38,7 +38,7 @@ import WalletPanel from "./ui/WalletPanel.js";
 import LeaderboardView from "./ui/LeaderboardView.js";
 import FriendsView from "./ui/FriendsView.js";
 import SpectatorResultView from "./ui/SpectatorResultView.js";
-import GlobalChatView from "./ui/GlobalChatView.js";
+import ChatDrawer from "./ui/ChatDrawer.js";
 import ChatClient from "../network/ChatClient.js";
 import ChallengesBoard from "./ui/ChallengesBoard.js";
 import ChallengeClient from "../network/ChallengeClient.js";
@@ -102,6 +102,9 @@ import CuesClient from "../network/CuesClient.js";
 import RewardsClient from "../network/RewardsClient.js";
 import ScreenAwake from "./ui/screenAwake.js";
 import PageNav, { PAGE_NAV_HEIGHT } from "./ui/PageNav.js";
+import CurrencyHud from "./ui/CurrencyHud.js";
+import NavDrawer from "./ui/NavDrawer.js";
+import ShopView from "./ui/ShopView.js";
 import FineAim from "./ui/FineAim.js";
 import Haptics from "./audio/Haptics.js";
 import { installTapFeedback } from "./audio/tapFeedback.js";
@@ -1557,6 +1560,12 @@ function startNetworkMatch() {
     if (emoteBar) {
         emoteBar.setWatcherMode(false);
         emoteBar.setActive(true);
+        // Wave24-A: server decides friend/clubmate typing.
+        if (network.socket) {
+            network.socket.emit("pool:chatEligibility", {
+                matchId: network.matchId
+            });
+        }
     }
 
     // If this table is a bracket match, the session moves to
@@ -1993,6 +2002,23 @@ function bindTerminalReturn() {
 
     });
 
+    network.socket.on("pool:chatText", (payload) => {
+        if (!emoteBar || !payload || payload.matchId !== network.matchId) {
+            return;
+        }
+        emoteBar.receiveText(payload, {
+            myId: AuthClient.userId,
+            nameOf: matchUsername
+        });
+    });
+
+    network.socket.on("pool:chatEligibility", (payload) => {
+        if (!emoteBar || !payload || payload.matchId !== network.matchId) {
+            return;
+        }
+        emoteBar.setFreeTextAllowed(payload.freeText === true);
+    });
+
     return true;
 
 }
@@ -2278,6 +2304,16 @@ async function startEngine(container) {
                             network.socket.emit("pool:emote", {
                                 matchId: network.matchId,
                                 id
+                            });
+                        }
+                    },
+                    // Wave24-A: typed text only when the server
+                    // said friend/clubmate; server re-checks.
+                    onSendText: (text) => {
+                        if (network.socket && network.matchId) {
+                            network.socket.emit("pool:chatText", {
+                                matchId: network.matchId,
+                                text
                             });
                         }
                     }
@@ -3080,28 +3116,60 @@ async function boot() {
             }
         });
 
-        // Global Chat (2026-12-12, Phase 1): one room, every
-        // player. History from GET /api/chat/global, live
-        // messages on the same authenticated socket the match
-        // already uses. Challenge cards arrive here from the
-        // server (challenge route -> ChatService -> room
-        // announcement); the board's onChallengePosted below
-        // only refreshes this view so a card shows even if
-        // the socket announcement was missed.
-        const globalChatView = new GlobalChatView({
+        // Chat drawer (Wave24-A, 2026-12-17): GLOBAL CHAT
+        // full page REMOVED. PUBG-style lobby chat bar +
+        // drawer (World/Club/Friends/Challenges) over the
+        // lobby. World reuses GlobalChatView embedded inside
+        // ChatDrawer; club rides the lazy Ws5Client.
+        const lazyClubClient = {
+            getMyClub: async () =>
+                (await import("../network/Ws5Client.js")).default.getMyClub(),
+            getClubChat: async (id) =>
+                (await import("../network/Ws5Client.js")).default.getClubChat(id),
+            postClubChat: async (id, text) =>
+                (await import("../network/Ws5Client.js")).default.postClubChat(id, text)
+        };
+        const resolvePlayer = async (player) => {
+            if (player && player.id) return player;
+            const found = await FriendsClient.search(player.username)
+                .catch(() => null);
+            const hit = found && Array.isArray(found.players)
+                ? found.players.find((x) =>
+                    String(x.username).toLowerCase() ===
+                    String(player.username).toLowerCase())
+                : null;
+            return hit || player;
+        };
+        const chatDrawer = new ChatDrawer({
             chatClient: ChatClient,
             getSocket: () => network.socket,
-            onBack: () => viewState.show(VIEW.LOBBY),
-            // THROW A CHALLENGE entry (2026-12-15): the same
-            // board entry the lobby nav uses - show + refresh.
-            // The tap posts/sends nothing; composing and
-            // throwing happen on the board, as before.
-            // (challengesBoard is declared just below; this
-            // only runs on a tap, after both exist - the same
-            // pattern as friendsView.onChallenge above.)
+            clubClient: lazyClubClient,
+            friendsClient: FriendsClient,
+            challengeClient: ChallengeClient,
             onComposeChallenge: () => {
+                chatDrawer.close();
                 viewState.show(VIEW.CHALLENGES);
                 challengesBoard.refresh();
+            },
+            onChallengePlayer: async (player) => {
+                const target = await resolvePlayer(player);
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.openForFriend(
+                    target.username, target.id || null);
+                challengesBoard.refresh();
+            },
+            onWatchPlayer: async (player) => {
+                const target = await resolvePlayer(player);
+                if (!requestWatch(target)) {
+                    chatDrawer.openProfileCard(player);
+                }
+            },
+            onJoinChallenge: (challenge, result) => {
+                challengesBoard.refresh();
+                if (result && result.started) {
+                    chatDrawer.close();
+                    viewState.show(VIEW.CHALLENGES);
+                }
             }
         });
 
@@ -3117,7 +3185,7 @@ async function boot() {
             challengeClient: ChallengeClient,
             onBack: () => viewState.show(VIEW.LOBBY),
             onChallengePosted: () => {
-                globalChatView.refresh();
+                chatDrawer.worldView?.refresh();
             },
             onMatchReady: (challenge) => {
                 // A filled challenge already owns its table
@@ -3183,6 +3251,7 @@ async function boot() {
                 ]);
                 return new ClubsView({
                     ws5Client: Ws5Client,
+                    myUserId: AuthClient.userId,
                     onBack: () => viewState.show(VIEW.LOBBY)
                 });
             }
@@ -3366,11 +3435,23 @@ async function boot() {
         // answers, lobby DEPOSIT and wallet DEPOSIT/WITHDRAW
         // stay in their honest SOON state. A failure leaves
         // them SOON - never bright on a guess.
+        // SHOP (Wave 24-B): icon stays while deposits are OFF,
+        // honestly DEPOSIT SOON; gathers cues/rewards/wallet.
+        const shopView = new ShopView({
+            onBack: () => viewState.show(VIEW.LOBBY),
+            onNavigate: (id) => {
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate(id);
+                }
+            }
+        });
+
         LobbyClient.getMoneyRails()
             .then((result) => {
                 if (result && result.ok) {
                     lobbyView.setMoneyRails(result);
                     walletPanel.setMoneyRails(result);
+                    shopView.setMoneyRails(result);
                 }
             })
             .catch(() => {});
@@ -3948,7 +4029,10 @@ async function boot() {
         leaderboardView.mount(container);
         friendsView.mount(container);
         spectatorResultView.mount(container);
-        globalChatView.mount(container);
+        // Wave24 merge: mount into B's home chat-bar slot
+        // (lobbyView.chatBarSlot, foot of home); bar/drawer
+        // are fixed-position, slot keeps them lobby-scoped.
+        chatDrawer.mount(lobbyView.chatBarSlot || container);
         challengesBoard.mount(container);
         // WS5 + notifications (2026-12-15 fix): these four were
         // built, registered with ViewState, routed from both
@@ -4192,10 +4276,10 @@ async function boot() {
         viewState.register(VIEW.RESULT, matchResultView.element);
         viewState.register(VIEW.PROFILE, profileView.element);
         viewState.register(VIEW.WALLET, walletPanel.mount(container));
+        viewState.register(VIEW.SHOP, shopView.element);
         viewState.register(
             VIEW.LEADERBOARD, leaderboardView.element);
         viewState.register(VIEW.FRIENDS, friendsView.element);
-        viewState.register(VIEW.CHAT, globalChatView.element);
         viewState.register(VIEW.CHALLENGES, challengesBoard.element);
         viewState.register(VIEW.SEASONS, seasonsView.element);
         viewState.register(VIEW.CLUBS, clubsView.element);
@@ -4214,6 +4298,34 @@ async function boot() {
         // a profile is stale the moment a match ends, and a
         // cached one would show a rating the server has moved.
         lobbyView.onNavigate = (id) => {
+
+            // Wave 24-B home ids. PLAY is home itself; SPECIAL
+            // opens the panel on home; CUES / FREE REWARDS land
+            // on their profile sections; SHOP is its own screen.
+            if (id === "play") {
+                viewState.show(VIEW.LOBBY);
+                lobbyView.showModes();
+                return;
+            }
+
+            if (id === "special") {
+                viewState.show(VIEW.LOBBY);
+                lobbyView.openPlaySpecial();
+                return;
+            }
+
+            if (id === "cues" || id === "rewards") {
+                viewState.show(VIEW.PROFILE);
+                profileView.refresh();
+                profileView.openSection(id);
+                return;
+            }
+
+            if (id === "shop") {
+                viewState.show(VIEW.SHOP);
+                refreshHud();
+                return;
+            }
 
             if (id === "profile") {
                 viewState.show(VIEW.PROFILE);
@@ -4234,8 +4346,11 @@ async function boot() {
             }
 
             if (id === "chat") {
-                viewState.show(VIEW.CHAT);
-                globalChatView.open();
+                // Wave24-A: no chat page - open the drawer
+                // over the lobby (legacy id kept for callers).
+                viewState.show(VIEW.LOBBY);
+                chatDrawer.setLobbyVisible(true);
+                chatDrawer.open("world");
                 return;
             }
 
@@ -4312,8 +4427,92 @@ async function boot() {
         // They now carry the same menu, so any page is one tap from
         // any other. It goes through the lobby's own handler above;
         // PLAY is the lobby itself.
+        // Wave 24-B: drawer for sub-pages (MORE) + currency
+        // HUD on top of every non-table screen. The lobby
+        // carries the same furniture in its own header, so
+        // the HUD hides there, on LOGIN and on MATCH.
+        const pageDrawer = new NavDrawer({
+            icons: NAV_ICONS,
+            onNavigate: (id) => lobbyView.onNavigate(id)
+        });
+        if (pageDrawer.element) {
+            document.body.appendChild(pageDrawer.element);
+        }
+
+        const currencyHud = new CurrencyHud({
+            icons: NAV_ICONS,
+            onNavigate: (id) => lobbyView.onNavigate(id)
+        });
+        if (currencyHud.element) {
+            document.body.appendChild(currencyHud.element);
+        }
+
+        // One throttled feed for HUD + lobby chips + shop:
+        // server figures only, failures keep the last/dash.
+        let hudAt = 0;
+        const refreshHud = () => {
+            const nowMs = Date.now();
+            if (nowMs - hudAt < 15000) return;
+            hudAt = nowMs;
+            WalletClient.getMyWallet()
+                .then((r) => {
+                    if (r && r.ok) {
+                        currencyHud.setUsdtUnits(
+                            r.availableBalance);
+                        shopView.setBalances({
+                            usdtText: formatUsdt(
+                                r.availableBalance,
+                                { group: true }) });
+                    }
+                }).catch(() => {});
+            RewardsClient.me()
+                .then((r) => {
+                    const coins = r && r.ok
+                        ? (r.coins ?? (r.me && r.me.coins))
+                        : null;
+                    if (Number.isSafeInteger(coins)) {
+                        currencyHud.setCoins(coins);
+                        lobbyView.setCoins(coins);
+                        shopView.setBalances({ coins });
+                    }
+                }).catch(() => {});
+            ProfileClient.getMyProfile()
+                .then((r) => {
+                    const prof = r && r.ok
+                        ? (r.profile || r) : null;
+                    if (prof && prof.username) {
+                        const identity = {
+                            username: prof.username,
+                            level: prof.level ?? null };
+                        currencyHud.setIdentity(identity);
+                        lobbyView.setIdentity(identity);
+                    }
+                }).catch(() => {});
+            NotificationClient.list()
+                .then((r) => {
+                    if (r && r.ok &&
+                        Number.isInteger(r.unreadCount)) {
+                        currencyHud.setNotificationUnread(
+                            r.unreadCount);
+                        pageDrawer.setNotificationUnread(
+                            r.unreadCount);
+                        lobbyView.setNotificationUnread(
+                            r.unreadCount);
+                    }
+                }).catch(() => {});
+            import("../network/Ws5Client.js")
+                .then(({ default: Ws5Client }) =>
+                    Ws5Client.getMySeason())
+                .then((r) => {
+                    if (r && r.ok) {
+                        lobbyView.setSeasonProgress(r);
+                    }
+                }).catch(() => {});
+        };
+
         const pageNav = new PageNav({
             icons: NAV_ICONS,
+            onMore: () => pageDrawer.show(),
             onNavigate: (id) => {
                 if (id === "play") {
                     viewState.show(VIEW.LOBBY);
@@ -4327,21 +4526,26 @@ async function boot() {
             document.body.appendChild(pageNav.element);
         }
 
+        // Wave 24-B: every sub-page shows the 5-entry bar;
+        // only CLUBS/FRIENDS/SHOP light their own entry, the
+        // rest are reached via MORE/drawer and light nothing.
         const PAGE_OF_VIEW = {
-            [VIEW.PROFILE]: "profile",
-            [VIEW.LEADERBOARD]: "leaderboard",
-            [VIEW.WALLET]: "wallet",
-            [VIEW.TOURNAMENT]: "tournament",
-            [VIEW.TOURNAMENT_DETAIL]: "tournament",
-            [VIEW.CHALLENGES]: "challenges",
+            [VIEW.PROFILE]: "more",
+            [VIEW.LEADERBOARD]: "more",
+            [VIEW.WALLET]: "shop",
+            [VIEW.SHOP]: "shop",
+            [VIEW.TOURNAMENT]: "more",
+            [VIEW.TOURNAMENT_DETAIL]: "more",
+            [VIEW.CHALLENGES]: "more",
             [VIEW.FRIENDS]: "friends",
-            [VIEW.SEASONS]: "seasons",
+            [VIEW.SEASONS]: "more",
             [VIEW.CLUBS]: "clubs",
-            [VIEW.REPLAYS]: "replays",
-            [VIEW.COACH]: "coach",
-            [VIEW.NOTIFICATIONS]: "notifications",
-            [VIEW.AFFILIATE]: "affiliate",
-            [VIEW.SETTINGS]: "settings"
+            [VIEW.REPLAYS]: "more",
+            [VIEW.COACH]: "more",
+            [VIEW.NOTIFICATIONS]: "more",
+            [VIEW.AFFILIATE]: "more",
+            [VIEW.SETTINGS]: "more",
+            [VIEW.CHAT]: "more"
         };
 
         // The menu replaces BACK TO LOBBY on these pages. The buttons
@@ -4367,6 +4571,19 @@ async function boot() {
             const page = PAGE_OF_VIEW[name] || null;
 
             pageNav.show(page);
+            // Wave24-A integration point: chat bar lives on
+            // the lobby only; leaving closes the drawer.
+            chatDrawer.setLobbyVisible(name === VIEW.LOBBY);
+
+            // Currency HUD: every screen except sign-in, the
+            // table (its own HUD) and home (its header is the
+            // HUD). Refresh is throttled inside refreshHud.
+            currencyHud.show(
+                name !== VIEW.LOGIN && name !== VIEW.MATCH &&
+                name !== VIEW.LOBBY);
+            if (name !== VIEW.LOGIN && name !== VIEW.MATCH) {
+                refreshHud();
+            }
 
             // The page ends where the menu begins, so the menu never
             // covers its last row - nor a row pinned to its foot, as

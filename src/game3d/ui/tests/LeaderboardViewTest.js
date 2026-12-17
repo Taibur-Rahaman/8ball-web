@@ -346,8 +346,8 @@ section("C. the ORDER is the server's");
     // 2026-12-15 (plan §1): TOP WINNERS joined them - lifetime
     // gross winnings DESC, ordered by the server. The WINS /
     // WIN RATE SOON placeholders retired; every tab is real.
-    check("C5 only tabs with a server ordering are enabled: RATING, THIS WEEK and TOP WINNERS",
-        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "rating,week,winnings");
+    check("C5 only tabs with a server ordering are enabled: WEEKLY LEAGUE first, RATING and TOP WINNERS",
+        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "week,rating,winnings");
 
     check("C6 no inert placeholder tab remains",
         TABS.every((t) => t.enabled) &&
@@ -475,7 +475,7 @@ section("C-HONEST. every tab is a real server ordering");
         allText(view.element).slice(0, 80));
 
     check("C11 the enabled tabs are exactly the three the server orders",
-        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "rating,week,winnings" &&
+        TABS.filter((t) => t.enabled).map((t) => t.id).join() === "week,rating,winnings" &&
         TABS.filter((t) => !t.enabled).length === 0);
 
     // ---- C11b: THE HELPER MATCHES SUBSTRINGS ----

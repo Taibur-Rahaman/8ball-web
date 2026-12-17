@@ -1059,33 +1059,28 @@ check("L0c CONTROL: template expressions and division ARE code",
 // The NAV_ITEMS array literal in LobbyView, as top-level
 // members. Null when the declaration shape changes - which
 // must fail L1, not pass it.
+const homeShellTokens = tokenize(
+    readFileSync(new URL("../HomeShell.js", import.meta.url), "utf8"));
 const navItems = (() => {
-    const at = findSeq(lobbyTokens, ["NAV_ITEMS", "=", "["]);
+    // Wave 24-B: wallet lives in the drawer (HomeShell),
+    // reached via USDT chip / SHOP / drawer - still a way in.
+    const at = findSeq(homeShellTokens, ["DRAWER_ITEMS", "=", "Object", ".", "freeze", "(", "["]);
+    if (at >= 0) return topLevelMembers(homeShellTokens, at + 6);
     return at < 0 ? null : topLevelMembers(lobbyTokens, at + 2);
 })();
 
-const navEntry = (id) => (navItems || []).filter((member) => {
-    if (!isTok(member[0], "punct", "{")) return false;
-    // Re-tokenize the member slice as an object literal: its
-    // own top-level members, so a nested object's id/navigates
-    // cannot stand in for this entry's.
-    const inner = topLevelMembers(member, 0);
-    return inner && inner.some((m) => memberIs(m, "id", id));
-}).map((member) => topLevelMembers(member, 0));
+const navEntry = (id) => (navItems || []).filter((member) =>
+    // Drawer entries are Object.freeze({ id, label, group }):
+    // the id pair must appear inside this member slice.
+    findSeq(member, ["id", ":", { string: id }]) >= 0);
 
-check("L1 the lobby has a WALLET nav entry that navigates",
-    (() => {
-        const entries = navEntry("wallet");
-        return entries.length === 1 &&
-            entries[0].some((m) => memberIs(m, "navigates", "true"));
-    })(),
+check("L1 the drawer has a WALLET entry (Wave 24-B re-home)",
+    (() => navEntry("wallet").length === 1)(),
     "a destination with no way in is not a feature");
 
 check("L1-CONTROL the nav list is real, not an empty array",
-    navItems !== null && navItems.length >= 5 &&
-    navEntry("profile").length === 1 &&
-    navEntry("profile")[0]
-        .some((m) => memberIs(m, "navigates", "true")));
+    navItems !== null && navItems.length >= 15 &&
+    navEntry("profile").length === 1);
 
 check("L2 WALLET is a registered view name",
     findSeq(viewTokens, ["WALLET", ":", { string: "WALLET" }]) >= 0 &&

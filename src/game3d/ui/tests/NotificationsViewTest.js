@@ -382,12 +382,12 @@ section("D. wiring: views, menus, main3d");
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
     // INVITE joined the bottom menu after NOTIFICATIONS; the
     // exact-list intent is preserved with affiliate last.
-    check("D3 the bottom menu carries it, with its icon",
-        PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-            "play,leaderboard,profile,wallet,tournament,friends," +
-            "challenges,seasons,clubs,replays,coach,notifications,affiliate" &&
-        typeof NAV_ICONS.notifications === "string" &&
-        NAV_ICONS.notifications.startsWith("<svg"));
+    // Wave 24-B: notifications are the mail icon+badge, not
+    // a menu page; the bar is five entries, drawer carries it.
+    check("D3 mail icon exists; bottom bar is five entries",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,clubs,friends,shop,more" &&
+        typeof NAV_ICONS.mail === "string" &&
+        NAV_ICONS.mail.startsWith("<svg"));
 }
 
 {
@@ -410,10 +410,9 @@ section("D. wiring: views, menus, main3d");
     // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
     // SETTINGS is last now; NOTIFICATIONS still follows
     // REPLAYS, before INVITE, in the same order.
-    check("D4 the lobby menu carries it after REPLAYS, before INVITE",
-        ids[ids.length - 1] === "settings" &&
-        ids.slice(-7).join() ===
-            "seasons,clubs,replays,coach,notifications,affiliate,settings",
+    check("D4 home HUD carries mail; drawer carries the page",
+        ids.includes("notifications") &&
+        Boolean(lobby.drawer.items.notifications),
         ids.join());
     check("D5 it navigates with one click handler",
         lobby.navEls.notifications.listenerCount("click") === 1);
@@ -436,7 +435,7 @@ section("D. wiring: views, menus, main3d");
         /if \(id === "notifications"\) \{\s*viewState\.show\(VIEW\.NOTIFICATIONS\);\s*notificationsView\.open\(\);/.test(main));
     check("D10 the bottom menu shows on its page, and its " +
         "BACK TO LOBBY button is hidden like the other pages",
-        /\[VIEW\.NOTIFICATIONS\]: "notifications"/.test(main) &&
+        /\[VIEW\.NOTIFICATIONS\]: "more"/.test(main) &&
         /seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView\]\)/.test(main));
     // 2026-12-15: registration without mounting shipped this
     // page unreachable. Pin the mount itself.

@@ -519,7 +519,7 @@ section("E. it is not a view, and does not become one");
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
         "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
         "SEASONS", "CLUBS", "REPLAYS", "COACH", "NOTIFICATIONS", "AFFILIATE", // COACH added 15 Dec 2026 (coach/drills entry), not for the overlay
-        "SETTINGS"
+        "SETTINGS", "SHOP" // SHOP added Wave24-B 17 Dec 2026 (home icon+drawer), not for the overlay
     ];
 
     const unexpected = viewNames.filter(

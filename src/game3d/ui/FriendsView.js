@@ -663,6 +663,21 @@ export default class FriendsView {
 
     }
 
+    async _gift(friend) {
+        if (!this.client ||
+            typeof this.client.gift !== "function") {
+            this._status("Gifting is unavailable right now.", "bad");
+            return;
+        }
+        const result = await this.client.gift(friend.id)
+            .catch(() => null);
+        this._status(result && result.ok
+            ? `Gifted ${result.coins} Coins to ${friend.username}.`
+            : "Gift refused - one a day per friend, " +
+              "and you need 50 Coins.",
+            result && result.ok ? "good" : "bad");
+    }
+
     remove(player, what) {
 
         return this._write(
@@ -860,6 +875,8 @@ export default class FriendsView {
                         ? [this._button("CHALLENGE",
                             () => this.onChallenge(f))]
                         : []),
+                    this._button("GIFT 50 COINS",
+                        () => this._gift(f)),
                     ...(playing && typeof this.onWatch === "function"
                         ? [this._button("LIVE · WATCH",
                             () => this.onWatch(f), false,

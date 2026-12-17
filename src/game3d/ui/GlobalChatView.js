@@ -152,6 +152,18 @@ const CSS = `
     color: var(--ch-lime);
     font-weight: 700;
 }
+button.p3d-chat__name {
+    background: none; border: none; padding: 0;
+    font: inherit; cursor: pointer; text-decoration: underline;
+    text-underline-offset: 2px;
+}
+/* Wave24-A embedded (drawer World tab): no scrim/page chrome,
+   the drawer owns the frame and the lobby stays behind it. */
+.p3d-chat--embedded { background: none; position: static; }
+.p3d-chat--embedded .p3d-chat__card {
+    width: 100%; max-width: none; height: 100%; max-height: none;
+    border-radius: 0; padding: 10px 12px; background: none;
+}
 .p3d-chat__featured-badge {
     display: inline-block;
     width: 18px;
@@ -274,7 +286,8 @@ export const MESSAGES = Object.freeze({
     CANNOT_BLOCK_SELF: "You can't block yourself.",
     PLAYER_NOT_FOUND: "Couldn't find that player.",
     INVALID_REASON: "Keep the report reason to 200 characters.",
-    INVALID_MUTE: "That mute length isn't allowed."
+    INVALID_MUTE: "That mute length isn't allowed.",
+    LEVEL_GATE: "Reach Level 3 to write in World chat. You can read along meanwhile."
 });
 
 const say = (reason) => MESSAGES[reason] || "Couldn't reach the server. Try again.";
@@ -348,6 +361,9 @@ export default class GlobalChatView {
             getSocket = null,
             onBack = null,
             onComposeChallenge = null,
+            embedded = false,
+            onNameTap = null,
+            onActivity = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -356,6 +372,11 @@ export default class GlobalChatView {
         this.getSocket = getSocket;
         this.onBack = onBack;
         this.onComposeChallenge = onComposeChallenge;
+        this.embedded = embedded === true;
+        this.onNameTap = onNameTap;
+        this.onActivity = onActivity;
+        this.canPost = true;
+        this.minLevel = null;
         this.doc = doc;
 
         this.messages = [];
@@ -394,7 +415,9 @@ export default class GlobalChatView {
 
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.element = el("div", "p3d-scrim p3d-scrim--show p3d-chat");
+        this.element = el("div", this.embedded
+            ? "p3d-chat p3d-chat--embedded"
+            : "p3d-scrim p3d-scrim--show p3d-chat");
         this.card = el("div", "p3d-panel p3d-chat__card");
 
         const head = el("div", "p3d-chat__head");
@@ -498,6 +521,9 @@ export default class GlobalChatView {
 
         compose.append(this.input, this.sendButton);
 
+        if (this.embedded) {
+            head.style.display = "none";
+        }
         this.card.append(
             head, this.stripEl, this.challengeRow, this.blocksEl,
             this.listEl, this.newButton,
@@ -559,7 +585,9 @@ export default class GlobalChatView {
             return;
         }
         this._boundSocket = socket;
-        socket.on("chat:history", ({ messages } = {}) => {
+        socket.on("chat:history", (payload = {}) => {
+            const { messages } = payload;
+            this._applyGate(payload);
             if (Array.isArray(messages)) {
                 this._renderMessages(messages);
             }
@@ -591,6 +619,37 @@ export default class GlobalChatView {
         socket.emit("chat:join");
     }
 
+    /** CoC level gate (Wave24-A): server says canPost/minLevel
+     *  on history; UI only mirrors it - postMessage enforces. */
+    _applyGate(payload) {
+        if (payload && typeof payload.canPost === "boolean") {
+            this.canPost = payload.canPost;
+        }
+        if (payload && Number.isFinite(payload.minLevel)) {
+            this.minLevel = payload.minLevel;
+        }
+        if (this.input) {
+            this.input.disabled = !this.canPost;
+            this.input.placeholder = this.canPost
+                ? "Message everyone… (max 200 characters)"
+                : `Reach Level ${this.minLevel || 3} to write in World chat`;
+        }
+        if (this.sendButton) {
+            this.sendButton.disabled = !this.canPost;
+        }
+        if (!this.canPost) {
+            this._status(
+                `World chat is read-only until Level ${this.minLevel || 3}.`,
+                "");
+        }
+    }
+
+    _activity(message) {
+        if (typeof this.onActivity === "function") {
+            try { this.onActivity(message, this.messages); } catch { /* preview only */ }
+        }
+    }
+
     /** Fetches history again. One request at a time. */
     refresh() {
         if (this._pending) {
@@ -607,6 +666,7 @@ export default class GlobalChatView {
                 return result;
             }
             this.slowMode = Boolean(result.slowMode);
+            this._applyGate(result);
             this._renderMessages(result.messages || []);
             return result;
         })().finally(() => {
@@ -838,6 +898,7 @@ export default class GlobalChatView {
         this._syncEmptyState();
         this._setUnseen(0);
         this._scrollToBottom();
+        this._activity(null);
     }
 
     _renderStrip() {
@@ -890,6 +951,7 @@ export default class GlobalChatView {
         } else {
             this._setUnseen(this._unseen + 1);
         }
+        this._activity(message);
     }
 
     /** A message was auto-hidden by reports: drop it from the
@@ -919,8 +981,18 @@ export default class GlobalChatView {
             node.textContent = message.body;
             return node;
         }
-        const name = this._el("span", "p3d-chat__name",
-            `${message.username || "Player"}: `);
+        const tappable = message.kind === "message" &&
+            typeof this.onNameTap === "function" && message.username;
+        const name = this._el(tappable ? "button" : "span",
+            "p3d-chat__name", `${message.username || "Player"}: `);
+        if (tappable) {
+            name.type = "button";
+            name.setAttribute?.("aria-label",
+                `Open ${message.username} profile card`);
+            name.addEventListener("click", () => {
+                this.onNameTap({ username: message.username });
+            });
+        }
         const body = this._el("span", null, message.body);
         // Featured badge chip beside the name (plan §3,
         // Wave 4): the author's slot-1 badge, cosmetic;

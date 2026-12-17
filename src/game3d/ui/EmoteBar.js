@@ -8,12 +8,13 @@
 // the server relays a phrase - the player's own included - a bubble
 // shows who said it for a moment.
 //
-// ---- NO TEXT IS EVER TYPED OR RECEIVED ----
-// There is no input here. A received message is an id; the words in
-// the bubble are this file's own copy of the phrase for that id, and
-// an id that is not on the list shows nothing. So nothing a player
-// (or a changed app) sends can put its own words on another
-// player's screen.
+// ---- PHRASE + EMOJI FOR EVERYONE; TYPING IS GATED ----
+// Wave24-A (Sir, 17 Dec): phrase/emoji ids are still relayed
+// by id only. Free typing exists ONLY when the server says
+// the opponent is a friend/clubmate (setFreeTextAllowed,
+// fed by pool:chatEligibility); the input is hidden otherwise
+// and the server refuses pool:chatText regardless, so a
+// changed app gains nothing. Watchers never see the input.
 //
 // ---- WATCHERS (§9, 2026-12-15) ----
 // An admitted watcher gets this same bar: fixed phrases only,
@@ -29,7 +30,7 @@
 //
 // Display only. No rule, shot, clock or payout knows this exists.
 
-import { EMOTES, findEmote, emoteAllowed } from "../../../shared/constants/Emotes.js";
+import { EMOTES, findEmote, emoteAllowed, MATCH_CHAT_MAX_BODY } from "../../../shared/constants/Emotes.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { uiTicker } from "./uiTicker.js";
 
@@ -51,6 +52,10 @@ const CSS = `
 .p3d-emote__phrase { min-height:40px; padding:0 10px; border-radius:10px; border:1px solid rgba(237,239,232,.16);
   background:rgba(0,0,0,.3); color:var(--arena-text,#EDEFE8); text-align:left; cursor:pointer;
   font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
+.p3d-emote__textrow { display:none; gap:6px; }
+.p3d-emote__textrow--on { display:flex; }
+.p3d-emote__text { flex:1; min-width:0; min-height:38px; border-radius:10px; border:1px solid rgba(237,239,232,.2); background:rgba(0,0,0,.35); color:var(--arena-text,#EDEFE8); padding:0 10px; font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
+.p3d-emote__send { min-height:38px; padding:0 12px; border-radius:10px; border:1px solid rgba(198,255,90,.4); background:none; color:var(--arena-lime,#C6FF5A); cursor:pointer; font:700 12px/1 var(--arena-font-body,system-ui,sans-serif); }
 .p3d-emote__mute { min-height:36px; padding:0 10px; border:0; background:none; color:rgba(237,239,232,.6); text-align:left;
   cursor:pointer; font:500 12px/1 var(--arena-font-body,system-ui,sans-serif); text-decoration:underline; }
 .p3d-emote__bubble { position:absolute; z-index:6; left:50%; top:calc(var(--pad, 12px) + 118px); transform:translateX(-50%);
@@ -75,7 +80,11 @@ const CSS = `
      rather than run off the bottom. */
   .p3d-emote__list { gap:4px; padding:6px; max-height:calc(100vh - 56px); overflow-y:auto; }
   .p3d-emote__phrase { min-height:32px; }
-  .p3d-emote__mute { min-height:30px; }
+  .p3d-emote__textrow { display:none; gap:6px; }
+.p3d-emote__textrow--on { display:flex; }
+.p3d-emote__text { flex:1; min-width:0; min-height:38px; border-radius:10px; border:1px solid rgba(237,239,232,.2); background:rgba(0,0,0,.35); color:var(--arena-text,#EDEFE8); padding:0 10px; font:600 13px/1 var(--arena-font-body,system-ui,sans-serif); }
+.p3d-emote__send { min-height:38px; padding:0 12px; border-radius:10px; border:1px solid rgba(198,255,90,.4); background:none; color:var(--arena-lime,#C6FF5A); cursor:pointer; font:700 12px/1 var(--arena-font-body,system-ui,sans-serif); }
+.p3d-emote__mute { min-height:30px; }
   .p3d-emote { top:46px; right:max(6px, env(safe-area-inset-right)); }
   .p3d-emote__button { width:34px; height:34px; }
   .p3d-emote__button svg { width:17px; height:17px; }
@@ -127,10 +136,12 @@ export default class EmoteBar {
      * @param {object} [options.ticker]
      */
     constructor({ doc = typeof document !== "undefined" ? document : null,
-        onSend = null, storage, now = () => Date.now(), ticker = uiTicker } = {}) {
+        onSend = null, onSendText = null, storage, now = () => Date.now(), ticker = uiTicker } = {}) {
 
         this.doc = doc;
         this.onSend = onSend;
+        this.onSendText = onSendText;
+        this.freeTextAllowed = false;
         this.now = now;
         this.ticker = ticker;
 
@@ -220,6 +231,28 @@ export default class EmoteBar {
 
         }
 
+        const textRow = doc.createElement("div");
+        textRow.className = "p3d-emote__textrow";
+        const textInput = doc.createElement("input");
+        textInput.type = "text";
+        textInput.className = "p3d-emote__text";
+        textInput.placeholder = "Message…";
+        textInput.setAttribute?.("maxlength", String(MATCH_CHAT_MAX_BODY));
+        textInput.setAttribute?.("aria-label", "Message opponent");
+        textInput.addEventListener("keydown", (e) => {
+            if (e && e.key === "Enter") this.sendText(textInput.value);
+        });
+        const sendTextBtn = doc.createElement("button");
+        sendTextBtn.type = "button";
+        sendTextBtn.className = "p3d-emote__send";
+        sendTextBtn.textContent = "SEND";
+        sendTextBtn.addEventListener("click",
+            () => this.sendText(textInput.value));
+        textRow.append(textInput, sendTextBtn);
+        this.textRow = textRow;
+        this.textInput = textInput;
+        list.appendChild(textRow);
+
         const mute = doc.createElement("button");
         mute.type = "button";
         mute.className = "p3d-emote__mute";
@@ -265,6 +298,7 @@ export default class EmoteBar {
     setWatcherMode(on) {
 
         this.watcherMode = on === true;
+        if (this.watcherMode) this.setFreeTextAllowed(false);
 
         if (this.button) {
             this.button.setAttribute("aria-label", this.watcherMode
@@ -297,6 +331,8 @@ export default class EmoteBar {
 
         if (!this.active) {
 
+            this.freeTextAllowed = false;
+            this._paintTextRow();
             this.open = false;
             this._clearBubble();
             this._lastSentAt = null;
@@ -399,6 +435,65 @@ export default class EmoteBar {
             this.bubbleEl.className = "p3d-emote__bubble";
         }
 
+    }
+
+    /** Server said friend/clubmate (or not): show/hide typing. */
+    setFreeTextAllowed(allowed) {
+        this.freeTextAllowed = allowed === true && !this.watcherMode;
+        this._paintTextRow();
+        return this.freeTextAllowed;
+    }
+
+    _paintTextRow() {
+        if (this.textRow) {
+            this.textRow.className = "p3d-emote__textrow" +
+                (this.freeTextAllowed ? " p3d-emote__textrow--on" : "");
+        }
+    }
+
+    /** Typed message: gated here AND refused server-side. */
+    sendText(text) {
+        const value = typeof text === "string" ? text.trim() : "";
+        if (!this.active || !this.freeTextAllowed || !value ||
+            value.length > MATCH_CHAT_MAX_BODY) {
+            return false;
+        }
+        const now = this.now();
+        if (!emoteAllowed(this._lastSentAt, now)) return false;
+        this._lastSentAt = now;
+        this.open = false;
+        this._paint();
+        if (this.textInput) this.textInput.value = "";
+        if (typeof this.onSendText === "function") {
+            try { this.onSendText(value); } catch { /* not said */ }
+        }
+        return true;
+    }
+
+    /** Server relayed a typed message (friend/clubmate only). */
+    receiveText(message, { myId = null, nameOf = null } = {}) {
+        if (!this.active || !message || !this.bubbleEl ||
+            typeof message.text !== "string" || !message.text.trim() ||
+            typeof message.userId !== "string") {
+            return false;
+        }
+        const mine = myId !== null && message.userId === myId;
+        if (!mine && this.muted) return false;
+        let name = mine ? "You" : null;
+        if (!mine && typeof nameOf === "function") {
+            name = maskUsername(nameOf(message.userId)) || null;
+        }
+        const label = `${name || "Opponent"}: ` +
+            message.text.trim().slice(0, MATCH_CHAT_MAX_BODY);
+        this.bubbleText = label;
+        this.bubbleEl.textContent = label;
+        if (this._hideBubble) this._hideBubble();
+        this.bubbleEl.className = "p3d-emote__bubble p3d-emote__bubble--on";
+        this._hideBubble = this.ticker.after(BUBBLE_MS, () => {
+            this._hideBubble = null;
+            if (this.bubbleEl) this.bubbleEl.className = "p3d-emote__bubble";
+        });
+        return true;
     }
 
     /**

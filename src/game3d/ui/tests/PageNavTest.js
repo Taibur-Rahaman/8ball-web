@@ -36,33 +36,28 @@ section("A. the menu");
 
 {
     const went = [];
-    const nav = new PageNav({ icons: NAV_ICONS, onNavigate: (id) => went.push(id), document: makeDocument() });
+    let moreOpened = 0;
+    const nav = new PageNav({ icons: NAV_ICONS, onNavigate: (id) => went.push(id), onMore: () => { moreOpened += 1; }, document: makeDocument() });
 
-    // 2026-12-13: WS5 views (SeasonsView / ClubsView /
-    // ReplaysView) joined the menu the same way, so it was ten
-    // entries then. 2026-12-13: NOTIFICATIONS
-    // (NotificationsView, /api/notifications) joined the same
-    // way, so it was eleven entries then. RE-BASELINED
-    // 2026-12-15 (affiliate tracking, plan §7): INVITE
-    // (AffiliateView, /api/affiliate) joined the same way,
-    // last, so it is thirteen entries now - exact list and
-    // per-entry icon intent preserved.
-    check("A1 the lobby's thirteen entries, in the lobby's order, each with its icon",
-        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,coach,notifications,affiliate" &&
+    // Wave 24-B: five-entry bar; drawer carries the rest.
+    check("A1 five entries HOME/CLUBS/FRIENDS/SHOP/MORE, each with its icon",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,clubs,friends,shop,more" &&
         PAGE_NAV_ITEMS.every((i) => typeof NAV_ICONS[i.id] === "string" && NAV_ICONS[i.id].startsWith("<svg")));
     check("A2 hidden until a page asks for it", !/--show/.test(nav.element.className));
 
-    nav.show("wallet");
+    nav.show("shop");
     check("A3 shown with the page being viewed marked",
         /p3d-pagenav--show/.test(nav.element.className) &&
-        /--current/.test(nav.items.wallet.className) && !/--current/.test(nav.items.profile.className) &&
-        nav.items.wallet.getAttribute("aria-current") === "page");
+        /--current/.test(nav.items.shop.className) && !/--current/.test(nav.items.clubs.className) &&
+        nav.items.shop.getAttribute("aria-current") === "page");
 
-    nav.items.profile.click();
+    nav.items.clubs.click();
     nav.items.play.click();
-    check("A4 a tap asks to go there, by id and nothing else", went.join() === "profile,play");
+    nav.items.more.click();
+    check("A4 a tap asks to go there; MORE opens the drawer",
+        went.join() === "clubs,play" && moreOpened === 1);
 
-    nav.items.wallet.click();
+    nav.items.shop.click();
     check("A5 a tap on the page already open asks for nothing", went.length === 2);
 
     nav.show(null);

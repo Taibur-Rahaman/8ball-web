@@ -70,36 +70,19 @@ const CSS = `
 }
 `;
 
-/** The menu's entries, in the lobby's order. */
+/**
+ * Wave 24-B: the bottom bar is five entries, not thirteen.
+ * HOME, CLUBS, FRIENDS, SHOP and MORE - MORE opens the
+ * drawer (NavDrawer), which carries every destination the
+ * old bar and rail reached. The currency HUD (CurrencyHud)
+ * sits on top of these pages; this bar is the thumb row.
+ */
 export const PAGE_NAV_ITEMS = Object.freeze([
-    Object.freeze({ id: "play", label: "PLAY" }),
-    Object.freeze({ id: "leaderboard", label: "LEADERBOARD" }),
-    Object.freeze({ id: "profile", label: "PROFILE" }),
-    Object.freeze({ id: "wallet", label: "WALLET" }),
-    Object.freeze({ id: "tournament", label: "TOURNAMENT" }),
-    Object.freeze({ id: "friends", label: "FRIENDS" }),
-    // 2026-12-12: challenges board (WS1). (Note: "chat" is not
-    // in this list either - that belongs to the Global Chat
-    // workstream, not this edit.)
-    Object.freeze({ id: "challenges", label: "CHALLENGES" }),
-    // 2026-12-13: WS5 views (SeasonsView / ClubsView /
-    // ReplaysView). Ten entries now: the labels already
-    // ellipsised on a narrow phone at seven, so the menu does
-    // not grow wider - each entry simply takes a smaller share.
-    Object.freeze({ id: "seasons", label: "SEASONS" }),
+    Object.freeze({ id: "play", label: "HOME" }),
     Object.freeze({ id: "clubs", label: "CLUBS" }),
-    Object.freeze({ id: "replays", label: "REPLAYS" }),
-    // 2026-12-15: COACH is a real screen now (CoachDrillsView,
-    // backed by /api/drills + /api/coach). Thirteen entries.
-    Object.freeze({ id: "coach", label: "COACH" }),
-    // 2026-12-13: NOTIFICATIONS is a real screen now
-    // (NotificationsView, backed by /api/notifications +
-    // the socket), so it is in the menu like the others.
-    // Eleven entries now.
-    Object.freeze({ id: "notifications", label: "NOTIFICATIONS" }),
-    // 2026-12-15: INVITE is a real screen now (AffiliateView,
-    // backed by /api/affiliate). Twelve entries now.
-    Object.freeze({ id: "affiliate", label: "INVITE" })
+    Object.freeze({ id: "friends", label: "FRIENDS" }),
+    Object.freeze({ id: "shop", label: "SHOP" }),
+    Object.freeze({ id: "more", label: "MORE" })
 ]);
 
 function ensureStyle(doc) {
@@ -129,11 +112,13 @@ export default class PageNav {
 
         const {
             onNavigate = null,
+            onMore = null,
             icons = {},
             document: doc = (typeof document !== "undefined" ? document : null)
         } = options;
 
         this.onNavigate = onNavigate;
+        this.onMore = onMore;
         this.doc = doc;
         this.current = null;
         this.visible = false;
@@ -174,6 +159,12 @@ export default class PageNav {
             button.appendChild(label);
 
             button.addEventListener("click", () => {
+                if (item.id === "more") {
+                    if (typeof this.onMore === "function") {
+                        this.onMore();
+                    }
+                    return;
+                }
                 if (item.id !== this.current &&
                     typeof this.onNavigate === "function") {
                     this.onNavigate(item.id);

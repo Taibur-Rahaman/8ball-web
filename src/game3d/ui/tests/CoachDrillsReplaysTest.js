@@ -318,11 +318,9 @@ section("D. wiring");
         vs.register(VIEW.COACH, el) === true &&
         vs.show(VIEW.COACH) === true &&
         vs.isVisible(VIEW.COACH) === true);
-    check("D2 both menus carry COACH after REPLAYS, with icon",
-        PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-            "play,leaderboard,profile,wallet,tournament,friends," +
-            "challenges,seasons,clubs,replays,coach," +
-            "notifications,affiliate" &&
+    // Wave 24-B: COACH lives in PLAY SPECIAL + drawer.
+    check("D2 bar is five entries; COACH icon exists for drawer",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,clubs,friends,shop,more" &&
         typeof NAV_ICONS.coach === "string" &&
         NAV_ICONS.coach.startsWith("<svg"));
     const main = read("../../main3d.js");
@@ -335,7 +333,7 @@ section("D. wiring");
             .test(main) &&
         /if \(id === "coach"\) \{\s*viewState\.show\(VIEW\.COACH\);\s*coachDrillsView\.load\(\);/
             .test(main) &&
-        /\[VIEW\.COACH\]: "coach",/.test(main));
+        /\[VIEW\.COACH\]: "more",/.test(main));
     const client = read("../../../network/Ws5Client.js");
     check("D4 Ws5Client carries the list + best-clip calls",
         /getMyReplays: \(\) => request\("\/replays\/mine"\)/

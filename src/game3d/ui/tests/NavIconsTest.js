@@ -25,7 +25,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-import LobbyView from "../LobbyView.js";
+import LobbyView, { NAV_ICONS } from "../LobbyView.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(join(HERE, "..", rel), "utf8");
@@ -103,42 +103,17 @@ const lobby = new LobbyView({
 
 console.log("\nNAV ICONS\n");
 
+// Wave 24-B re-baseline: the rail is gone. navEls are the
+// home surfaces (identity, coins/shop, mail, gear, drawer,
+// six icons, season bar, special). Icon-bearing entries keep
+// exactly one aria-hidden icon; every old destination is in
+// the drawer (checked in Wave24BHomeTest).
 const LABELS = {
-    play: "PLAY",
-    leaderboard: "LEADERBOARD",
-    profile: "PROFILE",
-    wallet: "WALLET",
-    tournament: "TOURNAMENT",
-    friends: "FRIENDS",
-    // 2026-12-12: GLOBAL CHAT (GlobalChatView, /api/chat + socket)
-    // and CHALLENGES (ChallengesBoard, /api/challenges) are real
-    // screens now, with their own nav entries and icons.
-    // 2026-12-13: SEASONS (SeasonsView, /api/seasons), CLUBS
-    // (ClubsView, /api/clubs) and REPLAYS (ReplaysView,
-    // /api/replays + /api/coach) are real screens now, with
-    // their own nav entries and icons.
-    chat: "GLOBAL CHAT",
-    challenges: "CHALLENGES",
-    seasons: "SEASONS",
-    clubs: "CLUBS",
-    replays: "REPLAYS",
-    // 2026-12-15: COACH (CoachDrillsView, /api/drills +
-    // /api/coach) is a real screen now.
-    coach: "COACH",
-    // 2026-12-13: NOTIFICATIONS (NotificationsView,
-    // /api/notifications) is a real screen now, with its own
-    // nav entry and icon.
-    notifications: "NOTIFICATIONS",
-    // 2026-12-15: INVITE (AffiliateView, /api/affiliate,
-    // client changes §7) is a real screen now, with its own
-    // nav entry and icon. The label is INVITE - what the
-    // screen does - while the id stays affiliate.
-    affiliate: "INVITE",
-    // 2026-12-15: SETTINGS (SettingsView, client changes
-    // section 2 + 9) is a real screen now, with its own
-    // nav entry and icon.
-    settings: "SETTINGS"
+    clubs: "CLUBS", cues: "CUES", rewards: "FREE REWARDS",
+    leaderboard: "LEAGUE", shop: "SHOP", friends: "FRIENDS"
 };
+const ICON_IDS = ["notifications", "settings", "more",
+    "clubs", "cues", "rewards", "leaderboard", "friends"];
 
 // ============================================================
 section("A. every entry has one icon, and keeps its name");
@@ -146,38 +121,34 @@ section("A. every entry has one icon, and keeps its name");
 
 {
     const ids = Object.keys(lobby.navEls);
-
-    // RE-BASELINED 2026-12-15 (affiliate §7): INVITE joined
-    // last, thirteen entries now, exact order preserved.
-    // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
-    // SETTINGS joined last, fourteen entries now.
-    check("A1 the fifteen entries are still there, in order",
-        ids.join() === Object.keys(LABELS).join(), ids.join());
-
-    for (const id of ids) {
+    check("A1 home surfaces present, rail gone",
+        ["profile","shop","notifications","settings","more",
+         "clubs","cues","rewards","leaderboard","friends",
+         "seasons","special"].every((id) => ids.includes(id)) &&
+        !ids.includes("play") && !ids.includes("wallet"),
+        ids.join());
+    for (const id of ICON_IDS) {
         const node = lobby.navEls[id];
         const icons = node.children.filter(
             (c) => hasClass(c, "p3d-lobby__nav-icon"));
-
         check(`A2 ${id}: exactly one icon`,
             icons.length === 1, String(icons.length));
-
         const icon = icons[0] || makeNode("span");
-
         check(`A3 ${id}: the icon is hidden from screen readers`,
             icon.attributes["aria-hidden"] === "true",
             JSON.stringify(icon.attributes));
-
         check(`A4 ${id}: the icon carries no text of its own`,
             icon.textContent === "", icon.textContent);
-
-        check(`A5 ${id}: the entry still reads as its name`,
-            node.textContent === LABELS[id], node.textContent);
     }
-
-    // 2026-12-07: FRIENDS has a screen now, so no SOON badge.
+    for (const [id, label] of Object.entries(LABELS)) {
+        if (id === "shop") continue;
+        check(`A5 ${id}: the entry still reads as its name`,
+            textOf(lobby.navEls[id]).includes(label),
+            textOf(lobby.navEls[id]));
+    }
     check("A6 FRIENDS reads as its name alone - it navigates now",
-        textOf(lobby.navEls.friends) === "FRIENDS",
+        textOf(lobby.navEls.friends).includes("FRIENDS") &&
+        !textOf(lobby.navEls.friends).includes("SOON"),
         textOf(lobby.navEls.friends));
 }
 
@@ -186,10 +157,7 @@ section("B. the icons are static drawings and nothing more");
 // ============================================================
 
 {
-    const icons = Object.values(lobby.navEls).map((node) =>
-        (node.children.find(
-            (c) => hasClass(c, "p3d-lobby__nav-icon")) || {}).innerHTML
-        || "");
+    const icons = Object.values(NAV_ICONS);
 
     check("B1 each is a single inline <svg>",
         icons.every((s) => /^<svg [^>]*viewBox="0 0 24 24"/.test(s) &&
@@ -210,8 +178,8 @@ section("B. the icons are static drawings and nothing more");
     // entries, thirteen different drawings.
     // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
     // fourteen entries, fourteen different drawings.
-    check("B4 fifteen different drawings",
-        new Set(icons).size === 15);
+    check("B4 every destination has its own drawing",
+        new Set(icons).size === icons.length && icons.length >= 20);
 
     const source = read("LobbyView.js");
 
@@ -224,9 +192,9 @@ section("B. the icons are static drawings and nothing more");
     // and returns shapes; no text from a player or the server.
     check("B5 innerHTML only ever receives our own markup: " +
         "NAV_ICONS, the venue art and the mode drawings",
-        (source.match(/\.innerHTML\s*=/g) || []).length === 3 &&
+        (source.match(/\.innerHTML\s*=/g) || []).length === 4 &&
         /art\.innerHTML = modeArtSvg\(mode\.size\);/.test(source) &&
-        /icon\.innerHTML = NAV_ICONS\[item\.id\];/.test(source) &&
+        /glyph\.innerHTML = NAV_ICONS\[item\.id\]/.test(source) &&
         /scene\.innerHTML = art\.svg;/.test(source) &&
         /const art = venueArt\(tier\.environment\);/.test(source) &&
         /const NAV_ICONS = Object\.freeze\(\{/.test(source));

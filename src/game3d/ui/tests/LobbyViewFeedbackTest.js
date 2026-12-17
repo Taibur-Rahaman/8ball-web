@@ -312,71 +312,43 @@ section("C. money copy states nothing it cannot support");
 }
 
 // ============================================================
-section("D. the sidebar no longer promises screens");
-// ============================================================
+section("D. icon+drawer home no longer promises screens (Wave 24-B)");
 
 {
     const lobby = makeLobby({ onNavigate: () => {} });
-
     const ids = Object.keys(lobby.navEls);
-
-    check("D1 1V1 is gone - every room in the grid is 1v1, so it "
-        + "named no destination the lobby did not already show",
-        !ids.includes("1v1"), JSON.stringify(ids));
-
-    check("D1b and the three real destinations remain",
-        ids.includes("leaderboard") &&
-        ids.includes("profile") &&
-        ids.includes("tournament"),
+    check("D1 1V1 and the rail are gone",
+        !ids.includes("1v1") && !ids.includes("play") &&
+        !ids.includes("wallet"), JSON.stringify(ids));
+    check("D1b home icons + HUD destinations remain",
+        ["leaderboard","profile","clubs","cues","rewards",
+         "shop","friends","notifications","settings","more"]
+            .every((id) => ids.includes(id)),
         JSON.stringify(ids));
-
-    check("D2 PLAY has NO click handler - it is the section "
-        + "already on screen, not a link",
-        lobby.navEls.play.listenerCount("click") === 0,
-        String(lobby.navEls.play.listenerCount("click")));
-
-    check("D2b and is marked as the current section",
-        String(lobby.navEls.play.className)
-            .includes("p3d-lobby__nav-item--current"),
-        lobby.navEls.play.className);
-
-    // 2026-12-07: FRIENDS has a real screen now (FriendsView on
-    // /api/friends), so it navigates like the others and the SOON
-    // badge it carried while it had none is gone.
+    check("D2 PLAY 1 ON 1 is the big mode button, not a nav link",
+        lobby.modeOneVsOneButton.className.includes("--big") &&
+        textOf(lobby.modeOneVsOneButton).includes("PLAY 1 ON 1"));
     check("D3 FRIENDS navigates now - one click handler",
         lobby.navEls.friends.listenerCount("click") === 1,
         String(lobby.navEls.friends.listenerCount("click")));
-
-    check("D3b and no longer says SOON - there is a screen behind it",
+    check("D3b and no longer says SOON",
         !textOf(lobby.navEls.friends).includes("SOON"),
         textOf(lobby.navEls.friends));
-
     check("D3c while still reading as FRIENDS",
         textOf(lobby.navEls.friends).includes("FRIENDS"),
         textOf(lobby.navEls.friends));
-
-    // The three that DO navigate must still navigate - the
-    // honesty pass must not have disarmed working navigation.
-    for (const id of ["leaderboard", "profile", "tournament", "friends"]) {
-
+    for (const id of ["leaderboard", "profile", "clubs", "friends"]) {
         check(`D4 ${id} still navigates`,
             lobby.navEls[id].listenerCount("click") === 1,
             String(lobby.navEls[id].listenerCount("click")));
-
     }
-
     const seen = [];
-
     const routed = makeLobby({ onNavigate: (id) => seen.push(id) });
-
     routed.navEls.profile.click();
-    routed.navEls.play.click();
     routed.navEls.friends.click();
-
-    check("D5 clicking PROFILE and FRIENDS routes, clicking PLAY "
-        + "does nothing at all",
-        seen.length === 2 && seen[0] === "profile" &&
-        seen[1] === "friends",
+    routed.drawer.items.tournament.click();
+    check("D5 profile/friends icons route; tournament via drawer",
+        seen.join() === "profile,friends,tournament",
         JSON.stringify(seen));
 }
 

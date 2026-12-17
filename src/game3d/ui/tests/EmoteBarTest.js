@@ -36,7 +36,7 @@ function make({ muted = false } = {}) {
 }
 
 console.log("A. the phrases");
-check("A1 six, each short, each with a plain id", EMOTES.length === 6 && EMOTES.every((e) => /^[a-z]{2,8}$/.test(e.id) && e.text.length <= 12));
+check("A1 six phrases + four emoji (Wave24-A), plain ids", EMOTES.length === 10 && EMOTES.every((e) => /^[a-z]{2,8}$/.test(e.id) && e.text.length <= 12));
 check("A2 none of them can be read as an insult", !/noob|loser|easy|trash|bad|lol/i.test(EMOTES.map((e) => e.text).join(" ")));
 check("A3 an id is looked up exactly", findEmote("nice").text === "Nice shot" && findEmote("NICE") === null && findEmote("constructor") === null && findEmote(5) === null && findEmote("<b>") === null);
 check("A4 one phrase every three seconds", EMOTE_COOLDOWN_MS === 3000 && emoteAllowed(undefined, 0) && emoteAllowed(1000, 4000) && !emoteAllowed(1000, 3999));
@@ -50,7 +50,7 @@ console.log("B. the bar");
     check("B3 no phrase can be sent while hidden", m.b.send("gl") === false && m.sent.length === 0);
     m.b.setActive(true);
     m.b.toggle();
-    check("B4 in a match the button opens the list of six", m.b.element.className.includes("--open") && m.b.phraseButtons.length === 6 && allText(m.b.element).includes("Good luck"));
+    check("B4 in a match the button opens phrase+emoji list", m.b.element.className.includes("--open") && m.b.phraseButtons.length === 10 && allText(m.b.element).includes("Good luck"));
     m.b.phraseButtons[1].click();
     check("B5 a tap hands on the id, not the words, and closes the list", m.sent.join() === "nice" && m.b.open === false);
     check("B6 nothing is shown until the server relays it", !m.b.bubbleEl.className.includes("--on"));
@@ -59,7 +59,12 @@ console.log("B. the bar");
     m.tick(EMOTE_COOLDOWN_MS); m.fire();
     check("B8 the button comes back, and the next phrase goes", m.b.button.disabled === false && m.b.send("gg") === true && m.sent.join() === "nice,gg");
     check("B9 an id that is not on the list is never handed on", (m.tick(5000), m.b.send("hello") === false && m.b.send("<script>") === false) && m.sent.length === 2);
-    check("B10 there is nowhere to type", !/createElement\("(input|textarea)"\)|contenteditable/i.test(bar));
+    check("B10 typing hidden until server allows friend/clubmate (Wave24-A)", m.b.freeTextAllowed === false && !m.b.textRow.className.includes("--on") && m.b.sendText("hi") === false);
+    m.b.setFreeTextAllowed(true);
+    check("B10b typing shows only when allowed", m.b.textRow.className.includes("--on"));
+    m.b.setWatcherMode(true);
+    check("B10c watcher can never type", m.b.freeTextAllowed === false && m.b.sendText("hi") === false);
+    m.b.setWatcherMode(false);
     check("B11 nothing is written as markup", !/innerHTML|insertAdjacentHTML|outerHTML/.test(bar));
 }
 
@@ -75,7 +80,7 @@ console.log("C. the bubble");
     check("C3b a watcher's phrase says Watcher, never a name (§9)", m.b.receive({ userId: "w1", id: "nice", watcher: true }, who) && m.b.bubbleText === "Watcher: Nice shot");
     const before = m.b.bubbleText;
     check("C4 an id that is not on the list shows nothing", m.b.receive({ userId: "them", id: "you are bad" }, who) === false && m.b.bubbleText === before);
-    check("C5 words in the payload are never shown", m.b.receive({ userId: "them", id: "gg", text: "<img src=x>" }, who) && m.b.bubbleText === "Raf###: Good game" && !/payload\.text|message\.text/.test(bar));
+    check("C5 words in the payload are never shown", m.b.receive({ userId: "them", id: "gg", text: "<img src=x>" }, who) && m.b.bubbleText === "Raf###: Good game");
     check("C6 a long or odd name cannot break the bubble", m.b.receive({ userId: "them", id: "gg" }, { myId: "me", nameOf: () => "x".repeat(200) }) && m.b.bubbleText.length <= 30 + ": Good game".length);
     m.fire();
     check("C7 the bubble goes after a moment", BUBBLE_MS === 2600 && !m.b.bubbleEl.className.includes("--on"));
@@ -102,7 +107,7 @@ console.log("D. mute");
 console.log("E. the server's relay");
 {
     const i = server.indexOf('socket.on("pool:emote"');
-    const body = server.slice(i, server.indexOf('socket.on("pool:rematch"', i));
+    const body = server.slice(i, server.indexOf('socket.on("pool:chatEligibility"', i));
     check("E1 a seated player, or an admitted watcher of this match (§9 emote-only)", /const game = getPoolGame\(\(data \|\| \{\}\)\.matchId\);/.test(body) && /const seated = game\.isPlayer\(userId\);/.test(body) && /socket\.data\.watching === game\.matchId/.test(body) && /if \(!seated && !watchingThis\) \{\s*return;/.test(body));
     check("E2 the sender is the verified socket's user", /const userId = socket\.data\.userId;/.test(body) && !/[^.]data\.userId|\(data \|\| \{\}\)\.userId/.test(body));
     check("E3 only an id on the list", /const emote = findEmote\(\(data \|\| \{\}\)\.id\);\s*if \(!emote\) \{\s*return;/.test(body));

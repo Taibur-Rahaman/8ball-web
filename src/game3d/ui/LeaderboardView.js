@@ -513,11 +513,13 @@ function ensureStyle(doc) {
  * as a global ranking, so none is offered.
  */
 export const TABS = Object.freeze([
-    Object.freeze({ id: "rating", label: "RATING", enabled: true }),
+    // Wave 24-B: weekly league first (Sir's direction) - the
+    // league is the competition, the ladder is the archive.
     // THE LEAGUE (2026-12-08): this week's table, by rating gained
     // since Monday 00:00 UTC. Real - the server reads it from the
     // week's settled matches (LeagueService).
-    Object.freeze({ id: "week", label: "THIS WEEK", enabled: true }),
+    Object.freeze({ id: "week", label: "WEEKLY LEAGUE", enabled: true }),
+    Object.freeze({ id: "rating", label: "RATING", enabled: true }),
     // TOP WINNERS (plan §1, 2026-12-15): lifetime gross winnings
     // DESC, ordered and paginated by the server like the ladder.
     Object.freeze({ id: "winnings", label: "TOP WINNERS", enabled: true })
@@ -658,7 +660,7 @@ export default class LeaderboardView {
         this.now = now;
 
         /** "rating", "week" (the league) or "winnings". */
-        this.mode = "rating";
+        this.mode = leagueClient ? "week" : "rating";
         this.league = null;
 
         this.authClient = authClient;
@@ -852,7 +854,7 @@ export default class LeaderboardView {
 
         if (this.eyebrowEl) {
             this.eyebrowEl.textContent = this.mode === "week"
-                ? "THIS WEEK · BY RATING GAINED"
+                ? "WEEKLY LEAGUE · BY RATING GAINED"
                 : this.mode === "winnings"
                     ? "GLOBAL · BY TOTAL WON"
                     : "GLOBAL · BY RATING";

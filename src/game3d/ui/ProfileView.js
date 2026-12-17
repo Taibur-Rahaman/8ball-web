@@ -537,6 +537,24 @@ export default class ProfileView {
 
     }
 
+    /**
+     * Wave 24-B: CUES / FREE REWARDS home icons land here -
+     * scroll the named section into view once rendered.
+     * Unknown sections are a no-op (profile top).
+     */
+    openSection(name) {
+        const target = name === "cues"
+            ? (this.cueShop && this.cueShop.element)
+            : name === "rewards"
+                ? (this.rewardsView && this.rewardsView.element)
+                : null;
+        if (target && typeof target.scrollIntoView === "function") {
+            target.scrollIntoView({ behavior: "smooth",
+                block: "start" });
+        }
+        return Boolean(target);
+    }
+
     mount(parent) {
 
         if (parent && this.element) {

@@ -21,6 +21,10 @@ import {
 } from "../../../shared/identity/partnerBadge.js";
 
 import { PRACTICE_LEVELS } from "../practice/practiceLevels.js";
+import {
+    HOME_ICON_ITEMS, PLAY_SPECIAL_ITEMS
+} from "./HomeShell.js";
+import NavDrawer from "./NavDrawer.js";
 
 
 import {
@@ -171,68 +175,12 @@ export const STATUS_TOAST_MS = 6_000;
 // /api/friends), so it is `active` and `navigates` like the
 // others. Its honesty moved to the screen: there is no challenge
 // button there, because there is no challenge flow yet.
-const NAV_ITEMS = [
-    { id: "play", label: "PLAY", active: true, current: true },
-    { id: "leaderboard", label: "LEADERBOARD", active: true,
-        navigates: true },
-    { id: "profile", label: "PROFILE", active: true,
-        navigates: true },
-    // CP215. Reaches a real screen: the balance behind it is the
-    // server's own, and the screen says plainly that depositing
-    // and withdrawing are not available yet. Listed as `active`
-    // rather than `soon` because the destination exists - the
-    // honesty lives on the wallet screen, not in this label.
-    { id: "wallet", label: "WALLET", active: true,
-        navigates: true },
-    { id: "tournament", label: "TOURNAMENT", active: true,
-        navigates: true },
-    { id: "friends", label: "FRIENDS", active: true,
-        navigates: true },
-    // 2026-12-12: GLOBAL CHAT is a real screen now
-    // (GlobalChatView, backed by /api/chat + the socket), so
-    // it is `active` and `navigates` like the others. Its
-    // honesty moved to the screen: there is no challenge
-    // button there, because there is no challenge flow yet.
-    { id: "chat", label: "GLOBAL CHAT", active: true,
-        navigates: true },
-    // 2026-12-12: CHALLENGES is a real screen now
-    // (ChallengesBoard, backed by /api/challenges), so it is
-    // `active` and `navigates` like the others.
-    { id: "challenges", label: "CHALLENGES", active: true,
-        navigates: true },
-    // 2026-12-13: SEASONS, CLUBS and REPLAYS are real screens
-    // now (SeasonsView / ClubsView / ReplaysView, backed by
-    // /api/seasons, /api/clubs and /api/replays + /api/coach),
-    // so they are `active` and `navigates` like the others.
-    { id: "seasons", label: "SEASONS", active: true,
-        navigates: true },
-    { id: "clubs", label: "CLUBS", active: true,
-        navigates: true },
-    { id: "replays", label: "REPLAYS", active: true,
-        navigates: true },
-    // 2026-12-15: COACH is a real screen now (CoachDrillsView,
-    // backed by /api/drills + /api/coach - the backend had no
-    // UI entry), so it is `active` and `navigates` like the
-    // others.
-    { id: "coach", label: "COACH", active: true,
-        navigates: true },
-    // 2026-12-13: NOTIFICATIONS is a real screen now
-    // (NotificationsView, backed by /api/notifications), so
-    // it is `active` and `navigates` like the others.
-    { id: "notifications", label: "NOTIFICATIONS", active: true,
-        navigates: true },
-    // 2026-12-15: INVITE is a real screen now (AffiliateView,
-    // backed by /api/affiliate), tracking only - no reward is
-    // promised on it, so it is `active` like the others.
-    { id: "affiliate", label: "INVITE", active: true,
-        navigates: true },
-    // 2026-12-15: SETTINGS is a real screen now (SettingsView,
-    // client changes §2 + §9): orientation, sound, vibration
-    // and allow-friends-to-watch, so it is `active` like the
-    // others.
-    { id: "settings", label: "SETTINGS", active: true,
-        navigates: true }
-];
+// Wave 24-B (2026-12-17): the 15-item nav rail is REMOVED
+// (Sir's decision). Home is icon+drawer: HOME_ICON_ITEMS
+// around big mode buttons, NavDrawer carrying every
+// destination, mail/gear/avatar in the header HUD. The
+// old -> new map is HomeShell.REACHABILITY; nothing the
+// rail reached is lost.
 
 /** How many friends the lobby strip shows before "+N". */
 export const LOBBY_FRIENDS_SHOWN = 8;
@@ -249,6 +197,27 @@ export function notificationBadgeText(count) {
         return "";
     }
     return n > 99 ? "99+" : String(n);
+}
+
+/**
+ * Season-pass progress within the player's rating band
+ * (bands mirror SeasonService.tierForRating: 1200/1400/1700).
+ * Display only - the server owns tier and reward. Pure.
+ * @returns {{fraction:number,nextAt:number|null}}
+ */
+export function seasonProgress(rating) {
+    const r = Number.isFinite(rating) ? rating : 1000;
+    const bands = [1000, 1200, 1400, 1700];
+    for (let i = 0; i < bands.length - 1; i += 1) {
+        if (r < bands[i + 1]) {
+            return {
+                fraction: Math.max(0, Math.min(1,
+                    (r - bands[i]) / (bands[i + 1] - bands[i]))),
+                nextAt: bands[i + 1]
+            };
+        }
+    }
+    return { fraction: 1, nextAt: null };
 }
 
 // One small line icon per nav entry, drawn here rather than
@@ -281,7 +250,15 @@ export const NAV_ICONS = Object.freeze({
     affiliate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>',
     // 2026-12-15: SETTINGS (SettingsView, §2 + §9), same
     // static line drawing as the rest - a gear.
-    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>'
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+    // Wave 24-B home icons: cues, free rewards, shop, mail,
+    // the drawer (more) and play-special.
+    cues: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20 17.5 6.5M14 3.5l6.5 6.5M3 21l2.5-.5L5 18z"/></svg>',
+    rewards: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4"/><path d="M5.5 12v8.5h13V12M12 8v12.5M12 8c-4 0-4.5-4.5-2-4.5C12 3.5 12 8 12 8zm0 0c4 0 4.5-4.5 2-4.5C12 3.5 12 8 12 8z"/></svg>',
+    shop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.2 5.2a2 2 0 0 1-2 1.5H7.2a2 2 0 0 1-2-1.5z"/><path d="M6 13.7V20h12v-6.3M9.5 20v-4h5v4"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    special: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.5 5.3 5.8.7-4.3 4 1.2 5.7L12 15.9l-5.2 2.8L8 13l-4.3-4 5.8-.7z"/></svg>'
 });
 
 const CSS = `
@@ -981,7 +958,7 @@ ${VENUE_RULE_LABEL_CSS}
      * The mock's bar is Gift / Friends / Pass / Wallet / Settings.
      * Those are not this product's sections, and inventing them
      * would put four labels on screen that lead nowhere. The real
-     * NAV_ITEMS - PLAY, LEADERBOARD, PROFILE, WALLET, TOURNAMENT,
+     * the old rail - PLAY, LEADERBOARD, PROFILE, WALLET, TOURNAMENT,
      * FRIENDS(soon) - keep their existing destinations and their
      * existing honesty badges, styled as the mock's bar. */
     .p3d-lobby__body { flex-direction: column-reverse; gap: 12px; }
@@ -1465,6 +1442,41 @@ ${VENUE_RULE_LABEL_CSS}
 @media (prefers-reduced-motion: reduce) {
     .p3d-lobby__pulse-tag::before { animation: none; }
 }
+
+/* ---- Wave 24-B: icon+drawer home (rail removed) ---- */
+.p3d-lobby__body { flex-direction: column; }
+.p3d-lobby__identity { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid rgba(243,198,73,0.45); background: rgba(255,255,255,0.05); color: inherit; cursor: pointer; }
+.p3d-lobby__avatar { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 30%, #3a3a3a, #101010); border: 2px solid rgba(243,198,73,0.65); color: #fff; font: 800 15px/1 system-ui, sans-serif; }
+.p3d-lobby__identity-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.p3d-lobby__identity-name { font: 800 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p3d-lobby__identity-level { font: 700 10px/1 system-ui, sans-serif; opacity: 0.75; }
+.p3d-lobby__hud-btn { position: relative; width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.92); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.p3d-lobby__hud-btn .p3d-lobby__nav-icon { width: 21px; height: 21px; }
+.p3d-lobby__mail-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: #d93b3b; color: #fff; font-size: 10px; font-weight: 800; text-align: center; }
+.p3d-lobby__coins-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(243,198,73,0.6); background: rgba(243,198,73,0.08); color: var(--p3d-gold, #e9c877); font: 800 12px/1 system-ui, sans-serif; cursor: pointer; }
+.p3d-lobby__icons { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: clamp(6px,1.4vw,12px); margin-bottom: clamp(12px,2.4vw,18px); }
+.p3d-lobby__icon-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 62px; padding: 8px 2px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.16); background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02)); color: rgba(255,255,255,0.92); cursor: pointer; font: 800 clamp(8px,1.6vw,11px)/1.1 system-ui, sans-serif; letter-spacing: 0.05em; text-align: center; }
+.p3d-lobby__icon-btn .p3d-lobby__nav-icon { width: 26px; height: 26px; color: var(--p3d-gold, #e9c877); }
+.p3d-lobby__icon-btn:hover, .p3d-lobby__icon-btn:focus-visible { border-color: rgba(243,198,73,0.6); outline: none; }
+.p3d-lobby__season { display: none; width: 100%; margin-bottom: clamp(12px,2.4vw,18px); padding: 11px 14px; border-radius: 14px; border: 1px solid rgba(243,198,73,0.45); background: linear-gradient(90deg, rgba(90,50,163,0.35), rgba(20,15,12,0.4)); color: inherit; cursor: pointer; text-align: left; }
+.p3d-lobby__season--show { display: block; }
+.p3d-lobby__season-row { display: flex; justify-content: space-between; gap: 10px; font: 800 12px/1.2 system-ui, sans-serif; letter-spacing: 0.06em; }
+.p3d-lobby__season-track { margin-top: 8px; height: 9px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+.p3d-lobby__season-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #c6ff5a, #f3c649); }
+.p3d-lobby__mode--big { min-height: clamp(88px,14vw,116px); grid-column: 1 / -1; }
+.p3d-lobby__mode--big .p3d-lobby__mode-name { font-size: clamp(24px,6vw,36px); }
+.p3d-lobby__special-btn { width: 100%; min-height: 62px; margin-bottom: clamp(12px,2.4vw,18px); border-radius: 16px; border: 2px solid rgba(255,255,255,0.22); background: linear-gradient(135deg, #5a32a3 0%, #331a63 100%); color: #fff; font: 800 clamp(17px,4.5vw,24px)/1 system-ui, sans-serif; letter-spacing: 0.06em; cursor: pointer; }
+.p3d-lobby__special { display: none; gap: 10px; margin-bottom: clamp(12px,2.4vw,18px); }
+.p3d-lobby__special--show { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.p3d-lobby__special-item { min-height: 64px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); color: inherit; cursor: pointer; text-align: left; }
+.p3d-lobby__special-title { font: 800 14px/1.2 system-ui, sans-serif; letter-spacing: 0.05em; }
+.p3d-lobby__special-sub { margin-top: 4px; font-size: 12px; opacity: 0.75; }
+.p3d-lobby__chatbar-slot { margin-top: clamp(12px,2.4vw,18px); }
+@media (max-width: 900px) {
+    .p3d-lobby__body { flex-direction: column; }
+    .p3d-lobby__icons { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .p3d-lobby__special--show { grid-template-columns: minmax(0,1fr); }
+}
 `;
 
 function ensureStyle(doc) {
@@ -1731,7 +1743,27 @@ export default class LobbyView {
 
         const header = el("div", "p3d-lobby__header");
 
-        header.appendChild(el("div", "p3d-lobby__brand", "8BALLX"));
+        // Wave 24-B HUD (left): avatar + level, tap = profile.
+        // Fed by setIdentity(); the initial is the player's own
+        // username letter, never a guessed identity.
+        this.navEls = {};
+        const identity = el("button", "p3d-lobby__identity");
+        identity.type = "button";
+        identity.setAttribute?.("aria-label", "Your profile");
+        this.avatarEl = el("span", "p3d-lobby__avatar", "8");
+        const identityText = el("span", "p3d-lobby__identity-text");
+        this.identityNameEl = el(
+            "span", "p3d-lobby__identity-name", "8BALLX");
+        this.identityLevelEl = el(
+            "span", "p3d-lobby__identity-level", "PLAYER");
+        identityText.append(this.identityNameEl,
+            this.identityLevelEl);
+        identity.append(this.avatarEl, identityText);
+        identity.addEventListener("click", () =>
+            this._goHome("profile"));
+        this.identityButton = identity;
+        this.navEls.profile = identity;
+        header.appendChild(identity);
 
         const wallet = el("div", "p3d-lobby__wallet");
 
@@ -1795,7 +1827,48 @@ export default class LobbyView {
         this.depositButton.type = "button";
         this._syncDepositButton();
 
-        wallet.append(block, this.depositButton);
+        // Coins chip (tap = SHOP): free currency beside USDT,
+        // Miniclip-style. Unknown renders as a dash, never 0.
+        this.coinsButton = el("button", "p3d-lobby__coins-chip",
+            "— Coins +");
+        this.coinsButton.type = "button";
+        this.coinsButton.setAttribute?.(
+            "aria-label", "Coins balance, open shop");
+        this.coinsButton.addEventListener("click", () =>
+            this._goHome("shop"));
+        this.navEls.shop = this.coinsButton;
+
+        wallet.append(block, this.coinsButton, this.depositButton);
+
+        // Mail (notifications are a badge, not a page), gear
+        // (settings) and the drawer button - every old rail
+        // destination is behind one of these or an icon below.
+        const hudButton = (id, icon, label, onTap) => {
+            const button = el("button", "p3d-lobby__hud-btn");
+            button.type = "button";
+            button.setAttribute?.("aria-label", label);
+            const glyph = el("span", "p3d-lobby__nav-icon");
+            glyph.setAttribute?.("aria-hidden", "true");
+            glyph.innerHTML = NAV_ICONS[icon] || "";
+            button.appendChild(glyph);
+            button.addEventListener("click", onTap);
+            this.navEls[id] = button;
+            return button;
+        };
+        const mail = hudButton("notifications", "mail",
+            "Mail and notifications",
+            () => this._goHome("notifications"));
+        this.notificationBadgeEl = el("span",
+            "p3d-lobby__mail-badge p3d-lobby__nav-badge--hidden",
+            "");
+        this.notificationBadgeEl.setAttribute?.(
+            "aria-hidden", "true");
+        mail.appendChild(this.notificationBadgeEl);
+        const gear = hudButton("settings", "settings",
+            "Settings", () => this._goHome("settings"));
+        const more = hudButton("more", "more",
+            "All options", () => this.openDrawer());
+        wallet.append(mail, gear, more);
 
         header.appendChild(wallet);
 
@@ -1870,98 +1943,37 @@ export default class LobbyView {
 
         const body = el("div", "p3d-lobby__body");
 
-        // ---- sidebar ----
-        const nav = el("div", "p3d-lobby__nav");
+        // ---- Wave 24-B: the icon row (rail removed) ----
+        // ~6 icons, Miniclip-style. The drawer (header ☰)
+        // carries every destination; these are the daily ones.
+        const icons = el("div", "p3d-lobby__icons");
+        icons.setAttribute?.("aria-label", "Home shortcuts");
+        for (const item of HOME_ICON_ITEMS) {
+            const button = el("button", "p3d-lobby__icon-btn");
+            button.type = "button";
+            button.setAttribute?.("aria-label", item.label);
+            const glyph = el("span", "p3d-lobby__nav-icon");
+            glyph.setAttribute?.("aria-hidden", "true");
+            glyph.innerHTML = NAV_ICONS[item.id] || "";
+            button.append(glyph,
+                el("span", "p3d-lobby__icon-label", item.label));
+            button.addEventListener("click", () =>
+                this._goHome(item.id));
+            this.navEls[item.id] = button;
+            icons.appendChild(button);
+        }
+        this.homeIconsEl = icons;
 
-        this.navEls = {};
-
-        for (const item of NAV_ITEMS) {
-
-            const node = el(
-                "div",
-                "p3d-lobby__nav-item " +
-                (item.active
-                    ? "p3d-lobby__nav-item--on"
-                    : "p3d-lobby__nav-item--off") +
-                (item.current
-                    ? " p3d-lobby__nav-item--current"
-                    : "") +
-                (item.soon ? " p3d-lobby__nav-item--soon" : ""),
-                item.label
-            );
-
-            // ---- the badge is the honesty ----
-            //
-            // Appended rather than folded into the label so the
-            // label stays exactly "FRIENDS" for anything matching
-            // on text, and so the word SOON is a separate node a
-            // test can assert on.
-            if (item.soon) {
-                node.appendChild(el("span", "p3d-lobby__soon",
-                    "SOON"));
-            }
-
-            // Unread count pill (Wave 13), NOTIFICATIONS
-            // only. Starts hidden; setNotificationUnread()
-            // shows it with the server's count.
-            if (item.id === "notifications") {
-                this.notificationBadgeEl = el("span",
-                    "p3d-lobby__nav-badge " +
-                    "p3d-lobby__nav-badge--hidden", "");
-                this.notificationBadgeEl.setAttribute?.(
-                    "aria-hidden", "true");
-                node.appendChild(this.notificationBadgeEl);
-            }
-
-            // The icon. Decorative: the label already names the
-            // entry, so screen readers skip it. CSS `order` puts it
-            // first on screen while the label stays the node's
-            // own text for anything that reads it.
-            if (NAV_ICONS[item.id]) {
-                const icon = el("span", "p3d-lobby__nav-icon");
-                icon.setAttribute?.("aria-hidden", "true");
-                icon.innerHTML = NAV_ICONS[item.id];
-                node.appendChild(icon);
-            }
-
-            // Announced, not just styled. A sidebar entry that
-            // looks unavailable but reads as a normal item to a
-            // screen reader is only honest to people who can see
-            // the opacity.
-            if (item.current) {
-                node.setAttribute?.("aria-current", "page");
-            }
-
-            if (!item.active) {
-                node.setAttribute?.("aria-disabled", "true");
-            }
-
-            // Only the ones that lead somewhere are clickable.
-            // `current` is deliberately excluded: PLAY is the
-            // section already on screen, and binding a handler
-            // that re-shows it would be motion without movement.
-            //
-            // The file's own rule from the header applies - a
-            // control with nothing bound to it cannot call
-            // anything under any circumstance - so an entry with
-            // no destination gets no listener at all rather than
-            // a handler that early-returns.
-            if (item.navigates) {
-
-                node.addEventListener("click", () => {
-
-                    if (typeof this.onNavigate === "function") {
-                        this.onNavigate(item.id);
-                    }
-
-                });
-
-            }
-
-            nav.appendChild(node);
-
-            this.navEls[item.id] = node;
-
+        // The drawer: every destination the rail had, grouped.
+        // PLAY / PLAY SPECIAL are handled here (already home);
+        // the rest go through onNavigate by id, as the rail did.
+        this.drawer = new NavDrawer({
+            icons: NAV_ICONS,
+            document: this.doc,
+            onNavigate: (id) => this._goHome(id)
+        });
+        if (this.drawer.element && this.element) {
+            this.element.appendChild(this.drawer.element);
         }
 
         // ---- rooms ----
@@ -2007,6 +2019,30 @@ export default class LobbyView {
         // 2026-12-07), above everything else in the lobby.
         this.bannerSlot = el("div", "p3d-lobby__banner");
         main.appendChild(this.bannerSlot);
+        main.appendChild(this.homeIconsEl);
+
+        // Season-pass progress on home (tap = SEASONS). Hidden
+        // until the server reports tier/rating - a guessed bar
+        // would be decoration that looks like information.
+        this.seasonButton = el("button", "p3d-lobby__season");
+        this.seasonButton.type = "button";
+        this.seasonButton.setAttribute?.(
+            "aria-label", "Season pass progress, open seasons");
+        const seasonRow = el("div", "p3d-lobby__season-row");
+        this.seasonLabelEl = el("span", null, "SEASON PASS");
+        this.seasonMetaEl = el("span", null, "");
+        seasonRow.append(this.seasonLabelEl, this.seasonMetaEl);
+        const seasonTrack = el("div", "p3d-lobby__season-track");
+        this.seasonFillEl = el("div", "p3d-lobby__season-fill");
+        if (this.seasonFillEl.style) {
+            this.seasonFillEl.style.width = "0%";
+        }
+        seasonTrack.appendChild(this.seasonFillEl);
+        this.seasonButton.append(seasonRow, seasonTrack);
+        this.seasonButton.addEventListener("click", () =>
+            this._goHome("seasons"));
+        this.navEls.seasons = this.seasonButton;
+        main.appendChild(this.seasonButton);
 
         // 2026-12-08: the friends card used to sit here, above the
         // match modes - an empty box in the best spot on the screen
@@ -2040,7 +2076,8 @@ export default class LobbyView {
         for (const mode of LOBBY_MODES) {
 
             const card = el(
-                "button", `p3d-lobby__mode p3d-lobby__mode--${mode.id}`);
+                "button", `p3d-lobby__mode p3d-lobby__mode--${mode.id}` +
+                (mode.id === "2x" ? " p3d-lobby__mode--big" : ""));
             card.type = "button";
 
             // 2026-12-08, the cards redesigned: a drawing of the mode,
@@ -2057,7 +2094,8 @@ export default class LobbyView {
                 `WIN ${modeWinnerMultiple(mode.size)}`);
             info.appendChild(modePrize);
             info.appendChild(
-                el("span", "p3d-lobby__mode-name", mode.title));
+                el("span", "p3d-lobby__mode-name",
+                    mode.id === "2x" ? "PLAY 1 ON 1" : mode.title));
             const modeSub = el("span", "p3d-lobby__mode-sub",
                 // Plain words (2026-12-08): "Pot 2× · winner 1.8×"
                 // needed working out. The figure is the same one,
@@ -2096,6 +2134,35 @@ export default class LobbyView {
         this.modeOneVsOneButton = this.modeButtons.get("2x");
         this.modesEl = modes;
         main.appendChild(modes);
+
+        // PLAY SPECIAL: tournament + challenges merged here
+        // (Sir's direction), plus friends-as-a-mode and
+        // practice/coach. One tap opens the panel; entries
+        // navigate by id like everything else.
+        this.specialButton = el("button",
+            "p3d-lobby__special-btn", "PLAY SPECIAL");
+        this.specialButton.type = "button";
+        this.specialButton.setAttribute?.(
+            "aria-label", "Play special: tournaments, challenges, friends, practice");
+        this.specialButton.addEventListener("click", () =>
+            this.togglePlaySpecial());
+        this.navEls.special = this.specialButton;
+        main.appendChild(this.specialButton);
+
+        this.specialEl = el("div", "p3d-lobby__special");
+        this.specialItems = {};
+        for (const item of PLAY_SPECIAL_ITEMS) {
+            const button = el("button", "p3d-lobby__special-item");
+            button.type = "button";
+            button.append(
+                el("div", "p3d-lobby__special-title", item.label),
+                el("div", "p3d-lobby__special-sub", item.sub));
+            button.addEventListener("click", () =>
+                this._goHome(item.id));
+            this.specialItems[item.id] = button;
+            this.specialEl.appendChild(button);
+        }
+        main.appendChild(this.specialEl);
 
         // The two house rules a new player meets in their first
         // game (2026-12-08): every shot names its pocket, and every
@@ -2212,6 +2279,23 @@ export default class LobbyView {
 
         main.appendChild(this._buildSocial());
 
+        // ----------------------------------------------------
+        // CHAT-BAR MOUNT POINT (Wave 24-B, for Agent A)
+        // ----------------------------------------------------
+        // The lobby chat bar/drawer is Agent A's parallel
+        // workstream; this slot is where it mounts. Contract:
+        // Agent A appends its chat-bar element to
+        // lobbyView.chatBarSlot (or replaces its children);
+        // the slot is a plain div at the foot of home, full
+        // width, with data-chatbar-mount="lobby". Until then
+        // it stays empty and GLOBAL CHAT remains reachable
+        // from the drawer, so nothing is lost in between.
+        // Do NOT implement chat here.
+        this.chatBarSlot = el("div", "p3d-lobby__chatbar-slot");
+        this.chatBarSlot.setAttribute?.(
+            "data-chatbar-mount", "lobby");
+        main.appendChild(this.chatBarSlot);
+
         // ---- STEP 2: VENUES, after a mode is chosen ----
         const venue = el("div", "p3d-lobby__venue");
         venue.style.display = "none";
@@ -2319,7 +2403,7 @@ export default class LobbyView {
         this.venueEl = venue;
         main.appendChild(venue);
 
-        body.append(nav, main);
+        body.appendChild(main);
 
         return body;
 
@@ -3741,6 +3825,104 @@ export default class LobbyView {
      * strip back to "not known" rather than keeping an old list.
      */
     /**
+     * One door for every home surface (icons, drawer, HUD
+     * chips, special panel). PLAY and PLAY SPECIAL are this
+     * screen, so they act here; everything else goes to
+     * onNavigate by id - the same handler, and the same
+     * no-stake-can-pass rule, as the old rail.
+     */
+    _goHome(id) {
+        if (id === "play") {
+            this.showModes();
+            return;
+        }
+        if (id === "special") {
+            this.openPlaySpecial();
+            return;
+        }
+        if (typeof this.onNavigate === "function") {
+            this.onNavigate(id);
+        }
+    }
+
+    openDrawer() {
+        if (this.drawer) {
+            this.drawer.setNotificationUnread(
+                this._notificationUnread);
+            this.drawer.show();
+        }
+    }
+
+    togglePlaySpecial() {
+        if (!this.specialEl) return;
+        const open = this.specialEl.className
+            .includes("p3d-lobby__special--show");
+        this.specialEl.className = "p3d-lobby__special" +
+            (open ? "" : " p3d-lobby__special--show");
+    }
+
+    openPlaySpecial() {
+        if (this.specialEl) {
+            this.specialEl.className =
+                "p3d-lobby__special p3d-lobby__special--show";
+        }
+    }
+
+    /** Avatar/level chip data (server-reported, via main3d). */
+    setIdentity({ username = null, level = null } = {}) {
+        if (typeof username === "string" && username.trim()) {
+            if (this.avatarEl) {
+                this.avatarEl.textContent =
+                    username.trim().slice(0, 1).toUpperCase();
+            }
+            if (this.identityNameEl) {
+                this.identityNameEl.textContent = username.trim();
+            }
+        }
+        if (this.identityLevelEl) {
+            this.identityLevelEl.textContent =
+                Number.isInteger(level) && level > 0
+                    ? `LEVEL ${level}` : "PLAYER";
+        }
+    }
+
+    /** Coins chip (server-reported; unknown keeps the dash). */
+    setCoins(coins) {
+        if (!this.coinsButton) return;
+        this.coinsButton.textContent =
+            Number.isSafeInteger(coins) && coins >= 0
+                ? `${coins.toLocaleString("en-US")} Coins +`
+                : "— Coins +";
+    }
+
+    /**
+     * Season-pass bar: { tier, rating, endsAt } from
+     * GET /api/seasons/me. Null hides it again.
+     */
+    setSeasonProgress(season) {
+        if (!this.seasonButton) return;
+        if (!season || typeof season !== "object" ||
+            !Number.isFinite(season.rating)) {
+            this.seasonButton.className = "p3d-lobby__season";
+            return;
+        }
+        const tier = typeof season.tier === "string" && season.tier
+            ? season.tier.toUpperCase() : "SEASON";
+        const { fraction, nextAt } = seasonProgress(season.rating);
+        this.seasonLabelEl.textContent =
+            `SEASON PASS · ${tier}`;
+        this.seasonMetaEl.textContent = nextAt
+            ? `${season.rating} / ${nextAt} rating`
+            : `${season.rating} rating · top tier`;
+        if (this.seasonFillEl && this.seasonFillEl.style) {
+            this.seasonFillEl.style.width =
+                `${Math.round(fraction * 100)}%`;
+        }
+        this.seasonButton.className =
+            "p3d-lobby__season p3d-lobby__season--show";
+    }
+
+    /**
      * Sets the NOTIFICATIONS unread badge from a count the
      * server reported (Wave 13). Zero or unknown hides it.
      */
@@ -3758,15 +3940,19 @@ export default class LobbyView {
 
         this.notificationBadgeEl.textContent = text;
         this.notificationBadgeEl.className =
-            "p3d-lobby__nav-badge" +
+            "p3d-lobby__mail-badge" +
             (text ? "" : " p3d-lobby__nav-badge--hidden");
+        if (this.drawer) {
+            this.drawer.setNotificationUnread(
+                this._notificationUnread);
+        }
 
         const nav = this.navEls && this.navEls.notifications;
 
         if (nav && typeof nav.setAttribute === "function") {
             nav.setAttribute("aria-label", text
-                ? `NOTIFICATIONS, ${this._notificationUnread} unread`
-                : "NOTIFICATIONS");
+                ? `Mail and notifications, ${this._notificationUnread} unread`
+                : "Mail and notifications");
         }
 
     }

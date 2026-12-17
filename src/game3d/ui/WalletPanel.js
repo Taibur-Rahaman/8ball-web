@@ -418,7 +418,9 @@ export default class WalletPanel {
         this.moneyRails = rails && typeof rails === "object"
             ? {
                 depositsEnabled: rails.depositsEnabled === true,
-                payoutsEnabled: rails.payoutsEnabled === true
+                payoutsEnabled: rails.payoutsEnabled === true,
+                // Wave24-C: demo gateway, separate from deposits.
+                demoTopupEnabled: rails.demoTopupEnabled === true
             }
             : null;
         if (this.root && !this._deposit && !this._withdraw &&
@@ -446,6 +448,41 @@ export default class WalletPanel {
         button.appendChild(
             this._el("span", "p3d-wallet__badge", "TRC-20"));
         button.addEventListener("click", () => this.openDeposit());
+        return button;
+    }
+
+    /**
+     * DEMO TOPUP (Wave24-C). Fixed 10 USDT demo credit through
+     * the demo gateway; clearly labelled, never a deposit. The
+     * server gates it (404 unless demo is explicitly enabled)
+     * and credits via its webhook path; on return the wallet
+     * reloads so the DEMO_TOPUP ledger row shows in history.
+     */
+    _demoTopupAction() {
+        const button = this._el("button", "p3d-wallet__action");
+        button.type = "button";
+        button.setAttribute("data-surface", "demo-topup");
+        button.setAttribute("aria-label",
+            "Demo topup, no real money");
+        button.appendChild(
+            this._el("span", "p3d-wallet__action-label",
+                "DEMO TOPUP"));
+        button.appendChild(
+            this._el("span", "p3d-wallet__badge", "DEMO"));
+        button.addEventListener("click", async () => {
+            if (!this.client ||
+                typeof this.client.demoTopup !== "function" ||
+                button.disabled) {
+                return;
+            }
+            button.disabled = true;
+            try {
+                await this.client.demoTopup(10_000_000);
+            } finally {
+                button.disabled = false;
+                this.load();
+            }
+        });
         return button;
     }
 
@@ -659,6 +696,13 @@ export default class WalletPanel {
         const actions = this._el("div", "p3d-wallet__actions");
         actions.appendChild(this._depositAction());
         actions.appendChild(this._withdrawAction());
+        // Wave24-C wallet hook: DEMO TOPUP entry, drawn ONLY when
+        // the server says the demo gateway is enabled. Agent B
+        // re-homes home in parallel; this is the wallet-view hook
+        // it should carry over, labelled DEMO in text and badge.
+        if (this._railOpen("demoTopupEnabled")) {
+            actions.appendChild(this._demoTopupAction());
+        }
         root.appendChild(actions);
 
         if (this.limitsClient) {
