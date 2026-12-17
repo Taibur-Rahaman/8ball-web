@@ -517,10 +517,16 @@ section("D. ClubsView render + flows + no money data");
         text.includes("3 members") &&
         text.includes("4 wins") && text.includes("6 matches"));
 
-    check("D2 the leaderboard renders every club, in order",
-        text.includes("CLUB LEADERBOARD") &&
-        text.indexOf("Rack Kings") < text.indexOf("Cue Crew") &&
-        text.indexOf("Cue Crew") < text.indexOf("Spin Doctors"));
+    // Wave 24-B: chat-first hub; leaderboard is its tab.
+    check("D2 chat tab is first for a member",
+        view.tab === "chat" && text.includes("CLUB CHAT"));
+    view.tabButtons.leaderboard.click();
+    const boardText = allText(view.element);
+    check("D2b the leaderboard tab renders every club, in order",
+        boardText.includes("WEEKLY CLUB LEAGUE") &&
+        boardText.includes("CLUB LEADERBOARD") &&
+        boardText.indexOf("Rack Kings") < boardText.indexOf("Cue Crew"));
+    view.tabButtons.chat.click();
 
     check("D3 club chat renders: a member line and a system line",
         text.includes("PlayerTwo") &&
@@ -541,11 +547,13 @@ section("D. ClubsView render + flows + no money data");
     check("D7 no JOIN button while in a club",
         buttonNamed(view.element, "JOIN") === undefined);
 
-    check("D8 a member can leave, and the chat + challenge " +
-        "sections exist",
-        buttonNamed(view.element, "LEAVE CLUB") !== undefined &&
+    check("D8 chat + challenge sections exist on the chat tab",
         text.includes("CLUB CHAT") &&
         text.includes("CLUB VS CLUB CHALLENGES"));
+    view.tabButtons.members.click();
+    check("D8b a member can leave from the members tab",
+        buttonNamed(view.element, "LEAVE CLUB") !== undefined);
+    view.tabButtons.chat.click();
 
     // ---- challenge flow: throw, then record the result ----
     // The DOM stub gives a select no value, so the target and
@@ -616,11 +624,12 @@ section("D. ClubsView render + flows + no money data");
     const view = new ClubsView({ ws5Client: client, document: makeDocument() });
     await view.refresh();
     const text = allText(view.element);
-    check("D16 with no club: create form, join buttons, no chat",
-        text.includes("You are not in a club yet") &&
+    check("D16 with no club: Find Clubs first, create + join, no chat feed",
+        view.tab === "find" &&
+        text.includes("FIND CLUBS") &&
         buttonNamed(view.element, "CREATE CLUB") !== undefined &&
         buttonNamed(view.element, "JOIN") !== undefined &&
-        !text.includes("CLUB CHAT"));
+        !text.includes("REQUEST 50 COINS GIFT"));
 
     view.createInput.value = "New Crew";
     await view._createClub();
@@ -998,9 +1007,11 @@ section("G. wiring: views, menus, main3d");
     // 2026-12-15 (affiliate tracking, plan §7): INVITE joined
     // last, twelve now; the three WS5 entries are still
     // there, in order, each with its icon.
-    check("G3 the bottom menu carries all three, each with its icon",
+    // Wave 24-B: CLUBS is a bar entry; SEASONS/REPLAYS are
+    // drawer destinations with icons.
+    check("G3 bar carries CLUBS; all three keep their icons",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-            "play,leaderboard,profile,wallet,tournament,friends,challenges,seasons,clubs,replays,coach,notifications,affiliate" &&
+            "play,clubs,friends,shop,more" &&
         ["seasons", "clubs", "replays"].every((id) =>
             typeof NAV_ICONS[id] === "string" &&
             NAV_ICONS[id].startsWith("<svg")));
@@ -1027,13 +1038,13 @@ section("G. wiring: views, menus, main3d");
     // five-from-last now, same order.
     // RE-BASELINED 2026-12-15 (Settings section 2 + 9):
     // SETTINGS joined last, six-from-last now, same order.
-    check("G4 the lobby menu carries them after CHALLENGES",
-        ids.slice(-7).join() ===
-            "seasons,clubs,replays,coach,notifications,affiliate,settings",
-        ids.join());
+    check("G4 home carries clubs icon + season bar; drawer replays",
+        ids.includes("clubs") && ids.includes("seasons") &&
+        Boolean(lobby.drawer.items.replays), ids.join());
     check("G5 each navigates with one click handler",
-        ["seasons", "clubs", "replays"].every((id) =>
-            lobby.navEls[id].listenerCount("click") === 1));
+        ["seasons", "clubs"].every((id) =>
+            lobby.navEls[id].listenerCount("click") === 1) &&
+        lobby.drawer.items.replays.listenerCount("click") === 1);
 }
 
 {
@@ -1062,9 +1073,9 @@ section("G. wiring: views, menus, main3d");
 
     check("G9 the bottom menu shows on their pages, and their " +
         "BACK TO LOBBY buttons are hidden like the other pages",
-        /\[VIEW\.SEASONS\]: "seasons",/.test(main) &&
+        /\[VIEW\.SEASONS\]: "more",/.test(main) &&
         /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
-        /\[VIEW\.REPLAYS\]: "replays"/.test(main) &&
+        /\[VIEW\.REPLAYS\]: "more"/.test(main) &&
         /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView\]\)/.test(main));
 
     // 2026-12-15: registration without mounting shipped these

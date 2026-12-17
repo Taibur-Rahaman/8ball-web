@@ -103,6 +103,11 @@ const FriendsClient = {
         return request(`/friends/${id(userId)}/accept`, { method: "POST" });
     },
 
+    /** Gift 50 Coins to this friend (once a day, transfer). */
+    gift(userId) {
+        return request(`/friends/${id(userId)}/gift`, { method: "POST" });
+    },
+
     /** Unfriend, decline or cancel: the pair's row goes. */
     remove(userId) {
         return request(`/friends/${id(userId)}/remove`, { method: "POST" });

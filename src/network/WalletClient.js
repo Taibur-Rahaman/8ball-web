@@ -318,6 +318,49 @@ export default class WalletClient {
         };
     }
 
+    // ---- DEMO TOPUP (Wave24-C) ----
+    //
+    // Demo gateway only: the server 404s unless it was started
+    // with PAYMENT_GATEWAY=demo + DEMO_TOPUP_ENABLED=true. Two
+    // calls, mirroring a real gateway: open the topup (with an
+    // idempotency key, so a double-tap cannot open two), then
+    // ask the demo gateway to confirm it. The credit itself is
+    // the server's webhook path; nothing here computes a balance.
+
+    static async demoTopup(amountUnits) {
+        const idempotencyKey =
+            "demo-ui-" + Date.now().toString(36) + "-" +
+            Math.random().toString(36).slice(2, 12);
+        const created = await WalletClient._authed(
+            "/payments/gateway/topups", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ amountUnits, idempotencyKey })
+            });
+        if (!created.ok) {
+            return created;
+        }
+        const topup = created.body && created.body.topup;
+        if (!topup || !topup.id || topup.demo !== true) {
+            return { ok: false, reason: "MALFORMED" };
+        }
+        const confirmed = await WalletClient._authed(
+            `/payments/gateway/topups/${
+                encodeURIComponent(topup.id)}/demo-action`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ action: "confirm" })
+            });
+        if (!confirmed.ok) {
+            return confirmed;
+        }
+        return {
+            ok: true,
+            outcome: confirmed.body && confirmed.body.outcome,
+            topup: confirmed.body && confirmed.body.topup
+        };
+    }
+
     static async getDeposit(intentId) {
         const result = await WalletClient._authed(
             `/payments/intents/${encodeURIComponent(intentId)}`);

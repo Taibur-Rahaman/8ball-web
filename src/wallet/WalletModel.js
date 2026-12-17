@@ -91,6 +91,7 @@ export const DIRECTION = Object.freeze({
  */
 const TYPE_LABEL = new Map([
     [TransactionType.DEPOSIT, "Deposit"],
+    [TransactionType.DEMO_TOPUP, "Demo topup"],
     [TransactionType.WITHDRAW, "Withdrawal"],
     [TransactionType.MATCH_ENTRY, "Table entry"],
     [TransactionType.MATCH_WIN, "Match winnings"],

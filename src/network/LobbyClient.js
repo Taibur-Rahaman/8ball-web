@@ -112,7 +112,9 @@ export function toMoneyRails(payload) {
 
     return {
         depositsEnabled: payload.depositsEnabled,
-        payoutsEnabled: payload.payoutsEnabled
+        payoutsEnabled: payload.payoutsEnabled,
+        // Wave24-C demo topup; absent on older servers = off.
+        demoTopupEnabled: payload.demoTopupEnabled === true
     };
 
 }

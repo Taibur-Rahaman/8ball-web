@@ -125,6 +125,30 @@ const Ws5Client = {
         request(`/clubs/challenges/${challengeId}/result`, {
             method: "POST", body: { winnerClubId }
         }),
+    // Wave 24-B club hub: roles, find, weekly league, gifts.
+    searchClubs: (q = "") =>
+        request(`/clubs/search?q=${encodeURIComponent(q)}`),
+    setClubMemberRole: (clubId, userId, role) =>
+        request(`/clubs/${clubId}/members/${userId}/role`, {
+            method: "POST", body: { role }
+        }),
+    kickClubMember: (clubId, userId) =>
+        request(`/clubs/${clubId}/members/${userId}/kick`, {
+            method: "POST"
+        }),
+    getClubLeague: () => request("/clubs/league"),
+    claimClubLeaguePrize: () =>
+        request("/clubs/league/claim", { method: "POST" }),
+    getClubGiftRequests: (clubId) =>
+        request(`/clubs/${clubId}/gift-requests`),
+    requestClubGift: (clubId) =>
+        request(`/clubs/${clubId}/gift-requests`, {
+            method: "POST"
+        }),
+    donateClubGift: (requestId) =>
+        request(`/clubs/gift-requests/${requestId}/donate`, {
+            method: "POST"
+        }),
 
     // ---- Replays + coach ----
     getMyReplays: () => request("/replays/mine"),
