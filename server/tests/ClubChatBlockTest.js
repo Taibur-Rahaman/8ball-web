@@ -19,6 +19,10 @@
 //        Chat rule); unblock restores on refresh; the block
 //        is directional; a failing block lookup fails closed;
 //        no user id in any club-chat payload
+//   * A17-A20 (Step 173, 2026-12-18): club history is a
+//        full page of VISIBLE rows despite a block - the
+//        shared ChatService.listRecent over-fetch, same as
+//        Global Chat
 //   * R  routes: GET /api/clubs/:id/chat is filtered for the
 //        token's player, POST carries no authorUserId, 401
 //        without a token
@@ -340,6 +344,69 @@ try {
             rejected = true;
         }
         check("A16 a failing block lookup fails closed", rejected);
+    }
+
+    section("service: full visible page despite a block " +
+        "(Step 173)");
+
+    {
+        const accounts = new Map([
+            ["blocker", "Blocker"],
+            ["author", "Author"],
+            ["other", "Other"]
+        ].map(([id, username]) => [id, {
+            username,
+            created_at: new Date("2026-01-01"),
+            matches_played: 99
+        }]));
+        const blocks = new Map([["blocker", new Set(["author"])]]);
+        const clubs = new ClubService({
+            getAccount: async (userId) =>
+                accounts.get(userId) || null,
+            getBlockedAuthorIds: async (viewerId) =>
+                [...(blocks.get(viewerId) || [])]
+        });
+        const made = clubs.createClub(
+            { ownerId: "blocker", name: "Full Page Club" });
+        const clubId = made.club.id;
+        clubs.joinClub(clubId, "author");
+        clubs.joinClub(clubId, "other");
+
+        // 60 visible rows, then 40 from the blocked author:
+        // fetching only the newest 50 then filtering (the
+        // old defect) left the blocker 10 rows. 13 s spacing
+        // keeps each author inside 1-per-3s and 5-per-minute.
+        let t = Date.parse("2026-12-18T10:00:00Z");
+        for (let i = 1; i <= 60; i += 1) {
+            await clubs.postChat(clubId, "other",
+                `club visible ${i}`, t);
+            t += 13_000;
+        }
+        for (let i = 1; i <= 40; i += 1) {
+            await clubs.postChat(clubId, "author",
+                `club blocked ${i}`, t);
+            t += 13_000;
+        }
+
+        const forBlocker = await clubs.listChat(clubId, "blocker");
+        check("A17 blocker gets a full visible club page",
+            forBlocker.messages.length === 50 &&
+            !bodies(forBlocker).some(
+                (b) => b.startsWith("club blocked")),
+            `len=${forBlocker.messages.length}`);
+        check("A18 club ordering preserved, oldest first",
+            bodies(forBlocker)[0] === "club visible 11" &&
+            bodies(forBlocker)[49] === "club visible 60",
+            bodies(forBlocker).slice(0, 2).join("|"));
+        check("A19 the full club page carries no user id",
+            !hasForbiddenKey(forBlocker),
+            JSON.stringify(forBlocker).slice(0, 200));
+        const forOther = await clubs.listChat(clubId, "other");
+        check("A20 unblocked member unchanged (newest 50)",
+            forOther.messages.length === 50 &&
+            bodies(forOther)[0] === "club visible 51" &&
+            bodies(forOther)[49] === "club blocked 40",
+            bodies(forOther).slice(0, 2).join("|"));
     }
 
     // ========================================================

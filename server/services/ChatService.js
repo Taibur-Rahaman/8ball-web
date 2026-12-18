@@ -105,6 +105,14 @@ import { maskUsername } from "../../shared/identity/maskUsername.js";
 export const CHAT_CHANNEL_GLOBAL = "global";
 export const CHAT_MAX_BODY = 200;
 export const CHAT_HISTORY_LIMIT = 50;
+// Step 173 (2026-12-18): when a viewer's block filter eats
+// into the newest page, listRecent over-fetches older rows
+// (doubling each round) up to this multiple of the page
+// limit, so the viewer still gets a full page of VISIBLE
+// messages. The cap bounds the scan: a viewer who blocked
+// the authors of more than (cap - limit) of the newest rows
+// can still see a short page - never an unbounded read.
+export const CHAT_HISTORY_OVERFETCH_MULTIPLIER = 10;
 export const CHAT_RETENTION_HOURS = 24;
 export const CHAT_RATE_MIN_MS = 3_000;
 export const CHAT_RATE_PER_MINUTE = 5;
@@ -352,22 +360,64 @@ export class ChatService {
      * When a viewerId is given, messages from authors that
      * viewer blocked are filtered out too - server-side, per
      * viewer, because the public shape carries no user id and
-     * the client cannot filter what it cannot identify. The
-     * limit is applied by the store before the block filter, so
-     * a viewer with many blocked authors can see fewer than 50
-     * - the cap is a maximum, not a promise.
+     * the client cannot filter what it cannot identify.
+     * Step 173 (2026-12-18): the store applies its limit
+     * BEFORE this filter, so fetching exactly `limit` rows
+     * left a viewer who blocked frequent posters with a short
+     * page even when older visible messages existed. When the
+     * viewer has blocks, over-fetch older rows (doubling,
+     * capped at CHAT_HISTORY_OVERFETCH_MULTIPLIER x limit)
+     * until the page holds `limit` VISIBLE rows or the store
+     * runs out. Rows arrive oldest-first, so filtering and
+     * taking the last `limit` preserves order; server-speech
+     * rows (user_id null: system / challenge / winning cards)
+     * are never block-filtered, as before. This is the one
+     * listRecent both Global Chat (Postgres store) and club
+     * chat (per-club in-memory store, same ChatService) read
+     * through, so both paths get the full page.
      */
     async listRecent({ viewerId, limit = CHAT_HISTORY_LIMIT } = {}) {
         await this.store.pruneOlderThan(
             new Date(Date.now() - CHAT_RETENTION_HOURS * 60 * 60 * 1000)
         );
-        const rows = await this.store.listRecent(limit);
-        let visible = rows;
-        if (viewerId) {
+        const pageLimit = Number.isFinite(limit)
+            ? Math.max(0, Math.floor(limit))
+            : CHAT_HISTORY_LIMIT;
+        let visible;
+        if (!viewerId || pageLimit === 0) {
+            visible = pageLimit === 0
+                ? []
+                : await this.store.listRecent(pageLimit);
+        } else {
             const blocked = new Set(
                 await this.store.getBlockedAuthorIds(viewerId));
-            visible = rows.filter((row) =>
-                !row.user_id || !blocked.has(row.user_id));
+            if (blocked.size === 0) {
+                visible = await this.store.listRecent(pageLimit);
+            } else {
+                const fetchCap = pageLimit *
+                    CHAT_HISTORY_OVERFETCH_MULTIPLIER;
+                let fetchLimit = pageLimit;
+                for (;;) {
+                    const rows =
+                        await this.store.listRecent(fetchLimit);
+                    visible = rows.filter((row) =>
+                        !row.user_id || !blocked.has(row.user_id));
+                    if (visible.length >= pageLimit) {
+                        visible = visible.slice(-pageLimit);
+                        break;
+                    }
+                    // Stop when the store returned less than
+                    // asked (history exhausted), more than
+                    // asked (a store that ignores the limit
+                    // already returned everything it holds),
+                    // or the bounded cap is reached.
+                    if (rows.length !== fetchLimit ||
+                        fetchLimit >= fetchCap) {
+                        break;
+                    }
+                    fetchLimit = Math.min(fetchCap, fetchLimit * 2);
+                }
+            }
         }
         let canPost = true;
         let level = null;

@@ -24,6 +24,10 @@
 //        broadcast fallback
 //   * S  source: server.js wires the block check, the socket
 //        handler passes viewer + author
+//   * F  listRecent returns a full page of VISIBLE rows
+//        despite blocks (Step 173, 2026-12-18): bounded
+//        over-fetch, ordering, cards, all-blocked and cap
+//        edges; the same on Postgres (D21-D25)
 //   * E  the public shape never carries a user id, a wallet
 //        figure or a secret - in any response, including the
 //        block list and the report response
@@ -145,7 +149,9 @@ try {
 const {
     default: ChatService,
     PostgresChatStore,
-    CHAT_REPORT_AUTO_HIDE
+    CHAT_REPORT_AUTO_HIDE,
+    CHAT_HISTORY_LIMIT,
+    CHAT_HISTORY_OVERFETCH_MULTIPLIER
 } = await import("../services/ChatService.js");
 const {
     bind: bindChatNotifier,
@@ -561,6 +567,156 @@ section("B block");
 }
 
 // ============================================================
+// F - FULL VISIBLE PAGE DESPITE BLOCKS (memory, Step 173)
+// ============================================================
+//
+// The defect: listRecent fetched exactly `limit` rows and
+// THEN dropped blocked authors, so blocking a frequent
+// poster shrank the page even with older visible rows
+// behind it. Bulk rows go in through the store directly
+// (the rate limit is postMessage's, not the history read's).
+
+section("F full visible page despite blocks");
+
+{
+    const { service, alice, bob, carol, store } = setup();
+    for (let i = 1; i <= 60; i += 1) {
+        await store.insertMessage({
+            userId: carol, username: "Carol",
+            body: `visible ${i}`, kind: "message"
+        });
+    }
+    const card = await service.postChallengeMessage({
+        userId: alice,
+        challenge: { category: "DUEL", entryFeeUnits: 2_000_000 }
+    });
+    for (let i = 1; i <= 40; i += 1) {
+        await store.insertMessage({
+            userId: alice, username: "Alice",
+            body: `blocked ${i}`, kind: "message"
+        });
+    }
+    await service.blockUser({ blockerId: bob, username: "Alice" });
+
+    const bobHistory = await service.listRecent({ viewerId: bob });
+    const bobBodies = bobHistory.messages.map((m) => m.body);
+    // The challenge card carries Alice's display name (server
+    // speech, F2) - what must be absent is her own speech.
+    check("F1 blocker still gets a full page of visible rows",
+        bobHistory.messages.length === CHAT_HISTORY_LIMIT &&
+        !bobHistory.messages.some(
+            (m) => m.kind === "message" &&
+                m.username === "Alice") &&
+        !bobBodies.some((b) => b.startsWith("blocked")),
+        `len=${bobHistory.messages.length}`);
+    check("F2 ordering preserved, oldest first, card last",
+        bobBodies[0] === "visible 12" &&
+        bobBodies[48] === "visible 60" &&
+        bobHistory.messages[49].kind === "challenge" &&
+        bobHistory.messages[49].id === card.message.id,
+        bobBodies.slice(0, 2).join("|") + " ... " +
+            bobBodies.slice(-2).join("|"));
+    check("F3 the full page carries no user id",
+        !hasForbiddenKey(bobHistory));
+
+    const small = await service.listRecent(
+        { viewerId: bob, limit: 5 });
+    check("F4 a smaller limit is a full visible page too",
+        small.messages.length === 5 &&
+        small.messages[0].body === "visible 57" &&
+        small.messages[4].kind === "challenge",
+        small.messages.map((m) => m.body).join("|"));
+
+    // Unblocked viewer: exactly the old behaviour - the
+    // newest 50 rows, blocked author included.
+    const carolHistory = await service.listRecent(
+        { viewerId: carol });
+    check("F5 unblocked viewer unchanged (newest 50 rows)",
+        carolHistory.messages.length === CHAT_HISTORY_LIMIT &&
+        carolHistory.messages.filter(
+            (m) => m.body.startsWith("blocked")).length === 40 &&
+        carolHistory.messages[49].body === "blocked 40" &&
+        carolHistory.messages[0].body === "visible 52",
+        carolHistory.messages.map((m) => m.body)
+            .slice(0, 2).join("|"));
+
+    // Hidden rows stay excluded AND do not shrink the page:
+    // hiding the newest visible row pulls one older row in.
+    const newestVisible = store.messages.find(
+        (m) => m.body === "visible 60");
+    await store.hideMessage(newestVisible.id);
+    const afterHide = await service.listRecent({ viewerId: bob });
+    check("F6 hidden row absent, page still full",
+        afterHide.messages.length === CHAT_HISTORY_LIMIT &&
+        !afterHide.messages.some((m) => m.body === "visible 60") &&
+        afterHide.messages[0].body === "visible 11",
+        `len=${afterHide.messages.length} first=` +
+            afterHide.messages[0]?.body);
+}
+
+{
+    // All-blocked edge: empty page, no error, and the
+    // over-fetch stops when the store runs out.
+    const { service, alice, bob, store } = setup();
+    for (let i = 1; i <= 80; i += 1) {
+        await store.insertMessage({
+            userId: alice, username: "Alice",
+            body: `only ${i}`, kind: "message"
+        });
+    }
+    await service.blockUser({ blockerId: bob, username: "Alice" });
+    const fetches = [];
+    const realList = store.listRecent.bind(store);
+    store.listRecent = async (limit) => {
+        fetches.push(limit);
+        return realList(limit);
+    };
+    const history = await service.listRecent({ viewerId: bob });
+    check("F7 all-blocked history is empty, not an error",
+        history.messages.length === 0);
+    check("F8 over-fetch stops at exhaustion (50 then 100)",
+        fetches.join(",") === "50,100", fetches.join(","));
+}
+
+{
+    // Cap edge: more blocked rows than the bounded scan
+    // covers. The page may be short - that is the stated
+    // bound - but fetches never exceed the cap.
+    const { service, alice, bob, carol, store } = setup();
+    for (let i = 1; i <= 60; i += 1) {
+        await store.insertMessage({
+            userId: carol, username: "Carol",
+            body: `deep visible ${i}`, kind: "message"
+        });
+    }
+    for (let i = 1; i <= 600; i += 1) {
+        await store.insertMessage({
+            userId: alice, username: "Alice",
+            body: `flood ${i}`, kind: "message"
+        });
+    }
+    await service.blockUser({ blockerId: bob, username: "Alice" });
+    const fetches = [];
+    const realList = store.listRecent.bind(store);
+    store.listRecent = async (limit) => {
+        fetches.push(limit);
+        return realList(limit);
+    };
+    const history = await service.listRecent({ viewerId: bob });
+    const cap = CHAT_HISTORY_LIMIT *
+        CHAT_HISTORY_OVERFETCH_MULTIPLIER;
+    check("F9 fetches are bounded by the cap, doubling to it",
+        fetches.join(",") === "50,100,200,400,500" &&
+        Math.max(...fetches) === cap,
+        fetches.join(","));
+    check("F10 past the cap the page is short, never wrong",
+        history.messages.length === 0 &&
+        !history.messages.some((m) => m.username === "Alice"));
+    check("F11 the over-fetch multiplier is 10 (cap 500)",
+        CHAT_HISTORY_OVERFETCH_MULTIPLIER === 10 && cap === 500);
+}
+
+// ============================================================
 // C - ADMIN MUTE (memory)
 // ============================================================
 
@@ -920,6 +1076,80 @@ section("E public shape");
             });
             check("D20 the mute never touched the other player",
                 untouched.ok === true);
+        }
+
+        section("database: full visible page despite blocks " +
+            "(Step 173)");
+
+        {
+            const alice = await dbUser("cm4alice");
+            const bob = await dbUser("cm4bob");
+            const carol = await dbUser("cm4carol");
+            const store = new PostgresChatStore(pool);
+            const service = new ChatService({ store });
+            // Scratch DB, prior checks done: start from an
+            // empty channel so the page arithmetic is exact.
+            await pool.query(`DELETE FROM chat_messages`);
+            await pool.query(
+                `INSERT INTO chat_messages
+                        (channel, user_id, username, body, kind,
+                         created_at)
+                 SELECT 'global', $1, $2, 'pg visible ' || g,
+                        'message',
+                        NOW() - ((200 - g) || ' seconds')::interval
+                   FROM generate_series(1, 60) AS g`,
+                [carol.id, carol.username]);
+            await pool.query(
+                `INSERT INTO chat_messages
+                        (channel, user_id, username, body, kind,
+                         created_at)
+                 SELECT 'global', $1, $2, 'pg blocked ' || g,
+                        'message',
+                        NOW() - ((100 - g) || ' seconds')::interval
+                   FROM generate_series(1, 40) AS g`,
+                [alice.id, alice.username]);
+            await service.blockUser({
+                blockerId: bob.id, username: alice.username
+            });
+            const bobHistory = await service.listRecent({
+                viewerId: bob.id
+            });
+            check("D21 blocker gets a full visible page on Postgres",
+                bobHistory.messages.length ===
+                    CHAT_HISTORY_LIMIT &&
+                bobHistory.messages.every(
+                    (m) => m.username === carol.username),
+                `len=${bobHistory.messages.length}`);
+            check("D22 Postgres ordering preserved, oldest first",
+                bobHistory.messages[0].body === "pg visible 11" &&
+                bobHistory.messages[49].body === "pg visible 60",
+                bobHistory.messages[0]?.body + " ... " +
+                    bobHistory.messages[49]?.body);
+            check("D23 the Postgres page carries no user id",
+                !hasForbiddenKey(bobHistory));
+            const aliceHistory = await service.listRecent({
+                viewerId: alice.id
+            });
+            check("D24 unblocked viewer unchanged on Postgres",
+                aliceHistory.messages.length ===
+                    CHAT_HISTORY_LIMIT &&
+                aliceHistory.messages[0].body === "pg visible 51" &&
+                aliceHistory.messages[49].body === "pg blocked 40",
+                aliceHistory.messages[0]?.body + " ... " +
+                    aliceHistory.messages[49]?.body);
+            await pool.query(
+                `UPDATE chat_messages SET hidden_at = NOW()
+                  WHERE body = 'pg visible 60'`);
+            const afterHide = await service.listRecent({
+                viewerId: bob.id
+            });
+            check("D25 hidden row absent on Postgres, page full",
+                afterHide.messages.length === CHAT_HISTORY_LIMIT &&
+                !afterHide.messages.some(
+                    (m) => m.body === "pg visible 60") &&
+                afterHide.messages[0].body === "pg visible 10",
+                `len=${afterHide.messages.length} first=` +
+                    afterHide.messages[0]?.body);
         }
 
     } catch (error) {
