@@ -1,0 +1,10 @@
+# 2026-12-18 Step 166: production-safe robots.txt. The same build
+# serves staging now and the production domain later, so this file
+# allows the site generally and disallows only the admin panel and
+# the API. A staging-wide disallow must NOT be baked in here (it
+# would ship to production); that would need a host-aware/nginx
+# change serving a different file per host, which is a separate
+# decision for Sir.
+User-agent: *
+Disallow: /admin/
+Disallow: /api/

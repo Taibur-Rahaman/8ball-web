@@ -684,6 +684,46 @@ section("H. .env.example documents the new keys");
         /choose its own identity/.test(example));
 }
 
+// ============================================================
+section("I. robots.txt is production-safe (2026-12-18 Step 166)");
+// ============================================================
+
+{
+    // Before Step 166 there was no public/robots.txt, so the SPA
+    // fallback served index.html for /robots.txt. Vite copies
+    // public/ into dist/, which nginx serves. The same build will
+    // serve the production domain later, so the file must allow
+    // the site generally and disallow only /admin/ and /api/ - a
+    // blanket disallow baked in for staging would ship to
+    // production and deindex it. Staging-wide noindex, if wanted,
+    // needs a host-aware/nginx change, not this file.
+    let robots = null;
+
+    try {
+        robots = await read("../../public/robots.txt");
+    } catch {
+        robots = null;
+    }
+
+    check("I1 public/robots.txt exists",
+        typeof robots === "string" && robots.length > 0);
+
+    const body = robots ?? "";
+
+    check("I2 it addresses every crawler",
+        /^User-agent:\s*\*\s*$/m.test(body));
+
+    check("I3 it disallows the admin panel",
+        /^Disallow:\s*\/admin\/\s*$/m.test(body));
+
+    check("I4 it disallows the API",
+        /^Disallow:\s*\/api\/\s*$/m.test(body));
+
+    check("I5 it has NO blanket disallow of the whole site",
+        !/^\s*Disallow:\s*\/\s*$/m.test(body),
+        "disallow-all here would deindex production");
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;
