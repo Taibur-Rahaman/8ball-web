@@ -724,6 +724,83 @@ section("I. robots.txt is production-safe (2026-12-18 Step 166)");
         "disallow-all here would deindex production");
 }
 
+// ============================================================
+section("J. terms.html is a staging-accurate terms page (2026-12-18 Step 167)");
+// ============================================================
+
+{
+    // Before Step 167 there was no public/terms.html, so the SPA
+    // fallback served index.html for /terms.html. The page mirrors
+    // public/privacy.html (same inline style, no external
+    // resources, so it is CSP-safe) and must state ONLY the
+    // current staging/demo reality: deposits and payouts OFF, no
+    // real-money play, demo balances with no cash value. It must
+    // not invent governing law, fees, prize/payout promises, a
+    // refund policy, or paid-play terms.
+    let terms = null;
+
+    try {
+        terms = await read("../../public/terms.html");
+    } catch {
+        terms = null;
+    }
+
+    check("J1 public/terms.html exists",
+        typeof terms === "string" && terms.length > 0);
+
+    const body = terms ?? "";
+
+    check("J2 it is titled Terms of Use for the staging app",
+        /<title>Terms of Use — 8Ball Pool Staging<\/title>/.test(body));
+
+    check("J3 it carries the staging host and contact email",
+        body.includes("https://staging.8ballx.site") &&
+        body.includes("mailto:arifmjaved5@gmail.com"));
+
+    check("J4 it states deposits and payouts are OFF",
+        /Deposits are OFF and payouts are OFF/.test(body));
+
+    check("J5 it states no real-money play is offered",
+        /No real-money play is offered/.test(body));
+
+    check("J6 it states demo balances have no cash value and cannot be withdrawn",
+        /has no cash value/.test(body) &&
+        /cannot be withdrawn/.test(body));
+
+    check("J7 it links the privacy policy",
+        /href="\/privacy\.html"/.test(body));
+
+    // No external resources or scripts: every href/src must be
+    // the staging host, the contact mailto, or the privacy page.
+    const refs = [...body.matchAll(/(?:href|src)="([^"]+)"/g)]
+        .map((m) => m[1]);
+    const allowed = (ref) =>
+        ref === "https://staging.8ballx.site" ||
+        ref === "mailto:arifmjaved5@gmail.com" ||
+        ref === "/privacy.html";
+
+    check("J8 no external src/href beyond staging, privacy, mailto",
+        refs.length > 0 && refs.every(allowed) &&
+        !/<script/i.test(body),
+        refs.filter((r) => !allowed(r)).join(", "));
+
+    // The deploy guard that already requires dist/privacy.html
+    // must require dist/terms.html too, so a build that drops
+    // the terms page fails the deploy instead of shipping the
+    // SPA fallback at /terms.html.
+    let deploy = "";
+
+    try {
+        deploy = await read("../../deploy/deploy.sh");
+    } catch {
+        deploy = "";
+    }
+
+    check("J9 deploy.sh guards dist/terms.html like dist/privacy.html",
+        /^test -f dist\/privacy\.html$/m.test(deploy) &&
+        /^test -f dist\/terms\.html$/m.test(deploy));
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;
