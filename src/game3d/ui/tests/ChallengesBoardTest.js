@@ -10,7 +10,9 @@
 // Run: node src/game3d/ui/tests/ChallengesBoardTest.js
 //      npm test -- --filter=ChallengesBoard
 
-import ChallengesBoard, { timeLeftText } from "../ChallengesBoard.js";
+import ChallengesBoard, {
+    timeLeftText, challengeStatsText
+} from "../ChallengesBoard.js";
 import {
     makeDocument,
     allText,
@@ -65,12 +67,15 @@ function openChallenge(overrides = {}) {
     };
 }
 
-function stubClient({ open = [openChallenge()], mine = [] } = {}) {
+function stubClient({ open = [openChallenge()], mine = [],
+        stats = undefined } = {}) {
     const calls = [];
     return {
         calls,
         async list() { return { ok: true, challenges: open }; },
-        async mine() { return { ok: true, challenges: mine }; },
+        async mine() {
+            return { ok: true, challenges: mine, stats };
+        },
         async create(body) {
             calls.push(["create", body]);
             return { ok: true,
@@ -430,6 +435,117 @@ section("J. ENTER TABLE on a filled challenge (P0-1)");
         entered.length === 1 && entered[0][1] === "match-9" &&
         entered[0][2] === "WAITING",
         JSON.stringify(entered));
+}
+
+section("K. challenge record + WON/LOST (plan P4, Step 178)");
+
+{
+    // Server shape (ChallengeService.getChallengeStats):
+    // played/wins/losses/winRate/currentStreak/bestStreak,
+    // per-row result WON/LOST/null on getMine() rows.
+    const won = openChallenge({
+        id: "ch-won", status: "COMPLETED", slotsFilled: 2,
+        winnerId: "me-00000001", result: "WON"
+    });
+    const lost = openChallenge({
+        id: "ch-lost", status: "COMPLETED", slotsFilled: 2,
+        winnerId: "them-000001", result: "LOST"
+    });
+    const live = openChallenge({
+        id: "ch-live", status: "OPEN", result: null
+    });
+    const client = stubClient({
+        open: [], mine: [won, lost, live],
+        stats: { played: 7, wins: 5, losses: 2, winRate: 71,
+            currentStreak: 3, bestStreak: 4 }
+    });
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument()
+    });
+    await board.refresh();
+    const text = allText(board.element);
+    check("K1 the record line shows every server figure",
+        text.includes("Your challenge record: Played 7") &&
+        text.includes("Won 5") && text.includes("Lost 2") &&
+        text.includes("Win rate 71%") &&
+        text.includes("Current streak 3") &&
+        text.includes("Best streak 4"), text.slice(0, 400));
+    check("K2 WON and LOST rows are marked, live row is not",
+        findByClass(board.element, "p3d-chal__result").length === 2 &&
+        text.includes("WON") && text.includes("LOST"));
+    check("K3 REMATCH still offered on both finished rows",
+        buttons(board, "REMATCH").length === 2);
+}
+
+{
+    // New player: zero stats, no NaN%, no misleading 0%.
+    const client = stubClient({
+        open: [], mine: [],
+        stats: { played: 0, wins: 0, losses: 0, winRate: 0,
+            currentStreak: 0, bestStreak: 0 }
+    });
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument()
+    });
+    await board.refresh();
+    const text = allText(board.element);
+    check("K4 zero record reads plainly, never NaN or 0%",
+        text.includes("no completed challenges yet") &&
+        !text.includes("NaN") && !text.includes("Win rate"));
+}
+
+{
+    // Missing stats entirely (older payload): board as before.
+    const board = new ChallengesBoard({
+        challengeClient: stubClient({ open: [], mine: [] }),
+        document: makeDocument()
+    });
+    await board.refresh();
+    check("K5 missing stats renders no record line, no crash",
+        !allText(board.element).includes("Your challenge record") &&
+        board.mineStatsEl.textContent === "");
+    check("K6 formatter tolerates absent/garbage stats",
+        challengeStatsText(undefined) === "" &&
+        challengeStatsText(null) === "" &&
+        challengeStatsText("7") === "" &&
+        challengeStatsText({}) === "" &&
+        challengeStatsText({ played: "7" }) === "" &&
+        challengeStatsText({ played: -1 }) === "");
+    check("K7 a missing winRate is omitted, not recomputed/NaN",
+        challengeStatsText({ played: 2, wins: 1, losses: 1 }) ===
+            "Your challenge record: Played 2 \u00b7 Won 1 \u00b7 Lost 1");
+}
+
+{
+    // Adversarial payload: extra fields must never render,
+    // and a non-allowlisted result literal shows nothing.
+    const evil = openChallenge({
+        id: "ch-evil", status: "COMPLETED", slotsFilled: 2,
+        result: "hiddenPoint=4242",
+        hiddenPoint: 4242, skillPoint: 4242,
+        walletBalanceUnits: 987654321
+    });
+    const client = stubClient({
+        open: [openChallenge({ id: "ch-open", result: "WON" })],
+        mine: [evil],
+        stats: { played: 1, wins: 1, losses: 0, winRate: 100,
+            currentStreak: 1, bestStreak: 1,
+            hiddenPoint: 4242, skillPoint: 4242,
+            balanceUnits: 987654321,
+            note: "<img src=x onerror=alert(1)>" }
+    });
+    const board = new ChallengesBoard({
+        challengeClient: client, document: makeDocument()
+    });
+    await board.refresh();
+    const text = allText(board.element);
+    check("K8 hidden point / wallet extras never render",
+        !text.includes("4242") && !text.includes("987654321") &&
+        !text.includes("hiddenPoint") && !text.includes("onerror"));
+    check("K9 only allowlisted WON/LOST on MY rows render",
+        findByClass(board.element, "p3d-chal__result").length === 0);
+    check("K10 the honest figures still show beside the extras",
+        text.includes("Played 1") && text.includes("Win rate 100%"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

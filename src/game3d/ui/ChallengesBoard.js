@@ -11,7 +11,10 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 // The lobby's challenge board (plan §3): open challenges with
 // creator, tier, entry, slots filled, time left and a Join
 // button; a throw-a-challenge form; and MY CHALLENGES, where a
-// finished challenge shows its result and a REMATCH button.
+// finished challenge shows its result and a REMATCH button,
+// under the player's server-computed challenge record
+// (played / won / lost / win rate / streaks, plan P4 -
+// GET /api/challenges/mine `stats` + per-row `result`).
 //
 // Same contract as TournamentLobbyView: .element, .mount(),
 // .refresh() (always from the server, never a cache - a
@@ -84,6 +87,13 @@ const CSS = `
 .px .p3d-chal__countdown { font:800 1.7em/1 var(--fc);
     color:var(--li); font-variant-numeric:tabular-nums; }
 .px .p3d-chal__summary { flex-basis:100%; }
+.px .p3d-chal__stats { font:600 1.15em/1.35 var(--fb);
+    color:var(--mu); }
+.px .p3d-chal__stats:empty { display:none; }
+.px .p3d-chal__result { font:800 1.2em/1 var(--fc);
+    letter-spacing:.05em; }
+.px .p3d-chal__result.won { color:var(--li); }
+.px .p3d-chal__result.lost { color:var(--mu); }
 `;
 
 function ensureStyle(doc) {
@@ -182,6 +192,62 @@ export function challengeFlowState(challenge) {
 
 }
 
+/**
+ * The player's challenge record line (plan P4), from the
+ * server's GET /api/challenges/mine `stats` object
+ * (ChallengeService.getChallengeStats: played, wins,
+ * losses, winRate, currentStreak, bestStreak).
+ *
+ * Allowlist only: those six fields are read, each must be a
+ * finite non-negative number, anything else (a hidden skill
+ * point, a wallet figure, a string) is never rendered.
+ * Missing stats -> "" (older payloads render as before);
+ * zero played -> a plain no-record line, never NaN% or a
+ * misleading 0%. A missing/invalid winRate is omitted, not
+ * recomputed client-side - the figure is the server's.
+ */
+export function challengeStatsText(stats) {
+
+    if (!stats || typeof stats !== "object") {
+        return "";
+    }
+
+    const count = (value) => Number.isFinite(value) && value >= 0
+        ? Math.floor(value) : null;
+    const played = count(stats.played);
+
+    if (played === null) {
+        return "";
+    }
+    if (played === 0) {
+        return "Your challenge record: " +
+            "no completed challenges yet.";
+    }
+
+    const parts = [`Played ${played}`];
+    const wins = count(stats.wins);
+    const losses = count(stats.losses);
+    const currentStreak = count(stats.currentStreak);
+    const bestStreak = count(stats.bestStreak);
+
+    if (wins !== null) parts.push(`Won ${wins}`);
+    if (losses !== null) parts.push(`Lost ${losses}`);
+    if (Number.isFinite(stats.winRate)) {
+        const rate = Math.min(100,
+            Math.max(0, Math.round(stats.winRate)));
+        parts.push(`Win rate ${rate}%`);
+    }
+    if (currentStreak !== null) {
+        parts.push(`Current streak ${currentStreak}`);
+    }
+    if (bestStreak !== null) {
+        parts.push(`Best streak ${bestStreak}`);
+    }
+
+    return `Your challenge record: ${parts.join(" \u00b7 ")}`;
+
+}
+
 export default class ChallengesBoard {
 
     /**
@@ -228,6 +294,9 @@ export default class ChallengesBoard {
 
         this.challenges = [];
         this.mine = [];
+        // Server challenge record (plan P4 stats), or null
+        // until a mine() payload carries one.
+        this.mineStats = null;
         this.state = "idle";
         this.error = null;
         // True while the status line is showing the loading
@@ -448,6 +517,9 @@ export default class ChallengesBoard {
         this.openGrid = el("div", "gd2 p3d-chal__grid");
         this.mineSection = el("div",
             "lb p3d-chal__section", "MY CHALLENGES");
+        this.mineStatsEl = el("div",
+            "t sm m p3d-chal__meta p3d-chal__stats", "");
+        this.mineStatsEl.setAttribute?.("aria-live", "polite");
         this.mineGrid = el("div", "lst p3d-chal__grid");
 
         this.panes = {
@@ -457,7 +529,8 @@ export default class ChallengesBoard {
         this.panes.open.append(this.kingEl, this.tiersEl,
             this.filtersEl, form, this.friendNote,
             this.openSection, this.openGrid);
-        this.panes.mine.append(this.mineSection, this.mineGrid);
+        this.panes.mine.append(this.mineSection,
+            this.mineStatsEl, this.mineGrid);
 
         // Flow states sit above both panes: an incoming
         // challenge must be answerable from whichever tab
@@ -543,6 +616,12 @@ export default class ChallengesBoard {
 
         this.challenges = open.challenges || [];
         this.mine = mine && mine.ok ? (mine.challenges || []) : [];
+        // Plan P4: the record rides the same payload. A
+        // failed/absent stats read clears it rather than
+        // leaving a stale record over fresh rows.
+        this.mineStats = mine && mine.ok &&
+            mine.stats && typeof mine.stats === "object"
+            ? mine.stats : null;
         this.state = "idle";
         this.error = null;
         this._render();
@@ -1114,6 +1193,17 @@ export default class ChallengesBoard {
                 ? ` · Winner ${challenge.winnerId.slice(0, 8)}…` : ""));
 
         card.append(title, meta);
+        // Plan P4 per-row result: the server marks MY rows
+        // WON / LOST once completed (null otherwise). Only
+        // those two literals render - any other value, and
+        // open-board rows, show nothing.
+        if (mine && (challenge.result === "WON" ||
+                challenge.result === "LOST")) {
+            card.appendChild(el("div",
+                "p3d-chal__result " +
+                    (challenge.result === "WON" ? "won" : "lost"),
+                challenge.result));
+        }
         const stakeRow = el("div", "r sb");
         const stake = el("span", "c");
         stake.append(el("span", "lb", "Stake"),
@@ -1333,6 +1423,10 @@ export default class ChallengesBoard {
         }
 
         this._renderFlow();
+        if (this.mineStatsEl) {
+            this.mineStatsEl.textContent =
+                challengeStatsText(this.mineStats);
+        }
         this._renderCreateSummary();
         this._renderKing();
         this._renderTiers();
