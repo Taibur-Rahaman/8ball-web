@@ -289,13 +289,58 @@ export default class AuthService {
 
         }
 
+        // Step 157 (2026-12-18): same pattern as Step 156's
+        // login() fix. The duplicate check runs as a one-shot
+        // pool.query and the bcrypt hash runs WITHOUT holding a
+        // pool client or an open transaction. Previously
+        // BEGIN -> SELECT -> hash held one of the pool's
+        // (default 10) clients plus a transaction across ~0.8 s
+        // of pure-JS bcryptjs work, so a signup burst queued on
+        // the pool in batches. The pre-check preserves the old
+        // behaviour for an already-registered email/username:
+        // the same deliberately vague error (naming which field
+        // collided turns this endpoint into an account
+        // enumeration oracle) and no hash spent on it. Only
+        // after hashing is a short transaction opened; the
+        // duplicate check is repeated inside it, and the
+        // case-insensitive unique indexes
+        // (users_email_lower_key / users_username_lower_key,
+        // migration 000) remain the final guard - a racer that
+        // commits between the re-check and the INSERT surfaces
+        // as a unique violation, mapped below to the same vague
+        // error. Unavoidable ordering change: a duplicate
+        // created during the hash is now refused after the hash
+        // instead of before it.
+        const existing = await pool.query(
+            `
+            SELECT id
+            FROM users
+            WHERE LOWER(email) = LOWER($1)
+            OR LOWER(username) = LOWER($2)
+            `,
+            [email, username]
+        );
+
+        if (existing.rows.length > 0) {
+
+            throw new Error(
+                "An account with those details already exists."
+            );
+
+        }
+
+        const passwordHash = await bcrypt.hash(
+            password,
+            BCRYPT_ROUNDS
+        );
+
         const client = await pool.connect();
 
         try {
 
             await client.query("BEGIN");
 
-            const existing = await client.query(
+            const raced = await client.query(
                 `
                 SELECT id
                 FROM users
@@ -305,21 +350,13 @@ export default class AuthService {
                 [email, username]
             );
 
-            if (existing.rows.length > 0) {
+            if (raced.rows.length > 0) {
 
-                // Deliberately vague: naming which field collided
-                // turns this endpoint into an account enumeration
-                // oracle.
                 throw new Error(
                     "An account with those details already exists."
                 );
 
             }
-
-            const passwordHash = await bcrypt.hash(
-                password,
-                BCRYPT_ROUNDS
-            );
 
             const userResult = await client.query(
                 `
@@ -387,6 +424,22 @@ export default class AuthService {
         } catch (error) {
 
             await client.query("ROLLBACK");
+
+            // Step 157: a concurrent signup that committed
+            // between the in-transaction re-check and the INSERT
+            // trips a case-insensitive unique index instead of
+            // the re-check. Report it exactly as the re-check
+            // would have - never leak the raw constraint error
+            // (it names the colliding field).
+            if (error && error.code === "23505" &&
+                (error.constraint === "users_email_lower_key" ||
+                 error.constraint === "users_username_lower_key")) {
+
+                throw new Error(
+                    "An account with those details already exists."
+                );
+
+            }
 
             throw error;
 
