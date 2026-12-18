@@ -475,7 +475,7 @@ const CSS = `
  * Top-right, always visible during play. Pressing it never leaves
  * the match by itself: it opens the confirm sheet below, and only
  * "EXIT & FORFEIT" there calls onExit. */
-.p3d-practice-tag{position:absolute;top:calc(var(--pad) + 52px);left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;background:rgba(5,6,5,.88);color:#C6FF5A;font:800 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
+.p3d-practice-tag{position:absolute;top:calc(var(--pad) + 124px);left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;background:rgba(5,6,5,.88);color:#C6FF5A;font:800 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
 .p3d-hud--practice .p3d-hud__exit{display:inline-flex !important;z-index:60;pointer-events:auto}
 .p3d-hud__exit {
     position: absolute;
@@ -1050,85 +1050,27 @@ const CSS = `
     opacity: 0.32;
 }
 
-/* ===== Wave 26 B4/B21: prototype match HUD around the canvas.
-   Anchors, hit areas and every handler are unchanged; only the
-   surfaces become the prototype's cut panels (.pbar/.clock/.ib),
-   pause menu and reconnect card. ===== */
-.px.p3d-hud {
-    font-family: "Barlow", system-ui, sans-serif; color: #EDEFE8;
-}
-.px.p3d-hud .p3d-player {
-    border: 0; border-radius: 0;
-    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px),
-        calc(100% - 10px) 100%, 0 100%, 0 10px);
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
-    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
-    backdrop-filter: none;
-}
-.px.p3d-hud .p3d-player--active {
-    background: linear-gradient(180deg, #1b2812, #0B0E0A);
-    box-shadow: inset 0 0 0 1px #C6FF5A,
-        0 0 22px rgba(198,255,90,0.22);
-}
-.px.p3d-hud .p3d-player__avatar {
-    border-radius: 0;
-    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px),
-        calc(100% - 6px) 100%, 0 100%, 0 6px);
-    background: radial-gradient(circle at 50% 30%, #22301a, #0B0E0A 75%);
-    border: 0; box-shadow: inset 0 0 0 1px rgba(198,255,90,0.42);
-    color: #C6FF5A;
-    font-family: "Barlow Condensed", sans-serif;
-}
-.px.p3d-hud .p3d-player__name {
-    font: 700 15px/1.15 "Barlow", system-ui, sans-serif;
-    letter-spacing: 0; color: #EDEFE8;
-}
-.px.p3d-hud .p3d-player__group,
-.px.p3d-hud .p3d-player__turn,
-.px.p3d-hud .p3d-player__eight {
-    font-family: "Barlow Condensed", sans-serif; font-weight: 700;
-    letter-spacing: 0.08em; text-transform: uppercase; color: #A3AC9C;
-}
-.px.p3d-hud .p3d-player--active .p3d-player__group,
-.px.p3d-hud .p3d-player__turn { color: #C6FF5A; }
-.px.p3d-hud .p3d-player__eight--ready { color: #C6FF5A; }
-.px.p3d-hud .p3d-player__partner-badge {
-    border-radius: 2px; border-color: rgba(247,210,80,0.5);
-    color: #F7D250;
-}
-/* Prototype .clock: conic ring, number centred. The label sits
-   under the number inside the ring. */
-.px.p3d-hud .p3d-turnclock {
-    width: 64px; height: 64px; padding: 0; border: 0;
-    border-radius: 50%; display: grid; place-content: center;
-    background: conic-gradient(#C6FF5A var(--left, 70%),
-        rgba(237,239,232,0.14) 0);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
-}
-.px.p3d-hud .p3d-turnclock::before {
-    content: ""; position: absolute; inset: 5px;
-    border-radius: 50%; background: #0a0d09;
-}
-.px.p3d-hud .p3d-turnclock__value,
-.px.p3d-hud .p3d-turnclock__label { position: relative; }
-.px.p3d-hud .p3d-turnclock__value {
-    font: 900 26px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
-}
-.px.p3d-hud .p3d-turnclock__label {
-    font: 700 8px/1 "Barlow Condensed", sans-serif;
-    letter-spacing: 0.08em; color: #A3AC9C; opacity: 1;
-}
-.px.p3d-hud .p3d-turnclock--urgent {
-    background: conic-gradient(#FF7A7A var(--left, 70%),
-        rgba(237,239,232,0.14) 0);
-    color: #FF7A7A;
-}
-.px.p3d-hud .p3d-turnclock--urgent .p3d-turnclock__value {
-    color: #FF7A7A;
+/* ===== Board header RESTORED (Sir, 18 Dec 2026): the original
+   pre-Wave-26 header - rounded gold-bordered player cards
+   top-centre, circular avatar, pill turn clock top-right,
+   brown/gold EXIT - is the base CSS above. The Wave 26
+   prototype cut-corner/lime overrides for the header were
+   removed; pause/reconnect/banner surfaces below keep the
+   prototype treatment. ===== */
+/* Header buttons keep the original brown/gold .p3d-btn look,
+   not the prototype cut-corner button below. */
+.px.p3d-hud button.p3d-btn.p3d-hud__exit,
+.px.p3d-hud button.p3d-btn.p3d-hud__tournament {
+    border: 1px solid rgba(224, 186, 106, 0.45);
+    border-radius: 8px; clip-path: none;
+    background: rgba(92, 64, 38, 0.85); color: #f2ece0;
+    box-shadow: none;
+    font: 700 clamp(10px, 0.85vw, 12.5px)/1 system-ui, sans-serif;
+    letter-spacing: 0.09em; text-transform: none;
+    padding: 8px 18px;
 }
 @media (max-width: 900px) {
-    .px.p3d-hud .p3d-turnclock { width: 52px; height: 52px; }
-    .px.p3d-hud .p3d-turnclock__value { font-size: 20px; }
+    .px.p3d-hud button.p3d-btn.p3d-hud__exit { top: calc(var(--pad) + 62px); }
 }
 /* Prototype .ib pause button + .b buttons, scoped to the HUD. */
 .px.p3d-hud .p3d-btn {
@@ -1150,12 +1092,6 @@ const CSS = `
 .px.p3d-hud .p3d-btn--danger {
     background: rgba(255,122,122,0.08); color: #FF7A7A;
     box-shadow: inset 0 0 0 1px rgba(255,122,122,0.5);
-}
-.px.p3d-hud .p3d-hud__exit,
-.px.p3d-hud .p3d-hud__tournament {
-    background: linear-gradient(180deg, #11160F, #0B0E0A);
-    color: #EDEFE8;
-    box-shadow: inset 0 0 0 1px rgba(237,239,232,0.16);
 }
 /* Bottom match line / prize / strip / banner / spectator. */
 .px.p3d-hud .p3d-strip,
