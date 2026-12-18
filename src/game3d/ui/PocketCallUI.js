@@ -530,6 +530,7 @@ export default class PocketCallUI {
 
         this.visible = false;
         this.enabled = true;
+        this.chipVisible = false;
 
         /** True once follow()/placeMarkers() has put the rings down. */
         this.placed = false;
@@ -826,6 +827,17 @@ export default class PocketCallUI {
      *
      * @param {boolean} enabled
      */
+    /** Chip-only visibility: B4 CALLED POCKET box stays on the
+     * right for the whole match (honest NOT CALLED on break /
+     * open table) without showing rings or requiring a call. */
+    setChipVisible(visible) {
+        if (!this.available) return;
+        const next = Boolean(visible);
+        if (this.chipVisible === next) return;
+        this.chipVisible = next;
+        this._applyShown();
+    }
+
     setEnabled(enabled) {
 
         if (!this.available) {
@@ -1208,7 +1220,8 @@ export default class PocketCallUI {
             Boolean(this.visible && this.previewing));
         if (this.calledEl) {
             this.calledEl.classList.toggle(
-                "p3d-call__called--show", shown);
+                "p3d-call__called--show",
+                shown || this.chipVisible);
         }
 
     }

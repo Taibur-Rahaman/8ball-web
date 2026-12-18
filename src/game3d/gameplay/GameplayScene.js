@@ -4621,6 +4621,10 @@ export default class GameplayScene {
             return;
         }
 
+        if (typeof this.pocketCallUI.setChipVisible === "function") {
+            this.pocketCallUI.setChipVisible(true);
+        }
+
         const mine = this._localMustCallPocket();
 
         // The other player's call, shown for a moment and not

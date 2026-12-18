@@ -50,7 +50,7 @@ const CSS = `
 /* Wave 26 B14: prototype challenges page. */
 .px.p3d-tour { display:flex; flex-direction:column; }
 .px:not(.P) .pst { display:none; }
-.px .p3d-over__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; display:flex; flex-direction:column; overflow:hidden; }
+.px.p3d-tour .p3d-over__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; display:flex; flex-direction:column; overflow:hidden; }
 .px .p3d-chal__grid { display:grid; gap:1em; margin:0; grid-template-columns:repeat(auto-fill,minmax(25em,1fr)); }
 .px .p3d-chal__card { border:0; border-radius:0; padding:1.2em; }
 .px .p3d-chal__title { font:800 1.6em/1 var(--fc); text-transform:uppercase; letter-spacing:.03em; }

@@ -2682,6 +2682,11 @@ function syncEngineToView() {
 
     }
 
+    if (!shouldRun && gameplay && gameplay.pocketCallUI &&
+        typeof gameplay.pocketCallUI.setChipVisible === "function") {
+        gameplay.pocketCallUI.setChipVisible(false);
+    }
+
     if (!shouldRun && gameplay &&
         typeof gameplay.hideShotControls === "function") {
         gameplay.hideShotControls();
