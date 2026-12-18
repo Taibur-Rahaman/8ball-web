@@ -391,7 +391,7 @@ const CSS = `
 }
 .p3d-call__called {
     position: absolute; right: calc(70px + env(safe-area-inset-right));
-    bottom: calc(252px + env(safe-area-inset-bottom)); z-index: 6;
+    bottom: calc(152px + env(safe-area-inset-bottom)); z-index: 6;
     display: none; flex-direction: column; align-items: center;
     gap: 3px; padding: 9px 14px; pointer-events: none;
     clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px),

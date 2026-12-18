@@ -7,11 +7,10 @@ const check = (n, c) => { c ? passed++ : failed++;
     console.log(`  ${c ? "PASS" : "FAIL"}  ${n}`); };
 const hud = readFileSync(new URL("../GameplayHUD.js", import.meta.url), "utf8");
 console.log("\nBOARD HEADER RESTORE\n");
-check("H1 no prototype override on player cards",
-    !hud.includes(".px.p3d-hud .p3d-player"));
-check("H2 no prototype conic-ring clock override",
-    !hud.includes(".px.p3d-hud .p3d-turnclock") &&
-    !hud.includes("conic-gradient(#C6FF5A var(--left"));
+check("H1 B4 cut-corner cards supersede gold header (Sir 18 Dec)",
+    hud.includes(".px.p3d-hud .p3d-player{"));
+check("H2 B4 central conic timer present",
+    hud.includes("conic-gradient(#C6FF5A var(--left"));
 check("H3 original rounded gold card present",
     hud.includes("border-radius: 10px;") &&
     hud.includes("border: 1px solid rgba(196, 160, 92, 0.22)"));

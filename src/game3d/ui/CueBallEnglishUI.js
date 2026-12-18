@@ -44,7 +44,7 @@ const STYLE_ID = "pool3d-english-style";
 const CSS = `
 .p3d-english {
     position: absolute;
-    left: 44px;
+    right: 44px; left: auto;
     bottom: 36px;
     width: 96px;
     height: 96px;
@@ -241,7 +241,7 @@ const CSS = `
     .p3d-english {
         width: 78px;
         height: 78px;
-        left: max(10px, env(safe-area-inset-left));
+        right: max(10px, env(safe-area-inset-right)); left: auto;
         bottom: max(14px, env(safe-area-inset-bottom));
     }
     .p3d-english__tip {

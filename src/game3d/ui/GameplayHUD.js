@@ -263,6 +263,67 @@ const CSS = `
     .p3d-groupcall { transition: opacity 240ms ease; transform: translate(-50%, -50%); }
 }
 
+
+/* ---- B4 MATCH HUD (Claude merged prototype, Sir 18 Dec) ----
+   Supersedes gold-card header: cut-corner long player cards
+   flanking a central circular timer, pause II left, phrases
+   right, bottom prize/instruction strip. */
+.px.p3d-hud .p3d-hud__players{left:0;right:0;transform:none;top:10px;padding:0 84px;gap:14px;align-items:center}
+.px.p3d-hud .p3d-player{flex:1 1 0;width:auto;min-width:0;height:76px;padding:8px 14px;border:0;border-radius:0;background:linear-gradient(180deg,#141B11,#0B0E0A);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 1px rgba(237,239,232,.16)}
+.px.p3d-hud .p3d-player--active{box-shadow:inset 0 0 0 2px #C6FF5A,0 0 22px rgba(198,255,90,.28)}
+.px.p3d-hud .p3d-player__avatar{width:52px;height:52px;border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:#1B2416;border:0;color:#C6FF5A;font:900 18px "Barlow Condensed",sans-serif;position:relative}
+.px.p3d-hud .p3d-player__level{position:absolute;right:-2px;bottom:-2px;background:#C6FF5A;color:#0B0E0A;font:900 10px/1 "Barlow Condensed",sans-serif;padding:2px 4px}
+.px.p3d-hud .p3d-player__name{font:800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;color:#EDEFE8;text-transform:uppercase}
+.px.p3d-hud .p3d-player__group{font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;color:#C6FF5A;text-transform:uppercase}
+.px.p3d-hud .p3d-player__chips{display:flex;gap:4px;margin-top:4px}
+.px.p3d-hud .p3d-player__eight,.px.p3d-hud .p3d-player__balls,.px.p3d-hud .p3d-player__status{display:none}
+.px.p3d-hud .p3d-turnclock{position:relative;top:auto;right:auto;flex:none;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#C6FF5A var(--left,70%),rgba(237,239,232,.14) 0);border:0}
+.px.p3d-hud .p3d-turnclock::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#0B0E0A}
+.px.p3d-hud .p3d-turnclock__value{position:relative;font:900 38px/1 "Barlow Condensed",sans-serif;color:#EDEFE8}
+.px.p3d-hud .p3d-turnclock__label{display:none}
+.px.p3d-hud .p3d-turnclock--urgent{background:conic-gradient(#FF7A7A var(--left,20%),rgba(237,239,232,.14) 0)}
+.px.p3d-hud button.p3d-btn.p3d-hud__exit,.px.p3d-hud .p3d-hud__phrases{position:absolute;top:14px;width:60px;height:60px;display:grid;place-items:center;border:0;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:linear-gradient(180deg,#141B11,#0B0E0A);color:#EDEFE8;font:900 20px "Barlow Condensed",sans-serif;pointer-events:auto;cursor:pointer;z-index:61}
+.px.p3d-hud button.p3d-btn.p3d-hud__exit{left:12px}
+.px.p3d-hud .p3d-hud__phrases{right:12px;font-size:24px}
+.px.p3d-hud .p3d-strip{left:0;right:0;transform:none;bottom:0;padding:10px 16px;background:rgba(5,7,5,.82);border-top:1px solid rgba(237,239,232,.12);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.04em;text-align:left}
+.px.p3d-hud .p3d-practice-tag{top:104px}
+@media (max-width:900px){
+ .px.p3d-hud .p3d-hud__players{padding:0 58px;gap:8px;top:6px}
+ .px.p3d-hud .p3d-player{height:58px;padding:5px 8px}
+ .px.p3d-hud .p3d-player__avatar{width:36px;height:36px;font-size:13px}
+ .px.p3d-hud .p3d-player__name{font-size:14px}
+ .px.p3d-hud .p3d-turnclock{width:58px;height:58px}
+ .px.p3d-hud .p3d-turnclock__value{font-size:24px}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit,.px.p3d-hud .p3d-hud__phrases{width:44px;height:44px;top:8px}
+ .px.p3d-hud .p3d-practice-tag{top:76px}
+}
+
+
+.px.p3d-hud .p3d-player__top{flex-wrap:nowrap}
+.px.p3d-hud .p3d-player__turn{flex:0 0 auto;color:#C6FF5A}
+.px.p3d-hud .p3d-player__row{margin-top:2px;margin-left:64px}
+.px.p3d-hud .p3d-player__level{right:0;bottom:0}
+@media (orientation:portrait) and (max-width:700px){
+ .px.p3d-hud .p3d-hud__players{left:0;right:0;width:auto;padding:0 54px;gap:6px;justify-content:flex-start}
+ .px.p3d-hud .p3d-player{width:auto;flex:1 1 0;height:62px}
+ .px.p3d-hud .p3d-player__row{margin-left:42px}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:8px;left:6px}
+ .px.p3d-hud .p3d-hud__phrases{top:8px;right:6px}
+ .px.p3d-hud .p3d-mobile-balls{display:none}
+ .px.p3d-hud .p3d-strip{display:block !important}
+}
+
+
+@media (orientation:portrait) and (max-width:700px){
+ .px.p3d-hud .p3d-hud__players{padding:0 54px !important;left:0 !important;right:0 !important;width:auto !important;gap:6px !important}
+ .px.p3d-hud .p3d-player{width:auto !important;flex:1 1 0 !important;height:62px !important;border-radius:0 !important}
+ .px.p3d-hud .p3d-player__turn{display:none !important}
+ .px.p3d-hud .p3d-player__name{font-size:13px !important}
+ .px.p3d-hud .p3d-turnclock{position:relative !important;left:auto !important;transform:none !important;width:58px !important;height:58px !important}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:8px !important;left:6px !important;height:44px !important}
+ .px.p3d-hud .p3d-strip{left:0 !important;right:0 !important;width:auto !important;white-space:normal !important;max-width:none !important}
+}
+
 /* ---- centre banner ---- */
 .p3d-banner {
     position: absolute;
@@ -1387,6 +1448,8 @@ export default class GameplayHUD {
             const top = el("div", "p3d-player__top");
 
             const avatar = el("div", "p3d-player__avatar", `P${id}`);
+            const level = el("span", "p3d-player__level", "—");
+            avatar.appendChild(level);
             const name = el("div", "p3d-player__name", `Player ${id}`);
             // Partner mark (§8, Wave 4) beside the seat name;
             // hidden until setSeatPartnerBadges marks a seat.
@@ -1427,7 +1490,7 @@ export default class GameplayHUD {
             this.playersEl.appendChild(panel);
 
             return {
-                panel, avatar, name, partner, turn, dot, groupText,
+                panel, avatar, level, name, partner, turn, dot, groupText,
                 balls, eight, status, chips, chipsKey: null
             };
 
@@ -1475,6 +1538,19 @@ export default class GameplayHUD {
      * beside both names. Ordinary seats - and an empty list,
      * the reset - show nothing. Inert while nobody is marked.
      */
+    setSeatLevels(players = []) {
+        if (!Array.isArray(this.panels)) return;
+        const bySeat = new Map();
+        for (const e of Array.isArray(players) ? players : []) {
+            if (e && Number.isInteger(e.seatNumber)) bySeat.set(e.seatNumber, e.level);
+        }
+        this.panels.forEach((panel, i) => {
+            const lv = bySeat.get(i + 1);
+            if (panel && panel.level) panel.level.textContent =
+                Number.isInteger(lv) && lv > 0 ? String(lv) : "—";
+        });
+    }
+
     setSeatPartnerBadges(players = []) {
 
         if (!Array.isArray(this.panels)) {
@@ -2072,9 +2148,12 @@ export default class GameplayHUD {
             this.turnClockValue, this.turnClockLabel
         );
 
-        this.turnClockEl.style.display = "none";
-
-        this.root.appendChild(this.turnClockEl);
+        this.turnClockValue.textContent = "—";
+        if (this.playersEl && typeof this.playersEl.insertBefore === "function" && this.panels && this.panels[1]) {
+            this.playersEl.insertBefore(this.turnClockEl, this.panels[1].panel);
+        } else {
+            this.root.appendChild(this.turnClockEl);
+        }
 
     }
 
@@ -2178,14 +2257,24 @@ export default class GameplayHUD {
 
     _buildExit() {
 
-        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "EXIT");
+        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "❚❚");
         this.exitBtn.type = "button";
         this.exitBtn.setAttribute?.("aria-label", "Exit match");
         this.exitBtn.addEventListener("click", () => this.openExitSheet());
         this.root.appendChild(this.exitBtn);
+        this.phrasesBtn = el("button", "p3d-hud__phrases", "💬");
+        this.phrasesBtn.type = "button";
+        this.phrasesBtn.setAttribute?.("aria-label", "Phrases and emotes");
+        this.phrasesBtn.addEventListener("click", () => {
+            if (typeof this.onPhrases === "function") this.onPhrases();
+            else if (typeof document !== "undefined") {
+                document.dispatchEvent?.(new CustomEvent("p3d:phrases"));
+            }
+        });
+        this.root.appendChild(this.phrasesBtn);
         if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
             document.addEventListener("keydown", (e) => {
-                if (e.key === "Escape" && this._practice &&
+                if (e.key === "Escape" &&
                     !this.root.classList.contains("p3d-hud--inactive")) {
                     this.openExitSheet();
                 }
@@ -2762,7 +2851,8 @@ export default class GameplayHUD {
         this._set("turnclock", key, () => {
 
             if (!running) {
-                this.turnClockEl.style.display = "none";
+                this.turnClockValue.textContent = "—";
+                this.turnClockEl.style.setProperty?.("--left", "0%");
                 return;
             }
 

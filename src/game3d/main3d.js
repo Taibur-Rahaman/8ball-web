@@ -233,6 +233,7 @@ function paintSeatAvatars(players) {
         if (gameplay && gameplay.hud &&
             typeof gameplay.hud.setSeatPartnerBadges === "function") {
             gameplay.hud.setSeatPartnerBadges(players);
+        if (typeof gameplay.hud.setSeatLevels === "function") gameplay.hud.setSeatLevels(players);
         }
     } catch (error) {
         console.error("[avatar] cards failed:", error && error.message);
@@ -1178,6 +1179,8 @@ let terminalBound = false;
 // QUICK CHAT (2026-12-08): six fixed phrases, online matches only.
 // Built once the HUD exists; null until then, and every use checks.
 let emoteBar = null;
+// B4 HUD phrases button toggles the quick-chat bar.
+if (typeof document !== "undefined") document.addEventListener("p3d:phrases", () => { if (emoteBar) emoteBar.toggle(); });
 
 /** The username the server sent for a seat in the current match. */
 function matchUsername(userId) {
