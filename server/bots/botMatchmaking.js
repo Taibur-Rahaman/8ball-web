@@ -72,9 +72,14 @@
 // then refuses it (NOT_A_BOT_MATCH). That residue - and the same
 // row left by a player who simply leaves mid-game - is closed
 // money-free by sweepStaleBotMatches() below (Wave 11,
-// 2026-12-15), which identifies a bot match from the database
-// alone and so works after a restart too. The audit log is
-// capped at 10,000 entries by its own module.
+// 2026-12-15; bounded batch + activity heartbeat, Step 175,
+// 2026-12-18), which identifies a bot match from the database
+// alone and so works after a restart too. While a game is live
+// the client heartbeats (botMatch:activity ->
+// touchBotMatchActivity), so last_activity_at measures idleness
+// rather than match age and a long game is never swept from
+// under its player. The audit log is capped at 10,000 entries
+// by its own module.
 
 import { createHash } from "node:crypto";
 
@@ -120,6 +125,39 @@ export const BOT_FILL_SWEEP_MS = 15_000;
  * default only serves direct callers and tests.
  */
 export const BOT_MATCH_STALE_AFTER_MS = 30 * 60 * 1000;
+
+/**
+ * Most stale bot matches one sweep tick closes (Step 175,
+ * 2026-12-18). The Wave 11 sweep was unbounded: after a restart
+ * or a long outage every stale row was closed sequentially in
+ * one tick, holding the bot-fill timer's overlap guard and
+ * stalling fills behind residue cleanup. Fifty closes per
+ * BOT_FILL_SWEEP_MS (15 s) tick drains a backlog at 200/minute,
+ * oldest first, while one tick stays a bounded amount of work
+ * (one small transaction per row). Residue has no money in it,
+ * so draining over a few ticks costs nothing.
+ */
+export const BOT_STALE_CLEANUP_BATCH_LIMIT = 50;
+
+/**
+ * Activity heartbeat cadence for a live bot match (Step 175,
+ * 2026-12-18). last_activity_at is set at fill time and a local
+ * game resolves no server shot, so without a heartbeat it never
+ * advances: the stale window then measures match AGE, not
+ * idleness - exactly what migration 006 warns started_at cannot
+ * distinguish - and a game still being played past 30 minutes
+ * (30 s shot clock, many turns, bot think delays) would be
+ * cancelled under its player and its result report refused.
+ * The client heartbeats at this cadence while the game is live
+ * (src/game3d/bots/BotMatch.js mirrors the constant; a Wave 11
+ * test pins the two equal) and touchBotMatchActivity() advances
+ * last_activity_at at most once per interval, so one live match
+ * costs at most one small UPDATE a minute and its activity is
+ * never more than ~a minute old - far inside the 30-minute
+ * stale window. A player who leaves stops heartbeating, and
+ * the row ages out on the same window as before.
+ */
+export const BOT_MATCH_ACTIVITY_INTERVAL_MS = 60_000;
 
 /** Registry cap: oldest finished entries are dropped first. */
 export const BOT_REGISTRY_MAX_ENTRIES = 1000;
@@ -890,10 +928,17 @@ export async function finishBotMatch(pool, {
 // candidate.
 //
 // Staleness mirrors the stranded-match arm: last_activity_at
-// (set at fill time, and a local bot game never advances it)
-// must be non-NULL and older than staleAfterMs. A legacy row
-// with no recorded activity cannot be aged safely and is left
+// must be non-NULL and older than staleAfterMs. It is set at
+// fill time and advanced by the live game's activity heartbeat
+// (touchBotMatchActivity below, Step 175), so it measures
+// idleness, not match age; a row from a client too old to
+// heartbeat ages from its fill, as before. A legacy row with
+// no recorded activity cannot be aged safely and is left
 // alone, exactly as findStrandedMatches leaves it.
+//
+// One tick closes at most BOT_STALE_CLEANUP_BATCH_LIMIT rows,
+// oldest first (Step 175): the backlog drains over following
+// ticks instead of stalling the fill sweep behind residue.
 //
 // The close is money-free and winner-free: status CANCELLED,
 // finished_at set, winner_id untouched (NULL - nobody won),
@@ -916,9 +961,8 @@ async function cleanupStaleBotMatch(pool, matchId, {
         // Re-verify every predicate under the match row lock:
         // discovery is a hint, this read decides. Staleness is
         // recomputed by PostgreSQL against NOW() here, so a
-        // row whose activity advanced after discovery (it
-        // cannot for a bot match today, but the guard must not
-        // depend on that) is refused.
+        // row whose activity heartbeat landed after discovery
+        // is refused - a live game is never closed.
         const locked = await client.query(
             `
             SELECT id, mode, status, entry_fee,
@@ -995,7 +1039,12 @@ async function cleanupStaleBotMatch(pool, matchId, {
             return { ok: false, reason: "NOT_A_BOT_MATCH", matchId };
         }
 
-        await client.query(
+        // Exactly-once: the status guard is the claim. Under
+        // the row lock a concurrent finish/sweep has already
+        // serialised, so this updates one row or - if the
+        // status moved despite the lock - none, and none is
+        // reported as already cleaned rather than claimed.
+        const closed = await client.query(
             `
             UPDATE matches
             SET status = 'CANCELLED', finished_at = NOW()
@@ -1003,6 +1052,10 @@ async function cleanupStaleBotMatch(pool, matchId, {
             `,
             [matchId]
         );
+        if (closed.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return { ok: true, alreadyCleaned: true, matchId };
+        }
 
         await client.query("COMMIT");
 
@@ -1051,6 +1104,7 @@ async function cleanupStaleBotMatch(pool, matchId, {
 
 async function sweepStale(pool, onlyMatchIds, {
     staleAfterMs = BOT_MATCH_STALE_AFTER_MS,
+    limit = BOT_STALE_CLEANUP_BATCH_LIMIT,
     auditLog = sharedBotAuditLog,
     registry = botMatchRegistry
 } = {}) {
@@ -1059,9 +1113,15 @@ async function sweepStale(pool, onlyMatchIds, {
             "sweepStaleBotMatches requires a positive numeric " +
             "staleAfterMs.");
     }
+    if (!Number.isInteger(limit) || limit <= 0) {
+        throw new Error(
+            "sweepStaleBotMatches requires a positive integer " +
+            "limit (bounded batch per tick).");
+    }
     const scoped = Array.isArray(onlyMatchIds);
     const summary = {
-        examined: 0, cleaned: [], skipped: 0, failed: 0, scoped
+        examined: 0, cleaned: [], skipped: 0, failed: 0, scoped,
+        limit
     };
 
     let candidates;
@@ -1092,8 +1152,11 @@ async function sweepStale(pool, onlyMatchIds, {
             ) = 1
             ${scoped ? "AND m.id = ANY($2::uuid[])" : ""}
             ORDER BY m.last_activity_at ASC
+            LIMIT $${scoped ? 3 : 2}::bigint
             `,
-            scoped ? [staleAfterMs, onlyMatchIds] : [staleAfterMs]
+            scoped
+                ? [staleAfterMs, onlyMatchIds, limit]
+                : [staleAfterMs, limit]
         );
     } catch (error) {
         console.error(
@@ -1126,12 +1189,92 @@ async function sweepStale(pool, onlyMatchIds, {
 }
 
 /**
- * Production sweep: every stale PLAYING bot match. Wired by
- * server.js onto the existing bot-fill timer (BOT_FILL_SWEEP_MS
- * cadence), passing STRANDED_MATCH_TIMEOUT_MS as staleAfterMs.
+ * Production sweep: stale PLAYING bot matches, at most
+ * BOT_STALE_CLEANUP_BATCH_LIMIT per call, oldest first. Wired
+ * by server.js onto the existing bot-fill timer
+ * (BOT_FILL_SWEEP_MS cadence), passing
+ * STRANDED_MATCH_TIMEOUT_MS as staleAfterMs.
  */
 export async function sweepStaleBotMatches(pool, options = {}) {
     return sweepStale(pool, null, options);
+}
+
+// ---- live bot-match activity heartbeat (Step 175, 2026-12-18) ----
+//
+// The local game heartbeats while it is live so the stale
+// sweep above ages idleness, not match age (see
+// BOT_MATCH_ACTIVITY_INTERVAL_MS). Identification is from the
+// DATABASE alone, exactly as the cleanup's, so the heartbeat
+// keeps working after a restart lost the registry - the one
+// case where a live game most needs it, since finishBotMatch
+// can no longer close its row either.
+//
+// One conditional UPDATE decides everything: the match must
+// be a PLAYING, 0-fee, non-tournament, non-challenge 1V1 with
+// no escrows, exactly two seats and exactly one users seat,
+// and the reporter (the verified handshake identity, never a
+// payload field) must BE that users seat. A human-vs-human,
+// paid, escrowed or someone else's match matches nothing and
+// is left byte-identical. The write is throttled in the same
+// statement - activity advances at most once per interval, so
+// a client heartbeating faster (or a forged flood from the
+// human seat itself) costs one no-op UPDATE per call and no
+// row churn. A NULL last_activity_at (legacy row) is set: the
+// verified human seat is demonstrably playing it now, which
+// makes the row ageable later instead of stranded forever.
+//
+// Returns { ok, touched }: touched false covers both the
+// throttle and every refusal - the caller (a fire-and-forget
+// socket handler) neither needs nor gets the distinction, and
+// nothing about other matches leaks through it.
+export async function touchBotMatchActivity(pool, {
+    matchId,
+    reporterUserId
+} = {}) {
+    if (typeof matchId !== "string" || !UUID_RE.test(matchId) ||
+        typeof reporterUserId !== "string" ||
+        !UUID_RE.test(reporterUserId)) {
+        return { ok: false, touched: false, reason: "NOT_A_MATCH_ID" };
+    }
+
+    const updated = await pool.query(
+        `
+        UPDATE matches m
+        SET last_activity_at = NOW()
+        WHERE m.id = $1
+        AND m.mode = '1V1'
+        AND m.status = 'PLAYING'
+        AND m.entry_fee = 0
+        AND m.tournament_id IS NULL
+        AND m.challenge_id IS NULL
+        AND (
+            m.last_activity_at IS NULL
+            OR m.last_activity_at <
+                NOW() - ($3::bigint * INTERVAL '1 millisecond')
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM escrows e WHERE e.match_id = m.id
+        )
+        AND (
+            SELECT COUNT(*) FROM match_players mp
+            WHERE mp.match_id = m.id
+        ) = 2
+        AND (
+            SELECT COUNT(*) FROM match_players mp
+            JOIN users u ON u.id = mp.user_id
+            WHERE mp.match_id = m.id
+        ) = 1
+        AND EXISTS (
+            SELECT 1 FROM match_players mp
+            JOIN users u ON u.id = mp.user_id
+            WHERE mp.match_id = m.id AND mp.user_id = $2
+        )
+        RETURNING m.id
+        `,
+        [matchId, reporterUserId, BOT_MATCH_ACTIVITY_INTERVAL_MS]
+    );
+
+    return { ok: true, touched: updated.rowCount === 1 };
 }
 
 // ---- TEST-ONLY SCOPED ENTRY POINT ----

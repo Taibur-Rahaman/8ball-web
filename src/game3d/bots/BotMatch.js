@@ -23,7 +23,13 @@
 //     (onGameOver -> botMatch:result) so the server can close the
 //     match row and the audit log. Reporting is fire-and-forget:
 //     a failed report leaves the row PLAYING (residue, no money),
-//     it never re-opens the table.
+//     it never re-opens the table;
+//   * while the game is live it HEARTBEATS once a minute
+//     (onActivity -> botMatch:activity, Step 175) so the
+//     server's stale PLAYING cleanup ages idleness, not match
+//     age, and never cancels a game still being played. A
+//     player who leaves stops heartbeating and the row ages
+//     out money-free on the server's stale window.
 //
 // ---- WHAT IT NEVER TOUCHES ----
 // The wallet, the escrow, the settlement. Nothing here moves
@@ -54,6 +60,18 @@ import { maskUsername } from "../../../shared/identity/maskUsername.js";
 
 export const PLAYER_SEAT = 1;
 export const BOT_SEAT = 2;
+
+/**
+ * Activity heartbeat cadence while the game is live (Step 175,
+ * 2026-12-18). Mirrors BOT_MATCH_ACTIVITY_INTERVAL_MS in
+ * server/bots/botMatchmaking.js - restated rather than imported
+ * because that module is server-side; a Wave 11 test pins the
+ * two equal. One minute is far inside the server's 30-minute
+ * stale window, so a live game's activity is never close to
+ * ageing out, and the server throttles the write to the same
+ * cadence.
+ */
+export const BOT_MATCH_ACTIVITY_INTERVAL_MS = 60_000;
 
 const AIM_STEP_MS = 16;
 
@@ -88,6 +106,8 @@ export default class BotMatch {
      * @param {string} [options.playerName] - seat 1's display name
      * @param {Function} [options.onGameOver] - ({ matchId,
      *   winnerUserId, winnerSeat, won }) — report to the server
+     * @param {Function} [options.onActivity] - ({ matchId }) —
+     *   once-a-minute live heartbeat to the server (Step 175)
      * @param {Function} [options.onLeave] - the player left; show the lobby
      * @param {Function} [options.schedule] - setTimeout
      * @param {Function} [options.cancel] - clearTimeout
@@ -101,6 +121,7 @@ export default class BotMatch {
         botUserId,
         playerName = null,
         onGameOver = null,
+        onActivity = null,
         onLeave = null,
         schedule = defaultSchedule,
         cancel = defaultCancel,
@@ -115,6 +136,7 @@ export default class BotMatch {
         this.botUserId = botUserId || null;
         this.playerName = playerName;
         this.onGameOver = onGameOver;
+        this.onActivity = onActivity;
         this.onLeave = onLeave;
         this.schedule = schedule;
         this.cancel = cancel;
@@ -129,6 +151,7 @@ export default class BotMatch {
         this._busy = false;
         this._savedNames = null;
         this._reported = false;
+        this._lastActivityAt = null;
 
         /** The bot driving seat 2 (adaptiveBot wraps PracticeAI). */
         this.bot = null;
@@ -178,6 +201,10 @@ export default class BotMatch {
         this.level = aiLevel;
         this._busy = false;
         this._reported = false;
+        // Null: the first loop tick heartbeats immediately (a
+        // reconnect-replay start can be long after the fill set
+        // the server's activity), then once per interval.
+        this._lastActivityAt = null;
         this._armedBalls = null;
         this._shotInFlight = false;
 
@@ -376,8 +403,45 @@ export default class BotMatch {
         this._after(TICK_MS, () => this._loop());
         this._check();
         this._tickClock();
+        this._tickActivity();
         this._observePlayerShot();
         this._checkGameOver();
+
+    }
+
+    /**
+     * The live heartbeat (Step 175): once per interval while
+     * the game is live, tell the server this match is still
+     * being played so its stale cleanup ages idleness, not
+     * match age. Stops at game over (the result report closes
+     * the row) and when the driver stops (the player left -
+     * the row then ages out on the server). Fire-and-forget:
+     * a failed heartbeat costs nothing but a minute of
+     * activity age, far inside the stale window.
+     */
+    _tickActivity() {
+
+        if (!this.active || this._reported ||
+            this.gameplay.rules.gameOver ||
+            typeof this.onActivity !== "function") {
+            return;
+        }
+
+        const now = this.now();
+
+        if (this._lastActivityAt !== null &&
+            now - this._lastActivityAt <
+                BOT_MATCH_ACTIVITY_INTERVAL_MS) {
+            return;
+        }
+
+        this._lastActivityAt = now;
+
+        try {
+            this.onActivity({ matchId: this.matchId });
+        } catch {
+            // Heartbeating must never break the table.
+        }
 
     }
 

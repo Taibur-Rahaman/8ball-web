@@ -25,6 +25,9 @@
 //   F  the wiring: main3d starts the bot game from the shell's
 //      BOT_FILLED slot, lazily, and the lobby queue button names
 //      no AI and carries no disclosure (decision 9)
+//   G  the activity heartbeat (Step 175): once at start, then
+//      once per interval while live, never after stop - so the
+//      server's stale cleanup ages idleness, not match age
 //
 // Run: node src/game3d/tests/BotMatchTest.js
 
@@ -38,6 +41,7 @@ import GameplayScene from "../gameplay/GameplayScene.js";
 import BotMatch, {
     PLAYER_SEAT,
     BOT_SEAT,
+    BOT_MATCH_ACTIVITY_INTERVAL_MS,
     botMatchTag
 } from "../bots/BotMatch.js";
 import { describeTable, planShot } from "../practice/PracticeAI.js";
@@ -499,6 +503,48 @@ console.log("\n  -- F. the wiring --");
     check("F5 a bot match stops when a real match starts (main3d stops it first)",
         /botMatch && botMatch\.active/.test(main) ||
         /if \(botMatch/.test(main));
+
+    check("F6 main3d wires the activity heartbeat to the network",
+        /onActivity:/.test(main) &&
+        /reportBotMatchActivity\(matchId\)/.test(main));
+}
+
+// ============================================================
+console.log("\n  -- G. the activity heartbeat (Step 175) --");
+// ============================================================
+
+{
+    check("G0 the heartbeat interval is one minute",
+        BOT_MATCH_ACTIVITY_INTERVAL_MS === 60_000);
+
+    const beats = [];
+    let fakeNow = 1_000_000;
+    const driver = makeBotMatch({
+        onActivity: (r) => { beats.push(r); },
+        now: () => fakeNow
+    });
+
+    await quietly(() => driver.start());
+    advance(1000);
+
+    check("G1 a heartbeat fires as the game starts, naming the match",
+        beats.length === 1 && beats[0].matchId === MATCH_ID,
+        JSON.stringify(beats));
+
+    advance(5000);
+    check("G2 no second heartbeat inside the interval",
+        beats.length === 1, JSON.stringify(beats));
+
+    fakeNow += BOT_MATCH_ACTIVITY_INTERVAL_MS;
+    advance(1000);
+    check("G3 the next heartbeat fires one interval later",
+        beats.length === 2, JSON.stringify(beats));
+
+    await quietly(() => driver.stop());
+    fakeNow += BOT_MATCH_ACTIVITY_INTERVAL_MS * 5;
+    advance(5000);
+    check("G4 heartbeats stop with the game (the row ages out)",
+        beats.length === 2, JSON.stringify(beats));
 }
 
 console.log(`\nBOT MATCH: ${passed} passed, ${failed} failed\n`);

@@ -278,6 +278,7 @@ import {
     sweepBotFills,
     sweepStaleBotMatches,
     finishBotMatch,
+    touchBotMatchActivity,
     replayBotFillForResume,
     BOT_FILL_SWEEP_MS
 } from "./bots/botMatchmaking.js";
@@ -4980,6 +4981,50 @@ io.on("connection", (socket) => {
     });
 
     // =========================================================
+    // BOT MATCH ACTIVITY HEARTBEAT (Step 175, 2026-12-18)
+    // =========================================================
+    //
+    // The local bot game heartbeats once a minute while it is
+    // live, so matches.last_activity_at measures idleness and
+    // the stale PLAYING cleanup on the bot-fill timer can never
+    // cancel a game still being played past the stale window.
+    // Identity is socket.data.userId from the verified
+    // handshake - data.userId is never read. The touch itself
+    // is one conditional UPDATE in touchBotMatchActivity: it
+    // advances activity only for the verified human seat of a
+    // 0-fee, escrow-free bot match, at most once a minute, and
+    // identifies the match from the database alone, so it
+    // keeps working after a restart lost the registry.
+    // Fire-and-forget: no reply is owed, and a refusal (wrong
+    // seat, human match, throttled) is indistinguishable from
+    // success on the wire by design.
+    socket.on("botMatch:activity", async (data) => {
+
+        const matchId = (data || {}).matchId;
+
+        if (typeof matchId !== "string") {
+            return;
+        }
+
+        try {
+
+            await touchBotMatchActivity(pgPool, {
+                matchId,
+                reporterUserId: socket.data.userId
+            });
+
+        } catch (error) {
+
+            console.error(
+                `[bot-match] activity FAILED match=${matchId}: ` +
+                error.message
+            );
+
+        }
+
+    });
+
+    // =========================================================
     // CANCEL MATCHMAKING
     // =========================================================
     //
@@ -8183,13 +8228,16 @@ async function runBotFillOnce(label) {
         }
 
         // ---- STALE PLAYING BOT-MATCH CLEANUP (Wave 11,
-        // 2026-12-15) ----
+        // 2026-12-15; bounded batch + heartbeat, Step 175) ----
         // A player who leaves mid bot game leaves a PLAYING
         // row no other sweep can close (the stranded void
         // refuses it: no escrows). Closed money-free here, on
         // this existing timer and cadence, at the existing
         // stranded threshold - no new timer, no new product
-        // timeout. Isolated: a cleanup failure must not stop
+        // timeout - at most BOT_STALE_CLEANUP_BATCH_LIMIT rows
+        // per tick, oldest first. A live game heartbeats its
+        // activity (botMatch:activity), so only idle rows age
+        // out. Isolated: a cleanup failure must not stop
         // the fill sweep from reporting.
         try {
 
@@ -8204,7 +8252,8 @@ async function runBotFillOnce(label) {
                     `examined=${stale.examined} ` +
                     `cleaned=${stale.cleaned.length} ` +
                     `skipped=${stale.skipped} ` +
-                    `failed=${stale.failed}`
+                    `failed=${stale.failed} ` +
+                    `limit=${stale.limit}`
                 );
 
             }

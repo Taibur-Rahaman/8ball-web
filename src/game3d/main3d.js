@@ -562,6 +562,13 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
             // report leaves the row PLAYING — residue, no money.
             network.reportBotMatchResult(matchId, winnerUserId);
         },
+        onActivity: () => {
+            // Once a minute while the game is live (Step 175):
+            // the server's stale cleanup ages idleness, not
+            // match age, so a long game is never cancelled
+            // under its player. Fire-and-forget.
+            network.reportBotMatchActivity(matchId);
+        },
         onLeave: () => {
             botMatch = null;
             viewState.show(VIEW.LOBBY);

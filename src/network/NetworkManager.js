@@ -480,6 +480,32 @@ export default class NetworkManager {
     }
 
     /**
+     * Heartbeat a live bot match (Step 175, 2026-12-18).
+     *
+     * The local bot game sends this once a minute while it is
+     * live so the server's last_activity_at measures idleness
+     * and the stale PLAYING cleanup never cancels a game still
+     * being played. Fire-and-forget, no reply owed. No userId
+     * argument - the server takes identity from the
+     * authenticated handshake and verifies the human seat
+     * itself; the match id is the only thing sent.
+     *
+     * @param {string} matchId
+     * @returns {boolean} whether anything was sent
+     */
+    reportBotMatchActivity(matchId) {
+
+        if (!this.socket || !matchId) {
+            return false;
+        }
+
+        this.socket.emit("botMatch:activity", { matchId });
+
+        return true;
+
+    }
+
+    /**
      * Asks to listen to a tournament's room.
      *
      * A REQUEST, not a grant. The server checks the caller's

@@ -21,6 +21,15 @@
 //      human-vs-human, challenge and no-activity rows are
 //      proved untouched; the sweep is idempotent.
 //
+// Step 175 (2026-12-18) extends rule 3: the sweep is bounded
+// per tick (oldest first, backlog drains over ticks), a live
+// game heartbeats its activity (touchBotMatchActivity) so
+// staleness measures idleness rather than match age and a long
+// game is never cancelled under its player, the restart case
+// (no registry entry) and concurrent sweep/finish races close
+// exactly once, and rating / hidden point / seat statuses do
+// not move for a swept match.
+//
 // Scratch database only (BotMatchmakingTest shape). The pure
 // section (threshold constant, ABANDONED audit outcome, wiring
 // pins) needs no database and always runs.
@@ -46,6 +55,8 @@ import fs from "node:fs";
 // ---- pure imports (no database, no config/database.js) ----
 import {
     BOT_MATCH_STALE_AFTER_MS,
+    BOT_STALE_CLEANUP_BATCH_LIMIT,
+    BOT_MATCH_ACTIVITY_INTERVAL_MS,
     botSeatUserId,
     createBotMatchRegistry
 } from "../bots/botMatchmaking.js";
@@ -76,6 +87,28 @@ section("pure: stale bot threshold mirrors the stranded window");
 
 check("BOT_MATCH_STALE_AFTER_MS is the existing 30-minute window",
     BOT_MATCH_STALE_AFTER_MS === 30 * 60 * 1000);
+
+section("pure: bounded batch + activity heartbeat (Step 175)");
+
+check("one tick closes at most 50 stale bot matches",
+    BOT_STALE_CLEANUP_BATCH_LIMIT === 50);
+check("the activity heartbeat is once a minute, far inside " +
+    "the stale window",
+    BOT_MATCH_ACTIVITY_INTERVAL_MS === 60_000 &&
+    BOT_MATCH_ACTIVITY_INTERVAL_MS * 10 <
+        BOT_MATCH_STALE_AFTER_MS);
+{
+    const clientSrc = fs.readFileSync(
+        new URL("../../src/game3d/bots/BotMatch.js",
+            import.meta.url), "utf8");
+    const mirrored = clientSrc.match(
+        /BOT_MATCH_ACTIVITY_INTERVAL_MS\s*=\s*([\d_]+)/);
+    check("the client heartbeat interval mirrors the server's",
+        mirrored !== null &&
+        Number(mirrored[1].replaceAll("_", "")) ===
+            BOT_MATCH_ACTIVITY_INTERVAL_MS,
+        mirrored ? mirrored[1] : "not found");
+}
 
 section("pure: ABANDONED audit outcome");
 
@@ -117,6 +150,9 @@ section("pure: wiring pins");
     check("no new timer: still exactly three setInterval calls",
         (serverSrc.match(/setInterval\(/g) || []).length === 3,
         String((serverSrc.match(/setInterval\(/g) || []).length));
+    check("server.js wires the activity heartbeat handler",
+        /socket\.on\("botMatch:activity"/.test(serverSrc) &&
+        /touchBotMatchActivity\(pgPool, \{/.test(serverSrc));
     const matchmakingSrc = fs.readFileSync(
         new URL("../services/MatchmakingService.js", import.meta.url),
         "utf8");
@@ -184,6 +220,8 @@ const { default: MatchSettlementService } =
         .catch(bootstrapFailed);
 const {
     sweepStaleBotMatches,
+    touchBotMatchActivity,
+    finishBotMatch,
     __sweepStaleBotOnlyTheseMatchIdsForTests
 } = await import("../bots/botMatchmaking.js").catch(bootstrapFailed);
 
@@ -606,6 +644,22 @@ if (!dbFailed) {
          VALUES ($1, $2, 2, 'READY')`,
         [nullActivityBot, botSeat(nullActivityBot)]);
 
+    // Rating + hidden point of the stale match's human: a swept
+    // (undecided) match must move neither - only a decided
+    // result moves them, and nobody won this one.
+    await pool.query(
+        "UPDATE users SET rating = 1234 WHERE id = $1", [dave]);
+    await pool.query(
+        `INSERT INTO player_skill_points
+            (user_id, stake_band, hidden_point, matches_played)
+         VALUES ($1, 'practice', 1234, 7)
+         ON CONFLICT (user_id, stake_band) DO UPDATE
+         SET hidden_point = 1234, matches_played = 7`,
+        [dave]);
+    const seatsBefore = (await pool.query(
+        `SELECT seat_number, status FROM match_players
+         WHERE match_id = $1 ORDER BY seat_number`, [staleBot])).rows;
+
     const moneyBefore = await moneyCounts();
 
     const allIds = [staleBot, freshBot, escrowedBot, humanHuman,
@@ -648,6 +702,24 @@ if (!dbFailed) {
     check("audit entry is ABANDONED with no winner",
         auditEntry.result === "ABANDONED" &&
         auditEntry.playerWon === null);
+    const daveRating = (await pool.query(
+        "SELECT rating FROM users WHERE id = $1", [dave])).rows[0];
+    const daveSkill = (await pool.query(
+        `SELECT hidden_point, matches_played
+         FROM player_skill_points
+         WHERE user_id = $1 AND stake_band = 'practice'`,
+        [dave])).rows[0];
+    check("a swept match moves neither rating nor hidden point",
+        daveRating.rating === 1234 &&
+        daveSkill.hidden_point === 1234 &&
+        daveSkill.matches_played === 7);
+    const seatsAfter = (await pool.query(
+        `SELECT seat_number, status FROM match_players
+         WHERE match_id = $1 ORDER BY seat_number`, [staleBot])).rows;
+    check("seat statuses are untouched (no winner, no loser)",
+        JSON.stringify(seatsAfter) ===
+            JSON.stringify(seatsBefore),
+        JSON.stringify(seatsAfter));
 
     // Idempotent: a repeat sweep finds nothing to do.
     const repeat =
@@ -661,6 +733,236 @@ if (!dbFailed) {
     check("stale bot match stays CANCELLED after the repeat",
         (await matchRow(staleBot)).status === "CANCELLED");
 
+    // ---- 4. Step 175: restart, concurrency, batch, heartbeat ----
+
+    section("db: stale bot cleanup after a restart (no registry)");
+
+    async function makeBotMatch(human, activityMinutesAgo) {
+        const id = await makeMatch({
+            mode: "1V1", status: "PLAYING", entryFee: 0,
+            createdMinutesAgo: activityMinutesAgo,
+            activityMinutesAgo, seats: [human]
+        });
+        await pool.query(
+            `INSERT INTO match_players
+                (match_id, user_id, seat_number, status)
+             VALUES ($1, $2, 2, 'READY')`,
+            [id, botSeat(id)]);
+        return id;
+    }
+
+    // No registry entry, no audit entry: exactly what a restart
+    // leaves. Identification is from the database alone.
+    const restartBot = await makeBotMatch(carol, 45);
+    const restartRegistry = createBotMatchRegistry();
+    const restartAudit = createBotAuditLog();
+    const restartMoney = await moneyCounts();
+    const restartSweep =
+        await __sweepStaleBotOnlyTheseMatchIdsForTests(
+            [restartBot], {
+                pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+                auditLog: restartAudit, registry: restartRegistry
+            });
+    check("a stale bot match with no registry entry is cleaned",
+        restartSweep.cleaned.length === 1 &&
+        (await matchRow(restartBot)).status === "CANCELLED" &&
+        (await matchRow(restartBot)).winner_id === null);
+    check("the restart cleanup touched no money row",
+        JSON.stringify(await moneyCounts()) ===
+            JSON.stringify(restartMoney));
+
+    section("db: concurrent sweeps close exactly once");
+
+    const raceBot = await makeBotMatch(carol, 45);
+    const [sweepA, sweepB] = await Promise.all([
+        __sweepStaleBotOnlyTheseMatchIdsForTests([raceBot], {
+            pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+            auditLog: createBotAuditLog(),
+            registry: createBotMatchRegistry()
+        }),
+        __sweepStaleBotOnlyTheseMatchIdsForTests([raceBot], {
+            pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+            auditLog: createBotAuditLog(),
+            registry: createBotMatchRegistry()
+        })
+    ]);
+    check("two concurrent sweeps clean the match exactly once",
+        sweepA.cleaned.length + sweepB.cleaned.length === 1 &&
+        sweepA.failed + sweepB.failed === 0 &&
+        (await matchRow(raceBot)).status === "CANCELLED",
+        `${JSON.stringify(sweepA)} ${JSON.stringify(sweepB)}`);
+
+    section("db: finish vs sweep race ends in one outcome");
+
+    const finishRaceBot = await makeBotMatch(dave, 45);
+    const raceRegistry = createBotMatchRegistry();
+    const raceAudit = createBotAuditLog();
+    const raceCreated = raceAudit.recordCreation({
+        matchId: finishRaceBot, botId: "bot-wave11",
+        botPersona: "P", hiddenPointBand: "BRONZE",
+        aiLevel: "EASY", stake: 0, stakeBand: "practice",
+        assignmentSource: "hidden-point", playerId: dave
+    });
+    raceRegistry.set(finishRaceBot, {
+        matchId: finishRaceBot, humanUserId: dave,
+        botUserId: botSeat(finishRaceBot), status: "CREATED",
+        result: null, winnerUserId: null,
+        auditSeq: raceCreated.seq
+    });
+    const raceMoney = await moneyCounts();
+    const [finishResult, sweepResult] = await Promise.all([
+        finishBotMatch(pool, {
+            matchId: finishRaceBot, winnerUserId: dave,
+            reporterUserId: dave,
+            auditLog: raceAudit, registry: raceRegistry
+        }),
+        __sweepStaleBotOnlyTheseMatchIdsForTests(
+            [finishRaceBot], {
+                pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+                auditLog: raceAudit, registry: raceRegistry
+            })
+    ]);
+    const raceRow = await matchRow(finishRaceBot);
+    const finishedWon = raceRow.status === "FINISHED" &&
+        raceRow.winner_id === null && finishResult.ok === true &&
+        sweepResult.cleaned.length === 0;
+    const sweptWon = raceRow.status === "CANCELLED" &&
+        raceRow.winner_id === null &&
+        sweepResult.cleaned.length === 1 &&
+        finishResult.ok === false;
+    check("exactly one of finish / sweep wins the race",
+        finishedWon !== sweptWon,
+        `${raceRow.status} finish=${JSON.stringify(finishResult)} ` +
+        `sweep=${JSON.stringify(sweepResult)}`);
+    check("the race touched no money row",
+        JSON.stringify(await moneyCounts()) ===
+            JSON.stringify(raceMoney));
+    check("the audit holds exactly one terminal outcome",
+        ["PLAYER_WIN", "ABANDONED"].includes(
+            raceAudit.recent(1)[0].result));
+
+    section("db: bounded batch per tick, oldest first");
+
+    const batchOldest = await makeBotMatch(carol, 90);
+    const batchMiddle = await makeBotMatch(carol, 60);
+    const batchNewest = await makeBotMatch(carol, 45);
+    const batchIds = [batchNewest, batchOldest, batchMiddle];
+    const batchFirst =
+        await __sweepStaleBotOnlyTheseMatchIdsForTests(batchIds, {
+            pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+            limit: 2,
+            auditLog: createBotAuditLog(),
+            registry: createBotMatchRegistry()
+        });
+    check("one tick examines and cleans at most the limit",
+        batchFirst.examined === 2 &&
+        batchFirst.cleaned.length === 2 &&
+        batchFirst.limit === 2,
+        JSON.stringify(batchFirst));
+    check("the oldest rows go first, the newest waits",
+        (await matchRow(batchOldest)).status === "CANCELLED" &&
+        (await matchRow(batchMiddle)).status === "CANCELLED" &&
+        (await matchRow(batchNewest)).status === "PLAYING");
+    const batchSecond =
+        await __sweepStaleBotOnlyTheseMatchIdsForTests(batchIds, {
+            pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+            limit: 2,
+            auditLog: createBotAuditLog(),
+            registry: createBotMatchRegistry()
+        });
+    check("the next tick drains the rest of the backlog",
+        batchSecond.cleaned.length === 1 &&
+        (await matchRow(batchNewest)).status === "CANCELLED");
+    let badLimitError = null;
+    try {
+        await __sweepStaleBotOnlyTheseMatchIdsForTests(batchIds, {
+            pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS, limit: 0
+        });
+    } catch (error) {
+        badLimitError = error;
+    }
+    check("a non-positive limit is refused, never unbounded",
+        badLimitError !== null &&
+        /positive integer limit/.test(badLimitError.message));
+
+    section("db: activity heartbeat keeps a live game alive");
+
+    // A game filled 45 minutes ago and still being played: its
+    // activity is stale by the clock, but the heartbeat proves
+    // it live and the sweep must leave it alone.
+    const liveBot = await makeBotMatch(dave, 45);
+    const liveMoney = await moneyCounts();
+    const touched = await touchBotMatchActivity(pool, {
+        matchId: liveBot, reporterUserId: dave
+    });
+    check("the human seat's heartbeat advances activity",
+        touched.ok === true && touched.touched === true);
+    const liveRow = await matchRow(liveBot);
+    check("activity is fresh after the heartbeat",
+        Date.now() - new Date(liveRow.last_activity_at).getTime() <
+            BOT_MATCH_ACTIVITY_INTERVAL_MS);
+    const throttled = await touchBotMatchActivity(pool, {
+        matchId: liveBot, reporterUserId: dave
+    });
+    check("a second heartbeat inside the interval is throttled",
+        throttled.ok === true && throttled.touched === false &&
+        (await matchRow(liveBot)).last_activity_at.getTime() ===
+            liveRow.last_activity_at.getTime());
+    const liveSweep =
+        await __sweepStaleBotOnlyTheseMatchIdsForTests([liveBot], {
+            pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+            auditLog: createBotAuditLog(),
+            registry: createBotMatchRegistry()
+        });
+    check("a heartbeating game is never swept, however old",
+        liveSweep.examined === 0 &&
+        (await matchRow(liveBot)).status === "PLAYING");
+
+    // Refusals leave activity byte-identical: someone else's
+    // seat, a human-vs-human match, an escrowed match.
+    const strangerTouch = await touchBotMatchActivity(pool, {
+        matchId: liveBot, reporterUserId: alice
+    });
+    check("a non-seat heartbeat touches nothing",
+        strangerTouch.touched === false &&
+        (await matchRow(liveBot)).last_activity_at.getTime() ===
+            liveRow.last_activity_at.getTime());
+    const humanActivityBefore =
+        (await matchRow(humanHuman)).last_activity_at;
+    const humanTouch = await touchBotMatchActivity(pool, {
+        matchId: humanHuman, reporterUserId: alice
+    });
+    check("a human-vs-human match cannot be heartbeated",
+        humanTouch.touched === false &&
+        (await matchRow(humanHuman)).last_activity_at.getTime() ===
+            humanActivityBefore.getTime());
+    const escrowedTouch = await touchBotMatchActivity(pool, {
+        matchId: escrowedBot, reporterUserId: dave
+    });
+    check("an escrowed match cannot be heartbeated",
+        escrowedTouch.touched === false &&
+        (await matchRow(escrowedBot)).status === "PLAYING");
+    check("heartbeats touched no money row",
+        JSON.stringify(await moneyCounts()) ===
+            JSON.stringify(liveMoney));
+
+    // The player leaves: heartbeats stop, activity ages out,
+    // and the same row is cleaned on the stale window.
+    await pool.query(
+        `UPDATE matches
+         SET last_activity_at = NOW() - INTERVAL '45 minutes'
+         WHERE id = $1`, [liveBot]);
+    const leftSweep =
+        await __sweepStaleBotOnlyTheseMatchIdsForTests([liveBot], {
+            pool, staleAfterMs: BOT_MATCH_STALE_AFTER_MS,
+            auditLog: createBotAuditLog(),
+            registry: createBotMatchRegistry()
+        });
+    check("once heartbeats stop, the row ages out and is cleaned",
+        leftSweep.cleaned.length === 1 &&
+        (await matchRow(liveBot)).status === "CANCELLED" &&
+        (await matchRow(liveBot)).winner_id === null);
+
     // The unscoped production entry point runs and finds no
     // further eligible row in this scratch database.
     const production = await sweepStaleBotMatches(pool, {
@@ -669,6 +971,8 @@ if (!dbFailed) {
     check("production sweep cleans nothing further",
         production.cleaned.length === 0 && production.failed === 0,
         JSON.stringify(production));
+    check("production sweep reports its bounded limit",
+        production.limit === BOT_STALE_CLEANUP_BATCH_LIMIT);
 
     await pool.end().catch(() => {});
 }

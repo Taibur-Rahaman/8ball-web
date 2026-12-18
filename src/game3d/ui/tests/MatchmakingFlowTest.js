@@ -1090,16 +1090,20 @@ section("no new protocol, no client-supplied identity");
     // stake or move money, and the server decides membership from
     // tournament_players before joining the socket to anything.
     // Widened 2026-12-13 (bot matchmaking) to admit `botMatch:` —
-    // exactly one event, botMatch:result, by which the client
-    // reports the winner of a free practice match it just played
-    // locally. It is NOT a second matchmaking protocol: it cannot
-    // create a match, name a stake or move money (the match is
-    // entry_fee 0, the server refuses any other fill and any
-    // escrowed finish), and the server believes the report only
-    // from the human seat about one of the two seats — the
-    // reporter's identity is the verified handshake, never the
-    // payload. The exact-set assertion below is what actually
-    // holds the line; this only says which families exist.
+    // botMatch:result, by which the client reports the winner of
+    // a free practice match it just played locally, and (Step
+    // 175, 2026-12-18) botMatch:activity, the once-a-minute live
+    // heartbeat that keeps the server's stale cleanup from
+    // cancelling a game still being played. It is NOT a second
+    // matchmaking protocol: neither event can create a match,
+    // name a stake or move money (the match is entry_fee 0, the
+    // server refuses any other fill, any escrowed finish, and
+    // any activity touch that is not the verified human seat of
+    // an escrow-free bot match), and the server believes both
+    // only from the human seat — the reporter's identity is the
+    // verified handshake, never the payload. The exact-set
+    // assertion below is what actually holds the line; this only
+    // says which families exist.
     check("P2 no invented event name was added",
         emitted.every(
             (e) => /^(matchmaking|paidMatch|tournament|botMatch)/.test(e)),
@@ -1127,10 +1131,12 @@ section("no new protocol, no client-supplied identity");
     // Re-baselined 2026-12-13 (bot matchmaking): botMatch:result
     // joined the set deliberately — the client reports the winner
     // of a free bot match it played locally; see the P2 comment.
+    // Re-baselined 2026-12-18 (Step 175): botMatch:activity
+    // joined deliberately — the live heartbeat; see P2k-P2m.
     check("P2b exactly the known emits remain",
         JSON.stringify([...new Set(emitted)].sort()) ===
         JSON.stringify([
-            "botMatch:result",
+            "botMatch:activity", "botMatch:result",
             "matchmaking:cancel", "matchmaking:join",
             "matchmaking:resume",
             "paidMatch:ready",
@@ -1163,6 +1169,31 @@ section("no new protocol, no client-supplied identity");
         botResultEmits.every(
             (body) => !/reporterUserId|username|playerId/.test(body)),
         JSON.stringify(botResultEmits));
+
+    // 2026-12-18 (Step 175): botMatch:activity joined the set.
+    // It heartbeats a live local bot game once a minute so the
+    // server's stale cleanup ages idleness, not match age. The
+    // body is the server's own matchId and nothing else - no
+    // reporter (the server reads the verified handshake), no
+    // money field, nothing that could name a stake or a winner.
+    const botActivityEmits = [...code.matchAll(
+        /emit\(\s*"botMatch:activity",\s*\{([^}]*)\}/g)]
+        .map((m) => m[1]);
+
+    check("P2k botMatch:activity sends the match id and nothing else",
+        botActivityEmits.length === 1 &&
+        /^\s*matchId\s*$/.test(botActivityEmits[0]),
+        JSON.stringify(botActivityEmits));
+
+    check("P2l no money field travels with the heartbeat",
+        botActivityEmits.every(
+            (body) => !/stake|prize|amount|fee|escrow|wallet|payout/i.test(body)),
+        JSON.stringify(botActivityEmits));
+
+    check("P2m the reporter is never named in the heartbeat",
+        botActivityEmits.every(
+            (body) => !/reporterUserId|username|playerId|winner/i.test(body)),
+        JSON.stringify(botActivityEmits));
 
     // 2026-12-07: matchmaking:resume joined the set. It asks where
     // a search this player is ALREADY in stands after a reconnect.
