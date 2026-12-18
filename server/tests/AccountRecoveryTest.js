@@ -135,6 +135,28 @@ section("B. the mailer");
     check("B7 port 465 means implicit TLS, otherwise STARTTLS",
         M.mailConfig({ SMTP_PORT: "465" }).smtp.secure === true &&
         M.mailConfig({ SMTP_PORT: "587" }).smtp.secure === false);
+    // Step 160: explicit SMTP timeouts, env-configurable.
+    const smtpDefaults = M.mailConfig({}).smtp;
+    const smtpCustom = M.mailConfig({
+        SMTP_CONNECTION_TIMEOUT_MS: "1111",
+        SMTP_GREETING_TIMEOUT_MS: "2222",
+        SMTP_SOCKET_TIMEOUT_MS: "3333"
+    }).smtp;
+    const smtpJunk = M.mailConfig({
+        SMTP_CONNECTION_TIMEOUT_MS: "soon",
+        SMTP_GREETING_TIMEOUT_MS: "0",
+        SMTP_SOCKET_TIMEOUT_MS: "-5"
+    }).smtp;
+    check("B7b smtp timeouts default 10s/10s/30s, env overrides, junk falls back",
+        smtpDefaults.connectionTimeout === 10_000 &&
+        smtpDefaults.greetingTimeout === 10_000 &&
+        smtpDefaults.socketTimeout === 30_000 &&
+        smtpCustom.connectionTimeout === 1111 &&
+        smtpCustom.greetingTimeout === 2222 &&
+        smtpCustom.socketTimeout === 3333 &&
+        smtpJunk.connectionTimeout === 10_000 &&
+        smtpJunk.greetingTimeout === 10_000 &&
+        smtpJunk.socketTimeout === 30_000);
 
     const lines = [];
     const outbox = M.createMailer({ env: { NODE_ENV: "development" }, log: (l) => lines.push(l) });
@@ -154,6 +176,13 @@ section("B. the mailer");
     check("B9 smtp sends from MAIL_FROM with the configured server",
         smtp.available && smtp.canSendLinks && sent.length === 1 &&
         sent[0].m.from === "Pool <no-reply@pool.example>" && sent[0].settings.host === "smtp.example");
+    const mailerSource = read("server/mail/Mailer.js");
+    check("B9b the transporter settings carry the smtp timeouts",
+        sent[0].settings.connectionTimeout === 10_000 &&
+        sent[0].settings.greetingTimeout === 10_000 &&
+        sent[0].settings.socketTimeout === 30_000 &&
+        /createTransport\(\{[\s\S]*connectionTimeout: config\.smtp\.connectionTimeout,[\s\S]*greetingTimeout: config\.smtp\.greetingTimeout,[\s\S]*socketTimeout: config\.smtp\.socketTimeout,/
+            .test(mailerSource));
 
     const logged = [];
     const broken = M.createMailer({

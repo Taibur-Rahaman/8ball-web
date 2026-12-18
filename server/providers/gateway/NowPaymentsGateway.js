@@ -54,6 +54,30 @@ import { decimalTokensToUnits }
     from "../nowpayments/amount.js";
 import { GATEWAY_PROVIDER } from "./PaymentGateway.js";
 
+/**
+ * getStatus abort timeout (Step 160, 2026-12-18): the same 10 s
+ * the NOWPayments client allows createPayment
+ * (providers/nowpayments/client.js REQUEST_TIMEOUT_MS), so a
+ * hung provider socket cannot hold a caller forever once this
+ * is wired. NOWPAYMENTS_STATUS_TIMEOUT_MS overrides it; an
+ * unset, non-numeric or non-positive value falls back to the
+ * default, the SHUTDOWN_DRAIN_MS convention
+ * (config/deployment.js resolveShutdownDrainMs).
+ */
+export const DEFAULT_STATUS_TIMEOUT_MS = 10_000;
+
+export function resolveStatusTimeoutMs(env = process.env) {
+    const raw = env.NOWPAYMENTS_STATUS_TIMEOUT_MS;
+    if (raw === undefined || String(raw).trim() === "") {
+        return DEFAULT_STATUS_TIMEOUT_MS;
+    }
+    const text = String(raw).trim();
+    if (!/^\d+$/.test(text) || Number(text) <= 0) {
+        return DEFAULT_STATUS_TIMEOUT_MS;
+    }
+    return Number(text);
+}
+
 export function createNowPaymentsGateway({
     env = process.env,
     fetchImpl = globalThis.fetch
@@ -111,11 +135,22 @@ export function createNowPaymentsGateway({
                     reason: GATEWAY_ERROR.NOWPAYMENTS_NOT_READY
                 };
             }
+            // Abort on timeout (Step 160): the timer covers the
+            // body read too, and an abort lands in the same catch
+            // as every other transport failure, so callers still
+            // see exactly { ok: false, reason: STATUS_UNAVAILABLE }.
+            const controller = new AbortController();
+            const timer = setTimeout(
+                () => controller.abort(),
+                resolveStatusTimeoutMs(env));
             try {
                 const response = await fetchImpl(
                     `${apiBaseUrl(env)}/v1/payment/` +
                     encodeURIComponent(topup.external_id),
-                    { headers: { "x-api-key": key } });
+                    {
+                        headers: { "x-api-key": key },
+                        signal: controller.signal
+                    });
                 if (!response || response.status !== 200) {
                     return { ok: false, reason: "STATUS_UNAVAILABLE" };
                 }
@@ -125,6 +160,8 @@ export function createNowPaymentsGateway({
                     : { ok: false, reason: "STATUS_UNAVAILABLE" };
             } catch {
                 return { ok: false, reason: "STATUS_UNAVAILABLE" };
+            } finally {
+                clearTimeout(timer);
             }
         },
 

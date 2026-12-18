@@ -62,6 +62,35 @@ function isProduction(env) {
 }
 
 /**
+ * SMTP timeouts (Step 160, 2026-12-18): explicit, instead of
+ * nodemailer's multi-minute defaults, so a hung provider fails
+ * the send in seconds and the caller can say so. Each is
+ * env-configurable in milliseconds; an unset, non-numeric or
+ * non-positive value falls back to the default, the
+ * SHUTDOWN_DRAIN_MS convention (config/deployment.js).
+ *   SMTP_CONNECTION_TIMEOUT_MS  TCP connect        (10 s)
+ *   SMTP_GREETING_TIMEOUT_MS    server greeting    (10 s)
+ *   SMTP_SOCKET_TIMEOUT_MS      socket inactivity  (30 s)
+ */
+export const SMTP_TIMEOUT_DEFAULTS = Object.freeze({
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 30_000
+});
+
+function timeoutMs(env, name, fallback) {
+    const raw = env[name];
+    if (raw === undefined || String(raw).trim() === "") {
+        return fallback;
+    }
+    const text = String(raw).trim();
+    if (!/^\d+$/.test(text) || Number(text) <= 0) {
+        return fallback;
+    }
+    return Number(text);
+}
+
+/**
  * The public address of the game, with no trailing slash, or null
  * when none can be used.
  */
@@ -144,7 +173,16 @@ export function mailConfig(env = process.env) {
             ? clean(env.SMTP_SECURE) === "true"
             : port === 465,
         user: clean(env.SMTP_USER),
-        pass: clean(env.SMTP_PASS)
+        pass: clean(env.SMTP_PASS),
+        connectionTimeout: timeoutMs(env,
+            "SMTP_CONNECTION_TIMEOUT_MS",
+            SMTP_TIMEOUT_DEFAULTS.connectionTimeout),
+        greetingTimeout: timeoutMs(env,
+            "SMTP_GREETING_TIMEOUT_MS",
+            SMTP_TIMEOUT_DEFAULTS.greetingTimeout),
+        socketTimeout: timeoutMs(env,
+            "SMTP_SOCKET_TIMEOUT_MS",
+            SMTP_TIMEOUT_DEFAULTS.socketTimeout)
     };
 
     const from = clean(env.MAIL_FROM);
@@ -337,6 +375,9 @@ export function createMailer({
             port: config.smtp.port,
             secure: config.smtp.secure,
             requireTLS: !config.smtp.secure,
+            connectionTimeout: config.smtp.connectionTimeout,
+            greetingTimeout: config.smtp.greetingTimeout,
+            socketTimeout: config.smtp.socketTimeout,
             auth: { user: config.smtp.user, pass: config.smtp.pass }
         });
         return transporter;

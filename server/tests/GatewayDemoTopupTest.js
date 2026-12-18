@@ -45,8 +45,11 @@ import {
 } from "../providers/gateway/PaymentGateway.js";
 import { createDemoGateway }
     from "../providers/gateway/DemoGateway.js";
-import { createNowPaymentsGateway }
-    from "../providers/gateway/NowPaymentsGateway.js";
+import {
+    createNowPaymentsGateway,
+    DEFAULT_STATUS_TIMEOUT_MS,
+    resolveStatusTimeoutMs
+} from "../providers/gateway/NowPaymentsGateway.js";
 import { createNowPaymentsIpnSignature }
     from "../providers/nowpayments/signature.js";
 
@@ -149,6 +152,61 @@ check("C4 IPN parses to normalised event (exact units)",
     parsed.externalId === "12345" &&
     parsed.status === "finished" &&
     parsed.amountUnits === 10_500_000);
+
+// Step 160: getStatus abort timeout. Dummy key only; the fetch
+// stubs never leave the process.
+check("C5 status timeout default is 10s; env overrides, junk falls back",
+    DEFAULT_STATUS_TIMEOUT_MS === 10_000 &&
+    resolveStatusTimeoutMs({}) === 10_000 &&
+    resolveStatusTimeoutMs(
+        { NOWPAYMENTS_STATUS_TIMEOUT_MS: "2500" }) === 2500 &&
+    resolveStatusTimeoutMs(
+        { NOWPAYMENTS_STATUS_TIMEOUT_MS: "soon" }) === 10_000 &&
+    resolveStatusTimeoutMs(
+        { NOWPAYMENTS_STATUS_TIMEOUT_MS: "0" }) === 10_000 &&
+    resolveStatusTimeoutMs(
+        { NOWPAYMENTS_STATUS_TIMEOUT_MS: "-5" }) === 10_000);
+
+let statusSignal = null;
+const npStatus = createNowPaymentsGateway({
+    env: { NOWPAYMENTS_API_KEY: "dummy-api-key" },
+    fetchImpl: async (url, options) => {
+        statusSignal = options.signal;
+        return {
+            status: 200,
+            async json() { return { payment_status: "finished" }; }
+        };
+    }
+});
+const statusOk = await npStatus.getStatus({ external_id: "12345" });
+check("C6 getStatus passes an AbortSignal and still returns the status",
+    statusOk.ok === true && statusOk.status === "finished" &&
+    statusSignal instanceof AbortSignal &&
+    statusSignal.aborted === false);
+
+// A provider socket that never answers: only the abort ends it.
+let hangSignal = null;
+const npHang = createNowPaymentsGateway({
+    env: {
+        NOWPAYMENTS_API_KEY: "dummy-api-key",
+        NOWPAYMENTS_STATUS_TIMEOUT_MS: "25"
+    },
+    fetchImpl: (url, options) => new Promise((resolve, reject) => {
+        hangSignal = options.signal;
+        options.signal.addEventListener("abort", () => {
+            const error = new Error("aborted");
+            error.name = "AbortError";
+            reject(error);
+        });
+    })
+});
+const hangStarted = Date.now();
+const statusHang = await npHang.getStatus({ external_id: "12345" });
+check("C7 a hanging getStatus aborts fast as STATUS_UNAVAILABLE",
+    statusHang.ok === false &&
+    statusHang.reason === "STATUS_UNAVAILABLE" &&
+    hangSignal !== null && hangSignal.aborted === true &&
+    Date.now() - hangStarted < 2000);
 
 section("D. E2E on disposable scratch database (real HTTP)");
 
