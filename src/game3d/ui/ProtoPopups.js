@@ -1665,7 +1665,7 @@ export default class ProtoPopups {
             this.el("div", "r", [
                 this.ic("cueball", 6),
                 this.el("div", "c f1", [
-                    this.el("span", "h", "You vs computer",
+                    this.el("span", "h", "You vs MODEL",
                         { style: { "--z": "2.2em" } }),
                     this.el("span", "t m",
                         "Free. No entry, no prize, no " +

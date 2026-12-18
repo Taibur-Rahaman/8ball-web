@@ -209,7 +209,7 @@ export default class PracticeMatch {
         }
 
         if (p2) {
-            p2.name = computerName();
+            p2.name = computerName(level);
         }
 
         g.localSeat = PLAYER_SEAT;

@@ -13,20 +13,50 @@ export const PRACTICE_LEVEL = Object.freeze({
     HARD: "HARD",
     // PRO (2026-12-12, Phase 0): Monte Carlo + depth-2 Expectimax,
     // no intentional execution error. See PracticeAI.js.
-    PRO: "PRO"
+    PRO: "PRO",
+    // MODEL tiers (2026-12-18, Sir): practice-only training
+    // opponents, clearly labelled MODEL. Zero stake, never
+    // wired into paid or human-vs-human matchmaking.
+    MODEL_EASY: "MODEL_EASY",
+    MODEL_MEDIUM: "MODEL_MEDIUM",
+    MODEL_HARD: "MODEL_HARD"
 });
 
 /** In the order the lobby shows them. */
 export const PRACTICE_LEVELS = Object.freeze([
-    Object.freeze({ id: PRACTICE_LEVEL.EASY, label: "EASY" }),
-    Object.freeze({ id: PRACTICE_LEVEL.MEDIUM, label: "MEDIUM" }),
-    Object.freeze({ id: PRACTICE_LEVEL.HARD, label: "HARD" }),
-    Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "PRO" })
+    Object.freeze({ id: PRACTICE_LEVEL.MODEL_EASY, label: "MODEL EASY",
+        description: "Training model. Human-like mistakes, " +
+            "but finishes its chances. Free practice only." }),
+    Object.freeze({ id: PRACTICE_LEVEL.MODEL_MEDIUM, label: "MODEL MEDIUM",
+        description: "Training model. Strong shot choice, " +
+            "rare mistakes. Free practice only." }),
+    Object.freeze({ id: PRACTICE_LEVEL.MODEL_HARD, label: "MODEL HARD",
+        description: "Training model. Near-perfect: best shot, " +
+            "minimal error, clears the table when it can. " +
+            "Free practice only." }),
+    Object.freeze({ id: PRACTICE_LEVEL.PRO, label: "PRO",
+        description: "Monte Carlo + Expectimax, exact hand. " +
+            "Free practice only." })
 ]);
+
+/** The three MODEL training tiers, in lobby order. */
+export const MODEL_LEVELS = Object.freeze(
+    PRACTICE_LEVELS.filter((l) => l.id.startsWith("MODEL_")));
+
+export function isModelLevel(id) {
+    return typeof id === "string" && id.startsWith("MODEL_");
+}
 
 /** A known level, or null. */
 export function practiceLevel(id) {
-    return PRACTICE_LEVELS.find((level) => level.id === id) || null;
+    const listed = PRACTICE_LEVELS.find((level) => level.id === id);
+    if (listed) return listed;
+    // Legacy computer levels still resolve (saved games, bots).
+    if (id === PRACTICE_LEVEL.EASY || id === PRACTICE_LEVEL.MEDIUM ||
+        id === PRACTICE_LEVEL.HARD) {
+        return Object.freeze({ id, label: id });
+    }
+    return null;
 }
 
 /**
@@ -34,8 +64,8 @@ export function practiceLevel(id) {
  * on a phone has room for about a dozen letters, and the level is
  * on the line above the table (practiceTag).
  */
-export function computerName() {
-    return "COMPUTER";
+export function computerName(levelId = null) {
+    return isModelLevel(levelId) ? "MODEL" : "COMPUTER";
 }
 
 /** The line above the table: "PRACTICE · HARD". */

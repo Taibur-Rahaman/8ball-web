@@ -2,7 +2,7 @@ import { TABLE, TABLE_VISUAL, pocketPositions } from "../table/PoolTable.js";
 import { BALL_RADIUS, CUSHION_RESTITUTION } from "../physics/PhysicsConstants.js";
 import { SHOT } from "../gameplay/ShotController3D.js";
 import { HEAD_STRING_Z, ZONE } from "../game/BallInHandController.js";
-import { PRACTICE_LEVEL } from "./practiceLevels.js";
+import { PRACTICE_LEVEL, isModelLevel } from "./practiceLevels.js";
 
 // ============================================================
 // THE COMPUTER OPPONENT (2026-12-07) - PRACTICE ONLY
@@ -155,6 +155,31 @@ export const LEVEL_TUNING = Object.freeze({
         pick: "best",
         thinkMs: Object.freeze([900, 1500]),
         breakPower: 0.95
+    }),
+    // MODEL tiers (2026-12-18): PRO planning (Monte Carlo +
+    // Expectimax) for all three; the hand's error is what
+    // separates them. Calibrated by analytic simulation vs a
+    // MEDIUM baseline (scripts/practice-model-sim.mjs) — see
+    // hidden_files/practice-model-tiers-summary.md for the
+    // measured win rates. Practice only, labelled MODEL.
+    [PRACTICE_LEVEL.MODEL_EASY]: Object.freeze({
+        aimSigmaDeg: 0.4, powerSigma: 0.09, throw: true,
+        scratch: true, position: true, rankSigmaDeg: 0.4,
+        pick: "best", thinkMs: Object.freeze([900, 1500]),
+        breakPower: 0.95, breakSigmaDeg: 0.4
+    }),
+    [PRACTICE_LEVEL.MODEL_MEDIUM]: Object.freeze({
+        aimSigmaDeg: 0.08, powerSigma: 0.02, throw: true,
+        scratch: true, position: true, rankSigmaDeg: 0.1,
+        pick: "best", thinkMs: Object.freeze([900, 1500]),
+        breakPower: 0.95, breakSigmaDeg: 0.15
+    }),
+    [PRACTICE_LEVEL.MODEL_HARD]: Object.freeze({
+        aimSigmaDeg: 0, powerSigma: 0, throw: true,
+        scratch: true, position: true, rankSigmaDeg: 0.2,
+        pick: "best", thinkMs: Object.freeze([900, 1500]),
+        breakPower: 0.98, breakSigmaDeg: 0,
+        proSamples: 48, proShortlist: 10
     })
 });
 
@@ -793,6 +818,91 @@ export function potCandidates(table, cx, cz, options = {}) {
 
 }
 
+
+// ============================================================
+// TRICK / BANK SHOTS (2026-12-18, MODEL tiers)
+// ============================================================
+// Object ball off one cushion into a pocket (mirror method),
+// with side spin. Only MODEL MEDIUM/HARD consider these, and
+// only via a small value bonus in planShotPro, so a bank is
+// taken when its win chance is comparable to the direct pot —
+// never as a sacrifice. Practice only, like everything here.
+export function bankCandidates(table, cx, cz, options = {}) {
+    const { sigmaDeg = 0.1, targets = table.targets,
+        balls = table.balls } = options;
+    const sigma = Math.max(0.02, sigmaDeg) * DEG;
+    const out = [];
+    const cushions = [
+        { name: "left", axis: "x", at: -(HALF_W - R) },
+        { name: "right", axis: "x", at: HALF_W - R },
+        { name: "bottom", axis: "z", at: -(HALF_L - R) },
+        { name: "top", axis: "z", at: HALF_L - R }
+    ];
+    for (const number of targets) {
+        const object = balls.find((b) => b.number === number);
+        if (!object) continue;
+        const ignore = new Set([number]);
+        for (const pocket of POCKETS) {
+            for (const cushion of cushions) {
+                // Mirror the pocket mouth across the cushion line.
+                const mx = cushion.axis === "x"
+                    ? 2 * cushion.at - pocket.mx : pocket.mx;
+                const mz = cushion.axis === "z"
+                    ? 2 * cushion.at - pocket.mz : pocket.mz;
+                let dx = mx - object.x, dz = mz - object.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist < 0.4) continue;
+                dx /= dist; dz /= dist;
+                // Bounce point: where the line crosses the cushion.
+                const t = cushion.axis === "x"
+                    ? (cushion.at - object.x) / (dx || 1e-9)
+                    : (cushion.at - object.z) / (dz || 1e-9);
+                if (t <= 0.1 || t >= dist) continue;
+                const bx = object.x + dx * t, bz = object.z + dz * t;
+                if (Math.abs(bx) > HALF_W || Math.abs(bz) > HALF_L) continue;
+                // Keep the bounce away from pockets (jaw risk).
+                if (POCKETS.some((pk) => Math.hypot(pk.mx - bx, pk.mz - bz) < 0.45)) continue;
+                if (!pathClear(object.x, object.z, bx, bz, balls, ignore, OBJECT_TOUCH)) continue;
+                if (!pathClear(bx, bz, pocket.mx, pocket.mz, balls, ignore, OBJECT_TOUCH)) continue;
+                const gx = object.x - dx * 2 * R, gz = object.z - dz * 2 * R;
+                let ux = gx - cx, uz = gz - cz;
+                const d1 = Math.hypot(ux, uz);
+                if (d1 < 1e-6 || !onTable(gx, gz)) continue;
+                ux /= d1; uz /= d1;
+                const cosCut = ux * dx + uz * dz;
+                if (cosCut <= Math.cos(MAX_CUT)) continue;
+                const cut = Math.acos(Math.min(1, cosCut));
+                const run = dist + 0.7;
+                const objectSpeed = Math.sqrt(2 * ROLL_DECEL * run) / ROLL_SHARE / 0.8;
+                const contactSpeed = objectSpeed /
+                    (Math.max(0.2, Math.cos(cut)) * TRANSFER);
+                const launch = Math.max(SHOT.MIN_SPEED,
+                    Math.sqrt(contactSpeed * contactSpeed +
+                        2 * ROLL_DECEL * d1) / ROLL_SHARE);
+                const eps = Math.atan(0.12 / Math.max(dist, 0.05));
+                const allowed = (eps * 2 * R * Math.cos(cut)) /
+                    Math.max(d1, 3 * R);
+                // Cushion rebound variance: banks are discounted.
+                let chance = erf(allowed / (sigma * Math.SQRT2)) * 0.55;
+                chance *= cueClearChance(cx, cz, gx, gz, balls, ignore, sigma);
+                if (chance <= 0.02) continue;
+                out.push({
+                    number, pocket: pocket.index,
+                    direction: { x: ux, z: uz },
+                    power: powerForSpeed(launch), speed: launch,
+                    cut, d1, d2: dist,
+                    objectDir: { x: dx, z: dz }, chance,
+                    trick: "BANK", cushion: cushion.name,
+                    bounce: { x: bx, z: bz },
+                    englishX: cushion.axis === "x"
+                        ? Math.sign(dx) * 0.6 : Math.sign(dz) * 0.6
+                });
+            }
+        }
+    }
+    return out;
+}
+
 // ============================================================
 // WHERE THE CUE BALL GOES NEXT
 // ============================================================
@@ -1099,10 +1209,20 @@ export function opponentTargets(table) {
 }
 
 /** The shortlist: the best-scoring candidates, plain-scored. */
-export function shortlistCandidates(table, cx, cz, limit = PRO_SHORTLIST) {
+export function shortlistCandidates(table, cx, cz, limit = PRO_SHORTLIST,
+    { trick = false, sigmaDeg = 0.1 } = {}) {
 
     const tuning = tuningFor(PRACTICE_LEVEL.PRO);
     const scored = scoreCandidates(table, cx, cz, { ...tuning, position: false });
+    if (trick) {
+        for (const c of bankCandidates(table, cx, cz, { sigmaDeg })) {
+            c.ghost = { x: cx + c.direction.x * c.d1,
+                z: cz + c.direction.z * c.d1 };
+            c.englishY = 0.3; // spin-heavy position play
+            c.score = c.chance;
+            scored.push(c);
+        }
+    }
     scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, Math.max(1, limit));
 
@@ -1140,14 +1260,21 @@ export function simulateOneShot(table, candidate, random = Math.random,
     ox /= oLen;
     oz /= oLen;
 
-    const line = pocketLine(POCKETS[candidate.pocket], object.x, object.z);
     let potted = false;
-
-    if (line) {
-        const angle = Math.abs(Math.atan2(ox * line.dz - oz * line.dx,
-            ox * line.dx + oz * line.dz));
-        const eps = Math.atan(line.w / Math.max(line.dist, 0.05));
+    if (candidate.trick === "BANK") {
+        const d = candidate.objectDir;
+        const angle = Math.abs(Math.atan2(ox * d.z - oz * d.x,
+            ox * d.x + oz * d.z));
+        const eps = Math.atan(0.12 / Math.max(candidate.d2, 0.05));
         potted = angle <= eps;
+    } else {
+        const line = pocketLine(POCKETS[candidate.pocket], object.x, object.z);
+        if (line) {
+            const angle = Math.abs(Math.atan2(ox * line.dz - oz * line.dx,
+                ox * line.dx + oz * line.dz));
+            const eps = Math.atan(line.w / Math.max(line.dist, 0.05));
+            potted = angle <= eps;
+        }
     }
 
     const after = cueAfter(
@@ -1284,11 +1411,14 @@ export function expectimaxValue(table, candidate, mc, opponentBest) {
 export function planShotPro(table, {
     random = Math.random,
     samples = PRO_MONTE_CARLO_SAMPLES,
-    shortlist = PRO_SHORTLIST
+    shortlist = PRO_SHORTLIST,
+    potFirst = false,
+    trickBonus = 0
 } = {}) {
 
     const { cue } = table;
-    const candidates = shortlistCandidates(table, cue.x, cue.z, shortlist);
+    const candidates = shortlistCandidates(table, cue.x, cue.z, shortlist,
+        { trick: trickBonus > 0 });
 
     if (candidates.length === 0) {
         return null;
@@ -1299,7 +1429,10 @@ export function planShotPro(table, {
     for (const candidate of candidates) {
         const mc = monteCarloScore(table, candidate, { samples, random });
         const opponentBest = opponentBestChance(table, candidate);
-        const value = expectimaxValue(table, candidate, mc, opponentBest);
+        const value = (potFirst
+            ? mc.potRate * 2 + mc.avgNextBest - mc.scratchRate
+            : expectimaxValue(table, candidate, mc, opponentBest)) +
+            (candidate.trick ? trickBonus * mc.potRate : 0);
         if (!best || value > best.value) {
             best = { candidate, value, mc, opponentBest };
         }
@@ -1602,8 +1735,12 @@ export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.r
     }
 
     // PRO: Monte Carlo + depth-2 Expectimax, exact execution.
-    if (level === PRACTICE_LEVEL.PRO) {
-        const pro = planShotPro(table, { random });
+    if (level === PRACTICE_LEVEL.PRO || isModelLevel(level)) {
+        const pro = planShotPro(table, { random,
+            samples: tuning.proSamples, shortlist: tuning.proShortlist,
+            potFirst: level === PRACTICE_LEVEL.MODEL_HARD,
+            trickBonus: level === PRACTICE_LEVEL.MODEL_HARD ? 0.12
+                : level === PRACTICE_LEVEL.MODEL_MEDIUM ? 0.04 : 0 });
         if (pro && pro.value >= 0.02 && pro.mc.potRate >= 0.05) {
             const choice = pro.candidate;
             return {
@@ -1613,8 +1750,10 @@ export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.r
                 chance: pro.mc.potRate,
                 direction: { ...choice.direction },
                 power: choice.power,
-                englishX: 0,
+                englishX: choice.englishX || 0,
                 englishY: choice.englishY || 0,
+                trick: choice.trick || null,
+                cushion: choice.cushion || null,
                 calledPocket: choice.pocket,
                 pro: {
                     value: pro.value,
@@ -1685,8 +1824,9 @@ export function execute(plan, { level = PRACTICE_LEVEL.MEDIUM, random = Math.ran
 
     if (plan.kind === "BREAK") {
         // PRO breaks exactly too: no intentional error in this mode.
-        sigma = level === PRACTICE_LEVEL.PRO ? 0 : 0.6;
-        powerSigma = level === PRACTICE_LEVEL.PRO ? 0 : 0.03;
+        sigma = tuning.breakSigmaDeg ?? (level === PRACTICE_LEVEL.PRO ? 0 : 0.6);
+        powerSigma = level === PRACTICE_LEVEL.PRO ||
+            level === PRACTICE_LEVEL.MODEL_HARD ? 0 : 0.03;
     } else if (level === PRACTICE_LEVEL.EASY && random() < 0.15) {
         sigma *= 3;
     }
