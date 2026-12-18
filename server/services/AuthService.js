@@ -417,48 +417,80 @@ export default class AuthService {
 
         }
 
+        // Step 156 (2026-12-18): the user row is fetched with a
+        // one-shot pool.query and the bcrypt compare runs WITHOUT
+        // holding a pool client or an open transaction. Previously
+        // BEGIN -> SELECT -> compare held one of the pool's
+        // (default 10) clients across ~0.8 s of pure-JS bcryptjs
+        // work, so a login burst queued on the pool in batches.
+        // Only after a valid password is a short transaction
+        // opened to issue the refresh token; the row is re-read
+        // FOR UPDATE inside it and the status re-checked, so an
+        // account suspended (or deleted) during the compare
+        // cannot be issued a token.
+        const userResult = await pool.query(
+            `
+            SELECT *
+            FROM users
+            WHERE LOWER(email) = LOWER($1)
+            OR LOWER(username) = LOWER($1)
+            LIMIT 1
+            `,
+            [identifier]
+        );
+
+        const user = userResult.rows[0];
+
+        // Compare against a dummy hash when the user does not
+        // exist, so a missing account and a wrong password
+        // take the same amount of time. Skipping this leaks
+        // which emails are registered via response timing.
+        const hash =
+            user?.password_hash ||
+            "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinva";
+
+        const passwordValid = await bcrypt.compare(
+            password,
+            hash
+        );
+
+        if (!user || !passwordValid) {
+
+            throw new Error("Invalid credentials.");
+
+        }
+
+        if (user.status && user.status !== "ACTIVE") {
+
+            throw new Error(
+                `Account is ${user.status.toLowerCase()}.`
+            );
+
+        }
+
         const client = await pool.connect();
 
         try {
 
             await client.query("BEGIN");
 
-            const userResult = await client.query(
-                `
-                SELECT *
-                FROM users
-                WHERE LOWER(email) = LOWER($1)
-                OR LOWER(username) = LOWER($1)
-                LIMIT 1
-                `,
-                [identifier]
+            const freshResult = await client.query(
+                `SELECT * FROM users WHERE id = $1 FOR UPDATE`,
+                [user.id]
             );
 
-            const user = userResult.rows[0];
+            const fresh = freshResult.rows[0];
 
-            // Compare against a dummy hash when the user does not
-            // exist, so a missing account and a wrong password
-            // take the same amount of time. Skipping this leaks
-            // which emails are registered via response timing.
-            const hash =
-                user?.password_hash ||
-                "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinva";
-
-            const passwordValid = await bcrypt.compare(
-                password,
-                hash
-            );
-
-            if (!user || !passwordValid) {
+            if (!fresh) {
 
                 throw new Error("Invalid credentials.");
 
             }
 
-            if (user.status && user.status !== "ACTIVE") {
+            if (fresh.status && fresh.status !== "ACTIVE") {
 
                 throw new Error(
-                    `Account is ${user.status.toLowerCase()}.`
+                    `Account is ${fresh.status.toLowerCase()}.`
                 );
 
             }
@@ -466,7 +498,7 @@ export default class AuthService {
             const refresh =
                 await AuthService._issueRefreshToken(
                     client,
-                    user.id,
+                    fresh.id,
                     { userAgent, ipAddress }
                 );
 
@@ -477,15 +509,15 @@ export default class AuthService {
                     updated_at = NOW()
                 WHERE id = $1
                 `,
-                [user.id]
+                [fresh.id]
             );
 
             await client.query("COMMIT");
 
             return {
-                user: AuthService._publicUser(user),
+                user: AuthService._publicUser(fresh),
                 accessToken:
-                    AuthService._signAccessToken(user),
+                    AuthService._signAccessToken(fresh),
                 refreshToken: refresh.token,
                 refreshExpiresAt: refresh.expiresAt
             };

@@ -403,6 +403,44 @@ export async function resetPassword(token, password, {
         };
     }
 
+    // Step 156 (2026-12-18): the bcrypt compare + hash run
+    // WITHOUT holding a pool client or row locks. Previously
+    // both sat inside the transaction, holding a client and
+    // FOR UPDATE locks on the link and user rows across ~1.6 s
+    // of pure-JS bcryptjs work. Phase 1 reads unlocked and does
+    // the CPU work (only when the link preliminarily looks
+    // usable, so refused links cost no bcrypt, as before);
+    // phase 2 re-reads both rows FOR UPDATE and re-validates
+    // everything - including that password_hash is unchanged
+    // since the compare - before writing.
+    const seenLink = (await db.query(
+        `SELECT id, user_id, expires_at, used_at
+         FROM password_reset_tokens
+         WHERE token_hash = $1`,
+        [hashToken(token)])).rows[0];
+
+    let seenUser = null;
+    let samePassword = false;
+    let digest = null;
+
+    if (seenLink && !seenLink.used_at &&
+        time(seenLink.expires_at) > now.getTime()) {
+
+        seenUser = (await db.query(
+            `SELECT id, email, password_hash, status FROM users
+             WHERE id = $1`,
+            [seenLink.user_id])).rows[0] || null;
+
+        if (seenUser && seenUser.status === "ACTIVE") {
+            samePassword = await compare(
+                password, seenUser.password_hash);
+            if (!samePassword) {
+                digest = await hash(password);
+            }
+        }
+
+    }
+
     const outcome = await inTransaction(db, async (client) => {
 
         const link = (await client.query(
@@ -438,12 +476,18 @@ export async function resetPassword(token, password, {
                 reason: RECOVERY_ERROR.LINK_INVALID };
         }
 
-        if (await compare(password, user.password_hash)) {
+        // The compare in phase 1 was against seenUser's hash; if
+        // the password changed in between, that verdict is stale
+        // and the link's premise is gone - refuse, write nothing.
+        if (!seenUser || user.password_hash !== seenUser.password_hash) {
+            return { rollback: true, success: false,
+                reason: RECOVERY_ERROR.LINK_INVALID };
+        }
+
+        if (samePassword) {
             return { rollback: true, success: false,
                 reason: RECOVERY_ERROR.SAME_PASSWORD };
         }
-
-        const digest = await hash(password);
 
         await client.query(
             `UPDATE users
@@ -509,6 +553,22 @@ export async function adminSetPassword(userId, password, {
         return { success: false,
             reason: RECOVERY_ERROR.WEAK_PASSWORD, problems };
     }
+    // Step 156 (2026-12-18): same pattern as resetPassword -
+    // compare + hash run unlocked, without holding a pool
+    // client; the transaction then re-reads FOR UPDATE and
+    // re-validates status and that password_hash is unchanged
+    // since the compare before writing.
+    const seenUser = (await db.query(
+        `SELECT id, email, password_hash, status FROM users
+         WHERE id = $1`, [userId])).rows[0] || null;
+    let samePassword = false;
+    let digest = null;
+    if (seenUser && seenUser.status === "ACTIVE") {
+        samePassword = await compare(password, seenUser.password_hash);
+        if (!samePassword) {
+            digest = await hash(password);
+        }
+    }
     return inTransaction(db, async (client) => {
         const user = (await client.query(
             `SELECT id, email, password_hash, status FROM users
@@ -517,7 +577,11 @@ export async function adminSetPassword(userId, password, {
             return { rollback: true, success: false,
                 reason: RECOVERY_ERROR.NOT_FOUND };
         }
-        if (await compare(password, user.password_hash)) {
+        if (!seenUser || user.password_hash !== seenUser.password_hash) {
+            return { rollback: true, success: false,
+                reason: RECOVERY_ERROR.NOT_FOUND };
+        }
+        if (samePassword) {
             return { rollback: true, success: false,
                 reason: RECOVERY_ERROR.SAME_PASSWORD };
         }
@@ -527,7 +591,7 @@ export async function adminSetPassword(userId, password, {
                  email_verified_at = COALESCE(email_verified_at, $3),
                  updated_at = $3
              WHERE id = $1`,
-            [user.id, await hash(password), now]);
+            [user.id, digest, now]);
         await client.query(
             `UPDATE password_reset_tokens SET used_at = $2
              WHERE user_id = $1 AND used_at IS NULL`,
