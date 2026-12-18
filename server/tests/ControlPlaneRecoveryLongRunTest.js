@@ -2791,7 +2791,19 @@ await pool.end();
                     /INSERT INTO reconciliation_discrepancies/i),
                 excludeIds: [...PLANTED]
                     .filter((id) => id !== subject) });
-            const surface = JSON.stringify(r);
+            // 2026-12-18 (Step 169): UUIDs are stripped before
+            // the scan. The surface's only variable content is
+            // finding subjectIds (and keys embedding them); a
+            // random UUID can contain the digit runs 5432 or
+            // 53300 by chance (run61 PF3 false positive - the
+            // store bare-catches and returns counts only, so
+            // no error text can reach this surface). The guard
+            // itself is unchanged for everything that is not a
+            // UUID: injected message, role, host and SQLSTATE
+            // are still refused anywhere else on the surface.
+            const surface = JSON.stringify(r).replace(
+                /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+                "<uuid>");
             return !/cp246 injected/.test(surface) &&
                 !/postgres|db\.internal|5432/.test(surface) &&
                 !/53300/.test(surface);

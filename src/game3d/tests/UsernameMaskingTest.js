@@ -239,9 +239,14 @@ section("F. the remaining in-match surfaces mask at display");
     check("F5 the pocket-call preview names the opponent masked",
         /displaySeatName\(\s*shooter\.name, shooter\.id, this\.localSeat/.test(
             read("src/game3d/gameplay/GameplayScene.js")));
+    // Re-baselined 2026-12-18 (Step 169): Practice MODEL tiers
+    // changed the call to computerName(level), which returns
+    // only disclosed labels ("MODEL EASY/MEDIUM/HARD" for model
+    // levels, "COMPUTER" otherwise) - still no username to mask,
+    // and maskUsername must still not appear in PracticeMatch.
     check("F6 PracticeMatch keeps the disclosed COMPUTER label " +
         "(no username to mask)",
-        /p2\.name = computerName\(\)/.test(
+        /p2\.name = computerName\(level\)/.test(
             read("src/game3d/practice/PracticeMatch.js")) &&
         !/maskUsername/.test(
             read("src/game3d/practice/PracticeMatch.js")));
