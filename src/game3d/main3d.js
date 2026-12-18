@@ -3180,6 +3180,12 @@ async function boot() {
         const chatDrawer = new ChatDrawer({
             chatClient: ChatClient,
             getSocket: () => network.socket,
+            // Step 184: live identity for own-message
+            // Report/Block hiding. AuthClient persists the
+            // username on login/register/refresh and clears
+            // it on logout; null (unknown) keeps the buttons
+            // and lets the server decide.
+            getCurrentUsername: () => AuthClient.username,
             clubClient: lazyClubClient,
             friendsClient: FriendsClient,
             dmClient: DirectMessageClient,

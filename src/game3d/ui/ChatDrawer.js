@@ -222,6 +222,7 @@ export default class ChatDrawer {
         const {
             chatClient = null,
             getSocket = null,
+            getCurrentUsername = null,
             clubClient = null,
             friendsClient = null,
             dmClient = null,
@@ -236,7 +237,8 @@ export default class ChatDrawer {
                 (typeof document !== "undefined" ? document : null)
         } = options;
         Object.assign(this, {
-            chatClient, getSocket, clubClient, friendsClient, dmClient,
+            chatClient, getSocket, getCurrentUsername,
+            clubClient, friendsClient, dmClient,
             challengeClient, onChallengePlayer, onWatchPlayer,
             onAddFriend, onBlockPlayer, onJoinChallenge,
             onComposeChallenge, doc
@@ -382,6 +384,12 @@ export default class ChatDrawer {
         this.worldView = new GlobalChatView({
             chatClient: this.chatClient,
             getSocket: this.getSocket,
+            // Step 184: a getter, read at render time - the
+            // drawer is built before sign-in, so a snapshot
+            // here would be null (or a previous player) for
+            // the whole session. Own World messages then
+            // carry no Report/Block.
+            getCurrentUsername: this.getCurrentUsername,
             embedded: true,
             onComposeChallenge: this.onComposeChallenge,
             onNameTap: (player) => this.openProfileCard(player),

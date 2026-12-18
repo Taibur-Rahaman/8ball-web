@@ -239,6 +239,62 @@ check(
     store.size === 0 && fetchCalls === 0
 );
 
+// Step 184: the public username is kept beside the id so chat
+// can tell the player's own messages from other players'.
+// It is display identity, never a credential, and logout
+// removes it with the rest of the session.
+section("8. username kept for own-message recognition (Step 184)");
+
+AuthClient._store({
+    accessToken: "access-token-value",
+    user: {
+        id: "550e8400-e29b-41d4-a716-446655440000",
+        username: "Alice_9"
+    }
+});
+
+check(
+    "8a _store keeps the username and the getter reads it",
+    AuthClient.username === "Alice_9" &&
+    store.getItem("username") === "Alice_9"
+);
+
+check(
+    "8b exactly three keys with a username - still no refresh token",
+    store.size === 3 && store.getItem("refreshToken") === null,
+    store.keys().join(",")
+);
+
+// A response without a username must not leave the previous
+// player's name behind for the next session to inherit.
+AuthClient._store({
+    accessToken: "access-token-value",
+    user: { id: "660e8400-e29b-41d4-a716-446655440001" }
+});
+
+check(
+    "8c a username-less response clears the stale name",
+    AuthClient.username === null &&
+    store.getItem("username") === null
+);
+
+AuthClient._store({
+    accessToken: "access-token-value",
+    user: {
+        id: "550e8400-e29b-41d4-a716-446655440000",
+        username: "Alice_9"
+    }
+});
+AuthClient.logout();
+
+check(
+    "8d logout removes the username with the session",
+    AuthClient.username === null &&
+    store.getItem("username") === null &&
+    store.size === 0,
+    store.keys().join(",")
+);
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 
 process.exit(failed === 0 ? 0 : 1);

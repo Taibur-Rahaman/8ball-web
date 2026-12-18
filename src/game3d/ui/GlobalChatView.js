@@ -380,6 +380,25 @@ export function isWinningCardMessage(message) {
             message.body.startsWith("WINNER: ")));
 }
 
+/** Whether a chat message is the signed-in player's own
+ *  (Step 184). Usernames are unique case-insensitively on
+ *  the server, so the match is too. Unknown identity (null /
+ *  empty - signed out, or not loaded yet) is NEVER "own":
+ *  the caller keeps offering Report/Block and the server
+ *  decides, exactly as before this check existed. Pure, for
+ *  the suite. Username only - no user id is compared, sent
+ *  or stored here. */
+export function isOwnChatMessage(message, currentUsername) {
+    if (!message ||
+        typeof message.username !== "string" ||
+        typeof currentUsername !== "string") {
+        return false;
+    }
+    const mine = currentUsername.trim().toLowerCase();
+    return mine !== "" &&
+        message.username.trim().toLowerCase() === mine;
+}
+
 export default class GlobalChatView {
 
     /**
@@ -391,12 +410,20 @@ export default class GlobalChatView {
      * @param {Function} [options.onComposeChallenge] - entry
      *        to the CHALLENGES board compose flow; the button
      *        sends/posts nothing itself. Hidden when unwired.
+     * @param {Function} [options.getCurrentUsername] - () =>
+     *        the signed-in player's username, or null when
+     *        unknown. A getter, not a snapshot: this view is
+     *        built once at boot, before sign-in, so identity
+     *        must be read at render time (Step 184). Own
+     *        messages then carry no Report/Block; unknown
+     *        identity keeps both and the server decides.
      * @param {Document} [options.document]
      */
     constructor(options = {}) {
         const {
             chatClient = null,
             getSocket = null,
+            getCurrentUsername = null,
             onBack = null,
             onComposeChallenge = null,
             embedded = false,
@@ -410,6 +437,7 @@ export default class GlobalChatView {
 
         this.client = chatClient;
         this.getSocket = getSocket;
+        this.getCurrentUsername = getCurrentUsername;
         this.onBack = onBack;
         this.onComposeChallenge = onComposeChallenge;
         this.embedded = embedded === true;
@@ -733,6 +761,25 @@ export default class GlobalChatView {
         }
     }
 
+    /** The signed-in username right now, or null when the
+     *  getter is unwired, throws, or identity is unknown.
+     *  Read at render time so a login/register (or an account
+     *  switch) after this view was built is honoured by the
+     *  next history render and every live arrival. */
+    _currentUsername() {
+        if (typeof this.getCurrentUsername !== "function") {
+            return null;
+        }
+        try {
+            const name = this.getCurrentUsername();
+            return typeof name === "string" && name.trim() !== ""
+                ? name.trim()
+                : null;
+        } catch {
+            return null;
+        }
+    }
+
     _activity(message) {
         if (typeof this.onActivity === "function") {
             try { this.onActivity(message, this.messages); } catch { /* preview only */ }
@@ -861,7 +908,13 @@ export default class GlobalChatView {
         return result;
     }
 
-    /** Unblock by username, from the blocked panel. */
+    /** Unblock by username, from the blocked panel. Their
+     *  messages come back at once (Step 184): blocking dropped
+     *  them locally and the live announce skipped them, so
+     *  only a history refetch can restore them - previously
+     *  they reappeared only on the next manual refresh. A
+     *  failed refetch never turns the unblock itself into a
+     *  failure; the status line still says unblocked. */
     async unblock(username) {
         if (!this.client || typeof this.client.unblockUser !== "function") {
             this._status("Couldn't reach the server. Try again.", "bad");
@@ -875,6 +928,23 @@ export default class GlobalChatView {
         this._status(`Unblocked ${result.username || username}.`, "good");
         if (this._blocksOpen) {
             this._loadBlocks();
+        }
+        if (typeof this.client.getHistory === "function") {
+            try {
+                // A history fetch already in flight started
+                // before the unblock, so its list may still
+                // exclude them: let it land, then fetch again
+                // instead of joining it via refresh().
+                if (this._pending) {
+                    await this._pending.catch(() => null);
+                }
+                await this.refresh();
+            } catch {
+                // The unblock succeeded; only the restore
+                // fetch failed. Next open/refresh restores.
+            }
+            this._status(
+                `Unblocked ${result.username || username}.`, "good");
         }
         return result;
     }
@@ -1131,11 +1201,14 @@ export default class GlobalChatView {
             this._el("span", "bub", message.body));
         node.append(av, col);
         // Player speech only: server speech cannot be
-        // reported or blocked. The view does not know who
-        // the signed-in player is, so it offers the actions
-        // on every player message and lets the server refuse
-        // your own - the status line says why.
-        if (message.kind === "message") {
+        // reported or blocked, and neither can your own
+        // (Step 184 - the getter is read now, at render
+        // time, so identity learned after boot counts).
+        // When identity is unknown the actions stay and the
+        // server refuses your own (CANNOT_REPORT_OWN /
+        // CANNOT_BLOCK_SELF) - that backstop is unchanged.
+        if (message.kind === "message" &&
+            !isOwnChatMessage(message, this._currentUsername())) {
             const actions = this._el("span", "p3d-chat__actions");
             const report = this._el("button",
                 "b q s p3d-chat__mini", "Report");

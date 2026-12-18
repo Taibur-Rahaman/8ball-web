@@ -17,13 +17,18 @@
 //      pointer at the board - never a "coming soon" promise.
 //      Challenge lines also render in the list with their own
 //      class.
+//   I  own messages (Step 184): no Report/Block on the
+//      signed-in player's own messages (case-insensitive),
+//      both kept on other players' and while identity is
+//      unknown; unblock restores messages via a refetch.
 //
 // Run: node src/game3d/tests/GlobalChatViewTest.js
 
 import GlobalChatView, {
     shouldAutoScroll,
     escapeHtml,
-    isWinningCardMessage
+    isWinningCardMessage,
+    isOwnChatMessage
 } from "../ui/GlobalChatView.js";
 import { makeDocument, findByClass } from "../ui/tests/ProgressionUiTestSupport.js";
 
@@ -515,6 +520,162 @@ section("H gate glyph + footer stacking");
     check("H7 gate lifts cleanly at level",
         !view.bodyEl.className.includes("gate") &&
         view.input.disabled === false);
+}
+
+// ---- I: own messages carry no Report/Block (Step 184) ----
+
+section("I own-message actions + unblock restore");
+
+{
+    const at = new Date().toISOString();
+    const own = {
+        id: "i1", username: "Alice", body: "my own words",
+        kind: "message", createdAt: at
+    };
+    const other = {
+        id: "i2", username: "Bob", body: "someone else",
+        kind: "message", createdAt: at
+    };
+    const system = {
+        id: "i3", username: null, body: "Slow mode is on.",
+        kind: "system", createdAt: at
+    };
+    const challenge = {
+        id: "i4", username: "Alice",
+        body: "Alice threw a 1 USDT 1v1 Duel challenge — join it from the CHALLENGES board.",
+        kind: "challenge", createdAt: at
+    };
+    const winning = {
+        id: "i5", username: "Alice",
+        body: "Alice beat Kar### and won 1.8 USDT",
+        kind: "winning", createdAt: at
+    };
+    const actionsOf = (view, message) =>
+        findByClass(view._messageNode(message), "p3d-chat__mini")
+            .map((n) => n.textContent);
+
+    // Identity is a getter read at render time: the view is
+    // built before sign-in, so it starts unknown, learns the
+    // name on login, and follows an account switch.
+    let me = null;
+    const view = new GlobalChatView({
+        document: makeDocument(),
+        getCurrentUsername: () => me
+    });
+
+    check("I1 unknown identity keeps Report + Block (server decides)",
+        JSON.stringify(actionsOf(view, own)) ===
+            JSON.stringify(["Report", "Block"]),
+        JSON.stringify(actionsOf(view, own)));
+    check("I2 pure check: unknown/empty identity is never own",
+        isOwnChatMessage(own, null) === false &&
+        isOwnChatMessage(own, "") === false &&
+        isOwnChatMessage(own, "   ") === false &&
+        isOwnChatMessage(null, "Alice") === false &&
+        isOwnChatMessage({ username: null }, "Alice") === false);
+
+    me = "Alice"; // login after the view already exists
+    check("I3 own message (exact case) has neither action",
+        actionsOf(view, own).length === 0,
+        JSON.stringify(actionsOf(view, own)));
+    check("I4 another player's message keeps both actions",
+        JSON.stringify(actionsOf(view, other)) ===
+            JSON.stringify(["Report", "Block"]),
+        JSON.stringify(actionsOf(view, other)));
+
+    me = "aLiCe"; // usernames are unique case-insensitively
+    check("I5 own message (different case) has neither action",
+        actionsOf(view, own).length === 0 &&
+        isOwnChatMessage(own, "ALICE") === true &&
+        isOwnChatMessage(other, "alice") === false);
+
+    check("I6 system/challenge/winning rows unchanged (no actions)",
+        actionsOf(view, system).length === 0 &&
+        actionsOf(view, challenge).length === 0 &&
+        actionsOf(view, winning).length === 0);
+
+    // A live arrival after login, and a history re-render,
+    // both honour the identity known by then.
+    view._renderMessages([own, other]);
+    const rows = view.listEl.children;
+    check("I7 history render: own row bare, other row actionable",
+        findByClass(rows[0], "p3d-chat__mini").length === 0 &&
+        findByClass(rows[1], "p3d-chat__mini").length === 2);
+    view._appendMessage({
+        id: "i6", username: "ALICE", body: "live own words",
+        kind: "message", createdAt: at
+    });
+    check("I8 live own arrival has neither action",
+        findByClass(view.listEl.children[2], "p3d-chat__mini")
+            .length === 0);
+
+    me = "Bob"; // account switch: Alice is now "another player"
+    check("I9 after an account switch the actions follow identity",
+        actionsOf(view, own).length === 2 &&
+        actionsOf(view, other).length === 0);
+
+    const unwired = new GlobalChatView({ document: makeDocument() });
+    check("I10 no getter wired keeps the old behaviour",
+        actionsOf(unwired, own).length === 2);
+    const throwing = new GlobalChatView({
+        document: makeDocument(),
+        getCurrentUsername: () => { throw new Error("boom"); }
+    });
+    check("I11 a throwing getter degrades to unknown, never breaks",
+        actionsOf(throwing, own).length === 2);
+
+    // Unblock restores the player's messages at once via a
+    // history refetch, instead of waiting for a manual refresh.
+    let history = [];
+    let historyCalls = 0;
+    const restoreView = new GlobalChatView({
+        document: makeDocument(),
+        getCurrentUsername: () => "Alice",
+        chatClient: {
+            async getHistory() {
+                historyCalls += 1;
+                return { ok: true, messages: history, slowMode: false };
+            },
+            async unblockUser(username) {
+                history = [other];
+                return { ok: true, blocked: false, username };
+            },
+            async listBlocks() {
+                return { ok: true, blocks: [] };
+            }
+        }
+    });
+    restoreView._renderMessages([]);
+    const unblocked = await restoreView.unblock("Bob");
+    check("I12 unblock refetches history and restores messages",
+        unblocked.ok === true && historyCalls === 1 &&
+        restoreView.messages.length === 1 &&
+        restoreView.messages[0].username === "Bob" &&
+        restoreView.statusEl.textContent === "Unblocked Bob.",
+        `calls=${historyCalls} ` +
+        `messages=${JSON.stringify(restoreView.messages)} ` +
+        `status=${restoreView.statusEl.textContent}`);
+    check("I13 restored other-player message is actionable again",
+        findByClass(restoreView.listEl.children[0],
+            "p3d-chat__mini").length === 2);
+
+    // A failed restore fetch must not fail the unblock.
+    const flakyView = new GlobalChatView({
+        document: makeDocument(),
+        chatClient: {
+            async getHistory() {
+                return { ok: false, reason: "NETWORK" };
+            },
+            async unblockUser(username) {
+                return { ok: true, blocked: false, username };
+            }
+        }
+    });
+    const flaky = await flakyView.unblock("Bob");
+    check("I14 failed restore fetch still reports unblocked",
+        flaky.ok === true &&
+        flakyView.statusEl.textContent === "Unblocked Bob.",
+        flakyView.statusEl.textContent);
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

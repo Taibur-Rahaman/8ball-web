@@ -12,10 +12,14 @@
 // response. That is the point - a 30-day credential that mints
 // access tokens must not be reachable by a script on the page.
 //
-// What IS still in localStorage: the 15-minute access token and
-// the user id. The access token remains script-readable, which
-// is a smaller and time-boxed exposure - an XSS gets 15 minutes,
-// not 30 days, and cannot renew.
+// What IS still in localStorage: the 15-minute access token, the
+// user id and the username (2026-12-19, Step 184). The access
+// token remains script-readable, which is a smaller and
+// time-boxed exposure - an XSS gets 15 minutes, not 30 days, and
+// cannot renew. The username is the public display name chat
+// already shows everyone; it is kept only so the client can tell
+// its own messages from other players' (no Report/Block on your
+// own), and is never a credential.
 //
 // Automatic refresh is still owned here so every caller gets the
 // same lifecycle:
@@ -148,6 +152,23 @@ export default class AuthClient {
             : null;
     }
 
+    /**
+     * The signed-in player's username, or null when it is not
+     * known (signed out, or a session stored by a build from
+     * before Step 184 that never kept it - the next login,
+     * register or refresh fills it in). Display identity only:
+     * callers must treat null as "unknown", never as a name.
+     */
+    static get username() {
+        if (typeof localStorage === "undefined") {
+            return null;
+        }
+        const name = localStorage.getItem("username");
+        return typeof name === "string" && name.trim() !== ""
+            ? name.trim()
+            : null;
+    }
+
     static _store(result) {
 
         // refreshToken is deliberately NOT required here. The
@@ -171,6 +192,21 @@ export default class AuthClient {
             "userId",
             result.user.id
         );
+
+        // Step 184: keep the public username beside the id so
+        // chat can recognise the player's own messages. A
+        // response without one CLEARS any previous player's
+        // name instead of leaving it to be mistaken for this
+        // session's - unknown identity must stay unknown.
+        if (typeof result.user.username === "string" &&
+            result.user.username.trim() !== "") {
+            localStorage.setItem(
+                "username",
+                result.user.username.trim()
+            );
+        } else {
+            localStorage.removeItem("username");
+        }
 
         AuthClient.startAutoRefresh();
 
@@ -613,6 +649,7 @@ export default class AuthClient {
         if (typeof localStorage !== "undefined") {
             localStorage.removeItem("accessToken");
             localStorage.removeItem("userId");
+            localStorage.removeItem("username");
 
             // Nothing writes this any more. Removed anyway so a
             // browser carrying a token from a pre-6N build does
