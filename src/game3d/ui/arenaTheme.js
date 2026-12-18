@@ -965,7 +965,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
        down the right edge leaves the table more of the screen. The
        power bar is centred over it. */
     .p3d-english {
-        left: auto; right: max(6px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom));
+        left: auto; right: max(6px, env(safe-area-inset-right)); bottom: max(64px, env(safe-area-inset-bottom));
         width: 56px; height: 56px;
         border: 3px solid ${LIME}; box-shadow: 0 0 18px rgba(155,226,45,0.35), 0 8px 18px rgba(0,0,0,0.6);
     }
@@ -1048,7 +1048,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 
     .p3d-english {
         left: calc(max(6px, env(safe-area-inset-left)) + 11px); right: auto;
-        bottom: max(10px, env(safe-area-inset-bottom));
+        bottom: max(48px, env(safe-area-inset-bottom));
         width: 62px; height: 62px;
         border: 3px solid ${LIME}; box-shadow: 0 0 18px rgba(155,226,45,0.35), 0 8px 18px rgba(0,0,0,0.6);
     }

@@ -20,10 +20,10 @@ import {
     ensureProtoExtraCss, protoEl, protoIcon, protoGlyph
 } from "./HomeView.js";
 
-const STYLE_ID = "pool3d-hud-style";
+const STYLE_ID = "pool3d-currency-hud-style"; // MUST differ from GameplayHUD: same id meant whichever mounted first suppressed the other stylesheet (live B4 blank HUD, 18 Dec)
 
 const CSS = `
-.p3d-hud { position: fixed; top: 0; left: 0; right: 0; z-index: 45;
+.p3d-chud { position: fixed; top: 0; left: 0; right: 0; z-index: 45;
     display: none; align-items: center; gap: .8em;
     padding: calc(.6em + env(safe-area-inset-top))
         max(1em, env(safe-area-inset-right)) .6em
@@ -31,12 +31,12 @@ const CSS = `
     background: linear-gradient(180deg, rgba(7,9,6,.96),
         rgba(7,9,6,.82));
     border-bottom: 1px solid var(--ll); }
-.p3d-hud--show { display: flex; }
-.p3d-hud__spacer { flex: 1 1 auto; }
-.p3d-hud__badge { position: absolute; right: -.2em; top: -.2em; }
-.p3d-hud__badge--hidden { display: none; }
-.p3d-hud .ib { position: relative; }
-@media (max-width: 520px) { .p3d-hud__level { display: none; } }
+.p3d-chud--show { display: flex; }
+.p3d-chud__spacer { flex: 1 1 auto; }
+.p3d-chud__badge { position: absolute; right: -.2em; top: -.2em; }
+.p3d-chud__badge--hidden { display: none; }
+.p3d-chud .ib { position: relative; }
+@media (max-width: 520px) { .p3d-chud__level { display: none; } }
 `;
 
 function ensureStyle(doc) {
@@ -84,14 +84,14 @@ export default class CurrencyHud {
             }
         };
         // Wave 26: prototype top-bar pills on sub-pages.
-        this.element = el("div", "px hud p3d-hud");
+        this.element = el("div", "px hud p3d-chud");
         this.element.setAttribute?.(
             "aria-label", "Balance and mail");
 
         this.avatarEl = el("span", "px-av", "8");
-        this.levelEl = el("span", "h lm p3d-hud__level", "",
+        this.levelEl = el("span", "h lm p3d-chud__level", "",
             { style: { "--z": "1.25em" } });
-        this.identityButton = el("button", "prof p3d-hud__identity", [
+        this.identityButton = el("button", "prof p3d-chud__identity", [
             el("span", "avx", [
                 el("span", "cut avw", [this.avatarEl],
                     { style: { "--s": "4.4em" } })
@@ -105,16 +105,16 @@ export default class CurrencyHud {
         const pill = (icon, label, amountClass, goId,
             aria) => {
             const amount = el("span",
-                `h ${amountClass} p3d-hud__amount`,
+                `h ${amountClass} p3d-chud__amount`,
                 label === "USDT" ? "— USDT" : "— Coins",
                 { style: { "--z": "1.9em" } });
             const button = el("button",
-                "pill cut p3d-hud__chip", [
+                "pill cut p3d-chud__chip", [
                     protoIcon(doc, icons, icon, 2.8),
                     el("span", "c f1", [
                         el("span", "lb", label), amount
                     ], { style: { "--g": ".3em" } }),
-                    el("span", "pls p3d-hud__plus",
+                    el("span", "pls p3d-chud__plus",
                         [protoGlyph(doc, "plus", 16, 2.6)])
                 ], {
                     type: "button", ariaLabel: aria,
@@ -125,18 +125,18 @@ export default class CurrencyHud {
         const usdt = pill("coin", "USDT", "go", "wallet",
             "USDT balance, open wallet");
         this.usdtButton = usdt.button;
-        this.usdtButton.className += " p3d-hud__chip--usdt";
+        this.usdtButton.className += " p3d-chud__chip--usdt";
         this.usdtEl = usdt.amount;
         const coins = pill("chip", "Coins", "", "shop",
             "Coins balance, open shop");
         this.coinsButton = coins.button;
-        this.coinsButton.className += " p3d-hud__chip--coins";
+        this.coinsButton.className += " p3d-chud__chip--coins";
         this.coinsEl = coins.amount;
 
         this.badgeEl = el("span",
-            "bdg p3d-hud__badge p3d-hud__badge--hidden", "");
+            "bdg p3d-chud__badge p3d-chud__badge--hidden", "");
         this.mailButton = el("button",
-            "ib cut p3d-hud__icon-btn", [
+            "ib cut p3d-chud__icon-btn", [
                 protoIcon(doc, icons, "mail", 3.2),
                 this.badgeEl
             ], {
@@ -145,14 +145,14 @@ export default class CurrencyHud {
                 on: { click: go("notifications") }
             });
         this.settingsButton = el("button",
-            "ib cut p3d-hud__icon-btn",
+            "ib cut p3d-chud__icon-btn",
             [protoIcon(doc, icons, "gear", 3.2)], {
                 type: "button", ariaLabel: "Settings",
                 on: { click: go("settings") }
             });
 
         this.element.append(this.identityButton,
-            el("span", "f1 sp p3d-hud__spacer"),
+            el("span", "f1 sp p3d-chud__spacer"),
             this.usdtButton, this.coinsButton,
             this.mailButton, this.settingsButton);
         if (typeof window !== "undefined") {
@@ -163,8 +163,8 @@ export default class CurrencyHud {
     show(visible) {
         this.visible = visible === true;
         if (this.element) {
-            this.element.className = "px hud p3d-hud" +
-                (this.visible ? " p3d-hud--show" : "");
+            this.element.className = "px hud p3d-chud" +
+                (this.visible ? " p3d-chud--show" : "");
         }
     }
 
@@ -201,8 +201,8 @@ export default class CurrencyHud {
         if (!this.badgeEl) return;
         const text = hudBadgeText(count);
         this.badgeEl.textContent = text;
-        this.badgeEl.className = "bdg p3d-hud__badge" +
-            (text ? "" : " p3d-hud__badge--hidden");
+        this.badgeEl.className = "bdg p3d-chud__badge" +
+            (text ? "" : " p3d-chud__badge--hidden");
         this.mailButton?.setAttribute?.("aria-label", text
             ? `Mail and notifications, ${count} unread`
             : "Mail and notifications");

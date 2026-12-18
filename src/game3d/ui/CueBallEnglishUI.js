@@ -45,7 +45,7 @@ const CSS = `
 .p3d-english {
     position: absolute;
     right: 44px; left: auto;
-    bottom: 36px;
+    bottom: 64px;
     width: 96px;
     height: 96px;
     border-radius: 50%;
@@ -176,11 +176,12 @@ const CSS = `
    column. Wrapping is the backstop on a very narrow screen. */
 .p3d-english__presets {
     position: absolute;
-    left: 0;
+    left: auto;
+    right: 0;
     bottom: calc(100% + 8px);
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-start;
+    justify-content: flex-end;
     gap: 4px;
     width: max-content;
     max-width: calc(100vw - 16px);
@@ -191,7 +192,9 @@ const CSS = `
         left: auto;
         right: 0;
         justify-content: flex-end;
+        bottom: calc(100% + 56px);
     }
+    .p3d-english__preset { min-width: 40px; }
 }
 .p3d-english__preset {
     min-width: 40px;
@@ -237,13 +240,17 @@ const CSS = `
 .p3d-english.px .p3d-english__preset:active {
     background: rgba(198,255,90,0.28); color: #EDEFE8;
 }
+@media (orientation: landscape) and (max-height: 520px) {
+    .p3d-english__presets { left: 0; right: auto; justify-content: flex-start; }
+}
 @media (max-width: 900px) {
     .p3d-english {
         width: 78px;
         height: 78px;
         right: max(10px, env(safe-area-inset-right)); left: auto;
-        bottom: max(14px, env(safe-area-inset-bottom));
+        bottom: max(64px, env(safe-area-inset-bottom));
     }
+    .p3d-english__preset { min-width: 44px; height: 40px; }
     .p3d-english__tip {
         width: 17px;
         height: 17px;

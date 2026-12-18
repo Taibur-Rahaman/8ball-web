@@ -268,6 +268,7 @@ const CSS = `
    Supersedes gold-card header: cut-corner long player cards
    flanking a central circular timer, pause II left, phrases
    right, bottom prize/instruction strip. */
+.px.p3d-hud{display:block} /* explicit: CurrencyHud once hid this via shared .p3d-hud{display:none} (18 Dec live blank) */
 .px.p3d-hud .p3d-hud__players{left:0;right:0;transform:none;top:10px;padding:0 84px;gap:14px;align-items:center}
 .px.p3d-hud .p3d-player{flex:1 1 0;width:auto;min-width:0;height:76px;padding:8px 14px;border:0;border-radius:0;background:linear-gradient(180deg,#141B11,#0B0E0A);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 1px rgba(237,239,232,.16)}
 .px.p3d-hud .p3d-player--active{box-shadow:inset 0 0 0 2px #C6FF5A,0 0 22px rgba(198,255,90,.28)}
@@ -295,7 +296,7 @@ const CSS = `
  .px.p3d-hud .p3d-turnclock{width:58px;height:58px}
  .px.p3d-hud .p3d-turnclock__value{font-size:24px}
  .px.p3d-hud button.p3d-btn.p3d-hud__exit,.px.p3d-hud .p3d-hud__phrases{width:44px;height:44px;top:8px}
- .px.p3d-hud .p3d-practice-tag{top:76px}
+ .px.p3d-hud .p3d-practice-tag{top:118px}
 }
 
 
@@ -322,6 +323,21 @@ const CSS = `
  .px.p3d-hud .p3d-turnclock{position:relative !important;left:auto !important;transform:none !important;width:58px !important;height:58px !important}
  .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:8px !important;left:6px !important;height:44px !important}
  .px.p3d-hud .p3d-strip{left:0 !important;right:0 !important;width:auto !important;white-space:normal !important;max-width:none !important}
+}
+
+/* Phone landscape: same B4 header row as PC/portrait (Sir
+   18 Dec phone+PC). Arena sideways column layout put cards
+   under exit/clock; restore header row, strip bottom bar. */
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-hud .p3d-hud__players{display:flex !important;padding:0 58px;gap:8px;top:6px;left:0;right:0;width:auto}
+ .px.p3d-hud .p3d-player{position:relative;top:auto;width:auto;flex:1 1 0;height:58px}
+ .px.p3d-hud .p3d-player__avatar{width:30px;height:30px}
+ .px.p3d-hud .p3d-turnclock{position:relative;top:auto;right:auto;left:auto;transform:none;width:52px;height:52px}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:8px !important;left:6px;width:44px;height:44px}
+ .px.p3d-hud .p3d-hud__phrases{top:8px;right:6px;width:44px;height:44px}
+ .px.p3d-hud .p3d-player{overflow:visible}
+ .px.p3d-hud .p3d-strip{left:0 !important;right:0 !important;width:auto !important;max-width:none !important;bottom:0;top:auto !important;white-space:normal}
+ .px.p3d-hud .p3d-practice-tag{top:64px}
 }
 
 /* ---- centre banner ---- */
@@ -854,7 +870,7 @@ const CSS = `
         top: auto;
         left: max(10px, env(safe-area-inset-left));
         bottom: calc(
-            max(14px, env(safe-area-inset-bottom)) + 78px + 8px);
+            max(64px, env(safe-area-inset-bottom)) + 78px + 8px);
     }
 
     .p3d-player {
