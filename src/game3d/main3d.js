@@ -492,7 +492,10 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
 
     refreshEquippedCue();
 
-    // Nobody to talk to at a bot table.
+    // Nobody to send a phrase to at a bot table, so the quick
+    // chat button and list stay hidden; the opponent's pre-set
+    // lines still show in the same speech bubble (Step 182,
+    // onBotChat below).
     if (emoteBar) {
         emoteBar.setActive(false);
     }
@@ -561,6 +564,13 @@ async function startBotMatch({ matchId, bot, botUserId, players }) {
             // the row and the audit gets its result. A failed
             // report leaves the row PLAYING — residue, no money.
             network.reportBotMatchResult(matchId, winnerUserId);
+        },
+        onBotChat: ({ text, name }) => {
+            // A pre-set line in the table's speech bubble, masked
+            // and muted exactly like a networked opponent's.
+            if (emoteBar) {
+                emoteBar.showLocalLine(text, { name });
+            }
         },
         onActivity: () => {
             // Once a minute while the game is live (Step 175):

@@ -28,6 +28,11 @@
 // not shown. It is kept for this device (storage is wrapped - it can
 // be missing or throw) and changes nothing on the server.
 //
+// The bubble alone also serves a local practice table (Step
+// 182): the button and list stay hidden there - there is nobody
+// to send a phrase to - and showLocalLine() puts the opponent's
+// pre-set line in the same bubble, under the same mute.
+//
 // Display only. No rule, shot, clock or payout knows this exists.
 
 import { EMOTES, findEmote, emoteAllowed, MATCH_CHAT_MAX_BODY } from "../../../shared/constants/Emotes.js";
@@ -435,6 +440,12 @@ export default class EmoteBar {
 
         this.active = active === true;
 
+        if (this.active) {
+            // A fresh table starts with no bubble: one left over
+            // from the last game is not this opponent speaking.
+            this._clearBubble();
+        }
+
         if (!this.active) {
 
             this.freeTextAllowed = false;
@@ -653,20 +664,27 @@ export default class EmoteBar {
             name = maskUsername(given) || null;
         }
 
+        return this._showBubble(name || "Opponent", emote.text);
+
+    }
+
+    /** Paint the bubble: masked name in bold, words as text. */
+    _showBubble(name, text) {
+
         const who = this.doc.createElement("b");
-        who.textContent = `${name || "Opponent"}: `;
+        who.textContent = `${name}: `;
 
         const said = this.doc.createTextNode
-            ? this.doc.createTextNode(emote.text)
+            ? this.doc.createTextNode(text)
             : null;
 
         if (typeof this.bubbleEl.replaceChildren === "function" && said) {
             this.bubbleEl.replaceChildren(who, said);
         } else {
-            this.bubbleEl.textContent = `${name || "Opponent"}: ${emote.text}`;
+            this.bubbleEl.textContent = `${name}: ${text}`;
         }
 
-        this.bubbleText = `${name || "Opponent"}: ${emote.text}`;
+        this.bubbleText = `${name}: ${text}`;
 
         if (this._hideBubble) {
             this._hideBubble();
@@ -682,6 +700,31 @@ export default class EmoteBar {
         });
 
         return true;
+
+    }
+
+    /**
+     * A pre-set line from the opponent at a LOCAL table (Step
+     * 182), where the bar itself stays hidden: only the bubble
+     * shows, under the same mute and the same masked name as a
+     * networked opponent's phrase. The caller picks the words
+     * from its own fixed list; they are painted as text, never
+     * markup, and nothing is sent anywhere.
+     *
+     * @param {string} text
+     * @param {{name?: string|null}} [who]
+     * @returns {boolean} whether a bubble was shown
+     */
+    showLocalLine(text, { name = null } = {}) {
+
+        if (!this.bubbleEl || this.muted ||
+            typeof text !== "string" || !text.trim()) {
+            return false;
+        }
+
+        return this._showBubble(
+            maskUsername(name) || "Opponent",
+            text.trim().slice(0, MATCH_CHAT_MAX_BODY));
 
     }
 

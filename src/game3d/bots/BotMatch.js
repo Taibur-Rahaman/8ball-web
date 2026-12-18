@@ -24,6 +24,13 @@
 //     match row and the audit log. Reporting is fire-and-forget:
 //     a failed report leaves the row PLAYING (residue, no money),
 //     it never re-opens the table;
+//   * the opponent says a pre-set line now and then (Step 182):
+//     a greeting at the start, a word for a good pot or an
+//     unlucky foul, and one at the end - picked by pickBotChat
+//     from its fixed list, at most one per cooldown, and handed
+//     to onBotChat for the table's existing speech bubble. The
+//     lines are the whole vocabulary: nothing typed, nothing
+//     sent anywhere, and no line says what the opponent is;
 //   * while the game is live it HEARTBEATS once a minute
 //     (onActivity -> botMatch:activity, Step 175) so the
 //     server's stale PLAYING cleanup ages idleness, not match
@@ -56,6 +63,7 @@ import {
     PRACTICE_SHOT_MS
 } from "../practice/PracticeMatch.js";
 import { createAdaptiveBot } from "./adaptiveBot.js";
+import { pickBotChat } from "./botPersonas.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 
 export const PLAYER_SEAT = 1;
@@ -108,6 +116,8 @@ export default class BotMatch {
      *   winnerUserId, winnerSeat, won }) — report to the server
      * @param {Function} [options.onActivity] - ({ matchId }) —
      *   once-a-minute live heartbeat to the server (Step 175)
+     * @param {Function} [options.onBotChat] - ({ event, text,
+     *   name }) — a pre-set line for the speech bubble (Step 182)
      * @param {Function} [options.onLeave] - the player left; show the lobby
      * @param {Function} [options.schedule] - setTimeout
      * @param {Function} [options.cancel] - clearTimeout
@@ -122,6 +132,7 @@ export default class BotMatch {
         playerName = null,
         onGameOver = null,
         onActivity = null,
+        onBotChat = null,
         onLeave = null,
         schedule = defaultSchedule,
         cancel = defaultCancel,
@@ -137,6 +148,7 @@ export default class BotMatch {
         this.playerName = playerName;
         this.onGameOver = onGameOver;
         this.onActivity = onActivity;
+        this.onBotChat = onBotChat;
         this.onLeave = onLeave;
         this.schedule = schedule;
         this.cancel = cancel;
@@ -152,6 +164,8 @@ export default class BotMatch {
         this._savedNames = null;
         this._reported = false;
         this._lastActivityAt = null;
+        this._lastChatAtMs = null;
+        this._seenShotResult = null;
 
         /** The bot driving seat 2 (adaptiveBot wraps PracticeAI). */
         this.bot = null;
@@ -205,6 +219,7 @@ export default class BotMatch {
         // reconnect-replay start can be long after the fill set
         // the server's activity), then once per interval.
         this._lastActivityAt = null;
+        this._lastChatAtMs = null;
         this._armedBalls = null;
         this._shotInFlight = false;
 
@@ -266,6 +281,12 @@ export default class BotMatch {
         }
 
         g.resetGame();
+
+        // Whatever verdict the table still holds belongs to an
+        // earlier game: only shots from THIS rack may draw a
+        // line. Then the greeting, once, as the rack opens.
+        this._seenShotResult = g.rules.lastResult || null;
+        this._say("GREETING");
 
         this._loop();
 
@@ -405,6 +426,7 @@ export default class BotMatch {
         this._tickClock();
         this._tickActivity();
         this._observePlayerShot();
+        this._observeChat();
         this._checkGameOver();
 
     }
@@ -550,6 +572,84 @@ export default class BotMatch {
 
     }
 
+    /**
+     * Say one pre-set line, if the cooldown allows it. The words
+     * come only from pickBotChat's fixed list; the name handed
+     * over is the opponent's own, for the bubble to mask exactly
+     * as it masks a networked opponent's. Display only: a line
+     * that cannot be shown costs nothing.
+     */
+    _say(event) {
+
+        if (!this.active || typeof this.onBotChat !== "function") {
+            return false;
+        }
+
+        const nowMs = this.now();
+        const text = pickBotChat({
+            event,
+            random: this.random,
+            lastChatAtMs: this._lastChatAtMs,
+            nowMs
+        });
+
+        if (!text) {
+            return false;
+        }
+
+        this._lastChatAtMs = nowMs;
+
+        try {
+            this.onBotChat({
+                event,
+                text,
+                name: this.botInfo ? this.botInfo.username : null
+            });
+        } catch {
+            // A line that cannot be shown is a line not said.
+        }
+
+        return true;
+
+    }
+
+    /**
+     * Watch the rules' verdict on the person's shots: a pot
+     * earns a word, a scratch or any other foul earns sympathy.
+     * The verdict object is watched by identity, so each shot is
+     * read once, and only the person's - the opponent does not
+     * applaud itself. The game-ending shot is left to the
+     * game-over line below.
+     */
+    _observeChat() {
+
+        const g = this.gameplay;
+
+        if (!this.active || g.isNetworkMatch) {
+            return;
+        }
+
+        const result = g.rules.lastResult || null;
+
+        if (!result || result === this._seenShotResult) {
+            return;
+        }
+
+        this._seenShotResult = result;
+
+        if (result.player !== PLAYER_SEAT || result.gameOver) {
+            return;
+        }
+
+        if (result.cueBallScratch || result.foul) {
+            this._say("UNLUCKY");
+        } else if (Array.isArray(result.pocketedBalls) &&
+            result.pocketedBalls.length > 0) {
+            this._say("NICE_SHOT");
+        }
+
+    }
+
     /** The rack ended: report the winner once, then leave the table alone. */
     _checkGameOver() {
 
@@ -560,6 +660,8 @@ export default class BotMatch {
         }
 
         this._reported = true;
+
+        this._say("GOOD_GAME");
 
         // GameRules.winner is a player id, and local seats ARE the
         // ids (seat 1 = player 1, seat 2 = player 2): no separate
@@ -757,4 +859,14 @@ export default class BotMatch {
 
     }
 
+}
+
+/**
+ * The shape main3d asks for: the table first, then the options.
+ * (Step 182: main3d has imported this name since the bot table
+ * was wired, but the module never exported it, so a fill could
+ * not start a game at all.)
+ */
+export function createBotMatch(gameplay, options = {}) {
+    return new BotMatch({ gameplay, ...options });
 }
