@@ -44,14 +44,14 @@ const STYLE_ID = "pool3d-english-style";
 const CSS = `
 .p3d-english {
     position: absolute;
-    left: 28px;
-    bottom: 28px;
+    left: 44px;
+    bottom: 36px;
     width: 96px;
     height: 96px;
     border-radius: 50%;
     pointer-events: none;
     touch-action: none;
-    opacity: 0.86;
+    opacity: 0.97;
     transition: opacity 180ms ease;
     background:
         radial-gradient(

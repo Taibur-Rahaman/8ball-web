@@ -213,11 +213,11 @@ const CSS = `
  * touched; InputController3D reads the pointer, not these
  * numbers. */
 .p3d-power {
-    right: calc(28px + env(safe-area-inset-right));
+    right: calc(44px + env(safe-area-inset-right));
     bottom: calc(28px + env(safe-area-inset-bottom));
 }
 .p3d-power__label {
-    right: calc(62px + env(safe-area-inset-right));
+    right: calc(78px + env(safe-area-inset-right));
     bottom: calc(28px + env(safe-area-inset-bottom));
 }
 /* Wave 26 B4: prototype .pow column - cut panel, lime-to-red

@@ -59,8 +59,8 @@ console.log("  -- A. the insets --");
         JSON.stringify(notched));
 
     check("A4 a desktop or tablet in landscape is as it was",
-        JSON.stringify(hudSafeArea(900, 560)) === JSON.stringify({ top: 0, right: 0, bottom: 0, left: 0 }) &&
-        JSON.stringify(hudSafeArea(1280, 720)) === JSON.stringify({ top: 104, right: 0, bottom: 0, left: 0 }));
+        JSON.stringify(hudSafeArea(900, 560)) === JSON.stringify({ top: 0, right: 64, bottom: 16, left: 64 }) &&
+        JSON.stringify(hudSafeArea(1280, 720)) === JSON.stringify({ top: 104, right: 84, bottom: 28, left: 84 }));
 
     // A phone held sideways (2026-12-08): a column of controls each side.
     const side = hudSafeArea(844, 390);

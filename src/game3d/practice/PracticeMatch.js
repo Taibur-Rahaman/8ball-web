@@ -231,6 +231,7 @@ export default class PracticeMatch {
             if (typeof hud.setPracticeMode === "function") {
                 hud.setPracticeMode({
                     computerSeat: COMPUTER_SEAT,
+                    label: practiceTag(level),
                     onLeave: () => this.leave()
                 });
             }
@@ -610,11 +611,22 @@ export default class PracticeMatch {
         g.shot.setPower(shot.power);
 
         if (!g.takeShot()) {
-            // Not taken (a ball still creeping): put the cue down
-            // and look again on the next tick.
+            // Refused (ball creeping / stale hasFired): retry the
+            // SAME shot promptly, bounded. Live 18 Dec: one refusal
+            // stranded the model turn ~20s until watchdog passed it.
             g.turn.cancelPowering();
+            this._refusals = (this._refusals || 0) + 1;
+            if (this._refusals <= 5) {
+                this._after(600, () => this._shoot(token, shot));
+                return;
+            }
+            // Last resort: re-arm shot controller and fire once.
+            if (typeof g.shot.reset === "function") g.shot.reset();
+            g.turn.beginPowering();
+            g.shot.setPower(shot.power);
+            g.takeShot();
         }
-
+        this._refusals = 0;
         this._release(token);
 
     }

@@ -870,7 +870,11 @@ export function bankCandidates(table, cx, cz, options = {}) {
                 if (d1 < 1e-6 || !onTable(gx, gz)) continue;
                 ux /= d1; uz /= d1;
                 const cosCut = ux * dx + uz * dz;
-                if (cosCut <= Math.cos(MAX_CUT)) continue;
+                // Feasible banks only (live fix): shallow cut and
+                // shallow cushion incidence (rebound widens >40deg).
+                if (cosCut <= Math.cos(40 * DEG)) continue;
+                const normalDot = cushion.axis === "x" ? Math.abs(dx) : Math.abs(dz);
+                if (normalDot < Math.cos(38 * DEG)) continue;
                 const cut = Math.acos(Math.min(1, cosCut));
                 const run = dist + 0.7;
                 const objectSpeed = Math.sqrt(2 * ROLL_DECEL * run) / ROLL_SHARE / 0.8;
@@ -885,7 +889,7 @@ export function bankCandidates(table, cx, cz, options = {}) {
                 // Cushion rebound variance: banks are discounted.
                 let chance = erf(allowed / (sigma * Math.SQRT2)) * 0.55;
                 chance *= cueClearChance(cx, cz, gx, gz, balls, ignore, sigma);
-                if (chance <= 0.02) continue;
+                if (chance <= 0.30) continue;
                 out.push({
                     number, pocket: pocket.index,
                     direction: { x: ux, z: uz },
@@ -894,8 +898,7 @@ export function bankCandidates(table, cx, cz, options = {}) {
                     objectDir: { x: dx, z: dz }, chance,
                     trick: "BANK", cushion: cushion.name,
                     bounce: { x: bx, z: bz },
-                    englishX: cushion.axis === "x"
-                        ? Math.sign(dx) * 0.6 : Math.sign(dz) * 0.6
+                    englishX: 0
                 });
             }
         }
@@ -1214,7 +1217,7 @@ export function shortlistCandidates(table, cx, cz, limit = PRO_SHORTLIST,
 
     const tuning = tuningFor(PRACTICE_LEVEL.PRO);
     const scored = scoreCandidates(table, cx, cz, { ...tuning, position: false });
-    if (trick) {
+    if (trick && !(scored[0] && scored[0].score >= 0.35)) {
         for (const c of bankCandidates(table, cx, cz, { sigmaDeg })) {
             c.ghost = { x: cx + c.direction.x * c.d1,
                 z: cz + c.direction.z * c.d1 };

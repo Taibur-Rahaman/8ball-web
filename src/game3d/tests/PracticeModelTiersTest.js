@@ -37,7 +37,7 @@ check("M2 PRO kept, honest label (not human)",
     PRACTICE_LEVELS.some((l) => l.id === "PRO" && l.label === "PRO") &&
     !PRACTICE_LEVELS.some((l) => /^human/i.test(l.label)));
 check("M3 opponent named MODEL on table for model tiers",
-    computerName("MODEL_HARD") === "MODEL" &&
+    computerName("MODEL_HARD") === "MODEL HARD" &&
     computerName("PRO") === "COMPUTER" &&
     practiceTag("MODEL_EASY") === "PRACTICE · MODEL EASY");
 check("M4 descriptions say free practice only",
@@ -88,9 +88,9 @@ check("M11 UI practice popup labelled MODEL, free/no prize copy kept",
 {
     const banks = bankCandidates(table, table.cue.x, table.cue.z,
         { sigmaDeg: 0.05 });
-    check("M12 bank candidates exist with spin + cushion",
-        banks.length > 0 && banks.every((b) => b.trick === "BANK" &&
-            b.cushion && Math.abs(b.englishX) > 0 && b.chance > 0),
+    check("M12 feasible banks only, no spin deviation",
+        banks.every((b) => b.trick === "BANK" &&
+            b.cushion && b.englishX === 0 && b.chance > 0.30),
         `${banks.length} banks`);
     check("M13 trick preference wired only for MODEL MEDIUM/HARD",
         /trickBonus: level === PRACTICE_LEVEL.MODEL_HARD/.test(

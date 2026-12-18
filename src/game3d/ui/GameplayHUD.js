@@ -475,6 +475,8 @@ const CSS = `
  * Top-right, always visible during play. Pressing it never leaves
  * the match by itself: it opens the confirm sheet below, and only
  * "EXIT & FORFEIT" there calls onExit. */
+.p3d-practice-tag{position:absolute;top:calc(var(--pad) + 52px);left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;background:rgba(5,6,5,.88);color:#C6FF5A;font:800 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
+.p3d-hud--practice .p3d-hud__exit{display:inline-flex !important;z-index:60;pointer-events:auto}
 .p3d-hud__exit {
     position: absolute;
     top: var(--pad);
@@ -2245,6 +2247,14 @@ export default class GameplayHUD {
         this.exitBtn.setAttribute?.("aria-label", "Exit match");
         this.exitBtn.addEventListener("click", () => this.openExitSheet());
         this.root.appendChild(this.exitBtn);
+        if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape" && this._practice &&
+                    !this.root.classList.contains("p3d-hud--inactive")) {
+                    this.openExitSheet();
+                }
+            });
+        }
 
         this.exitEl = el("div", "p3d-over p3d-exit");
         const card = el("div", "p3d-over__card");
@@ -2366,6 +2376,16 @@ export default class GameplayHUD {
 
         const on = Boolean(this._practice);
         const copy = on ? EXIT_COPY.practice : EXIT_COPY.match;
+        this.root?.classList?.toggle("p3d-hud--practice", on);
+        if (on && !this.practiceTagEl) {
+            this.practiceTagEl = el("div", "p3d-practice-tag", "");
+            this.root.appendChild(this.practiceTagEl);
+        }
+        if (this.practiceTagEl) {
+            this.practiceTagEl.textContent = on ? (info.label || "PRACTICE · MODEL") : "";
+            this.practiceTagEl.style.display = on ? "block" : "none";
+        }
+        if (this.exitBtn) this.exitBtn.style.display = on ? "inline-flex" : "";
 
         this.rematchBtn.textContent = on ? "PLAY AGAIN" : "REMATCH";
         this.resetBtn.textContent = on ? "LOBBY" : "RESET";

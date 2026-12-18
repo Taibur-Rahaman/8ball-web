@@ -145,8 +145,8 @@ export function hudSafeArea(width, height, device = {},
     }
 
     return height >= 600
-        ? { top: 104, right: 0, bottom: 0, left: 0 }
-        : { top: 0, right: 0, bottom: 0, left: 0 };
+        ? { top: 104, right: 84, bottom: 28, left: 84 }
+        : { top: 0, right: 64, bottom: 16, left: 64 };
 
 }
 

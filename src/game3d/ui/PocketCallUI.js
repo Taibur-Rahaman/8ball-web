@@ -1169,7 +1169,9 @@ export default class PocketCallUI {
     }
 
     _label(index) {
-        return `Call the 8 in the ${this.names[index].toLowerCase()} pocket`;
+        return this.kind === "eight"
+            ? `Call the 8 in the ${this.names[index].toLowerCase()} pocket`
+            : `Call the ${this.names[index].toLowerCase()} pocket`;
     }
 
     _renderStatus() {

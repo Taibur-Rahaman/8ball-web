@@ -51,6 +51,10 @@ const GENERIC_SEAT_LABELS = new Set([
     "Player 1",
     "Player 2",
     "COMPUTER",
+    "MODEL",
+    "MODEL EASY",
+    "MODEL MEDIUM",
+    "MODEL HARD",
     "OPPONENT"
 ]);
 

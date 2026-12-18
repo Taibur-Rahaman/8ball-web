@@ -65,7 +65,7 @@ export function practiceLevel(id) {
  * on the line above the table (practiceTag).
  */
 export function computerName(levelId = null) {
-    return isModelLevel(levelId) ? "MODEL" : "COMPUTER";
+    return isModelLevel(levelId) ? practiceLevel(levelId).label : "COMPUTER";
 }
 
 /** The line above the table: "PRACTICE · HARD". */
