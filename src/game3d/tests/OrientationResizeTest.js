@@ -401,19 +401,71 @@ section("G. gameplay runs in BOTH orientations - no gate");
         !/ROTATE DEVICE/.test(hudCode),
         "the player is never asked to rotate the phone");
 
-    check("G3 no orientation media query gates gameplay",
-        !/orientation:\s*portrait/.test(hudCode) &&
-        !/orientation:\s*landscape/.test(hudCode),
-        "mobile styling is width-based and applies either way up");
+    // ---- RE-BASELINED 2026-12-18 (Step 171, run62 G3/G5) ----
+    // G3 used to forbid ANY orientation query in GameplayHUD.
+    // The B4 board-responsive work (heads 3bc8cdc6/2075781e,
+    // live recheck PASS) added three COMPOUND queries -
+    // portrait+max-width:700px (x2) and landscape+max-height:
+    // 520px - that only resize/reposition the header row and
+    // strip so the same B4 header fits phone portrait, phone
+    // landscape and PC. That is layout adaptation, not a gate:
+    // no overlay, no ROTATE prompt (G1/G2 above still forbid
+    // both), and gameplay runs in both orientations. arenaTheme
+    // has carried compound orientation queries all along; this
+    // file-scoped ban was a proxy that the deliberate design
+    // outgrew. The guard intent is kept narrowly: every
+    // orientation query must be compound with a size cap (an
+    // orientation-ONLY query could gate a whole orientation),
+    // and the exact count is pinned so a new one forces review.
+    const orientationQueries =
+        hudCode.match(/@media[^{]*orientation:[^{]*/g) || [];
+
+    check("G3 orientation queries are layout-only: compound " +
+        "with a size cap, never orientation alone",
+        orientationQueries.length === 3 &&
+        orientationQueries.every((q) =>
+            /max-(width|height):/.test(q)),
+        JSON.stringify(orientationQueries));
 
     check("G4 the mobile HUD block covers BOTH orientations",
         /@media\s*\(max-width:\s*900px\)\s*\{/.test(hudCode),
         "a width-only query, so portrait gets the compact HUD too");
 
-    check("G5 no gameplay element is force-hidden by orientation",
-        !/display:\s*none\s*!important/.test(hudCode),
-        "the portrait block used this to hide players, balls, " +
-        "power and banner - gameplay must stay visible");
+    // G5 re-baselined with G3 (2026-12-18): exactly ONE
+    // display:none !important exists in the file - the player
+    // card's turn LABEL inside portrait+max-width:700px, where
+    // the compressed B4 card has no room for it. arenaTheme's
+    // portrait block already hid this label before B4; the
+    // !important duplicate only wins specificity. Turn state
+    // stays visible three other ways in portrait, asserted in
+    // G5b: the active card's lime outline, the match line's
+    // YOUR SHOT / OPPONENT'S SHOT text (arenaTheme shows
+    // .p3d-hud__match in portrait), and the bottom strip,
+    // force-shown in the same portrait block. Any OTHER
+    // force-hide - players, balls, power, banner, as the old
+    // gate did - still fails here.
+    const forceHides =
+        hudCode.match(/[^}\n]*display:\s*none\s*!important/g) || [];
+
+    check("G5 the only force-hide is the portrait turn label",
+        forceHides.length === 1 &&
+        /\.p3d-player__turn\{display:none !important$/
+            .test(forceHides[0] || ""),
+        JSON.stringify(forceHides));
+
+    const arenaSrc = await readFile(
+        path.join(GAME3D, "ui", "arenaTheme.js"), "utf8");
+    const arenaCode = executable(arenaSrc)
+        .replace(/\/\*[\s\S]*?\*\//g, "");
+
+    check("G5b turn state stays visible in portrait without " +
+        "the card label",
+        /\.p3d-player--active\{box-shadow:inset 0 0 0 2px/.test(hudCode) &&
+        /YOUR SHOT/.test(hudCode) &&
+        /OPPONENT'S SHOT/.test(hudCode) &&
+        /\.p3d-hud__match \{[\s\S]{0,300}display: flex/.test(arenaCode) &&
+        /\.p3d-strip\{display:block !important\}/.test(hudCode),
+        "active outline + match line + strip must carry it");
 
     check("G6 no device resolution is hard-coded",
         !/390px|844px|428px|926px|420px|715px/.test(hudCode),

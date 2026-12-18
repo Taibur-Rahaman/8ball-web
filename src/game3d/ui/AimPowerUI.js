@@ -211,7 +211,16 @@ const CSS = `
  *
  * Visual position only. No aiming, power or input logic is
  * touched; InputController3D reads the pointer, not these
- * numbers. */
+ * numbers.
+ *
+ * ---- RE-ANCHORED LEFT (B4 board, 2026-12-18) ----
+ * The note above describes the original bottom-right anchor.
+ * The B4 board moved POWER to the left panel, clear of the
+ * bottom strip, so the effective base rule below anchors
+ * left + bottom (both inset-aware) with right:auto. The
+ * first .p3d-power rule's right/bottom values are overridden
+ * by this rule; MobileSafetyTest D1 pins the effective
+ * anchor. Comment-only correction, Step 171. */
 .p3d-power {
     left: calc(44px + env(safe-area-inset-left)); right: auto;
     bottom: calc(64px + env(safe-area-inset-bottom));

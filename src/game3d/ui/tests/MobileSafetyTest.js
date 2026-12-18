@@ -443,11 +443,26 @@ section("D. safe-area, only where an edge is touched");
     const aim = read("src/game3d/ui/AimPowerUI.js");
     const meter = rulesFor(aim, ".p3d-power");
 
+    // ---- RE-BASELINED 2026-12-18 (Step 171, run62 D1) ----
+    // D1 pinned a RIGHT inset because the meter used to anchor
+    // bottom-right. The B4 board (18 Dec, live recheck PASS)
+    // deliberately moved POWER to the LEFT panel: the final
+    // base rule in AimPowerUI anchors left:calc(44px + inset-
+    // left), bottom:calc(64px + inset-bottom), right:auto -
+    // inset-aware on both edges it actually touches, clear of
+    // the 52px bottom strip. Adding a right inset to the
+    // overridden first rule would pass vacuously (right:auto
+    // wins), so the pin follows the anchor instead, and is
+    // stricter than before: it binds the LAST (effective) base
+    // block, not any block, and requires right:auto so a
+    // silent return to right-anchoring without an inset fails.
+    // The mobile half is unchanged (D2, GameplayHUD).
+    const meterBase = meter[meter.length - 1] || "";
+
     check("D1 the power meter's base position is inset-aware",
-        meter.some((b) =>
-            /right:\s*calc\([^)]*safe-area-inset-right/.test(b)) &&
-        meter.some((b) =>
-            /bottom:\s*calc\([^)]*safe-area-inset-bottom/.test(b)),
+        /left:\s*calc\([^)]*safe-area-inset-left/.test(meterBase) &&
+        /bottom:\s*calc\([^)]*safe-area-inset-bottom/.test(meterBase) &&
+        /right:\s*auto/.test(meterBase),
         JSON.stringify(meter.map((b) => b.replace(/\s+/g, " "))
             .slice(0, 2)));
 
