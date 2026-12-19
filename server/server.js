@@ -70,7 +70,8 @@ import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck } fr
 import { registerChatSocket } from "./socket/chatSocket.js";
 import {
     bind as bindClubChatNotifier,
-    setMembershipCheck as setClubChatMembershipCheck
+    setMembershipCheck as setClubChatMembershipCheck,
+    setViewerBlockCheck as setClubChatBlockCheck
 } from "./net/clubChatNotifier.js";
 import { registerClubChatSocket }
     from "./socket/clubChatSocket.js";
@@ -2908,16 +2909,25 @@ bindChatNotifier(io);
 setChatBlockCheck((viewerId, authorId) =>
     chatService.isBlocked(viewerId, authorId));
 
-// Same seam for the club-chat live hide announce (Step
-// 191): the report route announces clubChat:messageHidden
-// to the club's room through this. The membership check is
-// wired here as well: the announce re-verifies every socket
-// in the room, so a member who has left or been kicked
-// since joining hears nothing (join itself is gated in
-// clubChatSocket). Unbound it is a silent no-op.
+// Same seam for the club-chat live announces (Steps 191,
+// 195): the post route announces clubChat:message and the
+// report route clubChat:messageHidden to the club's room
+// through this. The membership check is wired here as
+// well: each announce re-verifies every socket in the
+// room, so a member who has left or been kicked since
+// joining hears nothing (join itself is gated in
+// clubChatSocket). The block check is the same
+// chatService.isBlocked predicate Global Chat uses, over
+// the one chat_blocks list: a viewer who blocked the
+// author never hears that author's club message live,
+// exactly as club history filters it. Unbound (or a check
+// unwired) the message announce is a silent no-op - fail
+// closed, history still delivers.
 bindClubChatNotifier(io);
 setClubChatMembershipCheck((clubId, userId) =>
     clubService.canUseClubChat(clubId, userId));
+setClubChatBlockCheck((viewerId, authorId) =>
+    chatService.isBlocked(viewerId, authorId));
 
 // Same seam for notifications: a stored notification is
 // announced live to its recipient's room (user:<id>) through
@@ -6850,10 +6860,11 @@ io.on("connection", (socket) => {
     // payload. See server/socket/chatSocket.js.
     registerChatSocket(socket, { chatService });
 
-    // Club chat live hide (Step 191). Binds clubChat:join /
-    // clubChat:leave: the join is membership-gated server-
-    // side on the verified handshake identity, so only
-    // members ever hear clubChat:messageHidden. See
+    // Club chat live message + hide (Steps 191, 195).
+    // Binds clubChat:join / clubChat:leave: the join is
+    // membership-gated server-side on the verified
+    // handshake identity, so only members ever hear
+    // clubChat:message / clubChat:messageHidden. See
     // server/socket/clubChatSocket.js.
     registerClubChatSocket(socket, { clubService });
 

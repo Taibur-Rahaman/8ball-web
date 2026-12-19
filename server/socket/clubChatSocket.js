@@ -1,15 +1,19 @@
 import { clubChatRoom } from "../net/clubChatNotifier.js";
 
 // ============================================================
-// CLUB CHAT SOCKET (Step 191, 2026-12-19)
+// CLUB CHAT SOCKET (Steps 191, 195, 2026-12-19)
 // ============================================================
 //
-// The minimal club room join the live auto-hide announce
-// needs. Club chat itself is still REST (history on open,
-// post then refetch - ClubService); the only live event is
-// clubChat:messageHidden, announced by the report route
-// through clubChatNotifier. This handler exists so a socket
-// can be in the room that announcement targets.
+// The minimal club room join the live announces need.
+// Club chat itself is still REST (history on open, post
+// then refetch - ClubService); the live events are
+// clubChat:message (Step 195, announced by the post route)
+// and clubChat:messageHidden (Step 191, announced by the
+// report route), both through clubChatNotifier, which
+// re-verifies membership - and, for a message, the
+// viewer's block list - per socket at emit time. This
+// handler exists so a socket can be in the room those
+// announcements target.
 //
 // Bound per connection inside server.js, next to
 // registerChatSocket. Identity comes from the verified
@@ -25,6 +29,7 @@ import { clubChatRoom } from "../net/clubChatNotifier.js";
 //     clubChat:leave {clubId}   stop hearing it
 //   server -> client
 //     clubChat:joined {clubId, joined}
+//     clubChat:message {clubId, message}   (notifier)
 //     clubChat:messageHidden {clubId, id}  (notifier)
 //
 // A refused join answers joined:false and nothing else -

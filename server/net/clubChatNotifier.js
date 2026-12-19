@@ -1,12 +1,14 @@
 // ============================================================
-// CLUB CHAT NOTIFIER - live auto-hide announce (Step 191)
+// CLUB CHAT NOTIFIER - live message + auto-hide announce
+// (Steps 191, 195)
 // ============================================================
 //
 // Same pattern as chatNotifier / notificationNotifier: the
-// REST report route (POST /api/clubs/:id/chat/:messageId/
-// report) has no `io` of its own, and importing server.js to
-// get one would be circular. server.js pushes `io` in here
-// once at startup; the route asks this module to announce.
+// REST club-chat routes (POST /api/clubs/:id/chat and
+// POST /api/clubs/:id/chat/:messageId/report) have no `io`
+// of their own, and importing server.js to get one would be
+// circular. server.js pushes `io` in here once at startup;
+// the routes ask this module to announce.
 //
 // ---- WHO HEARS IT ----
 // One room per club - clubChatRoom() - which a socket joins
@@ -25,11 +27,17 @@
 // reporters), so the per-socket check costs nothing that
 // matters. Single-node assumption, like chatNotifier: with
 // no adapter, fetchSockets() sees every socket in the room.
-// Unlike a chat message, a hide FAILS CLOSED: if the
-// per-socket check cannot run, nothing is emitted rather
-// than risk telling a non-member - the history fetch on
-// next entry excludes the message anyway, which was the
-// pre-Step-191 delivery path.
+// Both announces FAIL CLOSED, unlike Global Chat's
+// broadcast fallback: club speech is members-only, so a
+// check that cannot run emits nothing to that socket
+// rather than risk telling a non-member (or a viewer who
+// blocked the author) - the history fetch on next entry
+// is member-gated and block-filtered anyway, which was
+// the pre-live delivery path. The new-message announce
+// (Step 195) is stricter still: without BOTH checks
+// registered it emits nothing at all, because a plain
+// room broadcast could reach a departed member still
+// seated in the room or a viewer who blocked the author.
 //
 // ---- SILENT WHEN UNBOUND ----
 // Unbound, announceClubMessageHidden is a no-op that returns
@@ -39,12 +47,19 @@
 // refetches history on entry.
 //
 // ---- WHAT LEAVES HERE ----
-// { clubId, id } only. The club id is one the recipient
-// already belongs to, the message id is already public to
-// members (it is in the history shape). No user id, no
+// A hide is { clubId, id } only. A new message is
+// { clubId, message }, where message is rebuilt here field
+// by field as exactly the public shape history already
+// exposes (ChatService publicMessage: id, username, body,
+// kind, createdAt, featuredBadge) - even if a caller handed
+// in more, nothing else can ride along. The club id is one
+// the recipient already belongs to. No user id, no
 // reporter, no hidden point, no balance, nothing from the
-// wallet - the same allowlist discipline as
-// chat:messageHidden, scoped to the club.
+// wallet - the same allowlist discipline as chat:message /
+// chat:messageHidden, scoped to the club. The author's
+// user id is an internal argument only (the block check
+// needs it; the public shape carries none for a client to
+// filter on) and never enters the payload.
 
 let io = null;
 
@@ -54,6 +69,16 @@ let io = null;
 // membership-gated at join); with it, a socket whose player
 // has left or been kicked since joining is skipped.
 let membershipCheck = null;
+
+// Optional per-viewer block check, set once by server.js:
+// (viewerUserId, authorUserId) => Promise<boolean> - the
+// same chatService.isBlocked predicate Global Chat's
+// chatNotifier uses, over the one chat_blocks list for the
+// whole game (Step 186), so a player blocked in Global
+// Chat is filtered live in club chat too, exactly as
+// club history already filters them (listChat). Without
+// it, announceClubMessage emits nothing (fail closed).
+let viewerBlockCheck = null;
 
 /** The per-club room: members' sockets only, gated at join. */
 export function clubChatRoom(clubId) {
@@ -71,10 +96,16 @@ export function setMembershipCheck(check) {
     membershipCheck = typeof check === "function" ? check : null;
 }
 
-/** Test seam: forget the bound server and the check. */
+/** Called once by server.js: the block predicate. */
+export function setViewerBlockCheck(check) {
+    viewerBlockCheck = typeof check === "function" ? check : null;
+}
+
+/** Test seam: forget the bound server and the checks. */
 export function reset() {
     io = null;
     membershipCheck = null;
+    viewerBlockCheck = null;
 }
 
 export function isBound() {
@@ -128,6 +159,102 @@ export function announceClubMessageHidden(clubId, messageId) {
                 "[club-chat] hide announce failed, emitting " +
                 "nothing (history fetch still excludes it): " +
                 (error && error.message));
+        }
+    })();
+    return true;
+}
+
+/**
+ * A club message was accepted (Step 195). Every socket in
+ * the club's room whose player is STILL a member hears it
+ * live - including the author, mirroring Global Chat: the
+ * author's other surface/device hears it too, and the
+ * posting client dedupes by message id against its
+ * post-response refetch, so no line ever doubles. A viewer
+ * who blocked the author never hears it (the history read
+ * filters the same way, in listChat). System lines carry
+ * no author, so no block check applies to them - the
+ * server-speech rule, as in Global Chat.
+ *
+ * Fail closed throughout: no membership check, or an
+ * author with no block check, emits nothing; a check that
+ * throws skips that socket only. There is deliberately no
+ * room-broadcast fallback (Global Chat has one; club
+ * speech is members-only, so the fallback could tell a
+ * departed member or a blocking viewer). The fan-out is
+ * fire-and-forget: the return stays a plain boolean (true
+ * when an emit was attempted), so a missed announcement
+ * can never fail a post - history is the source of truth.
+ *
+ * @param {string} clubId
+ * @param {object} message - the public message shape
+ * @param {object} [options]
+ * @param {string} [options.authorUserId] - internal only,
+ *   never part of the payload
+ * @returns {boolean} whether anything was emitted
+ */
+export function announceClubMessage(clubId, message,
+    { authorUserId } = {}) {
+    if (!io ||
+        typeof clubId !== "string" || clubId === "" ||
+        !message || typeof message !== "object" ||
+        typeof message.id !== "string" || message.id === "" ||
+        typeof message.body !== "string" ||
+        !membershipCheck ||
+        (authorUserId && !viewerBlockCheck)) {
+        return false;
+    }
+    // Rebuilt field by field: exactly the history shape,
+    // whatever the caller handed in.
+    const payload = {
+        clubId,
+        message: {
+            id: message.id,
+            username: typeof message.username === "string"
+                ? message.username : null,
+            body: message.body,
+            kind: typeof message.kind === "string" &&
+                    message.kind !== ""
+                ? message.kind : "message",
+            createdAt: message.createdAt ?? null,
+            featuredBadge:
+                typeof message.featuredBadge === "string"
+                    ? message.featuredBadge : null
+        }
+    };
+    (async () => {
+        let sockets;
+        try {
+            sockets = await io.in(clubChatRoom(clubId))
+                .fetchSockets();
+        } catch (error) {
+            console.error(
+                "[club-chat] message announce failed, " +
+                "emitting nothing (history fetch still " +
+                "delivers it): " + (error && error.message));
+            return;
+        }
+        for (const socket of sockets) {
+            try {
+                const viewerId =
+                    socket.data && socket.data.userId;
+                if (!viewerId ||
+                    !await membershipCheck(clubId, viewerId)) {
+                    continue;
+                }
+                if (authorUserId && viewerId !== authorUserId &&
+                    await viewerBlockCheck(
+                        viewerId, authorUserId)) {
+                    continue;
+                }
+                socket.emit("clubChat:message", payload);
+            } catch (error) {
+                // Fail closed for this socket only; the
+                // rest of the room still hears it.
+                console.error(
+                    "[club-chat] message announce skipped " +
+                    "one socket: " + (error && error.message));
+            }
         }
     })();
     return true;

@@ -37,12 +37,13 @@
 // statement for it), and listChat passes the member as the
 // viewer. System lines carry user_id null, so they are
 // never hidden by a block - the same server-speech rule as
-// Global Chat's system / challenge / winning cards. Club
-// chat has no live socket announce: history is fetched on
-// open and after posting, so the filtered history read IS
-// every delivery path; a message posted after the block is
-// hidden on the blocker's next refresh, and unblocking
-// restores the author's messages on the next refresh.
+// Global Chat's system / challenge / winning cards. Since
+// Step 195 an accepted message is also announced live
+// (clubChat:message), filtered per viewer by the same
+// block list at emit time; the filtered history read
+// remains the delivery path for anyone who missed it, and
+// unblocking restores the author's messages on the next
+// refresh.
 //
 // ---- REPORT (Step 187, 2026-12-19) ----
 // Club chat Report, Global Chat parity: the per-club
@@ -64,9 +65,11 @@
 // room (clubChatNotifier), whose join is gated by the same
 // membership gate below (canUseClubChat) and whose emit
 // re-verifies membership, so a non-member - or a member who
-// has since left - hears nothing. The history fetch stays
-// the delivery path for blocks and for anyone who missed
-// the announce. HONEST LIMIT: the
+// has since left - hears nothing. Step 195 gave new
+// messages the same live path (clubChat:message, block-
+// filtered per viewer at emit time); the history fetch
+// stays the delivery path for anyone who missed an
+// announce. HONEST LIMIT: the
 // store is still ephemeral - reports and hides live in
 // process memory and are lost on restart, like the club
 // history itself. Durable club chat (channel `club:<id>`
@@ -1247,11 +1250,13 @@ export default class ClubService {
             userId, text, kind: "message", nowMs
         });
 
-        // postMessage's authorUserId is internal (the Global
-        // Chat announce layer needs it to skip blocked
-        // viewers); the club route spreads this result into
-        // the response, so it must not ride along - no user
-        // id crosses the wire in a chat payload.
+        // postMessage's authorUserId is internal (the
+        // announce layer needs it to skip blocked viewers);
+        // the club route spreads this result into the
+        // response, so it must not ride along - no user id
+        // crosses the wire in a chat payload. The route
+        // announces the message live (Step 195) with the
+        // token's subject as the internal author id.
         if (result && result.ok) {
             const { authorUserId, ...rest } = result;
             return rest;

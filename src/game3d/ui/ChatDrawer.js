@@ -1,4 +1,6 @@
-import GlobalChatView from "./GlobalChatView.js";
+import GlobalChatView, {
+    shouldAutoScroll
+} from "./GlobalChatView.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
@@ -18,7 +20,9 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 //   Club       my club's chat (Ws5Client club chat API);
 //              Step 193: listens for clubChat:messageHidden
 //              on my club's socket room and removes an
-//              auto-hidden line live, like ClubsView
+//              auto-hidden line live, like ClubsView;
+//              Step 195: clubChat:message appends a new
+//              line live the same way, deduped by id
 //   Friends    friend list (FriendsClient) + private DMs
 //              (DirectMessageClient, /api/dm, migration
 //              078): conversation list with unread counts,
@@ -253,11 +257,13 @@ export default class ChatDrawer {
         this.profilePlayer = null;
         this.club = null;
         this.clubMessages = [];
-        // Step 193 live auto-hide: one handler on one socket,
-        // joined to at most one club room - the ClubsView
-        // pattern. _clubNodes maps public message id -> row.
+        // Steps 193/195 live hide + message: handlers on
+        // one socket, joined to at most one club room - the
+        // ClubsView pattern. _clubNodes maps public message
+        // id -> row.
         this._clubSocket = null;
         this._clubHideHandler = null;
+        this._clubMessageHandler = null;
         this._joinedClubId = null;
         this._clubNodes = new Map();
         this.friends = [];
@@ -628,7 +634,7 @@ export default class ChatDrawer {
     close() {
         this.isOpen = false;
         this.closeProfileCard();
-        // Step 193: drop the club live-hide listener and
+        // Steps 193/195: drop the club live listeners and
         // leave the room; re-entry (open/selectTab ->
         // refreshClub) binds and joins again, exactly once.
         this._unbindClubSocket();
@@ -785,38 +791,46 @@ export default class ChatDrawer {
             return;
         }
         for (const m of this.clubMessages) {
-            if (!m.username) {
-                const sys = this._el(
-                    "div", "sys p3d-drawer__msg", m.body || "");
-                if (m.id) this._clubNodes.set(m.id, sys);
-                this.clubScroll.appendChild(sys);
-                continue;
-            }
-            const row = this._el("div", "msg p3d-drawer__msg");
-            const av = this._el("span", "cut avw",
-                m.username.slice(0, 1).toUpperCase());
-            av.style = av.style || {};
-            av.style["--s"] = "3.2em";
-            av.style.textAlign = "center";
-            const col = this._el("div", "c");
-            const name = this._el("button",
-                "who p3d-drawer__name", `${m.username}: `);
-            name.type = "button";
-            name.addEventListener("click",
-                () => this.openProfileCard(
-                    { username: m.username }));
-            col.append(name,
-                this._el("span", "bub", m.body || ""));
-            row.append(av, col);
+            const row = this._clubRow(m);
             if (m.id) this._clubNodes.set(m.id, row);
             this.clubScroll.appendChild(row);
         }
     }
 
     /**
-     * Live auto-hide announce (Step 193, mirroring
-     * ClubsView Step 191). Binds the
-     * clubChat:messageHidden handler once per socket and
+     * One club-chat row, shared by the history render and
+     * the live append (Step 195) so both draw identically.
+     * Text only, never markup.
+     */
+    _clubRow(m) {
+        if (!m.username) {
+            return this._el(
+                "div", "sys p3d-drawer__msg", m.body || "");
+        }
+        const row = this._el("div", "msg p3d-drawer__msg");
+        const av = this._el("span", "cut avw",
+            m.username.slice(0, 1).toUpperCase());
+        av.style = av.style || {};
+        av.style["--s"] = "3.2em";
+        av.style.textAlign = "center";
+        const col = this._el("div", "c");
+        const name = this._el("button",
+            "who p3d-drawer__name", `${m.username}: `);
+        name.type = "button";
+        name.addEventListener("click",
+            () => this.openProfileCard(
+                { username: m.username }));
+        col.append(name,
+            this._el("span", "bub", m.body || ""));
+        row.append(av, col);
+        return row;
+    }
+
+    /**
+     * Live message + auto-hide announces (Steps 193, 195,
+     * mirroring ClubsView Steps 191/195). Binds the
+     * clubChat:message and clubChat:messageHidden
+     * handlers once per socket and
      * keeps this client in exactly my club's room: join on
      * entry / club change, leave the old room first, leave
      * outright when no longer in a club. The join is only a
@@ -828,8 +842,9 @@ export default class ChatDrawer {
      * whose close()/Back leaves the room - re-joining here
      * is what stops either surface stranding the other
      * outside the room. No socket (or a throwing getter)
-     * simply keeps the pre-Step-193 behaviour: the next
-     * history fetch excludes the hidden message. A sync
+     * simply keeps the pre-live behaviour: the next
+     * history fetch delivers new lines and excludes
+     * hidden ones. A sync
      * landing after close() (refresh still in flight) binds
      * nothing - re-entry binds afresh.
      */
@@ -860,6 +875,11 @@ export default class ChatDrawer {
             };
             socket.on("clubChat:messageHidden",
                 this._clubHideHandler);
+            this._clubMessageHandler = (payload = {}) => {
+                this._onClubMessage(payload);
+            };
+            socket.on("clubChat:message",
+                this._clubMessageHandler);
         }
         const clubId = this.club && this.club.id
             ? this.club.id
@@ -874,13 +894,18 @@ export default class ChatDrawer {
         }
     }
 
-    /** Remove the live-hide handler and leave the room. */
+    /** Remove the live handlers and leave the room. */
     _unbindClubSocket() {
         const socket = this._clubSocket;
         if (socket && this._clubHideHandler &&
             typeof socket.off === "function") {
             socket.off("clubChat:messageHidden",
                 this._clubHideHandler);
+        }
+        if (socket && this._clubMessageHandler &&
+            typeof socket.off === "function") {
+            socket.off("clubChat:message",
+                this._clubMessageHandler);
         }
         if (socket && this._joinedClubId &&
             typeof socket.emit === "function") {
@@ -889,6 +914,7 @@ export default class ChatDrawer {
         }
         this._clubSocket = null;
         this._clubHideHandler = null;
+        this._clubMessageHandler = null;
         this._joinedClubId = null;
     }
 
@@ -903,6 +929,87 @@ export default class ChatDrawer {
             return;
         }
         this._removeClubMessage(id);
+    }
+
+    /**
+     * A new club message arrived live (Step 195): append
+     * it node-level, no refetch, no re-render - the scroll
+     * position (unless already at the bottom, the Global
+     * Chat rule) and anything typed in the compose box
+     * survive. Only my club's events count, and only the
+     * public history fields are read - anything else in
+     * the payload is dropped, never rendered or stored.
+     * Deduped by public id: the author's own line also
+     * lands via the post-response refetch, and a line a
+     * history fetch already delivered must not double,
+     * whichever arrives second.
+     */
+    _onClubMessage(payload = {}) {
+        const { clubId, message } = payload || {};
+        if (!this.club || clubId !== this.club.id ||
+            !message || typeof message !== "object" ||
+            typeof message.id !== "string" ||
+            message.id === "" ||
+            typeof message.body !== "string") {
+            return;
+        }
+        if (this.clubMessages.some(
+                (m) => m.id === message.id)) {
+            return;
+        }
+        const clean = {
+            id: message.id,
+            username: typeof message.username === "string"
+                ? message.username : null,
+            body: message.body,
+            kind: typeof message.kind === "string" &&
+                    message.kind !== ""
+                ? message.kind : "message",
+            createdAt: message.createdAt ?? null,
+            featuredBadge:
+                typeof message.featuredBadge === "string"
+                    ? message.featuredBadge : null
+        };
+        const wasEmpty = this.clubMessages.length === 0;
+        this.clubMessages.push(clean);
+        // History shows the last 50; the live list keeps
+        // the same bound, evicting the oldest row.
+        while (this.clubMessages.length > 50) {
+            const evicted = this.clubMessages.shift();
+            const stale = this._clubNodes.get(evicted.id);
+            if (stale) {
+                this._clubNodes.delete(evicted.id);
+                if (stale.parentNode &&
+                    typeof stale.parentNode.removeChild ===
+                        "function") {
+                    stale.parentNode.removeChild(stale);
+                } else if (typeof stale.remove === "function") {
+                    stale.remove();
+                }
+            }
+        }
+        if (!this.clubScroll || !this.doc) {
+            return;
+        }
+        const nearBottom = shouldAutoScroll({
+            scrollTop: this.clubScroll.scrollTop,
+            clientHeight: this.clubScroll.clientHeight,
+            scrollHeight: this.clubScroll.scrollHeight
+        });
+        if (wasEmpty) {
+            // Drop the "No messages yet" placeholder.
+            while (this.clubScroll.firstChild) {
+                this.clubScroll.removeChild(
+                    this.clubScroll.firstChild);
+            }
+        }
+        const row = this._clubRow(clean);
+        this._clubNodes.set(clean.id, row);
+        this.clubScroll.appendChild(row);
+        if (nearBottom) {
+            this.clubScroll.scrollTop =
+                this.clubScroll.scrollHeight;
+        }
     }
 
     /**

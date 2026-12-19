@@ -488,5 +488,180 @@ check("F4 back returns to the friend list",
             .includes("hide me live"));
 }
 
+// I club tab live new message (Step 195): the drawer club
+// tab listens for clubChat:message on my club's room and
+// appends node-level, deduped by id, mirroring ClubsView.
+// Cleanup on close, exactly one handler on re-entry,
+// other clubs / junk ignored.
+{
+    const makeSocket = () => {
+        const socket = {
+            handlers: new Map(),
+            emitted: [],
+            on(event, fn) {
+                const list = socket.handlers.get(event) || [];
+                list.push(fn);
+                socket.handlers.set(event, list);
+            },
+            off(event, fn) {
+                const list = (socket.handlers.get(event) || [])
+                    .filter((f) => f !== fn);
+                socket.handlers.set(event, list);
+            },
+            emit(event, payload) {
+                socket.emitted.push({ event, payload });
+            },
+            fire(event, payload) {
+                for (const fn of
+                        socket.handlers.get(event) || []) {
+                    fn(payload);
+                }
+            },
+            handlerCount(event) {
+                return (socket.handlers.get(event) || []).length;
+            },
+            sent(event) {
+                return socket.emitted.filter(
+                    (e) => e.event === event);
+            }
+        };
+        return socket;
+    };
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const socket = makeSocket();
+    let chatFetches = 0;
+    let history = [
+        { id: "club-club-a-1", username: "MePlayer",
+          body: "my own line", kind: "message" },
+        { id: "club-club-a-2", username: "PlayerTwo",
+          body: "history line", kind: "message" }
+    ];
+    const liveMsg = (id, body, extra = {}) => ({
+        clubId: "club-a",
+        message: {
+            id, username: "PlayerTwo", body,
+            kind: "message",
+            createdAt: "2026-12-19T10:00:00.000Z",
+            featuredBadge: null, ...extra
+        }
+    });
+    const drawer4 = new ChatDrawer({
+        document: makeDocument(),
+        chatClient: { getHistory: async () => ({
+            ok: true, messages: [], canPost: true }) },
+        getSocket: () => socket,
+        clubClient: {
+            getMyClub: async () => ({
+                ok: true, club: { id: "club-a", name: "Kings" } }),
+            getClubChat: async () => {
+                chatFetches += 1;
+                return { ok: true, messages: history };
+            },
+            postClubChat: async () => ({ ok: true })
+        }
+    });
+    drawer4.open("club");
+    await tick(); await tick();
+    await drawer4.refreshClub();
+    check("I1 club tab binds exactly one message handler",
+        socket.handlerCount("clubChat:message") === 1 &&
+        socket.handlerCount("clubChat:messageHidden") === 1);
+
+    socket.fire("clubChat:message",
+        { ...liveMsg("club-club-a-9", "other club"),
+          clubId: "club-b" });
+    socket.fire("clubChat:message", {});
+    socket.fire("clubChat:message", null);
+    socket.fire("clubChat:message",
+        { clubId: "club-a", message: { body: "no id" } });
+    check("I2 another club / junk appends nothing",
+        drawer4.clubMessages.length === 2 &&
+        !allText(drawer4.panes.club).includes("other club"));
+
+    const inputBefore = drawer4.clubInput;
+    drawer4.clubInput.value = "draft not sent";
+    drawer4.clubScroll.scrollTop = 42;
+    drawer4.clubScroll.clientHeight = 100;
+    drawer4.clubScroll.scrollHeight = 1000;
+    const fetchesBefore = chatFetches;
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-3", "<b>live hello</b>", {
+            userId: "u-secret", balance: "WALLET-999" }));
+    const afterLive = allText(drawer4.panes.club);
+    check("I3 the live line appends at once, as text",
+        afterLive.includes("<b>live hello</b>") &&
+        drawer4.clubMessages.length === 3);
+    check("I4 only public fields are stored or rendered",
+        Object.keys(drawer4.clubMessages.at(-1))
+            .sort().join() ===
+            "body,createdAt,featuredBadge,id,kind,username" &&
+        !afterLive.includes("WALLET-999") &&
+        !afterLive.includes("u-secret"));
+    check("I5 append is node-level: no refetch, draft, " +
+        "compose node and scroll untouched",
+        chatFetches === fetchesBefore &&
+        drawer4.clubInput === inputBefore &&
+        drawer4.clubInput.value === "draft not sent" &&
+        drawer4.clubScroll.scrollTop === 42);
+
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-3", "<b>live hello</b>"));
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-2", "history line"));
+    check("I6 repeat / already-fetched ids never double",
+        drawer4.clubMessages.length === 3);
+
+    // Author race: live first, refetch second, one copy.
+    socket.fire("clubChat:message", {
+        clubId: "club-a",
+        message: { id: "club-club-a-4", username: "MePlayer",
+            body: "mine live", kind: "message",
+            createdAt: null, featuredBadge: null }
+    });
+    history = [...history,
+        { id: "club-club-a-3", username: "PlayerTwo",
+          body: "<b>live hello</b>", kind: "message" },
+        { id: "club-club-a-4", username: "MePlayer",
+          body: "mine live", kind: "message" }];
+    await drawer4.refreshClub();
+    check("I7 live-then-refetch keeps one copy of each",
+        drawer4.clubMessages.filter(
+            (m) => m.id === "club-club-a-4").length === 1 &&
+        drawer4.clubMessages.filter(
+            (m) => m.id === "club-club-a-3").length === 1 &&
+        socket.handlerCount("clubChat:message") === 1);
+
+    drawer4.close();
+    check("I8 close removes the message handler",
+        socket.handlerCount("clubChat:message") === 0 &&
+        socket.handlerCount("clubChat:messageHidden") === 0);
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-5", "after close"));
+    check("I9 after close, a live event appends nothing",
+        !drawer4.clubMessages.some(
+            (m) => m.id === "club-club-a-5"));
+    drawer4.open("club");
+    await tick(); await tick();
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-5", "after close"));
+    check("I10 re-entry rebinds once, live append works",
+        socket.handlerCount("clubChat:message") === 1 &&
+        drawer4.clubMessages.some(
+            (m) => m.id === "club-club-a-5") &&
+        allText(drawer4.panes.club).includes("after close"));
+
+    // Empty state: first live line replaces the placeholder.
+    history = [];
+    await drawer4.refreshClub();
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-6", "first live"));
+    check("I11 first live line replaces the empty state",
+        allText(drawer4.panes.club).includes("first live") &&
+        !allText(drawer4.panes.club)
+            .includes("No messages yet"));
+    drawer4.close();
+}
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

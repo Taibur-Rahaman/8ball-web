@@ -33,6 +33,12 @@
 //      reports via ChatClient.reportClubMessage, hidden
 //      removes the line at once, refusals surface in Global
 //      Chat's words.
+//   K  Club-chat live message (Step 195): refresh binds
+//      one clubChat:message handler; the event appends
+//      node-level (draft/scroll survive, no refetch),
+//      deduped by id against history and the author's
+//      refetch; another club / junk ignored; close()
+//      removes the handler; re-entry rebinds once.
 //   J  Club-chat live hide (Step 191): refresh binds one
 //      clubChat:messageHidden handler and joins my club's
 //      room once; the event removes the line live without
@@ -1623,6 +1629,210 @@ section("J. club-chat live hide announce (Step 191)");
     check("J14 main3d wires getSocket into ClubsView",
         /new ClubsView\(\{[\s\S]*?getSocket: \(\) => network\.socket,/.test(main));
 }
+
+// ============================================================
+section("K. club-chat live message announce (Step 195)");
+// ============================================================
+
+{
+    const chat = {
+        ok: true,
+        messages: [
+            { id: "club-club-a-1", username: "MePlayer",
+              body: "my own line", kind: "message" },
+            { id: "club-club-a-2", username: "PlayerTwo",
+              body: "history line", kind: "message" }
+        ],
+        slowMode: false
+    };
+    const makeSocket = () => {
+        const socket = {
+            handlers: new Map(),
+            emitted: [],
+            on(event, fn) {
+                const list = socket.handlers.get(event) || [];
+                list.push(fn);
+                socket.handlers.set(event, list);
+            },
+            off(event, fn) {
+                const list = (socket.handlers.get(event) || [])
+                    .filter((f) => f !== fn);
+                socket.handlers.set(event, list);
+            },
+            emit(event, payload) {
+                socket.emitted.push({ event, payload });
+            },
+            fire(event, payload) {
+                for (const fn of
+                        socket.handlers.get(event) || []) {
+                    fn(payload);
+                }
+            },
+            handlerCount(event) {
+                return (socket.handlers.get(event) || []).length;
+            },
+            sent(event) {
+                return socket.emitted.filter(
+                    (e) => e.event === event);
+            }
+        };
+        return socket;
+    };
+    const liveMsg = (id, body, extra = {}) => ({
+        clubId: "club-a",
+        message: {
+            id, username: "PlayerTwo", body,
+            kind: "message",
+            createdAt: "2026-12-19T10:00:00.000Z",
+            featuredBadge: null, ...extra
+        }
+    });
+
+    const socket = makeSocket();
+    const client = makeClubsClient({ chat });
+    const view = new ClubsView({
+        ws5Client: client,
+        getCurrentUsername: () => "MePlayer",
+        getSocket: () => socket,
+        document: makeDocument()
+    });
+    await view.refresh();
+    await view.refresh();
+    check("K1 refresh binds exactly one message handler",
+        socket.handlerCount("clubChat:message") === 1 &&
+        socket.handlerCount("clubChat:messageHidden") === 1);
+
+    socket.fire("clubChat:message",
+        { ...liveMsg("club-club-a-9", "other club"),
+          clubId: "club-b" });
+    socket.fire("clubChat:message", {});
+    socket.fire("clubChat:message", null);
+    socket.fire("clubChat:message",
+        { clubId: "club-a", message: { body: "no id" } });
+    socket.fire("clubChat:message",
+        { clubId: "club-a", message: { id: "x-1" } });
+    check("K2 another club / junk appends nothing",
+        view.chatMessages.length === 2 &&
+        !allText(view.element).includes("other club"));
+
+    // Live append: node-level, draft + scroll survive, no
+    // refetch, adversarial fields dropped, body as text.
+    const inputBefore = view.chatInput;
+    view.chatInput.value = "draft not sent";
+    view._chatListEl.scrollTop = 42;
+    view._chatListEl.clientHeight = 100;
+    view._chatListEl.scrollHeight = 1000;
+    const fetchesBefore = client.calls
+        .filter((c) => c.startsWith("getClubChat")).length;
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-3", "<b>live hello</b>", {
+            userId: "u-secret", balance: "WALLET-999",
+            hiddenPoint: "HIDDEN-999" }));
+    const afterLive = allText(view.element);
+    check("K3 the live line appends at once, as text",
+        afterLive.includes("<b>live hello</b>") &&
+        view.chatMessages.length === 3 &&
+        view.chatMessages.at(-1).id === "club-club-a-3");
+    check("K4 only public fields are stored or rendered",
+        Object.keys(view.chatMessages.at(-1)).sort().join() ===
+            "body,createdAt,featuredBadge,id,kind,username" &&
+        !afterLive.includes("WALLET-999") &&
+        !afterLive.includes("HIDDEN-999") &&
+        !afterLive.includes("u-secret"));
+    check("K5 append is node-level: no refetch, draft, " +
+        "compose node and scroll untouched",
+        client.calls.filter((c) =>
+            c.startsWith("getClubChat")).length ===
+            fetchesBefore &&
+        view.chatInput === inputBefore &&
+        view.chatInput.value === "draft not sent" &&
+        view._chatListEl.scrollTop === 42);
+    check("K6 the live row carries Report/Block like history",
+        allText(view._chatNodes.get("club-club-a-3"))
+            .includes("Report") &&
+        allText(view._chatNodes.get("club-club-a-3"))
+            .includes("Block"));
+
+    // Dedupe: same live event again, and a history id.
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-3", "<b>live hello</b>"));
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-2", "history line"));
+    check("K7 repeat / already-fetched ids never double",
+        view.chatMessages.length === 3 &&
+        view.chatMessages.filter(
+            (m) => m.id === "club-club-a-3").length === 1);
+
+    // Author race: my live line lands first, then the
+    // post-response refetch serves it in history - still
+    // exactly one copy after the refresh render.
+    socket.fire("clubChat:message", {
+        clubId: "club-a",
+        message: { id: "club-club-a-4", username: "MePlayer",
+            body: "mine live", kind: "message",
+            createdAt: null, featuredBadge: null }
+    });
+    chat.messages = [...chat.messages,
+        { id: "club-club-a-3", username: "PlayerTwo",
+          body: "<b>live hello</b>", kind: "message" },
+        { id: "club-club-a-4", username: "MePlayer",
+          body: "mine live", kind: "message" }];
+    await view.refresh();
+    check("K8 live-then-refetch keeps one copy of each",
+        view.chatMessages.filter(
+            (m) => m.id === "club-club-a-4").length === 1 &&
+        view.chatMessages.filter(
+            (m) => m.id === "club-club-a-3").length === 1 &&
+        socket.handlerCount("clubChat:message") === 1);
+
+    // close(): handler removed, later events append
+    // nothing; re-entry rebinds exactly once.
+    view.close();
+    check("K9 close removes the message handler",
+        socket.handlerCount("clubChat:message") === 0 &&
+        socket.handlerCount("clubChat:messageHidden") === 0);
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-5", "after close"));
+    check("K10 after close, a live event appends nothing",
+        !view.chatMessages.some(
+            (m) => m.id === "club-club-a-5"));
+    await view.refresh();
+    socket.fire("clubChat:message",
+        liveMsg("club-club-a-5", "after close"));
+    check("K11 re-entry rebinds once, live append works",
+        socket.handlerCount("clubChat:message") === 1 &&
+        view.chatMessages.some(
+            (m) => m.id === "club-club-a-5") &&
+        allText(view.element).includes("after close"));
+
+    // Empty state: first live line replaces the placeholder.
+    const socket2 = makeSocket();
+    const emptyView = new ClubsView({
+        ws5Client: makeClubsClient({
+            chat: { ok: true, messages: [], slowMode: false } }),
+        getCurrentUsername: () => "MePlayer",
+        getSocket: () => socket2,
+        document: makeDocument()
+    });
+    await emptyView.refresh();
+    socket2.fire("clubChat:message",
+        liveMsg("club-club-a-1", "first live"));
+    check("K12 first live line replaces the empty state",
+        allText(emptyView.element).includes("first live") &&
+        !allText(emptyView.element)
+            .includes("No messages yet"));
+
+    // The live list keeps history's last-50 bound.
+    for (let i = 0; i < 55; i += 1) {
+        socket2.fire("clubChat:message",
+            liveMsg(`club-club-a-bulk-${i}`, `bulk ${i}`));
+    }
+    check("K13 live appends cap at the last 50",
+        emptyView.chatMessages.length === 50 &&
+        emptyView.chatMessages.at(-1).body === "bulk 54" &&
+        !allText(emptyView.element).includes("first live"));
+}
+
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 

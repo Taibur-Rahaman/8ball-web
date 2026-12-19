@@ -35,8 +35,10 @@ import {
 } from "../services/NotificationService.js";
 import { announceNotification }
     from "../net/notificationNotifier.js";
-import { announceClubMessageHidden }
-    from "../net/clubChatNotifier.js";
+import {
+    announceClubMessage,
+    announceClubMessageHidden
+} from "../net/clubChatNotifier.js";
 
 /**
  * Notify every member of the challenged club (Wave 13).
@@ -233,13 +235,32 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
     router.get("/:id/chat", guarded((req) =>
         clubs.listChat(req.params.id, req.userId)));
 
-    router.post("/:id/chat", guarded((req) => {
+    // Post one club-chat message. An accepted message is
+    // announced live to the club's socket room (Step 195 -
+    // the Global Chat pattern, scoped to members): the
+    // notifier re-verifies membership per socket at emit
+    // time and skips a viewer who blocked the author, so
+    // only still-members who have not blocked the author
+    // hear it. The author id is the token's subject, passed
+    // internally for the block check only - the payload is
+    // the public message shape, no user id. A missed
+    // announce never fails the post: history on next entry
+    // is the delivery path it always was.
+    router.post("/:id/chat", guarded(async (req) => {
 
         if (!req.body || typeof req.body.text !== "string") {
             return { ok: false, error: "INVALID_MESSAGE" };
         }
 
-        return clubs.postChat(req.params.id, req.userId, req.body.text);
+        const result = await clubs.postChat(
+            req.params.id, req.userId, req.body.text);
+
+        if (result && result.ok && result.message) {
+            announceClubMessage(req.params.id, result.message,
+                { authorUserId: req.userId });
+        }
+
+        return result;
 
     }));
 
