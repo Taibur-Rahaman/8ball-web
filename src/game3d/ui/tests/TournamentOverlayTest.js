@@ -514,12 +514,18 @@ section("E. it is not a view, and does not become one");
     // nothing to do with tournaments, not an overlay view.
     // 2026-12-15: SETTINGS (orientation/sound/vibration/
     // watch opt-out, client changes section 2) - same.
+    // 2026-12-20: ADMIN_REPORTS (Step 203 admin reports UI) - a
+    // deliberate admin view with nothing to do with tournaments,
+    // not an overlay view. Run75 flagged it as unexpected here
+    // because Step 203 added the view without re-baselining this
+    // pin; admitted deliberately in Step 205.
     const KNOWN_VIEWS = [
         "LOGIN", "LOBBY", "SEARCHING", "MATCH", "RESULT",
         "PROFILE", "LEADERBOARD", "FRIENDS", "WALLET",
         "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
         "SEASONS", "CLUBS", "REPLAYS", "COACH", "NOTIFICATIONS", "AFFILIATE", // COACH added 15 Dec 2026 (coach/drills entry), not for the overlay
-        "SETTINGS", "SHOP", "VENUES" // SHOP Wave24-B, VENUES Wave 26 (all-16 page) - neither for the overlay
+        "SETTINGS", "SHOP", "VENUES", // SHOP Wave24-B, VENUES Wave 26 (all-16 page) - neither for the overlay
+        "ADMIN_REPORTS" // Step 203 admin reports UI, 2026-12-20 - not for the overlay
     ];
 
     const unexpected = viewNames.filter(
