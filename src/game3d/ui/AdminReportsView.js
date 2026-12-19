@@ -3,8 +3,10 @@
 // ============================================================
 //
 // Read-only staff surface for Step 201's queue:
-//   GET /api/chat/admin/reports?limit=
-// (Global + club merged, most distinct reporters first).
+//   GET /api/chat/admin/reports?limit=&offset=&scope=
+// (Global + club merged, most distinct reporters first;
+// Step 207 adds the All/Global/Club filter and Load more
+// paging over that merged queue).
 //
 // ---- THE SERVER IS THE AUTHORITY ----
 // The route sits behind PLATFORM_ADMIN; this view only draws
@@ -59,6 +61,11 @@ const CSS = `
 .p3d-admin-reports__hidden { color: #FF7A7A; }
 .p3d-admin-reports__state { margin: 18px 0; color: #A3AC9C; }
 .p3d-admin-reports__state--bad { color: #FF7A7A; }
+.p3d-admin-reports__filters { display: flex; gap: 8px;
+    flex-wrap: wrap; margin: 10px 0; }
+.p3d-admin-reports__filter--active { outline: 2px solid
+    rgba(198,255,90,0.8); }
+.p3d-admin-reports__more { margin: 14px 0; }
 `;
 
 function ensureStyle(doc) {
@@ -82,6 +89,22 @@ export function scopeLabel(report) {
     return "Global";
 }
 
+/** Scope filter vocabulary (Step 207); garbled is "all". */
+export const ADMIN_REPORT_SCOPES =
+    Object.freeze(["all", "global", "club"]);
+
+export function normalizeAdminReportScope(scope) {
+    return ADMIN_REPORT_SCOPES.includes(scope)
+        ? scope : "all";
+}
+
+/** Dedupe identity for one row across pages (Step 207). */
+export function adminReportKey(report) {
+    if (!report || typeof report !== "object") return null;
+    return `${report.scope || "global"}:` +
+        `${report.clubId ?? ""}:${report.id ?? ""}`;
+}
+
 /** True when a client result is the server refusing us. */
 export function isRefused(result) {
     return Boolean(result) && !result.ok &&
@@ -95,25 +118,41 @@ export default class AdminReportsView {
     /**
      * @param {object} options
      * @param {object} options.chatClient - ChatClient (or a
-     *   double with listAdminReports(limit))
+     *   double with listAdminReports(limit, offset, scope))
      * @param {Function} [options.onBack]
      * @param {object} [options.document]
+     * @param {number} [options.pageSize] - rows per page
+     *   (default 50, clamped 1..100 like the server)
      */
     constructor(options = {}) {
         const {
             chatClient = null,
             onBack = null,
+            pageSize = 50,
             document: doc = (typeof document !== "undefined"
                 ? document : null)
         } = options;
         this.client = chatClient;
         this.onBack = onBack;
         this.doc = doc;
+        this.pageSize = Math.min(100, Math.max(1,
+            Number.parseInt(pageSize, 10) || 50));
         this.reports = [];
+        this.scope = "all";
+        // Raw rows fetched from the server in this filter -
+        // the next page's offset, even if dedupe dropped a
+        // repeated row from what is rendered.
+        this.offset = 0;
+        this.hasMore = false;
+        this.loadingMore = false;
+        this.moreError = false;
+        this._generation = 0;
         this.state = "idle"; // idle|loading|ready|refused|error
         this.element = null;
         this.backButton = null;
         this.refreshButton = null;
+        this.loadMoreButton = null;
+        this.scopeButtons = {};
         if (this.doc) {
             ensureStyle(this.doc);
             this.element = this._el("div", "p3d-admin-reports");
@@ -132,28 +171,119 @@ export default class AdminReportsView {
         return node;
     }
 
-    /** Fetch the queue; never throws. Returns the result. */
-    async refresh() {
-        this.state = "loading";
-        this._render();
-        let result = null;
+    async _fetchPage(offset, scope) {
         try {
-            result = this.client &&
+            return this.client &&
                 typeof this.client.listAdminReports === "function"
-                ? await this.client.listAdminReports()
+                ? await this.client.listAdminReports(
+                    this.pageSize, offset, scope)
                 : { ok: false, reason: "NO_CLIENT" };
         } catch {
-            result = { ok: false, reason: "NETWORK" };
+            return { ok: false, reason: "NETWORK" };
+        }
+    }
+
+    _pageHasMore(result, rawCount) {
+        return typeof result.hasMore === "boolean"
+            ? result.hasMore
+            : rawCount >= this.pageSize;
+    }
+
+    /**
+     * Fetch the first page of the current scope filter,
+     * resetting any loaded pages; never throws.
+     */
+    async refresh() {
+        const generation = ++this._generation;
+        const scope = this.scope;
+        this.state = "loading";
+        this.loadingMore = false;
+        this.moreError = false;
+        this._render();
+        const result = await this._fetchPage(0, scope);
+        if (generation !== this._generation) {
+            return result; // a newer refresh/filter won
         }
         if (!result || !result.ok) {
             this.reports = [];
+            this.offset = 0;
+            this.hasMore = false;
             this.state = isRefused(result) ? "refused" : "error";
             this._render();
             return result;
         }
-        this.reports = Array.isArray(result.reports)
+        const rows = Array.isArray(result.reports)
             ? result.reports : [];
+        const seen = new Set();
+        this.reports = rows.filter((report) => {
+            const key = adminReportKey(report);
+            if (key === null || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+        this.offset = rows.length;
+        this.hasMore = this._pageHasMore(result, rows.length);
         this.state = "ready";
+        this._render();
+        return result;
+    }
+
+    /** Switch the All/Global/Club filter; resets paging. */
+    async setScope(scope) {
+        const next = normalizeAdminReportScope(scope);
+        if (next === this.scope && this.state === "ready") {
+            return null;
+        }
+        this.scope = next;
+        return this.refresh();
+    }
+
+    /**
+     * Append the next page of the current filter without
+     * duplicates; a failure keeps the loaded rows and the
+     * button, so it can be retried. Never throws.
+     */
+    async loadMore() {
+        if (this.state !== "ready" || !this.hasMore ||
+                this.loadingMore) {
+            return null;
+        }
+        const generation = this._generation;
+        const scope = this.scope;
+        const offset = this.offset;
+        this.loadingMore = true;
+        this.moreError = false;
+        this._render();
+        const result = await this._fetchPage(offset, scope);
+        if (generation !== this._generation ||
+                scope !== this.scope) {
+            return result; // filter/refresh moved on
+        }
+        this.loadingMore = false;
+        if (!result || !result.ok) {
+            this.moreError = true;
+            if (isRefused(result)) {
+                this.reports = [];
+                this.offset = 0;
+                this.hasMore = false;
+                this.state = "refused";
+            }
+            this._render();
+            return result;
+        }
+        const rows = Array.isArray(result.reports)
+            ? result.reports : [];
+        const seen = new Set(
+            this.reports.map(adminReportKey));
+        for (const report of rows) {
+            const key = adminReportKey(report);
+            if (key !== null && !seen.has(key)) {
+                seen.add(key);
+                this.reports.push(report);
+            }
+        }
+        this.offset = offset + rows.length;
+        this.hasMore = this._pageHasMore(result, rows.length);
         this._render();
         return result;
     }
@@ -228,6 +358,31 @@ export default class AdminReportsView {
             "Admin only, read-only. Most-reported first. " +
             "Acting on a report still means admin mute."));
 
+        const filters = el("div",
+            "p3d-admin-reports__filters");
+        this.scopeButtons = {};
+        for (const [scope, label] of [["all", "All"],
+                ["global", "Global"], ["club", "Club"]]) {
+            const active = this.scope === scope;
+            const button = el("button",
+                "b q p3d-admin-reports__filter" +
+                (active
+                    ? " p3d-admin-reports__filter--active"
+                    : ""), label);
+            button.type = "button";
+            button.disabled = this.state === "loading" ||
+                this.loadingMore;
+            if (typeof button.setAttribute === "function") {
+                button.setAttribute("aria-pressed",
+                    active ? "true" : "false");
+            }
+            button.addEventListener("click",
+                () => this.setScope(scope));
+            this.scopeButtons[scope] = button;
+            filters.appendChild(button);
+        }
+        this.element.appendChild(filters);
+
         if (this.state === "loading" || this.state === "idle") {
             this.element.appendChild(el("div",
                 "p3d-admin-reports__state",
@@ -253,12 +408,31 @@ export default class AdminReportsView {
             this.element.appendChild(el("div",
                 "p3d-admin-reports__state",
                 "No reported messages."));
-            return;
-        }
-        for (const report of this.reports) {
-            if (report && typeof report === "object") {
-                this.element.appendChild(this._row(report));
+        } else {
+            for (const report of this.reports) {
+                if (report && typeof report === "object") {
+                    this.element.appendChild(
+                        this._row(report));
+                }
             }
+        }
+        if (this.moreError) {
+            this.element.appendChild(el("div",
+                "p3d-admin-reports__state " +
+                "p3d-admin-reports__state--bad",
+                "More reported messages could not be " +
+                "loaded. Tap Load more to try again."));
+        }
+        this.loadMoreButton = null;
+        if (this.hasMore) {
+            this.loadMoreButton = el("button",
+                "b q p3d-admin-reports__more",
+                this.loadingMore ? "Loading…" : "Load more");
+            this.loadMoreButton.type = "button";
+            this.loadMoreButton.disabled = this.loadingMore;
+            this.loadMoreButton.addEventListener("click",
+                () => this.loadMore());
+            this.element.appendChild(this.loadMoreButton);
         }
     }
 }

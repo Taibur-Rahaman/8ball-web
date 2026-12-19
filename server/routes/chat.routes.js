@@ -5,7 +5,9 @@ import pool from "../config/database.js";
 import { announceChatMessage, announceMessageHidden, announceSlowMode } from "../net/chatNotifier.js";
 import {
     compareReportedMessages,
-    normalizeReportReviewLimit
+    normalizeReportReviewLimit,
+    normalizeReportReviewOffset,
+    normalizeReportReviewScope
 } from "../services/ChatService.js";
 
 // ============================================================
@@ -24,10 +26,12 @@ import {
 //   POST /api/chat/admin/slow-mode { enabled } - admin toggle
 //   POST /api/chat/admin/mute      { userId, minutes } - admin
 //   POST /api/chat/admin/unmute    { userId } - admin
-//   GET  /api/chat/admin/reports?limit= - admin, read-only
+//   GET  /api/chat/admin/reports?limit=&offset=&scope=
+//                                - admin, read-only
 //                                  reported-messages review
 //                                  queue, Global + club
-//                                  merged (Step 201)
+//                                  merged (Step 201;
+//                                  paging/scope Step 207)
 //
 // Every route is behind authenticate and acts for req.userId,
 // the verified token's subject. No player route reads a user
@@ -305,41 +309,62 @@ export function createChatRouter(
     // ephemeral in-memory) never had. PLATFORM_ADMIN only,
     // the same guard as admin mute. Read-only - there is no
     // unhide/delete/dismiss action here, deliberately.
-    // Each half is fetched at the full bounded limit (the
-    // top page could come entirely from one scope), then
-    // merged, ordered most-reports-first then most-recent
-    // (compareReportedMessages), and sliced to the limit.
-    // The limit clamps like the neighbouring list reads
-    // (default 50, max 100; garbled reads as default).
-    // Rows are the hand-built allowlist shape: no reporter
-    // or author id, no email/balance/hidden point. Without
-    // a clubService (bare test wiring) the club half is
-    // empty - fail-closed, never invented rows. Club
-    // reports remain ephemeral (lost on restart).
+    // Pagination + scope (Step 207): limit (default 50,
+    // max 100), offset (default 0, max 10000) and scope
+    // (all|global|club) all clamp/normalise like the
+    // neighbouring list reads - a garbled value reads as
+    // its default, never a 400, never unbounded. Paging is
+    // over the MERGED sorted queue, not per source: each
+    // in-scope half is fetched at offset+limit+1 (a page
+    // could come entirely from one scope, and the +1 row
+    // proves hasMore without an expensive total count),
+    // then merged, ordered most-reports-first then
+    // most-recent (compareReportedMessages), and sliced
+    // [offset, offset+limit). A scope filter fetches only
+    // that half. Rows are the hand-built allowlist shape:
+    // no reporter or author id, no email/balance/hidden
+    // point. Without a clubService (bare test wiring) the
+    // club half is empty - fail-closed, never invented
+    // rows. Club reports remain ephemeral (lost on
+    // restart). Response keeps { success, reports, limit }
+    // and adds { offset, scope, hasMore }.
     router.get(
         "/admin/reports",
         requirePlatformAdmin({
             check: (userId) => isPlatformAdmin(userId, { db })
         }),
         guarded(async (req, res) => {
+            const query = req.query || {};
             const limit = normalizeReportReviewLimit(
-                req.query && req.query.limit);
-            const global =
-                await chatService.listReportedMessages(
-                    { limit });
-            const club = clubService &&
+                query.limit);
+            const offset = normalizeReportReviewOffset(
+                query.offset);
+            const scope = normalizeReportReviewScope(
+                query.scope);
+            const fetchLimit = offset + limit + 1;
+            const global = scope === "club"
+                ? { reports: [] }
+                : await chatService.listReportedMessages(
+                    { fetchLimit });
+            const club = scope !== "global" && clubService &&
                     typeof clubService
                         .listReportedChatMessages ===
                         "function"
                 ? await clubService
-                    .listReportedChatMessages({ limit })
+                    .listReportedChatMessages({ fetchLimit })
                 : { reports: [] };
-            const reports = [
+            const merged = [
                 ...(global.reports || []),
                 ...(club.reports || [])
-            ].sort(compareReportedMessages).slice(0, limit);
+            ].sort(compareReportedMessages);
+            const reports = merged.slice(
+                offset, offset + limit);
+            const hasMore = merged.length > offset + limit;
             res.set("Cache-Control", "no-store");
-            return res.json({ success: true, reports, limit });
+            return res.json({
+                success: true, reports, limit,
+                offset, scope, hasMore
+            });
         })
     );
 

@@ -12,6 +12,10 @@
 //   D  nav gating: drawer entry hidden by default, revealed
 //      only by setAdminReportsVisible(true), routes
 //      "admin-reports"
+//   F  paging/filter (Step 207): Load more appends without
+//      duplicates, scope filter resets, refresh resets,
+//      load-more failure keeps rows + retry, adversarial
+//      page-2 fields never render
 //   E  wiring pins: VIEW name, ChatClient endpoint, main3d
 //      register/route/probe, no innerHTML in the view
 //
@@ -20,7 +24,8 @@
 import fs from "node:fs";
 
 import AdminReportsView, {
-    scopeLabel, isRefused
+    scopeLabel, isRefused, normalizeAdminReportScope,
+    adminReportKey
 } from "../AdminReportsView.js";
 import NavDrawer from "../NavDrawer.js";
 import { VIEW, isView } from "../ViewState.js";
@@ -150,10 +155,17 @@ const PAYLOAD = {
         !text.includes("SENTINEL_POINT"));
     const labels = buttons(view.element)
         .map((b) => String(b.textContent));
-    check("B8 read-only: only Refresh/Back controls",
-        labels.length === 2 &&
+    // Step 207 (2026-12-20) re-baseline: the scope filter
+    // adds All/Global/Club; still no action control and no
+    // Load more when the payload says hasMore is absent.
+    check("B8 read-only: Refresh/Back + scope filter only",
+        labels.length === 5 &&
         labels.includes("Refresh") &&
-        labels.includes("Back"),
+        labels.includes("Back") &&
+        labels.includes("All") &&
+        labels.includes("Global") &&
+        labels.includes("Club") &&
+        !labels.includes("Load more"),
         labels.join(","));
     check("B9 two rows rendered",
         findByClass(view.element,
@@ -245,6 +257,139 @@ section("D nav gating");
         drawer._adminSection.className.includes("--hidden"));
 }
 
+// ---- F: paging + scope filter (Step 207) ----
+section("F paging/filter");
+check("F1 scope normalising",
+    normalizeAdminReportScope("club") === "club" &&
+    normalizeAdminReportScope("banana") === "all" &&
+    normalizeAdminReportScope(undefined) === "all");
+check("F2 dedupe key separates scope/club/id",
+    adminReportKey({ scope: "global", id: 1 }) !==
+        adminReportKey({ scope: "club", clubId: 9, id: 1 }) &&
+    adminReportKey({ scope: "club", clubId: 9, id: 1 }) ===
+        adminReportKey({ scope: "club", clubId: 9, id: 1 }));
+{
+    const row = (scope, id, body, extra = {}) => ({
+        scope, id, body, username: "u" + id, kind: "TEXT",
+        createdAt: "2026-12-20T00:00:00Z", reportCount: 1,
+        reasons: [], hidden: false, hiddenAt: null,
+        ...(scope === "club" ? { clubId: 7 } : {}), ...extra
+    });
+    const calls = [];
+    let failNextMore = false;
+    const pages = {
+        "all:0": { ok: true, hasMore: true, reports: [
+            row("global", 1, "g-one"),
+            row("club", 1, "c-one")] },
+        // Page 2 repeats c-one (queue moved) and carries an
+        // adversarial field that must never render.
+        "all:2": { ok: true, hasMore: true, reports: [
+            row("club", 1, "c-one"),
+            row("global", 2, "g-two",
+                { reporterId: "SENTINEL_PAGE2" })] },
+        "all:4": { ok: true, hasMore: false, reports: [
+            row("global", 3, "g-three")] },
+        "club:0": { ok: true, hasMore: false, reports: [
+            row("club", 1, "c-one")] },
+        "global:0": { ok: true, hasMore: false, reports: [
+            row("global", 1, "g-one"),
+            row("global", 2, "g-two")] }
+    };
+    const view = new AdminReportsView({
+        chatClient: {
+            listAdminReports: async (limit, offset, scope) => {
+                calls.push([limit, offset, scope]);
+                if (failNextMore && offset > 0) {
+                    failNextMore = false;
+                    return { ok: false, reason: "NETWORK" };
+                }
+                return pages[`${scope}:${offset}`] ||
+                    { ok: true, hasMore: false, reports: [] };
+            }
+        },
+        pageSize: 2,
+        document: makeDocument()
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await view.refresh();
+    check("F3 first page fetched with limit/offset/scope",
+        JSON.stringify(calls[0]) === "[2,0,\"all\"]" &&
+        view.reports.length === 2 && view.hasMore === true &&
+        view.loadMoreButton !== null &&
+        String(view.loadMoreButton.textContent) ===
+            "Load more",
+        JSON.stringify(calls));
+    view.loadMoreButton.click();
+    await tick();
+    check("F4 load more appends, duplicate dropped",
+        view.reports.map((r) => r.body).join("|") ===
+            "g-one|c-one|g-two" &&
+        view.offset === 4 && view.hasMore === true,
+        view.reports.map((r) => r.body).join("|"));
+    check("F5 adversarial page-2 field never renders",
+        !allText(view.element).includes("SENTINEL_PAGE2"));
+    failNextMore = true;
+    await view.loadMore();
+    check("F6 load-more failure keeps rows + retry button",
+        view.state === "ready" && view.reports.length === 3 &&
+        view.hasMore === true && view.loadMoreButton !== null &&
+        allText(view.element).includes("could not be"));
+    await view.loadMore();
+    check("F7 retry appends last page, button goes away",
+        view.reports.map((r) => r.body).join("|") ===
+            "g-one|c-one|g-two|g-three" &&
+        view.hasMore === false &&
+        view.loadMoreButton === null);
+    const callsBeforeNoop = calls.length;
+    await view.loadMore();
+    check("F8 loadMore with hasMore false is a no-op",
+        calls.length === callsBeforeNoop);
+    view.scopeButtons.club.click();
+    await tick();
+    check("F9 club filter resets to club page 1",
+        view.scope === "club" &&
+        view.reports.map((r) => r.body).join("|") === "c-one" &&
+        view.offset === 1 && view.hasMore === false &&
+        view.scopeButtons.club.getAttribute("aria-pressed") ===
+            "true" &&
+        view.scopeButtons.all.getAttribute("aria-pressed") ===
+            "false",
+        JSON.stringify(calls[calls.length - 1]));
+    view.scopeButtons.global.click();
+    await tick();
+    check("F10 global filter resets to global page 1",
+        view.scope === "global" &&
+        view.reports.every((r) => r.scope === "global") &&
+        view.reports.length === 2);
+    await view.setScope("all");
+    await view.loadMore();
+    check("F11 back to all + load more again",
+        view.scope === "all" && view.reports.length === 3);
+    await view.refresh();
+    check("F12 refresh resets paging to first page",
+        view.reports.length === 2 && view.offset === 2 &&
+        JSON.stringify(calls[calls.length - 1]) ===
+            "[2,0,\"all\"]",
+        JSON.stringify(calls[calls.length - 1]));
+    const refusedMore = new AdminReportsView({
+        chatClient: {
+            listAdminReports: async (limit, offset) =>
+                offset === 0
+                    ? { ok: true, hasMore: true, reports: [
+                        row("global", 1, "g-one")] }
+                    : { ok: false, status: 403,
+                        reason: "NOT_PLATFORM_ADMIN" }
+        },
+        pageSize: 1,
+        document: makeDocument()
+    });
+    await refusedMore.refresh();
+    await refusedMore.loadMore();
+    check("F13 refused load-more lands in refused state",
+        refusedMore.state === "refused" &&
+        refusedMore.reports.length === 0);
+}
+
 // ---- E: wiring pins ----
 section("E wiring");
 check("E1 VIEW.ADMIN_REPORTS exists",
@@ -257,7 +402,9 @@ check("E3 view invents no action endpoint",
     !/method:\s*"(POST|PUT|DELETE|PATCH)"/.test(viewSrc));
 const clientSrc = read("../../../network/ChatClient.js");
 check("E4 ChatClient hits the Step 201 endpoint",
-    clientSrc.includes("/chat/admin/reports?limit="));
+    clientSrc.includes("/chat/admin/reports?limit=") &&
+    clientSrc.includes("&offset=") &&
+    clientSrc.includes("&scope="));
 const mainSrc = read("../../main3d.js");
 check("E5 main3d registers + routes the view",
     mainSrc.includes("VIEW.ADMIN_REPORTS, " +

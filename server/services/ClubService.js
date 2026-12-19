@@ -115,6 +115,7 @@ import ChatService, {
     CHAT_RETENTION_HOURS,
     compareReportedMessages,
     normalizeReportReviewLimit,
+    normalizeReportReviewFetchLimit,
     reportedMessageShape
 } from "./ChatService.js";
 import CoinsService from "./CoinsService.js";
@@ -1369,8 +1370,11 @@ export default class ClubService {
      * Ephemeral: reports live in the per-club in-memory
      * stores and are lost on restart, like club history.
      */
-    async listReportedChatMessages({ limit } = {}) {
-        const bounded = normalizeReportReviewLimit(limit);
+    async listReportedChatMessages(
+            { limit, fetchLimit } = {}) {
+        const bounded = fetchLimit === undefined
+            ? normalizeReportReviewLimit(limit)
+            : normalizeReportReviewFetchLimit(fetchLimit);
         const reports = [];
         for (const [clubId, chat] of this.chats.entries()) {
             const store = chat && chat.store;

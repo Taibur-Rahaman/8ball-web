@@ -136,11 +136,55 @@ export const CHAT_ADMIN_MUTE_MAX_MINUTES = 24 * 60;
 // limit reads as the default, never as unbounded.
 export const CHAT_REPORT_REVIEW_DEFAULT_LIMIT = 50;
 export const CHAT_REPORT_REVIEW_MAX_LIMIT = 100;
+// Step 207 (2026-12-20): pagination + scope filter over the
+// merged queue. Offset is bounded so one admin page can
+// never demand an unbounded merged fetch; scope is a closed
+// vocabulary. Garbled values read as the defaults (offset 0,
+// scope "all"), the same convention the limit already uses
+// - never a 400 for a read-only staff list, never unbounded.
+export const CHAT_REPORT_REVIEW_MAX_OFFSET = 10_000;
+export const CHAT_REPORT_REVIEW_SCOPES =
+    Object.freeze(["all", "global", "club"]);
+// Largest per-source fetch the merged paging probe may ask
+// for: the deepest page (max offset + max limit) plus the
+// one extra row that proves hasMore.
+export const CHAT_REPORT_REVIEW_MAX_FETCH =
+    CHAT_REPORT_REVIEW_MAX_OFFSET +
+    CHAT_REPORT_REVIEW_MAX_LIMIT + 1;
 
 /** Clamp a caller-supplied review-queue limit. Pure. */
 export function normalizeReportReviewLimit(limit) {
     return Math.min(CHAT_REPORT_REVIEW_MAX_LIMIT,
         Math.max(1, Number.parseInt(limit, 10) ||
+            CHAT_REPORT_REVIEW_DEFAULT_LIMIT));
+}
+
+/** Clamp a caller-supplied review-queue offset. Pure. */
+export function normalizeReportReviewOffset(offset) {
+    const parsed = Number.parseInt(offset, 10);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+        return 0;
+    }
+    return Math.min(CHAT_REPORT_REVIEW_MAX_OFFSET, parsed);
+}
+
+/** Normalise a review-queue scope; garbled reads "all". */
+export function normalizeReportReviewScope(scope) {
+    const value = typeof scope === "string"
+        ? scope.trim().toLowerCase() : "";
+    return CHAT_REPORT_REVIEW_SCOPES.includes(value)
+        ? value : "all";
+}
+
+/**
+ * Bound an internal per-source fetch for the merged paging
+ * probe (Step 207). Only the route passes fetchLimit, sized
+ * offset+limit+1 so the merged slice and hasMore are exact;
+ * it is still hard-bounded, never caller-unbounded. Pure.
+ */
+export function normalizeReportReviewFetchLimit(fetchLimit) {
+    return Math.min(CHAT_REPORT_REVIEW_MAX_FETCH,
+        Math.max(1, Number.parseInt(fetchLimit, 10) ||
             CHAT_REPORT_REVIEW_DEFAULT_LIMIT));
 }
 
@@ -947,13 +991,17 @@ export class ChatService {
      * it; this method trusts its caller, like adminMute.
      * Returns only messages with at least one report, in
      * compareReportedMessages order, bounded by the
-     * clamped limit. Read-only: no unhide/delete/dismiss
+     * clamped limit (or, Step 207, by the route's bounded
+     * fetchLimit paging probe). Read-only: no
+     * unhide/delete/dismiss
      * action exists here. A store without the review read
      * (a bare test double) answers empty rather than
      * inventing rows - fail-closed, never a fake queue.
      */
-    async listReportedMessages({ limit } = {}) {
-        const bounded = normalizeReportReviewLimit(limit);
+    async listReportedMessages({ limit, fetchLimit } = {}) {
+        const bounded = fetchLimit === undefined
+            ? normalizeReportReviewLimit(limit)
+            : normalizeReportReviewFetchLimit(fetchLimit);
         if (typeof this.store.listReportedMessages !==
                 "function") {
             return { reports: [], limit: bounded };

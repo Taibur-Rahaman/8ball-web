@@ -24,6 +24,11 @@
 //   * E  adversarial shape: no reporter id/username, no
 //        author user id, no email/balance/hidden point in
 //        any payload - even seeded with distinctive ids
+//   * P  paging/scope (Step 207): offset pages over the
+//        merged queue concatenate to the full set with no
+//        overlap, hasMore probe, scope=global/club filters,
+//        garbled offset/scope read as defaults, offset
+//        clamps, non-admin still refused with paging params
 //   * S  source: route declared behind requirePlatformAdmin,
 //        server.js wires clubService, no unhide/delete/
 //        dismiss action, no new migration
@@ -144,8 +149,13 @@ try {
         default: ChatService,
         PostgresChatStore,
         normalizeReportReviewLimit,
+        normalizeReportReviewOffset,
+        normalizeReportReviewScope,
+        normalizeReportReviewFetchLimit,
         CHAT_REPORT_REVIEW_DEFAULT_LIMIT,
-        CHAT_REPORT_REVIEW_MAX_LIMIT
+        CHAT_REPORT_REVIEW_MAX_LIMIT,
+        CHAT_REPORT_REVIEW_MAX_OFFSET,
+        CHAT_REPORT_REVIEW_MAX_FETCH
     } = await import("../services/ChatService.js");
     const { default: ClubService } =
         await import("../services/ClubService.js");
@@ -292,6 +302,35 @@ try {
             CHAT_REPORT_REVIEW_MAX_LIMIT &&
         CHAT_REPORT_REVIEW_MAX_LIMIT === 100);
 
+    check("D15 offset clamping (Step 207)",
+        normalizeReportReviewOffset(undefined) === 0 &&
+        normalizeReportReviewOffset("banana") === 0 &&
+        normalizeReportReviewOffset(-5) === 0 &&
+        normalizeReportReviewOffset("2") === 2 &&
+        normalizeReportReviewOffset(999_999) ===
+            CHAT_REPORT_REVIEW_MAX_OFFSET &&
+        CHAT_REPORT_REVIEW_MAX_OFFSET === 10_000);
+    check("D16 scope normalising: garbled reads all",
+        normalizeReportReviewScope(undefined) === "all" &&
+        normalizeReportReviewScope("banana") === "all" &&
+        normalizeReportReviewScope("GLOBAL") === "global" &&
+        normalizeReportReviewScope(" club ") === "club" &&
+        normalizeReportReviewScope("all") === "all");
+    check("D17 fetch probe is hard-bounded",
+        normalizeReportReviewFetchLimit(3) === 3 &&
+        normalizeReportReviewFetchLimit("banana") === 50 &&
+        normalizeReportReviewFetchLimit(999_999) ===
+            CHAT_REPORT_REVIEW_MAX_FETCH &&
+        CHAT_REPORT_REVIEW_MAX_FETCH === 10_101);
+    {
+        const fetched = await chatService
+            .listReportedMessages({ fetchLimit: 2 });
+        check("D18 service fetchLimit pages past page clamp",
+            fetched.reports.length === 2 &&
+            fetched.limit === 2 &&
+            fetched.reports[0].id === worstId);
+    }
+
     // A store without the review read answers empty.
     {
         const bare = new ChatService({ store: {} });
@@ -399,6 +438,15 @@ try {
         check("C9 club limit 1 returns only the worst row",
             one.reports.length === 1 &&
             one.reports[0].id === clubMsgId);
+    }
+
+    {
+        const fetched = await clubs
+            .listReportedChatMessages({ fetchLimit: 1 });
+        check("C10 club fetchLimit bounds the club half",
+            fetched.reports.length === 1 &&
+            fetched.limit === 1 &&
+            fetched.reports[0].id === clubMsgId);
     }
 
     // ========================================================
@@ -525,6 +573,131 @@ try {
                 globalOnly.body.reports.every(
                     (r) => r.scope === "global"),
                 JSON.stringify(globalOnly.body).slice(0, 200));
+
+            // ---- Step 207: pagination + scope filter ----
+            const keyOf = (r) =>
+                `${r.scope}:${r.clubId ?? ""}:${r.id}`;
+            const fullKeys = ok.body.reports.map(keyOf);
+            check("P1 default page carries paging metadata",
+                ok.body.offset === 0 && ok.body.scope === "all" &&
+                ok.body.hasMore === false);
+            const page1 = await call(
+                "/api/chat/admin/reports?limit=2&offset=0",
+                ADMIN_ID);
+            const page2 = await call(
+                "/api/chat/admin/reports?limit=2&offset=2",
+                ADMIN_ID);
+            const page3 = await call(
+                "/api/chat/admin/reports?limit=2&offset=4",
+                ADMIN_ID);
+            check("P2 page sizes + hasMore probe",
+                page1.body.reports.length === 2 &&
+                page1.body.hasMore === true &&
+                page1.body.offset === 0 &&
+                page2.body.reports.length === 2 &&
+                page2.body.hasMore === true &&
+                page2.body.offset === 2 &&
+                page3.body.reports.length === 1 &&
+                page3.body.hasMore === false &&
+                page3.body.offset === 4,
+                JSON.stringify([page1.body, page2.body,
+                    page3.body]).slice(0, 300));
+            const pagedKeys = [page1, page2, page3]
+                .flatMap((p) => p.body.reports.map(keyOf));
+            check("P3 pages concatenate to full set, no overlap",
+                JSON.stringify(pagedKeys) ===
+                    JSON.stringify(fullKeys) &&
+                new Set(pagedKeys).size === pagedKeys.length,
+                pagedKeys.join("|"));
+            check("P4 paged payload still allowlisted",
+                ![page1, page2, page3].some((p) =>
+                    hasForbiddenKey(p.body) ||
+                    [author.id, rep1.id].some((s) =>
+                        JSON.stringify(p.body).includes(s))));
+            const probe = await call(
+                "/api/chat/admin/reports?limit=1", ADMIN_ID);
+            check("P5 limit=1 probe still works, hasMore true",
+                probe.status === 200 &&
+                probe.body.reports.length === 1 &&
+                probe.body.hasMore === true &&
+                probe.body.limit === 1);
+            const beyond = await call(
+                "/api/chat/admin/reports?limit=2&offset=99",
+                ADMIN_ID);
+            check("P6 offset beyond end: empty, hasMore false",
+                beyond.status === 200 &&
+                beyond.body.reports.length === 0 &&
+                beyond.body.hasMore === false &&
+                beyond.body.offset === 99);
+            const globalScope = await call(
+                "/api/chat/admin/reports?scope=global",
+                ADMIN_ID);
+            const globalPage2 = await call(
+                "/api/chat/admin/reports" +
+                "?scope=global&limit=2&offset=2", ADMIN_ID);
+            check("P7 scope=global filters + pages Global only",
+                globalScope.body.scope === "global" &&
+                globalScope.body.reports.length === 3 &&
+                globalScope.body.reports.every(
+                    (r) => r.scope === "global") &&
+                globalScope.body.hasMore === false &&
+                globalPage2.body.reports.length === 1 &&
+                globalPage2.body.hasMore === false &&
+                globalPage2.body.reports[0].body ===
+                    globalScope.body.reports[2].body);
+            const clubScope = await call(
+                "/api/chat/admin/reports?scope=club", ADMIN_ID);
+            const clubPage2 = await call(
+                "/api/chat/admin/reports" +
+                "?scope=club&limit=1&offset=1", ADMIN_ID);
+            check("P8 scope=club filters + pages club only",
+                clubScope.body.scope === "club" &&
+                clubScope.body.reports.length === 2 &&
+                clubScope.body.reports.every(
+                    (r) => r.scope === "club" &&
+                        "clubId" in r) &&
+                clubPage2.body.reports.length === 1 &&
+                clubPage2.body.hasMore === false &&
+                clubPage2.body.reports[0].body ===
+                    clubScope.body.reports[1].body);
+            const badScope = await call(
+                "/api/chat/admin/reports?scope=banana",
+                ADMIN_ID);
+            const upperScope = await call(
+                "/api/chat/admin/reports?scope=GLOBAL",
+                ADMIN_ID);
+            check("P9 garbled scope reads all; case normalised",
+                badScope.status === 200 &&
+                badScope.body.scope === "all" &&
+                badScope.body.reports.length === 5 &&
+                upperScope.body.scope === "global" &&
+                upperScope.body.reports.length === 3);
+            const badOffset = await call(
+                "/api/chat/admin/reports?offset=banana",
+                ADMIN_ID);
+            const negOffset = await call(
+                "/api/chat/admin/reports?offset=-5", ADMIN_ID);
+            const hugeOffset = await call(
+                "/api/chat/admin/reports?offset=999999",
+                ADMIN_ID);
+            check("P10 garbled/negative offset 0; huge clamps",
+                badOffset.body.offset === 0 &&
+                badOffset.body.reports.length === 5 &&
+                negOffset.body.offset === 0 &&
+                hugeOffset.body.offset ===
+                    CHAT_REPORT_REVIEW_MAX_OFFSET &&
+                hugeOffset.body.reports.length === 0 &&
+                hugeOffset.body.hasMore === false);
+            const deniedPaged = await call(
+                "/api/chat/admin/reports" +
+                "?limit=2&offset=2&scope=club", REGULAR_ID);
+            const anonPaged = await call(
+                "/api/chat/admin/reports?scope=club");
+            check("P11 paging params do not weaken the guard",
+                deniedPaged.status === 403 &&
+                deniedPaged.body.error ===
+                    "NOT_PLATFORM_ADMIN" &&
+                anonPaged.status === 401);
         } finally {
             await new Promise((resolve) =>
                 server.close(resolve));

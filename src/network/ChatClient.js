@@ -107,11 +107,21 @@ const ChatClient = {
      *  messages review queue, Global + club merged, most
      *  distinct reporters first. The server refuses
      *  non-admins with 403 NOT_PLATFORM_ADMIN - that refusal
-     *  is also how the UI knows to keep the entry hidden. */
-    listAdminReports(limit = 50) {
+     *  is also how the UI knows to keep the entry hidden.
+     *  Step 207 paging/scope: listAdminReports(limit, offset,
+     *  scope) or listAdminReports({ limit, offset, scope });
+     *  the bare and limit-only calls (incl. the main3d
+     *  limit=1 probe) keep their exact meaning. The server
+     *  clamps/normalises every value. */
+    listAdminReports(limit = 50, offset = 0, scope = "all") {
+        if (limit && typeof limit === "object") {
+            ({ limit = 50, offset = 0, scope = "all" } = limit);
+        }
         return request(
             `/chat/admin/reports?limit=${
-                encodeURIComponent(limit)}`);
+                encodeURIComponent(limit)}` +
+            `&offset=${encodeURIComponent(offset)}` +
+            `&scope=${encodeURIComponent(scope)}`);
     },
 
     /** Admin only: slow mode on/off. */
