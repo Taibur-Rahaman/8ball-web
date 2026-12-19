@@ -40,6 +40,15 @@
 //
 // Run: node server/tests/ClubChatLiveMessageTest.js
 
+// Step 197 (2026-12-19): SEVER THE APPLICATION DATABASE FIRST.
+// This suite reaches server/config/database.js (through the
+// modules it imports) and creates no scratch database, so its
+// application pool was built from .env's DB_* - which the
+// runner hands every suite. No current path queries it;
+// severed, a future one fails locally instead of reaching
+// that server. (ApplicationPoolSeveranceTest R1.)
+import "./support/severApplicationDatabase.js";
+
 // Dummy token secrets for the route section (the
 // authenticate middleware reads them at import). Dummies
 // for this suite, never real secrets; process env only.
