@@ -4,6 +4,10 @@ import {
     isOwnChatMessage,
     shouldAutoScroll
 } from "./GlobalChatView.js";
+import {
+    holdClubRoom,
+    releaseClubRoom
+} from "./clubRoomMembership.js";
 
 // ============================================================
 // CLUBS VIEW (2026-12-13, WS5 UI)
@@ -65,7 +69,13 @@ import {
 // viewer server-side) and is appended node-level, deduped
 // by public id against history and the author's own
 // post-response refetch. Anyone who missed an announce
-// still catches up on the next history fetch. Own messages carry no
+// still catches up on the next history fetch. The room
+// itself is reference-counted across the surfaces sharing
+// this socket (Step 199, clubRoomMembership.js): closing
+// this view (or the chat drawer's club tab) leaves the
+// room only when it was the last surface holding it, so
+// the still-open surface keeps receiving live announces.
+// Own messages carry no
 // buttons (case-insensitive username, read at render time
 // via getCurrentUsername - the Step 184 rule; unknown
 // identity keeps them and the server refuses
@@ -685,9 +695,12 @@ export default class ClubsView {
      * Live message + auto-hide announces (Steps 191, 195).
      * Binds the clubChat:message and
      * clubChat:messageHidden handlers once per socket and
-     * keeps this client in exactly my club's room: join on
-     * entry / club change, leave the old room first, leave
-     * outright when no longer in a club. The join is only a
+     * holds exactly my club's room (Step 199 refcount,
+     * shared with the chat drawer's club tab on this
+     * socket): acquire on entry / club change, release the
+     * old room first, release outright when no longer in a
+     * club - the socket leaves a room only when its last
+     * holder releases. The join is only a
      * request - the server membership-gates it on the
      * verified handshake, so naming a club here grants
      * nothing. No socket (or a throwing getter) simply
@@ -727,25 +740,22 @@ export default class ClubsView {
         const clubId = this.myClub && this.myClub.id
             ? this.myClub.id
             : null;
-        if (this._joinedClubId &&
-            this._joinedClubId !== clubId) {
-            socket.emit("clubChat:leave",
-                { clubId: this._joinedClubId });
-        }
-        this._joinedClubId = clubId;
-        if (clubId) {
-            // Step 193: re-join on every sync. The join is
-            // idempotent server-side, and the chat drawer's
-            // club tab shares this socket (one room
-            // membership between both surfaces) and leaves
-            // the room when it closes - without re-joining
-            // here, that leave would strand this view
-            // outside the room until a club change.
-            socket.emit("clubChat:join", { clubId });
-        }
+        // Step 199: move this view's hold to my club's
+        // room through the shared refcount. A same-club
+        // sync only re-emits the idempotent join (Step 193
+        // reconnect recovery) and changes no count; a club
+        // change releases the old room before acquiring the
+        // new one, and that release leaves the socket's
+        // room only if no other surface still holds it.
+        this._joinedClubId = holdClubRoom(socket,
+            this._joinedClubId, clubId);
     }
 
-    /** Remove the live handlers and leave the room. */
+    /**
+     * Remove the live handlers and release this view's
+     * hold on the room (Step 199: the socket leaves only
+     * when the last holding surface releases).
+     */
     _unbindSocket() {
         const socket = this._boundSocket;
         if (socket && this._hideHandler &&
@@ -758,10 +768,8 @@ export default class ClubsView {
             socket.off("clubChat:message",
                 this._messageHandler);
         }
-        if (socket && this._joinedClubId &&
-            typeof socket.emit === "function") {
-            socket.emit("clubChat:leave",
-                { clubId: this._joinedClubId });
+        if (socket && this._joinedClubId) {
+            releaseClubRoom(socket, this._joinedClubId);
         }
         this._boundSocket = null;
         this._hideHandler = null;
@@ -770,9 +778,12 @@ export default class ClubsView {
     }
 
     /**
-     * Leave the screen: drop the live listeners and the
-     * club room so nothing leaks or duplicates across
-     * visits. refresh() on re-entry binds and joins again.
+     * Leave the screen: drop the live listeners and this
+     * view's hold on the club room so nothing leaks or
+     * duplicates across visits (the socket itself leaves
+     * only if no other surface still holds the room -
+     * Step 199). refresh() on re-entry binds and joins
+     * again.
      */
     close() {
         this._unbindSocket();

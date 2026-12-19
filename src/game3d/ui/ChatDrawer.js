@@ -3,6 +3,10 @@ import GlobalChatView, {
 } from "./GlobalChatView.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import {
+    holdClubRoom,
+    releaseClubRoom
+} from "./clubRoomMembership.js";
 
 // ============================================================
 // CHAT DRAWER + LOBBY CHAT BAR (Wave24-A, 2026-12-17)
@@ -22,7 +26,12 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 //              on my club's socket room and removes an
 //              auto-hidden line live, like ClubsView;
 //              Step 195: clubChat:message appends a new
-//              line live the same way, deduped by id
+//              line live the same way, deduped by id;
+//              Step 199: the club room is reference-
+//              counted across this tab and ClubsView (one
+//              shared socket), so closing either surface
+//              leaves the room only when it was the last
+//              holder and the other keeps receiving live
 //   Friends    friend list (FriendsClient) + private DMs
 //              (DirectMessageClient, /api/dm, migration
 //              078): conversation list with unread counts,
@@ -635,7 +644,9 @@ export default class ChatDrawer {
         this.isOpen = false;
         this.closeProfileCard();
         // Steps 193/195: drop the club live listeners and
-        // leave the room; re-entry (open/selectTab ->
+        // release this tab's hold on the room (Step 199:
+        // the socket leaves only if ClubsView is not still
+        // holding it); re-entry (open/selectTab ->
         // refreshClub) binds and joins again, exactly once.
         this._unbindClubSocket();
         this._paintOpen();
@@ -831,17 +842,18 @@ export default class ChatDrawer {
      * mirroring ClubsView Steps 191/195). Binds the
      * clubChat:message and clubChat:messageHidden
      * handlers once per socket and
-     * keeps this client in exactly my club's room: join on
-     * entry / club change, leave the old room first, leave
-     * outright when no longer in a club. The join is only a
+     * holds exactly my club's room (Step 199 refcount,
+     * shared with ClubsView on this socket): acquire on
+     * entry / club change, release the old room first,
+     * release outright when no longer in a club - the
+     * socket leaves a room only when its last holder
+     * releases, so closing either surface never strands
+     * the other outside the room. The join is only a
      * request - the server membership-gates it on the
      * verified handshake, so naming a club here grants
-     * nothing. The join is re-emitted on every sync: it is
-     * idempotent server-side, and this drawer shares one
-     * socket (and so one room membership) with ClubsView,
-     * whose close()/Back leaves the room - re-joining here
-     * is what stops either surface stranding the other
-     * outside the room. No socket (or a throwing getter)
+     * nothing. A same-club sync re-emits the idempotent
+     * join (reconnect recovery) and changes no count.
+     * No socket (or a throwing getter)
      * simply keeps the pre-live behaviour: the next
      * history fetch delivers new lines and excludes
      * hidden ones. A sync
@@ -884,17 +896,21 @@ export default class ChatDrawer {
         const clubId = this.club && this.club.id
             ? this.club.id
             : null;
-        if (this._joinedClubId && this._joinedClubId !== clubId) {
-            socket.emit("clubChat:leave",
-                { clubId: this._joinedClubId });
-        }
-        this._joinedClubId = clubId;
-        if (clubId) {
-            socket.emit("clubChat:join", { clubId });
-        }
+        // Step 199: move this tab's hold to my club's room
+        // through the shared refcount (see ClubsView): a
+        // same-club sync only re-emits the idempotent join,
+        // a club change releases the old room first, and
+        // that release leaves the socket's room only if no
+        // other surface still holds it.
+        this._joinedClubId = holdClubRoom(socket,
+            this._joinedClubId, clubId);
     }
 
-    /** Remove the live handlers and leave the room. */
+    /**
+     * Remove the live handlers and release this tab's hold
+     * on the room (Step 199: the socket leaves only when
+     * the last holding surface releases).
+     */
     _unbindClubSocket() {
         const socket = this._clubSocket;
         if (socket && this._clubHideHandler &&
@@ -907,10 +923,8 @@ export default class ChatDrawer {
             socket.off("clubChat:message",
                 this._clubMessageHandler);
         }
-        if (socket && this._joinedClubId &&
-            typeof socket.emit === "function") {
-            socket.emit("clubChat:leave",
-                { clubId: this._joinedClubId });
+        if (socket && this._joinedClubId) {
+            releaseClubRoom(socket, this._joinedClubId);
         }
         this._clubSocket = null;
         this._clubHideHandler = null;
