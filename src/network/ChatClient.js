@@ -123,6 +123,22 @@ const ChatClient = {
             });
     },
 
+    /** Report one club-chat message (Step 187). Same rule
+     *  as Global Chat - one report per reporter per
+     *  message, auto-hide after 3 distinct reporters - but
+     *  members only: the server checks membership before
+     *  it looks the message up. `reason` is optional, max
+     *  200 characters. */
+    reportClubMessage(clubId, messageId, reason) {
+        return request(
+            `/clubs/${encodeURIComponent(clubId)}` +
+            `/chat/${encodeURIComponent(messageId)}/report`,
+            {
+                method: "POST",
+                body: reason ? { reason } : {}
+            });
+    },
+
     /** Block a player by username (the name the chat shows).
      *  No user id ever crosses the wire for a block. */
     blockUser(username) {

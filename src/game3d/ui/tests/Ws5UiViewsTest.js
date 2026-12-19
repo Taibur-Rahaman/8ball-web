@@ -24,6 +24,15 @@
 //   G  Wiring: the three VIEW names exist, the lobby menu and
 //      the bottom menu carry them, and main3d registers them,
 //      routes to them and shows the menu on their pages.
+//   H  Club-chat Block (Step 186): Block on other members'
+//      messages only (own hidden case-insensitively, system
+//      lines never), click blocks by username via ChatClient
+//      and drops the author's lines, refusals surface.
+//   I  Club-chat Report (Step 187): Report beside Block on
+//      other members' messages with a public id, click
+//      reports via ChatClient.reportClubMessage, hidden
+//      removes the line at once, refusals surface in Global
+//      Chat's words.
 //
 // Run: node src/game3d/ui/tests/Ws5UiViewsTest.js
 
@@ -1085,6 +1094,322 @@ section("G. wiring: views, menus, main3d");
         /seasonsView\.mount\(container\);/.test(main) &&
         /clubsView\.mount\(container\);/.test(main) &&
         /replaysView\.mount\(container\);/.test(main));
+}
+
+// ============================================================
+section("H. club-chat Block (Step 186)");
+// ============================================================
+
+{
+    const tick = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    const blockButtons = (view) => buttons(view.element)
+        .filter((b) => String(b.textContent).trim() === "Block");
+    const chat = {
+        ok: true,
+        messages: [
+            { username: "MePlayer", body: "my own line",
+              kind: "message" },
+            { username: "PlayerTwo", body: "other line one",
+              kind: "message" },
+            { username: "PlayerTwo", body: "other line two",
+              kind: "message" },
+            { body: "Club challenge: Rack Kings won.",
+              kind: "system" },
+            { username: "PlayerTwo", body: "a card, not speech",
+              kind: "challenge" },
+            { username: null, body: "nameless line",
+              kind: "message" }
+        ],
+        slowMode: false
+    };
+    const makeBlockClient = (result) => {
+        const calls = [];
+        return {
+            calls,
+            async blockUser(username) {
+                calls.push(username);
+                if (result instanceof Error) throw result;
+                return result;
+            }
+        };
+    };
+
+    // Identity known (different case): Block on the other
+    // member's two lines only - not own, system, card or
+    // nameless. These payloads carry no message id, so no
+    // Report either (Step 187: no id, no real route to
+    // hit - section I pins Report where ids exist).
+    let identity = "meplayer";
+    const blockClient = makeBlockClient(
+        { ok: true, blocked: true, username: "PlayerTwo" });
+    const view = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        chatClient: blockClient,
+        getCurrentUsername: () => identity,
+        document: makeDocument()
+    });
+    await view.refresh();
+    check("H1 Block on other members only: own (any case), " +
+        "system, card and nameless lines carry none",
+        blockButtons(view).length === 2);
+    // RE-BASELINED Step 187 (2026-12-19): club Report is
+    // real now (POST /api/clubs/:id/chat/:messageId/report),
+    // so the old "no Report anywhere" pin is replaced by
+    // its surviving half - a line with no public id still
+    // carries no Report button. Section I pins the rest.
+    check("H2 no Report button on id-less club lines " +
+        "(no id, no real route to hit)",
+        !buttons(view.element).some((b) =>
+            String(b.textContent).trim() === "Report"));
+
+    // Identity learned after construction counts at render
+    // time; unknown identity keeps every player button and
+    // the server decides (Step 184 rule).
+    identity = null;
+    view._render();
+    check("H3 unknown identity keeps Block on own-named lines too",
+        blockButtons(view).length === 3);
+    identity = "MEPLAYER";
+    view._render();
+    check("H4 identity learned after construction hides own again",
+        blockButtons(view).length === 2);
+
+    // Click: blocks by username only, drops the author's
+    // lines at once, keeps everyone else's, says so.
+    blockButtons(view)[0].click();
+    await tick();
+    const afterBlock = allText(view.element);
+    check("H5 clicking Block sends only the username",
+        blockClient.calls.join() === "PlayerTwo");
+    check("H6 a successful block drops the author's lines, " +
+        "keeps own/system lines, and reports it",
+        !afterBlock.includes("other line one") &&
+        !afterBlock.includes("other line two") &&
+        afterBlock.includes("my own line") &&
+        afterBlock.includes("Club challenge: Rack Kings won.") &&
+        view.statusEl.textContent.includes("Blocked PlayerTwo") &&
+        blockButtons(view).length === 0);
+
+    // Refusal surfaces in plain words; nothing is removed.
+    const refused = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        chatClient: makeBlockClient(
+            { ok: false, reason: "CANNOT_BLOCK_SELF" }),
+        getCurrentUsername: () => null,
+        document: makeDocument()
+    });
+    await refused.refresh();
+    blockButtons(refused)[0].click();
+    await tick();
+    check("H7 a server refusal surfaces and removes nothing",
+        refused.statusEl.textContent ===
+            "You can't block yourself." &&
+        allText(refused.element).includes("my own line"));
+
+    // A throwing client and an unwired client both surface
+    // a status, never throw.
+    const throwing = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        chatClient: makeBlockClient(new Error("boom")),
+        getCurrentUsername: () => "MePlayer",
+        document: makeDocument()
+    });
+    await throwing.refresh();
+    blockButtons(throwing)[0].click();
+    await tick();
+    check("H8 a throwing block client surfaces a status",
+        throwing.statusEl.textContent.includes("Try again") &&
+        allText(throwing.element).includes("other line one"));
+
+    const unwired = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        getCurrentUsername: () => { throw new Error("boom"); },
+        document: makeDocument()
+    });
+    await unwired.refresh();
+    check("H9 a throwing identity getter degrades to unknown",
+        blockButtons(unwired).length === 3);
+    blockButtons(unwired)[0].click();
+    await tick();
+    check("H10 an unwired chat client surfaces a status",
+        unwired.statusEl.textContent.includes("Try again"));
+
+    // main3d wires the real ChatClient + live username.
+    const main = read("../../main3d.js");
+    check("H11 main3d wires chatClient + getCurrentUsername " +
+        "into ClubsView",
+        /new ClubsView\(\{[\s\S]*?chatClient: ChatClient,[\s\S]*?getCurrentUsername: \(\) => AuthClient\.username,/.test(main));
+}
+
+// ============================================================
+section("I. club-chat Report (Step 187)");
+// ============================================================
+
+{
+    const tick = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    const reportButtons = (view) => buttons(view.element)
+        .filter((b) => String(b.textContent).trim() === "Report");
+    const blockButtons = (view) => buttons(view.element)
+        .filter((b) => String(b.textContent).trim() === "Block");
+    const chat = {
+        ok: true,
+        messages: [
+            { id: "club-club-a-1", username: "MePlayer",
+              body: "my own line", kind: "message" },
+            { id: "club-club-a-2", username: "PlayerTwo",
+              body: "other line one", kind: "message" },
+            { id: "club-club-a-3", username: "PlayerTwo",
+              body: "other line two", kind: "message" },
+            { id: "club-club-a-4",
+              body: "Club challenge: Rack Kings won.",
+              kind: "system" },
+            { id: "club-club-a-5", username: "PlayerTwo",
+              body: "a card, not speech", kind: "challenge" },
+            { id: "club-club-a-6", username: null,
+              body: "nameless line", kind: "message" }
+        ],
+        slowMode: false
+    };
+    const makeReportClient = (result) => {
+        const calls = [];
+        return {
+            calls,
+            async blockUser() {
+                return { ok: true, blocked: true };
+            },
+            async reportClubMessage(clubId, messageId) {
+                calls.push(`${clubId}:${messageId}`);
+                if (result instanceof Error) throw result;
+                return result;
+            }
+        };
+    };
+
+    // Identity known (different case): Report beside Block
+    // on the other member's two lines only - not own,
+    // system, card or nameless.
+    let identity = "meplayer";
+    const reportClient = makeReportClient(
+        { ok: true, reportCount: 1, hidden: false });
+    const view = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        chatClient: reportClient,
+        getCurrentUsername: () => identity,
+        document: makeDocument()
+    });
+    await view.refresh();
+    check("I1 Report on other members only: own (any case), " +
+        "system, card and nameless lines carry none",
+        reportButtons(view).length === 2 &&
+        blockButtons(view).length === 2);
+
+    // Unknown identity keeps Report on own-named lines too;
+    // the server refuses CANNOT_REPORT_OWN (Step 184 rule).
+    identity = null;
+    view._render();
+    check("I2 unknown identity keeps Report on own-named lines",
+        reportButtons(view).length === 3);
+    identity = "MEPLAYER";
+    view._render();
+    check("I3 identity learned after construction hides own again",
+        reportButtons(view).length === 2);
+
+    // Click: reports this club's message by public id only,
+    // status mirrors Global Chat's count wording, and the
+    // line stays (not hidden yet).
+    reportButtons(view)[0].click();
+    await tick();
+    check("I4 clicking Report sends club id + message id only",
+        reportClient.calls.join() === "club-a:club-club-a-2");
+    check("I5 a counted report says so and keeps the line",
+        view.statusEl.textContent === "Reported (1 of 3)." &&
+        allText(view.element).includes("other line one"));
+
+    // The hiding report removes the line at once.
+    const hiding = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        chatClient: makeReportClient(
+            { ok: true, reportCount: 3, hidden: true }),
+        getCurrentUsername: () => "MePlayer",
+        document: makeDocument()
+    });
+    await hiding.refresh();
+    reportButtons(hiding)[0].click();
+    await tick();
+    const afterHide = allText(hiding.element);
+    check("I6 a hiding report removes the line at once, " +
+        "keeps the rest, and says so in Global's words",
+        !afterHide.includes("other line one") &&
+        afterHide.includes("other line two") &&
+        afterHide.includes("my own line") &&
+        hiding.statusEl.textContent ===
+            "Reported — that message is now hidden." &&
+        reportButtons(hiding).length === 1);
+
+    // Refusals surface in Global Chat's exact words and
+    // remove nothing.
+    for (const [reason, words] of [
+        ["ALREADY_REPORTED", "You already reported that message."],
+        ["CANNOT_REPORT_OWN", "You can't report your own message."],
+        ["MESSAGE_NOT_FOUND", "That message is gone."]
+    ]) {
+        const refused = new ClubsView({
+            ws5Client: makeClubsClient({ chat }),
+            chatClient: makeReportClient({ ok: false, reason }),
+            getCurrentUsername: () => null,
+            document: makeDocument()
+        });
+        await refused.refresh();
+        reportButtons(refused)[0].click();
+        await tick();
+        check(`I7 ${reason} surfaces in Global's words, ` +
+            "removes nothing",
+            refused.statusEl.textContent === words &&
+            allText(refused.element).includes("my own line"));
+    }
+
+    // A throwing client and an unwired client both surface
+    // a status, never throw.
+    const throwing = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        chatClient: makeReportClient(new Error("boom")),
+        getCurrentUsername: () => "MePlayer",
+        document: makeDocument()
+    });
+    await throwing.refresh();
+    reportButtons(throwing)[0].click();
+    await tick();
+    check("I8 a throwing report client surfaces a status",
+        throwing.statusEl.textContent.includes("Try again") &&
+        allText(throwing.element).includes("other line one"));
+
+    const unwired = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        getCurrentUsername: () => "MePlayer",
+        document: makeDocument()
+    });
+    await unwired.refresh();
+    reportButtons(unwired)[0].click();
+    await tick();
+    check("I9 an unwired chat client surfaces a status",
+        unwired.statusEl.textContent.includes("Try again"));
+
+    // The client method hits the real club route, and the
+    // view renders text only (no innerHTML anywhere).
+    const chatClient = read("../../../network/ChatClient.js");
+    const clubsView = read("../ClubsView.js");
+    check("I10 ChatClient.reportClubMessage posts to the " +
+        "club report route",
+        /reportClubMessage\(clubId, messageId, reason\)/.test(chatClient) &&
+        chatClient.includes("/chat/${encodeURIComponent(messageId)}/report"));
+    check("I11 ClubsView still renders text only",
+        !clubsView.includes("innerHTML"));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

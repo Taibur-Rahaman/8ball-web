@@ -44,6 +44,28 @@
 // hidden on the blocker's next refresh, and unblocking
 // restores the author's messages on the next refresh.
 //
+// ---- REPORT (Step 187, 2026-12-19) ----
+// Club chat Report, Global Chat parity: the per-club
+// ChatService already carries the whole report rule
+// (reportMessage - one per reporter per message, own and
+// system/card lines refused, auto-hide at 3 distinct
+// reporters); the in-memory store only lacked the three
+// methods that rule reads (getMessage / insertReport /
+// hideMessage), and no route reached it. Both are wired
+// now: POST /api/clubs/:id/chat/:messageId/report, members
+// only - the membership gate runs BEFORE the message is
+// looked up, so a non-member cannot probe whether a club
+// message id exists, and the per-club store means an id
+// from another club is simply not found. A hidden message
+// is excluded from history for everyone (listRecent, the
+// PostgresChatStore hidden_at rule); club chat has no live
+// socket announce, so the history fetch is the delivery
+// path, exactly as for blocks above. HONEST LIMIT: the
+// store is still ephemeral - reports and hides live in
+// process memory and are lost on restart, like the club
+// history itself. Durable club chat (channel `club:<id>`
+// in chat_messages) is the seam that fixes all three.
+//
 // ---- STORE (P0-2, 2026-12-15) ----
 // Clubs, membership, wins/matches and club challenges are
 // in Postgres (migration 071: clubs, club_members,
@@ -182,6 +204,10 @@ export function clubWeekEnd(weekStart) {
  * ClubService in a unit test) nobody is blocked - the
  * production wiring in server.js always supplies it, and
  * the Wave 11 suite pins that wiring as text.
+ * Reports (Step 187) live here too: messageId -> Map of
+ * reporterId -> reason, and hidden_at on the row - the
+ * in-memory shape of chat_reports + chat_messages.hidden_at,
+ * with the same ephemerality as the history itself.
  */
 class InMemoryClubChatStore {
 
@@ -191,6 +217,8 @@ class InMemoryClubChatStore {
         this._getBlockedAuthorIds = getBlockedAuthorIds;
         this.messages = [];
         this.mutes = new Map();
+        /** messageId -> Map(reporterId -> reason). */
+        this.reports = new Map();
         this.nextId = 1;
     }
 
@@ -217,7 +245,8 @@ class InMemoryClubChatStore {
             username,
             body,
             kind,
-            created_at: new Date()
+            created_at: new Date(),
+            hidden_at: null
         };
         this.nextId += 1;
         this.messages.push(row);
@@ -227,8 +256,13 @@ class InMemoryClubChatStore {
     async listRecent(limit) {
         const cutoff =
             Date.now() - CHAT_RETENTION_HOURS * 60 * 60 * 1000;
+        // Hidden rows are excluded for everyone, the
+        // PostgresChatStore `hidden_at IS NULL` rule: an
+        // auto-hidden message (3 distinct reporters) leaves
+        // every member's history, the author's included.
         return this.messages
-            .filter((m) => m.created_at.getTime() > cutoff)
+            .filter((m) => m.created_at.getTime() > cutoff &&
+                !m.hidden_at)
             .slice(-limit);
     }
 
@@ -238,6 +272,52 @@ class InMemoryClubChatStore {
             : new Date(cutoff).getTime();
         this.messages = this.messages.filter(
             (m) => m.created_at.getTime() >= at);
+        // Reports on pruned messages go with them - the
+        // count must not outlive the message it counts.
+        const kept = new Set(this.messages.map((m) => m.id));
+        for (const messageId of [...this.reports.keys()]) {
+            if (!kept.has(messageId)) {
+                this.reports.delete(messageId);
+            }
+        }
+    }
+
+    /** One row by public id, or null (Step 187). The store
+     *  is per club, so an id minted by another club - or by
+     *  Global Chat - is simply not here. */
+    async getMessage(messageId) {
+        return this.messages.find(
+            (m) => m.id === messageId) || null;
+    }
+
+    /**
+     * One report per reporter per message (Step 187): a
+     * repeat creates nothing, and the count is distinct
+     * reporters by construction - the chat_reports unique
+     * index, in memory. Same return shape as
+     * PostgresChatStore.insertReport.
+     */
+    async insertReport({ messageId, reporterId, reason }) {
+        let byReporter = this.reports.get(messageId);
+        if (!byReporter) {
+            byReporter = new Map();
+            this.reports.set(messageId, byReporter);
+        }
+        const created = !byReporter.has(reporterId);
+        if (created) {
+            byReporter.set(reporterId, reason || null);
+        }
+        return { created, reportCount: byReporter.size };
+    }
+
+    /** Auto-hide (Step 187): stamp hidden_at once, like
+     *  PostgresChatStore's `WHERE hidden_at IS NULL`. */
+    async hideMessage(messageId) {
+        const row = this.messages.find(
+            (m) => m.id === messageId);
+        if (row && !row.hidden_at) {
+            row.hidden_at = new Date();
+        }
     }
 
     async countSince(userId, since) {
@@ -1086,6 +1166,32 @@ export default class ClubService {
     }
 
     /**
+     * The club-chat membership gate, shared by history,
+     * posting and reporting: null when the player may use
+     * this club's chat, else the refusal. Same errors on
+     * the Postgres and in-memory paths.
+     */
+    async _chatGate(clubId, userId) {
+
+        if (this.db) {
+            return this._dbChatGate(clubId, userId);
+        }
+
+        const club = this.clubs.get(clubId);
+
+        if (!club) {
+            return { ok: false, error: "CLUB_NOT_FOUND" };
+        }
+
+        if (!club.members.has(userId)) {
+            return { ok: false, error: "NOT_A_MEMBER" };
+        }
+
+        return null;
+
+    }
+
+    /**
      * Club chat history. Members only, and filtered per
      * viewer: messages from authors this member blocked
      * (chat_blocks, the Global Chat block list) are hidden
@@ -1093,21 +1199,9 @@ export default class ClubService {
      */
     async listChat(clubId, userId) {
 
-        if (this.db) {
-            const refused = await this._dbChatGate(clubId, userId);
-            if (refused) {
-                return refused;
-            }
-        } else {
-            const club = this.clubs.get(clubId);
-
-            if (!club) {
-                return { ok: false, error: "CLUB_NOT_FOUND" };
-            }
-
-            if (!club.members.has(userId)) {
-                return { ok: false, error: "NOT_A_MEMBER" };
-            }
+        const refused = await this._chatGate(clubId, userId);
+        if (refused) {
+            return refused;
         }
 
         const recent = await this._chatFor(clubId)
@@ -1120,21 +1214,9 @@ export default class ClubService {
     /** One club-chat message. Members only; ChatService rules. */
     async postChat(clubId, userId, text, nowMs = Date.now()) {
 
-        if (this.db) {
-            const refused = await this._dbChatGate(clubId, userId);
-            if (refused) {
-                return refused;
-            }
-        } else {
-            const club = this.clubs.get(clubId);
-
-            if (!club) {
-                return { ok: false, error: "CLUB_NOT_FOUND" };
-            }
-
-            if (!club.members.has(userId)) {
-                return { ok: false, error: "NOT_A_MEMBER" };
-            }
+        const refused = await this._chatGate(clubId, userId);
+        if (refused) {
+            return refused;
         }
 
         const result = await this._chatFor(clubId).postMessage({
@@ -1152,6 +1234,49 @@ export default class ClubService {
         }
 
         return result;
+
+    }
+
+    /**
+     * Report one club-chat message (Step 187). Members
+     * only, and the gate runs first: a non-member gets
+     * NOT_A_MEMBER whether or not the message id exists,
+     * so the route cannot be used to probe a club's chat.
+     * The rule itself is ChatService.reportMessage, the
+     * Global Chat one - one report per reporter per
+     * message (ALREADY_REPORTED), own messages refused
+     * (CANNOT_REPORT_OWN), system lines refused
+     * (CANNOT_REPORT), auto-hide at 3 distinct reporters -
+     * over this club's in-memory store, so an id from
+     * another club answers MESSAGE_NOT_FOUND. The wire
+     * shape mirrors the Global report route: reportCount
+     * and hidden; newlyHidden stays internal (club chat
+     * has no live announce to fire with it - the next
+     * history fetch excludes the message for everyone).
+     */
+    async reportChatMessage(clubId, userId, messageId, reason) {
+
+        const refused = await this._chatGate(clubId, userId);
+        if (refused) {
+            return refused;
+        }
+
+        const result = await this._chatFor(clubId)
+            .reportMessage({
+                reporterId: userId,
+                messageId,
+                reason
+            });
+
+        if (!result.ok) {
+            return result;
+        }
+
+        return {
+            ok: true,
+            reportCount: result.reportCount,
+            hidden: result.hidden
+        };
 
     }
 

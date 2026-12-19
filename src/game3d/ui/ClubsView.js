@@ -1,5 +1,6 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import { isOwnChatMessage } from "./GlobalChatView.js";
 
 // ============================================================
 // CLUBS VIEW (2026-12-13, WS5 UI)
@@ -37,6 +38,28 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 // _refreshChallenges) so its result can still be recorded
 // here. Private friend challenges are never in this list:
 // the server only ever returns club-vs-club rows.
+//
+// ---- BLOCK + REPORT IN CLUB CHAT (Steps 186-187) ----
+// Another member's message carries Block and Report
+// buttons, the Global Chat parity Step 184 left open. A
+// block is one list for the whole game (POST
+// /api/chat/blocks by username, ChatClient.blockUser): the
+// server already filters club history per viewer by that
+// list (ClubService.listChat), so blocking here hides the
+// author in both chats, and unblocking stays in Global
+// Chat's blocked panel. Report (Step 187) hits the real
+// club route (POST /api/clubs/:id/chat/:messageId/report,
+// ChatClient.reportClubMessage): members only, one report
+// per reporter, auto-hide at 3 distinct reporters - the
+// Global rule, over the club's in-memory store. A report
+// that hides the message removes it here at once; other
+// members lose it on their next history fetch (club chat
+// has no live socket announce). Own messages carry no
+// buttons (case-insensitive username, read at render time
+// via getCurrentUsername - the Step 184 rule; unknown
+// identity keeps them and the server refuses
+// CANNOT_BLOCK_SELF / CANNOT_REPORT_OWN). System lines
+// carry no buttons either - server speech, as in Global.
 //
 // ---- NO MONEY ON THIS SCREEN ----
 // No wallet, no USDT, no stake is ever rendered: the view
@@ -148,6 +171,17 @@ const CSS = `
 }
 .p3d-clubs__msg--system { color: var(--cl-dim); font-style: italic; }
 .p3d-clubs__name { color: var(--cl-lime); font-weight: 700; }
+.p3d-clubs__actions { display: inline; margin-left: 8px; }
+.p3d-clubs__mini {
+    background: none;
+    border: none;
+    padding: 0 4px;
+    font-family: var(--cl-body);
+    font-size: 11px;
+    color: var(--cl-dim);
+    cursor: pointer;
+    text-decoration: underline;
+}
 .p3d-clubs__status {
     min-height: 18px;
     font-family: var(--cl-body);
@@ -295,7 +329,16 @@ export const CLUB_MESSAGES = Object.freeze({
     RATE_LIMITED: "Slow down — wait a few seconds.",
     MUTED: "You're muted for a while. Wait before sending again.",
     NEW_ACCOUNT: "Play a few matches first.",
-    INVALID_MESSAGE: "That message isn't allowed."
+    INVALID_MESSAGE: "That message isn't allowed.",
+    CANNOT_BLOCK_SELF: "You can't block yourself.",
+    PLAYER_NOT_FOUND: "Couldn't find that player.",
+    // Report refusals (Step 187) - Global Chat's words,
+    // verbatim, so both chats answer a report the same way.
+    MESSAGE_NOT_FOUND: "That message is gone.",
+    CANNOT_REPORT_OWN: "You can't report your own message.",
+    CANNOT_REPORT: "That message can't be reported.",
+    ALREADY_REPORTED: "You already reported that message.",
+    INVALID_REASON: "Keep the report reason to 200 characters."
 });
 
 const say = (reason) =>
@@ -341,12 +384,23 @@ export default class ClubsView {
     /**
      * @param {object} options
      * @param {object} options.ws5Client - the /api/clubs calls
+     * @param {object} [options.chatClient] - ChatClient, for
+     *        blocking a club-chat author by username (Step
+     *        186; the one game-wide block list) and
+     *        reporting a club-chat message (Step 187)
+     * @param {Function} [options.getCurrentUsername] - () =>
+     *        the signed-in player's username, or null when
+     *        unknown. A getter read at render time, like
+     *        GlobalChatView (Step 184): own club messages
+     *        then carry no Block button.
      * @param {Function} [options.onBack]
      * @param {Document} [options.document]
      */
     constructor(options = {}) {
         const {
             ws5Client = null,
+            chatClient = null,
+            getCurrentUsername = null,
             onBack = null,
             myUserId = null,
             document: doc =
@@ -354,6 +408,8 @@ export default class ClubsView {
         } = options;
 
         this.ws5Client = ws5Client;
+        this.chatClient = chatClient;
+        this.getCurrentUsername = getCurrentUsername;
         this.myUserId = myUserId;
         // Wave 24-B hub: chat first when in a club, Find
         // Clubs first when not. Set on refresh.
@@ -880,6 +936,101 @@ export default class ClubsView {
         this._render();
     }
 
+    /** The signed-in username right now, or null when the
+     *  getter is unwired, throws, or identity is unknown -
+     *  the GlobalChatView rule (Step 184), read at render
+     *  time so a login after boot counts. */
+    _currentUsername() {
+        if (typeof this.getCurrentUsername !== "function") {
+            return null;
+        }
+        try {
+            const name = this.getCurrentUsername();
+            return typeof name === "string" && name.trim() !== ""
+                ? name.trim()
+                : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** Block a club-chat author, by the username the chat
+     *  shows (Step 186). One block list for the whole game:
+     *  the server filters club history by it per viewer, so
+     *  on success the author's lines are dropped here at
+     *  once too (a refetch would do the same). The server
+     *  is the authority - blocking yourself is refused
+     *  (CANNOT_BLOCK_SELF) and that refusal is shown. */
+    async _blockAuthor(username) {
+        const key = `block:${String(username).toLowerCase()}`;
+        if (this._acting.has(key)) {
+            return { ok: false, reason: "ALREADY_ACTING" };
+        }
+        if (!this.chatClient ||
+            typeof this.chatClient.blockUser !== "function") {
+            this._status("Couldn't reach the server. Try again.", "bad");
+            return { ok: false, reason: "NETWORK" };
+        }
+        this._acting.add(key);
+        const result = await this._call(
+            () => this.chatClient.blockUser(username));
+        this._acting.delete(key);
+        if (!result || !result.ok) {
+            this._status(say(result && result.reason), "bad");
+            return result || { ok: false, reason: "NETWORK" };
+        }
+        const name = result.username || username;
+        const lower = String(name).trim().toLowerCase();
+        this.chatMessages = this.chatMessages.filter((m) =>
+            !(typeof m.username === "string" &&
+                m.username.trim().toLowerCase() === lower));
+        this._render();
+        this._status(
+            `Blocked ${name}. Their messages are hidden from you.`,
+            "good");
+        return result;
+    }
+
+    /** Report a club-chat message (Step 187), by the public
+     *  id the history carried. The server decides: your own
+     *  message and system lines are refused, a repeat is
+     *  refused, and the third distinct report hides the
+     *  message for everyone. A hidden message is removed
+     *  here at once, not on the next refresh - the Global
+     *  Chat behaviour, and its exact status words. */
+    async _reportMessage(messageId) {
+        const key = `report:${String(messageId)}`;
+        if (this._acting.has(key)) {
+            return { ok: false, reason: "ALREADY_ACTING" };
+        }
+        if (!this.myClub || !this.myClub.id ||
+            !this.chatClient ||
+            typeof this.chatClient.reportClubMessage !== "function") {
+            this._status("Couldn't reach the server. Try again.", "bad");
+            return { ok: false, reason: "NETWORK" };
+        }
+        this._acting.add(key);
+        const result = await this._call(
+            () => this.chatClient.reportClubMessage(
+                this.myClub.id, messageId));
+        this._acting.delete(key);
+        if (!result || !result.ok) {
+            this._status(say(result && result.reason), "bad");
+            return result || { ok: false, reason: "NETWORK" };
+        }
+        if (result.hidden) {
+            this.chatMessages = this.chatMessages.filter(
+                (m) => m.id !== messageId);
+            this._render();
+            this._status("Reported — that message is now hidden.",
+                "good");
+        } else {
+            this._status(
+                `Reported (${result.reportCount || 1} of 3).`, "good");
+        }
+        return result;
+    }
+
     async _throwChallenge() {
         if (!this.myClub) {
             return;
@@ -1103,6 +1254,50 @@ export default class ClubsView {
                             `${message.username || "Player"}: `),
                         node);
                     row.append(av, col);
+                    // Report / Block another member (Steps
+                    // 186-187, Global parity): player speech
+                    // only, never your own - username match
+                    // is case-insensitive and read at render
+                    // time (Step 184), and a userId match
+                    // counts too when a payload carries one.
+                    // Unknown identity keeps the buttons; the
+                    // server refuses your own
+                    // (CANNOT_REPORT_OWN / CANNOT_BLOCK_SELF).
+                    // Report additionally needs the public
+                    // message id the history carries - without
+                    // one there is no real route to hit, so no
+                    // button is drawn.
+                    if (message.kind === "message" &&
+                        typeof message.username === "string" &&
+                        message.username.trim() !== "" &&
+                        !mine &&
+                        !isOwnChatMessage(message,
+                            this._currentUsername())) {
+                        const actions = el("span",
+                            "p3d-clubs__actions");
+                        if (typeof message.id === "string" &&
+                            message.id !== "") {
+                            const report = el("button",
+                                "b q s p3d-clubs__mini", "Report");
+                            report.type = "button";
+                            report.setAttribute?.("aria-label",
+                                `Report message by ${message.username}`);
+                            report.addEventListener("click", () => {
+                                this._reportMessage(message.id);
+                            });
+                            actions.appendChild(report);
+                        }
+                        const block = el("button",
+                            "b q s p3d-clubs__mini", "Block");
+                        block.type = "button";
+                        block.setAttribute?.("aria-label",
+                            `Block ${message.username}`);
+                        block.addEventListener("click", () => {
+                            this._blockAuthor(message.username);
+                        });
+                        actions.appendChild(block);
+                        row.appendChild(actions);
+                    }
                     msgs.appendChild(row);
                 }
             }

@@ -3301,6 +3301,12 @@ async function boot() {
                 ]);
                 return new ClubsView({
                     ws5Client: Ws5Client,
+                    // Step 186: club-chat Block rides the one
+                    // game-wide block list (ChatClient), and
+                    // own messages hide it via the live
+                    // username getter (Step 184 rule).
+                    chatClient: ChatClient,
+                    getCurrentUsername: () => AuthClient.username,
                     myUserId: AuthClient.userId,
                     onBack: () => viewState.show(VIEW.LOBBY)
                 });

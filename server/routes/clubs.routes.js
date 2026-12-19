@@ -10,6 +10,8 @@
 //   POST /api/clubs/:id/leave        leave (not the owner)
 //   GET  /api/clubs/:id/chat         club chat history
 //   POST /api/clubs/:id/chat         { text } - members only
+//   POST /api/clubs/:id/chat/:messageId/report { reason? }
+//                                  - members only (Step 187)
 //   GET  /api/clubs/challenges       open challenges for my club
 //   POST /api/clubs/:id/challenge    { toClubId, format }
 //   POST /api/clubs/challenges/:id/accept
@@ -18,7 +20,11 @@
 // Signed-in players only, acting on the token's player only.
 // Club chat reuses the Global Chat rules (ChatService): text
 // only, max 200 chars, rate-limited, no links, no wallet
-// addresses. Club challenges carry NO entry fee in v1 - a
+// addresses. Reporting a club message (Step 187) reuses the
+// Global report rule whole - one per reporter, own/system
+// refused, auto-hide at 3 distinct reporters - behind the
+// membership gate, so a non-member cannot probe message
+// ids. Club challenges carry NO entry fee in v1 - a
 // paid club challenge needs the escrow rules from plan §3.
 
 import express from "express";
@@ -128,8 +134,19 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
                 return res.json({ success: ok, ...rest });
             }
 
-            return res.status(
-                result && result.error === "UNAUTHENTICATED" ? 401 : 400)
+            // Club refusals are 400, as they have always
+            // been here, except the report codes that carry
+            // Global Chat's statuses (Step 187):
+            // MESSAGE_NOT_FOUND is 404 and ALREADY_REPORTED
+            // is 409 there, so they are here too - one
+            // report rule, one set of answers.
+            const status =
+                result && result.error === "UNAUTHENTICATED" ? 401
+                : result && result.error === "MESSAGE_NOT_FOUND" ? 404
+                : result && result.error === "ALREADY_REPORTED" ? 409
+                : 400;
+
+            return res.status(status)
                 .json({ success: false,
                     error: (result && result.error) || "REQUEST_FAILED" });
 
@@ -223,6 +240,20 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
         return clubs.postChat(req.params.id, req.userId, req.body.text);
 
     }));
+
+    // Report one club-chat message (Step 187). The reporter
+    // is the token's subject; the message is named by its
+    // public id. Membership is checked inside the service
+    // before the message is looked up. No live announce:
+    // club chat has no socket room, so a hidden message
+    // leaves on every member's next history fetch (and the
+    // reporter's client removes it at once on hidden:true).
+    router.post("/:id/chat/:messageId/report", guarded((req) =>
+        clubs.reportChatMessage(
+            req.params.id,
+            req.userId,
+            req.params.messageId,
+            req.body && req.body.reason)));
 
     router.post("/:id/challenge", guarded(async (req) => {
 

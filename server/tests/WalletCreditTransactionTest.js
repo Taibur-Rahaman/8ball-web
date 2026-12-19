@@ -848,6 +848,12 @@ try {
         "clubs.routes.js POST /",
         "clubs.routes.js POST /:id/challenge",
         "clubs.routes.js POST /:id/chat",
+        // 19 Dec 2026 (Step 187): club-chat Report, Global
+        // Chat parity. Authenticated, members only (gate
+        // before message lookup), reuses ChatService's
+        // report rule over the per-club in-memory store;
+        // no money moves. ClubChatReportTest pins the gates.
+        "clubs.routes.js POST /:id/chat/:messageId/report",
         "clubs.routes.js POST /:id/gift-requests", // Wave24-B 076
         "clubs.routes.js POST /:id/join",
         "clubs.routes.js POST /:id/leave",
