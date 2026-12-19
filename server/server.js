@@ -68,6 +68,12 @@ import {
 import ChatService, { PostgresChatStore } from "./services/ChatService.js";
 import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck } from "./net/chatNotifier.js";
 import { registerChatSocket } from "./socket/chatSocket.js";
+import {
+    bind as bindClubChatNotifier,
+    setMembershipCheck as setClubChatMembershipCheck
+} from "./net/clubChatNotifier.js";
+import { registerClubChatSocket }
+    from "./socket/clubChatSocket.js";
 import { createFairPlayRouter } from "./routes/fairplay.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
 import { findEmote, emoteAllowed, MATCH_CHAT_MAX_BODY } from "../shared/constants/Emotes.js";
@@ -2901,6 +2907,17 @@ bindTournamentNotifier(io);
 bindChatNotifier(io);
 setChatBlockCheck((viewerId, authorId) =>
     chatService.isBlocked(viewerId, authorId));
+
+// Same seam for the club-chat live hide announce (Step
+// 191): the report route announces clubChat:messageHidden
+// to the club's room through this. The membership check is
+// wired here as well: the announce re-verifies every socket
+// in the room, so a member who has left or been kicked
+// since joining hears nothing (join itself is gated in
+// clubChatSocket). Unbound it is a silent no-op.
+bindClubChatNotifier(io);
+setClubChatMembershipCheck((clubId, userId) =>
+    clubService.canUseClubChat(clubId, userId));
 
 // Same seam for notifications: a stored notification is
 // announced live to its recipient's room (user:<id>) through
@@ -6832,6 +6849,13 @@ io.on("connection", (socket) => {
     // verified handshake (socket.data.userId), never the
     // payload. See server/socket/chatSocket.js.
     registerChatSocket(socket, { chatService });
+
+    // Club chat live hide (Step 191). Binds clubChat:join /
+    // clubChat:leave: the join is membership-gated server-
+    // side on the verified handshake identity, so only
+    // members ever hear clubChat:messageHidden. See
+    // server/socket/clubChatSocket.js.
+    registerClubChatSocket(socket, { clubService });
 
     socket.on(
         "paidMatch:ready",

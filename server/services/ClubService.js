@@ -58,9 +58,15 @@
 // message id exists, and the per-club store means an id
 // from another club is simply not found. A hidden message
 // is excluded from history for everyone (listRecent, the
-// PostgresChatStore hidden_at rule); club chat has no live
-// socket announce, so the history fetch is the delivery
-// path, exactly as for blocks above. HONEST LIMIT: the
+// PostgresChatStore hidden_at rule). Step 191 added the
+// live half Global Chat already had: the report that hides
+// announces clubChat:messageHidden to the club's socket
+// room (clubChatNotifier), whose join is gated by the same
+// membership gate below (canUseClubChat) and whose emit
+// re-verifies membership, so a non-member - or a member who
+// has since left - hears nothing. The history fetch stays
+// the delivery path for blocks and for anyone who missed
+// the announce. HONEST LIMIT: the
 // store is still ephemeral - reports and hides live in
 // process memory and are lost on restart, like the club
 // history itself. Durable club chat (channel `club:<id>`
@@ -1192,6 +1198,24 @@ export default class ClubService {
     }
 
     /**
+     * Whether this player may use this club's chat - the
+     * boolean form of _chatGate, for the socket room join
+     * and the live hide announce's emit-time re-check
+     * (Step 191). One gate, every path: history, post,
+     * report, join and announce all judge membership here,
+     * so they can never disagree. The boolean deliberately
+     * collapses CLUB_NOT_FOUND and NOT_A_MEMBER - a socket
+     * probing club ids learns nothing.
+     */
+    async canUseClubChat(clubId, userId) {
+        if (typeof clubId !== "string" || clubId === "" ||
+            !userId) {
+            return false;
+        }
+        return (await this._chatGate(clubId, userId)) === null;
+    }
+
+    /**
      * Club chat history. Members only, and filtered per
      * viewer: messages from authors this member blocked
      * (chat_blocks, the Global Chat block list) are hidden
@@ -1250,9 +1274,11 @@ export default class ClubService {
      * over this club's in-memory store, so an id from
      * another club answers MESSAGE_NOT_FOUND. The wire
      * shape mirrors the Global report route: reportCount
-     * and hidden; newlyHidden stays internal (club chat
-     * has no live announce to fire with it - the next
-     * history fetch excludes the message for everyone).
+     * and hidden. newlyHidden is returned for the route's
+     * live announce only (Step 191, the Global pattern):
+     * true exactly on the report that crosses the
+     * threshold, and the route strips it before answering,
+     * so it never crosses the wire.
      */
     async reportChatMessage(clubId, userId, messageId, reason) {
 
@@ -1275,7 +1301,8 @@ export default class ClubService {
         return {
             ok: true,
             reportCount: result.reportCount,
-            hidden: result.hidden
+            hidden: result.hidden,
+            newlyHidden: Boolean(result.newlyHidden)
         };
 
     }

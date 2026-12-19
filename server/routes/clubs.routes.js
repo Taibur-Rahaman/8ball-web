@@ -35,6 +35,8 @@ import {
 } from "../services/NotificationService.js";
 import { announceNotification }
     from "../net/notificationNotifier.js";
+import { announceClubMessageHidden }
+    from "../net/clubChatNotifier.js";
 
 /**
  * Notify every member of the challenged club (Wave 13).
@@ -244,16 +246,30 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
     // Report one club-chat message (Step 187). The reporter
     // is the token's subject; the message is named by its
     // public id. Membership is checked inside the service
-    // before the message is looked up. No live announce:
-    // club chat has no socket room, so a hidden message
-    // leaves on every member's next history fetch (and the
-    // reporter's client removes it at once on hidden:true).
-    router.post("/:id/chat/:messageId/report", guarded((req) =>
-        clubs.reportChatMessage(
-            req.params.id,
-            req.userId,
-            req.params.messageId,
-            req.body && req.body.reason)));
+    // before the message is looked up. A report that hides
+    // the message announces the hide live to the club's
+    // socket room (Step 191 - the Global Chat pattern,
+    // scoped to members), so connected members remove it
+    // at once instead of on their next history fetch.
+    // newlyHidden is the announce trigger only: stripped
+    // here, never part of the answer.
+    router.post("/:id/chat/:messageId/report",
+        guarded(async (req) => {
+            const result = await clubs.reportChatMessage(
+                req.params.id,
+                req.userId,
+                req.params.messageId,
+                req.body && req.body.reason);
+            if (result && result.ok && result.newlyHidden) {
+                announceClubMessageHidden(
+                    req.params.id, req.params.messageId);
+            }
+            if (result && typeof result === "object") {
+                const { newlyHidden, ...rest } = result;
+                return rest;
+            }
+            return result;
+        }));
 
     router.post("/:id/challenge", guarded(async (req) => {
 

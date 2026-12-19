@@ -33,6 +33,14 @@
 //      reports via ChatClient.reportClubMessage, hidden
 //      removes the line at once, refusals surface in Global
 //      Chat's words.
+//   J  Club-chat live hide (Step 191): refresh binds one
+//      clubChat:messageHidden handler and joins my club's
+//      room once; the event removes the line live without
+//      a refetch or re-render (compose text survives);
+//      another club's event is ignored; close() removes the
+//      handler and leaves the room; re-entry rebinds and
+//      rejoins without stacking; a club change leaves the
+//      old room first.
 //
 // Run: node src/game3d/ui/tests/Ws5UiViewsTest.js
 
@@ -1410,6 +1418,206 @@ section("I. club-chat Report (Step 187)");
         chatClient.includes("/chat/${encodeURIComponent(messageId)}/report"));
     check("I11 ClubsView still renders text only",
         !clubsView.includes("innerHTML"));
+}
+
+// ============================================================
+section("J. club-chat live hide announce (Step 191)");
+// ============================================================
+
+{
+    const chat = {
+        ok: true,
+        messages: [
+            { id: "club-club-a-1", username: "MePlayer",
+              body: "my own line", kind: "message" },
+            { id: "club-club-a-2", username: "PlayerTwo",
+              body: "hide me live", kind: "message" },
+            { id: "club-club-a-3", username: "PlayerTwo",
+              body: "keep me live", kind: "message" }
+        ],
+        slowMode: false
+    };
+    const makeSocket = () => {
+        const socket = {
+            handlers: new Map(),
+            emitted: [],
+            on(event, fn) {
+                const list = socket.handlers.get(event) || [];
+                list.push(fn);
+                socket.handlers.set(event, list);
+            },
+            off(event, fn) {
+                const list = (socket.handlers.get(event) || [])
+                    .filter((f) => f !== fn);
+                socket.handlers.set(event, list);
+            },
+            emit(event, payload) {
+                socket.emitted.push({ event, payload });
+            },
+            fire(event, payload) {
+                for (const fn of
+                        socket.handlers.get(event) || []) {
+                    fn(payload);
+                }
+            },
+            handlerCount(event) {
+                return (socket.handlers.get(event) || []).length;
+            },
+            sent(event) {
+                return socket.emitted.filter(
+                    (e) => e.event === event);
+            }
+        };
+        return socket;
+    };
+
+    const socket = makeSocket();
+    const client = makeClubsClient({ chat });
+    const view = new ClubsView({
+        ws5Client: client,
+        getCurrentUsername: () => "MePlayer",
+        getSocket: () => socket,
+        document: makeDocument()
+    });
+    await view.refresh();
+    check("J1 refresh binds one hide handler and joins " +
+        "my club's room once",
+        socket.handlerCount("clubChat:messageHidden") === 1 &&
+        socket.sent("clubChat:join").length === 1 &&
+        socket.sent("clubChat:join")[0].payload.clubId ===
+            "club-a",
+        JSON.stringify(socket.emitted));
+
+    // Re-entry refresh: no second handler, no second join.
+    await view.refresh();
+    check("J2 a second refresh stacks no handler and " +
+        "re-joins nothing",
+        socket.handlerCount("clubChat:messageHidden") === 1 &&
+        socket.sent("clubChat:join").length === 1);
+
+    // Another club's hide event is ignored; a malformed
+    // payload is ignored too.
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-b", id: "club-club-a-2" });
+    socket.fire("clubChat:messageHidden", {});
+    socket.fire("clubChat:messageHidden", null);
+    check("J3 another club's event (and junk) removes nothing",
+        allText(view.element).includes("hide me live") &&
+        view.chatMessages.length === 3);
+
+    // My club's event removes the line live: no refetch, no
+    // re-render - the compose box and its draft survive.
+    const inputBefore = view.chatInput;
+    view.chatInput.value = "draft not sent";
+    const fetchesBefore = client.calls
+        .filter((c) => c.startsWith("getClubChat")).length;
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-2" });
+    const afterHide = allText(view.element);
+    check("J4 the live event removes the line at once, " +
+        "keeps the rest",
+        !afterHide.includes("hide me live") &&
+        afterHide.includes("keep me live") &&
+        afterHide.includes("my own line") &&
+        view.chatMessages.length === 2);
+    check("J5 removal is node-level: no refetch, compose " +
+        "box and draft untouched",
+        client.calls.filter((c) =>
+            c.startsWith("getClubChat")).length ===
+            fetchesBefore &&
+        view.chatInput === inputBefore &&
+        view.chatInput.value === "draft not sent");
+
+    // The same event again is a no-op, not an error.
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-2" });
+    check("J6 a repeat event changes nothing",
+        view.chatMessages.length === 2 &&
+        allText(view.element).includes("keep me live"));
+
+    // close(): handler removed, room left, later events
+    // (even if a stale handler fired) remove nothing -
+    // there is no handler left to fire.
+    view.close();
+    check("J7 close removes the handler and leaves the room",
+        socket.handlerCount("clubChat:messageHidden") === 0 &&
+        socket.sent("clubChat:leave").length === 1 &&
+        socket.sent("clubChat:leave")[0].payload.clubId ===
+            "club-a");
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-3" });
+    check("J8 after close, a hide event removes nothing",
+        allText(view.element).includes("keep me live") &&
+        view.chatMessages.length === 2);
+
+    // Re-entry: refresh rebinds exactly one handler and
+    // rejoins; live removal works again.
+    await view.refresh();
+    check("J9 re-entry rebinds once and rejoins the room",
+        socket.handlerCount("clubChat:messageHidden") === 1 &&
+        socket.sent("clubChat:join").length === 2);
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-3" });
+    check("J10 live removal works after re-entry",
+        !allText(view.element).includes("keep me live"));
+
+    // Club change: leave the old room before joining the
+    // new one.
+    client.myClub = { ...MY_CLUB, id: "club-b",
+        name: "Sharks" };
+    await view.refresh();
+    const roomEvents = socket.emitted
+        .filter((e) => e.event.startsWith("clubChat:"))
+        .map((e) => `${e.event}:${e.payload.clubId}`)
+        .join("|");
+    check("J11 a club change leaves the old room first",
+        roomEvents.endsWith(
+            "clubChat:leave:club-a|clubChat:join:club-b"),
+        roomEvents);
+
+    // No socket / throwing getter: refresh still works,
+    // history fetch remains the delivery path.
+    const noSocket = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        getCurrentUsername: () => "MePlayer",
+        document: makeDocument()
+    });
+    await noSocket.refresh();
+    const throwingSocket = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        getCurrentUsername: () => "MePlayer",
+        getSocket: () => { throw new Error("boom"); },
+        document: makeDocument()
+    });
+    await throwingSocket.refresh();
+    check("J12 no socket (or a throwing getter) refreshes " +
+        "fine and renders history",
+        allText(noSocket.element).includes("hide me live") &&
+        allText(throwingSocket.element)
+            .includes("hide me live"));
+
+    // Back button closes the live binding too.
+    const socket2 = makeSocket();
+    let backed = false;
+    const backView = new ClubsView({
+        ws5Client: makeClubsClient({ chat }),
+        getCurrentUsername: () => "MePlayer",
+        getSocket: () => socket2,
+        onBack: () => { backed = true; },
+        document: makeDocument()
+    });
+    await backView.refresh();
+    backView.backButton.click();
+    check("J13 Back drops the handler, leaves the room, " +
+        "and still navigates",
+        backed === true &&
+        socket2.handlerCount("clubChat:messageHidden") === 0 &&
+        socket2.sent("clubChat:leave").length === 1);
+
+    // main3d wires the live socket into ClubsView.
+    const main = read("../../main3d.js");
+    check("J14 main3d wires getSocket into ClubsView",
+        /new ClubsView\(\{[\s\S]*?getSocket: \(\) => network\.socket,/.test(main));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

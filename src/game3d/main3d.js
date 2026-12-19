@@ -3307,6 +3307,10 @@ async function boot() {
                     // username getter (Step 184 rule).
                     chatClient: ChatClient,
                     getCurrentUsername: () => AuthClient.username,
+                    // Step 191: the club room for the live
+                    // auto-hide announce, same socket the
+                    // chat drawer and notifications ride.
+                    getSocket: () => network.socket,
                     myUserId: AuthClient.userId,
                     onBack: () => viewState.show(VIEW.LOBBY)
                 });

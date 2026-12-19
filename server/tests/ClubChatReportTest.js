@@ -32,6 +32,14 @@
 //        wired with db as server.js wires it - membership
 //        from club_members, three member reports hide the
 //        message, a non-member is refused
+//   * L  live announce (Step 191): the hiding report - and
+//        only that report - emits clubChat:messageHidden
+//        {clubId, id} to the club room; the room join is
+//        membership-gated on the handshake identity (a
+//        non-member and an unknown club answer identically
+//        and hear nothing); a member who left after joining
+//        is skipped at emit time; newlyHidden never crosses
+//        the wire
 //   * S  source: the route is declared, the store carries
 //        the three report methods, ChatClient posts to the
 //        club route, ClubsView renders text only, and no
@@ -159,6 +167,7 @@ try {
         ["member2", "MemberTwo"],
         ["member3", "MemberThree"],
         ["member4", "MemberFour"],
+        ["stale", "StaleMember"],
         ["outsider", "Outsider"],
         ["rival", "Rival"]
     ].map(([id, username]) => [id, {
@@ -590,6 +599,251 @@ try {
     }
 
     // ========================================================
+    // L. LIVE ANNOUNCE (Step 191) - members hear the hide,
+    //    nobody else hears anything
+    // ========================================================
+
+    section("live announce: club room, gated join, one emit");
+
+    {
+        const notifier = await import(
+            "../net/clubChatNotifier.js");
+        const { registerClubChatSocket } = await import(
+            "../socket/clubChatSocket.js");
+        const express = (await import("express")).default;
+        const jwt = (await import("jsonwebtoken")).default;
+        const tick = () => new Promise(
+            (resolve) => setTimeout(resolve, 25));
+
+        const clubs = makeClubs();
+        const made = clubs.createClub(
+            { ownerId: "owner", name: "Live Breakers" });
+        const clubId = made.club.id;
+        for (const id of ["author", "member2", "member3",
+                "member4", "stale"]) {
+            clubs.joinClub(clubId, id);
+        }
+        const rivalClub = clubs.createClub(
+            { ownerId: "rival", name: "Live Sharks" });
+
+        // Fake sockets with the socket.io surface the code
+        // uses: data.userId (the verified handshake), on,
+        // join/leave a room, emit to this socket.
+        const makeSocket = (userId) => {
+            const socket = {
+                data: { userId },
+                rooms: new Set(),
+                received: [],
+                handlers: {},
+                on(event, fn) { socket.handlers[event] = fn; },
+                join(room) { socket.rooms.add(room); },
+                leave(room) { socket.rooms.delete(room); },
+                emit(event, payload) {
+                    socket.received.push({ event, payload });
+                }
+            };
+            registerClubChatSocket(socket,
+                { clubService: clubs });
+            return socket;
+        };
+        const ownerSock = makeSocket("owner");
+        const authorSock = makeSocket("author");
+        const staleSock = makeSocket("stale");
+        const outsiderSock = makeSocket("outsider");
+        const rivalSock = makeSocket("rival");
+        const allSocks = [ownerSock, authorSock, staleSock,
+            outsiderSock, rivalSock];
+        const hides = (sock) => sock.received.filter(
+            (r) => r.event === "clubChat:messageHidden");
+        const joinedAck = (sock) => sock.received.filter(
+            (r) => r.event === "clubChat:joined").at(-1);
+
+        // Members join their club's room; the ack is
+        // {clubId, joined} and nothing else.
+        await ownerSock.handlers["clubChat:join"]({ clubId });
+        await authorSock.handlers["clubChat:join"]({ clubId });
+        await staleSock.handlers["clubChat:join"]({ clubId });
+        check("L1 a member joins the club room",
+            ownerSock.rooms.has(notifier.clubChatRoom(clubId)) &&
+            joinedAck(ownerSock).payload.joined === true &&
+            Object.keys(joinedAck(ownerSock).payload)
+                .sort().join() === "clubId,joined",
+            JSON.stringify(joinedAck(ownerSock)));
+
+        // A non-member is refused and never enters the room;
+        // an unknown club answers identically (no probing).
+        await outsiderSock.handlers["clubChat:join"]({ clubId });
+        const refusedAck = joinedAck(outsiderSock).payload;
+        await outsiderSock.handlers["clubChat:join"](
+            { clubId: "no-such-club" });
+        const unknownAck = joinedAck(outsiderSock).payload;
+        check("L2 a non-member join is refused, room not entered",
+            refusedAck.joined === false &&
+            outsiderSock.rooms.size === 0,
+            JSON.stringify(refusedAck));
+        check("L3 an unknown club answers identically " +
+            "(joined:false, same keys - no probing)",
+            unknownAck.joined === false &&
+            Object.keys(unknownAck).sort().join() ===
+                Object.keys(refusedAck).sort().join(),
+            JSON.stringify(unknownAck));
+
+        // Another club's member joins only their own room.
+        await rivalSock.handlers["clubChat:join"](
+            { clubId: rivalClub.club.id });
+        check("L4 a rival member is in the rival room only",
+            rivalSock.rooms.has(
+                notifier.clubChatRoom(rivalClub.club.id)) &&
+            !rivalSock.rooms.has(notifier.clubChatRoom(clubId)));
+
+        // The stale member leaves the club AFTER joining the
+        // room: still seated in the room, no longer a member.
+        clubs.leaveClub(clubId, "stale");
+        check("L5 the gate now refuses the departed member",
+            await clubs.canUseClubChat(clubId, "stale") ===
+                false &&
+            await clubs.canUseClubChat(clubId, "owner") ===
+                true &&
+            await clubs.canUseClubChat("no-such-club",
+                "owner") === false &&
+            await clubs.canUseClubChat("", "owner") === false &&
+            staleSock.rooms.has(notifier.clubChatRoom(clubId)));
+
+        // Fake io over the same sockets, wired as server.js
+        // wires it: bind + membership re-check at emit time.
+        const fakeIo = {
+            to(room) {
+                return { emit(event, payload) {
+                    for (const s of allSocks) {
+                        if (s.rooms.has(room)) {
+                            s.emit(event, payload);
+                        }
+                    }
+                } };
+            },
+            in(room) {
+                return { fetchSockets: async () =>
+                    allSocks.filter((s) => s.rooms.has(room)) };
+            }
+        };
+        notifier.bind(fakeIo);
+        notifier.setMembershipCheck((c, u) =>
+            clubs.canUseClubChat(c, u));
+
+        try {
+            const t0 = Date.now() - 10_000;
+            const posted = await clubs.postChat(
+                clubId, "author", "hide me live", t0);
+            const messageId = posted.message.id;
+
+            const app = express();
+            app.use(express.json());
+            app.use("/api/clubs", createClubsRouter({ clubs }));
+            const tokenFor = (userId) => jwt.sign(
+                { sub: userId, username: userId },
+                process.env.ACCESS_TOKEN_SECRET,
+                { expiresIn: "5m", issuer: "8ball-platform" });
+            const server = app.listen(0);
+            await new Promise((resolve) =>
+                server.once("listening", resolve));
+            try {
+                const base =
+                    `http://127.0.0.1:${server.address().port}`;
+                const report = async (id) => {
+                    const res = await fetch(
+                        `${base}/api/clubs/${clubId}/chat/` +
+                        `${encodeURIComponent(messageId)}/report`,
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type":
+                                    "application/json",
+                                Authorization:
+                                    `Bearer ${tokenFor(id)}`
+                            },
+                            body: JSON.stringify({})
+                        });
+                    return { status: res.status,
+                        body: await res.json() };
+                };
+
+                // Reports 1 and 2: counted, not hidden, and
+                // NOT announced - the room hears nothing yet.
+                await report("owner");
+                await report("member2");
+                await tick();
+                check("L6 no announce before the threshold",
+                    allSocks.every((s) => hides(s).length === 0));
+
+                // Report 3 hides: exactly one announce, to
+                // still-members in the room only.
+                const third = await report("member3");
+                await tick();
+                check("L7 the hiding report announces once " +
+                    "to connected members",
+                    hides(ownerSock).length === 1 &&
+                    hides(authorSock).length === 1,
+                    JSON.stringify(ownerSock.received));
+                check("L8 the payload is {clubId, id} only - " +
+                    "no user id, reporter, or money figure",
+                    Object.keys(hides(ownerSock)[0].payload)
+                        .sort().join() === "clubId,id" &&
+                    hides(ownerSock)[0].payload.clubId ===
+                        clubId &&
+                    hides(ownerSock)[0].payload.id ===
+                        messageId &&
+                    !hasForbiddenKey(hides(ownerSock)[0].payload),
+                    JSON.stringify(hides(ownerSock)[0].payload));
+                check("L9 a non-member, a rival member and a " +
+                    "departed member receive NOTHING",
+                    hides(outsiderSock).length === 0 &&
+                    hides(rivalSock).length === 0 &&
+                    hides(staleSock).length === 0);
+                check("L10 newlyHidden never crosses the wire",
+                    third.status === 200 &&
+                    third.body.hidden === true &&
+                    !("newlyHidden" in third.body),
+                    JSON.stringify(third.body));
+
+                // Report 4 on the already-hidden message is
+                // recorded but announces nothing again.
+                const fourth = await report("member4");
+                await tick();
+                check("L11 a report after the hide announces " +
+                    "nothing again",
+                    fourth.body.reportCount === 4 &&
+                    hides(ownerSock).length === 1 &&
+                    hides(authorSock).length === 1);
+            } finally {
+                await new Promise((resolve) =>
+                    server.close(resolve));
+            }
+
+            // Service level: newlyHidden is true exactly on
+            // the threshold-crossing report.
+            const posted2 = await clubs.postChat(
+                clubId, "author", "second line", t0 + 4_000);
+            const flags = [];
+            for (const id of ["owner", "member2", "member3",
+                    "member4"]) {
+                flags.push((await clubs.reportChatMessage(
+                    clubId, id, posted2.message.id)).newlyHidden);
+            }
+            check("L12 newlyHidden fires exactly once, at " +
+                "the threshold",
+                flags.join() === "false,false,true,false",
+                flags.join());
+        } finally {
+            notifier.reset();
+        }
+
+        check("L13 unbound, the announce is a silent no-op",
+            notifier.isBound() === false &&
+            notifier.announceClubMessageHidden(
+                clubId, "club-x-1") === false);
+    }
+
+    // ========================================================
     // S. SOURCE - wiring, read as text
     // ========================================================
 
@@ -621,6 +875,26 @@ try {
                 "database/migrations"))
                 .some((name) => /club.*report|report.*club/i
                     .test(name)));
+
+        // Step 191 live announce wiring.
+        const serverJs = read("server/server.js");
+        const clubSocket = read("server/socket/clubChatSocket.js");
+        const clubNotifier = read("server/net/clubChatNotifier.js");
+        check("S7 server.js binds the club notifier with the " +
+            "membership re-check and registers the socket",
+            serverJs.includes("bindClubChatNotifier(io)") &&
+            serverJs.includes("setClubChatMembershipCheck") &&
+            serverJs.includes(
+                "registerClubChatSocket(socket, { clubService })"));
+        check("S8 the join gate judges the handshake identity, " +
+            "never a payload user id",
+            clubSocket.includes("socket.data.userId") &&
+            clubSocket.includes("canUseClubChat") &&
+            !/(?<!socket\.)\bdata\.userId/.test(clubSocket));
+        check("S9 the route announces on newlyHidden and the " +
+            "notifier emits clubChat:messageHidden",
+            clubsRoutes.includes("announceClubMessageHidden(") &&
+            clubNotifier.includes('"clubChat:messageHidden"'));
     }
 
 } catch (error) {
