@@ -3,6 +3,10 @@ import authenticate from "../middleware/authenticate.js";
 import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
 import pool from "../config/database.js";
 import { announceChatMessage, announceMessageHidden, announceSlowMode } from "../net/chatNotifier.js";
+import {
+    compareReportedMessages,
+    normalizeReportReviewLimit
+} from "../services/ChatService.js";
 
 // ============================================================
 // /api/chat (2026-12-12, Phase 1 - Global Chat; moderation
@@ -20,6 +24,10 @@ import { announceChatMessage, announceMessageHidden, announceSlowMode } from "..
 //   POST /api/chat/admin/slow-mode { enabled } - admin toggle
 //   POST /api/chat/admin/mute      { userId, minutes } - admin
 //   POST /api/chat/admin/unmute    { userId } - admin
+//   GET  /api/chat/admin/reports?limit= - admin, read-only
+//                                  reported-messages review
+//                                  queue, Global + club
+//                                  merged (Step 201)
 //
 // Every route is behind authenticate and acts for req.userId,
 // the verified token's subject. No player route reads a user
@@ -75,7 +83,8 @@ const STATUS = Object.freeze({
     UNAVAILABLE: 503
 });
 
-export function createChatRouter({ chatService, db = pool } = {}) {
+export function createChatRouter(
+    { chatService, clubService = null, db = pool } = {}) {
     if (!chatService) {
         throw new Error("createChatRouter needs a chatService.");
     }
@@ -287,6 +296,50 @@ export function createChatRouter({ chatService, db = pool } = {}) {
                 muted: result.muted,
                 muteCount: result.muteCount
             });
+        })
+    );
+
+    // Reported-messages review queue (Step 201): the staff
+    // read surface Global reports (chat_reports +
+    // hidden_at, migration 055) and club reports (Step 187,
+    // ephemeral in-memory) never had. PLATFORM_ADMIN only,
+    // the same guard as admin mute. Read-only - there is no
+    // unhide/delete/dismiss action here, deliberately.
+    // Each half is fetched at the full bounded limit (the
+    // top page could come entirely from one scope), then
+    // merged, ordered most-reports-first then most-recent
+    // (compareReportedMessages), and sliced to the limit.
+    // The limit clamps like the neighbouring list reads
+    // (default 50, max 100; garbled reads as default).
+    // Rows are the hand-built allowlist shape: no reporter
+    // or author id, no email/balance/hidden point. Without
+    // a clubService (bare test wiring) the club half is
+    // empty - fail-closed, never invented rows. Club
+    // reports remain ephemeral (lost on restart).
+    router.get(
+        "/admin/reports",
+        requirePlatformAdmin({
+            check: (userId) => isPlatformAdmin(userId, { db })
+        }),
+        guarded(async (req, res) => {
+            const limit = normalizeReportReviewLimit(
+                req.query && req.query.limit);
+            const global =
+                await chatService.listReportedMessages(
+                    { limit });
+            const club = clubService &&
+                    typeof clubService
+                        .listReportedChatMessages ===
+                        "function"
+                ? await clubService
+                    .listReportedChatMessages({ limit })
+                : { reports: [] };
+            const reports = [
+                ...(global.reports || []),
+                ...(club.reports || [])
+            ].sort(compareReportedMessages).slice(0, limit);
+            res.set("Cache-Control", "no-store");
+            return res.json({ success: true, reports, limit });
         })
     );
 

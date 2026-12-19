@@ -74,6 +74,10 @@
 // process memory and are lost on restart, like the club
 // history itself. Durable club chat (channel `club:<id>`
 // in chat_messages) is the seam that fixes all three.
+// Step 201 gave staff a read-only review queue over these
+// reports (GET /api/chat/admin/reports, merged with the
+// persisted Global queue) - still ephemeral, like the
+// reports themselves; no migration, no unhide action.
 //
 // ---- STORE (P0-2, 2026-12-15) ----
 // Clubs, membership, wins/matches and club challenges are
@@ -108,7 +112,10 @@
 
 import { randomUUID } from "node:crypto";
 import ChatService, {
-    CHAT_RETENTION_HOURS
+    CHAT_RETENTION_HOURS,
+    compareReportedMessages,
+    normalizeReportReviewLimit,
+    reportedMessageShape
 } from "./ChatService.js";
 import CoinsService from "./CoinsService.js";
 
@@ -327,6 +334,43 @@ class InMemoryClubChatStore {
         if (row && !row.hidden_at) {
             row.hidden_at = new Date();
         }
+    }
+
+    /**
+     * Reported messages in this club, for the Step 201
+     * staff review queue: one raw row per message with at
+     * least one report. Only the reason VALUES are read
+     * out of the reporter map - reporter ids never leave
+     * this store, and the author user id on the message
+     * row is not copied either (reportedMessageShape is
+     * the allowlist). Ephemeral, like the reports.
+     */
+    async listReportedMessages() {
+        const rows = [];
+        for (const [messageId, byReporter] of
+                this.reports.entries()) {
+            if (!byReporter || byReporter.size === 0) {
+                continue;
+            }
+            const row = this.messages.find(
+                (m) => m.id === messageId);
+            if (!row) {
+                continue;
+            }
+            rows.push({
+                id: row.id,
+                username: row.username || null,
+                body: row.body,
+                kind: row.kind,
+                created_at: row.created_at,
+                hidden_at: row.hidden_at || null,
+                report_count: byReporter.size,
+                reasons: [...byReporter.values()]
+                    .filter((r) => typeof r === "string" &&
+                        r !== "")
+            });
+        }
+        return rows;
     }
 
     async countSince(userId, since) {
@@ -1310,6 +1354,42 @@ export default class ClubService {
             newlyHidden: Boolean(result.newlyHidden)
         };
 
+    }
+
+    /**
+     * Platform-admin read-only review queue, club half
+     * (Step 201): reported messages across every club
+     * chat this process holds, shaped and ordered exactly
+     * like the Global queue (reportedMessageShape /
+     * compareReportedMessages) and bounded by the same
+     * clamped limit. PLATFORM_ADMIN only - the route
+     * guards it; this method trusts its caller. No club
+     * chat yet (or a store without the review read)
+     * answers empty - fail-closed, never invented rows.
+     * Ephemeral: reports live in the per-club in-memory
+     * stores and are lost on restart, like club history.
+     */
+    async listReportedChatMessages({ limit } = {}) {
+        const bounded = normalizeReportReviewLimit(limit);
+        const reports = [];
+        for (const [clubId, chat] of this.chats.entries()) {
+            const store = chat && chat.store;
+            if (!store ||
+                    typeof store.listReportedMessages !==
+                        "function") {
+                continue;
+            }
+            const rows = await store.listReportedMessages();
+            for (const row of rows) {
+                reports.push(reportedMessageShape(
+                    row, { scope: "club", clubId }));
+            }
+        }
+        reports.sort(compareReportedMessages);
+        return {
+            reports: reports.slice(0, bounded),
+            limit: bounded
+        };
     }
 
     /**

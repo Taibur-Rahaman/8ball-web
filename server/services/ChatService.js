@@ -13,7 +13,8 @@
 // with the methods PostgresChatStore implements below:
 // getAccount, getAccountByUsername, getMessage, insertMessage,
 // listRecent, pruneOlderThan, countSince, getMute, setMute,
-// insertReport, hideMessage, isBlocked, blockUser, unblockUser,
+// insertReport, hideMessage, listReportedMessages, isBlocked,
+// blockUser, unblockUser,
 // listBlocks, getBlockedAuthorIds. Tests use an in-memory store
 // with the same shape, so the rate-limit, mute, report and
 // block logic is tested without a database.
@@ -127,6 +128,73 @@ export const CHAT_REPORT_AUTO_HIDE = 3;
 export const CHAT_REPORT_REASON_MAX = 200;
 export const CHAT_ADMIN_MUTE_MIN_MINUTES = 1;
 export const CHAT_ADMIN_MUTE_MAX_MINUTES = 24 * 60;
+// Step 201 (2026-12-20): platform-admin read-only review
+// queue for reported messages (Global + club). One bounded
+// page, clamped the way the neighbouring list reads clamp
+// (ClubService.listOpenChallenges, admin page()): a caller
+// may ask for fewer, never for more; a missing/garbled
+// limit reads as the default, never as unbounded.
+export const CHAT_REPORT_REVIEW_DEFAULT_LIMIT = 50;
+export const CHAT_REPORT_REVIEW_MAX_LIMIT = 100;
+
+/** Clamp a caller-supplied review-queue limit. Pure. */
+export function normalizeReportReviewLimit(limit) {
+    return Math.min(CHAT_REPORT_REVIEW_MAX_LIMIT,
+        Math.max(1, Number.parseInt(limit, 10) ||
+            CHAT_REPORT_REVIEW_DEFAULT_LIMIT));
+}
+
+/**
+ * The hand-built allowlist shape one reported message
+ * crosses the wire in (Step 201). Scope, club id (club
+ * rows only), message id, author username, body, kind,
+ * timestamps, distinct-reporter count, non-null reasons,
+ * hidden flag. Deliberately absent: author user id,
+ * reporter ids/usernames, email, balance, hidden skill
+ * point - the store queries never select them and this
+ * shape never copies them, even if a row carried them.
+ */
+export function reportedMessageShape(row, { scope, clubId } = {}) {
+    const iso = (v) => v instanceof Date ? v.toISOString()
+        : (v || null);
+    const shape = {
+        scope,
+        id: row.id,
+        username: row.username || null,
+        body: row.body,
+        kind: row.kind || "message",
+        createdAt: iso(row.created_at),
+        reportCount: Number(
+            row.report_count ?? row.reportCount ?? 0),
+        reasons: Array.isArray(row.reasons)
+            ? row.reasons.filter(
+                (r) => typeof r === "string" && r !== "")
+            : [],
+        hidden: Boolean(row.hidden_at),
+        hiddenAt: iso(row.hidden_at)
+    };
+    if (scope === "club") {
+        shape.clubId = clubId;
+    }
+    return shape;
+}
+
+/**
+ * Review-queue ordering (Step 201): most distinct
+ * reporters first (the likeliest auto-hidden / worst
+ * first), then most recent message, then id descending
+ * so equal rows order deterministically across the
+ * Global/club merge. Pure comparator over shaped rows.
+ */
+export function compareReportedMessages(a, b) {
+    if (b.reportCount !== a.reportCount) {
+        return b.reportCount - a.reportCount;
+    }
+    const at = new Date(a.createdAt || 0).getTime();
+    const bt = new Date(b.createdAt || 0).getTime();
+    if (bt !== at) return bt - at;
+    return String(b.id).localeCompare(String(a.id));
+}
 // Wave24-A CoC-style World gate (Sir, 17 Dec): below this
 // level World chat is read-only. Reading/history is never
 // gated; only posting kind 'message' is. Challenge/winning
@@ -874,6 +942,33 @@ export class ChatService {
     }
 
     /**
+     * Platform-admin read-only review queue, Global half
+     * (Step 201). PLATFORM_ADMIN only - the route guards
+     * it; this method trusts its caller, like adminMute.
+     * Returns only messages with at least one report, in
+     * compareReportedMessages order, bounded by the
+     * clamped limit. Read-only: no unhide/delete/dismiss
+     * action exists here. A store without the review read
+     * (a bare test double) answers empty rather than
+     * inventing rows - fail-closed, never a fake queue.
+     */
+    async listReportedMessages({ limit } = {}) {
+        const bounded = normalizeReportReviewLimit(limit);
+        if (typeof this.store.listReportedMessages !==
+                "function") {
+            return { reports: [], limit: bounded };
+        }
+        const rows =
+            await this.store.listReportedMessages(bounded);
+        const reports = rows
+            .map((row) => reportedMessageShape(
+                row, { scope: "global" }))
+            .sort(compareReportedMessages)
+            .slice(0, bounded);
+        return { reports, limit: bounded };
+    }
+
+    /**
      * Admin mute (2026-12-13, plan P5). PLATFORM_ADMIN only -
      * the route guards it; this method trusts its caller.
      * Writes the same chat_mutes row a rate-limit violation
@@ -1159,6 +1254,43 @@ export class PostgresChatStore {
               WHERE id = $1 AND hidden_at IS NULL`,
             [messageId]
         );
+    }
+
+    /**
+     * Reported Global messages for staff review (Step 201):
+     * chat_reports joined to chat_messages, one row per
+     * reported message. The count is distinct reporters
+     * (the unique index already makes rows distinct; COUNT
+     * DISTINCT states it), reasons are the non-null ones
+     * oldest first. Reporter ids and the author user id
+     * are never selected - the queue shows what was said
+     * and how often it was reported, not who reported it.
+     * Ordering matches compareReportedMessages.
+     */
+    async listReportedMessages(limit) {
+        const { rows } = await this.db.query(
+            `SELECT cm.id, cm.username, cm.body, cm.kind,
+                    cm.created_at, cm.hidden_at,
+                    COUNT(DISTINCT cr.reporter_id)::int
+                        AS report_count,
+                    COALESCE(
+                        array_agg(cr.reason
+                            ORDER BY cr.created_at ASC,
+                                     cr.id ASC)
+                        FILTER (WHERE cr.reason IS NOT NULL),
+                        '{}') AS reasons
+               FROM chat_reports cr
+               JOIN chat_messages cm
+                 ON cm.id = cr.message_id
+              WHERE cm.channel = 'global'
+              GROUP BY cm.id, cm.username, cm.body, cm.kind,
+                       cm.created_at, cm.hidden_at
+              ORDER BY report_count DESC,
+                       cm.created_at DESC, cm.id DESC
+              LIMIT $1`,
+            [limit]
+        );
+        return rows;
     }
 
     async isBlocked(blockerId, blockedId) {

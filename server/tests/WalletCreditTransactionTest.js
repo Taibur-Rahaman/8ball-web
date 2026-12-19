@@ -820,6 +820,12 @@ try {
         // moderation (055: report, blocks, admin mute and
         // slow-mode).
         "chat.routes.js DELETE /blocks/:username",
+        // 20 Dec 2026 (Step 201): platform-admin read-only
+        // reported-messages review queue (Global + club
+        // merged). Authenticated + PLATFORM_ADMIN, no
+        // reporter/author id on the wire, no money moves.
+        // ChatReportReviewTest pins the gates.
+        "chat.routes.js GET /admin/reports",
         "chat.routes.js GET /blocks",
         "chat.routes.js GET /global",
         "chat.routes.js POST /admin/mute",

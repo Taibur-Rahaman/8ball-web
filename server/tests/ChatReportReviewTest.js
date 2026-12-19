@@ -1,0 +1,587 @@
+// ===========================================================
+// CHAT REPORT REVIEW QUEUE (Step 201, 2026-12-20)
+// ===========================================================
+//
+// Platform-admin read-only review surface for reported
+// messages - the staff half Global reports (chat_reports +
+// chat_messages.hidden_at, migration 055) and club reports
+// (Step 187, ephemeral in-memory) never had:
+//
+//   * D  real Postgres (scratch, disposable): Global queue
+//        lists only reported messages, distinct-reporter
+//        counts, non-null reasons oldest first, hidden
+//        flag/hiddenAt, most-reports-then-most-recent
+//        ordering, unreported messages absent
+//   * C  club half: reported club messages across clubs
+//        with clubId, counts/reasons/hidden; empty when no
+//        club chat exists; unreported club lines absent
+//   * R  routes: GET /api/chat/admin/reports - 401 without
+//        a token, 403 NOT_PLATFORM_ADMIN for a non-admin
+//        (the admin-mute guard), 200 merged Global+club for
+//        an admin, limit clamped (default 50, max 100,
+//        garbled reads as default), no clubService wired
+//        still answers the Global half
+//   * E  adversarial shape: no reporter id/username, no
+//        author user id, no email/balance/hidden point in
+//        any payload - even seeded with distinctive ids
+//   * S  source: route declared behind requirePlatformAdmin,
+//        server.js wires clubService, no unhide/delete/
+//        dismiss action, no new migration
+//
+// Read-only by design: no unhide/delete/dismiss endpoint
+// is invented here. Club reports remain ephemeral (lost on
+// restart, like club history) - no migration.
+//
+// Scratch-DB shape like ClubChatReportTest: create, then
+// try { migrate; redirect; all work } finally { end pools;
+// cleanup }. Dynamic imports only after the redirect, so
+// ApplicationPoolSeveranceTest's scratch exemption applies
+// (no static chain to config/database.js, no sever needed).
+//
+// Run: node server/tests/ChatReportReviewTest.js
+//      npm test -- --filter=ChatReportReview
+
+// Dummy token secrets for the route section (the
+// authenticate middleware reads them at import). Dummies
+// for this suite, never real secrets; process env only.
+process.env.ACCESS_TOKEN_SECRET ||= "test-dummy-secret-123";
+process.env.REFRESH_TOKEN_SECRET ||= "test-dummy-refresh-123";
+
+import "dotenv/config";
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+    assertNotProduction,
+    checkCreateDatabasePermission,
+    createScratchDatabase,
+    migrateScratchDatabase,
+    redirectProcessToScratch,
+    scratchDatabaseName,
+    scratchPool,
+    cleanupScratchDatabase
+} from "./support/scratchDatabase.js";
+
+const REPO_ROOT = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)), "../..");
+const read = (rel) =>
+    fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
+
+let passed = 0;
+let failed = 0;
+
+function check(name, cond, detail = "") {
+    if (cond) {
+        passed += 1;
+        console.log(`  PASS  ${name}`);
+    } else {
+        failed += 1;
+        console.log(
+            `  FAIL  ${name}${detail ? "  " + detail : ""}`);
+    }
+}
+
+function section(t) {
+    console.log(`\n  -- ${t} --`);
+}
+
+console.log("\nCHAT REPORT REVIEW QUEUE\n");
+
+// A review row must never carry one of these, whatever the
+// payload (ChatModerationTest list + reporter/author ids).
+const FORBIDDEN_KEYS =
+    ["skillPoint", "hiddenPoint", "skill_point", "hidden_point",
+        "balance", "available", "locked", "wallet", "payout",
+        "entryFee", "secret", "token", "password", "email",
+        "userId", "user_id", "authorId", "authorUserId",
+        "reporterId", "reporter_id", "reporterUsername"];
+const hasForbiddenKey = (value) => {
+    const text = JSON.stringify(value);
+    return FORBIDDEN_KEYS.some((k) => text.includes(`"${k}"`));
+};
+
+// ============================================================
+// DATABASE - scratch only (ClubChatReportTest shape)
+// ============================================================
+
+let dbError = null;
+let pool = null;
+let appPool = null;
+
+{
+    const permission = await checkCreateDatabasePermission();
+
+    if (!permission.ok) {
+        console.log(`\n  DB section SKIPPED - ${permission.reason}\n`);
+        console.log(
+            "  NOTE: the DB section did not run - no disposable " +
+            "database was available. The Postgres claims " +
+            "(persisted Global queue) are NOT verified by " +
+            "this run.\n");
+        process.exit(2);
+    }
+}
+
+const scratch = scratchDatabaseName();
+assertNotProduction(scratch);
+console.log(`  scratch database : ${scratch}`);
+console.log("  production       : REFUSED");
+
+await createScratchDatabase(scratch);
+
+let redirected = false;
+
+try {
+
+    await migrateScratchDatabase(scratch);
+    redirectProcessToScratch(scratch);
+    redirected = true;
+
+    // ---- IMPORTED AFTER THE REDIRECT, INSIDE THE TRY ----
+    const {
+        default: ChatService,
+        PostgresChatStore,
+        normalizeReportReviewLimit,
+        CHAT_REPORT_REVIEW_DEFAULT_LIMIT,
+        CHAT_REPORT_REVIEW_MAX_LIMIT
+    } = await import("../services/ChatService.js");
+    const { default: ClubService } =
+        await import("../services/ClubService.js");
+    const { createChatRouter } =
+        await import("../routes/chat.routes.js");
+
+    pool = await scratchPool(scratch);
+
+    let userSeq = 0;
+    async function dbUser(prefix) {
+        userSeq += 1;
+        const { rows } = await pool.query(
+            `INSERT INTO users (username, email, password_hash)
+             VALUES ($1, $2, 'x') RETURNING id, username`,
+            [`${prefix}${userSeq}`,
+                `${prefix}${userSeq}@example.invalid`]);
+        await pool.query(
+            `UPDATE users SET created_at =
+                NOW() - INTERVAL '30 days',
+                matches_played = 20, level = 5
+             WHERE id = $1`, [rows[0].id]);
+        return { id: rows[0].id, username: rows[0].username };
+    }
+
+    const author = await dbUser("crrauthor");
+    const rep1 = await dbUser("crrrep");
+    const rep2 = await dbUser("crrrep");
+    const rep3 = await dbUser("crrrep");
+    const quiet = await dbUser("crrquiet");
+
+    const chatService = new ChatService({
+        store: new PostgresChatStore(pool)
+    });
+
+    // ========================================================
+    section("database: Global queue (persisted reports)");
+    // ========================================================
+
+    // Seed directly for exact timestamps/hidden state:
+    //  - "global worst"   3 reports, hidden, reasons a+b
+    //    (one null reason), oldest message
+    //  - "global newer"   1 report, visible, newest
+    //  - "global older"   1 report, visible, older than newer
+    //  - "global quiet"   0 reports - must be absent
+    async function seedGlobal(body, hoursAgo, hidden) {
+        const { rows } = await pool.query(
+            `INSERT INTO chat_messages
+                    (channel, user_id, username, body, kind,
+                     created_at, hidden_at)
+             VALUES ('global', $1, $2, $3, 'message',
+                     NOW() - ($4 || ' hours')::interval,
+                     CASE WHEN $5 THEN NOW() ELSE NULL END)
+             RETURNING id`,
+            [author.id, author.username, body,
+                String(hoursAgo), hidden]);
+        return rows[0].id;
+    }
+    async function seedReport(messageId, reporter, reason,
+            minutesAgo) {
+        await pool.query(
+            `INSERT INTO chat_reports
+                    (message_id, reporter_id, reason, created_at)
+             VALUES ($1, $2, $3,
+                     NOW() - ($4 || ' minutes')::interval)`,
+            [messageId, reporter.id, reason,
+                String(minutesAgo)]);
+    }
+
+    const worstId = await seedGlobal("global worst", 5, true);
+    await seedReport(worstId, rep1, "first reason", 50);
+    await seedReport(worstId, rep2, null, 40);
+    await seedReport(worstId, rep3, "second reason", 30);
+    const newerId = await seedGlobal("global newer", 1, false);
+    await seedReport(newerId, rep1, "newer reason", 20);
+    const olderId = await seedGlobal("global older", 3, false);
+    await seedReport(olderId, rep2, null, 10);
+    const quietId = await seedGlobal("global quiet", 0, false);
+
+    {
+        const { reports, limit } =
+            await chatService.listReportedMessages({});
+        check("D1 default limit is the documented default",
+            limit === CHAT_REPORT_REVIEW_DEFAULT_LIMIT &&
+            limit === 50, `limit=${limit}`);
+        check("D2 only reported Global messages are listed",
+            reports.length === 3 &&
+            !reports.some((r) => r.id === quietId),
+            JSON.stringify(reports.map((r) => r.body)));
+        check("D3 ordering: most reports, then most recent",
+            reports.map((r) => r.body).join("|") ===
+                "global worst|global newer|global older",
+            reports.map((r) => r.body).join("|"));
+        const worst = reports[0];
+        check("D4 worst row: scope/id/author/body/kind",
+            worst.scope === "global" && worst.id === worstId &&
+            worst.username === author.username &&
+            worst.body === "global worst" &&
+            worst.kind === "message" &&
+            !("clubId" in worst),
+            JSON.stringify(worst));
+        check("D5 distinct-reporter count is 3",
+            worst.reportCount === 3);
+        check("D6 non-null reasons only, oldest first",
+            JSON.stringify(worst.reasons) ===
+                JSON.stringify(["first reason",
+                    "second reason"]),
+            JSON.stringify(worst.reasons));
+        check("D7 hidden flag + hiddenAt set on hidden row",
+            worst.hidden === true &&
+            typeof worst.hiddenAt === "string" &&
+            typeof worst.createdAt === "string");
+        const newer = reports[1];
+        check("D8 visible row: hidden false, hiddenAt null",
+            newer.hidden === false && newer.hiddenAt === null &&
+            newer.reportCount === 1 &&
+            JSON.stringify(newer.reasons) ===
+                JSON.stringify(["newer reason"]));
+        check("D9 null-reason report yields empty reasons",
+            reports[2].reportCount === 1 &&
+            Array.isArray(reports[2].reasons) &&
+            reports[2].reasons.length === 0);
+        check("D10 no forbidden key in Global queue",
+            !hasForbiddenKey(reports),
+            JSON.stringify(reports).slice(0, 300));
+        const text = JSON.stringify(reports);
+        check("D11 no author/reporter id or email in payload",
+            ![author.id, rep1.id, rep2.id, rep3.id,
+                "@example.invalid"]
+                .some((s) => text.includes(s)));
+        const one =
+            await chatService.listReportedMessages({ limit: 1 });
+        check("D12 limit 1 returns only the worst row",
+            one.reports.length === 1 &&
+            one.reports[0].id === worstId && one.limit === 1);
+    }
+
+    check("D13 limit clamping mirrors neighbouring lists",
+        normalizeReportReviewLimit(undefined) === 50 &&
+        normalizeReportReviewLimit("garbage") === 50 &&
+        normalizeReportReviewLimit(0) === 50 &&
+        normalizeReportReviewLimit(-5) === 1 &&
+        normalizeReportReviewLimit(2) === 2 &&
+        normalizeReportReviewLimit(9999) ===
+            CHAT_REPORT_REVIEW_MAX_LIMIT &&
+        CHAT_REPORT_REVIEW_MAX_LIMIT === 100);
+
+    // A store without the review read answers empty.
+    {
+        const bare = new ChatService({ store: {} });
+        const empty = await bare.listReportedMessages({});
+        check("D14 store without review read: empty, no throw",
+            empty.reports.length === 0 && empty.limit === 50);
+    }
+
+    // ========================================================
+    section("club half: ephemeral reports across clubs");
+    // ========================================================
+
+    const accounts = new Map([
+        ["owner", "Owner"], ["cauthor", "ClubAuthor"],
+        ["m2", "MemberTwo"], ["m3", "MemberThree"],
+        ["m4", "MemberFour"], ["m5", "MemberFive"],
+        ["rival", "Rival"]
+    ].map(([id, username]) => [id, {
+        username,
+        created_at: new Date("2026-01-01"),
+        matches_played: 99
+    }]));
+    const clubs = new ClubService({
+        getAccount: async (userId) =>
+            accounts.get(userId) || null
+    });
+
+    {
+        const empty = await clubs.listReportedChatMessages({});
+        check("C1 no club chat yet: empty queue",
+            empty.reports.length === 0 && empty.limit === 50);
+    }
+
+    const made = clubs.createClub(
+        { ownerId: "owner", name: "Breakers" });
+    const clubId = made.club.id;
+    for (const id of ["cauthor", "m2", "m3", "m4"]) {
+        clubs.joinClub(clubId, id);
+    }
+    const rivalClub = clubs.createClub(
+        { ownerId: "rival", name: "Sharks" });
+
+    const t0 = Date.parse("2026-12-20T00:00:00Z");
+    const clubPosted = await clubs.postChat(
+        clubId, "cauthor", "club worst", t0);
+    await clubs.postChat(clubId, "owner", "club quiet", t0);
+    const clubMsgId = clubPosted.message.id;
+    await clubs.reportChatMessage(
+        clubId, "owner", clubMsgId, "club reason one");
+    await clubs.reportChatMessage(clubId, "m2", clubMsgId);
+    const hiddenReport = await clubs.reportChatMessage(
+        clubId, "m3", clubMsgId, "club reason two");
+    check("C2 third club report auto-hides (Step 187 rule)",
+        hiddenReport.ok === true &&
+        hiddenReport.reportCount === 3 &&
+        hiddenReport.hidden === true,
+        JSON.stringify(hiddenReport));
+
+    const rivalPosted = await clubs.postChat(
+        rivalClub.club.id, "rival", "rival line", t0);
+    // rival is author; nobody else is in Sharks, so report
+    // via a joined member to get a second club in queue.
+    clubs.joinClub(rivalClub.club.id, "m5");
+    await clubs.reportChatMessage(
+        rivalClub.club.id, "m5", rivalPosted.message.id,
+        "rival reason");
+
+    {
+        const { reports } =
+            await clubs.listReportedChatMessages({});
+        check("C3 both clubs' reported rows listed, quiet absent",
+            reports.length === 2 &&
+            !reports.some((r) => r.body === "club quiet"),
+            JSON.stringify(reports.map((r) => r.body)));
+        const worst = reports[0];
+        check("C4 club worst first: scope/clubId/count/hidden",
+            worst.scope === "club" && worst.clubId === clubId &&
+            worst.id === clubMsgId &&
+            worst.username === "ClubAuthor" &&
+            worst.reportCount === 3 && worst.hidden === true &&
+            typeof worst.hiddenAt === "string",
+            JSON.stringify(worst));
+        check("C5 club reasons: non-null only, in report order",
+            JSON.stringify(worst.reasons) ===
+                JSON.stringify(["club reason one",
+                    "club reason two"]),
+            JSON.stringify(worst.reasons));
+        const rival = reports[1];
+        check("C6 second club row carries its own clubId",
+            rival.scope === "club" &&
+            rival.clubId === rivalClub.club.id &&
+            rival.reportCount === 1 && rival.hidden === false &&
+            rival.hiddenAt === null);
+        check("C7 no forbidden key in club queue",
+            !hasForbiddenKey(reports),
+            JSON.stringify(reports).slice(0, 300));
+        const text = JSON.stringify(reports);
+        check("C8 no reporter/author account id in club payload",
+            !["\"cauthor\"", "\"owner\"", "\"m2\"", "\"m3\"",
+                "\"m4\"", "\"m5\"", "\"rival\""]
+                .some((s) => text.includes(s)),
+            text.slice(0, 300));
+        const one =
+            await clubs.listReportedChatMessages({ limit: 1 });
+        check("C9 club limit 1 returns only the worst row",
+            one.reports.length === 1 &&
+            one.reports[0].id === clubMsgId);
+    }
+
+    // ========================================================
+    section("route: GET /api/chat/admin/reports");
+    // ========================================================
+
+    {
+        const express = (await import("express")).default;
+        const jwt = (await import("jsonwebtoken")).default;
+        const ADMIN_ID =
+            "00000000-0000-4000-8000-0000000000b1";
+        const REGULAR_ID =
+            "00000000-0000-4000-8000-0000000000b2";
+        const fakeAdminDb = {
+            async query(sql, params) {
+                return {
+                    rows: params && params[0] === ADMIN_ID
+                        ? [{ "1": 1 }] : []
+                };
+            }
+        };
+        const app = express();
+        app.use(express.json());
+        app.use("/api/chat", createChatRouter({
+            chatService, clubService: clubs, db: fakeAdminDb
+        }));
+        // Second mount without clubService: Global half only.
+        app.use("/api/chat-global-only", createChatRouter({
+            chatService, db: fakeAdminDb
+        }));
+
+        const tokenFor = (userId) => jwt.sign(
+            { sub: userId, username: userId },
+            process.env.ACCESS_TOKEN_SECRET,
+            { expiresIn: "5m", issuer: "8ball-platform" });
+
+        const server = app.listen(0);
+        await new Promise((resolve) =>
+            server.once("listening", resolve));
+        try {
+            const base =
+                `http://127.0.0.1:${server.address().port}`;
+            const call = async (path, id) => {
+                const res = await fetch(`${base}${path}`, {
+                    headers: id
+                        ? { Authorization:
+                            `Bearer ${tokenFor(id)}` }
+                        : {}
+                });
+                return { status: res.status,
+                    body: await res.json() };
+            };
+
+            const anon = await call("/api/chat/admin/reports");
+            check("R1 unauthenticated is 401 (admin-mute shape)",
+                anon.status === 401,
+                JSON.stringify(anon.body));
+
+            const denied = await call(
+                "/api/chat/admin/reports", REGULAR_ID);
+            check("R2 non-admin is 403 NOT_PLATFORM_ADMIN",
+                denied.status === 403 &&
+                denied.body.error === "NOT_PLATFORM_ADMIN",
+                JSON.stringify(denied.body));
+
+            const ok = await call(
+                "/api/chat/admin/reports", ADMIN_ID);
+            check("R3 admin gets merged Global+club queue",
+                ok.status === 200 && ok.body.success === true &&
+                ok.body.limit === 50 &&
+                ok.body.reports.length === 5,
+                JSON.stringify(ok.body).slice(0, 300));
+            const bodies = ok.body.reports.map((r) => r.body);
+            check("R4 merged ordering: 3-report rows first",
+                ok.body.reports[0].reportCount === 3 &&
+                ok.body.reports[1].reportCount === 3 &&
+                bodies.includes("global worst") &&
+                bodies.includes("club worst") &&
+                !bodies.includes("global quiet") &&
+                !bodies.includes("club quiet"),
+                bodies.join("|"));
+            check("R5 scopes present; clubId only on club rows",
+                ok.body.reports.every((r) =>
+                    (r.scope === "club") === ("clubId" in r)) &&
+                ok.body.reports.some((r) =>
+                    r.scope === "global") &&
+                ok.body.reports.some((r) =>
+                    r.scope === "club"));
+            check("R6 no forbidden key / id in route payload",
+                !hasForbiddenKey(ok.body) &&
+                ![author.id, rep1.id, rep2.id, rep3.id]
+                    .some((s) =>
+                        JSON.stringify(ok.body).includes(s)));
+
+            const limited = await call(
+                "/api/chat/admin/reports?limit=2", ADMIN_ID);
+            check("R7 limit=2 returns top 2, echoes limit",
+                limited.status === 200 &&
+                limited.body.reports.length === 2 &&
+                limited.body.limit === 2 &&
+                limited.body.reports.every(
+                    (r) => r.reportCount === 3));
+
+            const huge = await call(
+                "/api/chat/admin/reports?limit=9999", ADMIN_ID);
+            check("R8 limit clamps to max 100",
+                huge.status === 200 && huge.body.limit === 100 &&
+                huge.body.reports.length === 5);
+
+            const garbled = await call(
+                "/api/chat/admin/reports?limit=banana",
+                ADMIN_ID);
+            check("R9 garbled limit reads as default 50",
+                garbled.status === 200 &&
+                garbled.body.limit === 50 &&
+                garbled.body.reports.length === 5);
+
+            const globalOnly = await call(
+                "/api/chat-global-only/admin/reports",
+                ADMIN_ID);
+            check("R10 no clubService wired: Global half only",
+                globalOnly.status === 200 &&
+                globalOnly.body.reports.length === 3 &&
+                globalOnly.body.reports.every(
+                    (r) => r.scope === "global"),
+                JSON.stringify(globalOnly.body).slice(0, 200));
+        } finally {
+            await new Promise((resolve) =>
+                server.close(resolve));
+        }
+    }
+
+    // ========================================================
+    section("source: wiring, read-only, no migration");
+    // ========================================================
+
+    {
+        const routesJs = read("server/routes/chat.routes.js");
+        const serverJs = read("server/server.js");
+        check("S1 route declared behind requirePlatformAdmin",
+            routesJs.includes('"/admin/reports"') &&
+            routesJs.indexOf('"/admin/reports"') <
+                routesJs.lastIndexOf("requirePlatformAdmin({") &&
+            routesJs.includes("listReportedMessages") &&
+            routesJs.includes("listReportedChatMessages"));
+        check("S2 server.js wires clubService into chat router",
+            /createChatRouter\(\{\s*chatService,[\s\S]{0,400}clubService\s*\}\)/
+                .test(serverJs));
+        check("S3 no unhide/delete/dismiss action invented",
+            !/admin\/reports\/[^\s"']*(unhide|delete|dismiss)/
+                .test(routesJs) &&
+            !routesJs.includes('"/admin/unhide"'));
+        check("S4 no new migration for the review queue",
+            !fs.readdirSync(path.join(REPO_ROOT,
+                "database/migrations"))
+                .some((name) => /report.*review|review.*report/
+                    .test(name)));
+        const chatSvc = read("server/services/ChatService.js");
+        check("S5 Global query never selects reporter/author id",
+            chatSvc.includes("COUNT(DISTINCT cr.reporter_id)") &&
+            !/listReportedMessages[\s\S]{0,1200}cm\.user_id/
+                .test(chatSvc));
+    }
+
+} catch (error) {
+    dbError = error;
+} finally {
+    try { if (pool) await pool.end(); } catch { /* closed */ }
+    if (redirected) {
+        appPool = (await import("../config/database.js")).default;
+    }
+    try { if (appPool) await appPool.end(); } catch { /* closed */ }
+    await cleanupScratchDatabase(scratch);
+}
+
+if (dbError) {
+    console.error("\n  SECTION CRASHED:", dbError);
+    console.log(
+        `\nCHAT REPORT REVIEW: ${passed} passed, ` +
+        `${failed} failed (SECTION CRASHED)\n`);
+    process.exitCode = 1;
+} else {
+    console.log(
+        `\nCHAT REPORT REVIEW: ${passed} passed, ${failed} failed\n`);
+    process.exitCode = failed === 0 ? 0 : 1;
+}

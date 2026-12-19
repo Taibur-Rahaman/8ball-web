@@ -1172,9 +1172,20 @@ try {
             // affiliate tracking aggregates/flags. No wallet,
             // escrow, settlement, withdrawal or deposit state
             // is touched, and no benefit/money is defined.
+            // RE-BASELINED 2026-12-20 (Step 201):
+            // /admin/reports joins the reviewed set on the
+            // same terms: a read-only GET in
+            // server/routes/chat.routes.js behind
+            // authenticate + requirePlatformAdmin, listing
+            // reported Global/club chat messages (no
+            // reporter/author id). No wallet, escrow,
+            // settlement, withdrawal or deposit state is
+            // touched. Any further /admin or /payout path
+            // still fails this check.
             const reviewed = new Set([
                 "/withdrawals",
                 "/withdrawals/:id/cancel",
+                "/admin/reports",
                 "/admin/slow-mode",
                 "/admin/mute",
                 "/admin/unmute",

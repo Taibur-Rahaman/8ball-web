@@ -2553,7 +2553,14 @@ app.use(
 // `io` below; unbound it is a silent no-op, so a message the
 // REST route accepted is still stored even if no socket is
 // listening. See server/routes/chat.routes.js.
-app.use("/api/chat", createChatRouter({ chatService }));
+app.use("/api/chat", createChatRouter({
+    chatService,
+    // Step 201: the admin reported-messages review queue
+    // merges club chat's ephemeral reports with Global's
+    // persisted ones, so the router needs the same
+    // ClubService instance /api/clubs serves.
+    clubService
+}));
 
 // Friend direct messages (2026-12-17, migration 078):
 // accepted-friends-only private threads. The service checks
