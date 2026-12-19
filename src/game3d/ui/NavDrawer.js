@@ -42,6 +42,7 @@ const CSS = `
 .p3d-navdrawer__icon svg { width: 100%; height: 100%; display: block; }
 .p3d-navdrawer__badge { margin-left: auto; }
 .p3d-navdrawer__badge--hidden { display: none; }
+.p3d-navdrawer__admin--hidden { display: none; }
 `;
 
 function ensureStyle(doc) {
@@ -201,6 +202,36 @@ export default class NavDrawer {
             trustGrid.appendChild(button);
         }
         body.appendChild(trustGrid);
+        // Step 203: admin reported-messages review. NOT a
+        // player destination - the section starts hidden and
+        // main3d reveals it only after GET
+        // /api/chat/admin/reports succeeds for this account
+        // (the server is the authority; no client admin flag
+        // exists). A non-admin never sees the entry.
+        this._adminSection = el("div",
+            "p3d-navdrawer__admin " +
+            "p3d-navdrawer__admin--hidden");
+        this._adminSection.appendChild(el("div",
+            "lb p3d-navdrawer__group", "Admin"));
+        const adminButton = el("button",
+            "li p3d-navdrawer__item", [
+                el("span", "nm f1", "REPORTED MESSAGES")
+            ], {
+                type: "button",
+                style: { minHeight: "4.4em" },
+                on: {
+                    click: () => {
+                        this.close();
+                        if (typeof this.onNavigate ===
+                            "function") {
+                            this.onNavigate("admin-reports");
+                        }
+                    }
+                }
+            });
+        this.items["admin-reports"] = adminButton;
+        this._adminSection.appendChild(adminButton);
+        body.appendChild(this._adminSection);
         panel.appendChild(body);
         this.logoutButton = el("button", "b d w",
             "Log out", {
@@ -262,6 +293,15 @@ export default class NavDrawer {
     close() {
         this.open = false;
         if (this.element) this.element.className = "px ly dr L p3d-navdrawer";
+    }
+
+    /** Step 203: reveal the admin entry only on a server-
+     *  confirmed platform admin; anything else hides it. */
+    setAdminReportsVisible(visible) {
+        if (!this._adminSection) return;
+        this._adminSection.className = "p3d-navdrawer__admin" +
+            (visible === true
+                ? "" : " p3d-navdrawer__admin--hidden");
     }
 
     /** Unread mail count on the MAIL row; unknown/zero hides. */

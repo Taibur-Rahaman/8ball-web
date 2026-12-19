@@ -103,6 +103,17 @@ const ChatClient = {
         });
     },
 
+    /** Admin only, read-only (Step 201/203): the reported-
+     *  messages review queue, Global + club merged, most
+     *  distinct reporters first. The server refuses
+     *  non-admins with 403 NOT_PLATFORM_ADMIN - that refusal
+     *  is also how the UI knows to keep the entry hidden. */
+    listAdminReports(limit = 50) {
+        return request(
+            `/chat/admin/reports?limit=${
+                encodeURIComponent(limit)}`);
+    },
+
     /** Admin only: slow mode on/off. */
     setSlowMode(enabled) {
         return request("/chat/admin/slow-mode", {

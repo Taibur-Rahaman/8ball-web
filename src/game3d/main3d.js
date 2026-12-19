@@ -58,6 +58,9 @@ import { createEngineGate } from "./engineGate.js";
 // NotificationClient - the same thin fetch surface the
 // notifications routes were built with.
 import NotificationsView from "./ui/NotificationsView.js";
+// Step 203: admin reported-messages review (read-only),
+// over ChatClient.listAdminReports (Step 201 API).
+import AdminReportsView from "./ui/AdminReportsView.js";
 import NotificationClient from "../network/NotificationClient.js";
 // Affiliate / invite (2026-12-15, client changes §7): own code,
 // link and invited-friends activity from /api/affiliate.
@@ -3388,6 +3391,16 @@ async function boot() {
             lobbyView.setNotificationUnread(count);
         };
 
+        // Admin reported-messages review (Step 203):
+        // read-only queue over GET /api/chat/admin/reports.
+        // The drawer entry stays hidden until the probe in
+        // refreshHud succeeds - the server decides who is a
+        // platform admin, never a client flag.
+        const adminReportsView = new AdminReportsView({
+            chatClient: ChatClient,
+            onBack: () => viewState.show(VIEW.LOBBY)
+        });
+
         // Affiliate / invite (2026-12-15, §7). AffiliateView is a
         // section component (like RewardsView inside the profile),
         // so the shell wraps it in the standard overlay + card to
@@ -4294,6 +4307,8 @@ async function boot() {
         viewState.register(VIEW.COACH, coachDrillsView.element);
         viewState.register(
             VIEW.NOTIFICATIONS, notificationsView.element);
+        viewState.register(
+            VIEW.ADMIN_REPORTS, adminReportsView.element);
         viewState.register(VIEW.AFFILIATE, affiliatePage);
         viewState.register(VIEW.SETTINGS, settingsPage);
         viewState.register(
@@ -4437,6 +4452,12 @@ async function boot() {
                 return;
             }
 
+            if (id === "admin-reports") {
+                viewState.show(VIEW.ADMIN_REPORTS);
+                adminReportsView.refresh();
+                return;
+            }
+
             if (id === "affiliate") {
                 viewState.show(VIEW.AFFILIATE);
                 affiliateView.load();
@@ -4487,6 +4508,7 @@ async function boot() {
         // One throttled feed for HUD + lobby chips + shop:
         // server figures only, failures keep the last/dash.
         let hudAt = 0;
+        let adminProbeDone = false;
         const refreshHud = () => {
             const nowMs = Date.now();
             if (nowMs - hudAt < 15000) return;
@@ -4551,6 +4573,24 @@ async function boot() {
                         lobbyView.setIdentity(identity);
                     }
                 }).catch(() => {});
+            // Step 203: one probe per session decides whether
+            // the admin reported-messages entry exists at all.
+            // Success (platform admin) reveals it in both
+            // drawers; a refusal leaves it hidden for good. A
+            // network failure retries on the next feed tick.
+            if (!adminProbeDone) {
+                ChatClient.listAdminReports(1)
+                    .then((r) => {
+                        if (r && r.ok) {
+                            adminProbeDone = true;
+                            lobbyView.setAdminReportsVisible(true);
+                            pageDrawer.setAdminReportsVisible(true);
+                        } else if (r && (r.status === 403 ||
+                            r.reason === "NOT_PLATFORM_ADMIN")) {
+                            adminProbeDone = true;
+                        }
+                    }).catch(() => {});
+            }
             NotificationClient.list()
                 .then((r) => {
                     if (r && r.ok &&
@@ -4611,6 +4651,7 @@ async function boot() {
             [VIEW.REPLAYS]: "more",
             [VIEW.COACH]: "more",
             [VIEW.NOTIFICATIONS]: "more",
+            [VIEW.ADMIN_REPORTS]: "more",
             [VIEW.AFFILIATE]: "more",
             [VIEW.SETTINGS]: "more",
             [VIEW.CHAT]: "more",

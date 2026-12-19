@@ -4941,6 +4941,22 @@ export default class LobbyView {
     }
 
     /**
+     * Step 203: reveal the drawer's admin reported-messages
+     * entry. main3d calls this only after the server has
+     * confirmed the platform-admin role; the entry starts
+     * hidden, so a non-admin never sees it.
+     */
+    setAdminReportsVisible(visible) {
+        this._adminReportsVisible = visible === true;
+        if (this.drawer &&
+            typeof this.drawer.setAdminReportsVisible ===
+                "function") {
+            this.drawer.setAdminReportsVisible(
+                this._adminReportsVisible);
+        }
+    }
+
+    /**
      * Sets the NOTIFICATIONS unread badge from a count the
      * server reported (Wave 13). Zero or unknown hides it.
      */

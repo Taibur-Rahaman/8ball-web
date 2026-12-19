@@ -106,7 +106,14 @@ export const VIEW = Object.freeze({
     // Wave 26: the prototype Venues page (all 16 tiers),
     // reached from home's All-16 entry. Play goes through
     // the lobby's guarded room path, like every venue tap.
-    VENUES: "VENUES"
+    VENUES: "VENUES",
+
+    // Step 203: admin reported-messages review
+    // (AdminReportsView over GET /api/chat/admin/reports).
+    // Reachable only via the drawer entry main3d reveals
+    // after the server confirms the platform-admin role;
+    // the server remains the authority either way.
+    ADMIN_REPORTS: "ADMIN_REPORTS"
 });
 
 /** True for a name that is one of the known views. */
