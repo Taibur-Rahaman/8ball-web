@@ -271,5 +271,222 @@ check("F4 back returns to the friend list",
         !drawer2.element.className.includes("--open"));
 }
 
+// H club tab live auto-hide (Step 193): the drawer club
+// tab listens for clubChat:messageHidden on my club's
+// room and removes the line live, mirroring ClubsView
+// (Step 191). Cleanup on close, exactly one handler on
+// re-entry, other clubs / unknown ids ignored.
+{
+    const makeSocket = () => {
+        const socket = {
+            handlers: new Map(),
+            emitted: [],
+            on(event, fn) {
+                const list = socket.handlers.get(event) || [];
+                list.push(fn);
+                socket.handlers.set(event, list);
+            },
+            off(event, fn) {
+                const list = (socket.handlers.get(event) || [])
+                    .filter((f) => f !== fn);
+                socket.handlers.set(event, list);
+            },
+            emit(event, payload) {
+                socket.emitted.push({ event, payload });
+            },
+            fire(event, payload) {
+                for (const fn of
+                        socket.handlers.get(event) || []) {
+                    fn(payload);
+                }
+            },
+            handlerCount(event) {
+                return (socket.handlers.get(event) || []).length;
+            },
+            sent(event) {
+                return socket.emitted.filter(
+                    (e) => e.event === event);
+            }
+        };
+        return socket;
+    };
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const socket = makeSocket();
+    let myClub = { id: "club-a", name: "Kings" };
+    let chatFetches = 0;
+    const clubMessages = [
+        { id: "club-club-a-1", username: "MePlayer",
+          body: "my own line", kind: "message" },
+        { id: "club-club-a-2", username: "PlayerTwo",
+          body: "hide me live", kind: "message" },
+        { id: "club-club-a-3", username: "PlayerTwo",
+          body: "keep me live", kind: "message" }
+    ];
+    const drawer3 = new ChatDrawer({
+        document: makeDocument(),
+        chatClient: { getHistory: async () => ({
+            ok: true, messages: [], canPost: true }) },
+        getSocket: () => socket,
+        clubClient: {
+            getMyClub: async () => ({ ok: true, club: myClub }),
+            getClubChat: async () => {
+                chatFetches += 1;
+                return { ok: true, messages: clubMessages };
+            },
+            postClubChat: async () => ({ ok: true })
+        }
+    });
+    drawer3.open("club");
+    await tick(); await tick();
+    check("H1 club tab binds one hide handler and joins " +
+        "my club's room",
+        socket.handlerCount("clubChat:messageHidden") === 1 &&
+        socket.sent("clubChat:join").length >= 1 &&
+        socket.sent("clubChat:join").at(-1).payload.clubId ===
+            "club-a" &&
+        allText(drawer3.panes.club).includes("hide me live"),
+        JSON.stringify(socket.emitted));
+
+    // Re-entry refresh while open: no stacked handler.
+    await drawer3.refreshClub();
+    check("H2 a second refresh stacks no handler",
+        socket.handlerCount("clubChat:messageHidden") === 1);
+
+    // Another club, an unknown id, and junk are all ignored.
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-b", id: "club-club-a-2" });
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-999" });
+    socket.fire("clubChat:messageHidden", {});
+    socket.fire("clubChat:messageHidden", null);
+    check("H3 other club / unknown id / junk removes nothing",
+        allText(drawer3.panes.club).includes("hide me live") &&
+        drawer3.clubMessages.length === 3);
+
+    // My club's event removes the line live: no refetch, no
+    // re-render - draft, compose node and scroll survive.
+    const inputBefore = drawer3.clubInput;
+    drawer3.clubInput.value = "draft not sent";
+    drawer3.clubScroll.scrollTop = 42;
+    const fetchesBefore = chatFetches;
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-2" });
+    const afterHide = allText(drawer3.panes.club);
+    check("H4 the live event removes the line at once, " +
+        "keeps the rest",
+        !afterHide.includes("hide me live") &&
+        afterHide.includes("keep me live") &&
+        afterHide.includes("my own line") &&
+        drawer3.clubMessages.length === 2);
+    check("H5 removal is node-level: no refetch, draft, " +
+        "compose node and scroll untouched",
+        chatFetches === fetchesBefore &&
+        drawer3.clubInput === inputBefore &&
+        drawer3.clubInput.value === "draft not sent" &&
+        drawer3.clubScroll.scrollTop === 42);
+
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-2" });
+    check("H6 a repeat event changes nothing",
+        drawer3.clubMessages.length === 2 &&
+        allText(drawer3.panes.club).includes("keep me live"));
+
+    // close(): handler removed, room left, later events
+    // remove nothing - no handler is left to fire.
+    drawer3.close();
+    check("H7 close removes the handler and leaves the room",
+        socket.handlerCount("clubChat:messageHidden") === 0 &&
+        socket.sent("clubChat:leave").length === 1 &&
+        socket.sent("clubChat:leave")[0].payload.clubId ===
+            "club-a");
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-3" });
+    check("H8 after close, a hide event removes nothing",
+        allText(drawer3.panes.club).includes("keep me live") &&
+        drawer3.clubMessages.length === 2);
+
+    // Re-entry: exactly one handler again, room rejoined,
+    // live removal works again.
+    const joinsBefore = socket.sent("clubChat:join").length;
+    drawer3.open("club");
+    await tick(); await tick();
+    check("H9 re-entry rebinds once and rejoins the room",
+        socket.handlerCount("clubChat:messageHidden") === 1 &&
+        socket.sent("clubChat:join").length > joinsBefore);
+    // History refetch on re-entry restores all three lines
+    // (the fake still serves them); hide one live again.
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-3" });
+    check("H10 live removal works after re-entry",
+        !allText(drawer3.panes.club).includes("keep me live") &&
+        drawer3.clubMessages.length === 2);
+
+    // Club change: leave the old room before joining the
+    // new one; the old club's events no longer count.
+    myClub = { id: "club-b", name: "Sharks" };
+    await drawer3.refreshClub();
+    const roomEvents = socket.emitted
+        .filter((e) => e.event.startsWith("clubChat:"))
+        .map((e) => `${e.event}:${e.payload.clubId}`)
+        .join("|");
+    check("H11 a club change leaves the old room first",
+        roomEvents.endsWith(
+            "clubChat:leave:club-a|clubChat:join:club-b"),
+        roomEvents);
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-a", id: "club-club-a-1" });
+    check("H12 the old club's event is ignored after " +
+        "the change",
+        allText(drawer3.panes.club).includes("my own line"));
+
+    // Removing the last lines shows the empty state.
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-b", id: "club-club-a-1" });
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-b", id: "club-club-a-2" });
+    socket.fire("clubChat:messageHidden",
+        { clubId: "club-b", id: "club-club-a-3" });
+    check("H13 removing the last line shows the empty state",
+        drawer3.clubMessages.length === 0 &&
+        allText(drawer3.panes.club)
+            .includes("No messages yet"));
+    drawer3.close();
+
+    // No socket / throwing getter: club tab still loads,
+    // history fetch remains the delivery path.
+    const noSocket = new ChatDrawer({
+        document: makeDocument(),
+        chatClient: { getHistory: async () => ({
+            ok: true, messages: [], canPost: true }) },
+        clubClient: {
+            getMyClub: async () =>
+                ({ ok: true, club: { id: "club-a" } }),
+            getClubChat: async () =>
+                ({ ok: true, messages: clubMessages })
+        }
+    });
+    noSocket.open("club");
+    await tick(); await tick();
+    const throwingSocket = new ChatDrawer({
+        document: makeDocument(),
+        chatClient: { getHistory: async () => ({
+            ok: true, messages: [], canPost: true }) },
+        getSocket: () => { throw new Error("boom"); },
+        clubClient: {
+            getMyClub: async () =>
+                ({ ok: true, club: { id: "club-a" } }),
+            getClubChat: async () =>
+                ({ ok: true, messages: clubMessages })
+        }
+    });
+    throwingSocket.open("club");
+    await tick(); await tick();
+    check("H14 no socket (or a throwing getter) still " +
+        "renders club history",
+        allText(noSocket.panes.club).includes("hide me live") &&
+        allText(throwingSocket.panes.club)
+            .includes("hide me live"));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

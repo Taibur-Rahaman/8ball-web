@@ -712,15 +712,20 @@ export default class ClubsView {
         const clubId = this.myClub && this.myClub.id
             ? this.myClub.id
             : null;
-        if (this._joinedClubId === clubId) {
-            return;
-        }
-        if (this._joinedClubId) {
+        if (this._joinedClubId &&
+            this._joinedClubId !== clubId) {
             socket.emit("clubChat:leave",
                 { clubId: this._joinedClubId });
         }
         this._joinedClubId = clubId;
         if (clubId) {
+            // Step 193: re-join on every sync. The join is
+            // idempotent server-side, and the chat drawer's
+            // club tab shares this socket (one room
+            // membership between both surfaces) and leaves
+            // the room when it closes - without re-joining
+            // here, that leave would strand this view
+            // outside the room until a club change.
             socket.emit("clubChat:join", { clubId });
         }
     }

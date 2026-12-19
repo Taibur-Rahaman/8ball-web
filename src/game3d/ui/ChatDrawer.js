@@ -15,7 +15,10 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 //
 //   World      embedded GlobalChatView (same /api/chat +
 //              socket; report/block/slow-mode unchanged)
-//   Club       my club's chat (Ws5Client club chat API)
+//   Club       my club's chat (Ws5Client club chat API);
+//              Step 193: listens for clubChat:messageHidden
+//              on my club's socket room and removes an
+//              auto-hidden line live, like ClubsView
 //   Friends    friend list (FriendsClient) + private DMs
 //              (DirectMessageClient, /api/dm, migration
 //              078): conversation list with unread counts,
@@ -250,6 +253,13 @@ export default class ChatDrawer {
         this.profilePlayer = null;
         this.club = null;
         this.clubMessages = [];
+        // Step 193 live auto-hide: one handler on one socket,
+        // joined to at most one club room - the ClubsView
+        // pattern. _clubNodes maps public message id -> row.
+        this._clubSocket = null;
+        this._clubHideHandler = null;
+        this._joinedClubId = null;
+        this._clubNodes = new Map();
         this.friends = [];
         this.onlineIds = new Set();
         this.conversations = [];
@@ -618,6 +628,10 @@ export default class ChatDrawer {
     close() {
         this.isOpen = false;
         this.closeProfileCard();
+        // Step 193: drop the club live-hide listener and
+        // leave the room; re-entry (open/selectTab ->
+        // refreshClub) binds and joins again, exactly once.
+        this._unbindClubSocket();
         this._paintOpen();
     }
 
@@ -724,6 +738,7 @@ export default class ChatDrawer {
             this.clubMessages = [];
             this._renderClub(
                 "You are not in a club yet — join one from CLUBS, then chat here.");
+            this._syncClubRoom();
             return { ok: true, club: null };
         }
         const chat = this.clubClient.getClubChat
@@ -732,6 +747,7 @@ export default class ChatDrawer {
         this.clubMessages = chat?.ok && Array.isArray(chat.messages)
             ? chat.messages.slice(-50) : [];
         this._renderClub();
+        this._syncClubRoom();
         return { ok: true, club: this.club };
     }
 
@@ -758,6 +774,7 @@ export default class ChatDrawer {
         while (this.clubScroll.firstChild) {
             this.clubScroll.removeChild(this.clubScroll.firstChild);
         }
+        this._clubNodes.clear();
         const composeOn = Boolean(this.club);
         if (this.clubInput) this.clubInput.disabled = !composeOn;
         if (this.clubSend) this.clubSend.disabled = !composeOn;
@@ -769,8 +786,10 @@ export default class ChatDrawer {
         }
         for (const m of this.clubMessages) {
             if (!m.username) {
-                this.clubScroll.appendChild(this._el(
-                    "div", "sys p3d-drawer__msg", m.body || ""));
+                const sys = this._el(
+                    "div", "sys p3d-drawer__msg", m.body || "");
+                if (m.id) this._clubNodes.set(m.id, sys);
+                this.clubScroll.appendChild(sys);
                 continue;
             }
             const row = this._el("div", "msg p3d-drawer__msg");
@@ -789,8 +808,132 @@ export default class ChatDrawer {
             col.append(name,
                 this._el("span", "bub", m.body || ""));
             row.append(av, col);
+            if (m.id) this._clubNodes.set(m.id, row);
             this.clubScroll.appendChild(row);
         }
+    }
+
+    /**
+     * Live auto-hide announce (Step 193, mirroring
+     * ClubsView Step 191). Binds the
+     * clubChat:messageHidden handler once per socket and
+     * keeps this client in exactly my club's room: join on
+     * entry / club change, leave the old room first, leave
+     * outright when no longer in a club. The join is only a
+     * request - the server membership-gates it on the
+     * verified handshake, so naming a club here grants
+     * nothing. The join is re-emitted on every sync: it is
+     * idempotent server-side, and this drawer shares one
+     * socket (and so one room membership) with ClubsView,
+     * whose close()/Back leaves the room - re-joining here
+     * is what stops either surface stranding the other
+     * outside the room. No socket (or a throwing getter)
+     * simply keeps the pre-Step-193 behaviour: the next
+     * history fetch excludes the hidden message. A sync
+     * landing after close() (refresh still in flight) binds
+     * nothing - re-entry binds afresh.
+     */
+    _syncClubRoom() {
+        if (!this.isOpen) {
+            return;
+        }
+        let socket = null;
+        try {
+            socket = typeof this.getSocket === "function"
+                ? this.getSocket()
+                : null;
+        } catch {
+            socket = null;
+        }
+        if (!socket || typeof socket.on !== "function" ||
+            typeof socket.emit !== "function") {
+            return;
+        }
+        if (socket !== this._clubSocket) {
+            // A new socket (reconnect): drop the old
+            // binding so handlers never stack, then bind
+            // fresh and re-join below.
+            this._unbindClubSocket();
+            this._clubSocket = socket;
+            this._clubHideHandler = (payload = {}) => {
+                this._onClubMessageHidden(payload);
+            };
+            socket.on("clubChat:messageHidden",
+                this._clubHideHandler);
+        }
+        const clubId = this.club && this.club.id
+            ? this.club.id
+            : null;
+        if (this._joinedClubId && this._joinedClubId !== clubId) {
+            socket.emit("clubChat:leave",
+                { clubId: this._joinedClubId });
+        }
+        this._joinedClubId = clubId;
+        if (clubId) {
+            socket.emit("clubChat:join", { clubId });
+        }
+    }
+
+    /** Remove the live-hide handler and leave the room. */
+    _unbindClubSocket() {
+        const socket = this._clubSocket;
+        if (socket && this._clubHideHandler &&
+            typeof socket.off === "function") {
+            socket.off("clubChat:messageHidden",
+                this._clubHideHandler);
+        }
+        if (socket && this._joinedClubId &&
+            typeof socket.emit === "function") {
+            socket.emit("clubChat:leave",
+                { clubId: this._joinedClubId });
+        }
+        this._clubSocket = null;
+        this._clubHideHandler = null;
+        this._joinedClubId = null;
+    }
+
+    /**
+     * A club message was auto-hidden (Step 193): remove it
+     * live, no refetch. Only my club's events count - the
+     * payload is {clubId, id} and nothing else is read.
+     */
+    _onClubMessageHidden(payload = {}) {
+        const { clubId, id } = payload || {};
+        if (!id || !this.club || clubId !== this.club.id) {
+            return;
+        }
+        this._removeClubMessage(id);
+    }
+
+    /**
+     * Drop one club line by public id: out of the list and
+     * out of the rendered rows, without re-rendering - the
+     * scroll position and anything typed in the compose
+     * box survive. Returns whether anything was removed.
+     */
+    _removeClubMessage(messageId) {
+        const before = this.clubMessages.length;
+        this.clubMessages = this.clubMessages.filter(
+            (m) => m.id !== messageId);
+        const node = this._clubNodes.get(messageId);
+        if (node) {
+            this._clubNodes.delete(messageId);
+            if (node.parentNode &&
+                typeof node.parentNode.removeChild ===
+                    "function") {
+                node.parentNode.removeChild(node);
+            } else if (typeof node.remove === "function") {
+                node.remove();
+            }
+        }
+        const removed = this.clubMessages.length !== before;
+        if (removed && this.clubMessages.length === 0 &&
+            this.clubScroll) {
+            this.clubScroll.appendChild(this._el(
+                "div", "emp p3d-drawer__empty",
+                "No messages yet \u2014 say hello to your club."));
+        }
+        return removed;
     }
 
     async sendClub(text) {

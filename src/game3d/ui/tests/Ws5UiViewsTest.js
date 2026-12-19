@@ -1488,12 +1488,16 @@ section("J. club-chat live hide announce (Step 191)");
             "club-a",
         JSON.stringify(socket.emitted));
 
-    // Re-entry refresh: no second handler, no second join.
+    // Re-entry refresh: no second handler. The join IS
+    // re-emitted (Step 193): it is idempotent server-side,
+    // and the chat drawer's club tab shares this socket
+    // and leaves the room when it closes - re-joining on
+    // sync stops that leave stranding this view.
     await view.refresh();
     check("J2 a second refresh stacks no handler and " +
-        "re-joins nothing",
+        "re-joins idempotently",
         socket.handlerCount("clubChat:messageHidden") === 1 &&
-        socket.sent("clubChat:join").length === 1);
+        socket.sent("clubChat:join").length === 2);
 
     // Another club's hide event is ignored; a malformed
     // payload is ignored too.
@@ -1555,7 +1559,7 @@ section("J. club-chat live hide announce (Step 191)");
     await view.refresh();
     check("J9 re-entry rebinds once and rejoins the room",
         socket.handlerCount("clubChat:messageHidden") === 1 &&
-        socket.sent("clubChat:join").length === 2);
+        socket.sent("clubChat:join").length === 3);
     socket.fire("clubChat:messageHidden",
         { clubId: "club-a", id: "club-club-a-3" });
     check("J10 live removal works after re-entry",
