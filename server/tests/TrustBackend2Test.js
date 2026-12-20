@@ -270,6 +270,10 @@ section("pure: window aggregates");
         fields.shotsInWindow === 25 &&
         fields.breaksInWindow === 4,
         JSON.stringify(fields));
+    check("W10b design subline numerators (Step 214)",
+        fields.pottingShotsInWindow === 13 &&
+        fields.successfulBreaksInWindow === 3,
+        JSON.stringify(fields));
     check("W11 exact rates/run",
         fields.potRate === 0.52 &&
         fields.breakSuccess === 0.75 &&
@@ -300,6 +304,8 @@ section("pure: window aggregates");
     const empty = windowFields([], HERO, now);
     check("W15 empty history: zero counts, null stats",
         empty.matchesInWindow === 0 &&
+        empty.pottingShotsInWindow === 0 &&
+        empty.successfulBreaksInWindow === 0 &&
         empty.potRate === null &&
         empty.breakSuccess === null &&
         empty.longestRun === null &&

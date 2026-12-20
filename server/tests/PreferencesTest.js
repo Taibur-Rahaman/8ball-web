@@ -196,7 +196,8 @@ try {
             await PreferencesService.getPreferences(db, alice)) ===
         JSON.stringify({
             orientation: null, sound: null, soundVolume: null,
-            haptics: null, allowWatch: null
+            // leftHanded added Step214 missing-screens
+            haptics: null, allowWatch: null, leftHanded: null
         }));
 
     section("B. patch and merge");

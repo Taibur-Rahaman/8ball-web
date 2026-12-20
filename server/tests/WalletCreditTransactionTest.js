@@ -799,6 +799,19 @@ try {
         "auth.routes.js POST /password/reset/check",
         "auth.routes.js POST /refresh",
         "auth.routes.js POST /register",
+        // ---- 20 Dec 2026 (Step 214B): admin branding.
+        // Two routers in one file, hence GET / twice: the
+        // public read (resolved slots/colours, no user data)
+        // and the PLATFORM_ADMIN panel read; writes
+        // (upload/reset/colours) behind authenticate +
+        // requirePlatformAdmin. Images/colours only - no
+        // money moves. BrandingTest pins the gate.
+        "branding.routes.js DELETE /slots/:slot",
+        "branding.routes.js GET /",
+        "branding.routes.js GET /",
+        "branding.routes.js GET /assets/:slot",
+        "branding.routes.js POST /slots/:slot",
+        "branding.routes.js PUT /colours",
         // ---- 13 Dec 2026: challenges (migration 049).
         "challenge.routes.js GET /",
         "challenge.routes.js GET /:id",
@@ -976,6 +989,9 @@ try {
         "profile.routes.js GET /history",
         "profile.routes.js GET /leaderboard",
         "profile.routes.js GET /me",
+        // 20 Dec 2026 (Step 213): own Your Game stats
+        // read behind authenticate; no money moves.
+        "profile.routes.js GET /your-game",
         // ---- 13 Dec 2026: auto-match preference.
         "profile.routes.js PATCH /auto-match",
         "profile.routes.js PATCH /me",
@@ -1047,6 +1063,12 @@ try {
         // ---- 13 Dec 2026: seasons.
         "seasons.routes.js GET /",
         "seasons.routes.js GET /me",
+        // ---- 20 Dec 2026 (Step 213): report a problem.
+        // Own reports only, behind authenticate
+        // (router.use); filing moves no money and reverses
+        // nothing. TrustBackendTest pins the gate/shape.
+        "support.routes.js GET /my-reports",
+        "support.routes.js POST /report-problem",
         "tournament.routes.js GET /",
         "tournament.routes.js GET /:id",
         "tournament.routes.js GET /:id/my-match",

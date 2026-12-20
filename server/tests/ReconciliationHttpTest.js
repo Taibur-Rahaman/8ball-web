@@ -191,14 +191,19 @@ check("S2c the two additions are READS - the mutation surface is "
 // mounted at /api/reconciliation - and what it now ALSO guards is
 // that the admin surface is exactly those two reviewed mounts: a
 // third /api/admin mount still fails here.
+// RE-BASELINED 2026-12-20 (Step 214B): /api/admin/branding is
+// the third reviewed mount - image/colour overrides behind
+// authenticate + requirePlatformAdmin (BrandingTest pins the
+// gate); a fourth /api/admin mount still fails here.
 check("S3 it is mounted at /api/reconciliation - and the admin "
-    + "surface is exactly the two reviewed mounts",
+    + "surface is exactly the three reviewed mounts",
     /app\.use\(\s*"\/api\/reconciliation"/.test(serverSource) &&
     JSON.stringify(
         [...serverSource.matchAll(
             /app\.use\(\s*"(\/api\/admin[^"]*)"/g)]
             .map((m) => m[1]).sort()) ===
-        JSON.stringify(["/api/admin", "/api/admin/withdrawals"]),
+        JSON.stringify(["/api/admin", "/api/admin/branding",
+            "/api/admin/withdrawals"]),
     JSON.stringify(
         [...serverSource.matchAll(
             /app\.use\(\s*"(\/api\/admin[^"]*)"/g)]

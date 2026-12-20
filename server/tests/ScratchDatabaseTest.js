@@ -83,6 +83,12 @@ const EXPECTED_TABLES = [
     "board_contest_votes",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 board design purchases.
     "board_design_purchases",
+    // RE-BASELINED 2026-12-20 (Step 214B): 080 branding
+    // overrides / theme / state. Admin image+colour
+    // overrides only; no money table.
+    "branding_asset_overrides",
+    "branding_state",
+    "branding_theme",
     // RE-BASELINED 2026-12-13 (Step 2): WS1 challenge players.
     "challenge_players",
     // RE-BASELINED 2026-12-13 (Step 2): WS1 challenges.
@@ -203,6 +209,10 @@ const EXPECTED_TABLES = [
     "platform_settings_audit",
     // RE-BASELINED 2026-12-13 (Step 2): WS5 player skill points.
     "player_skill_points",
+    // RE-BASELINED 2026-12-20 (Step 213): 079 problem
+    // reports - a signed-in player's own support reports.
+    // No money column, no wallet/escrow reference.
+    "problem_reports",
 
     // CP233 / migration 022. The append-only, hash-chained record
     // of an APPROVAL DECISION about a money rail. Listed three
@@ -712,7 +722,11 @@ const MIGRATIONS = [
     "075_match_board_snapshots.sql",
     "076_club_hub_roles_league_gifts.sql",
     "077_gateway_topups.sql",
-    "078_friend_direct_messages.sql"
+    "078_friend_direct_messages.sql",
+    // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem
+    // reports + 080 branding, deliberate; 009 still absent.
+    "079_problem_reports.sql",
+    "080_branding.sql"
 ]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -964,6 +978,12 @@ try {
     // data came from nowhere. (056 seeds nothing: the config
     // defaults live in PlatformConfigService, so this zero
     // still holds - 2026-12-14.)
+    // RE-BASELINED 2026-12-20 (Step 214B): 080 deliberately
+    // seeds exactly one row - the branding_state singleton
+    // (id 1, version 1), the ETag/cache-buster basis. That is
+    // the ONLY seeded row; check 16 now pins the total at
+    // exactly that one and verifies its identity below, so
+    // any other seeded data still fails.
     let totalRows = 0;
 
     for (const t of EXPECTED_TABLES) {
@@ -973,8 +993,15 @@ try {
         totalRows += r.rows[0].n;
     }
 
-    check("16 the scratch database holds ZERO rows",
-        totalRows === 0,
+    check("16 the scratch database holds ZERO rows except "
+        + "the 080 branding_state singleton seed",
+        totalRows === 1 &&
+        (await pool.query(
+            `SELECT id, version FROM branding_state`))
+            .rows.length === 1 &&
+        (await pool.query(
+            `SELECT id, version FROM branding_state`))
+            .rows[0].id === 1,
         `found ${totalRows}`);
 
     // ========================================================
@@ -1068,6 +1095,9 @@ try {
         "idx_friend_dm_recipient_unread",
         "idx_friend_dm_reports_message",
         "idx_friend_dm_sender_recent",
+        // 079 (Step 213): own-reports list + per-user
+        // hourly rate-limit count, newest first.
+        "idx_problem_reports_user_recent",
         "idx_deposit_incident_audit_incident",
         "idx_deposit_incident_audit_key",
         "idx_deposit_incidents_chain",

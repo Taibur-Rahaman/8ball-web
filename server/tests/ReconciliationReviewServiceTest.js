@@ -723,8 +723,20 @@ check("Z4 the reconciliation operator surface is its own router; the "
     // 34 -> 35 (2026-12-17, Friends DM):
     // directMessages.routes.js - friend DMs behind
     // authenticate; not an operator surface.
+    // 35 -> 37 (2026-12-20, Step 213/214): support.routes.js
+    // (own problem reports, router.use(authenticate)) and
+    // branding.routes.js (public image/colour reads; writes
+    // behind authenticate + requirePlatformAdmin, pinned
+    // below). Neither is the reconciliation operator
+    // surface, which is unchanged.
     fs.readdirSync(path.join(REPO_ROOT, "server/routes"))
-        .filter((n) => n.endsWith(".js")).length === 35 &&
+        .filter((n) => n.endsWith(".js")).length === 37 &&
+    /router\.use\(authenticate\)/.test(
+        read("server/routes/support.routes.js")) &&
+    /requirePlatformAdmin/.test(
+        read("server/routes/branding.routes.js")) &&
+    !/reconciliation/i.test(
+        read("server/routes/branding.routes.js")) &&
     /authenticate/.test(read("server/routes/gatewayTopup.routes.js")) &&
     !/reconciliation/i.test(
         read("server/routes/gatewayTopup.routes.js")) &&

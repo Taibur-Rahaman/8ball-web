@@ -3238,7 +3238,7 @@ try {
                     `  "ProductionActivationService.js",`);
         })());
 
-    check("X19 PHASE 19: no migration INSERTs anything, 072 backfills deep links only, and the "
+    check("X19 PHASE 19: no migration INSERTs anything except the 080 branding_state singleton, 072 backfills deep links only, and the "
         + "one write-shaped statement in 026 is a deliberate "
         + "no-op - `UPDATE ... WHERE false`",
         (() => {
@@ -3250,7 +3250,21 @@ try {
                     path.join(dir, name), "utf8")
                     .replace(/--[^\n]*/g, " ");
                 if (/\bINSERT\s+INTO\b/i.test(sql)) {
-                    writes.push(`INSERT:${name}`);
+                    // RE-BASELINED 2026-12-20 (Step 214B): 080
+                    // branding seeds exactly one row - the
+                    // branding_state singleton (id 1, version
+                    // 1) ON CONFLICT DO NOTHING, the
+                    // ETag/cache-buster basis. That one
+                    // statement, in that file, is admitted;
+                    // any other INSERT anywhere still fails.
+                    const seed = name === "080_branding.sql" &&
+                        (sql.match(/\bINSERT\s+INTO\b/gi) || [])
+                            .length === 1 &&
+                        /INSERT\s+INTO\s+branding_state\s*\(id,\s*version\)\s*VALUES\s*\(1,\s*1\)\s*ON\s+CONFLICT\s*\(id\)\s+DO\s+NOTHING/i
+                            .test(sql);
+                    if (!seed) {
+                        writes.push(`INSERT:${name}`);
+                    }
                 }
                 // 2026-12-15 (Wave 13 merge): 072 backfills
                 // notification deep links with exactly two

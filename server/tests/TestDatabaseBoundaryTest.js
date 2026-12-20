@@ -481,6 +481,11 @@ check("D3 the remaining static binders are INVENTORIED, so the "
         // against the in-memory store only.
         const KNOWN = [
             "AdminPanelTest.js",
+            // 2026-12-20 (Step 214B): BrandingTest statically
+            // imports the branding router/AuthService, so it
+            // binds the pool; it severs first (line 1 import)
+            // and runs on an injected fake db + temp dir only.
+            "BrandingTest.js",
             "ChallengeServiceTest.js",
             // 2026-12-15 (Wave 6): PrivateChallengeTest severs
             // first, memory stores + loopback routes only.
@@ -536,10 +541,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
     })(),
     JSON.stringify(staticPoolBinders));
 
-check("D4 NON-VACUITY: the detector still finds the twenty-six "
+check("D4 NON-VACUITY: the detector still finds the twenty-seven "
     + "remaining binders, so it is not returning an empty set "
     + "because it stopped working",
-    staticPoolBinders.length === 26,
+    staticPoolBinders.length === 27,
     String(staticPoolBinders.length));
 
 check("D5 and it correctly identifies databaseTest.js, which "

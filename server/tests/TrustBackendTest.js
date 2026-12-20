@@ -352,6 +352,12 @@ try {
         check("H2 newest first (draw on top, won=false)",
             page1.history[0].matchId === draw.id &&
             page1.history[0].won === false);
+        check("H2b Step 214: wonTotal + void + startedAt",
+            page1.wonTotal === 7 &&
+            page1.history[0].void === true &&
+            page1.history[1].void === false &&
+            "startedAt" in page1.history[0],
+            JSON.stringify({ wonTotal: page1.wonTotal }));
         check("H3 stranger opponent masked first3+###",
             page1.history[0].opponent === "Str###" &&
             page1.history[0].opponentMasked === true,
@@ -408,6 +414,7 @@ try {
             pool, "");
         check("H12 empty userId: empty page, no throw",
             nobody.history.length === 0 && nobody.total === 0 &&
+            nobody.wonTotal === 0 &&
             nobody.hasMore === false);
         const rookiePage = await RankingService.getMatchHistory(
             pool, rookie, { limit: 10, offset: 0 });
