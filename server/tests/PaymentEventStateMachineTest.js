@@ -493,11 +493,15 @@ section("A. Phase 0 - the CP266 baseline, re-measured");
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
-    check("A3 there are 72 migrations and CP267 adds none - a "
+    // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem reports + 080
+    // branding added deliberately; count 78 -> 80 files, highest 78 ->
+    // 80, sentinel 081, 009 still the only gap. Neither touches a
+    // wallet, escrow or ledger.
+    check("A3 there are eighty migrations and CP267 adds none - a "
         + "new lifecycle state would need one, and none is "
         + "needed",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 78);
+            .filter((f) => f.endsWith(".sql")).length === 80);
 
     check("A4 migration 009 is still deliberately ABSENT",
         !fs.existsSync(path.join(ROOT,

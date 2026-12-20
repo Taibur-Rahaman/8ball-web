@@ -504,9 +504,13 @@ section("A. Phase 0 - the CP261 baseline, and the REAL path");
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
-    check("A3 migrations = 78",
+    // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem reports + 080
+    // branding added deliberately; count 78 -> 80 files, highest 78 ->
+    // 80, sentinel 081, 009 still the only gap. Neither touches a
+    // wallet, escrow or ledger.
+    check("A3 migrations = 80",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 78);
+            .filter((f) => f.endsWith(".sql")).length === 80);
 
     // ---- CP261's four identity findings, RE-MEASURED ----
     const src = withoutComments(read(INGEST));
@@ -2692,11 +2696,11 @@ section("S. Phase 18 - database integrity, by layer");
     // 053, 054, 055); this checkpoint still added none.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S8 NO MIGRATION WAS ADDED - 55, unchanged. Nothing "
+    check("S8 NO MIGRATION WAS ADDED - eighty now (55 then). Nothing "
         + "measured here demonstrated a database integrity "
         + "gap that a constraint would close",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 78);
+            .filter((f) => f.endsWith(".sql")).length === 80);
 }
 
 
