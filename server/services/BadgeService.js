@@ -599,6 +599,12 @@ export default class BadgeService {
      */
     static async checkAvatarOwnership(db, userId, avatarId) {
 
+        // Explicit initials choice: stored as "initials",
+        // distinct from null (never picked). Always allowed.
+        if (avatarId === "initials") {
+            return { ok: true, avatarId, tier: "default" };
+        }
+
         const entry = avatarEntry(avatarId);
 
         if (!entry) {

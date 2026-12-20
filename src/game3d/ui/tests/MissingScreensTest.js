@@ -349,5 +349,21 @@ check("H5 standing rules: no coins, no deposit sale in module",
     !/coin/i.test(moduleSrc.replace(/no coins[^\n]*/i, "")) &&
     !/createDeposit|demoTopup/.test(moduleSrc));
 
+check("H6 shop + admin reports actually mounted (live blank fix)",
+    /shopView\.mount\(container\)/.test(main) &&
+    /container\.appendChild\(adminReportsView\.element\)/
+        .test(main));
+check("H7 missing screens: tab bar inset, HUD top bar hidden",
+    /\[VIEW\.STREAK_GOALS\]: "none"/.test(main) &&
+    /\[VIEW\.BUY_AVATAR\]: "none"/.test(main) &&
+    /name !== VIEW\.STREAK_GOALS/.test(main) &&
+    /name !== VIEW\.BUY_AVATAR/.test(main));
+check("H8 buy-avatar reachable from profile picker + shop strip",
+    /onBuyAvatar: \(avatarId\) => \{\s*if \(openStep213Page\)/
+        .test(main) &&
+    /SHOP · PAID FROM YOUR BALANCE/
+        .test(read("../ShopView.js")) &&
+    /Earned, never sold/.test(moduleSrc));
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

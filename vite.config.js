@@ -1,3 +1,6 @@
+import { existsSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
+
 import { defineConfig } from "vite";
 
 // ============================================================
@@ -106,9 +109,52 @@ function adminPanelRoute() {
     };
 }
 
+// ============================================================
+// DESIGN-B64 SOURCES MUST NOT SHIP (Step 222, 2026-12-20)
+// ============================================================
+//
+// Design images are committed as base64 text under
+// public/assets/design-b64/*.b64 (the push tooling is UTF-8
+// only) and decoded at build/dev into public/assets/design/
+// by scripts/decode-design-assets.mjs. Vite copies everything
+// under public/ verbatim into dist/, so the .b64 sources were
+// shipping too - 46 files, ~9.78 MB of dead weight duplicating
+// the decoded images (Step 216 measurement).
+//
+// The sources stay where they are: moving them out of public/
+// would need 46 file deletions to reach the remote, and the
+// push tooling does not propagate deletions, so stale copies
+// would persist on the remote/VM and re-enter dist/. Instead
+// this build-only plugin removes the copied directory from
+// the output after the bundle closes, and fails the build if
+// it is still there - a silent no-op here is exactly the bug
+// being fixed. The decode step and the shipped design/ assets
+// are untouched. Dev still serves the .b64 files locally;
+// nothing ships them.
+function excludeDesignB64FromDist() {
+    let outDir = null;
+    return {
+        name: "exclude-design-b64-from-dist",
+        apply: "build",
+        configResolved(config) {
+            outDir = resolve(config.root, config.build.outDir);
+        },
+        closeBundle() {
+            const target = join(outDir, "assets", "design-b64");
+            rmSync(target, { recursive: true, force: true });
+            if (existsSync(target)) {
+                throw new Error(
+                    `exclude-design-b64-from-dist: ${target} ` +
+                    "still exists after removal; refusing to " +
+                    "ship design-b64 sources in dist");
+            }
+        }
+    };
+}
+
 export default defineConfig({
 
-    plugins: [adminPanelRoute()],
+    plugins: [adminPanelRoute(), excludeDesignB64FromDist()],
 
     // ==========================================================
     // RAPIER: BINARY WASM IN THE BROWSER, COMPAT IN NODE (Wave 10)

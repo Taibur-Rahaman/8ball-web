@@ -128,9 +128,14 @@ section("C. picking one in the profile");
     check("C5 choosing the same one again sends nothing", saves.length === 1);
 
     await view.chooseAvatar(null);
+    // RE-BASELINED 2026-12-20: explicit initials now saves as
+    // "initials", distinct from null (never picked = design
+    // avatar default since the icon upgrade). Taking initials
+    // back must show initials, not the design face.
     check("C6 initials can be taken back",
-        saves.length === 2 && saves[1].avatar === null && view.profile.avatar === null &&
-        view.avatarEl.innerHTML === "" && view.avatarEl.textContent.length === 1);
+        saves.length === 2 && saves[1].avatar === "initials" && view.profile.avatar === "initials" &&
+        view.avatarEl.innerHTML === "" && view.avatarEl.textContent.length === 1 &&
+        view.avatarButtons.initials.getAttribute("aria-pressed") === "true");
 
     await view.chooseAvatar("definitely-not-one");
     await view.chooseAvatar("constructor");
@@ -215,14 +220,26 @@ section("E. locked picker + badge shelf (plan §3/§4)");
             : { ok: true, profile: { avatar: body.avatar } };
     };
 
+    const buyTaps = [];
     const view = new ProfileView({
-        profileClient: client, document: makeDocument()
+        profileClient: client, document: makeDocument(),
+        onBuyAvatar: (id) => buyTaps.push(id)
     });
     await view.refresh();
     view.avatarToggle.click();
 
-    check("E1 locked avatars are greyed, disabled, explained",
-        view.avatarButtons["box-phoenix"].disabled === true &&
+    // RE-BASELINED 2026-12-20: locked avatars are tappable
+    // by design (fix round 2) — the tap opens the honest
+    // BUY·SOON / how-to-earn page, so they are greyed and
+    // explained but NOT disabled. E3 still proves choosing
+    // one sends nothing.
+    view.avatarButtons["box-phoenix"].click();
+    check("E1 locked avatars are greyed, tappable, explained",
+        view.avatarButtons["box-phoenix"].disabled === false &&
+        view.avatarButtons["box-phoenix"].style.opacity === ".5" &&
+        JSON.stringify(buyTaps) === '["box-phoenix"]' &&
+        saves.length === 0 &&
+        /p3d-avatars__choice--locked/.test(view.avatarButtons["box-phoenix"].className) &&
         /locked/.test(view.avatarButtons["box-phoenix"]
             .getAttribute("aria-label")) &&
         /Mystery or weekly box/.test(allText(view.element)) &&

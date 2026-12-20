@@ -1540,6 +1540,10 @@ export class BuyAvatarView extends BaseView {
         const facts = this._card();
         facts.append(
             this._row("Price", "Not set yet"),
+            ...(model.tier && model.tier !== "default"
+                ? [this._row("Availability",
+                    "Earned, never sold")]
+                : []),
             this._row("Your balance now",
                 model.balanceText || "—"),
             this._row("How to earn it", model.howToEarn));

@@ -282,6 +282,22 @@ section("E. the warning is answered, not silenced");
         !/test: \/\[\\\\\/\]node_modules\[\\\\\/\]\/[,\s]/
             .test(viteSrc),
         "a catch-all group would re-merge the vendors");
+
+    // Step 222 (2026-12-20): design images are committed as
+    // base64 under public/assets/design-b64/ and decoded into
+    // public/assets/design/ at build. Vite copies public/
+    // verbatim, so without this plugin the .b64 sources ship
+    // in dist/ too (~9.78 MB duplicating the decoded images).
+    // Pin the plugin, its wiring, and its fail-loud removal so
+    // the exclusion cannot silently regress.
+    check("E7 design-b64 sources are excluded from dist",
+        /name: "exclude-design-b64-from-dist"/.test(viteSrc) &&
+        /excludeDesignB64FromDist\(\)/.test(viteSrc) &&
+        /join\(outDir, "assets", "design-b64"\)/.test(viteSrc) &&
+        /rmSync\(target, \{ recursive: true, force: true \}\)/
+            .test(viteSrc) &&
+        /still exists after removal/.test(viteSrc),
+        "public/assets/design-b64 must not ship in dist/");
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

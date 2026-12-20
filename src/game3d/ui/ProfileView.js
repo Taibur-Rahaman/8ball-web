@@ -412,6 +412,7 @@ export default class ProfileView {
             onCueEquipped = null,
             onCuePurchased = null,
             onAvatarChanged = null,
+            onBuyAvatar = null,
             onNavigate = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
@@ -444,6 +445,7 @@ export default class ProfileView {
 
         // The avatar picker (2026-12-08): closed until asked for.
         this.onAvatarChanged = onAvatarChanged;
+        this.onBuyAvatar = onBuyAvatar;
         this.onNavigate = onNavigate;
         this.avatarPickerOpen = false;
         this.avatarSaving = false;
@@ -809,7 +811,11 @@ export default class ProfileView {
         setVar(avFrame, "--s", "8.6em");
         this.avatarEl = el(
             "div", "av p3d-avatar", initialFor(p.username));
-        if (isAvatar(p.avatar)) {
+        if (p.avatar === "initials") {
+            // Explicitly chosen initials (stored as "initials",
+            // distinct from never-picked null = design default).
+            paintAvatar(this.avatarEl, null, initialFor(p.username));
+        } else if (isAvatar(p.avatar)) {
             paintAvatar(this.avatarEl, p.avatar, initialFor(p.username));
         } else {
             // Sir 20 Dec: no plain placeholder circles — the
@@ -1018,7 +1024,7 @@ export default class ProfileView {
             return box;
         }
 
-        const current = isAvatar(p.avatar) ? p.avatar : null;
+        const current = isAvatar(p.avatar) ? p.avatar : null; // "initials" and null both select the initials choice
         const grid = el("div", "r wr p3d-avatars__grid");
         setVar(grid, "--g", ".6em");
 
@@ -1045,13 +1051,23 @@ export default class ProfileView {
             } else if (locked) {
                 button.style.opacity = ".5";
             }
-            button.disabled = this.avatarSaving || locked;
+            // Locked avatars stay tappable: the tap opens
+            // the honest BUY·SOON / how-to-earn page
+            // instead of a dead disabled button.
+            button.disabled = this.avatarSaving;
             button.setAttribute("aria-label", locked
                 ? `${label} — locked. ${state.howToEarn}`
                 : label);
             button.setAttribute("aria-pressed", current === id ? "true" : "false");
             paint(button);
-            button.addEventListener("click", () => this.chooseAvatar(id));
+            button.addEventListener("click", () => {
+                if (locked &&
+                    typeof this.onBuyAvatar === "function") {
+                    this.onBuyAvatar(id);
+                    return;
+                }
+                this.chooseAvatar(id);
+            });
 
             this.avatarButtons[id === null ? "initials" : id] = button;
 
@@ -1098,7 +1114,8 @@ export default class ProfileView {
         box.appendChild(grid);
 
         box.appendChild(el("span", "t sm m",
-            "Faded avatars are earned, not bought."));
+            "Faded avatars are earned, not bought. " +
+            "Tap one to see how to earn it."));
         this.avatarMessageEl = el("div", "t sm p3d-avatars__message", this.avatarMessage);
         this.avatarMessageEl.setAttribute("role", "status");
 
@@ -1121,7 +1138,10 @@ export default class ProfileView {
 
         const current = isAvatar(this.profile.avatar) ? this.profile.avatar : null;
 
-        if (current === id) {
+        // Initials already chosen explicitly: re-tapping sends
+        // nothing. (Null = never picked, design default, so
+        // choosing initials from there still saves.)
+        if (current === id && (id !== null || this.profile.avatar === "initials")) {
             return;
         }
 
@@ -1142,7 +1162,7 @@ export default class ProfileView {
         let result = null;
 
         try {
-            result = await this.profileClient.updateProfile({ avatar: id });
+            result = await this.profileClient.updateProfile({ avatar: id === null ? "initials" : id });
         } catch {
             result = null;
         }
@@ -1152,9 +1172,10 @@ export default class ProfileView {
         if (result && result.ok) {
 
             // What the server stored, not what was tapped.
-            const saved = result.profile && typeof result.profile === "object"
-                ? (result.profile.avatar || null)
-                : id;
+            const saved = result.profile && typeof result.profile === "object" &&
+                    result.profile.avatar !== undefined
+                ? result.profile.avatar
+                : (id === null ? "initials" : id);
 
             this.profile = { ...this.profile, avatar: saved };
             this.avatarMessage = "Saved.";

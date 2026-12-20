@@ -3370,6 +3370,14 @@ async function boot() {
             // is display-only; the server decides every reward.
             rewardsClient: RewardsClient,
             onAvatarChanged: (avatar) => { myAvatar = avatar; },
+            // Locked picker avatar -> honest BUY·SOON page
+            // (earned stays earned; back returns to profile).
+            onBuyAvatar: (avatarId) => {
+                if (openStep213Page) {
+                    openStep213Page("buy-avatar",
+                        VIEW.PROFILE, avatarId);
+                }
+            },
             // Wave 26: page wallet pill + shop-badges door.
             onNavigate: (id) => {
                 if (typeof lobbyView.onNavigate === "function") {
@@ -3516,7 +3524,8 @@ async function boot() {
         const buyAvatarView = new BuyAvatarView({
             profileClient: ProfileClient,
             walletClient: WalletClient,
-            onBack: () => viewState.show(VIEW.SHOP),
+            onBack: () => viewState.show(
+                trustBack[VIEW.BUY_AVATAR] || VIEW.SHOP),
             onAvatarChanged: (avatar) => { myAvatar = avatar; }
         });
 
@@ -3530,7 +3539,7 @@ async function boot() {
             }
         });
 
-        openStep213Page = (id, origin = null) => {
+        openStep213Page = (id, origin = null, avatarId = null) => {
             const open = (view, refresh) => {
                 if (origin) trustBack[view] = origin;
                 viewState.show(view);
@@ -3558,6 +3567,7 @@ async function boot() {
                 open(VIEW.PRIVATE_LOUNGE,
                     () => privateLoungeView.refresh());
             } else if (id === "buy-avatar") {
+                if (avatarId) buyAvatarView.showAvatar(avatarId);
                 open(VIEW.BUY_AVATAR);
             }
         };
@@ -4012,6 +4022,7 @@ async function boot() {
             onAvatarChanged: (avatar) => { myAvatar = avatar; },
             // Step 214 (86/87): locked avatar -> SOON buy page.
             onBuyAvatar: (avatarId) => {
+                trustBack[VIEW.BUY_AVATAR] = VIEW.SHOP;
                 buyAvatarView.showAvatar(avatarId);
                 viewState.show(VIEW.BUY_AVATAR);
             },
@@ -4630,6 +4641,12 @@ async function boot() {
         });
 
         profileView.mount(container);
+        // Live recheck 20 Dec: ShopView + AdminReportsView
+        // were registered/routed but never mounted, so
+        // show() flipped display on detached elements and
+        // the pages rendered blank/black live.
+        shopView.mount(container);
+        container.appendChild(adminReportsView.element);
         // Step 213 trust pages + the reconnect layer over
         // the table (mounted, never registered as a view).
         yourGameView.mount(container);
@@ -5189,6 +5206,10 @@ async function boot() {
             [VIEW.HELP]: "none",
             [VIEW.ADD_TO_HOME]: "none",
             [VIEW.CHAT]: "none",
+            [VIEW.LOSS_CARE]: "none",
+            [VIEW.STREAK_GOALS]: "none",
+            [VIEW.PRIVATE_LOUNGE]: "none",
+            [VIEW.BUY_AVATAR]: "none",
             [VIEW.VENUES]: "play"
         };
 
@@ -5237,7 +5258,14 @@ async function boot() {
                 name !== VIEW.MATCH_HISTORY &&
                 name !== VIEW.REPORT_PROBLEM &&
                 name !== VIEW.HELP &&
-                name !== VIEW.ADD_TO_HOME);
+                name !== VIEW.ADD_TO_HOME &&
+                // Missing screens carry their own Back head;
+                // the fixed HUD top bar covered it (live
+                // recheck: streak-goals Back unreachable).
+                name !== VIEW.LOSS_CARE &&
+                name !== VIEW.STREAK_GOALS &&
+                name !== VIEW.PRIVATE_LOUNGE &&
+                name !== VIEW.BUY_AVATAR);
             if (name !== VIEW.LOGIN && name !== VIEW.MATCH) {
                 refreshHud();
             }

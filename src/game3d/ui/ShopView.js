@@ -452,6 +452,45 @@ export default class ShopView {
                 AVATARS[current].name, 7), heroText);
             pane.appendChild(hero);
         }
+        const appendShopSoon = () => {
+        // Final design Avatars board: YOURS / SHOP ·
+        // PAID FROM YOUR BALANCE / EARNED, NEVER SOLD.
+        // No avatar price or purchase rail exists yet
+        // (Sir decision pending), so the shop section is
+        // an honest BUY·SOON strip - no invented prices,
+        // nothing charged - opening the buy page.
+        const shopSec = el("div", "sec");
+        shopSec.appendChild(el("span", "h",
+            "SHOP · PAID FROM YOUR BALANCE"));
+        pane.appendChild(shopSec);
+        const soonCard = el("div", "cut pad r wr");
+        setVar(soonCard, "--g", "1em");
+        const soonText = el("div", "c f1");
+        setVar(soonText, "--g", ".3em");
+        soonText.append(
+            el("span", "h", "Avatar buying coming soon"),
+            el("span", "t sm m",
+                "Prices are not set yet and nothing can " +
+                "be charged. Earned avatars below stay " +
+                "earned, never sold."));
+        const soonBtn = el("button", "b s", "BUY · SOON");
+        soonBtn.type = "button";
+        const firstLocked = AVATAR_IDS.find((id) => {
+            const st = ownership.get(id);
+            return st ? !st.owned
+                : AVATARS[id].tier !== "default";
+        });
+        if (firstLocked &&
+            typeof this.onBuyAvatar === "function") {
+            soonBtn.addEventListener("click",
+                () => this.onBuyAvatar(firstLocked));
+        } else {
+            soonBtn.disabled = true;
+        }
+        this.buySoonButton = soonBtn;
+        soonCard.append(soonText, soonBtn);
+        pane.appendChild(soonCard);
+        };
         const yours = AVATAR_IDS.filter((id) => {
             const st = ownership.get(id);
             return st ? st.owned : AVATARS[id].tier === "default";
@@ -460,6 +499,7 @@ export default class ShopView {
         for (const [label, ids] of
                 [["YOURS", yours],
                  ["EARNED, NEVER SOLD", earned]]) {
+        if (label.startsWith("EARNED")) appendShopSoon();
         if (!ids.length) continue;
         const sec = el("div", "sec");
         sec.appendChild(el("span", "h", label));
