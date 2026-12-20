@@ -3878,7 +3878,11 @@ try {
     // RE-BASELINED 2026-12-15 (Wave 17 merge): 075 match board snapshots added deliberately; count 74 -> 75 files, highest 74 -> 75, sentinel 076, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Wave24 merge): 076 club hub roles/league/gifts + 077 gateway topups added deliberately; count 75 -> 77 files, highest 75 -> 77, sentinel 078, 009 still the only gap.
     // RE-BASELINED 2026-12-17 (Friends DM): 078 friend direct messages added deliberately; count 77 -> 78 files, highest 77 -> 78, sentinel 079, 009 still the only gap.
-    check("S10 there are SEVENTY-EIGHT migrations, 078 is the "
+    // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem reports + 080
+    // branding added deliberately; count 78 -> 80 files, highest 78 ->
+    // 80, sentinel 081, 009 still the only gap. Neither touches a
+    // wallet, escrow or ledger.
+    check("S10 there are EIGHTY migrations, 080 is the "
         + "highest, 033 is still the deposit disposition migration, "
         + "and there is still no 009",
         await (async () => {
@@ -3889,12 +3893,12 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 78 &&
+            return files.length === 80 &&
                 files[32].startsWith("033_deposit_disposition") &&
                 files[files.length - 1]
                     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                    .startsWith("078_friend_direct_messages") &&
+                    .startsWith("080_branding") &&
                 !files.some((f) => f.startsWith("009"));
         })());
 

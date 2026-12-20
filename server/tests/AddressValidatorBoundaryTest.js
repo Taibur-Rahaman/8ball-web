@@ -748,18 +748,80 @@ try {
     check("A19-CONTROL the scan would catch one",
         /\bproviderTxId\b/.test(executable("const x = providerTxId;")));
 
-    check("A17b no HTTP route reaches createDestination - it is "
-        + "unwired, and wiring it must be a reviewed decision",
-        (() => {
-            const routes = fs
-                .readdirSync(path.join(ROOT, "server/routes"))
-                .filter((f) => f.endsWith(".js"))
-                .map((f) => read(`server/routes/${f}`))
-                .join("\n");
-            return !/createDestination/.test(routes);
-        })(),
-        "CP217-A31 pattern: the day a route appears, this fails "
-        + "and the boundary gets re-reviewed");
+    // ---- A17b RE-BASELINED 20 Dec 2026 (Sir: fix ALL errors) ----
+    //
+    // This tripwire used to assert NO route reaches
+    // createDestination. It fired when the manual-rail route
+    // landed (13 Dec) and stayed red because keep/remove was
+    // Sir's unanswered decision. His 20 Dec fix-all order
+    // authorised the safest route, and the review is this:
+    // KEEP the one wired route behind the empty payout
+    // allowlist - the exact off switch Sir chose on 13 Dec
+    // ("empty the payout allowlist too - payout stays off").
+    // Removing POST would break the client's save-address flow
+    // into a bare 404 and force re-wiring later, while buying
+    // nothing: with SUPPORTED_PAYOUT_NETWORKS empty the route
+    // can only ever answer 503 NETWORK_NOT_SUPPORTED and no
+    // destination row can be written (A17d drives that). What
+    // the tripwire must still catch is any SECOND, unreviewed
+    // path to createDestination, or this route growing an
+    // injection seam - so A17b-A17d pin the reviewed boundary
+    // instead of the old absence. That is narrower in one
+    // direction and stronger in the others: authenticated,
+    // owner from the token, no allowlist/rail/db override, no
+    // body-supplied owner or asset, honest 503, no row.
+    const routeFiles = fs
+        .readdirSync(path.join(ROOT, "server/routes"))
+        .filter((f) => f.endsWith(".js"));
+    const destinationRouteFiles = routeFiles.filter((f) =>
+        /createDestination/.test(
+            executable(read(`server/routes/${f}`))));
+    const destinationRoute = read(
+        "server/routes/destinations.routes.js");
+    const destinationRouteCode = executable(destinationRoute);
+
+    check("A17b exactly ONE route reaches createDestination, "
+        + "the reviewed POST /destinations, authenticated, "
+        + "with exactly one call site",
+        destinationRouteFiles.length === 1 &&
+        destinationRouteFiles[0] === "destinations.routes.js" &&
+        (destinationRouteCode.match(/createDestination\s*\(/g) ||
+            []).length === 1 &&
+        /router\.post\(\s*"\/destinations",\s*authenticate,/
+            .test(destinationRoute),
+        `route files reaching createDestination: ${
+            destinationRouteFiles.join(", ") || "none"}`);
+
+    check("A17c that call takes the owner from req.userId, "
+        + "reads only network/address from the body, forces "
+        + "the asset, passes NO allowlist/rail/db override, "
+        + "and answers the allowlist refusal as 503",
+        /createDestination\(\s*req\.userId,\s*\{/
+            .test(destinationRouteCode) &&
+        !/body\.(userId|user_id|ownerId|walletId|asset|allowlist|rail|db)\b/
+            .test(destinationRouteCode) &&
+        !/\b(allowlist|rail)\b/.test(destinationRouteCode) &&
+        /asset:\s*"USDT"/.test(destinationRoute) &&
+        /NETWORK_NOT_SUPPORTED[\s\S]{0,200}\?\s*503/
+            .test(destinationRoute));
+
+    const rowsBeforeA17d = await rowCount();
+    const productionAttempt = await createDestination(owner, {
+        network: SYNTHETIC_NETWORK,
+        address: VALID_SYNTHETIC
+    }, { db });
+
+    check("A17d with the production (empty) payout allowlist "
+        + "the wired path refuses NETWORK_NOT_SUPPORTED and "
+        + "writes NO row - even though a validator for this "
+        + "network is registered in this process, the "
+        + "supported rung refuses before it",
+        productionAttempt.success === false &&
+        productionAttempt.reason ===
+            DESTINATION_ERROR.NETWORK_NOT_SUPPORTED &&
+        SUPPORTED_PAYOUT_NETWORKS.length === 0 &&
+        await rowCount() === rowsBeforeA17d,
+        JSON.stringify(productionAttempt));
 
 
     // ========================================================

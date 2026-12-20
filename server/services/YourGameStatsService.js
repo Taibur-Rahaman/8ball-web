@@ -295,7 +295,13 @@ export function windowFields(rows, userId, now = new Date()) {
         matchesInWindow: currentSummary.matches,
         recordedMatchesInWindow: currentSummary.recordedMatches,
         shotsInWindow: currentSummary.shots,
+        // Step 214 design sublines ("148 of 243 shots
+        // potted", "A ball down on 6 of 13 breaks"): the
+        // numerators beside the denominators above.
+        pottingShotsInWindow: currentSummary.pottingShots,
         breaksInWindow: currentSummary.breaks,
+        successfulBreaksInWindow:
+            currentSummary.successfulBreaks,
         potRate: stats.potRate,
         breakSuccess: stats.breakSuccess,
         avgShotTimeMs: stats.avgShotTimeMs,

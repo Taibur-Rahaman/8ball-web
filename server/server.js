@@ -258,6 +258,10 @@ import {
 import { createHealthRouter } from "./routes/health.routes.js";
 import { createAdminRouter } from "./routes/admin.routes.js";
 import { createAdminWithdrawalsRouter } from "./routes/adminWithdrawals.routes.js";
+import {
+    createBrandingRouter,
+    createAdminBrandingRouter
+} from "./routes/branding.routes.js";
 import { registerPayoutValidators } from "./payments/registerPayoutValidators.js";
 
 // CP205 operational metrics. Observe-only: this import brings in
@@ -2395,6 +2399,15 @@ app.use(
 // provider, no PaymentService and no deposit path yet - see
 // server/middleware/rawBody.js.
 app.use(RAW_BODY_PATH, rawBody());
+
+// Step 214B branding. Mounted BEFORE express.json() on purpose:
+// its 100 kB default would 413 a base64 image upload before the
+// route saw it. The admin router carries its own body parsers
+// AFTER its PLATFORM_ADMIN gate, so no unauthenticated body is
+// parsed large. Public GET /api/branding rides along here; it
+// has no body and is unaffected by the early mount.
+app.use("/api/branding", createBrandingRouter());
+app.use("/api/admin/branding", createAdminBrandingRouter());
 
 app.use(express.json());
 
@@ -4642,6 +4655,24 @@ io.on("connection", (socket) => {
                 // a callback could be supplied.
                 for (const matchId of outcome.markedDisconnected) {
                     playerGrace.arm(matchId, socket.data.userId);
+                    // Tell the seated opponent the exact deadline
+                    // this timer will fire on, so their reconnect
+                    // card counts down to the real moment instead
+                    // of guessing a window. Watchers never hear
+                    // it (not in WATCHER_EVENTS).
+                    const deadline = playerGrace.deadlineFor(
+                        matchId, socket.data.userId);
+                    if (deadline !== null) {
+                        emitToMatch(matchId,
+                            "pool:playerReconnectDeadline", {
+                                matchId,
+                                playerId: socket.data.userId,
+                                reconnectDeadline:
+                                    new Date(deadline).toISOString(),
+                                reconnectWindowMs: playerGrace.graceMs,
+                                serverNow: Date.now()
+                            });
+                    }
                 }
 
                 // And any search they left running is released

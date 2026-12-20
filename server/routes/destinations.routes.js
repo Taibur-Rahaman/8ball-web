@@ -17,6 +17,20 @@ import { SUPPORTED_PAYOUT_NETWORKS } from "../payments/PayoutProviderContract.js
  * operator review. The address is validated by the registered
  * network validator inside createDestination; the owner is
  * req.userId from the verified token, never the body.
+ *
+ * ---- REVIEWED WIRING, PAYOUTS OFF (A17b, 20 Dec 2026) ----
+ * POST /destinations deliberately reaches createDestination -
+ * that wiring was reviewed under Sir's 20 Dec 2026 fix-all
+ * order, which authorised the safest route while deposits and
+ * payouts stay OFF. The off switch is the one Sir himself chose
+ * on 13 Dec 2026: SUPPORTED_PAYOUT_NETWORKS is empty, so
+ * createDestination refuses every network at its supported rung
+ * (NETWORK_NOT_SUPPORTED, answered 503 below) before any
+ * validator runs and before any row is written. This route
+ * passes no allowlist, rail or db override - there is no
+ * injection seam here for a caller to widen. Do NOT add a
+ * network to the payout allowlist without Sir deciding so;
+ * AddressValidatorBoundaryTest A17b-A17d pins this boundary.
  */
 const router = express.Router();
 

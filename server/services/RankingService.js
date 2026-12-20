@@ -838,10 +838,17 @@ export default class RankingService {
      * has to guess (or mask again).
      *
      * @returns {Promise<{history: object[], total: number,
-     *   hasMore: boolean, offset: number, limit: number}>}
+     *   wonTotal: number, hasMore: boolean, offset: number,
+     *   limit: number}>}
      *   history is the same row shape as before Step 213, plus
      *   opponentMasked; old HTTP callers still read it as the
      *   `history` array, now beside total/hasMore/offset/limit.
+     *   Step 214 adds, additively: wonTotal (the design footer
+     *   "42 matches in all · 24 won", counted over the same
+     *   rows as total), and per row startedAt (detail duration,
+     *   null when never stamped) and void (a FINISHED match
+     *   with no winner - the design's VOID row; CANCELLED
+     *   both-dropped matches are not FINISHED and stay out).
      */
     static async getMatchHistory(db, userId, { limit, offset } = {}) {
 
@@ -850,8 +857,8 @@ export default class RankingService {
 
         if (typeof userId !== "string" || !userId) {
             return {
-                history: [], total: 0, hasMore: false,
-                offset: start, limit: size
+                history: [], total: 0, wonTotal: 0,
+                hasMore: false, offset: start, limit: size
             };
         }
 
@@ -869,7 +876,11 @@ export default class RankingService {
 
         const [counted, result, friendIds] = await Promise.all([
             db.query(
-                `SELECT COUNT(*)::bigint AS total ${fromWhere}`,
+                `SELECT COUNT(*)::bigint AS total,
+                        COUNT(*) FILTER (
+                            WHERE m.winner_id = $1)::bigint
+                            AS won_total
+                 ${fromWhere}`,
                 [userId]
             ),
             db.query(
@@ -878,6 +889,7 @@ export default class RankingService {
                     m.id,
                     m.entry_fee,
                     m.pot_amount,
+                    m.started_at,
                     m.finished_at,
                     m.winner_id,
                     mp.rating_before,
@@ -895,6 +907,8 @@ export default class RankingService {
         ]);
 
         const total = Number(counted.rows[0]?.total || 0);
+        const wonTotal =
+            Number(counted.rows[0]?.won_total || 0);
 
         const history = result.rows.map((row) => {
 
@@ -906,7 +920,10 @@ export default class RankingService {
 
             return {
                 matchId: row.id,
+                startedAt: row.started_at || null,
                 playedAt: row.finished_at,
+                void: row.winner_id === null ||
+                    row.winner_id === undefined,
                 opponent: full
                     ? name
                     : (maskUsername(name) || "Unknown"),
@@ -930,6 +947,7 @@ export default class RankingService {
         return {
             history,
             total,
+            wonTotal,
             hasMore: start + history.length < total,
             offset: start,
             limit: size

@@ -659,12 +659,17 @@ check("W1 server.js mounts the affiliate router",
 // branch shows + load()s the page. The affiliate view is lazy
 // (multiline constructor) and lights no bar entry ("more").
 // Reachability is pinned end to end, not just the label.
+// RE-BASELINED 2026-12-20 (Step 213/214 Final design): the
+// bar map now lights "none" for AFFILIATE (like every other
+// overlay page in the new shell) and the drawer entry is an
+// Object.freeze item; the INVITE FRIENDS door, the affiliate
+// branch and load() are unchanged, so reachability holds.
 check("W2 main3d builds, registers and load()s the INVITE page",
     /new AffiliateView\(\{\s*affiliateClient: AffiliateClient\s*\}\)/.test(mainSrc) &&
     /viewState\.register\(VIEW\.AFFILIATE, affiliatePage\);/.test(mainSrc) &&
     /if \(id === "affiliate"\) \{\s*viewState\.show\(VIEW\.AFFILIATE\);\s*affiliateView\.load\(\);/.test(mainSrc) &&
-    /\[VIEW\.AFFILIATE\]: "more"/.test(mainSrc) &&
-    /\{ id: "affiliate", label: "INVITE FRIENDS", group: "You" \}/
+    /\[VIEW\.AFFILIATE\]: "none"/.test(mainSrc) &&
+    /Object\.freeze\(\{ id: "affiliate", label: "INVITE FRIENDS", group: "You" \}\)/
         .test(homeShellSrc) &&
     /DRAWER_ITEMS/.test(navDrawerSrc) &&
     /onNavigate: \(id\) => lobbyView\.onNavigate\(id\)/
