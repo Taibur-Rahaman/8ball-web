@@ -112,16 +112,29 @@ const ChatClient = {
      *  scope) or listAdminReports({ limit, offset, scope });
      *  the bare and limit-only calls (incl. the main3d
      *  limit=1 probe) keep their exact meaning. The server
-     *  clamps/normalises every value. */
-    listAdminReports(limit = 50, offset = 0, scope = "all") {
+     *  clamps/normalises every value.
+     *  Step 209 per-club filter: a fourth clubId argument
+     *  (or clubId in the object form) restricts the queue
+     *  to that club only - it implies scope=club on the
+     *  server. No clubId sends no clubId param at all, so
+     *  existing calls keep their exact URL. */
+    listAdminReports(limit = 50, offset = 0, scope = "all",
+            clubId = null) {
         if (limit && typeof limit === "object") {
-            ({ limit = 50, offset = 0, scope = "all" } = limit);
+            ({ limit = 50, offset = 0, scope = "all",
+                clubId = null } = limit);
         }
+        const club = clubId === null ||
+                clubId === undefined
+            ? "" : String(clubId).trim();
         return request(
             `/chat/admin/reports?limit=${
                 encodeURIComponent(limit)}` +
             `&offset=${encodeURIComponent(offset)}` +
-            `&scope=${encodeURIComponent(scope)}`);
+            `&scope=${encodeURIComponent(scope)}` +
+            (club === ""
+                ? ""
+                : `&clubId=${encodeURIComponent(club)}`));
     },
 
     /** Admin only: slow mode on/off. */

@@ -16,6 +16,10 @@
 //      duplicates, scope filter resets, refresh resets,
 //      load-more failure keeps rows + retry, adversarial
 //      page-2 fields never render
+//   G  per-club filter (Step 209): club input + Apply/
+//      Clear wiring, implies Club scope, resets paging,
+//      Load more carries clubId, All/Global clears it,
+//      empty-club state
 //   E  wiring pins: VIEW name, ChatClient endpoint, main3d
 //      register/route/probe, no innerHTML in the view
 //
@@ -25,7 +29,7 @@ import fs from "node:fs";
 
 import AdminReportsView, {
     scopeLabel, isRefused, normalizeAdminReportScope,
-    adminReportKey
+    normalizeAdminReportClubId, adminReportKey
 } from "../AdminReportsView.js";
 import NavDrawer from "../NavDrawer.js";
 import { VIEW, isView } from "../ViewState.js";
@@ -158,13 +162,18 @@ const PAYLOAD = {
     // Step 207 (2026-12-20) re-baseline: the scope filter
     // adds All/Global/Club; still no action control and no
     // Load more when the payload says hasMore is absent.
-    check("B8 read-only: Refresh/Back + scope filter only",
-        labels.length === 5 &&
+    // Step 209 (2026-12-20) re-baseline: the per-club
+    // filter adds Apply club/Clear club; still no
+    // unhide/delete/dismiss action control.
+    check("B8 read-only: Refresh/Back + filters only",
+        labels.length === 7 &&
         labels.includes("Refresh") &&
         labels.includes("Back") &&
         labels.includes("All") &&
         labels.includes("Global") &&
         labels.includes("Club") &&
+        labels.includes("Apply club") &&
+        labels.includes("Clear club") &&
         !labels.includes("Load more"),
         labels.join(","));
     check("B9 two rows rendered",
@@ -297,8 +306,9 @@ check("F2 dedupe key separates scope/club/id",
     };
     const view = new AdminReportsView({
         chatClient: {
-            listAdminReports: async (limit, offset, scope) => {
-                calls.push([limit, offset, scope]);
+            listAdminReports: async (limit, offset, scope,
+                    clubId) => {
+                calls.push([limit, offset, scope, clubId]);
                 if (failNextMore && offset > 0) {
                     failNextMore = false;
                     return { ok: false, reason: "NETWORK" };
@@ -312,8 +322,10 @@ check("F2 dedupe key separates scope/club/id",
     });
     const tick = () => new Promise((r) => setTimeout(r, 0));
     await view.refresh();
+    // Step 209 re-baseline: calls now also record the
+    // clubId argument (null when no club filter).
     check("F3 first page fetched with limit/offset/scope",
-        JSON.stringify(calls[0]) === "[2,0,\"all\"]" &&
+        JSON.stringify(calls[0]) === "[2,0,\"all\",null]" &&
         view.reports.length === 2 && view.hasMore === true &&
         view.loadMoreButton !== null &&
         String(view.loadMoreButton.textContent) ===
@@ -369,7 +381,7 @@ check("F2 dedupe key separates scope/club/id",
     check("F12 refresh resets paging to first page",
         view.reports.length === 2 && view.offset === 2 &&
         JSON.stringify(calls[calls.length - 1]) ===
-            "[2,0,\"all\"]",
+            "[2,0,\"all\",null]",
         JSON.stringify(calls[calls.length - 1]));
     const refusedMore = new AdminReportsView({
         chatClient: {
@@ -390,6 +402,118 @@ check("F2 dedupe key separates scope/club/id",
         refusedMore.reports.length === 0);
 }
 
+// ---- G: per-club filter (Step 209) ----
+section("G per-club filter");
+check("G1 club id normalising: trim, non-string empty",
+    normalizeAdminReportClubId("  abc  ") === "abc" &&
+    normalizeAdminReportClubId("") === "" &&
+    normalizeAdminReportClubId(null) === "" &&
+    normalizeAdminReportClubId(7) === "");
+{
+    const row = (id, body, clubId) => ({
+        scope: "club", clubId, id, body,
+        username: "u" + id, kind: "TEXT",
+        createdAt: "2026-12-20T00:00:00Z", reportCount: 1,
+        reasons: [], hidden: false, hiddenAt: null
+    });
+    const CLUB_A = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const calls = [];
+    const pages = {
+        "all:0:": { ok: true, hasMore: false, reports: [
+            row(1, "a-one", CLUB_A),
+            row(2, "b-one", "other-club")] },
+        [`club:0:${CLUB_A}`]: { ok: true, hasMore: true,
+            reports: [row(1, "a-one", CLUB_A)] },
+        [`club:1:${CLUB_A}`]: { ok: true, hasMore: false,
+            reports: [row(3, "a-two", CLUB_A)] },
+        "club:0:": { ok: true, hasMore: false, reports: [
+            row(1, "a-one", CLUB_A),
+            row(2, "b-one", "other-club")] },
+        "global:0:": { ok: true, hasMore: false,
+            reports: [] }
+    };
+    const view = new AdminReportsView({
+        chatClient: {
+            listAdminReports: async (limit, offset, scope,
+                    clubId) => {
+                calls.push([limit, offset, scope, clubId]);
+                return pages[
+                    `${scope}:${offset}:${clubId || ""}`] ||
+                    { ok: true, hasMore: false, reports: [] };
+            }
+        },
+        pageSize: 1,
+        document: makeDocument()
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await view.refresh();
+    check("G2 no club filter by default",
+        view.clubId === "" &&
+        JSON.stringify(calls[0]) === "[1,0,\"all\",null]" &&
+        view.clubInput !== null &&
+        view.clubApplyButton !== null &&
+        view.clubClearButton !== null,
+        JSON.stringify(calls));
+    view.clubInput.value = `  ${CLUB_A}  `;
+    view.clubApplyButton.click();
+    await tick();
+    check("G3 Apply club: trimmed, implies Club, resets",
+        view.clubId === CLUB_A && view.scope === "club" &&
+        view.offset === 1 &&
+        view.reports.map((r) => r.body).join("|") ===
+            "a-one" &&
+        JSON.stringify(calls[calls.length - 1]) ===
+            JSON.stringify([1, 0, "club", CLUB_A]) &&
+        view.scopeButtons.club
+            .getAttribute("aria-pressed") === "true",
+        JSON.stringify(calls[calls.length - 1]));
+    await view.loadMore();
+    check("G4 Load more carries the club filter",
+        view.reports.map((r) => r.body).join("|") ===
+            "a-one|a-two" &&
+        JSON.stringify(calls[calls.length - 1]) ===
+            JSON.stringify([1, 1, "club", CLUB_A]) &&
+        view.hasMore === false,
+        JSON.stringify(calls[calls.length - 1]));
+    const callsBeforeReapply = calls.length;
+    await view.setClubId(CLUB_A);
+    check("G5 re-applying same club is a no-op",
+        calls.length === callsBeforeReapply);
+    view.clubClearButton.click();
+    await tick();
+    check("G6 Clear club: all clubs, Club scope kept",
+        view.clubId === "" && view.scope === "club" &&
+        view.reports.length === 2 &&
+        JSON.stringify(calls[calls.length - 1]) ===
+            "[1,0,\"club\",null]",
+        JSON.stringify(calls[calls.length - 1]));
+    await view.setClubId(CLUB_A);
+    view.scopeButtons.global.click();
+    await tick();
+    check("G7 Global scope clears the club filter",
+        view.scope === "global" && view.clubId === "" &&
+        view.clubDraft === "" &&
+        JSON.stringify(calls[calls.length - 1]) ===
+            "[1,0,\"global\",null]",
+        JSON.stringify(calls[calls.length - 1]));
+    await view.setClubId("unknown-club");
+    check("G8 unknown club: empty-club state text",
+        view.state === "ready" &&
+        view.reports.length === 0 &&
+        allText(view.element).includes(
+            "No reported messages for this club."));
+    view.clubInput.value = CLUB_A;
+    for (const fn of view.clubInput.listeners.keydown ||
+            []) {
+        fn({ key: "Enter" });
+    }
+    await tick();
+    check("G9 Enter in the input applies the filter",
+        view.clubId === CLUB_A &&
+        view.reports.map((r) => r.body).join("|") ===
+            "a-one");
+}
+
 // ---- E: wiring pins ----
 section("E wiring");
 check("E1 VIEW.ADMIN_REPORTS exists",
@@ -404,7 +528,8 @@ const clientSrc = read("../../../network/ChatClient.js");
 check("E4 ChatClient hits the Step 201 endpoint",
     clientSrc.includes("/chat/admin/reports?limit=") &&
     clientSrc.includes("&offset=") &&
-    clientSrc.includes("&scope="));
+    clientSrc.includes("&scope=") &&
+    clientSrc.includes("&clubId="));
 const mainSrc = read("../../main3d.js");
 check("E5 main3d registers + routes the view",
     mainSrc.includes("VIEW.ADMIN_REPORTS, " +

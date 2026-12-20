@@ -3,10 +3,12 @@
 // ============================================================
 //
 // Read-only staff surface for Step 201's queue:
-//   GET /api/chat/admin/reports?limit=&offset=&scope=
+//   GET /api/chat/admin/reports?limit=&offset=&scope=&clubId=
 // (Global + club merged, most distinct reporters first;
 // Step 207 adds the All/Global/Club filter and Load more
-// paging over that merged queue).
+// paging over that merged queue; Step 209 adds the
+// per-club filter - a club id typed/pasted from a club
+// row's label, implying Club scope).
 //
 // ---- THE SERVER IS THE AUTHORITY ----
 // The route sits behind PLATFORM_ADMIN; this view only draws
@@ -66,6 +68,10 @@ const CSS = `
 .p3d-admin-reports__filter--active { outline: 2px solid
     rgba(198,255,90,0.8); }
 .p3d-admin-reports__more { margin: 14px 0; }
+.p3d-admin-reports__club-filter { display: flex; gap: 8px;
+    flex-wrap: wrap; align-items: center; margin: 10px 0; }
+.p3d-admin-reports__club-input { min-width: 240px;
+    flex: 1 1 240px; }
 `;
 
 function ensureStyle(doc) {
@@ -98,6 +104,13 @@ export function normalizeAdminReportScope(scope) {
         ? scope : "all";
 }
 
+/** Club filter value (Step 209): trimmed text, "" for
+ *  none. Shape is the server's call - a garbled id reads
+ *  as an empty club queue there, never a wider one. */
+export function normalizeAdminReportClubId(clubId) {
+    return typeof clubId === "string" ? clubId.trim() : "";
+}
+
 /** Dedupe identity for one row across pages (Step 207). */
 export function adminReportKey(report) {
     if (!report || typeof report !== "object") return null;
@@ -118,7 +131,8 @@ export default class AdminReportsView {
     /**
      * @param {object} options
      * @param {object} options.chatClient - ChatClient (or a
-     *   double with listAdminReports(limit, offset, scope))
+     *   double with listAdminReports(limit, offset, scope,
+     *   clubId))
      * @param {Function} [options.onBack]
      * @param {object} [options.document]
      * @param {number} [options.pageSize] - rows per page
@@ -139,6 +153,11 @@ export default class AdminReportsView {
             Number.parseInt(pageSize, 10) || 50));
         this.reports = [];
         this.scope = "all";
+        // Step 209: applied per-club filter ("" = none)
+        // and the input's unapplied draft, kept across
+        // re-renders so Load more cannot eat typed text.
+        this.clubId = "";
+        this.clubDraft = "";
         // Raw rows fetched from the server in this filter -
         // the next page's offset, even if dedupe dropped a
         // repeated row from what is rendered.
@@ -153,6 +172,9 @@ export default class AdminReportsView {
         this.refreshButton = null;
         this.loadMoreButton = null;
         this.scopeButtons = {};
+        this.clubInput = null;
+        this.clubApplyButton = null;
+        this.clubClearButton = null;
         if (this.doc) {
             ensureStyle(this.doc);
             this.element = this._el("div", "p3d-admin-reports");
@@ -171,12 +193,13 @@ export default class AdminReportsView {
         return node;
     }
 
-    async _fetchPage(offset, scope) {
+    async _fetchPage(offset, scope, clubId) {
         try {
             return this.client &&
                 typeof this.client.listAdminReports === "function"
                 ? await this.client.listAdminReports(
-                    this.pageSize, offset, scope)
+                    this.pageSize, offset, scope,
+                    clubId || null)
                 : { ok: false, reason: "NO_CLIENT" };
         } catch {
             return { ok: false, reason: "NETWORK" };
@@ -196,11 +219,12 @@ export default class AdminReportsView {
     async refresh() {
         const generation = ++this._generation;
         const scope = this.scope;
+        const clubId = this.clubId;
         this.state = "loading";
         this.loadingMore = false;
         this.moreError = false;
         this._render();
-        const result = await this._fetchPage(0, scope);
+        const result = await this._fetchPage(0, scope, clubId);
         if (generation !== this._generation) {
             return result; // a newer refresh/filter won
         }
@@ -228,13 +252,42 @@ export default class AdminReportsView {
         return result;
     }
 
-    /** Switch the All/Global/Club filter; resets paging. */
+    /** Switch the All/Global/Club filter; resets paging.
+     *  All/Global also clear any per-club filter (Step
+     *  209): the server lets clubId win over scope, so
+     *  keeping it would show club rows under a Global
+     *  label. Club keeps the club filter. */
     async setScope(scope) {
         const next = normalizeAdminReportScope(scope);
-        if (next === this.scope && this.state === "ready") {
+        const clearsClub = next !== "club" &&
+            this.clubId !== "";
+        if (next === this.scope && !clearsClub &&
+                this.state === "ready") {
             return null;
         }
         this.scope = next;
+        if (clearsClub) {
+            this.clubId = "";
+            this.clubDraft = "";
+        }
+        return this.refresh();
+    }
+
+    /** Apply (or clear, with "") the per-club filter
+     *  (Step 209); resets paging like a scope change. A
+     *  non-empty club id implies Club scope, mirroring
+     *  the server precedence. Clearing keeps Club scope
+     *  (all clubs) - All/Global remain one tap away. */
+    async setClubId(clubId) {
+        const next = normalizeAdminReportClubId(clubId);
+        this.clubDraft = next;
+        if (next === this.clubId && this.state === "ready") {
+            return null;
+        }
+        this.clubId = next;
+        if (next !== "") {
+            this.scope = "club";
+        }
         return this.refresh();
     }
 
@@ -250,13 +303,16 @@ export default class AdminReportsView {
         }
         const generation = this._generation;
         const scope = this.scope;
+        const clubId = this.clubId;
         const offset = this.offset;
         this.loadingMore = true;
         this.moreError = false;
         this._render();
-        const result = await this._fetchPage(offset, scope);
+        const result = await this._fetchPage(
+            offset, scope, clubId);
         if (generation !== this._generation ||
-                scope !== this.scope) {
+                scope !== this.scope ||
+                clubId !== this.clubId) {
             return result; // filter/refresh moved on
         }
         this.loadingMore = false;
@@ -383,6 +439,55 @@ export default class AdminReportsView {
         }
         this.element.appendChild(filters);
 
+        // Per-club filter (Step 209): paste a club id
+        // from a club row's label. Text input only - the
+        // value is read as a string and sent as a query
+        // param; nothing typed here is ever rendered as
+        // markup (the input's own value aside).
+        const clubFilter = el("div",
+            "p3d-admin-reports__club-filter");
+        this.clubInput = el("input",
+            "in p3d-admin-reports__club-input");
+        this.clubInput.type = "text";
+        this.clubInput.value = this.clubDraft;
+        this.clubInput.placeholder = "Club ID";
+        this.clubInput.disabled = this.state === "loading" ||
+            this.loadingMore;
+        if (typeof this.clubInput.setAttribute ===
+                "function") {
+            this.clubInput.setAttribute("aria-label",
+                "Filter by club ID");
+        }
+        this.clubInput.addEventListener("input", () => {
+            this.clubDraft = String(
+                this.clubInput.value ?? "");
+        });
+        this.clubInput.addEventListener("keydown",
+            (event) => {
+                if (event && event.key === "Enter") {
+                    this.setClubId(this.clubInput.value);
+                }
+            });
+        clubFilter.appendChild(this.clubInput);
+        this.clubApplyButton = el("button", "b q",
+            "Apply club");
+        this.clubApplyButton.type = "button";
+        this.clubApplyButton.disabled =
+            this.state === "loading" || this.loadingMore;
+        this.clubApplyButton.addEventListener("click",
+            () => this.setClubId(this.clubInput.value));
+        clubFilter.appendChild(this.clubApplyButton);
+        this.clubClearButton = el("button", "b q",
+            "Clear club");
+        this.clubClearButton.type = "button";
+        this.clubClearButton.disabled =
+            this.state === "loading" || this.loadingMore ||
+            (this.clubId === "" && this.clubDraft === "");
+        this.clubClearButton.addEventListener("click",
+            () => this.setClubId(""));
+        clubFilter.appendChild(this.clubClearButton);
+        this.element.appendChild(clubFilter);
+
         if (this.state === "loading" || this.state === "idle") {
             this.element.appendChild(el("div",
                 "p3d-admin-reports__state",
@@ -407,7 +512,9 @@ export default class AdminReportsView {
         if (this.reports.length === 0) {
             this.element.appendChild(el("div",
                 "p3d-admin-reports__state",
-                "No reported messages."));
+                this.clubId !== ""
+                    ? "No reported messages for this club."
+                    : "No reported messages."));
         } else {
             for (const report of this.reports) {
                 if (report && typeof report === "object") {

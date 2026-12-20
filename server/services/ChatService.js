@@ -176,6 +176,52 @@ export function normalizeReportReviewScope(scope) {
         ? value : "all";
 }
 
+// Step 209 (2026-12-20): per-club filter for the review
+// queue. Club ids are UUIDs everywhere they are minted
+// (clubs.id UUID, migration 071; randomUUID in the
+// in-memory ClubService), so a valid filter is exactly
+// that shape - bounded length, no free-form scan key.
+// Precedence (route): a valid clubId implies scope=club
+// for that club only, whatever scope says; Global rows
+// are excluded. Garbled clubId (present but not a UUID:
+// wrong shape, oversized, repeated/array/object query
+// value) is NOT ignored the way a garbled scope is -
+// ignoring it would silently widen a staff filter to the
+// whole queue. It reads as an empty club queue instead:
+// never a 400/500 for this read-only list, never a
+// broader result than the admin asked for, and no fetch
+// runs at all. Absent/empty clubId is no filter, exactly
+// the Step 207 behaviour.
+export const CHAT_REPORT_REVIEW_CLUB_ID_MAX = 36;
+const REPORT_REVIEW_CLUB_ID_SHAPE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Normalise a review-queue clubId filter. Pure.
+ * Returns { clubId, invalid }: clubId is the lower-cased
+ * UUID (ids are minted lower-case; an admin pasting an
+ * upper-case copy still matches) or null for no filter;
+ * invalid is true only when a non-empty value was given
+ * that is not a UUID.
+ */
+export function normalizeReportReviewClubId(clubId) {
+    if (clubId === undefined || clubId === null) {
+        return { clubId: null, invalid: false };
+    }
+    if (typeof clubId !== "string") {
+        return { clubId: null, invalid: true };
+    }
+    const value = clubId.trim();
+    if (value === "") {
+        return { clubId: null, invalid: false };
+    }
+    if (value.length > CHAT_REPORT_REVIEW_CLUB_ID_MAX ||
+            !REPORT_REVIEW_CLUB_ID_SHAPE.test(value)) {
+        return { clubId: null, invalid: true };
+    }
+    return { clubId: value.toLowerCase(), invalid: false };
+}
+
 /**
  * Bound an internal per-source fetch for the merged paging
  * probe (Step 207). Only the route passes fetchLimit, sized

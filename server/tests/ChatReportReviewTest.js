@@ -29,6 +29,12 @@
 //        overlap, hasMore probe, scope=global/club filters,
 //        garbled offset/scope read as defaults, offset
 //        clamps, non-admin still refused with paging params
+//   * Q  per-club filter (Step 209): clubId restricts to
+//        that club only (Global + other clubs excluded,
+//        clubId wins over scope), unknown club empty,
+//        garbled/oversized/repeated clubId empty (never
+//        widened, never 500), paging/hasMore exact under
+//        the filter, guard unchanged
 //   * S  source: route declared behind requirePlatformAdmin,
 //        server.js wires clubService, no unhide/delete/
 //        dismiss action, no new migration
@@ -151,6 +157,7 @@ try {
         normalizeReportReviewLimit,
         normalizeReportReviewOffset,
         normalizeReportReviewScope,
+        normalizeReportReviewClubId,
         normalizeReportReviewFetchLimit,
         CHAT_REPORT_REVIEW_DEFAULT_LIMIT,
         CHAT_REPORT_REVIEW_MAX_LIMIT,
@@ -322,6 +329,27 @@ try {
         normalizeReportReviewFetchLimit(999_999) ===
             CHAT_REPORT_REVIEW_MAX_FETCH &&
         CHAT_REPORT_REVIEW_MAX_FETCH === 10_101);
+    check("D19 clubId normalising (Step 209)",
+        normalizeReportReviewClubId(undefined).clubId ===
+            null &&
+        normalizeReportReviewClubId(null).invalid ===
+            false &&
+        normalizeReportReviewClubId("").clubId === null &&
+        normalizeReportReviewClubId("   ").invalid ===
+            false &&
+        normalizeReportReviewClubId(
+            "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE")
+            .clubId ===
+            "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" &&
+        normalizeReportReviewClubId("banana").invalid ===
+            true &&
+        normalizeReportReviewClubId("x".repeat(500))
+            .invalid === true &&
+        normalizeReportReviewClubId(["a", "b"]).invalid ===
+            true &&
+        normalizeReportReviewClubId({ id: "x" }).invalid ===
+            true &&
+        normalizeReportReviewClubId(7).invalid === true);
     {
         const fetched = await chatService
             .listReportedMessages({ fetchLimit: 2 });
@@ -447,6 +475,38 @@ try {
             fetched.reports.length === 1 &&
             fetched.limit === 1 &&
             fetched.reports[0].id === clubMsgId);
+    }
+
+    // Step 209: per-club filter at the service seam.
+    {
+        const only = await clubs.listReportedChatMessages(
+            { clubId });
+        check("C11 clubId filter: that club only",
+            only.reports.length === 1 &&
+            only.reports[0].clubId === clubId &&
+            only.reports[0].id === clubMsgId,
+            JSON.stringify(only.reports.map(
+                (r) => r.body)));
+        const rivalOnly = await clubs
+            .listReportedChatMessages(
+                { clubId: rivalClub.club.id, fetchLimit: 1 });
+        check("C12 filter runs before the bounded slice",
+            rivalOnly.reports.length === 1 &&
+            rivalOnly.reports[0].body === "rival line",
+            JSON.stringify(rivalOnly.reports.map(
+                (r) => r.body)));
+        const upper = await clubs.listReportedChatMessages(
+            { clubId: clubId.toUpperCase() });
+        check("C13 upper-case clubId still matches",
+            upper.reports.length === 1 &&
+            upper.reports[0].clubId === clubId);
+        const unknown = await clubs
+            .listReportedChatMessages({
+                clubId:
+                    "00000000-0000-4000-8000-0000000000ff"
+            });
+        check("C14 unknown club: empty, no throw",
+            unknown.reports.length === 0);
     }
 
     // ========================================================
@@ -698,6 +758,119 @@ try {
                 deniedPaged.body.error ===
                     "NOT_PLATFORM_ADMIN" &&
                 anonPaged.status === 401);
+
+            // ---- Step 209: per-club filter ----
+            // Two more reported lines in the main club, so
+            // it holds 3 reported rows and paging under
+            // the filter has a real second page. Merged
+            // queue is now 3 Global + 3 main-club + 1
+            // rival = 7.
+            const extra1 = await clubs.postChat(
+                clubId, "cauthor", "club extra one",
+                t0 + 10_000);
+            await clubs.reportChatMessage(
+                clubId, "owner", extra1.message.id,
+                "extra reason");
+            const extra2 = await clubs.postChat(
+                clubId, "cauthor", "club extra two",
+                t0 + 20_000);
+            await clubs.reportChatMessage(
+                clubId, "m2", extra2.message.id);
+            const clubPath = "/api/chat/admin/reports" +
+                `?clubId=${encodeURIComponent(clubId)}`;
+            const onlyClub = await call(clubPath, ADMIN_ID);
+            check("Q1 clubId filters to that club only",
+                onlyClub.status === 200 &&
+                onlyClub.body.scope === "club" &&
+                onlyClub.body.clubId === clubId &&
+                onlyClub.body.reports.length === 3 &&
+                onlyClub.body.reports.every((r) =>
+                    r.scope === "club" &&
+                    r.clubId === clubId) &&
+                onlyClub.body.hasMore === false,
+                JSON.stringify(onlyClub.body)
+                    .slice(0, 300));
+            const clubVsScope = await call(
+                clubPath + "&scope=global", ADMIN_ID);
+            check("Q2 clubId wins over scope=global",
+                clubVsScope.body.scope === "club" &&
+                clubVsScope.body.clubId === clubId &&
+                clubVsScope.body.reports.length === 3 &&
+                clubVsScope.body.reports.every((r) =>
+                    r.scope === "club"));
+            const filteredPage1 = await call(
+                clubPath + "&limit=2&offset=0", ADMIN_ID);
+            const filteredPage2 = await call(
+                clubPath + "&limit=2&offset=2", ADMIN_ID);
+            const clubKeys = onlyClub.body.reports.map(keyOf);
+            const clubPagedKeys = [filteredPage1, filteredPage2]
+                .flatMap((pg) => pg.body.reports.map(keyOf));
+            check("Q3 paging + hasMore exact under filter",
+                filteredPage1.body.reports.length === 2 &&
+                filteredPage1.body.hasMore === true &&
+                filteredPage2.body.reports.length === 1 &&
+                filteredPage2.body.hasMore === false &&
+                JSON.stringify(clubPagedKeys) ===
+                    JSON.stringify(clubKeys),
+                clubPagedKeys.join("|"));
+            const unknownClub = await call(
+                "/api/chat/admin/reports?clubId=" +
+                "00000000-0000-4000-8000-0000000000ff",
+                ADMIN_ID);
+            check("Q4 unknown club: empty, hasMore false",
+                unknownClub.status === 200 &&
+                unknownClub.body.reports.length === 0 &&
+                unknownClub.body.hasMore === false &&
+                unknownClub.body.scope === "club" &&
+                unknownClub.body.clubId ===
+                    "00000000-0000-4000-8000-0000000000ff");
+            const garbledClub = await call(
+                "/api/chat/admin/reports?clubId=banana",
+                ADMIN_ID);
+            const oversizedClub = await call(
+                "/api/chat/admin/reports?clubId=" +
+                "x".repeat(500), ADMIN_ID);
+            const repeatedClub = await call(
+                "/api/chat/admin/reports?clubId=" +
+                `${clubId}&clubId=${rivalClub.club.id}`,
+                ADMIN_ID);
+            check("Q5 garbled clubId: empty, never widened",
+                [garbledClub, oversizedClub, repeatedClub]
+                    .every((r) => r.status === 200 &&
+                        r.body.reports.length === 0 &&
+                        r.body.hasMore === false &&
+                        r.body.scope === "club" &&
+                        r.body.clubId === null),
+                JSON.stringify([garbledClub.status,
+                    oversizedClub.status,
+                    repeatedClub.status]));
+            const emptyClub = await call(
+                "/api/chat/admin/reports?clubId=", ADMIN_ID);
+            check("Q6 empty clubId: exact Step 207 response",
+                emptyClub.status === 200 &&
+                emptyClub.body.scope === "all" &&
+                emptyClub.body.reports.length === 7 &&
+                !("clubId" in emptyClub.body) &&
+                !("clubId" in ok.body));
+            const upperClub = await call(
+                "/api/chat/admin/reports?clubId=" +
+                clubId.toUpperCase(), ADMIN_ID);
+            check("Q7 upper-case clubId matches, echoes lower",
+                upperClub.body.reports.length === 3 &&
+                upperClub.body.clubId === clubId);
+            const deniedClub = await call(
+                clubPath, REGULAR_ID);
+            const anonClub = await call(clubPath);
+            check("Q8 clubId does not weaken the guard",
+                deniedClub.status === 403 &&
+                deniedClub.body.error ===
+                    "NOT_PLATFORM_ADMIN" &&
+                anonClub.status === 401);
+            check("Q9 filtered payload still allowlisted",
+                !hasForbiddenKey(onlyClub.body) &&
+                ![author.id, rep1.id, rep2.id, rep3.id]
+                    .some((s) => JSON.stringify(
+                        onlyClub.body).includes(s)));
         } finally {
             await new Promise((resolve) =>
                 server.close(resolve));
@@ -730,6 +903,10 @@ try {
                 .some((name) => /report.*review|review.*report/
                     .test(name)));
         const chatSvc = read("server/services/ChatService.js");
+        check("S6 route parses clubId via the normaliser",
+            routesJs.includes(
+                "normalizeReportReviewClubId") &&
+            routesJs.includes("clubId: clubFilter.clubId"));
         check("S5 Global query never selects reporter/author id",
             chatSvc.includes("COUNT(DISTINCT cr.reporter_id)") &&
             !/listReportedMessages[\s\S]{0,1200}cm\.user_id/

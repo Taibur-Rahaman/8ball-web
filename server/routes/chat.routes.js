@@ -7,7 +7,8 @@ import {
     compareReportedMessages,
     normalizeReportReviewLimit,
     normalizeReportReviewOffset,
-    normalizeReportReviewScope
+    normalizeReportReviewScope,
+    normalizeReportReviewClubId
 } from "../services/ChatService.js";
 
 // ============================================================
@@ -26,12 +27,13 @@ import {
 //   POST /api/chat/admin/slow-mode { enabled } - admin toggle
 //   POST /api/chat/admin/mute      { userId, minutes } - admin
 //   POST /api/chat/admin/unmute    { userId } - admin
-//   GET  /api/chat/admin/reports?limit=&offset=&scope=
+//   GET  /api/chat/admin/reports?limit=&offset=&scope=&clubId=
 //                                - admin, read-only
 //                                  reported-messages review
 //                                  queue, Global + club
 //                                  merged (Step 201;
-//                                  paging/scope Step 207)
+//                                  paging/scope Step 207;
+//                                  per-club filter Step 209)
 //
 // Every route is behind authenticate and acts for req.userId,
 // the verified token's subject. No player route reads a user
@@ -328,6 +330,20 @@ export function createChatRouter(
     // rows. Club reports remain ephemeral (lost on
     // restart). Response keeps { success, reports, limit }
     // and adds { offset, scope, hasMore }.
+    // Per-club filter (Step 209): an optional clubId
+    // (a club UUID) restricts the queue to that club's
+    // rows only - it implies scope=club whatever scope
+    // says, Global is not fetched, and the filter is
+    // applied inside ClubService before its bounded
+    // slice, so paging/hasMore stay exact under it. The
+    // response then also echoes { clubId } (scope echoes
+    // "club"). A garbled clubId (not a UUID, oversized,
+    // repeated) answers an empty club queue with
+    // clubId: null and runs no fetch - never a 400/500,
+    // and never silently widened to the whole queue the
+    // way a garbled scope reads as "all". No clubId (or
+    // empty) is exactly the Step 207 response, with no
+    // clubId key at all.
     router.get(
         "/admin/reports",
         requirePlatformAdmin({
@@ -339,19 +355,31 @@ export function createChatRouter(
                 query.limit);
             const offset = normalizeReportReviewOffset(
                 query.offset);
-            const scope = normalizeReportReviewScope(
-                query.scope);
+            const requestedScope =
+                normalizeReportReviewScope(query.scope);
+            const clubFilter =
+                normalizeReportReviewClubId(query.clubId);
+            const filtered = clubFilter.clubId !== null ||
+                clubFilter.invalid;
+            // A clubId filter (valid or garbled) is a
+            // club-scope read; scope cannot widen it.
+            const scope = filtered
+                ? "club" : requestedScope;
             const fetchLimit = offset + limit + 1;
             const global = scope === "club"
                 ? { reports: [] }
                 : await chatService.listReportedMessages(
                     { fetchLimit });
-            const club = scope !== "global" && clubService &&
+            const club = !clubFilter.invalid &&
+                    scope !== "global" && clubService &&
                     typeof clubService
                         .listReportedChatMessages ===
                         "function"
                 ? await clubService
-                    .listReportedChatMessages({ fetchLimit })
+                    .listReportedChatMessages({
+                        fetchLimit,
+                        clubId: clubFilter.clubId
+                    })
                 : { reports: [] };
             const merged = [
                 ...(global.reports || []),
@@ -361,10 +389,14 @@ export function createChatRouter(
                 offset, offset + limit);
             const hasMore = merged.length > offset + limit;
             res.set("Cache-Control", "no-store");
-            return res.json({
+            const body = {
                 success: true, reports, limit,
                 offset, scope, hasMore
-            });
+            };
+            if (filtered) {
+                body.clubId = clubFilter.clubId;
+            }
+            return res.json(body);
         })
     );
 

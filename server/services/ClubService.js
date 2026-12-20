@@ -1360,7 +1360,8 @@ export default class ClubService {
     /**
      * Platform-admin read-only review queue, club half
      * (Step 201): reported messages across every club
-     * chat this process holds, shaped and ordered exactly
+     * chat this process holds (or, Step 209, the one
+     * club named by clubId), shaped and ordered exactly
      * like the Global queue (reportedMessageShape /
      * compareReportedMessages) and bounded by the same
      * clamped limit. PLATFORM_ADMIN only - the route
@@ -1371,12 +1372,31 @@ export default class ClubService {
      * stores and are lost on restart, like club history.
      */
     async listReportedChatMessages(
-            { limit, fetchLimit } = {}) {
+            { limit, fetchLimit, clubId: clubIdFilter = null } = {}) {
         const bounded = fetchLimit === undefined
             ? normalizeReportReviewLimit(limit)
             : normalizeReportReviewFetchLimit(fetchLimit);
+        // Step 209: per-club filter, applied HERE, before
+        // the bounded slice - filtering after the slice
+        // would let other clubs' rows consume the fetch
+        // probe and break paging/hasMore exactness for
+        // the filtered club. Only the named club's store
+        // is read at all. The route passes an already
+        // normalised UUID (or null for all clubs); the
+        // compare is case-insensitive so a direct caller
+        // with an upper-case copy still matches, and a
+        // value matching no club answers empty.
+        const wanted = clubIdFilter === null ||
+                clubIdFilter === undefined ||
+                clubIdFilter === ""
+            ? null
+            : String(clubIdFilter).trim().toLowerCase();
         const reports = [];
         for (const [clubId, chat] of this.chats.entries()) {
+            if (wanted !== null &&
+                    String(clubId).toLowerCase() !== wanted) {
+                continue;
+            }
             const store = chat && chat.store;
             if (!store ||
                     typeof store.listReportedMessages !==
