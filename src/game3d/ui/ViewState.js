@@ -127,7 +127,19 @@ export const VIEW = Object.freeze({
     MATCH_HISTORY: "MATCH_HISTORY",
     REPORT_PROBLEM: "REPORT_PROBLEM",
     HELP: "HELP",
-    ADD_TO_HOME: "ADD_TO_HOME"
+    ADD_TO_HOME: "ADD_TO_HOME",
+
+    // Step 214 missing boards: loss care (25/26) replaces the
+    // result card on a real third loss in a row; streak/goals
+    // (29/30) behind Settings; private lounge (36/37) is the
+    // challenge-waiting screen; buy-avatar (86/87) is the
+    // honest SOON page behind a locked shop avatar. The
+    // ball-in-hand overlay (21/22) layers over MATCH and is
+    // never registered, like the reconnect overlay.
+    LOSS_CARE: "LOSS_CARE",
+    STREAK_GOALS: "STREAK_GOALS",
+    PRIVATE_LOUNGE: "PRIVATE_LOUNGE",
+    BUY_AVATAR: "BUY_AVATAR"
 });
 
 /** True for a name that is one of the known views. */

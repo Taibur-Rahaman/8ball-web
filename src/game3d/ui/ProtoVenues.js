@@ -28,6 +28,7 @@ import {
     platformFeePercentText
 } from "../../match/StakeConfig.js";
 import { venueArt } from "./venueArt.js";
+import { slotUrl } from "./branding.js";
 import {
     pel, setVar, protoPage, protoRoot, protoIcon, svgIcon,
     demoTag, protoAvatar, clearNode, fmtNum
@@ -50,18 +51,99 @@ export function fkUnits(units) {
 function amountEl(doc, units, sizeEm = 1.7) {
     const am = pel(doc, "span", "am u");
     setVar(am, "--z", `${sizeEm}em`);
-    am.append(protoIcon(doc, "coin"),
-        pel(doc, "span", null, fkUnits(units)));
+    am.append(pel(doc, "span", null, fkUnits(units)));
     return am;
 }
+
+const VENUE_SLOT = {
+    london: "venue-london-downtown",
+    sydney: "venue-sydney-harbour-lounge",
+    lisbon: "venue-lisbon-summer-club",
+    tokyo: "venue-tokyo-lantern-hall",
+    "las-vegas": "venue-las-vegas-neon-room",
+    jakarta: "venue-jakarta-ring-of-fire",
+    toronto: "venue-toronto-lakeshore-suite",
+    cairo: "venue-cairo-nile-lounge",
+    dubai: "venue-dubai-sky-lounge",
+    shanghai: "venue-shanghai-bund-club",
+    paris: "venue-paris-rooftop-club",
+    rio: "venue-rio-carnival-club",
+    istanbul: "venue-istanbul-bosphorus-hall",
+    venice: "venue-venice-masquerade-hall",
+    monaco: "venue-monaco-riviera-club",
+    manhattan: "venue-manhattan-penthouse"
+};
 
 function venueArtEl(doc, tier, sizeEm = null) {
     const vn = pel(doc, "i", "vn");
     if (sizeEm) setVar(vn, "--s", `${sizeEm}em`);
     vn.setAttribute("aria-hidden", "true");
+    // Final All-venues card: full-bleed design venue art
+    // across the card top (matchmaking keeps its thumb).
+    const slot = !sizeEm && VENUE_SLOT[tier.id];
+    if (slot && slotUrl(slot)) {
+        vn.style.left = "0";
+        vn.style.top = "0";
+        vn.style.width = "100%";
+        vn.style.height = "11em";
+        vn.style.transform = "none";
+        vn.style.overflow = "hidden";
+        const img = pel(doc, "img", null);
+        img.setAttribute("src", slotUrl(slot));
+        img.setAttribute("alt", "");
+        img.setAttribute("data-brand-slot", slot);
+        img.style.width = "100%";
+        img.style.height = "100%";
+        img.style.objectFit = "cover";
+        img.style.display = "block";
+        img.onerror = () => { vn.style.display = "none"; };
+        vn.appendChild(img);
+        return vn;
+    }
     const art = venueArt(tier.environment || tier.id);
     if (art) vn.innerHTML = art.svg;
     return vn;
+}
+
+// FinalVenues card names: city big, room under it.
+const VENUE_CITY = Object.freeze({
+    london: ["LONDON", "Downtown"],
+    "las-vegas": ["LAS VEGAS", "Neon Room"]
+});
+export function venueCityRoom(tier) {
+    if (VENUE_CITY[tier.id]) return VENUE_CITY[tier.id];
+    const words = String(tier.name || "").split(" ");
+    return [words[0] || "", titleCase(words.slice(1).join(" "))];
+}
+// FinalVenues tier tabs: four venues per tier, in entry order.
+export const VENUE_TIERS = Object.freeze(
+    ["all", "Classic", "Club", "Elite", "Legend"]);
+export function venueTier(index) {
+    return VENUE_TIERS[1 + Math.min(3, Math.floor(index / 4))];
+}
+const VENUE_STYLE_ID = "p3d-venues-style";
+const VENUE_CSS = `
+.p3d-vcard { position:relative; overflow:hidden; text-align:left;
+  min-height:11.5em; justify-content:flex-end; }
+.p3d-vcard__img { position:absolute; inset:0; width:100%;
+  height:100%; object-fit:cover; }
+.p3d-vcard__shade { position:absolute; inset:0;
+  background:linear-gradient(90deg,rgba(3,6,3,.88) 0%,
+  rgba(3,6,3,.55) 46%,rgba(3,6,3,.05) 78%); }
+.p3d-vcard > *:not(.p3d-vcard__img):not(.p3d-vcard__shade) {
+  position:relative; z-index:1; min-width:0; }
+.p3d-vcard .r { flex-wrap:wrap; row-gap:.4em; }
+.p3d-vcard .r > span { min-width:0; overflow-wrap:anywhere; }
+.p3d-mm .pt { flex-wrap:wrap; }
+.p3d-mm .pt .h { white-space:nowrap; }
+`;
+function ensureVenueStyle(doc) {
+    if (!doc || !doc.head ||
+            (typeof doc.getElementById === "function" &&
+                doc.getElementById(VENUE_STYLE_ID))) return;
+    const style = doc.createElement("style");
+    style.id = VENUE_STYLE_ID; style.textContent = VENUE_CSS;
+    doc.head.appendChild(style);
 }
 
 export class ProtoVenues {
@@ -91,8 +173,9 @@ export class ProtoVenues {
         this.element = null;
         this.cards = {};
         if (doc) {
+            ensureVenueStyle(doc);
             this._page = protoPage(doc, {
-                title: "Venues",
+                title: "All venues",
                 onBack: () => { if (onBack) onBack(); },
                 onWallet: onNavigate
                     ? () => onNavigate("wallet") : null
@@ -166,12 +249,12 @@ export class ProtoVenues {
             b.addEventListener("click", () => this.setMode(m.size));
             sgMode.appendChild(b);
         }
-        left.append(sgMode, el("span", "t sm m",
+        left.append(el("span", "lb", "1 · Players"),
+            sgMode, el("span", "t sm m",
             `${titleCase(mode.kind)}: ${titleCase(mode.title)}`));
         const sgFilter = el("div", "sg");
-        for (const [id, label] of
-            [["all", `All ${STAKE_TIERS.length}`],
-             ["ok", "I can afford"]]) {
+        for (const id of VENUE_TIERS) {
+            const label = id === "all" ? "ALL" : id.toUpperCase();
             const b = el("button",
                 this.filter === id ? "on" : "", label);
             b.type = "button";
@@ -183,6 +266,12 @@ export class ProtoVenues {
         }
         controls.append(left, sgFilter);
         body.appendChild(controls);
+        body.appendChild(el("p", "t sm m",
+            (this.balanceUnits !== null
+                ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}. ` +
+                  "Venues above it open once deposits do. "
+                : "") +
+            "Entries double from one venue to the next."));
 
         const grid = el("div", "gd2");
         setVar(grid, "--m", "18em");
@@ -190,10 +279,12 @@ export class ProtoVenues {
 
         STAKE_TIERS.forEach((tier, i) => {
             const need = this._need(tier);
-            if (this.filter === "ok" && need > 0) return;
+            if (this.filter !== "all" &&
+                    venueTier(i) !== this.filter) return;
             const wrap = el("div", "vcardw");
             const card = el("button",
-                `vcard cut${tier.id === this.selectedId ? " on" : ""}`);
+                `vcard cut p3d-vcard${tier.id === this.selectedId ? " on" : ""}`);
+            card.style.paddingTop = "12em";
             card.type = "button";
             card.setAttribute("aria-label",
                 `${titleCase(tier.name)}: entry ` +
@@ -201,24 +292,35 @@ export class ProtoVenues {
                 `winner gets ${formatUsdt(
                     modePrizeUnits(tier.entryFeeUnits, this.modeSize),
                     { group: true })}`);
+            const slot = `venue-${tier.environment || tier.id}-` +
+                venueCityRoom(tier)[1].toLowerCase()
+                    .replace(/[^a-z]+/g, "-");
+            const imgUrl = slotUrl(slot) ||
+                slotUrl(`venue-${tier.id}`);
+            if (imgUrl) {
+                const img = el("img", "p3d-vcard__img");
+                img.src = imgUrl; img.alt = "";
+                img.setAttribute("aria-hidden", "true");
+                if (img.dataset) img.dataset.brandSlot = slot;
+                card.append(img, el("span", "p3d-vcard__shade"));
+            }
             card.appendChild(el("span", "tn",
                 `${i + 1}/${STAKE_TIERS.length}`));
-            const name = el("span", "h", titleCase(tier.name));
-            setVar(name, "--z", "1.6em");
-            card.append(name, el("span", "t sm m", tier.subtitle));
+            const [city, room] = venueCityRoom(tier);
+            const name = el("span", "h", city);
+            setVar(name, "--z", "2em");
+            card.append(name, el("span", "t sm", room));
 
-            const moneyRow = el("span", "r sb");
-            const entryCol = el("span", "c");
-            setVar(entryCol, "--g", ".3em");
-            entryCol.append(el("span", "lb", "Entry"),
-                amountEl(doc, tier.entryFeeUnits));
-            const prizeCol = el("span", "c");
-            setVar(prizeCol, "--g", ".3em");
-            prizeCol.style.alignItems = "flex-end";
-            prizeCol.append(el("span", "lb", "Winner gets"),
-                amountEl(doc,
-                    modePrizeUnits(tier.entryFeeUnits, this.modeSize)));
-            moneyRow.append(entryCol, prizeCol);
+            const moneyRow = el("span", "r wr t sm");
+            setVar(moneyRow, "--g", ".5em");
+            moneyRow.append(
+                el("span", "m", "Entry"),
+                el("span", null,
+                    `${fkUnits(tier.entryFeeUnits)} USDT`),
+                el("span", "m", "Winner gets"),
+                el("span", "go",
+                    `${fkUnits(modePrizeUnits(
+                        tier.entryFeeUnits, this.modeSize))} USDT`));
             card.appendChild(moneyRow);
 
             const foot = el("span", "r sb");
@@ -230,9 +332,8 @@ export class ProtoVenues {
                 el("span", null, playing === null
                     ? "— playing" : `${fmtNum(playing)} playing`));
             foot.append(crowd, need > 0
-                ? el("span", "b s y",
-                    `Add ${fkUnits(need)} USDT`)
-                : el("span", "b s l", "Play"));
+                ? el("span", "b s y", "DEPOSIT SOON")
+                : el("span", "b s l", "PLAY"));
             card.appendChild(foot);
 
             card.addEventListener("click", () => {
@@ -251,15 +352,16 @@ export class ProtoVenues {
                 }
             });
             this.cards[tier.id] = card;
-            wrap.append(card, venueArtEl(doc, tier));
+            wrap.append(card);
             grid.appendChild(wrap);
         });
         body.appendChild(grid);
 
         body.appendChild(el("p", "t sm m",
-            "Every venue is open to every level. Entry doubles " +
-            "each tier. The winner gets the pot minus the " +
-            `${platformFeePercentText()} fee.`));
+            "Every venue is open to every level. The winner " +
+            "gets the pot minus the " +
+            `${platformFeePercentText()} fee. ` +
+            "Every cue plays the same. Cues only change the look."));
     }
 
 }
@@ -322,7 +424,8 @@ function ensureMmStyle(doc) {
 }
 
 export const MATCHMAKING_STAGES = Object.freeze([
-    "Searching", "Opponent found", "Into the pot", "Into the table"
+    "Finding a player", "Opponent found", "Into the pot",
+    "Into the table"
 ]);
 
 export class ProtoMatchmaking {
@@ -393,7 +496,7 @@ export class ProtoMatchmaking {
                 this.onCancel();
             }
         });
-        this.titleEl = el("h1", "h", "Searching");
+        this.titleEl = el("h1", "h", "Finding a player");
         // Prototype "Entry held" tag, shown once found. The
         // Cancel button itself stays mounted (disabled) so
         // main3d's FOUND_STALL escape can re-enable it.
@@ -430,8 +533,8 @@ export class ProtoMatchmaking {
             pel(this.doc, "span",
                 `dot${this.playing ? " on" : ""}`),
             pel(this.doc, "span", null, this.playing === null
-                ? "— playing here"
-                : `${fmtNum(this.playing)} playing here`));
+                ? "— playing"
+                : `${fmtNum(this.playing)} playing`));
     }
 
     setStatus(text) {
@@ -621,7 +724,8 @@ export class ProtoMatchmaking {
         this._renderCrowd();
         if (this.titleEl) {
             this.titleEl.textContent =
-                MATCHMAKING_STAGES[this.stage] || "Searching";
+                MATCHMAKING_STAGES[this.stage] ||
+                "Finding a player";
         }
         if (this.heldTagEl) {
             this.heldTagEl.style.display = this.found ? "" : "none";
@@ -761,7 +865,7 @@ export class ProtoMatchmaking {
             const venueText = el("div", "c");
             setVar(venueText, "--g", ".3em");
             const venueName = el("span", "h",
-                titleCase(tier.name));
+                String(tier.name || "").toUpperCase());
             setVar(venueName, "--z", "1.7em");
             const mode = LOBBY_MODES.find((m) => m.size === n);
             venueText.append(venueName, el("span", "t sm m",
@@ -772,6 +876,13 @@ export class ProtoMatchmaking {
                       "call pocket"));
             card.appendChild(venueText);
             if (tier.entryFeeUnits > 0) {
+                const potCol = el("div", "c");
+                setVar(potCol, "--g", ".3em");
+                potCol.append(el("span", "lb", "Pot"),
+                    amountEl(doc,
+                        tier.entryFeeUnits * n, 1.6),
+                    el("span", "t sm m", "USDT"));
+                card.appendChild(potCol);
                 const entryCol = el("div", "c");
                 setVar(entryCol, "--g", ".3em");
                 entryCol.append(el("span", "lb", "Entry"),
@@ -800,7 +911,10 @@ export class ProtoMatchmaking {
         const actions = el("div", "r wr");
         actions.style.justifyContent = "center";
         if (!this.found) {
-            const cancel = el("button", "b d", "Cancel search");
+            const cancel = el("button", "b d",
+                tier && tier.entryFeeUnits > 0
+                    ? `Cancel and get ${formatUsdt(tier.entryFeeUnits, { group: true })} back`
+                    : "Cancel search");
             cancel.type = "button";
             cancel.addEventListener("click", () => {
                 cancel.disabled = true;
@@ -836,6 +950,13 @@ export class ProtoMatchmaking {
             this._statusOverride || stageCopy);
         this.statusEl.setAttribute?.("aria-live", "polite");
         this.bodyEl.appendChild(this.statusEl);
+        this.bodyEl.appendChild(el("p", "t sm m",
+            this.found
+                ? "Same table, same clock and the same cue " +
+                  "physics for both. Cues only change the look."
+                : "Same for both players: every cue plays the " +
+                  "same, same table and the same 30 s shot " +
+                  "clock. The server runs every shot."));
         this.bodyEl.appendChild(el("p", "t sm m",
             "Seated in the order players arrive at this " +
             "venue. Rating plays no part."));

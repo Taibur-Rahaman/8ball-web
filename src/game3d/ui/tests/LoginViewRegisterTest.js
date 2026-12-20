@@ -103,7 +103,7 @@ section("B. switching");
         view.mode === "register" &&
         view.registerForm.style.display === "" &&
         view.form.style.display === "none" &&
-        view.switchButton.textContent === "Sign in");
+        view.switchButton.textContent === "I already have an account");
     view.switchButton.fire("click");
     check("B2 clicking again goes back",
         view.mode === "signin" &&
@@ -371,14 +371,14 @@ section("I. labels, SHOW/HIDE and the 18+ box");
     });
     check("I1 every box has a visible label tied to it (for/id)", linked);
     check("I2 the labels say what goes in each box",
-        labelOf("username").textContent === "Username" &&
+        labelOf("username").textContent === "Username \u00b7 shown to other players" &&
         labelOf("email").textContent === "Email" &&
         labelOf("password").textContent === "Password" &&
         labelOf("confirm").textContent === "Repeat password");
     check("I3 the 18+ box is a checkbox, unticked to begin with, and says so",
         view.regAgeInput.type === "checkbox" && view.regAgeInput.checked !== true &&
         view.regFields.age.wrap.children[0].children
-            .some((c) => c.textContent === "I'm 18 or older"));
+            .some((c) => c.textContent.startsWith("I\u2019m 18 or older")));
 
     const eye = view.showPasswordButton;
     check("I4 SHOW is a plain button (never submits) inside the password box",

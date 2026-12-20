@@ -720,7 +720,7 @@ export default class WalletPanel {
         const usdtValue = el("span", "h go p3d-wallet__total",
             ready ? balance.totalText : "—");
         setVar(usdtValue, "--z", "3.6em");
-        usdtText.append(el("span", "lb", "USDT"), usdtValue);
+        usdtText.append(el("span", "lb", "BALANCE"), usdtValue);
         usdtLeft.append(protoIcon(this.doc, "coin", 5.4), usdtText);
         usdtHead.append(usdtLeft, demoTag(this.doc));
         usdtCard.appendChild(usdtHead);
@@ -732,7 +732,7 @@ export default class WalletPanel {
         } else {
             for (const [label, value] of [
                 ["Available", balance.availableText],
-                ["Locked", balance.lockedText]
+                ["Held in matches", balance.lockedText]
             ]) {
                 const kv = el("div", "kv");
                 const v = el("span", "h", value);
@@ -814,8 +814,7 @@ export default class WalletPanel {
         limitText.append(el("span", "lb", "Limits and time check"),
             el("span", "nm", this.limitsClient ? "Set by you" : "—"));
         const limitNote = el("span", "t sm m f1",
-            "Set a daily, weekly or monthly cap on what you " +
-            "can deposit.");
+            "Deposit limit, reminders, take a break");
         const limitButton = el("button",
             "b s q p3d-wallet__limits", "Set a limit");
         limitButton.type = "button";
@@ -828,7 +827,6 @@ export default class WalletPanel {
             limitButton.setAttribute("aria-disabled", "true");
         }
         limitRow.append(limitText, limitNote, limitButton);
-        root.appendChild(limitRow);
 
         this._emailRow = null;
 
@@ -849,7 +847,7 @@ export default class WalletPanel {
         }
 
         // ---- history: filter + rows, the server's ledger ----
-        root.appendChild(protoSec(this.doc, "History"));
+        root.appendChild(protoSec(this.doc, "ACTIVITY"));
 
         const seg = el("div", "r");
         const sg = el("div", "sg");
@@ -876,6 +874,8 @@ export default class WalletPanel {
         this._historyModel = history;
         root.appendChild(this._historyList);
         this._paintHistory();
+        // FinalWalletP/L order: balance, activity, limits row.
+        root.appendChild(limitRow);
 
         this.root = root;
 
@@ -945,10 +945,20 @@ export default class WalletPanel {
             }
             amount.append(protoIcon(this.doc, "coin"),
                 el("span", null, row.amountText));
+            const when = row.occurredAt
+                ? new Date(row.occurredAt) : null;
+            const whenText = when &&
+                    !Number.isNaN(when.getTime())
+                ? when.toLocaleDateString(undefined, {
+                    day: "numeric", month: "short" }) +
+                    " \u00b7 " + when.toLocaleTimeString(
+                        undefined, { hour: "2-digit",
+                            minute: "2-digit", hour12: false })
+                : "";
             const item = protoRow(this.doc,
                 protoIcon(this.doc, iconFor(row), 3.4),
                 row.label,
-                row.occurredAt || "",
+                whenText,
                 amount,
                 `p3d-wallet__row p3d-wallet__row--` +
                 `${row.direction === "CREDIT" ? "credit" : "debit"}`);

@@ -72,7 +72,9 @@ const CSS = `
 .p3d-withdraw__locked { display:flex; flex-direction:column; gap:14px;
   opacity:.55; filter:saturate(.6); pointer-events:none; }
 .p3d-withdraw__chips { display:flex; gap:8px; flex-wrap:wrap; }
-.p3d-withdraw__chip { min-height:44px; padding:0 16px; border:1px solid rgba(255,255,255,.16);
+.p3d-withdraw .p3d-withdraw__chip { min-height:44px; padding:0 16px; }
+.p3d-withdraw__row > span { min-width:0; overflow-wrap:anywhere; }
+.p3d-withdraw__row > span:first-child { padding-left:2px; } border:1px solid rgba(255,255,255,.16);
   background:transparent; color:inherit; font:800 14px/1 var(--arena-font-display,system-ui,sans-serif);
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
 .p3d-withdraw__chip--on { border-color:var(--arena-lime,#C6FF5A); color:var(--arena-lime,#C6FF5A); }
@@ -406,14 +408,23 @@ export default class WithdrawView {
             return node;
         };
 
-        add(el("p", "t sm m p3d-withdraw__note",
-            this.availableUnits !== null
-                ? `Can withdraw: ${formatUsdt(this.availableUnits)}`
-                : "Can withdraw: \u2014"));
-
+        // FinalWithdraw order: AMOUNT (+MAX, Available),
+        // then SEND TO. No network is named while payouts
+        // are OFF - the SOON screen promises no rail.
         add(el("h3", "h p3d-withdraw__title", "Amount"));
+        const amtField = el("label", "p3d-withdraw__field " +
+            "p3d-withdraw__field--amount");
+        const amtInput = el("input", "in");
+        amtInput.type = "text";
+        amtInput.value = "10";
+        amtInput.setAttribute("aria-label",
+            "Amount in USDT");
+        off(amtInput);
+        amtField.append(amtInput,
+            el("span", "lb p3d-withdraw__unit", "USDT"));
+        add(amtField);
         const chips = el("div", "p3d-withdraw__chips");
-        for (const v of [5, 10, 20, "All"]) {
+        for (const v of [5, 10, 20, "MAX"]) {
             const chip = off(el("button", "p3d-withdraw__chip" +
                 (v === 10 ? " p3d-withdraw__chip--on" : ""), `${v}`));
             chip.type = "button";
@@ -422,33 +433,39 @@ export default class WithdrawView {
         }
         add(chips);
 
-        add(el("h3", "h p3d-withdraw__title",
-            "To address, USDT on TRC-20"));
+        add(el("p", "t sm m p3d-withdraw__note",
+            this.availableUnits !== null
+                ? `Available: ${formatUsdt(this.availableUnits)}`
+                : "Available: \u2014"));
+        add(el("h3", "h p3d-withdraw__title", "Send to"));
+        add(el("p", "t sm m p3d-withdraw__note",
+            "Coin and network are not open yet, so no " +
+            "address can be saved on this screen."));
         const addrField = el("label", "p3d-withdraw__field");
         const addr = el("input", "in");
         addr.type = "text";
-        addr.placeholder = "T... your own wallet address";
+        addr.placeholder = "Your wallet address";
         addr.autocomplete = "off";
         addr.spellcheck = false;
         off(addr);
         addrField.appendChild(addr);
         add(addrField);
         add(el("p", "t sm m p3d-withdraw__note",
-            "Check every character. A payment to a wrong address " +
-            "can't be pulled back."));
+            "Check every character. Money sent to a wrong " +
+            "network or address can't be recovered."));
 
         for (const [k, v] of [
             ["You withdraw", "10 USDT"],
             ["Network fee", "Shown before you confirm"],
             ["You receive", "Shown before you confirm"],
-            ["Review", "By a person"]
+            ["Review", "A person may check it before it is sent"]
         ]) {
             const row = el("div", "kv p3d-withdraw__row");
             row.append(el("span", "", k), el("span", "", v));
             add(row);
         }
         const submit = off(el("button",
-            "b l w p3d-withdraw__primary", "Review and request"));
+            "b l w p3d-withdraw__primary", "Request withdrawal"));
         submit.type = "button";
         add(submit);
 

@@ -176,12 +176,15 @@ console.log("D. friends CHALLENGE / LIVE · WATCH");
     const byLabel = (label) =>
         buttons.filter((b) => b.textContent === label);
     const text = allText(view.element);
-    check("D1 playing friend shows LIVE NOW + one LIVE · WATCH",
-        text.includes("LIVE NOW · 1,210") &&
-        byLabel("LIVE · WATCH").length === 1);
+    // RE-BASELINED 2026-12-20 (FinalFriends reconcile):
+    // LIVE NOW section + WATCH button, in-match sub-line.
+    check("D1 playing friend shows LIVE NOW + one WATCH",
+        text.includes("LIVE NOW") &&
+        text.includes("In a match now") &&
+        byLabel("WATCH").length === 1);
     check("D2 non-playing friends show CHALLENGE (one per friend row)",
         byLabel("CHALLENGE").length === 3);
-    byLabel("LIVE · WATCH")[0].click();
+    byLabel("WATCH")[0].click();
     check("D3 WATCH tap hands the playing friend on",
         watched.join() === "playing-1");
     // Playing friend is listed first, so CHALLENGE order is

@@ -31,6 +31,7 @@ import {
     leagueRowsAround, rewardCollectState, buildProtoHome
 } from "./HomeView.js";
 import ProtoPopups from "./ProtoPopups.js";
+import { brandLogoImage } from "./branding.js";
 import { ensureProtoTheme, watchProtoFit }
     from "./protoTheme.js";
 
@@ -1542,6 +1543,11 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__card--proto > .p3d-lobby__footer {
     display: none;
 }
+/* Step214: old dock never shows where the Final tab bar
+   is present (Home wide PC showed dock, no tab bar). */
+.p3d-lobby__card--proto .p3d-home-dock {
+    display: none;
+}
 .p3d-lobby__card--proto > .px.app {
     width: 100%;
     height: 100%;
@@ -1874,7 +1880,17 @@ export default class LobbyView {
                     tier.entryFeeUnits, 2))
                     .replace(/\s*USDT$/i, ""),
                 artSvg: (venueArt(tier.environment) || {}).svg || "",
-                online: null
+                online: null,
+                // Real server activity by player count
+                // (Choose-a-table Playing/Waiting); null
+                // rows stay dash, never guessed.
+                activity: this._activity
+                    ? Object.fromEntries(
+                        [2, 4, 8, 16].map((size) => [size,
+                            this._activity.get(
+                                `${size}:` +
+                                tier.entryFeeUnits) || null]))
+                    : null
             };
         });
     }
@@ -1951,6 +1967,12 @@ export default class LobbyView {
                         : "1 on 1 selected");
                 },
                 quickMatch: () => this._protoQuickMatch(),
+                watchMatch: (match) => {
+                    if (typeof this.onWatchMatch ===
+                        "function") {
+                        this.onWatchMatch(match);
+                    }
+                },
                 chat: () => this._goHome("chat")
             }
         });
@@ -2016,6 +2038,8 @@ export default class LobbyView {
                     .filter(Boolean).join(" · ")
                 : null,
             venueIndex: this.activeVenueIndex(),
+            depositReady: Boolean(this.moneyRails &&
+                this.moneyRails.depositsEnabled === true),
             formatSize: this.currentMode().size,
             venues: this._protoVenues(),
             playAgain: this.playAgainSummary()
@@ -2041,6 +2065,39 @@ export default class LobbyView {
                     String(row.id) === String(me.id))
             }));
         const collect = rewardCollectState(this._homeRewards);
+        // Step 214 Final Home real-data derivations.
+        const cheapest = STAKE_TIERS[0];
+        const third = entries.find(
+            (e) => e && e.position === 3) ||
+            entries[2] || null;
+        const myPoints = me && Number.isFinite(me.points)
+            ? me.points : null;
+        const thirdPoints = third &&
+            Number.isFinite(third.points)
+            ? third.points : null;
+        const leagueCaption = (() => {
+            if (!me || !Number.isInteger(me.position)) {
+                return lg
+                    ? "Play a ranked match to enter " +
+                        "this week."
+                    : "League unavailable right now.";
+            }
+            if (me.position <= 3) return null;
+            if (myPoints === null ||
+                thirdPoints === null) return null;
+            const gap = Math.max(1,
+                thirdPoints - myPoints + 1);
+            const prize = lg && lg.reward &&
+                typeof lg.reward.name === "string" &&
+                lg.reward.name.trim()
+                ? ` and the ${lg.reward.name.trim()}`
+                : "";
+            return `${gap} more reach the top 3${prize}`;
+        })();
+        const titleCase = (name) => String(name || "")
+            .toLowerCase().replace(
+                /(^|\s)(\S)/g,
+                (m, sp, ch) => sp + ch.toUpperCase());
         this._protoHome.update({
             identity: state.identity,
             balanceText: state.balanceText,
@@ -2053,35 +2110,17 @@ export default class LobbyView {
             friendsBadge: this._friends &&
                 Array.isArray(this._friends.incoming)
                 ? this._friends.incoming.length : 0,
-            hero: venue ? {
-                venueLabel: venue.short +
-                    (size > 2 ? ` · ${size}X knockout`
-                        : " · 1 on 1"),
-                entryText: venue.entryText,
-                winText: exactWinText(modePrizeUnits(
-                    venue.entryUnits, size)),
-                cta: size > 2 ? `Play ${size}X` : "Play now",
-                artSvg: venue.artSvg
-            } : null,
-            quick: venue ? {
-                venueLabel: venue.short,
-                entryText: venue.entryText,
-                // 1 on 1 prize at the displayed fee:
-                // entry x2 less fee (1.80x at the 10% fee).
-                winText: exactWinText(modePrizeUnits(
-                    venue.entryUnits, 2)),
-                liveText: (() => {
-                    const row = this._tableActivity(
-                        2, venue.entryUnits);
-                    if (!row) return "";
-                    return [
-                        row.playing > 0 &&
-                            `${row.playing} playing here`,
-                        row.waiting > 0 &&
-                            `${row.waiting} waiting`
-                    ].filter(Boolean).join(" · ");
-                })()
-            } : null,
+            // Step214 (Sir): no venue/entry-win/Quick Match
+            // on Home. Hero is entry-from + tables + fee;
+            // venue choice happens in play-setup after
+            // player count.
+            hero: {
+                entryFromText: cheapest
+                    ? `${money(cheapest.entryFeeUnits)}`
+                    : "— USDT",
+                tables: STAKE_TIERS.length,
+                feeText: platformFeePercentText()
+            },
             formatSize: size,
             venueIndex: state.venueIndex,
             league: {
@@ -2095,6 +2134,19 @@ export default class LobbyView {
                         "T00:00:00Z")}`
                     : "Resets in —",
                 rows,
+                position: me &&
+                    Number.isInteger(me.position)
+                    ? me.position : null,
+                points: myPoints,
+                rating: this._season &&
+                    Number.isFinite(this._season.rating)
+                    ? this._season.rating : null,
+                fraction: myPoints !== null &&
+                    thirdPoints
+                    ? Math.min(1, myPoints / thirdPoints)
+                    : me && Number.isInteger(me.position) &&
+                        me.position <= 3 ? 1 : 0,
+                caption: leagueCaption,
                 reward: lg && lg.reward ? lg.reward : null,
                 emptyText: lg
                     ? "No league entries yet this week"
@@ -2112,8 +2164,27 @@ export default class LobbyView {
                 state: collect.state,
                 label: collect.state === "claimed"
                     ? "Claimed" : "Collect",
-                sub: "Daily spin"
+                sub: "Hourly bonus and win box " +
+                    "coming soon"
             },
+            friends: this._friends ? {
+                list: Array.isArray(this._friends.friends)
+                    ? this._friends.friends : [],
+                incoming: Array.isArray(
+                    this._friends.incoming)
+                    ? this._friends.incoming.length : 0
+            } : null,
+            live: (this._watchMatches || []).map((m) => {
+                const tier = STAKE_TIERS.find(
+                    (t) => t.entryFeeUnits ===
+                        m.entryFeeUnits);
+                return {
+                    ...m,
+                    venue: tier ? titleCase(tier.name)
+                        : `${money(m.entryFeeUnits)} table`
+                };
+            }),
+            online: this._online,
             eventSub: "—"
         });
     }
@@ -2203,8 +2274,16 @@ export default class LobbyView {
         brand.type = "button";
         brand.setAttribute?.("data-action", "home");
         brand.setAttribute?.("aria-label", "8BallX home");
-        brand.append(el("span", "p3d-home-brand__ball", "8"),
+        const brandText = el("span", null);
+        brandText.setAttribute?.("data-brand-logo-text", "");
+        brandText.append(
+            el("span", "p3d-home-brand__ball", "8"),
             el("span", null, "8BallX"));
+        const brandLogo = brandLogoImage(
+            this.doc, "p3d-home-brand__logo");
+        brandLogo.style.maxHeight = "34px";
+        brandLogo.style.width = "auto";
+        brand.append(brandText, brandLogo);
         brand.addEventListener("click", () =>
             this._poolAction("home"));
         this.brandButton = brand;
@@ -5215,6 +5294,7 @@ export default class LobbyView {
             : null;
 
         this._renderWatch();
+        this._syncProtoHome();
 
     }
 

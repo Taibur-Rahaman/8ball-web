@@ -73,7 +73,7 @@ section("A. the menu");
 
     const css = read("../PageNav.js");
     check("A7 thumb-sized entries, above the phone's home bar",
-        /min-height: 48px/.test(css) && /env\(safe-area-inset-bottom\)/.test(css) && PAGE_NAV_HEIGHT >= 52);
+        /min-height: 56px/.test(css) && /env\(safe-area-inset-bottom/.test(css) && PAGE_NAV_HEIGHT >= 52);
 }
 
 section("B. how the app uses it");
@@ -87,11 +87,11 @@ section("B. how the app uses it");
     check("B2 it goes through the lobby's own handler; PLAY is the lobby",
         /if \(id === "play"\) \{\s*viewState\.show\(VIEW\.LOBBY\);/.test(main) &&
         /lobbyView\.onNavigate\(id\);/.test(main));
+    // RE-BASELINED Step214: inset moved to applyPageNavInset
+    // helper (proto headers must not get min-height:100%).
     check("B3 BACK TO LOBBY is no longer shown on those pages, and the page keeps room for the menu",
         /page\.backButton\.style\.display = "none"/.test(main) &&
-        /`calc\(\$\{PAGE_NAV_HEIGHT\}px \+ env\(safe-area-inset-bottom, 0px\)\)`/.test(main) &&
-        /element\.style\.bottom = room;/.test(main) && /card\.style\.maxHeight = "100%";/.test(main) &&
-        /card\.style\.minHeight = "100%";/.test(main));
+        /applyPageNavInset\(element\)/.test(main));
     check("B4 keeping the screen awake still hears every change of screen",
         /const afterScreenAwake = viewState\.onChange;/.test(main) &&
         /afterScreenAwake\(name\);/.test(main));

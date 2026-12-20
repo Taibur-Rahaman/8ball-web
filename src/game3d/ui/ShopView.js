@@ -53,6 +53,7 @@ export default class ShopView {
             onCueEquipped = null,
             onCuePurchased = null,
             onAvatarChanged = null,
+            onBuyAvatar = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -61,6 +62,9 @@ export default class ShopView {
         this.rewardsClient = rewardsClient;
         this.profileClient = profileClient;
         this.onAvatarChanged = onAvatarChanged;
+        // Step 214 (86/87): a locked avatar opens the honest
+        // SOON buy page instead of only a status line.
+        this.onBuyAvatar = onBuyAvatar;
         this.doc = doc;
         this.moneyRails = null;
         this.element = null;
@@ -111,9 +115,9 @@ export default class ShopView {
         this.soonTitleEl = el("span", "h", "DEPOSIT SOON");
         setVar(this.soonTitleEl, "--z", "1.9em");
         const soonLine = el("span", "t sm m f1",
-            "USDT deposits are not open yet, so there is " +
-            "nothing to buy with real money here. Cues can " +
-            "be browsed and equipped.");
+            "USDT deposits are not open yet. Anything " +
+            "bought here is paid from the balance you " +
+            "already have.");
         soon.append(this.soonTitleEl, soonLine);
         body.appendChild(soon);
 
@@ -252,8 +256,8 @@ export default class ShopView {
                 card.appendChild(protoTag(this.doc, "Owned", "m"));
             } else if (Number.isSafeInteger(design.priceUnits)) {
                 const am = el("span", "am u");
-                am.append(protoIcon(this.doc, "coin"),
-                    el("span", null, formatUsdt(design.priceUnits)));
+                am.append(el("span", null,
+                    formatUsdt(design.priceUnits)));
                 card.appendChild(am);
                 const buy = el("button", "b s w",
                     this._confirmBoard === design.id
@@ -433,9 +437,36 @@ export default class ShopView {
             (this.cosmetics && Array.isArray(this.cosmetics.avatars)
                 ? this.cosmetics.avatars : [])
                 .map((a) => [a.id, a]));
+        pane.appendChild(el("p", "t m",
+            "Looks only. An avatar changes how you appear " +
+            "to others, nothing about play."));
+        if (current) {
+            const hero = el("div", "cut on pad r wr");
+            setVar(hero, "--g", "1em");
+            const heroText = el("div", "c f1");
+            setVar(heroText, "--g", ".3em");
+            const heroName = el("span", "h", AVATARS[current].name);
+            setVar(heroName, "--z", "1.9em");
+            heroText.append(el("span", "lb", "In use"), heroName);
+            hero.append(protoAvatar(this.doc, current,
+                AVATARS[current].name, 7), heroText);
+            pane.appendChild(hero);
+        }
+        const yours = AVATAR_IDS.filter((id) => {
+            const st = ownership.get(id);
+            return st ? st.owned : AVATARS[id].tier === "default";
+        });
+        const earned = AVATAR_IDS.filter((id) => !yours.includes(id));
+        for (const [label, ids] of
+                [["YOURS", yours],
+                 ["EARNED, NEVER SOLD", earned]]) {
+        if (!ids.length) continue;
+        const sec = el("div", "sec");
+        sec.appendChild(el("span", "h", label));
+        pane.appendChild(sec);
         const grid = el("div", "gd2");
         setVar(grid, "--m", "11em");
-        for (const id of AVATAR_IDS) {
+        for (const id of ids) {
             const state = ownership.get(id) || {
                 owned: AVATARS[id].tier === "default",
                 howToEarn: AVATARS[id].howToEarn
@@ -460,6 +491,10 @@ export default class ShopView {
                     `${state.howToEarn || ""}`);
             card.addEventListener("click", () => {
                 if (!state.owned) {
+                    if (typeof this.onBuyAvatar === "function") {
+                        this.onBuyAvatar(id);
+                        return;
+                    }
                     this._say(state.howToEarn ||
                         "Earn this avatar by playing.");
                     return;
@@ -469,6 +504,7 @@ export default class ShopView {
             grid.appendChild(card);
         }
         pane.appendChild(grid);
+        }
     }
 
     async _chooseAvatar(id) {

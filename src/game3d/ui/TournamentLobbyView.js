@@ -388,12 +388,9 @@ export default class TournamentLobbyView {
         pill.setAttribute?.("aria-label", "Wallet");
         pill.type = "button";
         const w = this.wallet;
-        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+        if (w && (w.usdt !== undefined)) {
             if (w.usdt !== undefined) {
                 pill.appendChild(el("span", "am u", String(w.usdt)));
-            }
-            if (w.coins !== undefined) {
-                pill.appendChild(el("span", "am", String(w.coins)));
             }
         } else {
             pill.appendChild(el("span", "am", "Wallet"));
@@ -444,7 +441,8 @@ export default class TournamentLobbyView {
             el("div", "t sm m",
                 "Knockout brackets. Seats show only paid " +
                 "players; an unfilled knockout refunds " +
-                "every entry in full."),
+                "every entry in full. Leave before it starts " +
+                "and your whole entry comes back."),
             this.status, this.featuredEl,
             this.comingSection, this.grid);
         this.card.append(head, body);
@@ -748,7 +746,7 @@ export default class TournamentLobbyView {
         // Every one of these came off the payload. None is
         // derived here.
         meta.appendChild(cell(
-            "ENTRY FEE",
+            "ENTRY",
             tournament.entryFeeUnits
                 ? formatUsdt(tournament.entryFeeUnits)
                 : "FREE"
@@ -761,7 +759,7 @@ export default class TournamentLobbyView {
         ));
 
         meta.appendChild(cell(
-            "PLAYERS",
+            "SEATED",
             `${tournament.registeredPlayers ?? 0} / ` +
             `${tournament.maxPlayers ?? 0}`
         ));
@@ -783,6 +781,7 @@ export default class TournamentLobbyView {
         // like.
         const canJoin =
             display.joinable && !mine && !submitting;
+        const canOpenMine = mine && !submitting;
 
         const joinButton = el(
             "button",
@@ -791,16 +790,22 @@ export default class TournamentLobbyView {
             submitting
                 ? "JOINING…"
                 : mine
-                    ? "ENTERED"
+                    ? "YOU'RE IN · OPEN BRACKET"
                     : display.joinable
                         ? "JOIN"
                         : display.label
         );
 
         joinButton.type = "button";
-        joinButton.disabled = !canJoin;
+        joinButton.disabled = !(canJoin || canOpenMine);
 
-        if (canJoin) {
+        if (canOpenMine) {
+            joinButton.addEventListener("click", () => {
+                if (typeof this.onOpen === "function") {
+                    this.onOpen(tournament.id);
+                }
+            });
+        } else if (canJoin) {
 
             joinButton.addEventListener("click", () => {
 

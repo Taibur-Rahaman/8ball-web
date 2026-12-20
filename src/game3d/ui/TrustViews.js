@@ -34,9 +34,12 @@ import {
 } from "./protoPage.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import {
-    INSTALL_COPY, runningAsApp, isAppleMobile
+    INSTALL_SHEET_COPY, INSTALL_SNOOZE_DAYS,
+    runningAsApp, isAppleMobile
 } from "./InstallPrompt.js";
-import { formatUsdt } from "../../shared/money.js";
+import {
+    STAKE_TIERS, getDisplayFeeBps
+} from "../../match/StakeConfig.js";
 
 const STYLE_ID = "p3d-trust-style";
 
@@ -80,6 +83,11 @@ const CSS = `
    positions its own root (Clubs/Friends pattern). */
 .px.ly.pg.p3d-trust-page { position: absolute; inset: 0;
   display: flex; flex-direction: column; }
+.px.ly.pg.p3d-trust-page > .pbd { flex: 1; min-height: 0;
+  overflow-y: auto; padding-bottom: 2.4em;
+  scroll-padding-bottom: 2.4em; }
+.px .p3d-trust__send, .px .p3d-trust__textarea {
+  scroll-margin-bottom: 2.4em; }
 .px.ly.ov.p3d-trust-reconnect { position: absolute;
   inset: 0; display: flex; align-items: center;
   justify-content: center; background: rgba(2,3,2,.74);
@@ -98,6 +106,23 @@ const CSS = `
 .px .p3d-trust__detail { border: 1px solid var(--li); }
 .px .p3d-trust__delta { font-size: 1.15em; }
 .px .p3d-trust__faq-a { padding: .2em .2em .8em; }
+.px .p3d-trust__subline { font-size: 1.1em; }
+.px .p3d-trust__reason-row { display: flex; align-items: center;
+  gap: .8em; width: 100%; min-height: 44px; text-align: left;
+  padding: .4em .2em; border-top: 1px solid var(--ln);
+  font: 600 1.35em/1.3 var(--fb); color: var(--tx); }
+.px .p3d-trust__radio { flex: none; width: 1.4em; height: 1.4em;
+  border-radius: 50%; border: 2px solid #3A4A3A;
+  display: grid; place-items: center; }
+.px .p3d-trust__radio.on { border-color: var(--li); }
+.px .p3d-trust__radio.on::after { content: ""; width: .65em;
+  height: .65em; border-radius: 50%; background: var(--li); }
+.px .p3d-trust__benefit { display: flex; gap: .7em;
+  align-items: flex-start; }
+.px .p3d-trust__check { color: var(--li); flex: none; }
+.px .p3d-trust__reconnect-lines { text-align: left;
+  align-self: stretch; }
+.px .p3d-trust__countdown-sub { color: var(--mu); }
 .px.P.p3d-trust-add-home .pbd { justify-content: flex-end; }
 .px.P.p3d-trust-add-home .p3d-trust__hero {
   border-bottom: 3px solid var(--li); }
@@ -141,11 +166,56 @@ export function formatPlayedDate(value) {
     });
 }
 
-const signed = (n) =>
-    Number.isFinite(n) ? (n > 0 ? `+${n}` : String(n)) : "—";
+/** "18:04" - design row time, 24-hour. */
+export function formatPlayedTime(value) {
+    if (!value) return "";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString(undefined, {
+        hour: "2-digit", minute: "2-digit", hour12: false
+    });
+}
 
-const numOrDash = (n) =>
-    Number.isFinite(n) ? String(n) : "—";
+/**
+ * Design money format: "+0.80", "\u22122.00", "0.00" - two
+ * decimals, a real minus sign, USDT only when asked. Extra
+ * precision is kept (never rounded away) when the units
+ * carry it: 1.234567 stays 1.234567.
+ */
+export function formatDesignUnits(units, options = {}) {
+    if (!Number.isFinite(units)) return "\u2014";
+    const abs = Math.abs(Math.trunc(units));
+    const whole = Math.floor(abs / 1_000_000);
+    let fraction = String(abs % 1_000_000)
+        .padStart(6, "0").replace(/0+$/, "");
+    if (fraction.length < 2) fraction = fraction.padEnd(2, "0");
+    const prefix = units < 0 ? "\u2212"
+        : (options.sign && units > 0 ? "+" : "");
+    return `${prefix}${whole}.${fraction}` +
+        (options.usdt ? " USDT" : "");
+}
+
+/** Short match reference for design meta lines. */
+export function shortMatchId(matchId) {
+    if (matchId === null || matchId === undefined) return "";
+    const text = String(matchId);
+    return text.length > 8 ? text.slice(0, 8) : text;
+}
+
+/** "6 min 40 s" between two stamps, or "" when unknown. */
+export function formatMatchDuration(startedAt, playedAt) {
+    const start = startedAt
+        ? new Date(startedAt).getTime() : NaN;
+    const end = playedAt ? new Date(playedAt).getTime() : NaN;
+    const ms = end - start;
+    if (!Number.isFinite(ms) || ms < 0 ||
+        ms > 3 * 60 * 60 * 1000) {
+        return "";
+    }
+    const total = Math.round(ms / 1000);
+    return `${Math.floor(total / 60)} min ` +
+        `${String(total % 60).padStart(2, "0")} s`;
+}
 
 /**
  * Shared page plumbing: protoPage chrome, mount, balances.
@@ -215,6 +285,60 @@ class TrustPage {
 
 export const HISTORY_PAGE_SIZE = 20;
 
+/**
+ * Design row venue (artboard 96): the venue whose entry fee
+ * the match was played at. Matches carry no venue column;
+ * the fee is the venue key (STAKE_TIERS), exact match only -
+ * a custom-stake challenge has no venue and shows none,
+ * never a guessed room. Title case as the design reads.
+ */
+export function venueNameForEntry(entryFeeUnits) {
+    const tier = STAKE_TIERS.find(
+        (t) => t.entryFeeUnits === entryFeeUnits);
+    if (!tier) return "";
+    return tier.name.toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * The fee the display figures are worked out at, in units:
+ * the server-configured display fee (10% by default, the
+ * design's figure), never a hard-coded rate settlement may
+ * no longer charge.
+ */
+export function historyFeeUnits(potUnits) {
+    return Number.isFinite(potUnits)
+        ? Math.floor(potUnits * getDisplayFeeBps() / 10000)
+        : null;
+}
+
+/** "10" / "7.5" - the display fee as a percent number. */
+export function feePercentText() {
+    return String(Number((getDisplayFeeBps() / 100).toFixed(2)));
+}
+
+/**
+ * Design row amount (FinalHistoryP): the NET result on the
+ * match - "+0.80" for a win at a 1.00 entry (prize 1.80
+ * less the entry already paid), "\u22122.00" for a loss at
+ * a 2.00 entry, "0.00" void. The footer says it plainly:
+ * "Amounts are your result on each match, in USDT." Null
+ * when the figures are not known.
+ */
+export function historyAmountUnits(match) {
+    if (!match) return null;
+    if (match.void === true) return 0;
+    if (match.won === true) {
+        return Number.isFinite(match.potUnits) &&
+                Number.isFinite(match.entryFeeUnits)
+            ? match.potUnits - historyFeeUnits(match.potUnits) -
+                match.entryFeeUnits
+            : null;
+    }
+    return Number.isFinite(match.entryFeeUnits)
+        ? -match.entryFeeUnits : null;
+}
+
 /** Day heading for a played-at value: Today/Yesterday/date. */
 export function dayLabel(value, now = new Date()) {
     if (!value) return "";
@@ -256,6 +380,7 @@ export class MatchHistoryView extends TrustPage {
         this.state = "idle";
         this.rows = [];
         this.total = null;
+        this.wonTotal = null;
         this.hasMore = false;
         this.offset = 0;
         this.loadingMore = false;
@@ -273,6 +398,7 @@ export class MatchHistoryView extends TrustPage {
         this.state = "loading";
         this.rows = [];
         this.total = null;
+        this.wonTotal = null;
         this.hasMore = false;
         this.offset = 0;
         this.loadMoreError = "";
@@ -331,6 +457,8 @@ export class MatchHistoryView extends TrustPage {
         this.rows = append ? this.rows.concat(page) : page;
         this.total = Number.isFinite(result.total)
             ? result.total : null;
+        this.wonTotal = Number.isFinite(result.wonTotal)
+            ? result.wonTotal : null;
         // hasMore is the server's word. Without it (an older
         // payload), a full page is the only honest hint that
         // another page may exist.
@@ -378,13 +506,6 @@ export class MatchHistoryView extends TrustPage {
             return;
         }
 
-        const head = el("div", "r sb");
-        head.appendChild(el("span", "lb",
-            this.total !== null
-                ? `${this.rows.length} of ${this.total} matches`
-                : `${this.rows.length} matches`));
-        this.bodyEl.appendChild(head);
-
         const list = el("div", "lst p3d-trust__list");
         let lastDay = null;
         for (const match of this.rows) {
@@ -392,7 +513,7 @@ export class MatchHistoryView extends TrustPage {
             if (day && day !== lastDay) {
                 lastDay = day;
                 list.appendChild(el("div",
-                    "lb p3d-trust__day", day));
+                    "lb p3d-trust__day", day.toUpperCase()));
             }
             list.appendChild(this._row(match || {}));
             if (this.selectedMatchId !== null &&
@@ -402,6 +523,20 @@ export class MatchHistoryView extends TrustPage {
             }
         }
         this.bodyEl.appendChild(list);
+
+        // Design footer, the server's totals: "42 matches in
+        // all \u00b7 24 won. Amounts are your result on each
+        // match, in USDT." Without wonTotal (older payload)
+        // only what is known is said.
+        const footer = this.total !== null
+            ? `${this.total} matches in all` +
+                (this.wonTotal !== null
+                    ? ` \u00b7 ${this.wonTotal} won` : "") +
+                ". Amounts are your result on each match, " +
+                "in USDT."
+            : "Amounts are your result on each match, in USDT.";
+        this.bodyEl.appendChild(el("p",
+            "t sm m p3d-trust__history-footer", footer));
 
         if (this.loadMoreError) {
             const note = el("p", "note p3d-trust__more-error",
@@ -430,6 +565,7 @@ export class MatchHistoryView extends TrustPage {
     _row(match) {
         const el = (t, c, x) => this._el(t, c, x);
         const won = match.won === true;
+        const isVoid = match.void === true;
         const row = el("button", "li p3d-trust__row " +
             "p3d-trust__history-row");
         row.type = "button";
@@ -443,8 +579,9 @@ export class MatchHistoryView extends TrustPage {
                     ? null : match.matchId;
             this._render();
         });
-        const tag = protoTag(this.doc, won ? "WIN" : "LOSS",
-            won ? "l" : "m");
+        const tag = protoTag(this.doc,
+            isVoid ? "VOID" : (won ? "WON" : "LOST"),
+            won && !isVoid ? "l" : "m");
         tag.className += " p3d-trust__result";
         row.appendChild(tag);
 
@@ -455,26 +592,22 @@ export class MatchHistoryView extends TrustPage {
         mid.appendChild(el("span",
             "nm p3d-trust__opponent",
             match.opponent ? `vs ${match.opponent}` : "vs —"));
+        // Design sub-line: venue · time, nothing else.
         const sub = [
-            formatPlayedDate(match.playedAt),
-            Number.isFinite(match.potUnits)
-                ? `Pot ${formatUsdt(match.potUnits)}` : "",
-            Number.isFinite(match.xpAwarded)
-                ? `+${match.xpAwarded} XP` : "",
-            Number.isFinite(match.ratingDelta)
-                ? `${signed(match.ratingDelta)} Rating` : ""
-        ].filter(Boolean).join(", ");
+            venueNameForEntry(match.entryFeeUnits),
+            formatPlayedTime(match.playedAt)
+        ].filter(Boolean).join(" · ");
         if (sub) {
             mid.appendChild(el("span", "t sm m", sub));
         }
         row.appendChild(mid);
 
+        const amountUnits = historyAmountUnits(match);
         const amount = el("span",
-            `am ${won ? "u" : ""} p3d-trust__entry`);
-        amount.append(protoIcon(this.doc, "coin"),
-            el("span", null,
-                Number.isFinite(match.entryFeeUnits)
-                    ? formatUsdt(match.entryFeeUnits) : "—"));
+            `am ${won && !isVoid ? "u" : ""} p3d-trust__amount`,
+            amountUnits !== null
+                ? formatDesignUnits(amountUnits, { sign: true })
+                : "—");
         row.appendChild(amount);
         return row;
     }
@@ -482,39 +615,116 @@ export class MatchHistoryView extends TrustPage {
     _detail(match) {
         const el = (t, c, x) => this._el(t, c, x);
         const won = match.won === true;
+        const isVoid = match.void === true;
         const box = el("div",
             "cut pad c p3d-trust__detail");
-        box.appendChild(protoSec(this.doc, "Match detail"));
-        const rows = [
-            ["Opponent", match.opponent || "—"],
-            ["Result", won ? "Won" : "Lost"],
-            ["Pot", Number.isFinite(match.potUnits)
-                ? formatUsdt(match.potUnits) : "—"],
-            ["Entry fee", Number.isFinite(match.entryFeeUnits)
-                ? formatUsdt(match.entryFeeUnits) : "—"],
-            ["Rating", Number.isFinite(match.ratingDelta)
-                ? signed(match.ratingDelta) : "—"],
-            ["XP", Number.isFinite(match.xpAwarded)
-                ? `+${match.xpAwarded}` : "—"],
-            ["Played", formatPlayedDate(match.playedAt) || "—"]
-        ];
+        const resultWord = isVoid ? "Cancelled"
+            : (won ? "Won" : "Lost");
+        box.appendChild(el("div", "nm p3d-trust__detail-title",
+            match.opponent
+                ? `${resultWord} · vs ${match.opponent}`
+                : resultWord));
+        const venue = venueNameForEntry(match.entryFeeUnits);
+        const day = dayLabel(match.playedAt);
+        const when = day
+            ? `${day.toLowerCase()} ` +
+                formatPlayedTime(match.playedAt)
+            : formatPlayedTime(match.playedAt);
+        const sub = [venue, "1 on 1", when.trim()]
+            .filter(Boolean).join(" · ");
+        if (sub) {
+            box.appendChild(el("div",
+                "t sm m p3d-trust__detail-sub", sub));
+        }
+        // Design key/values, word for word at the 10% fee.
+        const entry = Number.isFinite(match.entryFeeUnits)
+            ? match.entryFeeUnits : null;
+        const pot = Number.isFinite(match.potUnits)
+            ? match.potUnits : null;
+        const fee = pot !== null ? historyFeeUnits(pot) : null;
+        const prize = pot !== null && fee !== null
+            ? pot - fee : null;
+        const net = historyAmountUnits(match);
+        let rows;
+        if (isVoid) {
+            rows = [
+                ["Your entry", entry !== null
+                    ? `Returned, ${formatDesignUnits(entry)}`
+                    : "Returned"],
+                ["Fee", "None"],
+                ["Rating", "No change"]
+            ];
+        } else if (won) {
+            rows = [
+                [entry !== null
+                    ? `Pot, two entries of ` +
+                        formatDesignUnits(entry) : "Pot",
+                    pot !== null
+                        ? formatDesignUnits(pot) : "—"],
+                [`Fee, ${feePercentText()}%`,
+                    fee !== null
+                        ? formatDesignUnits(-fee) : "—"],
+                ["Your entry", entry !== null
+                    ? formatDesignUnits(-entry) : "—"],
+                ["Up on this match", net !== null
+                    ? formatDesignUnits(net,
+                        { sign: true, usdt: true }) : "—"]
+            ];
+        } else {
+            rows = [
+                [entry !== null
+                    ? `Pot, two entries of ` +
+                        formatDesignUnits(entry) : "Pot",
+                    pot !== null
+                        ? formatDesignUnits(pot) : "—"],
+                [`Fee, ${feePercentText()}%`,
+                    fee !== null
+                        ? formatDesignUnits(-fee) : "—"],
+                [match.opponent
+                    ? `${match.opponent} got`
+                    : "Opponent got",
+                    prize !== null
+                        ? formatDesignUnits(prize) : "—"],
+                ["Your entry, not returned", entry !== null
+                    ? formatDesignUnits(-entry, { usdt: true })
+                    : "—"]
+            ];
+        }
         for (const [k, v] of rows) {
-            const line = el("div", "r sb");
-            line.append(el("span", "lb", k),
+            const line = el("div", "r sb p3d-trust__kv");
+            line.append(el("span", "t sm m", k),
                 el("span", "t", String(v)));
             box.appendChild(line);
+        }
+        // Meta: rating before → after · duration · match id,
+        // each part only when the record holds it.
+        const meta = [
+            Number.isFinite(match.ratingBefore) &&
+                    Number.isFinite(match.ratingAfter)
+                ? `Rating ${match.ratingBefore.toLocaleString()} ` +
+                    `→ ${match.ratingAfter.toLocaleString()}`
+                : "",
+            formatMatchDuration(match.startedAt,
+                match.playedAt),
+            match.matchId !== null &&
+                    match.matchId !== undefined
+                ? `Match ${shortMatchId(match.matchId)}` : ""
+        ].filter(Boolean).join(" · ");
+        if (meta) {
+            box.appendChild(el("div",
+                "t sm m p3d-trust__detail-meta", meta));
         }
         const actions = el("div", "r wr");
         setVar(actions, "--g", ".6em");
         if (typeof this.onReplay === "function") {
-            const b = protoButton(this.doc, "Replay",
+            const b = protoButton(this.doc, "REPLAY",
                 "s p3d-trust__btn p3d-trust__replay",
                 () => this.onReplay(match));
             this.replayButton = b;
             actions.appendChild(b);
         }
         if (typeof this.onReport === "function") {
-            const b = protoButton(this.doc, "Report",
+            const b = protoButton(this.doc, "REPORT A PROBLEM",
                 "s q p3d-trust__btn p3d-trust__report-match",
                 () => this.onReport(match));
             this.reportMatchButton = b;
@@ -631,102 +841,147 @@ export class YourGameView extends TrustPage {
         // is a dash, never a derived guess. winRate follows
         // the profile payload's convention: a percent number,
         // or null when there is nothing to rate yet.
-        const winRate = Number.isFinite(g.winRate)
-            ? `${Number(g.winRate.toFixed(1))}%` : "—";
-        const cells = [
-            [numOrDash(g.matchesPlayed), "Matches"],
-            [numOrDash(g.wins), "Wins"],
-            [numOrDash(g.losses), "Losses"],
-            [winRate, "Win rate"],
-            [numOrDash(g.rating), "Rating"],
-            [numOrDash(g.level), "Level"],
-            [numOrDash(g.xp), "XP"],
-            [numOrDash(g.currentStreak), "Current streak"],
-            [numOrDash(g.bestStreak), "Best streak"],
-            [Number.isFinite(g.totalWinningsUnits)
-                ? formatUsdt(g.totalWinningsUnits,
-                    { group: true })
-                : "—", "Total winnings"]
-        ];
+        // Design artboard 102 is exactly: LAST 30 DAYS 2x2,
+        // FORM, Worth practising, All matches, footer. The
+        // Step 213 extra profile-stats grid (matches/wins/
+        // rating/level/XP/streaks/winnings) is trimmed in
+        // Step 214 - those figures live on Profile.
+        this.statEls = {};
 
         // LAST 30 DAYS shot aggregates (backend2 payload;
         // null/missing = dash, never sample numbers).
+        // Design cells: label, value, arrow + delta words
+        // ("Up 4 points" / "Down 2 points" / "No change" /
+        // "1.4 s quicker"), then the count sub-line.
         const last30 = Number.isFinite(g.matchesInWindow)
             ? g.matchesInWindow
             : (Number.isFinite(g.last30Matches)
                 ? g.last30Matches : null);
         this.bodyEl.appendChild(protoSec(this.doc,
             last30 !== null
-                ? `Last 30 days · ${last30} matches`
-                : "Last 30 days"));
+                ? `LAST 30 DAYS · ${last30} MATCHES`
+                : "LAST 30 DAYS"));
         const pct = (v) => Number.isFinite(v)
-            ? `${Number((Math.abs(v) <= 1 ? v * 100 : v)
-                .toFixed(1))}%` : "—";
-        const delta = (v, fmt = (x) => signed(
-            Number(x.toFixed(1)))) => Number.isFinite(v)
-            ? `${fmt(v)} vs prior 30 days` : "—";
+            ? `${Math.round(Math.abs(v) <= 1 ? v * 100 : v)}%`
+            : "—";
+        const pointsDelta = (v) => {
+            if (!Number.isFinite(v)) return ["", "—"];
+            const points = Math.round(
+                Math.abs(v) <= 1 ? v * 100 : v);
+            if (points === 0) return ["—", "No change"];
+            return [points > 0 ? "↑" : "↓",
+                `${points > 0 ? "Up" : "Down"} ` +
+                `${Math.abs(points)} ` +
+                `${Math.abs(points) === 1 ? "point" : "points"}`];
+        };
         const d = (g.deltas && typeof g.deltas === "object")
             ? g.deltas : {};
+        const count = (...values) => {
+            for (const v of values) {
+                if (Number.isFinite(v)) return v;
+            }
+            return null;
+        };
+        const potting = count(g.pottingShotsInWindow,
+            g.pottingShots);
+        const shots = count(g.shotsInWindow, g.shots);
+        const breaks = count(g.breaksInWindow, g.breaks);
+        const breakWins = count(g.successfulBreaksInWindow,
+            g.successfulBreaks);
+        const avgDeltaMs = g.avgShotTimeMsDelta ??
+            g.avgShotTimeDeltaMs ?? d.avgShotTimeMs;
+        const avgDelta = !Number.isFinite(avgDeltaMs)
+            ? ["", "—"]
+            : (Math.abs(avgDeltaMs) < 50
+                ? ["—", "No change"]
+                : [avgDeltaMs < 0 ? "↓" : "↑",
+                    `${(Math.abs(avgDeltaMs) / 1000)
+                        .toFixed(1)} s ` +
+                    `${avgDeltaMs < 0 ? "quicker" : "slower"}`]);
+        const runDeltaValue = g.longestRunDelta ?? d.longestRun;
+        const runDelta = !Number.isFinite(runDeltaValue)
+            ? ["", "—"]
+            : (runDeltaValue === 0
+                ? ["—", "No change"]
+                : [runDeltaValue > 0 ? "↑" : "↓",
+                    `${runDeltaValue > 0 ? "Up" : "Down"} ` +
+                    `${Math.abs(runDeltaValue)} ` +
+                    `${Math.abs(runDeltaValue) === 1
+                        ? "ball" : "balls"}`]);
         const shotCells = [
-            [pct(g.potRate), "Pot rate",
-                delta(g.potRateDelta ?? d.potRate,
-                    (x) => signed(Number((Math.abs(x) <= 1
-                        ? x * 100 : x).toFixed(1))) + "%")],
-            [pct(g.breakSuccess), "Break success",
-                delta(g.breakSuccessDelta ?? d.breakSuccess,
-                    (x) => signed(Number((Math.abs(x) <= 1
-                        ? x * 100 : x).toFixed(1))) + "%")],
+            [pct(g.potRate), "POT RATE",
+                pointsDelta(g.potRateDelta ?? d.potRate),
+                potting !== null && shots !== null
+                    ? `${potting} of ${shots} shots potted`
+                    : ""],
+            [pct(g.breakSuccess), "BREAK SUCCESS",
+                pointsDelta(
+                    g.breakSuccessDelta ?? d.breakSuccess),
+                breakWins !== null && breaks !== null
+                    ? `A ball down on ${breakWins} of ` +
+                        `${breaks} breaks`
+                    : ""],
             [Number.isFinite(g.avgShotTimeMs)
-                ? `${(g.avgShotTimeMs / 1000).toFixed(1)}s`
-                : "—", "Average shot time",
-                delta(g.avgShotTimeMsDelta ??
-                    g.avgShotTimeDeltaMs ??
-                    d.avgShotTimeMs,
-                    (x) => signed(Number(
-                        (x / 1000).toFixed(1))) + "s")],
-            [numOrDash(g.longestRun), "Longest run",
-                delta(g.longestRunDelta ?? d.longestRun)]
+                ? `${(g.avgShotTimeMs / 1000).toFixed(1)} s`
+                : "—", "AVERAGE SHOT TIME", avgDelta,
+                "Out of your 30 seconds"],
+            [Number.isFinite(g.longestRun)
+                ? `${g.longestRun} ` +
+                    `${g.longestRun === 1 ? "ball" : "balls"}`
+                : "—", "LONGEST RUN", runDelta,
+                // "Your best ever is N" only when an all-time
+                // figure is actually sent; the 30-day payload
+                // does not hold one, so no line is invented.
+                Number.isFinite(g.bestLongestRun)
+                    ? `Your best ever is ${g.bestLongestRun}`
+                    : ""]
         ];
         const shotGrid = el("div",
             "gd2 p3d-trust__shot-stats");
         setVar(shotGrid, "--m", "14em");
         setVar(shotGrid, "--g", ".6em");
         this.shotStatEls = {};
-        for (const [value, label, deltaText] of shotCells) {
+        for (const [value, label, [arrow, deltaText], sub]
+                of shotCells) {
             const cell = el("div", "st p3d-trust__stat");
             cell.appendChild(el("span", "lb", label));
             const valueEl = el("b",
                 "p3d-trust__stat-value", String(value));
             cell.appendChild(valueEl);
-            cell.appendChild(el("span",
-                "t sm m p3d-trust__delta", deltaText));
+            const deltaEl = el("span",
+                "t sm p3d-trust__delta");
+            if (arrow) {
+                const arrowEl = el("span",
+                    "p3d-trust__delta-arrow", arrow);
+                arrowEl.setAttribute("aria-hidden", "true");
+                deltaEl.appendChild(arrowEl);
+                deltaEl.appendChild(
+                    el("span", null, ` ${deltaText}`));
+            } else {
+                deltaEl.textContent = deltaText;
+            }
+            cell.appendChild(deltaEl);
+            if (sub) {
+                cell.appendChild(el("span",
+                    "t sm m p3d-trust__subline", sub));
+            }
             shotGrid.appendChild(cell);
             this.shotStatEls[label] = valueEl;
         }
         this.bodyEl.appendChild(shotGrid);
-
-        const grid = el("div", "gd2 p3d-trust__stats");
-        setVar(grid, "--m", "10em");
-        setVar(grid, "--g", ".6em");
-        this.statEls = {};
-        for (const [value, label] of cells) {
-            const cell = el("div", "st p3d-trust__stat");
-            cell.appendChild(el("span", "lb", label));
-            const valueEl = el("b",
-                "p3d-trust__stat-value", String(value));
-            cell.appendChild(valueEl);
-            grid.appendChild(cell);
-            this.statEls[label] = valueEl;
-        }
-        this.bodyEl.appendChild(grid);
 
         // Recent form: the server's W/L list, in its order.
         const form = Array.isArray(g.recentForm)
             ? g.recentForm.filter((x) => x === "W" || x === "L")
             : [];
         const formCard = el("div", "cut pad c");
-        formCard.appendChild(protoSec(this.doc, "Form"));
+        const formWon = form.filter((x) => x === "W").length;
+        formCard.appendChild(protoSec(this.doc, "FORM"));
         if (form.length) {
+            formCard.appendChild(el("p",
+                "t sm m p3d-trust__form-sub",
+                `Last ${form.length} matches, newest first · ` +
+                `${formWon} won`));
             const chips = el("div",
                 "p3d-trust__form p3d-trust__recent-form");
             chips.setAttribute("role", "img");
@@ -745,48 +1000,34 @@ export class YourGameView extends TrustPage {
             formCard.appendChild(el("p", "t m",
                 "No finished matches yet."));
         }
-        if (Number.isFinite(g.todayMatches)) {
-            formCard.appendChild(el("p",
-                "t sm m p3d-trust__today",
-                `Today: ${g.todayMatches} matches` +
-                (Number.isFinite(g.todayWins)
-                    ? `, ${g.todayWins} won` : "") +
-                (Number.isFinite(g.todayMinutes)
-                    ? `, ${g.todayMinutes} min` : "") +
-                (Number.isFinite(g.todayNetUnits)
-                    ? `, net ${formatUsdt(g.todayNetUnits)}`
-                    : "")));
-        }
-        const last = formatPlayedDate(g.lastPlayedAt);
-        formCard.appendChild(el("p",
-            "t sm m p3d-trust__last-played",
-            last ? `Last played ${last}` : "Last played —"));
         this.bodyEl.appendChild(formCard);
 
-        // Worth practising: server word first; else the
-        // lower of the two real percentages, only when
-        // both are known. No judgement from missing data.
+        // Worth practising: the server's weakest measured
+        // area only (all three measured - see the service).
+        // No judgement from missing data, and no invented
+        // "long pots" figure the records do not hold.
         const AREA_WORDS = { break: "Break success",
             pot: "Pot rate", run: "Longest run" };
-        const weakest = g.worthPractising &&
+        const worth = g.worthPractising &&
                 typeof g.worthPractising === "object" &&
                 AREA_WORDS[g.worthPractising.area]
-            ? AREA_WORDS[g.worthPractising.area]
-            : (typeof g.worthPractising === "string" &&
-                g.worthPractising ? g.worthPractising : null);
-        const norm = (v) => Math.abs(v) <= 1 ? v * 100 : v;
-        const derived = !weakest &&
-                Number.isFinite(g.potRate) &&
-                Number.isFinite(g.breakSuccess)
-            ? (norm(g.potRate) <= norm(g.breakSuccess)
-                ? "Pot rate" : "Break success") : null;
-        if (weakest || derived) {
+            ? g.worthPractising : null;
+        if (worth) {
             const card = el("div",
                 "cut pad c p3d-trust__worth");
             card.appendChild(protoSec(this.doc,
-                "Worth practising"));
-            card.appendChild(el("p", "t m",
-                weakest || derived));
+                "WORTH PRACTISING"));
+            card.appendChild(el("p", "nm",
+                AREA_WORDS[worth.area]));
+            if (Number.isFinite(worth.value)) {
+                const shown = worth.area === "run"
+                    ? `${worth.value} ` +
+                        `${worth.value === 1 ? "ball" : "balls"}`
+                    : pct(worth.value);
+                card.appendChild(el("p", "t sm m",
+                    `${shown} in the last 30 days. ` +
+                    "It's your lowest number."));
+            }
             if (typeof this.onNavigate === "function") {
                 const b = protoButton(this.doc, "PRACTICE",
                     "l p3d-trust__btn p3d-trust__practice",
@@ -798,12 +1039,26 @@ export class YourGameView extends TrustPage {
         }
 
         if (typeof this.onNavigate === "function") {
-            const all = protoButton(this.doc, "All matches",
+            const all = protoButton(this.doc, "Match history",
                 "w p3d-trust__btn p3d-trust__all-matches",
                 () => this.onNavigate("match-history"));
             this.allMatchesButton = all;
             this.bodyEl.appendChild(all);
         }
+
+        // Design footer, sentence for sentence, with the
+        // real window count.
+        this.bodyEl.appendChild(el("p",
+            "t sm m p3d-trust__window-note",
+            last30 !== null
+                ? `From your last 30 days: ${last30} ` +
+                    `${last30 === 1 ? "match" : "matches"}. ` +
+                    "Arrows compare with the 30 days before. " +
+                    "With this few matches, the numbers " +
+                    "move a lot."
+                : "Arrows compare with the 30 days before. " +
+                    "With this few matches, the numbers " +
+                    "move a lot."));
 
     }
 
@@ -825,23 +1080,30 @@ export const REPORT_CATEGORIES = Object.freeze([
 export const REPORT_MESSAGE_MAX = 1000;
 
 /**
- * Design reason rows -> backend categories (documented
- * mapping): connection and opponent behaviour are match
- * reports; payment/pot is payment; bug/other is bug.
- * Account/other rows keep the remaining backend
- * categories reachable.
+ * Design reason rows (FinalReportP/L), word for word, mapped
+ * to the backend's five categories: a shot that did not go
+ * where aimed is a bug report; result/payout is payment;
+ * abuse, cheating and connection are match reports;
+ * something else is other. ("account" stays a valid backend
+ * category via chooseCategory, but the design has no row
+ * for it.)
  */
 export const REPORT_REASONS = Object.freeze([
+    Object.freeze({ id: "shot-aim",
+        label: "A shot didn’t go where I aimed",
+        category: "bug" }),
+    Object.freeze({ id: "result-payout",
+        label: "The result or the payout looks wrong",
+        category: "payment" }),
+    Object.freeze({ id: "abusive-chat",
+        label: "The other player was abusive in chat",
+        category: "match" }),
+    Object.freeze({ id: "cheated",
+        label: "I think the other player cheated",
+        category: "match" }),
     Object.freeze({ id: "connection",
-        label: "Connection dropped", category: "match" }),
-    Object.freeze({ id: "payment-pot",
-        label: "Payment or pot", category: "payment" }),
-    Object.freeze({ id: "opponent-behaviour",
-        label: "Opponent behaviour", category: "match" }),
-    Object.freeze({ id: "bug-other",
-        label: "Bug or something else", category: "bug" }),
-    Object.freeze({ id: "account",
-        label: "My account", category: "account" }),
+        label: "A connection problem cost me the match",
+        category: "match" }),
     Object.freeze({ id: "other",
         label: "Something else", category: "other" })
 ]);
@@ -858,12 +1120,12 @@ export function reportCategoryLabel(id) {
  */
 export function validateReport({ category, message } = {}) {
     if (!REPORT_CATEGORIES.some((c) => c.id === category)) {
-        return "Choose what this is about.";
+        return "Choose what happened.";
     }
+    // The design textarea is optional ("Tell us what you saw
+    // (optional)"); the chosen reason is the report, and the
+    // words, when given, ride with it.
     const text = typeof message === "string" ? message.trim() : "";
-    if (!text) {
-        return "Tell us what happened.";
-    }
     if (text.length > REPORT_MESSAGE_MAX) {
         return `Keep it under ${REPORT_MESSAGE_MAX} characters.`;
     }
@@ -891,6 +1153,9 @@ export class ReportProblemView extends TrustPage {
      *   reportProblem({category,message,matchId}), myReports()
      * @param {Function} [options.onBack]
      * @param {Function} [options.onWallet]
+     * @param {Function} [options.onNavigate] - ("match-history")
+     *   for the design BACK TO HISTORY button; without it the
+     *   sent panel falls back to onBack, never a dead button
      * @param {string} [options.matchId] - the match this is about
      * @param {Document} [options.document]
      */
@@ -899,12 +1164,14 @@ export class ReportProblemView extends TrustPage {
             supportClient = null,
             onBack = null,
             onWallet = null,
+            onNavigate = null,
             matchId = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
         super({ doc, title: "Report a problem", onBack, onWallet });
         this.supportClient = supportClient;
+        this.onNavigate = onNavigate;
         this.matchId = matchId || null;
         this.matchContext = null;
         this.reason = null;
@@ -927,6 +1194,8 @@ export class ReportProblemView extends TrustPage {
     /** The match a report is about (null clears it). */
     setMatchId(matchId) {
         this.matchId = matchId || null;
+        this.submitState = "idle";
+        this.statusText = "";
         this._render();
     }
 
@@ -937,6 +1206,8 @@ export class ReportProblemView extends TrustPage {
         this.matchId = this.matchContext
             ? (this.matchContext.matchId || this.matchId)
             : this.matchId;
+        this.submitState = "idle";
+        this.statusText = "";
         this._render();
     }
 
@@ -1027,11 +1298,29 @@ export class ReportProblemView extends TrustPage {
         this.statusText = "Sending…";
         this._render();
 
+        // The backend needs a message; the design words are
+        // optional, so the chosen reason leads and the
+        // player's words follow it. Staff read the exact
+        // design reason, never a bare category.
+        const reason = REPORT_REASONS.find(
+            (r) => r.id === this.reason);
+        const details = this.message.trim();
+        const composed = reason
+            ? reason.label + (details ? `\n${details}` : "")
+            : details;
+        if (composed.length > REPORT_MESSAGE_MAX) {
+            this.submitState = "error";
+            this.statusText =
+                `Keep it under ${REPORT_MESSAGE_MAX} characters.`;
+            this._render();
+            return null;
+        }
+
         let result = null;
         try {
             result = await client.reportProblem({
                 category: this.category,
-                message: this.message.trim(),
+                message: composed,
                 matchId: this.matchId
             });
         } catch {
@@ -1041,8 +1330,9 @@ export class ReportProblemView extends TrustPage {
         if (result && result.ok === true) {
             this.submitState = "success";
             this.lastReport = result.report || null;
+            this.sentReason = reason ? reason.label : "";
             this.message = "";
-            this.statusText = "Report received.";
+            this.statusText = "REPORT SENT";
             this._render();
             // The new report joins the list below from the
             // server's own read, not from a local guess.
@@ -1066,129 +1356,194 @@ export class ReportProblemView extends TrustPage {
         this._clear();
         const el = (t, c, x) => this._el(t, c, x);
 
-        const card = el("div", "cut pad c p3d-trust__report-form");
-        card.appendChild(el("p", "t m",
-            "Tell us what went wrong. Your report is saved " +
-            "with your account, and you can see its status " +
-            "below."));
-        if (this.matchContext || this.matchId) {
-            const m = this.matchContext || {};
-            const matchCard = el("div",
-                "cut pad c p3d-trust__match-card");
-            matchCard.appendChild(el("span", "lb",
-                "About this match"));
-            if (m.opponent) {
-                matchCard.appendChild(el("span", "nm",
-                    `vs ${m.opponent}`));
-            }
-            const bits = [
-                Number.isFinite(m.potUnits)
-                    ? `Pot ${formatUsdt(m.potUnits)}` : "",
-                formatPlayedDate(m.playedAt)
-            ].filter(Boolean).join(", ");
-            if (bits) {
-                matchCard.appendChild(
-                    el("span", "t sm m", bits));
-            }
-            if (this.matchId) {
-                matchCard.appendChild(el("p",
-                    "t sm m p3d-trust__match-id",
-                    `Match ${this.matchId}`));
-            }
-            card.appendChild(matchCard);
-        }
-
-        card.appendChild(el("span", "lb", "What is it about?"));
-        const chips = el("div",
-            "p3d-trust__chips p3d-trust__categories");
-        chips.setAttribute("role", "group");
-        chips.setAttribute("aria-label", "Report category");
-        this.categoryButtons = {};
-        this.reasonButtons = {};
-        for (const reason of REPORT_REASONS) {
-            const chip = el("button",
-                "cut p3d-trust__chip " +
-                `p3d-trust__reason-${reason.id} ` +
-                `p3d-trust__category-${reason.category}` +
-                (this.reason === reason.id ? " on" : ""),
-                reason.label);
-            chip.type = "button";
-            chip.setAttribute("aria-pressed",
-                this.reason === reason.id ? "true" : "false");
-            chip.setAttribute("data-reason", reason.id);
-            chip.setAttribute("data-category",
-                reason.category);
-            chip.addEventListener("click",
-                () => this.chooseReason(reason.id));
-            this.reasonButtons[reason.id] = chip;
-            if (!this.categoryButtons[reason.category]) {
-                this.categoryButtons[reason.category] = chip;
-            }
-            chips.appendChild(chip);
-        }
-        card.appendChild(chips);
-
-        const area = el("textarea",
-            "in p3d-trust__textarea p3d-trust__message");
-        area.value = this.message;
-        area.maxLength = REPORT_MESSAGE_MAX;
-        area.setAttribute("maxlength",
-            String(REPORT_MESSAGE_MAX));
-        area.setAttribute("aria-label", "What happened?");
-        area.setAttribute("placeholder", "What happened?");
-        const counter = el("span",
-            "t sm m p3d-trust__counter",
-            `${this.message.length} / ${REPORT_MESSAGE_MAX}`);
-        area.addEventListener("input", () => {
-            this.message = String(area.value || "");
-            counter.textContent =
-                `${this.message.length} / ${REPORT_MESSAGE_MAX}`;
-        });
-        this.messageEl = area;
-        this.counterEl = counter;
-        card.append(area, counter);
-
-        if (this.statusText) {
-            const status = el("p",
-                "note p3d-trust__status" +
-                (this.submitState === "success" ? " k" : ""),
-                this.statusText);
-            status.setAttribute("role", "status");
-            if (this.submitState === "success") {
-                const tag = protoTag(this.doc, "Received", "l");
-                tag.className += " p3d-trust__received";
-                const row = el("div", "r");
-                row.append(tag, status);
-                card.appendChild(row);
-                if (this.lastReport &&
-                    this.lastReport.id !== undefined &&
-                    this.lastReport.id !== null) {
-                    card.appendChild(el("p",
-                        "t sm m p3d-trust__report-ref",
-                        `Reference: ${this.lastReport.id}`));
-                }
+        if (this.submitState === "success") {
+            this.bodyEl.appendChild(this._sentPanel());
+        } else {
+            const card = el("div",
+                "cut pad c p3d-trust__report-form");
+            if (this.matchContext || this.matchId) {
+                card.appendChild(this._matchCard());
             } else {
+                card.appendChild(el("p", "t m",
+                    "Tell us what went wrong. Your report is " +
+                    "saved with your account, and you can see " +
+                    "its status below."));
+            }
+
+            card.appendChild(el("span", "lb", "WHAT HAPPENED"));
+            const group = el("div",
+                "p3d-trust__reasons");
+            group.setAttribute("role", "radiogroup");
+            group.setAttribute("aria-label", "What happened");
+            this.categoryButtons = {};
+            this.reasonButtons = {};
+            for (const reason of REPORT_REASONS) {
+                const on = this.reason === reason.id;
+                const row = el("button",
+                    "p3d-trust__reason-row " +
+                    `p3d-trust__reason-${reason.id} ` +
+                    `p3d-trust__category-${reason.category}` +
+                    (on ? " on" : ""));
+                row.type = "button";
+                row.setAttribute("role", "radio");
+                row.setAttribute("aria-checked",
+                    on ? "true" : "false");
+                row.setAttribute("aria-pressed",
+                    on ? "true" : "false");
+                row.setAttribute("data-reason", reason.id);
+                row.setAttribute("data-category",
+                    reason.category);
+                const dot = el("span",
+                    "p3d-trust__radio" + (on ? " on" : ""));
+                dot.setAttribute("aria-hidden", "true");
+                row.append(dot, el("span", null, reason.label));
+                row.addEventListener("click",
+                    () => this.chooseReason(reason.id));
+                this.reasonButtons[reason.id] = row;
+                if (!this.categoryButtons[reason.category]) {
+                    this.categoryButtons[reason.category] = row;
+                }
+                group.appendChild(row);
+            }
+            card.appendChild(group);
+
+            const area = el("textarea",
+                "in p3d-trust__textarea p3d-trust__message");
+            area.value = this.message;
+            area.maxLength = REPORT_MESSAGE_MAX;
+            area.setAttribute("maxlength",
+                String(REPORT_MESSAGE_MAX));
+            area.setAttribute("aria-label",
+                "Tell us what you saw");
+            area.setAttribute("placeholder",
+                "Tell us what you saw (optional)");
+            area.addEventListener("input", () => {
+                this.message = String(area.value || "");
+            });
+            this.messageEl = area;
+            card.appendChild(area);
+
+            if (this.matchContext || this.matchId) {
+                card.appendChild(el("p", "t sm m",
+                    "The server keeps its own record of " +
+                    "every shot. We check your report " +
+                    "against it."));
+            }
+
+            if (this.statusText) {
+                const status = el("p",
+                    "note p3d-trust__status", this.statusText);
+                status.setAttribute("role", "status");
                 card.appendChild(status);
             }
-        }
 
-        const send = protoButton(this.doc,
-            this.submitState === "sending"
-                ? "Sending…" : "SEND REPORT",
-            "l w p3d-trust__btn p3d-trust__send",
-            () => this.submit());
-        send.disabled = this.submitState === "sending";
-        if (send.disabled) {
-            send.setAttribute("aria-disabled", "true");
+            const send = protoButton(this.doc,
+                this.submitState === "sending"
+                    ? "Sending…" : "SEND REPORT",
+                "l w p3d-trust__btn p3d-trust__send",
+                () => this.submit());
+            send.disabled = this.submitState === "sending";
+            if (send.disabled) {
+                send.setAttribute("aria-disabled", "true");
+            }
+            this.sendButton = send;
+            card.appendChild(send);
+            this.bodyEl.appendChild(card);
         }
-        this.sendButton = send;
-        card.appendChild(send);
-        this.bodyEl.appendChild(card);
 
         this.bodyEl.appendChild(
             protoSec(this.doc, "Your reports"));
         this.bodyEl.appendChild(this._reportsList());
 
+    }
+
+    /** ABOUT THIS MATCH card, design words. */
+    _matchCard() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const m = this.matchContext || {};
+        const card = el("div",
+            "cut pad c p3d-trust__match-card");
+        card.appendChild(el("span", "lb", "ABOUT THIS MATCH"));
+        const result = m.void === true ? "Cancelled"
+            : (m.won === true ? "Won"
+                : (m.won === false ? "Lost" : ""));
+        const title = [result,
+            m.opponent ? `vs ${m.opponent}` : ""]
+            .filter(Boolean).join(" · ");
+        if (title) {
+            card.appendChild(el("span", "nm", title));
+        }
+        const day = dayLabel(m.playedAt);
+        const when = day
+            ? `${day.toLowerCase()} ` +
+                formatPlayedTime(m.playedAt)
+            : formatPlayedDate(m.playedAt);
+        const bits = [
+            venueNameForEntry(m.entryFeeUnits),
+            when.trim(),
+            this.matchId
+                ? `Match ${shortMatchId(this.matchId)}` : ""
+        ].filter(Boolean).join(" · ");
+        if (bits) {
+            card.appendChild(el("span",
+                "t sm m p3d-trust__match-id", bits));
+        }
+        return card;
+    }
+
+    /**
+     * REPORT SENT, design words - with one honest change:
+     * the design says "The answer comes to Notifications",
+     * but no notification producer exists for problem
+     * reports (SupportService only stores the row; nothing
+     * writes a notification or moves its status), so the
+     * status home that does exist is named instead. The
+     * design NOTIFICATIONS button is likewise omitted.
+     */
+    _sentPanel() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const card = el("div",
+            "cut pad c p3d-trust__report-sent");
+        const title = el("div", "h p3d-trust__sent-title",
+            "REPORT SENT");
+        setVar(title, "--z", "2.2em");
+        card.appendChild(title);
+        const sub = [
+            this.matchId
+                ? `Match ${shortMatchId(this.matchId)}` : "",
+            this.sentReason || ""
+        ].filter(Boolean).join(" · ");
+        if (sub) {
+            card.appendChild(el("p", "t m", sub));
+        }
+        card.appendChild(el("p", "t m",
+            (this.matchId
+                ? "We check it against the server’s record " +
+                    "of the match. "
+                : "") +
+            "Its status shows below, under Your reports."));
+        if (this.lastReport &&
+                this.lastReport.id !== undefined &&
+                this.lastReport.id !== null) {
+            card.appendChild(el("p",
+                "t sm m p3d-trust__report-ref",
+                `Reference: ${this.lastReport.id}`));
+        }
+        if (typeof this.onNavigate === "function") {
+            const back = protoButton(this.doc,
+                "BACK TO HISTORY",
+                "l w p3d-trust__btn p3d-trust__back-history",
+                () => this.onNavigate("match-history"));
+            this.backHistoryButton = back;
+            card.appendChild(back);
+        } else if (typeof this.onBack === "function") {
+            const back = protoButton(this.doc, "BACK",
+                "l w p3d-trust__btn p3d-trust__back-history",
+                () => this.onBack());
+            this.backHistoryButton = back;
+            card.appendChild(back);
+        }
+        return card;
     }
 
     _reportsList() {
@@ -1252,65 +1607,76 @@ export class ReportProblemView extends TrustPage {
 // HELP
 // ============================================================
 
+/**
+ * STILL STUCK? rows (FinalHelpP/L). "Message support" is
+ * the report page; its design sub-line ("The answer comes
+ * to Notifications") is not claimed - no notification
+ * producer exists for problem reports, so the status home
+ * that exists is named. See ReportProblemView._sentPanel.
+ */
 export const HELP_LINKS = Object.freeze([
+    Object.freeze({
+        id: "report",
+        label: "Message support",
+        hint: "Tell us what went wrong. You can see its " +
+            "status under Report a problem."
+    }),
+    Object.freeze({
+        id: "match-history",
+        label: "Match history",
+        hint: "Every match, with the pot, the fee and " +
+            "your result"
+    }),
     Object.freeze({
         id: "fair-play",
         label: "Fair play",
-        hint: "How matches are decided and paid"
-    }),
-    Object.freeze({
-        id: "limits",
-        label: "Limits and time check",
-        hint: "Deposit limit, breaks, time check"
-    }),
-    Object.freeze({
-        id: "muted",
-        label: "Muted and blocked",
-        hint: "People you muted or blocked"
-    }),
-    Object.freeze({
-        id: "report",
-        label: "Report a problem",
-        hint: "Tell us what went wrong"
-    }),
-    Object.freeze({
-        id: "add-to-home",
-        label: "Add to Home Screen",
-        hint: "Play full screen from your home screen"
+        hint: "How a match is judged"
     })
 ]);
 
+/**
+ * COMMON QUESTIONS (FinalHelpP/L), word for word, with the
+ * design's 90 seconds corrected to the real 120-second
+ * reconnect window. The cost answer's 10% / 1.80 example
+ * is the default fee; HelpView reworks it at the
+ * server-configured display fee when that differs.
+ */
 export const HELP_QUESTIONS = Object.freeze([
-    Object.freeze({ id: "reconnects",
+    Object.freeze({ id: "judged",
+        q: "How is a match judged?",
+        a: "Your phone sends aim, power and spin. The " +
+            "server runs the shot and tells both players " +
+            "where the balls stopped." }),
+    Object.freeze({ id: "cost",
+        q: "What does a match cost?",
+        a: "Only your entry. The fee is 10% of the pot " +
+            "and comes out of the winner’s side: two " +
+            "entries of 1 USDT make a pot of 2, and the " +
+            "winner gets 1.80." }),
+    Object.freeze({ id: "connection",
         q: "What if my connection drops?",
-        a: "You have 120 seconds to come back before " +
-            "the match can go to your opponent. Your " +
-            "entry stays held while the window runs." }),
-    Object.freeze({ id: "pots-fees",
-        q: "How are pots and fees worked out?",
-        a: "Both entries make the pot. The winner gets " +
-            "the pot minus the platform fee shown " +
-            "before you join." }),
-    Object.freeze({ id: "withdrawals",
-        q: "How do withdrawals work?",
-        a: "Withdrawals are reviewed and sent by our " +
-            "team; the amount is held until then. " +
-            "Deposits are not open yet." }),
-    Object.freeze({ id: "challenges",
-        q: "What if a challenge goes unanswered?",
-        a: "Nothing is taken. An unanswered challenge " +
-            "simply expires and no entry is held." }),
-    Object.freeze({ id: "reporting",
-        q: "How do I report a problem?",
-        a: "Use Report a problem below. It is saved " +
-            "with your account and you can see its " +
-            "status there. Sent means the server " +
-            "accepted it." }),
-    Object.freeze({ id: "limits",
-        q: "What are limits and breaks?",
+        a: "You have 120 seconds to come back, and the " +
+            "server holds the table meanwhile. Your shot " +
+            "clock keeps running; a shot that times out " +
+            "is a foul, not a loss. If you’re not back " +
+            "in time, the match goes to the other " +
+            "player. If you both drop, the match is " +
+            "cancelled and both entries are returned." }),
+    Object.freeze({ id: "withdrawal",
+        q: "When does a withdrawal arrive?",
+        a: "A person may check a withdrawal before it’s " +
+            "sent. Its status shows in Wallet, under " +
+            "Activity." }),
+    Object.freeze({ id: "wrong",
+        q: "Something looked wrong in a match",
+        a: "Open Match history, pick the match and tap " +
+            "Report a problem. The server keeps its own " +
+            "record of every shot." }),
+    Object.freeze({ id: "play-less",
+        q: "I want to play less",
         a: "Limits and time check lets you cap " +
-            "deposits and set break reminders. Open " +
-            "it from the links above." })
+            "deposits, set a reminder, or pause paid " +
+            "matches for a day or longer." })
 ]);
 
 export class HelpView extends TrustPage {
@@ -1348,36 +1714,14 @@ export class HelpView extends TrustPage {
         this._clear();
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.bodyEl.appendChild(el("p", "t m",
-            "How matches work, your limits, and where to " +
-            "report a problem."));
-
-        // Link rows render only when wired - never dead rows.
-        if (typeof this.onNavigate === "function") {
-            const list = el("div", "lst p3d-trust__help-links");
-            this.linkButtons = {};
-            for (const { id, label, hint } of HELP_LINKS) {
-                const row = el("button",
-                    "li p3d-trust__row p3d-trust__help-link " +
-                    `p3d-trust__help-${id}`);
-                row.type = "button";
-                row.setAttribute("data-help", id);
-                const words = el("span", "f1 c");
-                setVar(words, "--g", ".3em");
-                words.appendChild(el("span", "nm", label));
-                words.appendChild(el("span", "t sm m", hint));
-                row.append(words, el("span", null, "›"));
-                row.addEventListener("click",
-                    () => this.onNavigate(id));
-                this.linkButtons[id] = row;
-                list.appendChild(row);
-            }
-            this.bodyEl.appendChild(list);
-        }
-
+        this.bodyEl.appendChild(el("div", "lb",
+            "COMMON QUESTIONS"));
         const faq = el("div", "lst p3d-trust__faq");
         this.faqButtons = {};
-        this._faqOpen = this._faqOpen || new Set();
+        // Design default: the connection answer open.
+        if (!this._faqOpen) {
+            this._faqOpen = new Set(["connection"]);
+        }
         for (const item of HELP_QUESTIONS) {
             const open = this._faqOpen.has(item.id);
             const row = el("button",
@@ -1401,27 +1745,55 @@ export class HelpView extends TrustPage {
             faq.appendChild(row);
             if (open) {
                 faq.appendChild(el("p",
-                    "t m p3d-trust__faq-a", item.a));
+                    "t m p3d-trust__faq-a",
+                    this._answerText(item)));
             }
         }
         this.bodyEl.appendChild(faq);
 
-        const notes = el("div", "cut pad c p3d-trust__help-notes");
-        notes.appendChild(protoSec(this.doc, "Good to know"));
-        for (const text of [
-            "If your connection drops during a match, you " +
-                "have 120 seconds to come back before the " +
-                "match can go to your opponent.",
-            "Practice is against a computer model, labelled " +
-                "MODEL. Paid tables seat real players only.",
-            "When you report a problem it is saved with " +
-                "your account. You can see its status under " +
-                "Report a problem."
-        ]) {
-            notes.appendChild(el("p", "t m", text));
+        // Link rows render only when wired - never dead rows.
+        if (typeof this.onNavigate === "function") {
+            this.bodyEl.appendChild(el("div", "lb",
+                "STILL STUCK?"));
+            const list = el("div", "lst p3d-trust__help-links");
+            this.linkButtons = {};
+            for (const { id, label, hint } of HELP_LINKS) {
+                const row = el("button",
+                    "li p3d-trust__row p3d-trust__help-link " +
+                    `p3d-trust__help-${id}`);
+                row.type = "button";
+                row.setAttribute("data-help", id);
+                const words = el("span", "f1 c");
+                setVar(words, "--g", ".3em");
+                words.appendChild(el("span", "nm", label));
+                words.appendChild(el("span", "t sm m", hint));
+                row.append(words, el("span", null, "›"));
+                row.addEventListener("click",
+                    () => this.onNavigate(id));
+                this.linkButtons[id] = row;
+                list.appendChild(row);
+            }
+            this.bodyEl.appendChild(list);
         }
-        this.bodyEl.appendChild(notes);
 
+    }
+
+    /**
+     * The cost answer at the real display fee: design words
+     * at the 10% default, the same sentence reworked when
+     * the server-configured fee differs.
+     */
+    _answerText(item) {
+        if (item.id !== "cost") return item.a;
+        const bps = getDisplayFeeBps();
+        if (bps === 1000) return item.a;
+        const winner = 2_000_000 -
+            Math.floor(2_000_000 * bps / 10000);
+        return `Only your entry. The fee is ` +
+            `${feePercentText()}% of the pot and comes ` +
+            "out of the winner’s side: two entries of " +
+            "1 USDT make a pot of 2, and the winner gets " +
+            `${formatDesignUnits(winner)}.`;
     }
 
 }
@@ -1532,23 +1904,40 @@ export class AddToHomeView extends TrustPage {
         const el = (t, c, x) => this._el(t, c, x);
         const state = this.state;
 
+        // Design sheet (FinalInstallP/L): title, sub,
+        // benefits - minus the alerts benefit, which no
+        // push implementation backs (see INSTALL_SHEET_COPY).
         const hero = el("div",
             "cut on pad c p3d-trust__hero p3d-trust__install");
         hero.appendChild(protoIcon(this.doc, "ball8"));
         const title = el("div", "h",
             state === "installed"
                 ? "You're already playing as an app"
-                : INSTALL_COPY.title);
+                : INSTALL_SHEET_COPY.title);
         setVar(title, "--z", "2.2em");
         hero.appendChild(title);
-        hero.appendChild(el("p", "t m", INSTALL_COPY.prompt));
+        hero.appendChild(el("p", "t m",
+            state === "installed"
+                ? "8BALLX is on your home screen and opens " +
+                    "full screen. Nothing more to do."
+                : INSTALL_SHEET_COPY.sub));
+        if (state !== "installed") {
+            for (const benefit of INSTALL_SHEET_COPY.benefits) {
+                const line = el("div",
+                    "p3d-trust__benefit t");
+                const tick = el("span",
+                    "p3d-trust__check", "✓");
+                tick.setAttribute("aria-hidden", "true");
+                line.append(tick, el("span", null, benefit));
+                hero.appendChild(line);
+            }
+        }
         this.bodyEl.appendChild(hero);
 
         if (state === "installed") {
             this.bodyEl.appendChild(el("p",
                 "t m p3d-trust__installed",
-                "8BALLX is on your home screen and opens " +
-                "full screen. Nothing more to do."));
+                "Nothing more to do."));
             return;
         }
 
@@ -1563,27 +1952,11 @@ export class AddToHomeView extends TrustPage {
             }
             this.installButton = button;
             this.bodyEl.appendChild(button);
-            if (typeof this.onBack === "function") {
-                const notNow = protoButton(this.doc,
-                    "Not now",
-                    "q w p3d-trust__btn p3d-trust__not-now",
-                    () => this.onBack());
-                this.notNowButton = notNow;
-                this.bodyEl.appendChild(notNow);
-            }
-            this.bodyEl.appendChild(el("p", "t sm m",
-                "Your browser will ask you to confirm. " +
-                "The game plays the same in the browser " +
-                "as installed."));
-            return;
-        }
-
-        if (state === "ios") {
+        } else if (state === "ios") {
             const card = el("div", "cut pad c");
-            card.appendChild(el("p", "t m", INSTALL_COPY.ios));
             const steps = el("div",
                 "p3d-trust__steps p3d-trust__ios-steps");
-            INSTALL_COPY.iosSteps.forEach((text, i) => {
+            INSTALL_SHEET_COPY.iosSteps.forEach((text, i) => {
                 const step = el("div", "step");
                 step.appendChild(el("b", null, String(i + 1)));
                 step.appendChild(el("span", "t", text));
@@ -1591,19 +1964,53 @@ export class AddToHomeView extends TrustPage {
             });
             card.appendChild(steps);
             this.bodyEl.appendChild(card);
-            return;
+            if (typeof this.onBack === "function") {
+                const gotIt = protoButton(this.doc, "GOT IT",
+                    "l w p3d-trust__btn p3d-trust__got-it",
+                    () => this._dismiss());
+                this.gotItButton = gotIt;
+                this.bodyEl.appendChild(gotIt);
+            }
+        } else {
+            // Honest fallback: no offer from this browser,
+            // and nothing is locked behind the app.
+            this.bodyEl.appendChild(el("p",
+                "t m p3d-trust__install-fallback",
+                "Your browser hasn't offered an install " +
+                "option here. On many browsers, look for " +
+                "Install or Add to Home Screen in the " +
+                "browser menu. You can keep playing in " +
+                "the browser - nothing is locked behind " +
+                "the app."));
         }
 
-        // Honest fallback: no offer from this browser, and
-        // nothing is locked behind the app.
+        if (typeof this.onBack === "function") {
+            const notNow = protoButton(this.doc, "Not now",
+                "q w p3d-trust__btn p3d-trust__not-now",
+                () => this._dismiss());
+            this.notNowButton = notNow;
+            this.bodyEl.appendChild(notNow);
+        }
+        // Design: "We ask once. It stays in Settings." The
+        // first half is not true - Not now snoozes the card
+        // for INSTALL_SNOOZE_DAYS - so the true version is
+        // said. The Settings half is true.
         this.bodyEl.appendChild(el("p",
-            "t m p3d-trust__install-fallback",
-            "Your browser hasn't offered an install option " +
-            "here. On many browsers, look for Install or " +
-            "Add to Home Screen in the browser menu. You " +
-            "can keep playing in the browser - nothing is " +
-            "locked behind the app."));
+            "t sm m p3d-trust__ask-note",
+            `Not now hides this for ${INSTALL_SNOOZE_DAYS} ` +
+            "days. It stays in Settings."));
 
+    }
+
+    /** GOT IT / Not now: snooze the card, leave the sheet. */
+    _dismiss() {
+        if (this.installPrompt &&
+                typeof this.installPrompt.snooze === "function") {
+            this.installPrompt.snooze();
+        }
+        if (typeof this.onBack === "function") {
+            this.onBack();
+        }
     }
 
 }
@@ -1621,6 +2028,9 @@ export function formatCountdown(ms) {
     return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+/** The real reconnect window, in seconds (design: 90). */
+export const RECONNECT_WINDOW_SECONDS = 120;
+
 export class ReconnectOverlay {
 
     /**
@@ -1629,6 +2039,9 @@ export class ReconnectOverlay {
      * @param {Function} [options.now]
      * @param {Function} [options.setIntervalFn]
      * @param {Function} [options.clearIntervalFn]
+     * @param {Function} [options.onRetry] - TRY AGAIN NOW;
+     *   the button renders only when wired (the caller owns
+     *   the socket; an unwired button would be a fake)
      */
     constructor(options = {}) {
         const {
@@ -1636,12 +2049,14 @@ export class ReconnectOverlay {
                 (typeof document !== "undefined" ? document : null),
             now = () => Date.now(),
             setIntervalFn = (fn, ms) => setInterval(fn, ms),
-            clearIntervalFn = (id) => clearInterval(id)
+            clearIntervalFn = (id) => clearInterval(id),
+            onRetry = null
         } = options;
         this.doc = doc;
         this.now = now;
         this._setInterval = setIntervalFn;
         this._clearInterval = clearIntervalFn;
+        this.onRetry = onRetry;
         this.element = null;
         this.variant = null;
         this.deadline = null;
@@ -1666,7 +2081,7 @@ export class ReconnectOverlay {
         const status = pel(doc, "div", "c ce");
         status.setAttribute("aria-live", "polite");
         this.titleEl = pel(doc, "div",
-            "h p3d-trust__reconnect-title", "Reconnecting");
+            "h p3d-trust__reconnect-title", "RECONNECTING");
         setVar(this.titleEl, "--z", "2.6em");
         this.bodyEl = pel(doc, "p",
             "t m p3d-trust__reconnect-body", "");
@@ -1674,15 +2089,33 @@ export class ReconnectOverlay {
         card.appendChild(status);
 
         // Only rendered when a real deadline was handed in.
+        const countdownRow = pel(doc, "div", "r ce");
         this.countdownEl = pel(doc, "div",
             "p3d-trust__countdown", "");
         this.countdownEl.setAttribute("aria-hidden", "true");
-        this.countdownEl.style.display = "none";
-        card.appendChild(this.countdownEl);
         this.countdownLabelEl = pel(doc, "div",
-            "lb p3d-trust__countdown-label", "Time left");
-        this.countdownLabelEl.style.display = "none";
-        card.appendChild(this.countdownLabelEl);
+            "t sm p3d-trust__countdown-label " +
+            "p3d-trust__countdown-sub", "");
+        countdownRow.append(this.countdownEl,
+            this.countdownLabelEl);
+        countdownRow.style.display = "none";
+        this.countdownRowEl = countdownRow;
+        card.appendChild(countdownRow);
+
+        this.linesEl = pel(doc, "div",
+            "c p3d-trust__reconnect-lines");
+        setVar(this.linesEl, "--g", ".5em");
+        card.appendChild(this.linesEl);
+
+        this.retryButton = protoButton(doc, "TRY AGAIN NOW",
+            "l w p3d-trust__btn p3d-trust__retry",
+            () => {
+                if (typeof this.onRetry === "function") {
+                    this.onRetry();
+                }
+            });
+        this.retryButton.style.display = "none";
+        card.appendChild(this.retryButton);
 
         root.appendChild(card);
         this.element = root;
@@ -1701,39 +2134,71 @@ export class ReconnectOverlay {
     }
 
     /**
-     * Your own connection dropped.
+     * Your own connection dropped (FinalReconnectP/L, with
+     * the design's 90 corrected to the real 120).
      * @param {object} [options]
      * @param {number|string|null} [options.deadline] - epoch
      *   ms or ISO; the countdown shows only when given.
+     * @param {string} [options.opponentName] - masked, as
+     *   received; named in the not-back line when known
+     * @param {Function} [options.onRetry] - TRY AGAIN NOW
      */
-    showSelf({ deadline = null } = {}) {
+    showSelf({ deadline = null, opponentName = null,
+            onRetry = null } = {}) {
+        const who = typeof opponentName === "string" &&
+                opponentName.trim()
+            ? opponentName : "your opponent";
         return this._show("self", {
-            title: "Reconnecting",
-            body: "Your connection dropped. We're trying " +
-                "to get you back to your match. You have " +
-                "up to 120 seconds to return before the " +
-                "match can go to your opponent.",
-            deadline
+            title: "RECONNECTING",
+            body: "Your connection dropped. Trying again.",
+            lines: [
+                "The server is holding the table.",
+                "Balls, turn and pot stay exactly as " +
+                    "they were.",
+                "Your 30-second shot clock keeps running. " +
+                    "A shot that times out is a foul, " +
+                    "not a loss.",
+                `Not back within ${RECONNECT_WINDOW_SECONDS} ` +
+                    `seconds: the match goes to ${who}.`,
+                "If both players drop, the match is " +
+                    "cancelled and both entries are returned."
+            ],
+            deadline,
+            countdownLabel:
+                `left to get back, out of ` +
+                `${RECONNECT_WINDOW_SECONDS}`,
+            onRetry
         });
     }
 
     /**
-     * The opponent's connection dropped. `name` is shown
-     * exactly as received - callers pass it masked.
+     * The opponent's connection dropped (FinalOppAwayP/L).
+     * `name` is shown exactly as received - callers pass it
+     * masked. The "you win X USDT" line shows only when the
+     * prize is actually known.
      */
-    showOpponent({ name = null, deadline = null } = {}) {
+    showOpponent({ name = null, deadline = null,
+            prizeUnits = null } = {}) {
         const who = typeof name === "string" && name.trim()
             ? name : "Your opponent";
+        const prizeKnown = Number.isFinite(prizeUnits) &&
+            prizeUnits > 0;
         return this._show("opponent", {
-            title: "Opponent reconnecting",
-            body: `${who} lost connection. The match is ` +
-                "paused. If they don't return within " +
-                "120 seconds, the match can go to you.",
-            deadline
+            title: `${who} lost connection`,
+            body: prizeKnown
+                ? "Play on. Not back in time: you win " +
+                    `${formatDesignUnits(prizeUnits)} USDT`
+                : "Play on. Not back in time: the match " +
+                    "goes to you.",
+            lines: [],
+            deadline,
+            countdownLabel: "",
+            onRetry: null
         });
     }
 
-    _show(variant, { title, body, deadline }) {
+    _show(variant, { title, body, lines, deadline,
+            countdownLabel, onRetry }) {
         if (!this.element) return false;
         this.variant = variant;
         this.element.className = "px ly ov " +
@@ -1743,6 +2208,21 @@ export class ReconnectOverlay {
         this.titleEl.textContent = title;
         this.bodyEl.textContent = body;
         this.element.setAttribute("aria-label", title);
+        clearNode(this.linesEl);
+        for (const line of lines || []) {
+            this.linesEl.appendChild(pel(this.doc, "p",
+                "t sm p3d-trust__reconnect-line", line));
+        }
+        this.linesEl.style.display =
+            lines && lines.length ? "" : "none";
+        if (typeof onRetry === "function") {
+            this.onRetry = onRetry;
+        }
+        this.retryButton.style.display =
+            variant === "self" &&
+                typeof this.onRetry === "function"
+                ? "" : "none";
+        this._countdownLabel = countdownLabel || "";
         const ms = deadline === null || deadline === undefined
             ? NaN
             : (typeof deadline === "number"
@@ -1761,15 +2241,22 @@ export class ReconnectOverlay {
     _tick() {
         if (!this.countdownEl) return;
         if (this.deadline === null) {
+            this.countdownRowEl.style.display = "none";
             this.countdownEl.style.display = "none";
             this.countdownLabelEl.style.display = "none";
             this.countdownEl.textContent = "";
+            this.countdownLabelEl.textContent = "";
             return;
         }
+        this.countdownRowEl.style.display = "";
         this.countdownEl.style.display = "";
-        this.countdownLabelEl.style.display = "";
-        this.countdownEl.textContent =
-            formatCountdown(this.deadline - this.now());
+        this.countdownLabelEl.style.display =
+            this._countdownLabel ? "" : "none";
+        this.countdownLabelEl.textContent =
+            this._countdownLabel || "";
+        const seconds = Math.max(0,
+            Math.ceil((this.deadline - this.now()) / 1000));
+        this.countdownEl.textContent = `${seconds} s`;
     }
 
     _stopTimer() {

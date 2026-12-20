@@ -207,6 +207,12 @@ const TOGGLES = Object.freeze([
             "where the phone can vibrate."
     }),
     Object.freeze({
+        key: "leftHanded",
+        label: "Left-handed controls",
+        hint: "Power, spin and fine aim move to your " +
+            "other thumb."
+    }),
+    Object.freeze({
         key: "allowWatch",
         label: "Allow friends to watch",
         hint: "Friends can watch your live matches. " +
@@ -250,7 +256,8 @@ export default class SettingsView {
             quality: "auto",
             sound: true,
             haptics: true,
-            allowWatch: true
+            allowWatch: true,
+            leftHanded: false
         };
 
         this.status = "";
@@ -396,12 +403,9 @@ export default class SettingsView {
             a.appendChild(this._el("span", null, val));
             return a;
         };
-        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+        if (w && (w.usdt !== undefined)) {
             if (w.usdt !== undefined) {
                 pill.appendChild(amt("am u", String(w.usdt)));
-            }
-            if (w.coins !== undefined) {
-                pill.appendChild(amt("am", String(w.coins)));
             }
         } else {
             pill.appendChild(this._el("span", "am", "Wallet"));
@@ -523,7 +527,8 @@ export default class SettingsView {
                     ["high", "High"],
                     ["auto", "Auto"]
                 ]
-            })
+            }),
+            this._toggleRow(byKey.leftHanded)
         ]));
         grid.appendChild(this._card("Sound", [
             this._toggleRow(byKey.sound),
@@ -570,6 +575,10 @@ export default class SettingsView {
                 ["muted", "Muted and blocked",
                     "People you muted or blocked"]
             ], "p3d-settings__safety"));
+            body.appendChild(trustCard("Your progress", [
+                ["streak-goals", "Streak and goals",
+                    "Day streak and this week's goals"]
+            ], "p3d-settings__progress"));
             body.appendChild(trustCard("Help and app", [
                 ["help", "Help",
                     "Fair play, limits and reporting"],

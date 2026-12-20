@@ -292,8 +292,11 @@ section("D. honest wording");
     check("D1 it explains the 24-hour rule before anything is set",
         /Lowering a limit works straight away/.test(text) &&
         /takes 24 hours/.test(text));
+    // RE-BASELINED 2026-12-20 (FinalLimits copy): design
+    // lead line first, real fixed 30-minute truth kept.
     check("D2 and says what the time check is",
-        /Every 30 minutes, the lobby shows how long you've been playing/.test(text));
+        /A reminder of how long you've been playing, between matches/.test(text) &&
+        /every 30 minutes/.test(text));
     check("D3 no promise it cannot keep",
         !/guarantee|protects you|safe from|cannot lose/i.test(text));
 }

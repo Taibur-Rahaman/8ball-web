@@ -298,9 +298,9 @@ section("C. flows: mark-read, mark-all-read, live arrival");
         document: makeDocument()
     });
     await view.refresh();
-    buttonNamed(view.element, "MARK ALL READ").click();
+    buttonNamed(view.element, "Mark all read").click();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    check("C3 MARK ALL READ calls the client once",
+    check("C3 Mark all read calls the client once",
         client.readAllCalls === 1 && view.unreadCount === 0);
 }
 

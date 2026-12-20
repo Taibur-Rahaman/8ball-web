@@ -525,7 +525,19 @@ section("E. it is not a view, and does not become one");
         "TOURNAMENT", "TOURNAMENT_DETAIL", "CHAT", "CHALLENGES",
         "SEASONS", "CLUBS", "REPLAYS", "COACH", "NOTIFICATIONS", "AFFILIATE", // COACH added 15 Dec 2026 (coach/drills entry), not for the overlay
         "SETTINGS", "SHOP", "VENUES", // SHOP Wave24-B, VENUES Wave 26 (all-16 page) - neither for the overlay
-        "ADMIN_REPORTS" // Step 203 admin reports UI, 2026-12-20 - not for the overlay
+        "ADMIN_REPORTS", // Step 203 admin reports UI, 2026-12-20 - not for the overlay
+        // 2026-12-20 Step 213 Final design: YOUR_GAME /
+        // MATCH_HISTORY (profile doors), REPORT_PROBLEM /
+        // HELP / ADD_TO_HOME (trust pages) - deliberate
+        // lobby-reachable screens, none an overlay view;
+        // the OVERLAY|BRACKET ban below still stands.
+        "YOUR_GAME", "MATCH_HISTORY", "REPORT_PROBLEM",
+        "HELP", "ADD_TO_HOME",
+        // 2026-12-20 Step214 missing screens: loss care /
+        // streak-goals / private lounge / buy-avatar -
+        // deliberate screens, none an overlay view.
+        "LOSS_CARE", "STREAK_GOALS", "PRIVATE_LOUNGE",
+        "BUY_AVATAR"
     ];
 
     const unexpected = viewNames.filter(
@@ -630,9 +642,12 @@ section("F. live events while the board is open");
     // one interval is the presentation-switch recheck, not
     // tournament polling; a second interval, or a timeout
     // driving the overlay, still fails here.
+    // RE-BASELINED 2026-12-20 (missing screens): second
+    // interval is ball-in-hand poll, not overlay polling.
     check("F9 no polling was introduced",
-        (main.match(/setInterval/g) || []).length === 1 &&
+        (main.match(/setInterval/g) || []).length === 2 &&
         /presentationTimer = setInterval/.test(main) &&
+        /bihTimer = setInterval/.test(main) &&
         !/setTimeout\([\s\S]{0,40}tournamentOverlay/
             .test(main));
 }

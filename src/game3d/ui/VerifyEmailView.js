@@ -143,14 +143,14 @@ export default class VerifyEmailView extends AccountScreen {
 
         const row = this._el("div", "p3d-acct__row");
         this.waitEl = this._el("span", "p3d-acct__wait");
-        this.resendButton = this._button("p3d-acct__link", "Resend code", () => this.requestCode());
+        this.resendButton = this._button("p3d-acct__link", "Send a new code", () => this.requestCode());
         this.changeButton = this._button("p3d-acct__link", "Change email", () => this.showChange());
         const left = this._el("span");
         left.append(this.waitEl, this.resendButton);
         row.append(left, this.changeButton);
         form.appendChild(row);
 
-        this.verifyButton = this._button("p3d-acct__primary", "VERIFY", () => this.verify());
+        this.verifyButton = this._button("p3d-acct__primary", "CONFIRM", () => this.verify());
         form.appendChild(this.verifyButton);
 
         this.statusEl = this._el("div", "p3d-acct__slot");
@@ -158,7 +158,7 @@ export default class VerifyEmailView extends AccountScreen {
         form.appendChild(this.statusEl);
 
         form.appendChild(this._el("p", "p3d-acct__note",
-            "Can't find it? Check spam or promotions. The code expires after 10 minutes."));
+            "Why we ask. Withdrawals go only to accounts with a confirmed email, so a code we send there is how you prove the account is yours. No email? Check spam, or the Promotions tab in Gmail. The code expires after 10 minutes."));
 
         this.mode = "code";
         this._refreshButtons();
@@ -235,7 +235,7 @@ export default class VerifyEmailView extends AccountScreen {
     _refreshButtons() {
         if (this.mode !== "code") return;
         this.verifyButton.disabled = this.busy || this._code().length !== DIGITS;
-        this.verifyButton.textContent = this.busy ? "CHECKING…" : "VERIFY";
+        this.verifyButton.textContent = this.busy ? "CHECKING…" : "CONFIRM";
     }
 
     /** The resend countdown, once a second. */
@@ -245,7 +245,7 @@ export default class VerifyEmailView extends AccountScreen {
         }
         const left = (this.resendAt - this.now()) / 1000;
         if (left > 0) {
-            this.waitEl.replaceChildren(this._el("span", null, "Resend code in "),
+            this.waitEl.replaceChildren(this._el("span", null, "Send a new code in "),
                 this._el("b", null, clockText(left)));
             this.waitEl.style.display = "";
             this.resendButton.style.display = "none";

@@ -1226,8 +1226,9 @@ section("Q. the 1v1 result flow is byte-for-byte intact");
 // ============================================================
 
 {
+    // Step 214 re-baseline: same gate, loss-care branch after it.
     check("Q1 the 1v1 card is still gated by acceptsResult",
-        /acceptsResult\(payload\) &&\s*\n?\s*matchResultView\.show\(payload\)/
+        /acceptsResult\(payload\)\) \{[\s\S]{0,400}matchResultView\.show\(payload\)/
             .test(main));
 
     check("Q2 and still shows VIEW.RESULT",
@@ -1739,18 +1740,33 @@ const TID_B2 = "77777777-2222-4333-8444-555555555555";
     // match free text, server-gated) in the same guard: ten
     // in all. The exact event set is pinned so a new listener
     // cannot slip in under a bare count.
+    // 2026-12-20 Step 213 re-baseline: the reconnect overlay
+    // binds disconnect + connect (self drop/return),
+    // pool:playerDisconnected (opponent notice) and one
+    // loop bind over pool:shotResult/pool:turnChanged (proof
+    // the opponent is back) - all inside the same
+    // terminalBound guard, still no tournament event, still
+    // bound once: fourteen binds, fifteen events. The loop
+    // 2026-12-20 Step 214 follow-up: pool:playerReconnectDeadline
+    // (exact grace deadline for the opponent card) bound in the
+    // same guard: fifteen binds, sixteen events.
+    // pair is pinned by its literal array below because the
+    // extraction only sees literal event names.
     const boundEvents = [...main.matchAll(
         /network\.socket\.on\("([^"]+)"/g)]
         .map((m) => m[1]).sort();
     check("V15b the only listeners are the terminal-return pair and the table's own extras",
-        socketBinds === 10 &&
+        socketBinds === 15 &&
         boundEvents.join(",") === [
-            "match:liveMatch", "pool:chatEligibility",
-            "pool:chatText", "pool:emote", "pool:gameOver",
-            "pool:matchVoided", "spectate:joined",
+            "connect", "disconnect", "match:liveMatch",
+            "pool:chatEligibility", "pool:chatText",
+            "pool:emote", "pool:gameOver", "pool:matchVoided",
+            "pool:playerDisconnected",
+            "pool:playerReconnectDeadline", "spectate:joined",
             "spectate:live", "spectate:refused",
             "spectate:watchers"
         ].sort().join(",") &&
+        /for \(const event of \["pool:shotResult", "pool:turnChanged"\]\) \{\s*network\.socket\.on\(event,/.test(main) &&
         main.indexOf('network.socket.on("pool:emote"') > main.indexOf("function bindTerminalReturn()") &&
         main.indexOf('network.socket.on("pool:emote"') < main.indexOf("network.onPaidGameStarted = () => {"),
         `found ${socketBinds}`);

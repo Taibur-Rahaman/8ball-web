@@ -130,7 +130,11 @@ console.log("\nFINE AIM\n");
         /@media \(orientation: landscape\) and \(max-height: 520px\)/.test(src) &&
         /\.p3d-hud--inactive \.p3d-fineaim \{ display: none; \}/.test(src));
     check("17 a failure to build it leaves the game running",
-        /new FineAim\(\{[\s\S]{0,300}\} catch \(error\) \{\s*console\.error\("\[aim\] fine aim failed:"/.test(main));
+        // RE-BASELINED 2026-12-20 (missing screens): the
+        // ball-in-hand overlay mount sits in the same try
+        // after FineAim, so the catch is further away;
+        // intent unchanged - build failure is caught.
+        /new FineAim\(\{[\s\S]{0,1600}\} catch \(error\) \{\s*console\.error\("\[aim\] fine aim failed:"/.test(main));
     check("18 the power bar makes room for it on an upright phone",
         /@media \(orientation: portrait\) and \(max-width: 700px\) \{\s*\.p3d-power \{ height: calc\(100% - 476px\); \}/.test(read("../arenaTheme.js")));
 }

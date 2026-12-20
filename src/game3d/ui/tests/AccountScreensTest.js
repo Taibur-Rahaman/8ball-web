@@ -110,7 +110,7 @@ section("B. forgot password");
     view.open({ email: "pat_99" });
     check("B1 it opens over the page, and a username is not put in the email box",
         doc.body.children.includes(view.element) && view.inputEl.value === "" &&
-        /FORGOT PASSWORD\?/.test(allText(view.element)));
+        /RESET PASSWORD/.test(allText(view.element)));
     view.close();
     view.open({ email: " pat@x.io " });
     check("B2 an address typed on the login is carried over",
@@ -126,7 +126,7 @@ section("B. forgot password");
     const text = allText(view.statusEl);
     check("B4 it sends the trimmed address and says IF an account uses it",
         JSON.stringify(sent) === JSON.stringify(["Patrick@X.io"]) &&
-        /If an account uses Pat•••@X\.io, a reset link is on its way\. It works for 30 minutes\./.test(text), text);
+        /Sent\. If that email has an account, the link is on its way\. It works once, for 30 minutes\./.test(text), text);
     check("B5 and never whether one does",
         !/no account|not found|doesn't exist|does not exist|we found|registered/i.test(allText(view.element)));
     check("B6 the button waits the minute the server waits",
@@ -272,7 +272,7 @@ section("D. verify email");
     await settle();
     check("D2 then says where the code went, and counts down to resend",
         /We sent a 6-digit code to\s+\|\s+pat•••@x\.io/.test(allText(view.leadEl)) &&
-        /Resend code in\s+\|\s+1:00/.test(allText(view.waitEl)) && view.resendButton.style.display === "none",
+        /Send a new code in\s+\|\s+1:00/.test(allText(view.waitEl)) && view.resendButton.style.display === "none",
         allText(view.leadEl) + " / " + allText(view.waitEl));
     check("D3 six numeric boxes, VERIFY off until all six are in",
         view.digitEls.length === 6 && view.digitEls.every((d) => d.getAttribute("inputmode") === "numeric") &&
@@ -306,7 +306,7 @@ section("D. verify email");
     view.open({ email: "patrick@x.io" });
     await settle();
     check("D10 a code sent a moment ago: the page waits the server's 37 seconds",
-        /Resend code in\s+\|\s+0:37/.test(allText(view.waitEl)) && /CONFIRM YOUR EMAIL/.test(allText(view.element)));
+        /Send a new code in\s+\|\s+0:37/.test(allText(view.waitEl)) && /CONFIRM YOUR EMAIL/.test(allText(view.element)));
     clock.t += 38_000;
     view._tick();
     client.send = { ok: true, emailMasked: "pat•••@x.io", expiresInSeconds: 600, resendAfterSeconds: 60 };

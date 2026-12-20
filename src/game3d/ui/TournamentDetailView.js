@@ -522,12 +522,9 @@ export default class TournamentDetailView {
         pill.setAttribute?.("aria-label", "Wallet");
         pill.type = "button";
         const w = this.wallet;
-        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+        if (w && (w.usdt !== undefined)) {
             if (w.usdt !== undefined) {
                 pill.appendChild(el("span", "am u", String(w.usdt)));
-            }
-            if (w.coins !== undefined) {
-                pill.appendChild(el("span", "am", String(w.coins)));
             }
         } else {
             pill.appendChild(el("span", "am", "Wallet"));
@@ -563,7 +560,7 @@ export default class TournamentDetailView {
             }
         });
         head.append(this.backButton,
-            el("h1", "h", "Knockouts"),
+            el("h1", "h", "Bracket"),
             el("span", "f1"), this._walletPill());
 
         // Hero (prototype cut gd): trophy, name + status tag,
@@ -576,13 +573,17 @@ export default class TournamentDetailView {
         titleRow.append(this.titleEl, this.badgeEl);
         heroWords.append(titleRow,
             el("span", "t m",
-                "Knockout bracket. Win every round to take " +
-                "the pool."));
+                "Lose a round and you're out. The winner of " +
+                "the final is paid the pot after the 10% fee."));
         this.statsEl = el("div", "r wr p3d-tdet__stats");
         this.heroEl.append(el("span", "h go", "\u265b"),
             heroWords, this.statsEl);
 
-        this.youEl = el("div", "cut on pad r wr p3d-tdet__you");
+        this.youEl = el("div", "on pad r wr p3d-tdet__you");
+        this.youEl.style.flexDirection = "column";
+        this.youEl.style.alignItems = "stretch";
+        this.youEl.style.minWidth = "0";
+        this.youEl.style.boxSizing = "border-box";
         this.championEl = el("div",
             "cut gd pad c p3d-tdet__champion");
         this.bracketView = new TournamentBracket({
@@ -1068,6 +1069,11 @@ export default class TournamentDetailView {
 
         this.statsEl.replaceChildren();
         this.roundsEl.replaceChildren();
+        if (this.listEl && this.listEl.parentNode) {
+            this.listEl.parentNode.removeChild(this.listEl);
+            this.listEl = null;
+        }
+        if (this.roundsEl) this.roundsEl.style.display = "";
         this.youEl.replaceChildren();
         this.championEl.replaceChildren();
 
@@ -1140,7 +1146,7 @@ export default class TournamentDetailView {
         };
 
         this.statsEl.appendChild(stat(
-            "ENTRY FEE",
+            "ENTRY",
             this.tournament.entryFeeUnits
                 ? formatUsdt(this.tournament.entryFeeUnits)
                 : "FREE"
@@ -1153,7 +1159,7 @@ export default class TournamentDetailView {
         ));
 
         this.statsEl.appendChild(stat(
-            "PLAYERS",
+            "SEATED",
             `${this.tournament.registeredPlayers ?? 0} / ` +
             `${this.tournament.maxPlayers ?? 0}`
         ));
@@ -1278,7 +1284,7 @@ export default class TournamentDetailView {
         }
 
         this.youEl.style.display = "";
-        this.youEl.className = "cut on pad r wr p3d-tdet__you";
+        this.youEl.className = "on pad r wr p3d-tdet__you";
 
         if (!this.joinable) {
 
@@ -1341,7 +1347,7 @@ export default class TournamentDetailView {
             this.you.status === "WITHDRAWN";
 
         this.youEl.className =
-            "cut on pad r wr p3d-tdet__you" +
+            "on pad r wr p3d-tdet__you" +
             (out ? " p3d-tdet__you--out" : "");
 
         // The session's state when there is one - it is the finer
@@ -1772,7 +1778,76 @@ export default class TournamentDetailView {
             players: this.players,
             userId: this._myUserId()
         });
+        this._renderBracketList();
 
+    }
+
+    /** FinalBracket stacked rounds, from the same server
+     *  bracket the tree reads. Status words are read off the
+     *  node (resolved / live) and myMatch (READY) - nothing
+     *  about who may play is inferred here. */
+    _renderBracketList() {
+        const el = (t, c, x) => this._el(t, c, x);
+        if (this.listEl && this.listEl.parentNode) {
+            this.listEl.parentNode.removeChild(this.listEl);
+        }
+        this.listEl = null;
+        const bracket = this.bracket;
+        if (!bracket || !Array.isArray(bracket.matches) ||
+                !bracket.matches.length || !this.roundsEl ||
+                !this.roundsEl.parentNode) {
+            return;
+        }
+        const total = Number(bracket.rounds) ||
+            Math.max(...bracket.matches.map((m) => m.round || 1));
+        const me = this._myUserId();
+        const name = (id) => !id ? "Winner to come"
+            : id === me ? "You"
+            : (this.players.find((pl) => pl.userId === id) || {})
+                .username || "Player";
+        const list = el("div", "c p3d-tdet__list");
+        list.style.minWidth = "0";
+        for (let round = 1; round <= total; round += 1) {
+            const nodes = bracket.matches
+                .filter((m) => m.round === round);
+            if (!nodes.length) continue;
+            const sec = el("div", "sec");
+            sec.appendChild(el("span", "h",
+                roundLabel(round, total)));
+            list.appendChild(sec);
+            const box = el("div", "lst");
+            for (const node of nodes) {
+                const mine = me &&
+                    (node.playerA === me || node.playerB === me);
+                const status = node.resolved ? "DONE"
+                    : node.live === true ||
+                        node.status === "PLAYING" ||
+                        node.status === "IN_PROGRESS" ? "PLAYING"
+                    : mine && this.myMatch &&
+                        this.myMatch.tournamentMatchId === node.id
+                        ? "READY" : "WAITING";
+                const row = el("div",
+                    "li p3d-tdet__list-row" +
+                    (mine ? " me" : ""));
+                row.style.minWidth = "0";
+                const who = el("span", "f1 nm",
+                    `${name(node.playerA)} v ${name(node.playerB)}`);
+                who.style.overflowWrap = "anywhere";
+                row.append(who,
+                    el("span", "tg k", status));
+                box.appendChild(row);
+            }
+            list.appendChild(box);
+        }
+        this.listEl = list;
+        if (typeof this.roundsEl.parentNode.insertBefore ===
+                "function") {
+            this.roundsEl.parentNode.insertBefore(
+                list, this.roundsEl.nextSibling);
+        } else {
+            this.roundsEl.parentNode.appendChild(list);
+        }
+        this.roundsEl.style.display = "none";
     }
 
 }

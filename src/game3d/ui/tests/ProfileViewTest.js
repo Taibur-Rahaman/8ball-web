@@ -120,8 +120,9 @@ section("B. a loaded profile renders the server's figures");
     // Owner order 2026-12-11: the UID is VISIBLE on the profile.
     check("B13 the player's own UID renders, labelled",
         Boolean(view.uidEl) &&
-        view.uidEl.textContent === "UID: me-1" &&
-        text.includes("UID: me-1"));
+        // Step214: UID once (was duplicated), Copy label beside.
+        text.split("UID: me-1").length === 2 &&
+        text.includes("Copy"));
 }
 
 // ============================================================
@@ -216,18 +217,20 @@ section("D. match history");
 
     const first = allText(rows[0]);
 
-    check("D2 the win is labelled", first.includes("WIN"));
+    check("D2 the win is labelled WON (Final design)", first.includes("WON"));
     check("D3 the opponent is named",
         first.includes("PlayerTwo"));
-    check("D4 the stake renders",
-        first.includes(formatUsdt(10_000_000)));
+    // Final design: a win shows pot minus the 10% fee
+    // (20 USDT pot -> +18 USDT), not the entry stake.
+    check("D4 the design prize figure renders",
+        first.includes("+" + formatUsdt(18_000_000)));
     check("D5 the rating change is signed",
         first.includes("+16"));
     check("D6 the XP earned renders", first.includes("+132"));
 
     const second = allText(rows[1]);
 
-    check("D7 the loss is labelled", second.includes("LOSS"));
+    check("D7 the loss is labelled LOST (Final design)", second.includes("LOST"));
     check("D8 a negative delta keeps its sign",
         second.includes("-18"), second);
     check("D9 the losing row still shows XP",

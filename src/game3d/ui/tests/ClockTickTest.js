@@ -67,9 +67,12 @@ check("B4 the app plays it through the game's sound engine", /gameplay\.hud\.onC
 // recheck (presentationTimer, 250 ms, only while a switch
 // is deferred). The clock tick still adds no timer of its
 // own; any second interval fails here.
+// RE-BASELINED 2026-12-20 (missing screens): second
+// interval is the ball-in-hand overlay poll, not clock.
 check("B5 no timer was added for it",
-    (main.match(/setInterval/g) || []).length === 1 &&
-    /presentationTimer = setInterval/.test(main));
+    (main.match(/setInterval/g) || []).length === 2 &&
+    /presentationTimer = setInterval/.test(main) &&
+    /bihTimer = setInterval/.test(main));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

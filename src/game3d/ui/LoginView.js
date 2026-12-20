@@ -233,7 +233,10 @@ const CSS = `
     color: #B9BFB4;
 }
 .p3d-login__forgot:hover { color: #C6FF5A; }
+.p3d-login__switch .p3d-login__link { margin-left: 6px; }
 .p3d-login__switch {
+    display: flex; justify-content: center; gap: 6px;
+    flex-wrap: wrap;
     margin-top: 10px;
     font-size: clamp(11px, 0.95vw, 13px);
     opacity: 0.85;
@@ -497,6 +500,11 @@ export default class LoginView {
         setVar(this.titleEl, "--z", "2.8em");
         titleRow.append(this.titleEl, demoTag(doc));
         card.appendChild(titleRow);
+        // FinalSignInP/L sub-line (design copy).
+        this.subtitleEl = el("p", "t sm m p3d-login__subtitle",
+            "Sign in to play 8-ball for USDT against " +
+            "real players.");
+        card.appendChild(this.subtitleEl);
 
         // A real <form> so Enter submits, and semantic input
         // types so password managers and mobile keyboards behave.
@@ -536,8 +544,14 @@ export default class LoginView {
 
         this.messageEl = el("div", "p3d-login__msg", "");
 
+        const idLabel = el("label", "p3d-field__label",
+            "Username or email");
+        const pwLabel = el("label", "p3d-field__label",
+            "Password");
         this.form.append(
+            idLabel,
             this.identifierInput,
+            pwLabel,
             this.passwordInput,
             this.forgotButton,
             this.submitButton
@@ -629,7 +643,8 @@ export default class LoginView {
         this.regConfirmInput.name = "confirm-password";
         this.regConfirmInput.autocomplete = "new-password";
 
-        const usernameField = field("username", "Username",
+        const usernameField = field("username",
+            "Username \u00b7 shown to other players",
             this.regUsernameInput, "3-30 letters, numbers or _");
         const emailField = field("email", "Email", this.regEmailInput);
         const passwordField = field("password", "Password",
@@ -683,7 +698,9 @@ export default class LoginView {
         const ageLabel = el("label", "p3d-check");
         ageLabel.setAttribute("for", "p3d-reg-age");
         ageLabel.append(this.regAgeInput,
-            el("span", "p3d-check__text", "I'm 18 or older"));
+            el("span", "p3d-check__text",
+                "I\u2019m 18 or older, and playing for real " +
+                "money is legal where I live."));
 
         const ageError = el("div", "p3d-field__error", "");
         ageError.setAttribute("id", "p3d-reg-age-error");
@@ -776,7 +793,8 @@ export default class LoginView {
         }
 
         const sec = el("div", "sec");
-        sec.appendChild(el("span", "lb", "or use your email"));
+        this.orLabel = el("span", "lb", "or use email");
+        sec.appendChild(this.orLabel);
         this.socialEl.appendChild(sec);
 
         // ---- the switch between the two ----
@@ -797,8 +815,10 @@ export default class LoginView {
         if (this.titleEl) this.titleEl.textContent = "Sign in";
 
         const terms = el("p", "t sm m",
-            "18+ only. By continuing you accept the terms " +
-            "and the fair play rules.");
+            "18 and over only. Matches are played for " +
+            "real USDT. Google and Facebook only tell us " +
+            "your name and email; we never post for you.");
+        this.termsEl = terms;
 
         card.append(
             this.socialEl,
@@ -1160,10 +1180,18 @@ export default class LoginView {
             return;
         }
         this.mode = "register";
-        if (this.titleEl) this.titleEl.textContent = "Create account";
+        if (this.titleEl) this.titleEl.textContent =
+            "Create your account";
+        if (this.subtitleEl) this.subtitleEl.textContent =
+            "We\u2019ll email a code to confirm your address. " +
+            "Withdrawals need a confirmed email.";
+        if (this.orLabel) this.orLabel.textContent = "or with email";
+        if (this.termsEl) this.termsEl.textContent =
+            "18 and over only. By continuing you accept " +
+            "the terms and the fair play rules.";
         this._swapForms(this.form, this.registerForm);
-        this.switchText.textContent = "Already have an account? ";
-        this.switchButton.textContent = "Sign in";
+        this.switchText.textContent = "";
+        this.switchButton.textContent = "I already have an account";
         this._setMessage("", "");
     }
 
@@ -1192,7 +1220,16 @@ export default class LoginView {
         // opens create-account next.
         this._showPasswords(false);
         this._swapForms(this.registerForm, this.form);
-        this.switchText.textContent = "New here? ";
+        if (this.titleEl) this.titleEl.textContent = "Sign in";
+        if (this.subtitleEl) this.subtitleEl.textContent =
+            "Sign in to play 8-ball for USDT against " +
+            "real players.";
+        if (this.orLabel) this.orLabel.textContent = "or use email";
+        if (this.termsEl) this.termsEl.textContent =
+            "18 and over only. Matches are played for " +
+            "real USDT. Google and Facebook only tell us " +
+            "your name and email; we never post for you.";
+        this.switchText.textContent = "New here?";
         this.switchButton.textContent = "Create an account";
         this._setMessage("", "");
     }

@@ -6,6 +6,7 @@ import CueShop from "./CueShop.js";
 import RewardsView from "./RewardsView.js";
 import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
+import { slotUrl } from "./branding.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
@@ -111,12 +112,22 @@ const CSS = `
 .p3d-avatars__cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .p3d-avatars__choice--locked { filter: grayscale(1); opacity: 0.45; cursor: default; }
 .p3d-avatars__how { font-size: 10px; line-height: 1.25; text-align: center; opacity: 0.72; }
-.p3d-badges__shelf { display: flex; gap: 8px; margin-top: 8px; min-height: 34px; }
-.p3d-badges__slot {
-    width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
+.p3d-badges__shelf { margin-top: 8px; }
+.px .p3d-badges__slot {
+    /* Step214: legacy 34px box + proto .pad (1.2em) clipped
+       "Empty slot" to "mpt slo" at proto font sizes. */
+    width: auto; height: auto; min-height: 5.2em;
+    padding: .8em .6em; border-radius: 10px;
     border: 1px dashed rgba(255, 255, 255, 0.22);
     display: flex; align-items: center; justify-content: center;
+    text-align: center; overflow-wrap: break-word;
 }
+.px .p3d-profile__uid { flex-wrap: wrap; row-gap: .3em;
+    max-width: 100%; text-align: left; }
+.px .p3d-profile__uid .p3d-profile__uid-text {
+    min-width: 0; overflow-wrap: anywhere; }
+.px .p3d-profile__uid .p3d-profile__copy {
+    flex: none; white-space: nowrap; }
 .p3d-badges__slot--filled { border-style: solid; border-color: rgba(233, 200, 119, 0.55); }
 .p3d-badges__grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
@@ -525,7 +536,18 @@ export default class ProfileView {
 
     /** Wallet pill figures from the shell (server text). */
     setBalances(balances = {}) {
+        this._balances = balances || {};
         if (this._page) this._page.setBalances(balances);
+        if (this.walletTileSubEl) {
+            this.walletTileSubEl.textContent =
+                this._walletTileSub();
+        }
+    }
+
+    _walletTileSub() {
+        const usdt = this._balances && this._balances.usdt;
+        return typeof usdt === "string" && usdt
+            ? usdt : "USDT \u00b7 deposit soon";
     }
 
     /**
@@ -739,6 +761,12 @@ export default class ProfileView {
         const left = el("div", "c");
         const right = el("div", "c");
         left.appendChild(this._buildIdentity(p));
+        // Final design (Sir): Season Pass lives in Profile,
+        // under identity, then the action grid.
+        left.appendChild(this._buildSeasonPass(p));
+        if (typeof this.onNavigate === "function") {
+            left.appendChild(this._buildActionGrid());
+        }
         right.appendChild(this._buildStats(p));
         // Step 213: the dedicated Your game / All matches
         // pages (design artboards 90-103). Rendered only
@@ -835,12 +863,15 @@ export default class ProfileView {
             this.uidEl.type = "button";
             setVar(this.uidEl, "--g", ".4em");
             this.uidEl.style.alignSelf = "flex-start";
-            const uidText = el("span", null, `UID: ${uid}`);
-            // uidEl.textContent stays the labelled UID for readers
-            // that take it plain; children carry the copy icon.
-            this.uidEl.textContent = `UID: ${uid}`;
+            const uidText = el("span",
+                "p3d-profile__uid-text", `UID: ${uid}`);
+            // Step214: setting uidEl.textContent AND appending
+            // uidText rendered the UID twice. Label for
+            // readers is the aria-label; visible text once.
+            this.uidEl.setAttribute?.("aria-label",
+                `Copy UID ${uid}`);
             this.uidEl.append(uidText, svgIcon(this.doc, "copy", 13),
-                el("span", "lm", "Copy"));
+                el("span", "lm p3d-profile__copy", "Copy"));
             this.uidEl.addEventListener("click", async () => {
                 try {
                     await navigator.clipboard.writeText(uid);
@@ -1375,6 +1406,119 @@ export default class ProfileView {
 
     }
 
+
+    /** Season Pass card (Final Profile): real rank/rating
+     *  progress only - tier rewards live on Seasons. */
+    _buildSeasonPass(p) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const rank = (p.rank && p.rank.rank)
+            ? p.rank.rank
+            : RankManager.rankFor(p.rating);
+        const next = p.rank && p.rank.next;
+        const progress = p.rank &&
+            Number.isFinite(p.rank.progress)
+            ? Math.max(0, Math.min(1, p.rank.progress))
+            : null;
+        const card = el(
+            typeof this.onNavigate === "function"
+                ? "button" : "div",
+            "cut on pad c p3d-profile__season");
+        if (card.tagName === "BUTTON" ||
+            typeof this.onNavigate === "function") {
+            card.type = "button";
+            card.setAttribute?.("data-nav", "seasons");
+            card.setAttribute?.("aria-label",
+                "Season Pass, open seasons");
+            card.addEventListener("click",
+                () => this.onNavigate("seasons"));
+        }
+        card.style.textAlign = "left";
+        card.style.width = "100%";
+        const head = el("span", "r sb");
+        const title = el("span", "h", "SEASON PASS");
+        title.style.setProperty?.("--z", "2em");
+        head.appendChild(title);
+        const shieldUrl = slotUrl("icon-season-pass-shield");
+        if (shieldUrl) {
+            const img = el("img", "p3d-profile__season-art");
+            img.setAttribute?.("src", shieldUrl);
+            img.setAttribute?.("alt", "");
+            img.setAttribute?.("data-brand-slot",
+                "icon-season-pass-shield");
+            img.style.width = "4.6em";
+            img.style.height = "3.6em";
+            img.style.objectFit = "contain";
+            img.onerror = () => { img.style.display = "none"; };
+            head.appendChild(img);
+        }
+        card.appendChild(head);
+        const tierRow = el("span", "r");
+        tierRow.style.gap = ".6em";
+        tierRow.append(
+            el("span", "tg g", String(rank.name || "—")
+                .toUpperCase()),
+            el("span", "t m",
+                `Rating ${p.rating ?? "—"}`));
+        card.appendChild(tierRow);
+        card.appendChild(el("span", "t m",
+            "Earn XP from matches and the daily spin."));
+        if (progress !== null) {
+            const bar = el("span", "br flat p3d-bar");
+            bar.style.display = "block";
+            const fill = el("i", "p3d-bar__fill");
+            fill.style.width =
+                `${Math.round(progress * 100)}%`;
+            bar.appendChild(fill);
+            card.appendChild(bar);
+            if (next && Number.isFinite(
+                    p.rank.pointsToNext)) {
+                card.appendChild(el("span", "t sm m",
+                    `${p.rank.pointsToNext} rating to ` +
+                    `${next.name}`));
+            }
+        }
+        return card;
+    }
+
+    /** Final Profile action grid: real destinations only. */
+    _buildActionGrid() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const grid = el("div",
+            "gd2 p3d-profile__actions");
+        grid.style.setProperty?.("--m", "9.5em");
+        grid.style.setProperty?.("--g", ".6em");
+        this.actionButtons = {};
+        for (const [id, label, sub] of [
+            ["friends", "INVITE", "Friends & invites"],
+            ["shop", "CUES", "Your cue collection"],
+            ["wallet", "WALLET", null],
+            ["fair-play", "FAIR PLAY", "How it is judged"],
+            ["limits", "LIMITS", "Time and spend"],
+            ["settings", "SETTINGS", "Account"]
+        ]) {
+            const tile = el("button",
+                "cut pad c p3d-profile__action");
+            tile.type = "button";
+            tile.setAttribute?.("data-nav", id);
+            tile.style.textAlign = "left";
+            tile.style.minHeight = "44px";
+            const title = el("span", "h", label);
+            title.style.setProperty?.("--z", "1.5em");
+            const subEl = el("span", "t sm m",
+                id === "wallet"
+                    ? this._walletTileSub() : sub);
+            if (id === "wallet") {
+                this.walletTileSubEl = subEl;
+            }
+            tile.append(title, subEl);
+            tile.addEventListener("click",
+                () => this.onNavigate(id));
+            this.actionButtons[id] = tile;
+            grid.appendChild(tile);
+        }
+        return grid;
+    }
+
     _buildStats(p) {
 
         const el = (t, c, x) => this._el(t, c, x);
@@ -1499,7 +1643,7 @@ export default class ProfileView {
         const row = el("div", "li p3d-history__row");
 
         const resultTag = protoTag(this.doc,
-            won ? "WIN" : "LOSS", won ? "l" : "m");
+            won ? "WON" : "LOST", won ? "l" : "m");
         resultTag.className += " p3d-history__result " +
             `p3d-history__result--${won ? "win" : "loss"}`;
         row.appendChild(resultTag);
@@ -1522,9 +1666,18 @@ export default class ProfileView {
 
         const amount = el("span", `am ${won ? "u" : ""} ` +
             "p3d-history__stake");
-        amount.append(protoIcon(this.doc, "coin"),
-            el("span", null,
-                formatUsdt(match.entryFeeUnits ?? 0)));
+        // Design figure: winner gets pot minus the 10% fee;
+        // a loss shows the entry that was paid. Only from
+        // server pot/entry fields, never guessed.
+        const amountText = won &&
+                Number.isFinite(match.potUnits)
+            ? `+${formatUsdt(Math.round(
+                match.potUnits * 0.9))}`
+            : won
+                ? formatUsdt(match.entryFeeUnits ?? 0)
+                : `entry ${formatUsdt(
+                    match.entryFeeUnits ?? 0)}`;
+        amount.appendChild(el("span", null, amountText));
         row.appendChild(amount);
 
         return row;

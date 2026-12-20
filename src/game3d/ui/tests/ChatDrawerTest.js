@@ -158,6 +158,23 @@ await drawer.profileAction("challenge");
 check("E4 CHALLENGE wired and closes drawer",
     calls.some((c) => c[0] === "challenge" && c[1] === "Rafi") && !drawer.isOpen);
 
+// Step214 shared wiring: a World name tap carries the
+// message's real rating + body into the profile card meta.
+drawer.open("world");
+{
+    const node = drawer.worldView._messageNode({
+        id: "m-tap", kind: "message", username: "Rafi",
+        body: "good game", rating: 1450,
+        createdAt: "2026-12-20T10:00:00Z"
+    });
+    const nameBtn = findByClass(node, "p3d-chat__name")[0];
+    nameBtn.click();
+    check("E6 name tap passes rating + message to card",
+        drawer.profileName.textContent === "Rafi" &&
+        drawer.profileMeta.textContent.includes("Rating 1,450") &&
+        drawer.profileMeta.textContent.includes("good game"));
+}
+
 drawer.setLobbyVisible(false);
 check("E5 leaving lobby hides bar + drawer",
     !drawer.barElement.className.includes("--show") && !drawer.isOpen);

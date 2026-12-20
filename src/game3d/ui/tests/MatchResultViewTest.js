@@ -190,7 +190,7 @@ section("B. a win");
 
     const text = allText(view.element);
 
-    check("B1 the verdict is VICTORY", text.includes("VICTORY"));
+    check("B1 the verdict is YOU WON", text.includes("YOU WON"));
 
     check("B2 it is styled as a win",
         view.verdictEl.className.includes("--win"));
@@ -200,7 +200,7 @@ section("B. a win");
 
     // Decision 12 re-baseline: the result card masks the opponent.
     check("B4 the opponent is named masked",
-        text.includes("vs Pla###") && !text.includes("PlayerTwo"));
+        text.includes("Pla###") && !text.includes("PlayerTwo"));
 
     check("B5 the stake renders",
         text.includes(formatUsdt(10_000_000)));
@@ -251,13 +251,13 @@ section("C. a loss");
 
     const text = allText(view.element);
 
-    check("C1 the verdict is DEFEAT", text.includes("DEFEAT"));
+    check("C1 the verdict is LOSS", text.includes("LOSS"));
 
     check("C2 it is styled as a loss",
         view.verdictEl.className.includes("--loss"));
 
     check("C3 the opponent is the winner, named masked",
-        text.includes("vs Pla###") && !text.includes("PlayerTwo"));
+        text.includes("Pla###") && !text.includes("PlayerTwo"));
 
     check("C4 the rating movement is the loser's",
         view.ratingEl.textContent === "1374 → 1356",
@@ -299,7 +299,7 @@ section("D. nothing is calculated client-side");
     const text = allText(view.element);
 
     check("D1 it still renders the verdict",
-        text.includes("VICTORY"));
+        text.includes("YOU WON"));
 
     check("D2 no rating movement is invented",
         !view.ratingEl && !view.deltaEl);
@@ -375,8 +375,8 @@ section("E. buttons use the existing paths");
         Boolean(view.playAgainButton) && Boolean(view.lobbyButton));
 
     check("E2 they are labelled",
-        view.playAgainButton.textContent === "PLAY AGAIN" &&
-        view.lobbyButton.textContent === "RETURN TO LOBBY");
+        view.playAgainButton.textContent === "REMATCH" &&
+        view.lobbyButton.textContent === "BACK TO TABLES");
 
     view.playAgainButton.click();
 
@@ -410,7 +410,7 @@ section("E. buttons use the existing paths");
     named.show(settled(ME));
 
     check("E7 PLAY AGAIN carries the entry the lobby names",
-        named.playAgainButton.textContent === "PLAY AGAIN \u00b7 1 USDT",
+        named.playAgainButton.textContent === "REMATCH \u00b7 1 USDT",
         named.playAgainButton.textContent);
 
     check("E8 and the table is named above the buttons",
@@ -435,14 +435,14 @@ section("E. buttons use the existing paths");
     nothing.show(settled(ME));
 
     check("E12 with nothing to replay it is a plain PLAY AGAIN, no table line",
-        nothing.playAgainButton.textContent === "PLAY AGAIN" &&
+        nothing.playAgainButton.textContent === "REMATCH" &&
         nothing.tableEl.style.display === "none");
 
     const broken = make({ playAgainInfo: () => { throw new Error("lobby gone"); } });
 
     check("E13 a lobby that throws cannot stop the card",
         broken.show(settled(ME)) === true &&
-        broken.playAgainButton.textContent === "PLAY AGAIN");
+        broken.playAgainButton.textContent === "REMATCH");
 
     // Amounts grouped like the HUD and the lobby: 1,843.2 not 1843.2.
     const big = make();
@@ -484,7 +484,7 @@ section("F. no private data is rendered");
         !text.includes("987654321"));
 
     check("F4 the legitimate figures still render",
-        text.includes("VICTORY") && text.includes("1372"));
+        text.includes("YOU WON") && text.includes("1372"));
 
     const source = await (await import("node:fs/promises"))
         .readFile(
@@ -512,7 +512,7 @@ section("G. repeated and mobile-safe");
     const text = allText(view.element);
 
     check("G1 a second result replaces the first",
-        text.includes("DEFEAT") && !text.includes("VICTORY"));
+        text.includes("LOSS") && !text.includes("YOU WON"));
 
     check("G2 buttons are not stacked",
         findByClass(view.element, "p3d-result__buttons").length === 1);
@@ -591,7 +591,7 @@ const ETA_CLAIM =
         text.includes("SETTLEMENT PENDING"));
 
     check("H9 the authoritative winner is still shown",
-        text.includes("VICTORY"));
+        text.includes("YOU WON"));
 
     check("H10 and is styled as a win",
         view.verdictEl.className.includes("--win"));
@@ -640,7 +640,7 @@ const ETA_CLAIM =
     const text = allText(view.element);
 
     check("H20 the loser sees the verdict",
-        text.includes("DEFEAT") && !text.includes("VICTORY"));
+        text.includes("LOSS") && !text.includes("YOU WON"));
 
     check("H21 the loser is also told settlement is pending",
         text.includes("SETTLEMENT PENDING"));
@@ -766,8 +766,11 @@ const ETA_CLAIM =
         /payload\.settled !== true && !acceptsResult\(payload\)/
             .test(handler), handler.slice(0, 200));
 
+    // Step 214 re-baseline: the gate is acceptsResult, then
+    // showResult() reaches the card (loss care may replace it
+    // on a real third loss; wins/pending go straight there).
     check("H38 the handler still reaches the result card",
-        /acceptsResult\(payload\) &&\s*matchResultView\.show\(payload\)/
+        /acceptsResult\(payload\)\) \{[\s\S]{0,400}matchResultView\.show\(payload\)/
             .test(handler));
 }
 

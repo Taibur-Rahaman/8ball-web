@@ -1318,8 +1318,9 @@ section("I. the 1v1 card is untouched");
     check("I2 it still shows STAKE and PRIZE",
         /"STAKE"/.test(resultSrc) && /"PRIZE"/.test(resultSrc));
 
-    check("I3 it still has PLAY AGAIN",
-        /"PLAY AGAIN"/.test(resultSrc));
+    // RE-BASELINED 2026-12-20 (batch C FinalWin): REMATCH.
+    check("I3 it still has REMATCH",
+        /"REMATCH"/.test(resultSrc));
 
     check("I4 it knows nothing about tournaments",
         !/tournament/i.test(resultSrc),

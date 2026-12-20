@@ -19,7 +19,7 @@
 const STYLE_ID = "pool3d-pagenav-style";
 
 /** The space a page keeps free at its bottom for the menu. */
-export const PAGE_NAV_HEIGHT = 60;
+export const PAGE_NAV_HEIGHT = 70;
 
 const CSS = `
 .p3d-pagenav {
@@ -27,62 +27,125 @@ const CSS = `
     left: 0; right: 0; bottom: 0;
     z-index: 40;
     display: none;
-    justify-content: space-around;
-    align-items: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+    align-items: end;
     gap: 2px;
-    padding: 6px max(4px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
-    background: rgba(7, 9, 6, 0.97);
-    border-top: 1px solid rgba(198, 255, 90, 0.22);
+    height: calc(70px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    padding: 0 6px calc(8px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgba(198,255,90,0.28);
+    background: linear-gradient(180deg, #10180C 0%, #070906 100%);
+    box-shadow: 0 -10px 26px rgba(0,0,0,0.5);
+    font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif;
 }
-.p3d-pagenav--show { display: flex; }
+.p3d-pagenav--show { display: grid; }
 .p3d-pagenav__item {
-    flex: 1 1 0;
+    position: relative;
+    min-height: 56px;
     min-width: 0;
-    max-width: 120px;
-    min-height: 48px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
     padding: 0;
     border: 0;
     background: none;
     cursor: pointer;
-    color: rgba(237, 239, 232, 0.6);
-    font: 700 9.5px/1 "Barlow Condensed", "Barlow", system-ui, sans-serif;
+    color: #A9B2A2;
+    font: 700 12px/1 "Barlow Condensed", "Barlow", system-ui, sans-serif;
     letter-spacing: 0.06em;
+    text-transform: uppercase;
     -webkit-tap-highlight-color: transparent;
+    transition: transform .16s cubic-bezier(.3,1.6,.5,1);
 }
-.p3d-pagenav__item::before {
-    content: ""; width: 18px; height: 3px; border-radius: 2px; background: transparent;
-}
-.p3d-pagenav__icon { width: 23px; height: 23px; display: block; }
+.p3d-pagenav__item:active { transform: scale(.96); transition-duration: .06s; }
+.p3d-pagenav__icon { width: 24px; height: 24px; display: block; flex: none; }
 .p3d-pagenav__icon svg { width: 100%; height: 100%; display: block; }
 .p3d-pagenav__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p3d-pagenav__item--current { color: #C6FF5A; cursor: default; }
-.p3d-pagenav__item--play { color: #0B0F05; }
-.p3d-pagenav__item--play .p3d-pagenav__icon {
-    width: 44px; height: 44px; margin-top: -22px;
-    padding: 9px; box-sizing: border-box;
-    background: #C6FF5A; color: #0B0F05;
-    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px),
-        calc(100% - 10px) 100%, 0 100%, 0 10px);
-    filter: drop-shadow(0 4px 10px rgba(198,255,90,.35)); }
-.p3d-pagenav__item--play .p3d-pagenav__label {
-    color: #C6FF5A; font-size: 11px; }
-.p3d-pagenav__item--play::before { display: none; }
+.p3d-pagenav__item--play {
+    z-index: 2;
+    align-self: end;
+    margin-top: -20px;
+    height: 70px;
+    min-height: 70px;
+    border-radius: 16px 16px 12px 12px;
+    background: linear-gradient(180deg, #E6FFA0 0%, #C6FF5A 40%, #9BE22D 100%);
+    color: #0A1205;
+    box-shadow: 0 0 22px rgba(198,255,90,0.5), inset 0 1px 0 rgba(255,255,255,0.6), 0 4px 0 #5E8A1C;
+    gap: 1px;
+    font-style: italic;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: 0.02em;
+}
+.p3d-pagenav__item--play .p3d-pagenav__icon { width: 26px; height: 26px; }
+.p3d-pagenav__item--play.p3d-pagenav__item--current { color: #0A1205; }
+.p3d-pagenav__item:focus-visible { outline: 2px solid #C6FF5A; outline-offset: -2px; border-radius: 8px; }
+@media (orientation: landscape) {
+    .p3d-pagenav {
+        height: calc(50px + env(safe-area-inset-bottom, 0px));
+        padding: 0 60px calc(4px + env(safe-area-inset-bottom, 0px));
+    }
+    .p3d-pagenav__item { min-height: 44px; flex-direction: row; gap: 7px; }
+    .p3d-pagenav__item--play {
+        margin-top: -10px;
+        height: 54px;
+        min-height: 54px;
+        flex-direction: row;
+        gap: 8px;
+        font-size: 22px;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
     .p3d-pagenav * { transition: none !important;
         animation: none !important; } }
-.p3d-pagenav__item--current::before { background: #C6FF5A; }
-.p3d-pagenav__item--current .p3d-pagenav__icon { filter: drop-shadow(0 0 6px rgba(198, 255, 90, 0.45)); }
-.p3d-pagenav__item:focus-visible { outline: 2px solid #C6FF5A; outline-offset: -2px; border-radius: 8px; }
-@media (min-width: 900px) {
-    .p3d-pagenav { justify-content: center; gap: 18px; }
-    .p3d-pagenav__item { font-size: 11px; }
-}
 `;
+
+
+/**
+ * Step 214 live-fail: cut a page short by the tab bar so
+ * the bar never covers its last row. Proto pages
+ * (.ly.pg: Trust/Profile/Shop/...) are flex columns whose
+ * FIRST child is the header (.pt), not a card - the old
+ * inline main3d code set that header's min-height to
+ * 100%, squeezing the scrolling body to a sliver (blank
+ * Trust screens wide PC, Report send unreachable).
+ * Only a real card child gets the min/max-height tweak;
+ * a proto header gets any stale inline tweak cleared.
+ */
+export function applyPageNavInset(element) {
+    if (!element || !element.style) return false;
+    // +20: raised PLAY extends above the bar (portrait
+    // margin-top:-20px); page foot/last row must clear it.
+    const room =
+        `calc(${PAGE_NAV_HEIGHT + 20}px + env(safe-area-inset-bottom, 0px))`;
+    element.style.bottom = room;
+    element.style.height = "auto";
+    const first = element.firstElementChild || null;
+    if (!first || !first.style) return true;
+    const cls = String(first.className || "");
+    const isCard = /(^|\s)(p3d-over__card|p3d-panel)(\s|$)/.test(cls);
+    if (!isCard) {
+        // Header (or any non-card): undo the old squeeze.
+        if (first.style.minHeight === "100%") {
+            first.style.minHeight = "";
+        }
+        if (first.style.maxHeight === "100%") {
+            first.style.maxHeight = "";
+        }
+        return true;
+    }
+    first.style.maxHeight = "100%";
+    if (typeof getComputedStyle === "function") {
+        const min = getComputedStyle(first).minHeight;
+        if (min !== "0px" && min !== "auto") {
+            first.style.minHeight = "100%";
+        }
+    }
+    return true;
+}
 
 /**
  * Step 213 (Final design tab bar): Leaderboard / Shop /
@@ -92,11 +155,11 @@ const CSS = `
  * still carries the long tail via the home menu button.
  */
 export const PAGE_NAV_ITEMS = Object.freeze([
-    Object.freeze({ id: "leaderboard", label: "LEADERBOARD" }),
-    Object.freeze({ id: "shop", label: "SHOP" }),
+    Object.freeze({ id: "leaderboard", label: "Ranks" }),
+    Object.freeze({ id: "shop", label: "Shop" }),
     Object.freeze({ id: "play", label: "PLAY" }),
-    Object.freeze({ id: "clubs", label: "CLUBS" }),
-    Object.freeze({ id: "profile", label: "PROFILE" })
+    Object.freeze({ id: "clubs", label: "Clubs" }),
+    Object.freeze({ id: "profile", label: "Profile" })
 ]);
 
 function ensureStyle(doc) {

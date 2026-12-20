@@ -51,6 +51,7 @@ import TournamentClient
     from "../../network/TournamentClient.js";
 import PreferencesClient
     from "../../network/PreferencesClient.js";
+import { slotUrl } from "./branding.js";
 
 const money = (units) => Number.isSafeInteger(units)
     ? formatUsdt(units, { group: true }) : "—";
@@ -187,6 +188,18 @@ export default class ProtoPopups {
 
     ic(name, size) {
         return protoIcon(this.doc, this.icons, name, size);
+    }
+
+    /** Design image via branding slot (admin-overridable). */
+    img(slot, style = {}) {
+        const node = this.el("img", null, null, {
+            attrs: { src: slotUrl(slot) || "", alt: "",
+                "aria-hidden": "true" },
+            style
+        });
+        node.setAttribute?.("data-brand-slot", slot);
+        node.onerror = () => { node.style.display = "none"; };
+        return node;
     }
 
     btn(label, onClick, tone = "", opts = {}) {
@@ -1381,9 +1394,6 @@ export default class ProtoPopups {
         entry.local = { venue: selected, size };
         const venue = venues[selected] || {};
         const short = this._shortfall(venue.entryUnits || 0);
-        const thumb = this.el("i", "vn", null,
-            { style: { "--s": "14em" } });
-        if (venue.artSvg) thumb.innerHTML = venue.artSvg;
         const formatWords = {
             2: "2X: 1 on 1, 2 players.",
             4: "4X: Knockout, 4 players, winner takes the pot.",
@@ -1391,87 +1401,173 @@ export default class ProtoPopups {
             16: "16X: Knockout, 16 players, winner takes " +
                 "the pot."
         };
-        const body = this.el("div", "two", [
-            this.el("div", "lst scy", venues.map((v, i) =>
-                this.el("button",
-                    "li" + (i === selected ? " me" : ""), [
-                        this.el("span", "rk", String(i + 1), {
-                            style: {
-                                fontSize: "1.5em", width: "1.8em"
-                            }
-                        }),
-                        this.el("span", "nm f1",
-                            v.short || v.name),
-                        this.el("span", "am u", [
-                            this.ic("coin", 1.6),
-                            this.el("span", null, v.entryText)
-                        ], { style: { "--z": "1.4em" } })
-                    ], {
-                        type: "button",
-                        style: {
-                            minHeight: "4em",
-                            padding: ".4em .8em"
-                        },
-                        on: {
-                            click: () => {
-                                entry.local.venue = i;
-                                this.refresh();
-                            }
-                        }
-                    })),
-                { style: { maxHeight: "34em" } }),
-            this.el("div", "c", [
-                this.el("div", "cut on pad r", [
-                    thumb,
-                    this.el("div", "c f1", [
-                        this.el("span", "lb",
-                            `Tier ${selected + 1} of ` +
-                            `${venues.length || 16}`),
-                        this.el("span", "h", venue.name || "—",
-                            { style: { "--z": "2.2em" } }),
-                        this.el("span", "t sm m",
-                            venue.subtitle || ""),
-                        this.el("span", "r t sm", [
-                            this.el("span", "dot on"),
-                            this.el("span", null,
-                                Number.isFinite(venue.online)
-                                    ? `${venue.online} playing`
-                                    : "— playing")
-                        ], { style: { "--g": ".4em" } })
-                    ], { style: { "--g": ".4em" } })
-                ], { style: { "--g": "1.2em" } }),
-                this.el("div", "c", [
-                    this.el("span", "lb", "Format"),
-                    protoSeg(doc,
-                        [[2, "2X"], [4, "4X"], [8, "8X"],
-                            [16, "16X"]],
-                        size,
-                        (v) => {
-                            entry.local.size = +v;
-                            this.refresh();
-                        }),
-                    this.el("span", "t sm m",
-                        `${formatWords[size]} Call pocket, ` +
-                        "30 second shot clock.")
-                ], { style: { "--g": ".5em" } }),
-                this._payRows(venue.entryUnits || 0, size),
-                short
-                    ? this.el("div", "note",
-                        `Your balance is ${money(short)} ` +
-                        "short for this table.")
+        // Step214 flow order (Sir): mode -> player count
+        // -> venue/table. Player count is step 1 at the
+        // top; the Final Choose-a-table card below it.
+        const playersStep = this.el("div", "c", [
+            this.el("span", "lb", "1 · Players"),
+            protoSeg(doc,
+                [[2, "2X"], [4, "4X"], [8, "8X"], [16, "16X"]],
+                size,
+                (v) => {
+                    entry.local.size = +v;
+                    this.refresh();
+                }),
+            this.el("span", "t sm m",
+                `${formatWords[size]} Call pocket, ` +
+                "30 second shot clock.")
+        ], { style: { "--g": ".5em" } });
+        const VENUE_SLOT = {
+            london: "venue-london-downtown",
+            sydney: "venue-sydney-harbour-lounge",
+            lisbon: "venue-lisbon-summer-club",
+            tokyo: "venue-tokyo-lantern-hall",
+            "las-vegas": "venue-las-vegas-neon-room",
+            jakarta: "venue-jakarta-ring-of-fire",
+            toronto: "venue-toronto-lakeshore-suite",
+            cairo: "venue-cairo-nile-lounge",
+            dubai: "venue-dubai-sky-lounge",
+            shanghai: "venue-shanghai-bund-club",
+            paris: "venue-paris-rooftop-club",
+            rio: "venue-rio-carnival-club",
+            istanbul: "venue-istanbul-bosphorus-hall",
+            venice: "venue-venice-masquerade-hall",
+            monaco: "venue-monaco-riviera-club",
+            manhattan: "venue-manhattan-penthouse"
+        };
+        const step = (delta) => () => {
+            const n = venues.length || 1;
+            entry.local.venue =
+                (selected + delta + n) % n;
+            this.refresh();
+        };
+        const navBtn = (label, delta) => this.el(
+            "button", "b q", label, {
+                type: "button",
+                style: { minHeight: "44px", minWidth: "44px" },
+                ariaLabel: delta < 0
+                    ? "Previous table" : "Next table",
+                on: { click: step(delta) }
+            });
+        const activity = venue.activity &&
+            venue.activity[size];
+        const statBox = (label, value) =>
+            this.el("div", "cut pad c f1", [
+                this.el("span", "lb", label),
+                this.el("span", "h", value,
+                    { style: { "--z": "1.9em" } })
+            ], { style: { "--g": ".2em" } });
+        const prize = modePrizeUnits(
+            venue.entryUnits || 0, size);
+        const card = this.el("div", "cut on c", [
+            this.el("div", null, [
+                VENUE_SLOT[venue.id]
+                    ? this.img(VENUE_SLOT[venue.id], {
+                        width: "100%", height: "17em",
+                        objectFit: "cover", display: "block"
+                    })
                     : null,
-                state.playAgain
-                    ? this.btn(
-                        `Play again: ${state.playAgain.table}`,
-                        () => {
-                            this.closeAll();
-                            this.ctx.playAgain?.();
-                        }, "q w")
-                    : null
-            ], { style: { "--g": "1.1em" } })
-        ], { style: { "--cols": "19em 1fr" } });
+                this.el("div", "c", [
+                    this.el("span", "h",
+                        (venue.short || venue.name || "—")
+                            .toUpperCase(),
+                        { style: { "--z": "3.2em" } }),
+                    this.el("span", "t m",
+                        `${venue.name || ""}` +
+                        (venue.subtitle
+                            ? ` · ${venue.subtitle}` : "")),
+                    this.el("span", "lb",
+                        `Table ${selected + 1} of ` +
+                        `${venues.length || 16}`)
+                ], {
+                    style: {
+                        "--g": ".3em", padding: "1em"
+                    }
+                })
+            ])
+        ], { style: { overflow: "hidden" } });
+        const progress = this.el("div", null, [
+            this.el("div", null, null, {
+                style: {
+                    height: "100%",
+                    width: `${venues.length
+                        ? ((selected + 1) /
+                            venues.length) * 100 : 0}%`,
+                    background: "#C6FF5A",
+                    borderRadius: "999px"
+                }
+            })
+        ], {
+            style: {
+                flex: "1", height: ".5em",
+                background: "#283528",
+                borderRadius: "999px", overflow: "hidden"
+            },
+            attrs: { "aria-hidden": "true" }
+        });
+        const body = this.el("div", "c", [
+            playersStep,
+            this.el("div", "r", [
+                protoTag(doc,
+                    size > 2 ? "Knockout" : "1 on 1", "l"),
+                this.el("span", "lb", "2 · Venue / table"),
+                this.el("span", "t sm m f1",
+                    "Mode picked. Now choose your table; " +
+                    "entry doubles each one.")
+            ], { style: { "--g": ".8em" } }),
+            card,
+            this.el("div", "r", [
+                navBtn("‹", -1), progress, navBtn("›", 1)
+            ], { style: { "--g": "1em" } }),
+            this.el("div", "cut pad c", [
+                this.el("div", "r sb", [
+                    this.el("span", "c", [
+                        this.el("span", "lb", "Entry"),
+                        this.el("span", "h",
+                            money(venue.entryUnits),
+                            { style: { "--z": "2.4em" } })
+                    ], { style: { "--g": ".2em" } }),
+                    this.el("span", "c", [
+                        this.el("span", "lb", "Winner gets"),
+                        this.el("span", "h", money(prize),
+                            { style: { "--z": "2.4em" } }),
+                        this.el("span", "t sm m",
+                            `after the ` +
+                            `${platformFeePercentText()} fee`)
+                    ], { style: { "--g": ".2em" } })
+                ]),
+                this.el("div", "r", [
+                    statBox("Playing", activity &&
+                        Number.isFinite(activity.playing)
+                        ? String(activity.playing) : "—"),
+                    statBox("Waiting", activity &&
+                        Number.isFinite(activity.waiting)
+                        ? String(activity.waiting) : "—"),
+                    statBox("Shot", "30 s")
+                ], { style: { "--g": ".6em" } }),
+                this.el("span", "t sm m",
+                    "Every cue plays the same. Cues " +
+                    "only change the look.")
+            ], { style: { "--g": "1em" } }),
+            short
+                ? this.el("div", "note",
+                    `Your balance is ${money(short)} ` +
+                    "short for this table.")
+                : null,
+            state.playAgain
+                ? this.btn(
+                    `Play again: ${state.playAgain.table}`,
+                    () => {
+                        this.closeAll();
+                        this.ctx.playAgain?.();
+                    }, "q w")
+                : null
+        ], { style: { "--g": "1em" } });
         const foot = short
-            ? this.btn(`Add ${money(short)}`,
+            ? this.btn(
+                state.depositReady || state.demo
+                    ? `Add ${money(short)}`
+                    : "Locked · deposit soon",
                 () => this.open("wallet-pop"), "y w")
             : this.btn(
                 `${size > 2 ? "Join knockout"
@@ -1656,37 +1752,78 @@ export default class ProtoPopups {
     }
 
     // ---------- A15 practice ----------
+    // Final Practice design: robot hero, level rows with
+    // radio. Standing: opponent is a labelled MODEL, never
+    // human, never in money matches.
     _scr_practice(entry) {
         const doc = this.doc;
         const levelId = entry.local?.level ||
             PRACTICE_LEVELS[1]?.id || PRACTICE_LEVELS[0]?.id;
         entry.local = { level: levelId };
-        const level = PRACTICE_LEVELS.find(
-            (l) => l.id === levelId) || PRACTICE_LEVELS[0];
-        const body = this.el("div", "c", [
-            this.el("div", "r", [
-                this.ic("cueball", 6),
-                this.el("div", "c f1", [
-                    this.el("span", "h", "You vs MODEL",
-                        { style: { "--z": "2.2em" } }),
-                    this.el("span", "t m",
-                        "Free. No entry, no prize, no " +
-                        "rating change.")
-                ], { style: { "--g": ".4em" } })
-            ], { style: { "--g": "1.2em" } }),
-            this.el("div", "c", [
-                this.el("span", "lb", "Difficulty"),
-                protoSeg(doc,
-                    PRACTICE_LEVELS.map(
-                        (l) => [l.id, l.label]),
-                    levelId,
-                    (v) => {
-                        entry.local.level = v;
-                        this.refresh();
-                    }),
+        const subs = {
+            MODEL_EASY: "Misses often, leaves you easy shots",
+            MODEL_MEDIUM: "Plays the obvious ball well",
+            MODEL_HARD: "Plans two shots ahead, rarely misses"
+        };
+        const hero = this.el("div", "cut on pad r", [
+            this.el("div", "c f1", [
+                this.el("span", "lb", "Practice"),
+                this.el("span", "h", "VS THE MODEL",
+                    { style: { "--z": "3em" } }),
+                protoTag(doc, "Free · Unranked", "l"),
+                this.el("span", "t",
+                    "30 s per shot"),
                 this.el("span", "t sm m",
-                    level?.description || level?.sub || "")
+                    "No USDT in, none out, no rating " +
+                    "change. The model never plays in " +
+                    "money matches.")
             ], { style: { "--g": ".5em" } }),
+            this.img("robot-practice-cpu", {
+                width: "15em", height: "15em",
+                objectFit: "contain", flex: "none"
+            })
+        ], { style: { "--g": "1em" } });
+        const levelRows = PRACTICE_LEVELS.map((l) => {
+            const on = l.id === levelId;
+            return this.el("button",
+                "li" + (on ? " me" : ""), [
+                    this.el("span", "f1 c", [
+                        this.el("span", "h", l.label,
+                            { style: { "--z": "1.9em" } }),
+                        this.el("span", "t sm m",
+                            subs[l.id] || l.description || "")
+                    ], { style: { "--g": ".2em" } }),
+                    this.el("span", null, on ? "●" : "○", {
+                        style: {
+                            fontSize: "2em",
+                            color: on ? "#C6FF5A" : "#F7D250"
+                        },
+                        attrs: { "aria-hidden": "true" }
+                    })
+                ], {
+                    type: "button",
+                    style: {
+                        width: "100%", minHeight: "4.4em",
+                        padding: ".6em 1em"
+                    },
+                    ariaLabel: `Practice level ${l.label}`,
+                    on: {
+                        click: () => {
+                            entry.local.level = l.id;
+                            this.refresh();
+                        }
+                    }
+                });
+        });
+        const body = this.el("div", "c", [
+            hero,
+            this.el("span", "h", "Choose a level",
+                { style: { "--z": "2em", textAlign: "center" } }),
+            ...levelRows,
+            this.el("span", "t sm m",
+                "Same table, same rules and the same " +
+                "30-second clock as a paid match. Call " +
+                "your pocket once the groups are set."),
             this.el("div", "c", [
                 protoSwitchRow(doc, "Shot clock",
                     "30 seconds, same as real matches",
@@ -1716,12 +1853,12 @@ export default class ProtoPopups {
                     }
                 }
             })
-        ], { style: { "--g": "1.1em" } });
+        ], { style: { "--g": "1em" } });
         const foot = [
-            this.btn("Start practice", () => {
+            this.btn("Start practice ›", () => {
                 this.closeAll();
                 this.ctx.practice?.(levelId);
-            }, "l w"),
+            }, "l w xl"),
             this.btn("Coach and drills",
                 () => this.navigate("coach"), "q")
         ];
@@ -2295,49 +2432,83 @@ export default class ProtoPopups {
         const collect = rewardCollectState(me);
         const claimed = collect.state === "claimed" ||
             this._local.spun === 2;
-        // Step 213: no server spin exists and nothing
-        // pays - the wheel claims no prizes or odds.
-        const segments = ["—", "—", "—", "—", "—",
-            "—", "—", "—"];
-        const wheel = this.el("div", "whl",
-            segments.map((label, i) =>
-                this.el("span", null, [
-                    this.el("b", null, label, {
-                        style: {
-                            color: i % 2 ? "#EDEFE8" : "#0B0F05"
-                        }
-                    })
-                ], {
-                    style: {
-                        transform: `rotate(${i * 45}deg)`
-                    }
-                })));
-        wheel.id = "whl";
+        // Final Daily Spin layout, honest state: no server
+        // spin/hourly/win-box exists, nothing pays, and no
+        // prize or odds figure is claimed until Sir sets
+        // the table (then odds printed = actual).
+        const wheel = this.el("div", null, [
+            this.img("spin-wheel-face", {
+                position: "absolute", inset: "4%",
+                width: "92%", height: "92%",
+                objectFit: "contain"
+            }),
+            this.img("spin-wheel-frame", {
+                position: "absolute", inset: "0",
+                width: "100%", height: "100%",
+                objectFit: "contain"
+            })
+        ], {
+            style: {
+                position: "relative", width: "26em",
+                height: "26em", maxWidth: "80vw",
+                maxHeight: "80vw", margin: "0 auto"
+            },
+            attrs: { "aria-hidden": "true" }
+        });
         const resultEl = this.el("div", "c ce", [
             this.el("span", "h", "Not live yet",
-                { style: { "--z": "1.8em" } }),
+                { style: { "--z": "2.2em" } }),
             this.el("span", "t m",
                 "The daily spin is not live yet and " +
                 "nothing is paid out here. It will open " +
                 "when its prizes are set."),
+            this.el("span", "t sm m",
+                "Season XP and cosmetics. Never USDT, " +
+                "never a purchase."),
             this.state().streak
                 ? this.el("span", "t sm lm",
                     this.state().streak)
-                : null,
-        ], {
-            style: { "--g": ".4em", minHeight: "5.4em" }
-        });
+                : null
+        ], { style: { "--g": ".4em" } });
+        const bonusRow = (slot, title, sub, action) =>
+            this.el("div", "cut pad r", [
+                this.img(slot, {
+                    width: "5.4em", height: "4.2em",
+                    objectFit: "contain", flex: "none"
+                }),
+                this.el("span", "f1 c", [
+                    this.el("span", "h", title,
+                        { style: { "--z": "1.9em" } }),
+                    this.el("span", "t sm m", sub)
+                ], { style: { "--g": ".2em" } }),
+                action
+            ], { style: { "--g": "1em", width: "100%" } });
+        const claimBtn = this.btn("Claim", () => {},
+            "y", { disabled: true });
         const body = this.el("div", "c ce", [
-            this.el("div", "whlw", [wheel]),
-            resultEl
-        ], { style: { "--g": ".8em" } });
+            wheel,
+            resultEl,
+            bonusRow("icon-hourly-bonus-lightning",
+                "Hourly bonus",
+                "Not live yet — nothing to claim",
+                claimBtn),
+            bonusRow("icon-win-box-chest", "Win box",
+                "Not live yet",
+                this.ic("shield", 2.4)),
+            this.el("div", "cut pad c", [
+                this.el("span", "lb",
+                    "What each slice gives"),
+                this.el("span", "t sm m",
+                    "Prizes and odds will be printed " +
+                    "here before the spin opens.")
+            ], { style: { "--g": ".4em", width: "100%" } })
+        ], { style: { "--g": "1em" } });
         const spinButton = this.btn(
             "Coming soon",
             async () => {
                 if (claimed) return;
                 spinButton.disabled = true;
                 spinButton.textContent = "Spinning";
-                wheel.style.transform = "rotate(-1890deg)";
                 const started = Date.now();
                 let result = null;
                 try {

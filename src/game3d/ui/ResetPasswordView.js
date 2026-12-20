@@ -250,10 +250,10 @@ export default class ResetPasswordView extends AccountScreen {
             this.ruleEls[rule.id] = { li, mark };
         }
 
-        const confirm = this._passwordField("CONFIRM PASSWORD", "new-password", false);
+        const confirm = this._passwordField("TYPE IT AGAIN", "new-password", false);
         confirm.label.style.marginTop = "6px";
 
-        const save = this._el("button", "p3d-acct__primary", "SAVE PASSWORD");
+        const save = this._el("button", "b l w xl p3d-acct__primary", "SET NEW PASSWORD");
         save.type = "submit";
         save.style.marginTop = "8px";
 
@@ -261,7 +261,7 @@ export default class ResetPasswordView extends AccountScreen {
         status.style.display = "none";
 
         const note = this._el("p", "p3d-acct__note",
-            "You'll be signed out on all your devices. Withdrawals pause " +
+            "Setting a new password signs you out on every other device. Withdrawals pause " +
             "for 24 hours after a password change.");
 
         form.append(pw.label, meter, rules, confirm.label, save, status, note);

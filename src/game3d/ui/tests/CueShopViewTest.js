@@ -135,7 +135,7 @@ section("A. what it shows");
         text.includes("IN USE") && text.includes("Free") && !shop.buttons.classic);
     check("A5 every other cue offers BUY",
         ["midnight", "crimson", "ocean", "royal-gold", "neon"].every((id) => shop.buttons[id].textContent === "BUY"));
-    check("A6 it says a skin is a look only", /look only/.test(text) && /plays exactly the same/.test(text));
+    check("A6 it says a skin is a look only", /Looks only/.test(text) && /same power, aim and spin/.test(text));
     check("A7 fields the shop does not name never reach the screen",
         !text.includes("never drawn") && !text.includes("999"));
     check("A8 it tells the table which cue is in use", equippedSeen.join() === "classic");
@@ -291,11 +291,14 @@ section("D. in the profile, and on the table");
         /net\.currentPlayerId === net\.localPlayerId\) \{\s*return equippedCue;/.test(main) &&
         /p\.userId === net\.currentPlayerId/.test(main) &&
         /shooter\.cueSkin/.test(main) && /skinFor: cueSkinForTurn/.test(main) &&
-        // RE-BASELINED 2026-12-15 (Wave 3, section 2): the
-        // one interval in main3d is the presentation-switch
-        // recheck, not a cue poll; a second one fails here.
-        (main.match(/setInterval/g) || []).length === 1 &&
-        /presentationTimer = setInterval/.test(main));
+        // RE-BASELINED 2026-12-15 (Wave 3, section 2) and
+        // 2026-12-20 (Step214 missing screens): the two
+        // intervals in main3d are the presentation-switch
+        // recheck and the ball-in-hand overlay poll,
+        // neither a cue poll; a third one fails here.
+        (main.match(/setInterval/g) || []).length === 2 &&
+        /presentationTimer = setInterval/.test(main) &&
+        /bihTimer = setInterval/.test(main));
 
     // the cue asks whose it is as it is drawn, and keeps each painting
     let whose = "classic";

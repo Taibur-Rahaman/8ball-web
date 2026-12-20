@@ -281,6 +281,40 @@ export function timeAgo(iso, nowMs = Date.now()) {
     return `${days}d ago`;
 }
 
+/** FinalNotifications day group. Pure. */
+export function dayGroup(iso, nowMs = Date.now()) {
+    const then = new Date(iso);
+    if (Number.isNaN(then.getTime())) return "EARLIER";
+    const start = (d) => { const x = new Date(d);
+        x.setHours(0, 0, 0, 0); return x.getTime(); };
+    const days = Math.round(
+        (start(nowMs) - start(then)) / 86_400_000);
+    return days <= 0 ? "TODAY"
+        : days === 1 ? "YESTERDAY" : "EARLIER";
+}
+/** Clock time for today/yesterday rows, date for earlier. Pure. */
+export function clockLabel(iso, nowMs = Date.now()) {
+    const then = new Date(iso);
+    if (Number.isNaN(then.getTime())) return "";
+    if (dayGroup(iso, nowMs) === "EARLIER") {
+        return then.toLocaleDateString("en-GB",
+            { day: "numeric", month: "short" });
+    }
+    return then.toLocaleTimeString("en-GB",
+        { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+/** Row action word (FinalNotifications). Pure. */
+export function actionLabel(notification) {
+    switch (notification && notification.kind) {
+        case "CHALLENGE_INVITED": return "ANSWER";
+        case "YOUR_TURN": return "GO TO MATCH";
+        case "SEASON_REWARD": return "RANKS";
+        default:
+            return deepLinkForNotification(notification)
+                ? "VIEW" : null;
+    }
+}
+
 /** True for a notification the player has not read yet. */
 export function isUnread(notification) {
     return Boolean(notification) && !notification.readAt;
@@ -382,12 +416,9 @@ export default class NotificationsView {
         pill.setAttribute?.("aria-label", "Wallet");
         pill.type = "button";
         const w = this.wallet;
-        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+        if (w && (w.usdt !== undefined)) {
             if (w.usdt !== undefined) {
                 pill.appendChild(el("span", "am u", String(w.usdt)));
-            }
-            if (w.coins !== undefined) {
-                pill.appendChild(el("span", "am", String(w.coins)));
             }
         } else {
             pill.appendChild(el("span", "am", "Wallet"));
@@ -463,7 +494,7 @@ export default class NotificationsView {
         this.tabButtons = {};
         this._tabButtonSets = {};
         head.append(this.backButton,
-            el("h1", "h p3d-notifications__title", "Mail"),
+            el("h1", "h p3d-notifications__title", "Notifications"),
             this._tabs(), el("span", "f1"), this._walletPill());
         const pst = el("div", "pst");
         pst.appendChild(this._tabs());
@@ -473,7 +504,7 @@ export default class NotificationsView {
         this.badgeEl = el("span",
             "lb p3d-notifications__badge", "");
         this.markAllButton = el("button", "b q s p3d-btn",
-            "MARK ALL READ");
+            "Mark all read");
         this.markAllButton.type = "button";
         this.markAllButton.addEventListener("click", () => {
             this.markAllRead();
@@ -657,7 +688,15 @@ export default class NotificationsView {
             this._renderDetail(null);
             return;
         }
+        let group = null;
         for (const notification of visible) {
+            const g = dayGroup(notification.createdAt);
+            if (g !== group) {
+                group = g;
+                const sec = this._el("div", "sec");
+                sec.appendChild(this._el("span", "h", g));
+                this.listEl.appendChild(sec);
+            }
             this.listEl.appendChild(
                 this._notificationNode(notification));
         }
@@ -716,18 +755,28 @@ export default class NotificationsView {
         // createdAt. A payload carrying a hidden point, a
         // balance or any other field renders none of it.
         const mid = this._el("span", "f1 c");
+        const titleEl = this._el("span", "nm",
+            notification.title || "");
+        titleEl.style.whiteSpace = "normal";
+        titleEl.style.overflowWrap = "anywhere";
         mid.append(
-            this._el("span", "nm", notification.title || ""),
+            titleEl,
             this._el("span",
                 "t sm m p3d-notifications__body",
                 notification.body || ""),
             this._el("span", "p3d-notifications__kind",
                 kindLabel(notification.kind)));
+        const side = this._el("span", "c");
+        side.appendChild(this._el("span",
+            "t sm m p3d-notifications__time",
+            clockLabel(notification.createdAt)));
+        const action = actionLabel(notification);
+        if (action) {
+            side.appendChild(this._el("span",
+                "tg l p3d-notifications__action", action));
+        }
         node.append(
-            this._el("span", "h go", "\u2709"), mid,
-            this._el("span",
-                "t sm m p3d-notifications__time",
-                timeAgo(notification.createdAt)));
+            this._el("span", "h go", "\u2709"), mid, side);
         // Tapping a row selects it, marks it read and
         // follows its deep link (the established behaviour;
         // the detail pane's Open button does the same).

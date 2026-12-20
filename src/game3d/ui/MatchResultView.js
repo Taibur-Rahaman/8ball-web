@@ -856,7 +856,7 @@ export default class MatchResultView {
             "div",
             "p3d-result__verdict p3d-result__verdict--" +
                 (this.won ? "win" : "loss"),
-            this.won ? "VICTORY" : "DEFEAT"
+            this.won ? "YOU WON" : "LOSS"
         );
 
         this._pane().appendChild(this.verdictEl);
@@ -919,7 +919,7 @@ export default class MatchResultView {
             "div",
             "p3d-result__verdict p3d-result__verdict--" +
                 (this.won ? "win" : "loss"),
-            this.won ? "VICTORY" : "DEFEAT"
+            this.won ? "YOU WON" : "LOSS"
         );
 
         this._pane().appendChild(this.verdictEl);
@@ -947,7 +947,10 @@ export default class MatchResultView {
             // the table the player just left.
             this.opponentEl = el(
                 "div", "p3d-result__vs",
-                `vs ${maskUsername(theirs.username)}`);
+                this.won
+                    ? `You beat ${maskUsername(theirs.username)}`
+                    : `${maskUsername(theirs.username)} won this one. ` +
+                      "Good game. Here's how it went.");
 
             this._pane().appendChild(this.opponentEl);
 
@@ -1075,14 +1078,14 @@ export default class MatchResultView {
             settleRows += 1;
         };
         if (stakeUnits !== null) {
-            kv("Entry", formatUsdt(stakeUnits, { group: true }));
+            kv("Your entry", formatUsdt(stakeUnits, { group: true }));
         }
         if (Number.isFinite(p.platformFee) &&
             p.platformFee > 0) {
-            kv("Fee", formatUsdt(p.platformFee, { group: true }));
+            kv("Fee, 10%", `-${formatUsdt(p.platformFee, { group: true })}`);
         }
         if (this.won && Number.isFinite(p.winnerPayout)) {
-            kv("Winner gets",
+            kv("You get",
                 formatUsdt(p.winnerPayout, { group: true }));
         }
         if (settleRows > 0) {
@@ -1493,8 +1496,8 @@ export default class MatchResultView {
         if (this.playAgainButton) {
             this.playAgainButton.textContent =
                 this.playAgainInfo && this.playAgainInfo.fee
-                    ? `PLAY AGAIN \u00b7 ${this.playAgainInfo.fee}`
-                    : "PLAY AGAIN";
+                    ? `REMATCH \u00b7 ${this.playAgainInfo.fee}`
+                    : "REMATCH";
         }
 
         if (this.tableEl) {
@@ -2027,7 +2030,7 @@ export default class MatchResultView {
 
         // The main action, so it is the one that stands out.
         this.playAgainButton = el(
-            "button", "p3d-btn p3d-result__again", "PLAY AGAIN");
+            "button", "p3d-btn p3d-result__again", "REMATCH");
         this.playAgainButton.type = "button";
 
         this.playAgainButton.addEventListener("click", () => {
@@ -2044,7 +2047,7 @@ export default class MatchResultView {
 
         this.lobbyButton = el(
             "button", "p3d-btn p3d-btn--ghost p3d-result__lobby",
-            "RETURN TO LOBBY");
+            this.won ? "BACK TO TABLES" : "HOME");
         this.lobbyButton.type = "button";
 
         this.lobbyButton.addEventListener("click", () => {

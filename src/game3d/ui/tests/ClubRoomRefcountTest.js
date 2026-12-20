@@ -157,6 +157,9 @@ function makePair(socket, viewClub, drawerClub) {
 
 async function openBoth(pair) {
     await pair.view.refresh();
+    // Final Clubs landing is first; the chat surface
+    // opens on its tab.
+    pair.view.tabButtons.chat.click();
     pair.drawer.open("club");
     await tick(); await tick();
 }

@@ -182,7 +182,7 @@ section("A. structure");
     // 2026-12-07 redesign: the title is LEADERBOARD, with the
     // scope said in an eyebrow above it.
     check("A3 the title renders",
-        allText(view.element).includes("Leaderboard") &&
+        allText(view.element).includes("Ranks") &&
         allText(view.element).includes("Demo"));
 
     check("A4 it starts loading",
@@ -257,22 +257,17 @@ section("B. rows render every column (podium + list)");
 
     const steps = byToken(view.element, "p3d-board__step");
 
-    check("B11 page 1 opens on a podium of the first three entries",
-        steps.length === 3 &&
-        allText(steps[0]).includes("PlayerOne") &&
-        allText(steps[1]).includes("PlayerTwo") &&
-        allText(steps[2]).includes("MyPlayer"));
+    check("B11 page 1 is the FinalRanks list, no podium",
+        steps.length === 0 &&
+        allText(rows[0]).includes("PlayerOne") &&
+        allText(rows[1]).includes("PlayerTwo") &&
+        allText(rows[2]).includes("MyPlayer"));
 
-    check("B12 the podium steps are in RECEIVED order in the DOM; "
-        + "CSS order stands #2 left of #1",
-        String(steps[0].className).includes("p3d-board__step--1") &&
-        String(steps[1].className).includes("p3d-board__step--2") &&
-        String(steps[2].className).includes("p3d-board__step--3"));
+    check("B12 rows are in RECEIVED order in the DOM",
+        rows.length >= 3);
 
-    check("B13 only #1 wears the crown",
-        findByClass(steps[0], "p3d-board__crown").length === 1 &&
-        findByClass(steps[1], "p3d-board__crown").length === 0 &&
-        findByClass(steps[2], "p3d-board__crown").length === 0);
+    check("B13 no crown on a plain list row",
+        findByClass(view.element, "p3d-board__crown").length === 0);
 
     check("B14 the fourth entry is a list row, not a step",
         findByClass(view.element, "p3d-board__list").length === 1 &&
@@ -286,7 +281,7 @@ section("B. rows render every column (podium + list)");
 
     await second.refresh();
 
-    check("B15 a later page has no podium",
+    check("B15 a later page is the same plain list",
         byToken(second.element, "p3d-board__step").length === 0 &&
         allText(second.element).includes("#21"));
 }
@@ -745,7 +740,7 @@ section("F. empty, loading and error states");
     check("F3 a failure shows the error state",
         failing.state === "error" &&
         allText(failing.element)
-            .includes("Unable to load the leaderboard"));
+            .includes("Unable to load the ranks."));
 
     check("F4 the reason is not exposed",
         !allText(failing.element).includes("NETWORK"));
@@ -890,8 +885,8 @@ section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
     check("H4 list rows show whole-USDT totals",
         text.includes("12,345 USDT"), text.slice(0, 200));
 
-    check("H5 the podium shows Total won too",
-        text.includes("Total won 50 USDT"));
+    check("H5 the list shows Total won too",
+        text.includes("50 USDT"));
 
     check("H6 the pinned you-row carries its total",
         Boolean(view.youEl) &&

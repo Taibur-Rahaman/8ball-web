@@ -89,6 +89,20 @@ const SUPPLEMENT_CSS = `
    and the venue thumb stops covering the card name. */
 .px .tile > * { min-width: 0; }
 .px .tile .h { overflow-wrap: break-word; }
+/* Step 214 live-fail: proto page roots carry .px
+   themselves, so theme descendant rules (.px .ly,
+   .px .pbd) never position the root or guarantee the
+   body scroll. Profile had no root rule at all (body
+   grew past the viewport, scroll dead wide PC).
+   Root is a full-viewport flex column; header fixed,
+   body is the one scroller. */
+.px.ly.pg { position: absolute; inset: 0; display: flex;
+    flex-direction: column; min-height: 0; }
+.px.ly.pg > .pt { flex: none; }
+.px.ly.pg > .pbd { flex: 1; min-height: 0;
+    overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch; }
+
 .px .vcw .vn { width: 7.5em; top: -1.1em; }
 `;
 

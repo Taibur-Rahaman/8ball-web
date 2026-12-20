@@ -138,8 +138,12 @@ section("A. the friends screen: structure and honesty");
         /onChallenge/.test(code) &&
         !/challengeClient|createChallenge|joinMatch/.test(code));
 
-    check("A5 no money words and no match start anywhere in the screen",
-        !/stake|USDT|wallet|onPlay|joinMatch|entryFee/i.test(code));
+    // RE-BASELINED 2026-12-20 (Step214 FinalFriends): the
+    // design's YOUR GAMES rows show the server's entry
+    // figure and the challenge note names USDT - display
+    // words only. Still no wallet/stake/match-start path.
+    check("A5 no money path and no match start anywhere in the screen",
+        !/stake|wallet|onPlay|joinMatch|createChallenge/i.test(code));
 
     check("A6 never writes innerHTML", !/innerHTML/.test(src));
 }
@@ -162,7 +166,7 @@ section("B. the lists are the server's");
         Boolean(button(view.element, "DECLINE")));
 
     check("B2 friends, with how many are online",
-        text.includes("FRIENDS · 1 ONLINE") &&
+        text.includes("FRIENDS · 1 IN THE APP") &&
         text.includes("OnlineOlly") && text.includes("QuietQuinn"));
 
     check("B3 an online friend has a lit dot, an offline one does not",
@@ -578,6 +582,77 @@ section("G. challenge a friend (2026-12-14)");
         !buttons(unwired.element)
             .some((b) => b.textContent === "CHALLENGE"));
 }
+
+// ============================================================
+section("H. FinalFriends sections (Step214 reconcile)");
+// ============================================================
+
+{
+    const lists = {
+        friends: [
+            player("f1", "LiveLena", { online: true, playing: true }),
+            player("f2", "QuietQuinn", { online: false })
+        ],
+        incoming: [], outgoing: []
+    };
+    let invites = 0;
+    const challenged = [];
+    const watched = [];
+    const view = new FriendsView({
+        friendsClient: makeClient(lists),
+        document: makeDocument(),
+        onInvite: () => { invites += 1; },
+        onWatch: (f) => watched.push(f.username),
+        onChallenge: (f) => challenged.push(f),
+        profileClient: {
+            async getHistory() {
+                return { ok: true, history: [
+                    { opponent: "QuietQuinn", opponentId: "f2",
+                        opponentMasked: false, won: false,
+                        entryFeeUnits: 1_000_000,
+                        playedAt: "2026-12-19T10:00:00Z" },
+                    { opponent: "Str###", opponentId: "x1",
+                        opponentMasked: true, won: true,
+                        entryFeeUnits: 1_000_000,
+                        playedAt: "2026-12-19T11:00:00Z" }
+                ] };
+            }
+        }
+    });
+    await view.refresh();
+    const text = allText(view.element);
+    check("H1 invite + live + in-app + your-games sections",
+        text.includes("Invite a friend") &&
+        text.includes("LIVE NOW") &&
+        text.includes("LiveLena") &&
+        text.includes("In a match now") &&
+        text.includes("FRIENDS \u00b7 1 IN THE APP") &&
+        text.includes("YOUR GAMES WITH FRIENDS") &&
+        text.includes("Lost to QuietQuinn") &&
+        !text.includes("Str###"));
+    check("H2 no coin gift UI anywhere (coins hidden)",
+        !/GIFT|COINS/i.test(text));
+    button(view.element, "SHARE").click();
+    button(view.element, "WATCH").click();
+    button(view.element, "CHALLENGE BACK").click();
+    check("H3 share/watch/challenge-back hand off, send nothing",
+        invites === 1 && watched.join() === "LiveLena" &&
+        challenged.length === 1 &&
+        challenged[0].id === "f2");
+    const empty = new FriendsView({
+        friendsClient: makeClient(
+            { friends: [], incoming: [], outgoing: [] }),
+        document: makeDocument()
+    });
+    await empty.refresh();
+    const emptyText = allText(empty.element);
+    check("H4 honest empty live/games, invite falls back to Find",
+        emptyText.includes(
+            "No friends are in a match right now.") &&
+        emptyText.includes("No games with friends yet") &&
+        Boolean(button(empty.element, "FIND A PLAYER")));
+}
+
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
