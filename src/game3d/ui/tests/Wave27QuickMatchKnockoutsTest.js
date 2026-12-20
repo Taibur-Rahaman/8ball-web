@@ -40,7 +40,9 @@ check("A4 QM/venue CSS has no ellipsis cut",
     !/\.qm[^{]*\{[^}]*ellipsis/.test(homeSrc) &&
     homeSrc.includes(".px .vc .h{white-space:nowrap"));
 
-// B. Quick Match tile on the real home, real figures.
+// B. Step 214 Final Home: hero entry-from/tables, mode
+// tiles, no Quick Match tile / format seg (mode-before-
+// table: PLAY NOW opens choose-table, never queues).
 const played = [];
 const lobby = new LobbyView({
     authClient: { userId: "u-27", logout() {} },
@@ -51,59 +53,46 @@ const lobby = new LobbyView({
 });
 const home = lobby._protoHome;
 const refs = home.refs;
-check("B1 Quick Match tile exists beside Play special/Practice",
-    Boolean(refs.quickButton) &&
-    refs.quickButton.className.includes("qm") &&
-    allText(home.element).includes("Quick match") &&
-    allText(home.element).includes("Play special") &&
-    allText(home.element).includes("Practice"));
-check("B2 default venue is London, entry 1, win 1.80 (1.8x)",
-    refs.quickVenueEl.textContent.includes("London") &&
-    refs.quickVenueEl.textContent.includes("Entry 1") &&
-    refs.quickWinEl.textContent === "1.80",
-    `${refs.quickVenueEl.textContent} ` +
-    `${refs.quickVenueEl.textContent} ` +
-    `${refs.quickWinEl.textContent}`);
+check("B1 mode tiles CHALLENGE/KNOCKOUTS/PRACTICE",
+    ["CHALLENGE", "KNOCKOUTS", "PRACTICE",
+        "PLAY 1 ON 1", "PLAY NOW"]
+        .every((l) => allText(home.element).includes(l)) &&
+    !allText(home.element).includes("Quick match"));
+check("B2 entry from cheapest tier, 16 tables, fee copy",
+    refs.heroEntryEl.textContent.includes("1") &&
+    refs.heroEntryEl.textContent.includes("USDT") &&
+    refs.heroTablesEl.textContent.includes("16 tables") &&
+    refs.heroSubEl.textContent.includes("10% fee"),
+    `${refs.heroEntryEl.textContent} ` +
+    `${refs.heroTablesEl.textContent} ` +
+    `${refs.heroSubEl.textContent}`);
 check("B3 win equals modePrizeUnits(entry, 2) exactly",
     modePrizeUnits(STAKE_TIERS[0].entryFeeUnits, 2) ===
     1_800_000);
-check("B4 no invented playing counter without activity",
-    refs.quickLiveEl.textContent === "" &&
-    !allText(home.element).includes("412"));
+check("B4 no invented counters at boot",
+    !allText(home.element).includes("412") &&
+    refs.chatOnlineEl.textContent === "");
 
-// C. Real activity count appears only from the server answer.
-lobby._activity = new Map([
-    [`2:${STAKE_TIERS[0].entryFeeUnits}`,
-        { playing: 3, waiting: 1 }]
-]);
-lobby._renderActivity();
-check("C1 real activity shows playing/waiting",
-    refs.quickLiveEl.textContent ===
-    "3 playing here · 1 waiting",
-    refs.quickLiveEl.textContent);
-lobby._activity = null;
-lobby._renderActivity();
-check("C2 count omitted again with no answer",
-    refs.quickLiveEl.textContent === "");
-
-// D. One tap queues through the same guarded onPlay path.
+// C. PLAY NOW opens play-setup; it does not queue a match.
 lobby.setPlayEnabled(true);
-refs.quickButton.click();
-check("D1 tap queues 1 on 1 at the default venue via onPlay",
-    played.length === 1 &&
-    played[0][0] === STAKE_TIERS[0].entryFeeUnits &&
-    played[0][1] === "london",
+refs.heroEl.click();
+check("C1 PLAY NOW opens choose-table, no queue",
+    lobby.protoPopups.isOpen("play-setup") &&
+    played.length === 0,
     JSON.stringify(played));
-refs.quickButton.click();
-check("D2 double tap cannot queue twice (room debounce)",
-    played.length === 1);
+lobby.protoPopups.closeAll();
+refs.knockoutsTile.click();
+check("C2 KNOCKOUTS tile opens special/formats",
+    lobby.protoPopups.isOpen("special") &&
+    played.length === 0);
+lobby.protoPopups.closeAll();
 
 // E. Knockouts naming, routes/ids untouched.
 check("E1 home timed tile says KNOCKOUTS",
     TIMED_TILES.some((t) => t.title === "KNOCKOUTS" &&
         t.id === "tournament"));
-check("E2 home side tile says Knockouts, not Tournaments",
-    allText(home.element).includes("Knockouts") &&
+check("E2 home tile says KNOCKOUTS, not Tournaments",
+    allText(home.element).includes("KNOCKOUTS") &&
     !allText(home.element).includes("Tournaments"));
 for (const [file, label] of [
     ["../TournamentLobbyView.js", "lobby"],

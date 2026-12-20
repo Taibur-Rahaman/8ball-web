@@ -380,6 +380,13 @@ export default class WalletClient {
     // the address is validated server-side by the registered TRON
     // validator, and the reservation only moves funds available ->
     // locked. Sending happens later, by an operator, never here.
+    //
+    // Payouts are OFF today (empty server payout allowlist), so
+    // addDestination honestly answers not-ok with
+    // NETWORK_NOT_SUPPORTED (HTTP 503) and saves nothing; the
+    // call stays wired so enabling payouts is a server decision,
+    // not a client rebuild. Never treat a saved address here as
+    // proof a payout can be sent.
 
     static async listDestinations() {
         const result = await WalletClient._authed("/payments/destinations");

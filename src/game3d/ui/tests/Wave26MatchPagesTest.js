@@ -106,9 +106,12 @@ section("A. result B5 tabs + amount show/hide");
         text.includes("Win card") &&
         text.includes("Share card") &&
         !text.includes("Lose card"));
+    // RE-BASELINED 2026-12-20 (batch C FinalWin settle
+    // labels: Your entry / Fee, 10% / You get).
     check("A3 settlement rows carry server figures",
-        text.includes("Entry") && text.includes("Fee") &&
-        text.includes("Winner gets"));
+        text.includes("Your entry") &&
+        text.includes("Fee, 10%") &&
+        text.includes("You get"));
     check("A4 share preview shows the won amount",
         view.shareAmountEl.textContent.includes("18"));
     view.showAmountSwitch.click();

@@ -52,11 +52,14 @@ section("B1 login");
     check("raw two-column hero + sign-in column",
         has(view.element, "two") && has(view.element, "lon") &&
         text.includes("Call your pocket. Take the pot."));
+    // RE-BASELINED 2026-12-20 (Step214 batch B):
+    // FinalSignIn divider reads "or use email" and the
+    // footer "18 and over only".
     check("Google, Facebook, email divider, terms",
         text.includes("Continue with Google") &&
         text.includes("Continue with Facebook") &&
-        text.includes("or use your email") &&
-        text.includes("18+ only"));
+        text.includes("or use email") &&
+        text.includes("18 and over only"));
     view.setProviderEnabled("facebook", false);
     check("Facebook settled off wears Soon",
         allText(view.socialButtons.facebook).includes("Soon") &&
@@ -82,13 +85,13 @@ section("B2 venues");
         text.includes("Demo") && has(venues.element, "wm"));
     check("16 venue cards with real names and fees",
         Object.keys(venues.cards).length === 16 &&
-        text.includes("Downtown London") &&
-        text.includes("Manhattan Penthouse") &&
+        text.includes("LONDON") &&
+        text.includes("MANHATTAN") &&
         text.includes("1/16") && text.includes("16/16"));
     check("winner gets is pot minus the fee (1 USDT 2X -> 1.8)",
         text.includes("1.8"));
-    check("unaffordable venue says Add, affordable says Play",
-        text.includes("Add 1 USDT") && text.includes("Play"));
+    check("unaffordable venue says DEPOSIT SOON, affordable says PLAY",
+        text.includes("DEPOSIT SOON") && text.includes("PLAY"));
     venues.cards.london.click();
     check("affordable tap plays with fee, tier, mode",
         played.length === 1 && played[0][0] === 1_000_000 &&
@@ -131,7 +134,7 @@ section("B3 matchmaking");
     check("searching: radar, me, ghost opponent, venue card",
         has(mm.element, "radar") && text.includes("Me") &&
         text.includes("Rating 1,400") &&
-        text.includes("Downtown London") &&
+        text.includes("LONDON") &&
         text.includes("Rating plays no part") &&
         text.includes("Your entry is held while you search") &&
         !text.includes("Nothing is charged"));
@@ -339,10 +342,10 @@ section("B9 leaderboard");
     });
     await view.refresh();
     let text = allText(view.element);
-    check("weekly league first: tabs, league card, podium",
-        text.includes("Weekly league") &&
-        text.includes("By rating gained this week") &&
-        has(view.element, "pod"));
+    check("weekly league first: This week tab, league card, list",
+        text.includes("This week") &&
+        text.includes("Points are the rating you gained this week.") &&
+        has(view.element, "p3d-board__list"));
     check("my-rank pinned bar",
         Boolean(view.youEl) &&
         allText(view.youEl).includes("You · Player4"));

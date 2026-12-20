@@ -47,15 +47,17 @@ console.log("A. the LIVE · WATCH button");
     const taps = [];
     const view = await friendsPage([friend("a", "Rafi_88", { playing: true }), friend("b", "Nadia_K")], (f) => taps.push(f.id));
     const text = allText(view.element);
-    check("A1 a friend at a live table says LIVE NOW", text.includes("LIVE NOW · 1,210"));
-    check("A2 and only that friend has LIVE · WATCH", buttons(view, "LIVE · WATCH").length === 1 && text.includes("ONLINE · 1,210"));
-    buttons(view, "LIVE · WATCH")[0].click();
+    // RE-BASELINED 2026-12-20 (FinalFriends reconcile):
+    // LIVE NOW section, WATCH button, in-app sub-line.
+    check("A1 a friend at a live table says LIVE NOW", text.includes("LIVE NOW") && text.includes("In a match now"));
+    check("A2 and only that friend has WATCH", buttons(view, "WATCH").length === 1 && text.includes("IN THE APP"));
+    buttons(view, "WATCH")[0].click();
     check("A3 a tap hands the friend on", taps.join() === "a");
     check("A4 REMOVE is still there beside it", buttons(view, "REMOVE").length === 2);
     const plain = await friendsPage([friend("a", "Rafi_88", { playing: true })]);
-    check("A5 with nothing to hand the tap to, no button is drawn", buttons(plain, "LIVE · WATCH").length === 0);
+    check("A5 with nothing to hand the tap to, no button is drawn", buttons(plain, "WATCH").length === 0);
     const odd = await friendsPage([friend("a", "Rafi_88", { playing: "yes" })], () => {});
-    check("A6 only the server's true counts as playing", buttons(odd, "LIVE · WATCH").length === 0);
+    check("A6 only the server's true counts as playing", buttons(odd, "WATCH").length === 0);
     const sorted = await friendsPage([friend("b", "Nadia_K"), friend("a", "Rafi_88", { playing: true })], () => {});
     const sortedText = allText(sorted.element);
     check("A7 a playing friend is listed first", sortedText.indexOf("Rafi_88") < sortedText.indexOf("Nadia_K"));

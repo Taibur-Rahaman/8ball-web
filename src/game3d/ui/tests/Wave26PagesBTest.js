@@ -213,9 +213,11 @@ console.log("\nWAVE 26 PAGES B\n");
     const drawer = new ChatDrawer({
         document: makeDocument()
     });
+    // RE-BASELINED 2026-12-20 (batch B): World tab is
+    // labelled Global in FinalChat.
     check("A20 drawer px + four tabs + full-chat footer",
         drawer.element.className.includes("px") &&
-        ["World", "Club", "Friends", "Challenges"].every(
+        ["Global", "Club", "Friends", "Challenges"].every(
             (t) => buttons(drawer.element, t).length > 0) &&
         buttons(drawer.element, "Open full chat").length > 0);
     drawer.open("world");

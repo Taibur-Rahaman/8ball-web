@@ -540,9 +540,11 @@ section("D. ClubsView render + flows + no money data");
         text.includes("3 members") &&
         text.includes("4 wins") && text.includes("6 matches"));
 
-    // Wave 24-B: chat-first hub; leaderboard is its tab.
-    check("D2 chat tab is first for a member",
-        view.tab === "chat" && text.includes("CLUB CHAT"));
+    // Final Clubs design: landing first for a member
+    // (my-club card + Club Clash), chat is its tab.
+    check("D2 club landing is first for a member",
+        view.tab === "home" && text.includes("CLUB CLASH") &&
+        text.includes("CLUB CHAT"));
     view.tabButtons.leaderboard.click();
     const boardText = allText(view.element);
     check("D2b the leaderboard tab renders every club, in order",
@@ -550,18 +552,19 @@ section("D. ClubsView render + flows + no money data");
         boardText.includes("CLUB LEADERBOARD") &&
         boardText.indexOf("Rack Kings") < boardText.indexOf("Cue Crew"));
     view.tabButtons.chat.click();
+    const chatText = allText(view.element);
 
     check("D3 club chat renders: a member line and a system line",
-        text.includes("PlayerTwo") &&
-        text.includes("Good game last night") &&
-        text.includes("Club challenge: Rack Kings beat Cue Crew (duel)."));
+        chatText.includes("PlayerTwo") &&
+        chatText.includes("Good game last night") &&
+        chatText.includes("Club challenge: Rack Kings beat Cue Crew (duel)."));
 
     check("D4 the chat rules are stated on the screen",
-        text.includes("Same rules as Global Chat") &&
-        text.includes("max 200 characters"));
+        chatText.includes("Same rules as Global Chat") &&
+        chatText.includes("max 200 characters"));
 
     check("D5 the no-fee rule is stated on the screen",
-        text.includes("no entry fee"));
+        chatText.includes("no entry fee"));
 
     check("D6 no hidden-point or wallet figure is rendered",
         !text.includes("HIDDEN-SENTINEL-999") &&
@@ -571,8 +574,8 @@ section("D. ClubsView render + flows + no money data");
         buttonNamed(view.element, "JOIN") === undefined);
 
     check("D8 chat + challenge sections exist on the chat tab",
-        text.includes("CLUB CHAT") &&
-        text.includes("CLUB VS CLUB CHALLENGES"));
+        chatText.includes("CLUB CHAT") &&
+        chatText.includes("CLUB VS CLUB CHALLENGES"));
     view.tabButtons.members.click();
     check("D8b a member can leave from the members tab",
         buttonNamed(view.element, "LEAVE CLUB") !== undefined);
@@ -621,7 +624,9 @@ section("D. ClubsView render + flows + no money data");
         client.calls.includes("accept:ch-9") &&
         view.challenges.some((c) => c.id === "ch-9" && c.status === "accepted"));
 
-    // Chat send: only the text goes.
+    // Chat send: only the text goes. Landing is first
+    // now, so open the chat tab like a player would.
+    view.tabButtons.chat.click();
     view.chatInput.value = "Hello club";
     await view._sendChat();
     check("D13 sending a chat message sends only its text",
@@ -1166,6 +1171,7 @@ section("H. club-chat Block (Step 186)");
         document: makeDocument()
     });
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     check("H1 Block on other members only: own (any case), " +
         "system, card and nameless lines carry none",
         blockButtons(view).length === 2);
@@ -1216,6 +1222,7 @@ section("H. club-chat Block (Step 186)");
         document: makeDocument()
     });
     await refused.refresh();
+    refused.tabButtons.chat.click(); // landing first; open chat
     blockButtons(refused)[0].click();
     await tick();
     check("H7 a server refusal surfaces and removes nothing",
@@ -1232,6 +1239,7 @@ section("H. club-chat Block (Step 186)");
         document: makeDocument()
     });
     await throwing.refresh();
+    throwing.tabButtons.chat.click(); // landing first; open chat
     blockButtons(throwing)[0].click();
     await tick();
     check("H8 a throwing block client surfaces a status",
@@ -1244,6 +1252,7 @@ section("H. club-chat Block (Step 186)");
         document: makeDocument()
     });
     await unwired.refresh();
+    unwired.tabButtons.chat.click(); // landing first; open chat
     check("H9 a throwing identity getter degrades to unknown",
         blockButtons(unwired).length === 3);
     blockButtons(unwired)[0].click();
@@ -1318,6 +1327,7 @@ section("I. club-chat Report (Step 187)");
         document: makeDocument()
     });
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     check("I1 Report on other members only: own (any case), " +
         "system, card and nameless lines carry none",
         reportButtons(view).length === 2 &&
@@ -1354,6 +1364,7 @@ section("I. club-chat Report (Step 187)");
         document: makeDocument()
     });
     await hiding.refresh();
+    hiding.tabButtons.chat.click(); // landing first; open chat
     reportButtons(hiding)[0].click();
     await tick();
     const afterHide = allText(hiding.element);
@@ -1380,6 +1391,7 @@ section("I. club-chat Report (Step 187)");
             document: makeDocument()
         });
         await refused.refresh();
+        refused.tabButtons.chat.click(); // landing first; open chat
         reportButtons(refused)[0].click();
         await tick();
         check(`I7 ${reason} surfaces in Global's words, ` +
@@ -1397,6 +1409,7 @@ section("I. club-chat Report (Step 187)");
         document: makeDocument()
     });
     await throwing.refresh();
+    throwing.tabButtons.chat.click(); // landing first; open chat
     reportButtons(throwing)[0].click();
     await tick();
     check("I8 a throwing report client surfaces a status",
@@ -1409,6 +1422,7 @@ section("I. club-chat Report (Step 187)");
         document: makeDocument()
     });
     await unwired.refresh();
+    unwired.tabButtons.chat.click(); // landing first; open chat
     reportButtons(unwired)[0].click();
     await tick();
     check("I9 an unwired chat client surfaces a status",
@@ -1486,6 +1500,7 @@ section("J. club-chat live hide announce (Step 191)");
         document: makeDocument()
     });
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     check("J1 refresh binds one hide handler and joins " +
         "my club's room once",
         socket.handlerCount("clubChat:messageHidden") === 1 &&
@@ -1500,6 +1515,7 @@ section("J. club-chat live hide announce (Step 191)");
     // and leaves the room when it closes - re-joining on
     // sync stops that leave stranding this view.
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     check("J2 a second refresh stacks no handler and " +
         "re-joins idempotently",
         socket.handlerCount("clubChat:messageHidden") === 1 &&
@@ -1563,6 +1579,7 @@ section("J. club-chat live hide announce (Step 191)");
     // Re-entry: refresh rebinds exactly one handler and
     // rejoins; live removal works again.
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     check("J9 re-entry rebinds once and rejoins the room",
         socket.handlerCount("clubChat:messageHidden") === 1 &&
         socket.sent("clubChat:join").length === 3);
@@ -1576,6 +1593,7 @@ section("J. club-chat live hide announce (Step 191)");
     client.myClub = { ...MY_CLUB, id: "club-b",
         name: "Sharks" };
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     const roomEvents = socket.emitted
         .filter((e) => e.event.startsWith("clubChat:"))
         .map((e) => `${e.event}:${e.payload.clubId}`)
@@ -1593,6 +1611,7 @@ section("J. club-chat live hide announce (Step 191)");
         document: makeDocument()
     });
     await noSocket.refresh();
+    noSocket.tabButtons.chat.click(); // landing first; open chat
     const throwingSocket = new ClubsView({
         ws5Client: makeClubsClient({ chat }),
         getCurrentUsername: () => "MePlayer",
@@ -1600,6 +1619,7 @@ section("J. club-chat live hide announce (Step 191)");
         document: makeDocument()
     });
     await throwingSocket.refresh();
+    throwingSocket.tabButtons.chat.click(); // landing first; open chat
     check("J12 no socket (or a throwing getter) refreshes " +
         "fine and renders history",
         allText(noSocket.element).includes("hide me live") &&
@@ -1617,6 +1637,7 @@ section("J. club-chat live hide announce (Step 191)");
         document: makeDocument()
     });
     await backView.refresh();
+    backView.tabButtons.chat.click(); // landing first; open chat
     backView.backButton.click();
     check("J13 Back drops the handler, leaves the room, " +
         "and still navigates",
@@ -1697,7 +1718,9 @@ section("K. club-chat live message announce (Step 195)");
         document: makeDocument()
     });
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     check("K1 refresh binds exactly one message handler",
         socket.handlerCount("clubChat:message") === 1 &&
         socket.handlerCount("clubChat:messageHidden") === 1);
@@ -1778,6 +1801,7 @@ section("K. club-chat live message announce (Step 195)");
         { id: "club-club-a-4", username: "MePlayer",
           body: "mine live", kind: "message" }];
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     check("K8 live-then-refetch keeps one copy of each",
         view.chatMessages.filter(
             (m) => m.id === "club-club-a-4").length === 1 &&
@@ -1797,6 +1821,7 @@ section("K. club-chat live message announce (Step 195)");
         !view.chatMessages.some(
             (m) => m.id === "club-club-a-5"));
     await view.refresh();
+    view.tabButtons.chat.click(); // landing first; open chat
     socket.fire("clubChat:message",
         liveMsg("club-club-a-5", "after close"));
     check("K11 re-entry rebinds once, live append works",
@@ -1815,6 +1840,7 @@ section("K. club-chat live message announce (Step 195)");
         document: makeDocument()
     });
     await emptyView.refresh();
+    emptyView.tabButtons.chat.click(); // landing first; open chat
     socket2.fire("clubChat:message",
         liveMsg("club-club-a-1", "first live"));
     check("K12 first live line replaces the empty state",

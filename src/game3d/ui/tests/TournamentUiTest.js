@@ -240,11 +240,11 @@ section("B. joinability is display, never authority");
 
     const buttons = findByClass(view.element, "p3d-tour__join");
 
-    check("B7 an entered tournament shows ENTERED",
-        buttons[0].textContent === "ENTERED");
+    check("B7 an entered tournament shows YOU'RE IN · OPEN BRACKET",
+        buttons[0].textContent === "YOU'RE IN · OPEN BRACKET");
 
-    check("B8 and cannot be joined again",
-        buttons[0].disabled === true);
+    check("B8 and opens the bracket instead of joining again",
+        buttons[0].disabled === false);
 }
 
 // ============================================================
@@ -439,7 +439,7 @@ const PLAYERS = Object.freeze([
         text.includes("Sunday Open"));
 
     check("D3 the entry fee is shown",
-        text.includes("ENTRY FEE"));
+        text.includes("ENTRY"));
 
     check("D4 the prize pool is shown",
         text.includes("PRIZE POOL"));

@@ -84,10 +84,16 @@ section("A. deposit design-only (W1/W2)");
     check("A1 DEPOSIT SOON banner, design only",
         text.includes("Deposit soon") && text.includes("Design only") &&
         text.includes("Real deposits are off"));
-    check("A2 coin + three networks + amount, prototype order",
-        text.includes("1. Coin") && text.includes("USDT on TRC-20") &&
-        text.includes("USDT on BEP-20") && text.includes("USDT on ERC-20") &&
-        text.includes("3. Amount") && text.includes("Minimum"));
+    // RE-BASELINED 2026-12-20 (Step214 reconcile):
+    // FinalDeposit order is AMOUNT -> PAY WITH, and the
+    // SOON screen must not promise any coin/network rail
+    // while deposits are OFF.
+    check("A2 amount then pay-with, no rail promised, SOON order",
+        text.indexOf("Amount") > -1 &&
+        text.indexOf("Amount") < text.indexOf("Pay with") &&
+        text.includes("Coins and networks are not decided yet") &&
+        !/TRC-20|BEP-20|ERC-20|Polygon|Solana/.test(text) &&
+        text.includes("Minimum"));
     const lockedBtns = buttons(view.element).filter((b) =>
         !["demo-topup", "design-next"].includes(
             b.getAttribute("data-surface")) &&
@@ -148,7 +154,7 @@ section("B. withdraw design-only (W3)");
     check("B1 WITHDRAW SOON banner, design only",
         text.includes("Withdraw soon") && text.includes("Real payouts are off"));
     check("B2 real available balance, no invented fee",
-        text.includes("Can withdraw: 12.5 USDT") &&
+        text.includes("Available: 12.5 USDT") &&
         text.includes("Shown before you confirm") &&
         !/1\.00 USDT/.test(text));
     check("B3 status steps, prototype order",
@@ -290,9 +296,14 @@ section("E. fair play footer + entry points (T1)");
     check("E5 settings row reports its id", trust.join() === "muted");
 
     const main = read("../../main3d.js");
+    // RE-BASELINED 2026-12-20 (Step 213): Settings'
+    // onNavigateTrust is now a block - help/add-to-home go to
+    // the Step 213 pages, everything else still reaches
+    // openTrustPage(id); fair-play/limits/muted routing in
+    // the lobby handler is unchanged.
     check("E6 main3d routes fair-play/limits/muted + settings",
         /id === "fair-play" \|\| id === "limits"/.test(main) &&
-        /onNavigateTrust: \(id\) => openTrustPage\(id\)/.test(main) &&
+        /onNavigateTrust: \(id\) => \{[\s\S]{0,300}?openTrustPage\(id\);/.test(main) &&
         /new MutedBlockedView/.test(main));
     const drawer = read("../NavDrawer.js");
     check("E7 menu carries the three trust entries",

@@ -256,40 +256,43 @@ check("A1 proto home mounted in .px app wrap",
     lobby.protoHomeWrap.className.includes("px") &&
     lobby.card.className.includes("p3d-lobby__card--proto") &&
     home.element.className.includes("home"));
-check("A2 home sections hud/lob/league/hero/venues/side/dock",
-    ["hud", "lob", "lg", "hero", "fmt", "vtr", "side",
-        "dock"].every((c) =>
+// Step 214 Final Home structure (spec step214-home-spec).
+check("A2 home sections head/hero/modes/week/promo/live/friends/spin/chat/tabs",
+    ["fh-head", "fh-hero", "fh-modes", "fh-week",
+        "fh-promo", "fh-live", "fh-friends", "fh-spin",
+        "fh-chat", "fh-tabs"].every((c) =>
         findByClass(home.element, c).length > 0));
-check("A3 top bar shop/deposit-soon/pills/settings",
-    homeText.includes("Shop") &&
-    homeText.includes("Deposit soon") &&
+check("A3 top bar brand/deposit-soon/USDT pill/bell",
+    homeText.includes("8BALL") &&
+    homeText.includes("DEPOSIT SOON") &&
     homeText.includes("USDT") &&
-    homeText.includes("coins") &&
-    homeText.includes("UID —"));
-check("A4 centre play + formats + venues + special/practice",
-    homeText.includes("1 on 1") &&
-    homeText.includes("4X") && homeText.includes("16X") &&
-    homeText.includes("Venues") &&
-    homeText.includes("Play special") &&
-    homeText.includes("Practice"));
-check("A5 right tiles season/timed/event/promo",
-    homeText.includes("Season pass") &&
-    homeText.includes("Hourly bonus") &&
-    homeText.includes("Win box") &&
-    homeText.includes("Club clash"));
-check("A6 dock chat/friends/collect/mail/league/cues/clubs/invite",
-    ["World chat", "Friends", "Collect", "Mail", "League",
-        "Cues", "Clubs", "Invite"].every((l) =>
-        homeText.includes(l)));
+    home.refs.mailButton !== null);
+check("A4 hero + mode tiles challenge/knockouts/practice",
+    homeText.includes("PLAY 1 ON 1") &&
+    homeText.includes("CHALLENGE") &&
+    homeText.includes("KNOCKOUTS") &&
+    homeText.includes("PRACTICE") &&
+    !homeText.includes("Quick match"));
+check("A5 week/promo/live/friends/spin/season cards",
+    homeText.includes("THIS WEEK") &&
+    homeText.includes("CUES & AVATARS") &&
+    homeText.includes("LIVE NOW") &&
+    homeText.includes("FRIENDS") &&
+    homeText.includes("DAILY SPIN") &&
+    homeText.includes("SEASON PASS"));
+check("A6 tab bar Ranks/Shop/PLAY/Clubs/Profile",
+    ["Ranks", "Shop", "PLAY", "Clubs", "Profile"]
+        .every((l) =>
+        allText(home.refs.dockEl).includes(l)));
 check("A7 no demo figures at boot",
     !homeText.includes("10482913") &&
     !homeText.includes("Gold II") &&
-    home.refs.usdtEl.textContent === "—" &&
+    home.refs.usdtEl.textContent === "— USDT" &&
     home.refs.coinsEl.textContent === "—");
-check("A8 chat slot in proto dock with fallback bar",
+check("A8 chat slot in World Chat row with fallback bar",
     lobby.chatBarSlot.getAttribute("data-chatbar-mount") ===
         "lobby" &&
-    allText(lobby.dockEl).includes("World chat"));
+    allText(lobby.chatBarSlot).includes("WORLD CHAT"));
 check("A9 Part A screen list complete",
     PROTO_PART_A.length >= 24 &&
     PROTO_POPUP_SCREENS.every((id) =>
@@ -321,35 +324,37 @@ check("B1 identity/coins/balance sync",
     home.refs.coinsEl.textContent === "1,250" &&
     home.refs.usdtEl.textContent.includes("25"));
 check("B2 league/season/mail/collect sync",
-    allText(home.refs.leagueRowsEl).includes("ana") &&
+    home.refs.leagueMedalEl.textContent === "#3" &&
+    home.refs.leaguePointsEl.textContent
+        .includes("77") &&
     home.refs.seasonTierEl.textContent.includes("SILVER") &&
-    home.refs.mailBadgeEl.textContent === "4" &&
-    home.refs.collectLabelEl.textContent === "Collect");
+    home.refs.mailBadgeEl.style.display === "" &&
+    home.refs.collectLabelEl.textContent
+        .includes("free spin"));
 check("B3 deposit still soon, demo labelled",
-    allText(home.refs.depositButton)
-        .includes("Deposit soon") &&
+    home.refs.depositLabelEl.textContent ===
+        "DEPOSIT SOON" &&
     home.refs.usdtDemoEl.style.display === "");
 
-// C. Home wiring: formats, chat, dock nav, copy uid.
+// C. Home wiring: play-setup, chat, tab nav, copy uid.
 {
-    const seg = home.refs.formatSeg;
-    const eight = seg._buttons.get("8");
-    eight.click();
-    check("C1 8X format selects knockout",
-        lobby.currentMode().size === 8 &&
-        home.refs.heroCtaEl.textContent === "Play 8X");
-    eight.click();
-    check("C2 tap 8X again returns to 1 on 1",
-        lobby.currentMode().size === 2 &&
-        home.refs.heroCtaEl.textContent === "Play now");
+    home.refs.heroEl.click();
+    check("C1 PLAY NOW opens play-setup, queues nothing",
+        pop.isOpen("play-setup"));
+    pop.closeAll();
+    home.refs.knockoutsTile.click();
+    check("C2 KNOCKOUTS opens special/formats",
+        pop.isOpen("special"));
+    pop.closeAll();
     home.refs.chatFallback.click();
     check("C3 chat bar calls existing chat navigation",
         went[went.length - 1] === "chat");
-    button(home.element, "League").click();
-    button(home.element, "Cues").click();
-    button(home.element, "Clubs").click();
-    check("C4 dock league/cues/clubs navigate real ids",
-        went.slice(-3).join() === "leaderboard,cues,clubs",
+    home.refs.ranksTab.click();
+    home.refs.shopButton.click();
+    home.refs.clubsTab.click();
+    check("C4 tab bar ranks/shop/clubs navigate real ids",
+        went.slice(-3).join() ===
+            "leaderboard,shop,clubs",
         went.join());
     home.refs.uidButton.click();
     check("C5 copy-uid toast",

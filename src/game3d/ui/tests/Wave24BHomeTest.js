@@ -187,9 +187,14 @@ console.log("\nWAVE 24-B HOME\n");
         onNavigate: (id) => went.push(id),
         document: makeDocument()
     });
-    check("C5 shop says DEPOSIT SOON, sells nothing",
+    // RE-BASELINED 2026-12-20 (Step214 batch C): banner
+    // corrected - deposits not open, buys paid from the
+    // balance already held (BUY buttons exist, so the old
+    // "nothing to buy" line was false).
+    check("C5 shop says DEPOSIT SOON, buys from held balance",
         allText(shop.element).includes("DEPOSIT SOON") &&
-        allText(shop.element).includes("nothing to buy"));
+        allText(shop.element).includes(
+            "paid from the balance you already have"));
     shop.setMoneyRails({ depositsEnabled: true });
     check("C6 shop copy follows server rail word",
         shop.soonTitleEl.textContent.includes("OPEN"));
@@ -243,13 +248,17 @@ console.log("\nWAVE 24-B HOME\n");
     });
     await view.refresh();
     let text = allText(view.element);
-    check("D1 member lands on CHAT tab first",
-        view.tab === "chat" && text.includes("CLUB CHAT") &&
-        text.includes("hello"));
-    check("D2 gift request card + donate in chat feed",
-        text.includes("asks for 50 Coins") &&
-        text.includes("DONATE 50 COINS") &&
-        text.includes("REQUEST 50 COINS GIFT"));
+    // Final Clubs design: landing first; standing rule:
+    // no coins UI (gift/donate cards not rendered).
+    check("D1 member lands on club landing first",
+        view.tab === "home" && text.includes("CLUB CLASH") &&
+        text.includes("CLUB CHAT"));
+    view.tabButtons.chat.click();
+    text = allText(view.element);
+    check("D2 chat feed has no coin gift/donate UI",
+        text.includes("hello") &&
+        !text.includes("Coins") &&
+        !text.includes("DONATE"));
     view.tabButtons.members.click();
     text = allText(view.element);
     check("D3 members tab shows roles + manage buttons",
@@ -257,10 +266,10 @@ console.log("\nWAVE 24-B HOME\n");
         text.includes("CO-LEADER") && text.includes("KICK"));
     view.tabButtons.leaderboard.click();
     text = allText(view.element);
-    check("D4 weekly league tab: points + Coins prize",
+    check("D4 weekly league tab: points, no coins prize",
         text.includes("WEEKLY CLUB LEAGUE") &&
         text.includes("100 points") &&
-        text.includes("500 / 300 / 150 Coins"));
+        !text.includes("Coins"));
     view.tabButtons.find.click();
     text = allText(view.element);
     check("D5 find clubs tab with search",

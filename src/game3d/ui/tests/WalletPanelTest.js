@@ -415,7 +415,7 @@ check("A1 the panel renders and reports READY",
 
 check("A2 available, locked and total are all shown",
     ready.text.includes("Available") &&
-    ready.text.includes("Locked") &&
+    ready.text.includes("Held in matches") &&
     ready.text.includes("2.5 USDT") &&
     ready.text.includes("0.5 USDT") &&
     ready.text.includes("3 USDT"),

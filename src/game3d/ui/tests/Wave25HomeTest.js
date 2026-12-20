@@ -106,20 +106,23 @@ console.log("\nWAVE 25 HOME\n");
     // Wave 26 stale pin updated: chat slot now lives nested
     // in the prototype dock (.dkl), not as a direct child of
     // the Wave 25 dock; mount contract unchanged.
+    // Step 214 Final Home: chat slot lives in the World
+    // Chat row; dockEl is the tab bar.
     let chatInDock = false;
-    walk(lobby.dockEl, (n) => {
+    walk(lobby._protoHome.element, (n) => {
         if (n === lobby.chatBarSlot) chatInDock = true;
     });
-    check("B4 chat bar slot in dock, 4-tab drawer mount kept",
+    check("B4 chat bar slot in World Chat row, mount kept",
         Boolean(lobby.chatBarSlot) &&
         lobby.chatBarSlot.getAttribute("data-chatbar-mount") ===
             "lobby" && chatInDock);
     // Wave 26 stale pin updated: prototype dock labels are
     // title-case and COLLECT reads Collect/Daily spin.
-    check("B5 dock tiles + friends + invite + collect",
-        ["Mail", "League", "Cues", "Clubs", "Friends",
-            "Invite", "Collect", "Daily spin"]
-            .every((l) => allText(lobby.dockEl).includes(l)));
+    check("B5 tab bar Ranks/Shop/PLAY/Clubs/Profile + spin",
+        ["Ranks", "Shop", "PLAY", "Clubs", "Profile"]
+            .every((l) => allText(lobby.dockEl).includes(l)) &&
+        allText(lobby._protoHome.element)
+            .includes("DAILY SPIN"));
     check("B6 left league + right season/event/promo/timed",
         text.includes("WEEKLY LEAGUE") &&
         text.includes("SEASON PASS") &&
@@ -193,11 +196,10 @@ console.log("\nWAVE 25 HOME\n");
     lobby.navEls.cues.click();
     lobby.navEls.affiliate.click();
     lobby._protoHome.refs.shopButton.click();
-    const shopOpened = lobby.protoPopups.isOpen("shop");
     lobby.protoPopups.closeAll();
     check("B12 dock/shop buttons navigate by real id",
-        mailOpened && shopOpened &&
-        went.join() === "clubs,cues,affiliate",
+        mailOpened &&
+        went.join() === "clubs,cues,affiliate,shop",
         went.join());
 
     lobby.collectButton.click();

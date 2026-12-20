@@ -186,7 +186,7 @@ section("B. incoming challenge: accept / decline, honest name");
     check("B2 no invented creator name or rating",
         !text.includes("alice-id") && !/rating \d/.test(text));
     check("B3 stake/pot/fee/winner from the server challenge",
-        text.includes("Stake each") && text.includes("2 USDT") &&
+        text.includes("Entry, held when you accept") && text.includes("2 USDT") &&
         text.includes("4 USDT") && text.includes("3.6 USDT"));
     check("B4 answer countdown from expiresAt",
         findByClass(flow, "p3d-chal__countdown").length === 1 &&
@@ -379,7 +379,7 @@ section("F. matchmaking stages");
     }, 2);
     let text = allText(mm.element);
     check("F1 searching stage, honest held-entry copy",
-        mm.stage === 0 && mm.titleEl.textContent === "Searching" &&
+        mm.stage === 0 && mm.titleEl.textContent === "Finding a player" &&
         text.includes("Your entry is held while you search") &&
         !text.includes("Nothing is charged"));
     check("F2 cancel live while searching",
@@ -445,7 +445,7 @@ section("F. matchmaking stages");
         mm.potEl.textContent.includes("2 USDT"));
     check("F10 stage names are the prototype four",
         MATCHMAKING_STAGES.join("|") ===
-            "Searching|Opponent found|Into the pot|Into the table");
+            "Finding a player|Opponent found|Into the pot|Into the table");
     mm.destroy();
 }
 
@@ -487,7 +487,7 @@ function settled(winnerId, over = {}) {
     view.show(settled(ME));
     const text = allText(view.element);
     check("G1 stage 0: verdict + real prize figures present",
-        view.sequenceStage === 0 && text.includes("VICTORY") &&
+        view.sequenceStage === 0 && text.includes("YOU WON") &&
         text.includes("18 USDT"));
     check("G2 balance pill credits the payout, no invented total",
         text.includes("Prize credited to your balance") &&
@@ -541,7 +541,7 @@ function settled(winnerId, over = {}) {
     view.show(settled(THEM));
     const text = allText(view.element);
     check("G8 defeat is calm: final stage, honest loss, no coins",
-        view.sequenceStage === 2 && text.includes("DEFEAT") &&
+        view.sequenceStage === 2 && text.includes("LOSS") &&
         text.includes("Your entry went to the winner") &&
         text.includes("-10 USDT") &&
         !text.includes("Prize credited") &&

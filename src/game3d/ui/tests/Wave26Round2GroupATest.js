@@ -47,11 +47,12 @@ check("A2 hero glass wraps inside the hero",
 check("B1 tile words wrap instead of ellipsising",
     protoTheme.includes(
         ".px .tile .h,.px .tile .t{white-space:normal;"));
-check("B2 league empty line wraps in full",
-    protoTheme.includes(".px .lg .px-league-empty{") &&
-    homeView.includes('"nm f1 px-league-empty"'));
-check("B3 event empty copy is words, not a dash",
-    homeView.includes('"No live event"'));
+check("B2 week caption wraps in full (Final Home)",
+    homeView.includes(".fh .fh-caption{") &&
+    homeView.includes('"fh-caption"'));
+check("B3 promo sub is honest shop copy, not a dash",
+    homeView.includes(
+        '"Equip a cue that fits your game"'));
 
 // ---- #13 league prize from the server reward ----
 check("C1 prize label is the server reward verbatim",
@@ -92,7 +93,7 @@ check("D2 prize row shows Top 3 League Medal",
     home.refs.leaguePrizeEl.textContent ===
         "Top 3: League Medal · 5+ matches",
     home.refs.leaguePrizeEl.textContent);
-check("D3 empty league text kept whole in the DOM",
+check("D3 empty league caption kept whole in the DOM",
     allText(home.element).includes(
         "No league entries yet this week"));
 check("D4 collect spins only when ready",
@@ -108,10 +109,11 @@ home.update({ collect: { label: "Collect",
 check("D6 unknown collect does not claim readiness",
     !home.refs.collectWrapEl.className.includes(
         "px-collect-ready"));
-check("D7 event dash becomes the empty copy",
-    home.refs.eventSubEl.textContent === "No live event");
+check("D7 promo dash keeps honest shop copy",
+    home.refs.eventSubEl.textContent ===
+        "Equip a cue that fits your game");
 home.update({ eventSub: "Starts Friday" });
-check("D8 real event sub passes through",
+check("D8 real promo sub passes through",
     home.refs.eventSubEl.textContent === "Starts Friday");
 check("D9 spin animation respects reduced motion",
     protoTheme.includes("@keyframes px-collect-spin") &&
@@ -139,10 +141,9 @@ check("G1 portrait dock is a 4-column grid",
 check("G2 chat bar box is root-em, not font-inflated",
     homeView.includes("font:600 1em/1.25 var(--fb)") &&
     !homeView.includes("font:600 1.25em/1.25 var(--fb)"));
-check("G3 invite box is root-em corrected",
-    protoTheme.includes(
-        ".px .dock .inv{min-height:3.11em") &&
-    findByClass(home.element, "inv").length === 1);
+check("G3 Final tab bar raised PLAY present",
+    homeView.includes(".fh .fh-tab-play{") &&
+    findByClass(home.element, "fh-tab-play").length === 1);
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);
