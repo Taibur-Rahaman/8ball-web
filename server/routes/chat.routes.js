@@ -33,7 +33,9 @@ import {
 //                                  queue, Global + club
 //                                  merged (Step 201;
 //                                  paging/scope Step 207;
-//                                  per-club filter Step 209)
+//                                  per-club filter Step 209;
+//                                  &includeClubs=1 adds the
+//                                  club picker list Step 211)
 //
 // Every route is behind authenticate and acts for req.userId,
 // the verified token's subject. No player route reads a user
@@ -395,6 +397,27 @@ export function createChatRouter(
             };
             if (filtered) {
                 body.clubId = clubFilter.clubId;
+            }
+            // Club picker list (Step 211): additive and
+            // opt-in - only an explicit includeClubs=1
+            // (or true) adds { clubs }, so every existing
+            // response is byte-for-byte the Step 209 one.
+            // Same admin guard; rows are the allowlisted
+            // { clubId, label, reportCount,
+            // reportedMessageCount } shape - no reporter/
+            // author id, no message body. Without a
+            // clubService the list is empty, fail-closed.
+            const includeClubs =
+                query.includeClubs === "1" ||
+                query.includeClubs === "true";
+            if (includeClubs) {
+                body.clubs = clubService &&
+                        typeof clubService
+                            .listReportedChatClubs ===
+                            "function"
+                    ? (await clubService
+                        .listReportedChatClubs()).clubs || []
+                    : [];
             }
             return res.json(body);
         })

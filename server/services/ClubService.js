@@ -1417,6 +1417,89 @@ export default class ClubService {
     }
 
     /**
+     * Clubs that currently have reported messages, for the
+     * Step 211 admin picker: one allowlisted row per club
+     * { clubId, label, reportCount, reportedMessageCount }.
+     * reportCount is the total distinct-reporter reports
+     * across that club's reported messages;
+     * reportedMessageCount is how many messages carry at
+     * least one. Label is the club name when known
+     * (in-memory club map, else the clubs table), else a
+     * short-id label. No reporter/author id, no message
+     * body/reason. PLATFORM_ADMIN only - the route guards
+     * it; this method trusts its caller. Ephemeral like
+     * the reports themselves. Sorted most reports first,
+     * then label; bounded to 100 clubs.
+     */
+    async listReportedChatClubs() {
+        const totals = [];
+        for (const [clubId, chat] of this.chats.entries()) {
+            const store = chat && chat.store;
+            if (!store ||
+                    typeof store.listReportedMessages !==
+                        "function") {
+                continue;
+            }
+            const rows = await store.listReportedMessages();
+            if (!rows || rows.length === 0) {
+                continue;
+            }
+            let reportCount = 0;
+            for (const row of rows) {
+                const n = Number(row && row.report_count);
+                reportCount += Number.isFinite(n) && n > 0
+                    ? Math.floor(n) : 0;
+            }
+            if (reportCount === 0) {
+                continue;
+            }
+            totals.push({
+                clubId: String(clubId),
+                reportCount,
+                reportedMessageCount: rows.length
+            });
+        }
+        const names = new Map();
+        for (const entry of totals) {
+            const club = this.clubs.get(entry.clubId);
+            if (club && typeof club.name === "string" &&
+                    club.name.trim() !== "") {
+                names.set(entry.clubId, club.name.trim());
+            }
+        }
+        const missing = totals
+            .map((e) => e.clubId)
+            .filter((id) => !names.has(id) && isUuid(id));
+        if (this.db && missing.length > 0) {
+            const { rows } = await this.db.query(
+                `SELECT id, name FROM clubs
+                  WHERE id = ANY($1::uuid[])`, [missing]);
+            for (const row of rows || []) {
+                if (row && typeof row.name === "string" &&
+                        row.name.trim() !== "") {
+                    names.set(String(row.id),
+                        row.name.trim());
+                }
+            }
+        }
+        const clubs = totals.map((entry) => ({
+            clubId: entry.clubId,
+            label: names.get(entry.clubId) ||
+                `Club ${entry.clubId.slice(0, 8)}`,
+            reportCount: entry.reportCount,
+            reportedMessageCount:
+                entry.reportedMessageCount
+        }));
+        clubs.sort((a, b) =>
+            b.reportCount - a.reportCount ||
+            b.reportedMessageCount -
+                a.reportedMessageCount ||
+            a.label.localeCompare(b.label) ||
+            a.clubId.localeCompare(b.clubId));
+        return { clubs: clubs.slice(0, 100) };
+    }
+
+    /**
      * Throws a club vs club challenge. Any member may throw it
      * in v1; the other club accepts, and the result is recorded
      * by recordChallengeResult. No entry fee in v1 - a paid

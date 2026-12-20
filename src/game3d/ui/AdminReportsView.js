@@ -8,7 +8,9 @@
 // Step 207 adds the All/Global/Club filter and Load more
 // paging over that merged queue; Step 209 adds the
 // per-club filter - a club id typed/pasted from a club
-// row's label, implying Club scope).
+// row's label, implying Club scope; Step 211 adds a
+// picker populated from the clubs that currently have
+// reported messages, typed input kept as the fallback).
 //
 // ---- THE SERVER IS THE AUTHORITY ----
 // The route sits behind PLATFORM_ADMIN; this view only draws
@@ -72,6 +74,10 @@ const CSS = `
     flex-wrap: wrap; align-items: center; margin: 10px 0; }
 .p3d-admin-reports__club-input { min-width: 240px;
     flex: 1 1 240px; }
+.p3d-admin-reports__club-picker { min-width: 200px;
+    flex: 1 1 200px; }
+.p3d-admin-reports__club-empty { color: #A3AC9C;
+    font-size: 13px; }
 `;
 
 function ensureStyle(doc) {
@@ -111,6 +117,42 @@ export function normalizeAdminReportClubId(clubId) {
     return typeof clubId === "string" ? clubId.trim() : "";
 }
 
+/** Picker rows (Step 211): keep only the allowlisted
+ *  { clubId, label, reportCount } fields from a payload,
+ *  dropping anything else it carries. Garbled rows (no
+ *  club id) are dropped; a missing label reads as the
+ *  short id, a missing count as 0. */
+export function normalizeAdminReportClubs(clubs) {
+    if (!Array.isArray(clubs)) return [];
+    const seen = new Set();
+    const rows = [];
+    for (const club of clubs) {
+        if (!club || typeof club !== "object") continue;
+        const clubId = normalizeAdminReportClubId(
+            typeof club.clubId === "string"
+                ? club.clubId : "");
+        if (clubId === "" || seen.has(clubId)) continue;
+        seen.add(clubId);
+        const label = typeof club.label === "string" &&
+                club.label.trim() !== ""
+            ? club.label.trim()
+            : `Club ${clubId.slice(0, 8)}`;
+        const reportCount =
+            Number.isInteger(club.reportCount) &&
+                club.reportCount > 0
+                ? club.reportCount : 0;
+        rows.push({ clubId, label, reportCount });
+    }
+    return rows;
+}
+
+/** Picker option text (Step 211), rendered as text. */
+export function adminReportClubOptionLabel(club) {
+    const count = club.reportCount;
+    return `${club.label} (${count} ` +
+        `report${count === 1 ? "" : "s"})`;
+}
+
 /** Dedupe identity for one row across pages (Step 207). */
 export function adminReportKey(report) {
     if (!report || typeof report !== "object") return null;
@@ -132,7 +174,7 @@ export default class AdminReportsView {
      * @param {object} options
      * @param {object} options.chatClient - ChatClient (or a
      *   double with listAdminReports(limit, offset, scope,
-     *   clubId))
+     *   clubId) and optionally listAdminReportClubs())
      * @param {Function} [options.onBack]
      * @param {object} [options.document]
      * @param {number} [options.pageSize] - rows per page
@@ -158,6 +200,13 @@ export default class AdminReportsView {
         // re-renders so Load more cannot eat typed text.
         this.clubId = "";
         this.clubDraft = "";
+        // Step 211 picker: clubs with reported messages
+        // (allowlisted rows), whether a picker fetch has
+        // landed, and whether the last one failed (the
+        // typed input still works either way).
+        this.reportClubs = [];
+        this.clubsLoaded = false;
+        this.clubsError = false;
         // Raw rows fetched from the server in this filter -
         // the next page's offset, even if dedupe dropped a
         // repeated row from what is rendered.
@@ -172,6 +221,7 @@ export default class AdminReportsView {
         this.refreshButton = null;
         this.loadMoreButton = null;
         this.scopeButtons = {};
+        this.clubPicker = null;
         this.clubInput = null;
         this.clubApplyButton = null;
         this.clubClearButton = null;
@@ -206,6 +256,18 @@ export default class AdminReportsView {
         }
     }
 
+    async _fetchClubs() {
+        try {
+            return this.client &&
+                typeof this.client
+                    .listAdminReportClubs === "function"
+                ? await this.client.listAdminReportClubs()
+                : null; // no picker source: typed input only
+        } catch {
+            return { ok: false, reason: "NETWORK" };
+        }
+    }
+
     _pageHasMore(result, rawCount) {
         return typeof result.hasMore === "boolean"
             ? result.hasMore
@@ -232,6 +294,10 @@ export default class AdminReportsView {
             this.reports = [];
             this.offset = 0;
             this.hasMore = false;
+            if (isRefused(result)) {
+                this.reportClubs = [];
+                this.clubsLoaded = false;
+            }
             this.state = isRefused(result) ? "refused" : "error";
             this._render();
             return result;
@@ -249,6 +315,25 @@ export default class AdminReportsView {
         this.hasMore = this._pageHasMore(result, rows.length);
         this.state = "ready";
         this._render();
+        // Picker list (Step 211): refreshed alongside the
+        // queue, but a picker failure never fails the
+        // queue - it only leaves the typed input.
+        const clubsResult = await this._fetchClubs();
+        if (generation !== this._generation) {
+            return result;
+        }
+        if (clubsResult !== null) {
+            if (clubsResult && clubsResult.ok) {
+                this.reportClubs =
+                    normalizeAdminReportClubs(
+                        clubsResult.clubs);
+                this.clubsLoaded = true;
+                this.clubsError = false;
+            } else {
+                this.clubsError = true;
+            }
+            this._render();
+        }
         return result;
     }
 
@@ -439,13 +524,64 @@ export default class AdminReportsView {
         }
         this.element.appendChild(filters);
 
-        // Per-club filter (Step 209): paste a club id
-        // from a club row's label. Text input only - the
-        // value is read as a string and sent as a query
-        // param; nothing typed here is ever rendered as
-        // markup (the input's own value aside).
+        // Per-club filter: picker first (Step 211) -
+        // clubs that currently have reported messages,
+        // plus All clubs to clear - with the Step 209
+        // typed/pasted club id kept as the fallback.
+        // Option text is textContent only, so a club
+        // name cannot inject markup. Selecting applies
+        // the same setClubId path (Club scope, paging
+        // reset); All clubs clears it.
         const clubFilter = el("div",
             "p3d-admin-reports__club-filter");
+        this.clubPicker = el("select",
+            "in p3d-admin-reports__club-picker");
+        this.clubPicker.disabled =
+            this.state === "loading" || this.loadingMore;
+        if (typeof this.clubPicker.setAttribute ===
+                "function") {
+            this.clubPicker.setAttribute("aria-label",
+                "Filter by club with reported messages");
+        }
+        const allOption = el("option", null, "All clubs");
+        allOption.value = "";
+        this.clubPicker.appendChild(allOption);
+        let pickerHasCurrent = this.clubId === "";
+        for (const club of this.reportClubs) {
+            const option = el("option", null,
+                adminReportClubOptionLabel(club));
+            option.value = club.clubId;
+            this.clubPicker.appendChild(option);
+            if (club.clubId === this.clubId) {
+                pickerHasCurrent = true;
+            }
+        }
+        if (!pickerHasCurrent) {
+            // A typed club the picker list does not hold
+            // (no reports now, or list not loaded): keep
+            // it selectable so the picker never lies
+            // about the applied filter.
+            const current = el("option", null,
+                `Club ${this.clubId.slice(0, 8)}`);
+            current.value = this.clubId;
+            this.clubPicker.appendChild(current);
+        }
+        this.clubPicker.value = this.clubId;
+        this.clubPicker.addEventListener("change", () => {
+            this.setClubId(
+                String(this.clubPicker.value ?? ""));
+        });
+        clubFilter.appendChild(this.clubPicker);
+        if (this.clubsLoaded &&
+                this.reportClubs.length === 0) {
+            clubFilter.appendChild(el("span",
+                "p3d-admin-reports__club-empty",
+                "No clubs with reported messages."));
+        } else if (this.clubsError) {
+            clubFilter.appendChild(el("span",
+                "p3d-admin-reports__club-empty",
+                "Club list could not be loaded."));
+        }
         this.clubInput = el("input",
             "in p3d-admin-reports__club-input");
         this.clubInput.type = "text";

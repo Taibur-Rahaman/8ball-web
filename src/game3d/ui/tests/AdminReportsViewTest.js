@@ -20,6 +20,9 @@
 //      Clear wiring, implies Club scope, resets paging,
 //      Load more carries clubId, All/Global clears it,
 //      empty-club state
+//   H  club picker (Step 211): populated from clubs with
+//      reports, select applies + resets paging, All clubs
+//      clears, empty/error states, adversarial fields
 //   E  wiring pins: VIEW name, ChatClient endpoint, main3d
 //      register/route/probe, no innerHTML in the view
 //
@@ -29,7 +32,9 @@ import fs from "node:fs";
 
 import AdminReportsView, {
     scopeLabel, isRefused, normalizeAdminReportScope,
-    normalizeAdminReportClubId, adminReportKey
+    normalizeAdminReportClubId, adminReportKey,
+    normalizeAdminReportClubs,
+    adminReportClubOptionLabel
 } from "../AdminReportsView.js";
 import NavDrawer from "../NavDrawer.js";
 import { VIEW, isView } from "../ViewState.js";
@@ -514,6 +519,192 @@ check("G1 club id normalising: trim, non-string empty",
             "a-one");
 }
 
+// ---- H: club picker (Step 211) ----
+section("H club picker");
+check("H1 picker rows: allowlist only, garbled dropped",
+    JSON.stringify(normalizeAdminReportClubs([
+        { clubId: " club-a ", label: " Breakers ",
+            reportCount: 5, reporterId: "SENTINEL_R",
+            body: "SENTINEL_BODY" },
+        { clubId: "club-a", label: "Dupe", reportCount: 9 },
+        { label: "No id", reportCount: 3 },
+        { clubId: "club-b" },
+        "garbage", null
+    ])) === JSON.stringify([
+        { clubId: "club-a", label: "Breakers",
+            reportCount: 5 },
+        { clubId: "club-b", label: "Club club-b",
+            reportCount: 0 }
+    ]) &&
+    normalizeAdminReportClubs("nope").length === 0);
+check("H2 option label pluralises the count",
+    adminReportClubOptionLabel(
+        { label: "Breakers", reportCount: 5 }) ===
+        "Breakers (5 reports)" &&
+    adminReportClubOptionLabel(
+        { label: "Sharks", reportCount: 1 }) ===
+        "Sharks (1 report)");
+{
+    const row = (id, body, clubId) => ({
+        scope: "club", clubId, id, body,
+        username: "u" + id, kind: "TEXT",
+        createdAt: "2026-12-20T00:00:00Z", reportCount: 1,
+        reasons: [], hidden: false, hiddenAt: null
+    });
+    const CLUB_A = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const CLUB_B = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
+    const calls = [];
+    let clubCalls = 0;
+    const pages = {
+        "all:0:": { ok: true, hasMore: true, reports: [
+            row(1, "a-one", CLUB_A)] },
+        "all:1:": { ok: true, hasMore: false, reports: [
+            row(2, "b-one", CLUB_B)] },
+        [`club:0:${CLUB_A}`]: { ok: true, hasMore: false,
+            reports: [row(1, "a-one", CLUB_A)] },
+        "club:0:": { ok: true, hasMore: false, reports: [
+            row(1, "a-one", CLUB_A),
+            row(2, "b-one", CLUB_B)] }
+    };
+    const view = new AdminReportsView({
+        chatClient: {
+            listAdminReports: async (limit, offset, scope,
+                    clubId) => {
+                calls.push([limit, offset, scope, clubId]);
+                return pages[
+                    `${scope}:${offset}:${clubId || ""}`] ||
+                    { ok: true, hasMore: false, reports: [] };
+            },
+            listAdminReportClubs: async () => {
+                clubCalls += 1;
+                return { ok: true, clubs: [
+                    { clubId: CLUB_A,
+                        label: "<b>Breakers</b>",
+                        reportCount: 5,
+                        reportedMessageCount: 3,
+                        reporterId: "SENTINEL_PICKER_R",
+                        ownerId: "SENTINEL_PICKER_O" },
+                    { clubId: CLUB_B, label: "Sharks",
+                        reportCount: 1,
+                        reportedMessageCount: 1 }
+                ] };
+            }
+        },
+        pageSize: 1,
+        document: makeDocument()
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const fireChange = async () => {
+        for (const fn of view.clubPicker.listeners.change ||
+                []) {
+            fn();
+        }
+        await tick();
+    };
+    await view.refresh();
+    const options = view.clubPicker.children;
+    check("H3 picker populated: All clubs + reported clubs",
+        clubCalls === 1 && view.clubsLoaded === true &&
+        options.length === 3 &&
+        options[0].value === "" &&
+        String(options[0].textContent) === "All clubs" &&
+        options[1].value === CLUB_A &&
+        String(options[1].textContent) ===
+            "<b>Breakers</b> (5 reports)" &&
+        options[2].value === CLUB_B &&
+        String(options[2].textContent) ===
+            "Sharks (1 report)" &&
+        view.clubPicker.value === "",
+        options.map((o) =>
+            `${o.value}:${o.textContent}`).join("|"));
+    check("H4 adversarial picker fields never render",
+        !allText(view.element).includes("SENTINEL_PICKER_R") &&
+        !allText(view.element).includes("SENTINEL_PICKER_O"));
+    await view.loadMore();
+    check("H5 paged before picking (offset advanced)",
+        view.offset === 2 && view.reports.length === 2);
+    view.clubPicker.value = CLUB_A;
+    await fireChange();
+    check("H6 picking a club applies filter, resets paging",
+        view.clubId === CLUB_A && view.scope === "club" &&
+        view.offset === 1 &&
+        view.reports.map((r) => r.body).join("|") ===
+            "a-one" &&
+        JSON.stringify(calls[calls.length - 1]) ===
+            JSON.stringify([1, 0, "club", CLUB_A]) &&
+        view.clubPicker.value === CLUB_A &&
+        view.clubInput.value === CLUB_A,
+        JSON.stringify(calls[calls.length - 1]));
+    view.clubPicker.value = "";
+    await fireChange();
+    check("H7 All clubs clears the club filter",
+        view.clubId === "" && view.scope === "club" &&
+        view.reports.length === 2 &&
+        JSON.stringify(calls[calls.length - 1]) ===
+            "[1,0,\"club\",null]" &&
+        view.clubPicker.value === "");
+    await view.setClubId("typed-unknown-club");
+    check("H8 typed club absent from picker stays shown",
+        view.clubPicker.value === "typed-unknown-club" &&
+        view.clubPicker.children.some((o) =>
+            o.value === "typed-unknown-club"));
+}
+{
+    const empty = new AdminReportsView({
+        chatClient: {
+            listAdminReports: async () =>
+                ({ ok: true, hasMore: false, reports: [] }),
+            listAdminReportClubs: async () =>
+                ({ ok: true, clubs: [] })
+        },
+        document: makeDocument()
+    });
+    await empty.refresh();
+    check("H9 empty picker list state",
+        empty.clubsLoaded === true &&
+        empty.clubPicker.children.length === 1 &&
+        String(empty.clubPicker.children[0].textContent) ===
+            "All clubs" &&
+        allText(empty.element).includes(
+            "No clubs with reported messages."));
+    const broken = new AdminReportsView({
+        chatClient: {
+            listAdminReports: async () =>
+                ({ ok: true, hasMore: false, reports: [] }),
+            listAdminReportClubs: async () => {
+                throw new Error("boom");
+            }
+        },
+        document: makeDocument()
+    });
+    await broken.refresh();
+    check("H10 picker failure keeps queue + typed input",
+        broken.state === "ready" &&
+        broken.clubsError === true &&
+        allText(broken.element).includes(
+            "Club list could not be loaded.") &&
+        broken.clubInput !== null &&
+        broken.clubApplyButton !== null);
+    const refused = new AdminReportsView({
+        chatClient: {
+            listAdminReports: async () => ({
+                ok: false, status: 403,
+                reason: "NOT_PLATFORM_ADMIN"
+            }),
+            listAdminReportClubs: async () =>
+                ({ ok: true, clubs: [
+                    { clubId: "x", label: "X",
+                        reportCount: 1 }] })
+        },
+        document: makeDocument()
+    });
+    await refused.refresh();
+    check("H11 refused queue shows no picker clubs",
+        refused.state === "refused" &&
+        refused.reportClubs.length === 0 &&
+        !allText(refused.element).includes("X (1 report)"));
+}
+
 // ---- E: wiring pins ----
 section("E wiring");
 check("E1 VIEW.ADMIN_REPORTS exists",
@@ -529,7 +720,9 @@ check("E4 ChatClient hits the Step 201 endpoint",
     clientSrc.includes("/chat/admin/reports?limit=") &&
     clientSrc.includes("&offset=") &&
     clientSrc.includes("&scope=") &&
-    clientSrc.includes("&clubId="));
+    clientSrc.includes("&clubId=") &&
+    clientSrc.includes("listAdminReportClubs") &&
+    clientSrc.includes("includeClubs=1"));
 const mainSrc = read("../../main3d.js");
 check("E5 main3d registers + routes the view",
     mainSrc.includes("VIEW.ADMIN_REPORTS, " +

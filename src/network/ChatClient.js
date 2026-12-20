@@ -137,6 +137,18 @@ const ChatClient = {
                 : `&clubId=${encodeURIComponent(club)}`));
     },
 
+    /** Admin only (Step 211): clubs that currently have
+     *  reported messages, for the review picker -
+     *  { clubId, label, reportCount,
+     *  reportedMessageCount }, most reports first. Rides
+     *  the Step 201 endpoint with includeClubs=1; the
+     *  reports page in that response is ignored here. */
+    listAdminReportClubs() {
+        return request(
+            "/chat/admin/reports?limit=1&offset=0" +
+            "&scope=club&includeClubs=1");
+    },
+
     /** Admin only: slow mode on/off. */
     setSlowMode(enabled) {
         return request("/chat/admin/slow-mode", {

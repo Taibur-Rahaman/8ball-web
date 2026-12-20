@@ -35,6 +35,10 @@
 //        garbled/oversized/repeated clubId empty (never
 //        widened, never 500), paging/hasMore exact under
 //        the filter, guard unchanged
+//   * K  club picker list (Step 211): includeClubs=1 adds
+//        only clubs with reported messages (label + counts),
+//        absent without the opt-in, guard unchanged,
+//        allowlisted (no ids/bodies)
 //   * S  source: route declared behind requirePlatformAdmin,
 //        server.js wires clubService, no unhide/delete/
 //        dismiss action, no new migration
@@ -509,6 +513,98 @@ try {
             unknown.reports.length === 0);
     }
 
+    // Step 211: picker list at the service seam. A third
+    // club with chat but no reports must be absent.
+    accounts.set("qowner", {
+        username: "QuietOwner",
+        created_at: new Date("2026-01-01"),
+        matches_played: 99
+    });
+    const quietClub = clubs.createClub(
+        { ownerId: "qowner", name: "QuietClub" });
+    await clubs.postChat(
+        quietClub.club.id, "qowner", "nobody reported this",
+        t0);
+    {
+        const { clubs: picker } =
+            await clubs.listReportedChatClubs();
+        check("C15 picker: only clubs with reports, ordered",
+            picker.length === 2 &&
+            picker[0].clubId === clubId &&
+            picker[1].clubId === rivalClub.club.id &&
+            !picker.some((c) =>
+                c.clubId === quietClub.club.id),
+            JSON.stringify(picker));
+        check("C16 picker: labels + counts exact",
+            picker[0].label === "Breakers" &&
+            picker[0].reportCount === 3 &&
+            picker[0].reportedMessageCount === 1 &&
+            picker[1].label === "Sharks" &&
+            picker[1].reportCount === 1 &&
+            picker[1].reportedMessageCount === 1,
+            JSON.stringify(picker));
+        check("C17 picker rows are exactly the allowlist",
+            picker.every((c) => JSON.stringify(
+                Object.keys(c).sort()) ===
+                JSON.stringify(["clubId", "label",
+                    "reportCount",
+                    "reportedMessageCount"])) &&
+            !hasForbiddenKey(picker) &&
+            !JSON.stringify(picker).includes("club worst"));
+    }
+    {
+        // DB-backed name lookup: club absent from the
+        // in-memory map (restart shape) reads its name
+        // from the clubs table, id+name only.
+        const dbClubs = new ClubService({
+            getAccount: async (userId) =>
+                accounts.get(userId) || null
+        });
+        const madeDb = dbClubs.createClub(
+            { ownerId: "owner", name: "MemoryName" });
+        dbClubs.joinClub(madeDb.club.id, "cauthor");
+        dbClubs.joinClub(madeDb.club.id, "m2");
+        const postedDb = await dbClubs.postChat(
+            madeDb.club.id, "cauthor", "db club line", t0);
+        await dbClubs.reportChatMessage(
+            madeDb.club.id, "m2", postedDb.message.id);
+        dbClubs.clubs.delete(madeDb.club.id);
+        let seenSql = "";
+        dbClubs.db = {
+            async query(sql, params) {
+                seenSql = sql;
+                return { rows: params[0].includes(
+                    madeDb.club.id)
+                    ? [{ id: madeDb.club.id,
+                        name: "DbName" }] : [] };
+            }
+        };
+        const { clubs: picker } =
+            await dbClubs.listReportedChatClubs();
+        check("C18 picker label from clubs table when needed",
+            picker.length === 1 &&
+            picker[0].label === "DbName" &&
+            /SELECT id, name FROM clubs/.test(seenSql),
+            JSON.stringify(picker) + " " + seenSql);
+        dbClubs.db = {
+            async query() { return { rows: [] }; }
+        };
+        const { clubs: unnamed } =
+            await dbClubs.listReportedChatClubs();
+        check("C19 unknown club name: short-id label",
+            unnamed.length === 1 &&
+            unnamed[0].label ===
+                `Club ${madeDb.club.id.slice(0, 8)}`,
+            JSON.stringify(unnamed));
+        const bare = new ClubService({
+            getAccount: async () => null
+        });
+        const { clubs: none } =
+            await bare.listReportedChatClubs();
+        check("C20 no club chat: empty picker, no throw",
+            none.length === 0);
+    }
+
     // ========================================================
     section("route: GET /api/chat/admin/reports");
     // ========================================================
@@ -871,6 +967,83 @@ try {
                 ![author.id, rep1.id, rep2.id, rep3.id]
                     .some((s) => JSON.stringify(
                         onlyClub.body).includes(s)));
+
+            // ---- Step 211: club picker list ----
+            // Main club now: 3 reported messages, 5 reports
+            // (3 + 1 + 1). Rival: 1 message, 1 report.
+            // QuietClub has chat, no reports: absent.
+            check("K1 no includeClubs: no clubs key (compat)",
+                !("clubs" in ok.body) &&
+                !("clubs" in onlyClub.body));
+            const picker = await call(
+                "/api/chat/admin/reports?includeClubs=1",
+                ADMIN_ID);
+            check("K2 includeClubs=1 lists clubs with reports",
+                picker.status === 200 &&
+                Array.isArray(picker.body.clubs) &&
+                picker.body.clubs.length === 2 &&
+                picker.body.clubs[0].clubId === clubId &&
+                picker.body.clubs[1].clubId ===
+                    rivalClub.club.id &&
+                !picker.body.clubs.some((c) =>
+                    c.clubId === quietClub.club.id),
+                JSON.stringify(picker.body.clubs));
+            check("K3 picker labels + counts exact",
+                picker.body.clubs[0].label === "Breakers" &&
+                picker.body.clubs[0].reportCount === 5 &&
+                picker.body.clubs[0]
+                    .reportedMessageCount === 3 &&
+                picker.body.clubs[1].label === "Sharks" &&
+                picker.body.clubs[1].reportCount === 1 &&
+                picker.body.clubs[1]
+                    .reportedMessageCount === 1,
+                JSON.stringify(picker.body.clubs));
+            check("K4 picker rows exactly the allowlist",
+                picker.body.clubs.every((c) =>
+                    JSON.stringify(Object.keys(c).sort()) ===
+                    JSON.stringify(["clubId", "label",
+                        "reportCount",
+                        "reportedMessageCount"])) &&
+                !hasForbiddenKey(picker.body.clubs) &&
+                ![author.id, rep1.id, "club worst",
+                    "rival line"].some((s) =>
+                    JSON.stringify(picker.body.clubs)
+                        .includes(s)));
+            check("K5 queue unchanged alongside picker list",
+                picker.body.reports.length === 7 &&
+                picker.body.scope === "all" &&
+                picker.body.hasMore === false);
+            const pickerFiltered = await call(
+                clubPath + "&includeClubs=1", ADMIN_ID);
+            check("K6 picker list rides a filtered read too",
+                pickerFiltered.body.clubId === clubId &&
+                pickerFiltered.body.reports.length === 3 &&
+                pickerFiltered.body.clubs.length === 2);
+            const pickerGarbled = await call(
+                "/api/chat/admin/reports" +
+                "?includeClubs=banana", ADMIN_ID);
+            check("K7 garbled includeClubs: no clubs key",
+                pickerGarbled.status === 200 &&
+                !("clubs" in pickerGarbled.body));
+            const pickerGlobalOnly = await call(
+                "/api/chat-global-only/admin/reports" +
+                "?includeClubs=1", ADMIN_ID);
+            check("K8 no clubService: empty picker list",
+                pickerGlobalOnly.status === 200 &&
+                Array.isArray(pickerGlobalOnly.body.clubs) &&
+                pickerGlobalOnly.body.clubs.length === 0);
+            const deniedPicker = await call(
+                "/api/chat/admin/reports?includeClubs=1",
+                REGULAR_ID);
+            const anonPicker = await call(
+                "/api/chat/admin/reports?includeClubs=1");
+            check("K9 includeClubs does not weaken the guard",
+                deniedPicker.status === 403 &&
+                deniedPicker.body.error ===
+                    "NOT_PLATFORM_ADMIN" &&
+                anonPicker.status === 401 &&
+                !("clubs" in deniedPicker.body) &&
+                !("clubs" in anonPicker.body));
         } finally {
             await new Promise((resolve) =>
                 server.close(resolve));
@@ -903,6 +1076,9 @@ try {
                 .some((name) => /report.*review|review.*report/
                     .test(name)));
         const chatSvc = read("server/services/ChatService.js");
+        check("S7 picker list is opt-in + guarded route",
+            routesJs.includes("includeClubs") &&
+            routesJs.includes("listReportedChatClubs"));
         check("S6 route parses clubId via the normaliser",
             routesJs.includes(
                 "normalizeReportReviewClubId") &&
