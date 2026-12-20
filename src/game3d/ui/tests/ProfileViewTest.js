@@ -94,9 +94,12 @@ section("B. a loaded profile renders the server's figures");
 
     check("B4 the username renders", text.includes("PlayerOne"));
 
-    check("B5 the avatar is an initial, not an image",
-        view.avatarEl.textContent === "P" &&
-        view.avatarEl.tagName === "DIV");
+    // Sir 20 Dec: default face is the rich design avatar
+    // (branding slot avatar-player-you), not a plain initial.
+    check("B5 the avatar is the design slot image",
+        view.avatarEl.tagName === "DIV" &&
+        (view.avatarEl.children || []).some(
+            (c) => String(c.src || "").includes("avatar-player-you")));
 
     check("B6 the rating renders", text.includes("1372"));
     check("B7 the level renders", text.includes("LEVEL 3"));

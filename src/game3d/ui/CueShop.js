@@ -1,3 +1,4 @@
+import { slotUrl } from "./branding.js";
 import { formatUsdt } from "../../shared/money.js";
 import { paintCuePreview } from "./cuePainting.js";
 import { cuePalette } from "./cuePalettes.js";
@@ -594,6 +595,16 @@ export default class CueShop {
         if (equippedSkin) {
             const hero = el("div", "cut on pad r wr");
             setVar(hero, "--g", "1.2em");
+            // Sir 20 Dec: rich design art behind the equipped
+            // cue, not an empty green box (branding slot).
+            const heroArt = slotUrl("hero-london-table");
+            if (heroArt) {
+                hero.style.backgroundImage =
+                    "linear-gradient(90deg, rgba(5,8,4,0.88), " +
+                    "rgba(5,8,4,0.45)), url(\"" + heroArt + "\")";
+                hero.style.backgroundSize = "cover";
+                hero.style.backgroundPosition = "center";
+            }
             const picWrap = el("div", "f1");
             picWrap.style.minWidth = "22em";
             picWrap.appendChild(this._picture(equippedSkin, true));

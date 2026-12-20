@@ -18,6 +18,22 @@
 
 const STYLE_ID = "pool3d-pagenav-style";
 
+import { slotUrl } from "./branding.js";
+
+/**
+ * Sir 20 Dec: tab icons must be beautiful like the ChatGPT
+ * mockups — rich gold/lime design art, not plain line SVG.
+ * Each tab reuses an existing branding slot, so an admin
+ * upload for that slot also re-skins the tab bar.
+ */
+export const PAGE_NAV_ICON_SLOTS = Object.freeze({
+    leaderboard: "icon-knockouts-trophy",
+    shop: "icon-win-box-chest",
+    play: "avatar-doomsday-8ball",
+    clubs: "icon-world-chat",
+    profile: "avatar-player-you"
+});
+
 /** The space a page keeps free at its bottom for the menu. */
 export const PAGE_NAV_HEIGHT = 70;
 
@@ -60,8 +76,10 @@ const CSS = `
     transition: transform .16s cubic-bezier(.3,1.6,.5,1);
 }
 .p3d-pagenav__item:active { transform: scale(.96); transition-duration: .06s; }
-.p3d-pagenav__icon { width: 24px; height: 24px; display: block; flex: none; }
+.p3d-pagenav__icon { width: 32px; height: 32px; display: block; flex: none; }
 .p3d-pagenav__icon svg { width: 100%; height: 100%; display: block; }
+.p3d-pagenav__icon img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.65)); }
+.p3d-pagenav__item--current .p3d-pagenav__icon img { filter: drop-shadow(0 0 9px rgba(198,255,90,0.75)); }
 .p3d-pagenav__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p3d-pagenav__item--current { color: #C6FF5A; cursor: default; }
 .p3d-pagenav__item--play {
@@ -80,7 +98,7 @@ const CSS = `
     font-size: 20px;
     letter-spacing: 0.02em;
 }
-.p3d-pagenav__item--play .p3d-pagenav__icon { width: 26px; height: 26px; }
+.p3d-pagenav__item--play .p3d-pagenav__icon { width: 38px; height: 38px; margin-top: -14px; }
 .p3d-pagenav__item--play.p3d-pagenav__item--current { color: #0A1205; }
 .p3d-pagenav__item:focus-visible { outline: 2px solid #C6FF5A; outline-offset: -2px; border-radius: 8px; }
 @media (orientation: landscape) {
@@ -221,7 +239,19 @@ export default class PageNav {
                 (item.id === "play"
                     ? " p3d-pagenav__item--play" : "");
 
-            if (icons[item.id]) {
+            const slot = PAGE_NAV_ICON_SLOTS[item.id];
+            const slotSrc = slot ? slotUrl(slot) : null;
+            if (slotSrc) {
+                const icon = doc.createElement("span");
+                icon.className = "p3d-pagenav__icon";
+                icon.setAttribute?.("aria-hidden", "true");
+                const img = doc.createElement("img");
+                img.src = slotSrc;
+                img.alt = "";
+                img.setAttribute?.("data-brand-slot", slot);
+                icon.appendChild(img);
+                button.appendChild(icon);
+            } else if (icons[item.id]) {
                 const icon = doc.createElement("span");
                 icon.className = "p3d-pagenav__icon";
                 icon.setAttribute?.("aria-hidden", "true");

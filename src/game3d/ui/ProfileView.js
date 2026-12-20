@@ -809,7 +809,29 @@ export default class ProfileView {
         setVar(avFrame, "--s", "8.6em");
         this.avatarEl = el(
             "div", "av p3d-avatar", initialFor(p.username));
-        paintAvatar(this.avatarEl, p.avatar, initialFor(p.username));
+        if (isAvatar(p.avatar)) {
+            paintAvatar(this.avatarEl, p.avatar, initialFor(p.username));
+        } else {
+            // Sir 20 Dec: no plain placeholder circles — the
+            // design's rich player avatar (branding slot) is
+            // the default face until the player picks an emblem.
+            const url = slotUrl("avatar-player-you");
+            if (url && this.doc) {
+                const img = this.doc.createElement("img");
+                img.src = url;
+                img.alt = "";
+                img.setAttribute?.("data-brand-slot", "avatar-player-you");
+                img.style.width = "100%";
+                img.style.height = "100%";
+                img.style.objectFit = "cover";
+                img.style.borderRadius = "50%";
+                img.style.display = "block";
+                this.avatarEl.textContent = "";
+                this.avatarEl.appendChild(img);
+            } else {
+                paintAvatar(this.avatarEl, p.avatar, initialFor(p.username));
+            }
+        }
         avFrame.appendChild(this.avatarEl);
         avWrap.appendChild(avFrame);
 
@@ -1488,6 +1510,14 @@ export default class ProfileView {
         grid.style.setProperty?.("--m", "9.5em");
         grid.style.setProperty?.("--g", ".6em");
         this.actionButtons = {};
+        const TILE_ICON_SLOTS = {
+            friends: "icon-challenge-crossed-cues",
+            shop: "avatar-doomsday-8ball",
+            wallet: "icon-win-box-chest",
+            "fair-play": "icon-season-pass-shield",
+            limits: "icon-hourly-bonus-lightning",
+            settings: "robot-practice-cpu"
+        };
         for (const [id, label, sub] of [
             ["friends", "INVITE", "Friends & invites"],
             ["shop", "CUES", "Your cue collection"],
@@ -1509,6 +1539,22 @@ export default class ProfileView {
                     ? this._walletTileSub() : sub);
             if (id === "wallet") {
                 this.walletTileSubEl = subEl;
+            }
+            const tileSlot = TILE_ICON_SLOTS[id];
+            const tileUrl = tileSlot ? slotUrl(tileSlot) : null;
+            if (tileUrl && this.doc) {
+                const img = this.doc.createElement("img");
+                img.src = tileUrl;
+                img.alt = "";
+                img.setAttribute?.("data-brand-slot", tileSlot);
+                img.style.width = "42px";
+                img.style.height = "42px";
+                img.style.objectFit = "contain";
+                img.style.display = "block";
+                img.style.marginBottom = "6px";
+                img.style.filter =
+                    "drop-shadow(0 3px 6px rgba(0,0,0,0.65))";
+                tile.appendChild(img);
             }
             tile.append(title, subEl);
             tile.addEventListener("click",

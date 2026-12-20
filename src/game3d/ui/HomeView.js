@@ -1140,6 +1140,8 @@ const FH_CSS = `
  color:#A9B2A2;font-family:'Barlow Condensed',sans-serif;font-weight:700;
  font-size:calc(var(--u)*1.2);letter-spacing:calc(var(--u)*.06);text-transform:uppercase}
 .fh .fh-tab .fh-ic{width:calc(var(--u)*2);height:calc(var(--u)*2)}
+.fh .fh-tab .fh-tabimg{width:calc(var(--u)*3.2);height:calc(var(--u)*3.2);object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
+.fh .fh-tab-play .fh-tabimg{width:calc(var(--u)*3.8);height:calc(var(--u)*3.8);object-fit:contain;margin-top:calc(var(--u)*-1.4);filter:drop-shadow(0 4px 8px rgba(0,0,0,.55))}
 .fh .fh-tab .fh-tabava{width:calc(var(--u)*2.17);height:calc(var(--u)*2.17);border-radius:50%;
  background:#0E1A10;box-shadow:0 0 0 2px #3A4A2E;display:flex;
  align-items:center;justify-content:center;color:#C6FF5A;
@@ -1762,9 +1764,11 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     ]);
 
     // ---- tab bar ----
-    const tab = (iconName, label, onClick, goId,
+    // Sir 20 Dec: rich design-art tab icons (branding
+    // slots), not plain line drawings.
+    const tab = (slot, label, onClick, goId,
         extra = null) => el("button", "fh-tab", [
-            icon(iconName, 2.4),
+            img(slot, "fh-tabimg"),
             el("span", null, label), extra
         ], {
             type: "button",
@@ -1772,16 +1776,16 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             ariaLabel: label,
             on: { click: onClick }
         });
-    refs.ranksTab = tab("podium", "Ranks",
+    refs.ranksTab = tab("icon-knockouts-trophy", "Ranks",
         nav("leaderboard"), "leaderboard");
-    refs.shopButton = tab("bag", "Shop",
+    refs.shopButton = tab("icon-win-box-chest", "Shop",
         nav("shop"), "shop-page");
     refs.clubsDotEl = el("span", "fh-tabdot", null,
         { attrs: { "aria-hidden": "true" } });
     refs.clubsDotEl.style.display = "none";
-    refs.clubsTab = tab("shield", "Clubs",
+    refs.clubsTab = tab("icon-world-chat", "Clubs",
         nav("clubs"), "clubs", refs.clubsDotEl);
-    refs.profileAvaEl = el("span", "fh-tabava", "8");
+    refs.profileAvaEl = img("avatar-player-you", "fh-tabimg");
     refs.profileTab = el("button", "fh-tab", [
         refs.profileAvaEl, el("span", null, "Profile")
     ], {
@@ -1791,7 +1795,8 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         on: { click: nav("profile") }
     });
     refs.playTab = el("button", "fh-tab-play", [
-        icon("ball8", 2.6), el("span", null, "PLAY")
+        img("avatar-doomsday-8ball", "fh-tabimg"),
+        el("span", null, "PLAY")
     ], {
         type: "button",
         dataset: { go: "play-setup" },
@@ -1996,8 +2001,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             refs.levelEl.textContent =
                 Number.isInteger(idn.level) && idn.level > 0
                     ? `Level ${idn.level}` : "Level —";
-            refs.profileAvaEl.textContent =
-                idn.username ? initial(idn.username) : "8";
+            // profile tab face is the design avatar slot image
             refs.uidText.textContent =
                 `UID ${idn.uid || "—"}`;
         }
