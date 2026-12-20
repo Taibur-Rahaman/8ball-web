@@ -60,3 +60,7 @@ playwright-report/
 # Production bytes live in BRANDING_DATA_DIR outside the release
 # tree; this is only the dev fallback and must never be committed.
 data/branding/
+
+# Design images are committed as base64 text in public/assets/design-b64/
+# (push tooling is UTF-8 only); decoded at build/dev into design/.
+public/assets/design/

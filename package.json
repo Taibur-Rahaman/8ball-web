@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/decode-design-assets.mjs && vite",
     "test": "node scripts/run-tests.mjs",
     "test:e2e": "playwright test",
-    "build": "vite build",
+    "build": "node scripts/decode-design-assets.mjs && vite build",
     "preview": "vite preview",
     "start": "node server/start-production.js",
     "server": "node server/start-development.js",
