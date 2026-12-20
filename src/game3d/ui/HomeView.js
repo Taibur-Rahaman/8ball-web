@@ -24,6 +24,8 @@
  * kind "nav" goes through onNavigate(id) (cannot carry a
  * stake); kind "home" is handled on the home screen itself.
  */
+import { slotUrl, brandLogoImage } from "./branding.js";
+
 export const POOLHOME_ACTIONS = Object.freeze({
     "home": Object.freeze({ kind: "home", id: "play" }),
     "profile": Object.freeze({ kind: "nav", id: "profile" }),
@@ -414,6 +416,7 @@ export const PROTO_ICON_ALIAS = Object.freeze({
     crestD: "seasons", chat: "chat", friends: "friends",
     gift: "rewards", wheel: "rewards", shield: "clubs",
     cue: "cues", podium: "leaderboard", mail: "mail",
+    bell: "notifications",
     bolt: "challenges", ball8: "play", cueball: "play",
     star: "special", crown: "special", lock: "wallet",
     menu: "more"
@@ -857,594 +860,1133 @@ export function protoButton(doc, label, onClick,
 }
 
 /**
- * The prototype home lobby (homeHTML), built as DOM.
+ * Step 214: FINAL design Home (FinalHomeP 390x844 /
+ * FinalHomeL 844x390, spec: step214-home-spec.md).
+ * Inline design styles are ground truth; sizes below are
+ * design-px/10 em and .fh root font scales so both
+ * artboards render 1:1 at their size (spec D14).
+ * Standing rules override design samples: coins hidden,
+ * deposits OFF = DEPOSIT SOON, real data or dash, tab bar
+ * Leaderboard/Shop/raised PLAY/Clubs/Profile,
+ * mode-before-table (PLAY NOW -> play-setup).
  * actions: {open(id,param), navigate(id), copyUid(),
- *   format(size), venueScroll(dir), chat()}
+ *   format(size), quickMatch(), chat()} (format/quickMatch
+ *   kept for LobbyView compatibility; no Home control
+ *   calls them since the Final design has no format seg
+ *   or Quick Match tile - knockouts live behind the
+ *   KNOCKOUTS tile).
  * venues: [{name, short, entryText, winText, artSvg}]
- * chatBarSlot: element ChatDrawer mounts into (dock left);
- *   the prototype chat bar inside it is the fallback and
- *   calls actions.chat (existing ChatDrawer open via nav).
  * Returns {element, refs, update(state)}.
  */
+const FH_CSS = `
+/* Step214 live-fail: design lengths are root-relative.
+   em compounds with each element's own font-size (PLAY
+   height 5.4em at font 2.2em = 11.9 root units), which
+   pushed the tab bar off-screen wide/landscape. --u is
+   design-px/10 at the artboard, scaled proportionally. */
+.px .home.fh{padding:0;gap:0}
+.fh{position:absolute;inset:0;display:flex;flex-direction:column;
+ overflow:hidden;color:#EEF1E8;
+ font-family:Barlow,system-ui,sans-serif;
+ --u:min(2.564vw,1.185dvh);font-size:var(--u);
+ background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rgba(255,214,140,0) 70%),radial-gradient(140% 60% at 50% 112%,rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07}
+.fh *{box-sizing:border-box}
+.fh button{border:0;background:none;padding:0;cursor:pointer;
+ font:inherit;color:inherit;text-align:inherit;
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.fh button:active{transform:scale(.96);transition-duration:.06s}
+@keyframes fh-breathe{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.06,1.4);opacity:0}}
+@keyframes fh-rock{0%{transform:rotate(0)}30%{transform:rotate(24deg)}60%{transform:rotate(-11deg)}80%{transform:rotate(4deg)}100%{transform:rotate(0)}}
+@keyframes fh-ring{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(3deg)}}
+@keyframes fh-tilt{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}55%{transform:rotate(6deg)}80%{transform:rotate(-2deg)}}
+.fh .fh-breathe{animation:fh-breathe 2.8s ease-out 1.4s infinite}
+.fh .fh-rock{animation:fh-rock .9s ease-out 1.1s}
+.fh .fh-ring{animation:fh-ring 1s ease-in-out .9s;transform-origin:50% 12%}
+.fh .fh-tilt{animation:fh-tilt 1s ease-in-out .7s;transform-origin:50% 90%}
+@media (prefers-reduced-motion:reduce){.fh *{animation:none!important;transition:none!important}}
+.fh .fh-card{background:linear-gradient(180deg,#161F16,#0D120D);
+ border:1px solid #283528;border-radius:calc(var(--u)*1.8);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 calc(var(--u)*1) calc(var(--u)*2.2) rgba(0,0,0,.42)}
+.fh .fh-kick{font-size:calc(var(--u)*1.05);font-weight:800;letter-spacing:calc(var(--u)*.16);color:#A9B2A2}
+.fh .fh-disp{font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800}
+.fh .fh-chev{display:inline-flex;flex:none}
+.fh .fh-chev svg{width:100%;height:100%;display:block}
+.fh .fh-ic{display:inline-flex;flex:none}
+.fh .fh-ic svg{width:100%;height:100%;display:block}
+.fh .fh-primary{background:linear-gradient(180deg,#D9FF8C,#C6FF5A 45%,#A6E23A);
+ color:#0A1205;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 calc(var(--u)*.4) 0 #5E8A1C,0 calc(var(--u)*1.2) calc(var(--u)*2) rgba(198,255,90,.14);
+ font-family:'Barlow Condensed',sans-serif;font-weight:800;letter-spacing:calc(var(--u)*.06);
+ display:flex;align-items:center;justify-content:center}
+.fh .fh-secondary{background:linear-gradient(180deg,#182118,#0E140E);
+ color:#EEF1E8;border:1px solid #2F3F2F;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 calc(var(--u)*.3) 0 #040604;
+ font-family:'Barlow Condensed',sans-serif;font-weight:800;letter-spacing:calc(var(--u)*.06);
+ display:flex;align-items:center;justify-content:center}
+/* header */
+.fh .fh-head{flex:none;display:flex;align-items:center;gap:calc(var(--u)*1);padding:calc(var(--u)*1.4) calc(var(--u)*1.6) calc(var(--u)*1)}
+.fh .fh-brand{flex:1;min-width:0;text-align:left;
+ font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*2.4);letter-spacing:calc(var(--u)*.02);line-height:1}
+.fh .fh-brand b{color:#C6FF5A;font-weight:800}
+.fh .fh-pill{display:flex;align-items:center;min-height:calc(var(--u)*4.4);
+ padding:0 0 0 calc(var(--u)*1.4);border-radius:calc(var(--u)*2.2);border:1px solid #5A4C16;background:#1A1608}
+.fh .fh-pill-bal{min-height:calc(var(--u)*4.4);display:flex;flex-direction:column;
+ justify-content:center;color:#F7D250;font-weight:700;font-size:calc(var(--u)*1.5);
+ font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.05}
+.fh .fh-pill-bal .fh-dep{font-size:calc(var(--u)*.57);font-weight:800;letter-spacing:calc(var(--u)*.12);color:#C9A44A}
+.fh .fh-pill-plus{flex:none;width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);display:flex;
+ align-items:center;justify-content:center;color:#F7D250}
+.fh .fh-pill-plus span{width:calc(var(--u)*3);height:calc(var(--u)*3);border-radius:calc(var(--u)*1.5);
+ border:1.5px solid #8A7428;display:flex;align-items:center;justify-content:center}
+.fh .fh-iconbtn{position:relative;flex:none;width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);
+ border-radius:calc(var(--u)*1.2);border:1px solid #283528;color:#EEF1E8;
+ display:flex;align-items:center;justify-content:center}
+.fh .fh-dot{position:absolute;top:calc(var(--u)*.8);right:calc(var(--u)*.9);width:calc(var(--u)*.9);height:calc(var(--u)*.9);
+ border-radius:50%;background:#F7D250}
+.fh .fh-gear{display:none}
+/* main portrait */
+.fh .fh-main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;
+ display:flex;flex-direction:column;gap:calc(var(--u)*1);padding:calc(var(--u)*.2) calc(var(--u)*1.4) calc(var(--u)*1.2)}
+.fh .fh-main::-webkit-scrollbar{display:none}
+.fh .fh-hero{position:relative;flex:none;height:calc(var(--u)*23.4);border-radius:calc(var(--u)*2);
+ overflow:hidden;border:1px solid #4C6A1E;background:#06090A;
+ box-shadow:0 calc(var(--u)*1.2) calc(var(--u)*2.6) rgba(0,0,0,.5);text-align:left;width:100%}
+.fh .fh-hero-bg{position:absolute;inset:0}
+.fh .fh-hero-bg svg{width:100%;height:100%;display:block}
+.fh .fh-hero-scrim{position:absolute;inset:0;
+ background:linear-gradient(90deg,#06090A 0,#06090A 30%,rgba(6,9,10,.7) 52%,rgba(6,9,10,0) 70%),linear-gradient(0deg,rgba(6,9,10,.95),rgba(6,9,10,0) 36%)}
+.fh .fh-hero-in{position:absolute;inset:calc(var(--u)*1.4);display:flex;
+ flex-direction:column;align-items:flex-start}
+.fh .fh-tag{display:inline-flex;align-items:center;gap:calc(var(--u)*.5);
+ padding:calc(var(--u)*.4) calc(var(--u)*1.4) calc(var(--u)*.4) calc(var(--u)*.9);background:#C6FF5A;color:#0A1205;
+ font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*1.4);letter-spacing:calc(var(--u)*.03);line-height:1;
+ clip-path:polygon(calc(var(--u)*.7) 0,100% 0,calc(100% - calc(var(--u)*.7)) 100%,0 100%)}
+.fh .fh-h1{margin:calc(var(--u)*1) 0 calc(var(--u)*.6);font-family:'Barlow Condensed',sans-serif;
+ font-style:italic;font-weight:800;font-size:calc(var(--u)*4.6);line-height:.92;
+ letter-spacing:calc(var(--u)*.01);
+ text-shadow:0 1px 0 #9BE22D,0 2px 0 #78B81C,0 3px 0 #4F7D12,0 calc(var(--u)*1) calc(var(--u)*1.8) rgba(0,0,0,.7)}
+.fh .fh-entry{display:flex;align-items:baseline;gap:calc(var(--u)*.6);
+ font-size:calc(var(--u)*1.3);color:#A9B2A2}
+.fh .fh-entry .fh-elab{font-weight:700;letter-spacing:calc(var(--u)*.16);font-size:calc(var(--u)*.81)}
+.fh .fh-entry .fh-eamt{font-family:'Barlow Condensed',sans-serif;
+ font-weight:800;font-size:calc(var(--u)*1.54);color:#F7D250;font-variant-numeric:tabular-nums}
+.fh .fh-hero-sub{margin-top:calc(var(--u)*.3);font-size:calc(var(--u)*1.25);line-height:1.35;
+ color:#A9B2A2;max-width:calc(var(--u)*13.6)}
+.fh .fh-playnow{position:relative;margin-top:auto;align-self:stretch;
+ min-height:calc(var(--u)*5.4);border-radius:calc(var(--u)*1.4);gap:calc(var(--u)*.8);font-style:italic;font-size:calc(var(--u)*2.5)}
+.fh .fh-playnow .fh-ring2{position:absolute;inset:0;border-radius:inherit;
+ border:2px solid #C6FF5A;opacity:0;pointer-events:none}
+/* mode tiles */
+.fh .fh-modes{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*.8)}
+.fh .fh-tile{padding:calc(var(--u)*.7) calc(var(--u)*.4) calc(var(--u)*.8);display:flex;flex-direction:column;
+ align-items:center;gap:calc(var(--u)*.1);color:#EEF1E8;min-width:0}
+.fh .fh-tile-art{width:calc(var(--u)*5.8);height:calc(var(--u)*5.4);display:flex;align-items:center;
+ justify-content:center;color:#C6FF5A;filter:drop-shadow(0 calc(var(--u)*.4) calc(var(--u)*.6) rgba(0,0,0,.5))}
+.fh .fh-tile-art .fh-ic{width:calc(var(--u)*4.6);height:calc(var(--u)*4.6)}
+.fh .fh-tile-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*1.8);letter-spacing:calc(var(--u)*.01);white-space:nowrap;line-height:1.1}
+.fh .fh-tile-s{font-size:calc(var(--u)*1.15);color:#A9B2A2;white-space:nowrap}
+.fh .fh-tile-mid{min-width:0;max-width:100%;text-align:center}
+.fh .fh-tile-t,.fh .fh-tile-s{display:block;max-width:100%;
+ overflow:hidden;text-overflow:ellipsis}
+.fh .fh-tile-chat{display:none}
+/* week */
+.fh .fh-week{flex:none;padding:calc(var(--u)*1) calc(var(--u)*1.2) calc(var(--u)*1.2);display:flex;
+ flex-direction:column;gap:calc(var(--u)*.8);min-width:0}
+.fh .fh-rowhead{display:flex;align-items:center;gap:calc(var(--u)*.8)}
+.fh .fh-rowhead .fh-sp{flex:1}
+.fh .fh-ends{font-size:calc(var(--u)*1.15);color:#A9B2A2}
+.fh .fh-rank{display:flex;align-items:center;gap:calc(var(--u)*1);color:inherit;
+ min-height:calc(var(--u)*4.4);width:100%}
+.fh .fh-medal{flex:none;width:calc(var(--u)*4);height:calc(var(--u)*4);border-radius:50%;
+ display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(circle at 35% 30%,#FFE59A,#C99A1E 60%,#6A4C0C);
+ box-shadow:inset 0 0 0 2px rgba(255,255,255,.25),0 calc(var(--u)*.4) calc(var(--u)*1) rgba(0,0,0,.45);
+ color:#2A1E02;font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*1.7)}
+.fh .fh-rank-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.4)}
+.fh .fh-rank-top{display:flex;align-items:baseline;gap:calc(var(--u)*.6);white-space:nowrap}
+.fh .fh-points{font-size:calc(var(--u)*1.4);font-weight:700}
+.fh .fh-rating{font-size:calc(var(--u)*1.2);color:#A9B2A2}
+.fh .fh-bar{display:block;height:calc(var(--u)*.5);border-radius:calc(var(--u)*.5);background:#253125;overflow:hidden}
+.fh .fh-bar i{display:block;height:100%;border-radius:calc(var(--u)*.5);background:#C6FF5A}
+.fh .fh-bar.gold{height:calc(var(--u)*.4);border-radius:calc(var(--u)*.4)}
+.fh .fh-bar.gold i{background:#F7D250;border-radius:calc(var(--u)*.4)}
+.fh .fh-caption{font-size:calc(var(--u)*1.15);color:#A9B2A2}
+.fh .fh-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*.6)}
+.fh .fh-goal{min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.4);
+ padding:calc(var(--u)*.7) calc(var(--u)*.8);border-radius:calc(var(--u)*1);background:#0F150F;border:1px solid #222E22}
+.fh .fh-goal-n{font-size:calc(var(--u)*1.15);font-weight:700;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.fh .fh-goal-v{font-size:calc(var(--u)*1.1);color:#A9B2A2;font-variant-numeric:tabular-nums}
+/* promo */
+.fh .fh-promo{position:relative;flex:none;display:flex;align-items:center;
+ gap:calc(var(--u)*1.2);min-height:calc(var(--u)*8.4);padding:0 calc(var(--u)*1.2);width:100%;
+ background:radial-gradient(120% 140% at 10% 0%,rgba(255,90,20,.20),rgba(255,90,20,0) 60%),linear-gradient(180deg,#1C0E0A,#0E0807);
+ border:1px solid #5A2410;border-radius:calc(var(--u)*1.8);overflow:hidden;color:#EEF1E8;
+ box-shadow:inset 0 1px 0 rgba(255,170,120,.10),0 calc(var(--u)*1) calc(var(--u)*2.4) rgba(0,0,0,.5),0 0 calc(var(--u)*2.6) rgba(255,90,20,.10)}
+.fh .fh-promo-av{position:relative;flex:none;width:calc(var(--u)*5.8);height:calc(var(--u)*5.8);
+ border-radius:50%;display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(circle at 35% 30%,#3a3a3a,#0a0a0a 70%);color:#FF9A5A}
+.fh .fh-promo-av .fh-ic{width:calc(var(--u)*3.4);height:calc(var(--u)*3.4)}
+.fh .fh-promo-mid{position:relative;flex:1;min-width:0;display:flex;
+ flex-direction:column;gap:calc(var(--u)*.2);align-items:flex-start}
+.fh .fh-promo-badge{padding:calc(var(--u)*.2) calc(var(--u)*.7);border-radius:calc(var(--u)*.6);background:#FF6A1A;
+ color:#1A0700;font-size:calc(var(--u)*1);font-weight:800;letter-spacing:calc(var(--u)*.12)}
+.fh .fh-promo-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*2.3);line-height:1;text-shadow:0 calc(var(--u)*.2) calc(var(--u)*.8) rgba(0,0,0,.6)}
+.fh .fh-promo-s{font-size:calc(var(--u)*1.2);color:#E5C9B8}
+/* live */
+.fh .fh-live{flex:none;padding:calc(var(--u)*1) calc(var(--u)*1.2) calc(var(--u)*1.2);display:flex;
+ flex-direction:column;gap:calc(var(--u)*.8);min-width:0}
+.fh .fh-live-head{display:flex;align-items:center;gap:calc(var(--u)*.7)}
+.fh .fh-livedot{width:calc(var(--u)*.8);height:calc(var(--u)*.8);border-radius:50%;
+ background:#FF4D4D;box-shadow:0 0 calc(var(--u)*.8) #FF4D4D;flex:none}
+.fh .fh-live-sub{font-size:calc(var(--u)*1.15);color:#A9B2A2}
+.fh .fh-live-rail{display:flex;gap:calc(var(--u)*.8);overflow-x:auto;scrollbar-width:none;
+ scroll-snap-type:x mandatory;margin:0 calc(var(--u)*-1.2);padding:0 calc(var(--u)*1.2)}
+.fh .fh-live-rail::-webkit-scrollbar{display:none}
+.fh .fh-match{flex:0 0 calc(var(--u)*23.2);scroll-snap-align:start;display:flex;
+ flex-direction:column;gap:calc(var(--u)*.6);padding:calc(var(--u)*.9) calc(var(--u)*1);border-radius:calc(var(--u)*1.4);
+ background:#0F150F;border:1px solid #222E22;color:inherit;min-width:0}
+.fh .fh-match-top{display:flex;align-items:center;gap:calc(var(--u)*.8)}
+.fh .fh-avas{display:flex;flex:none}
+.fh .fh-ava{flex:none;width:calc(var(--u)*2.8);height:calc(var(--u)*2.8);border-radius:50%;
+ box-shadow:0 0 0 2px #0D120D;display:flex;align-items:center;
+ justify-content:center;color:#0A1205;font-weight:800;font-size:calc(var(--u)*1.3)}
+.fh .fh-ava+.fh-ava{margin-left:calc(var(--u)*-.62)}
+.fh .fh-match-names{flex:1;min-width:0;font-weight:700;font-size:calc(var(--u)*1.3);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fh .fh-match-names .fh-vs{color:#A9B2A2;font-weight:500}
+.fh .fh-match-sub{display:flex;align-items:center;gap:calc(var(--u)*.6);
+ font-size:calc(var(--u)*1.15);color:#A9B2A2}
+.fh .fh-match-venue{flex:1;min-width:0;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.fh .fh-watching{flex:none;display:inline-flex;align-items:center;
+ gap:calc(var(--u)*.4);color:#C9D6CB}
+.fh .fh-empty{font-size:calc(var(--u)*1.25);color:#A9B2A2;padding:calc(var(--u)*.4) 0;line-height:1.4}
+/* friends */
+.fh .fh-friends{flex:none;padding:calc(var(--u)*.8) calc(var(--u)*1.2) calc(var(--u)*.4)}
+.fh .fh-ftabs{display:flex;align-items:center;gap:calc(var(--u)*1.4)}
+.fh .fh-ftab{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*1.8);color:#A9B2A2;min-height:calc(var(--u)*3.4);
+ display:flex;align-items:center}
+.fh .fh-ftab.on{color:#C6FF5A;border-bottom:2px solid #C6FF5A}
+.fh .fh-online{display:flex;align-items:center;gap:calc(var(--u)*.5);
+ font-size:calc(var(--u)*1.25);color:#A9B2A2}
+.fh .fh-onlinedot{width:calc(var(--u)*.8);height:calc(var(--u)*.8);border-radius:50%;
+ background:#C6FF5A;box-shadow:0 0 calc(var(--u)*.6) #C6FF5A;flex:none}
+.fh .fh-all{min-height:calc(var(--u)*3.4);display:flex;align-items:center;gap:calc(var(--u)*.2);
+ font-weight:700;font-size:calc(var(--u)*1.3);color:#C6FF5A}
+.fh .fh-frow{display:flex;align-items:center;gap:calc(var(--u)*1);padding:calc(var(--u)*.6) 0;
+ border-top:1px solid #1E2A1E}
+.fh .fh-fava{position:relative;flex:none;width:calc(var(--u)*4);height:calc(var(--u)*4)}
+.fh .fh-fava .fh-fini{width:calc(var(--u)*4);height:calc(var(--u)*4);border-radius:50%;
+ background:#0E1A10;box-shadow:0 0 0 2px #C6FF5A;display:flex;
+ align-items:center;justify-content:center;color:#C6FF5A;
+ font-weight:800;font-size:calc(var(--u)*1.6)}
+.fh .fh-fava .fh-pres{position:absolute;right:calc(var(--u)*-.1);bottom:calc(var(--u)*-.1);
+ width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);border-radius:50%;background:#5C665A;
+ box-shadow:0 0 0 2px #0D120D}
+.fh .fh-fava .fh-pres.on{background:#C6FF5A}
+.fh .fh-fava .fh-pres.busy{background:#F7D250}
+.fh .fh-fmid{flex:1;min-width:0}
+.fh .fh-fname{font-weight:700;font-size:calc(var(--u)*1.5);white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.fh .fh-fstatus{font-size:calc(var(--u)*1.25);color:#A9B2A2;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.fh .fh-fact{flex:none;min-height:calc(var(--u)*4);padding:0 calc(var(--u)*1.4);border-radius:calc(var(--u)*1.2);
+ font-size:calc(var(--u)*1.6);gap:calc(var(--u)*.8)}
+.fh .fh-fact.watch{padding:0 calc(var(--u)*1.6)}
+.fh .fh-allfriends{display:none}
+/* spin + season + chat */
+.fh .fh-spin{position:relative;flex:none;height:calc(var(--u)*7.6);width:100%;
+ background:radial-gradient(120% 90% at 20% 50%,rgba(247,210,80,.16),rgba(247,210,80,0) 60%),linear-gradient(180deg,#172113,#0D120D);
+ border:1px solid #5A4C16;border-radius:calc(var(--u)*1.8);display:flex;align-items:center;
+ gap:calc(var(--u)*1.2);padding:0 calc(var(--u)*1.4) 0 calc(var(--u)*.8);color:#EEF1E8;overflow:hidden;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 calc(var(--u)*1) calc(var(--u)*2.2) rgba(0,0,0,.42)}
+.fh .fh-spin-art{flex:none;width:calc(var(--u)*7.6);height:calc(var(--u)*7.6);display:flex;
+ align-items:center;justify-content:center;color:#F7D250}
+.fh .fh-spin-art .fh-ic{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6)}
+.fh .fh-spin-mid{flex:1;min-width:0;text-align:left}
+.fh .fh-spin-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*2.7);line-height:1}
+.fh .fh-spin-state{margin-top:calc(var(--u)*.3);font-family:'Barlow Condensed',sans-serif;
+ font-style:italic;font-weight:700;font-size:calc(var(--u)*1.6);color:#F7D250;line-height:1.1}
+.fh .fh-spin-sub{margin-top:calc(var(--u)*.2);font-size:calc(var(--u)*1.15);color:#A9B2A2}
+.fh .fh-season{display:none}
+.fh .fh-chat{flex:none;height:calc(var(--u)*5.2);display:flex;align-items:center;
+ gap:calc(var(--u)*1);padding:0 calc(var(--u)*1.4) 0 calc(var(--u)*.8);color:#EEF1E8;width:100%}
+.fh .fh-chat-art{flex:none;width:calc(var(--u)*4.6);height:calc(var(--u)*4.2);display:flex;
+ align-items:center;justify-content:center;color:#C6FF5A}
+.fh .fh-chat-art .fh-ic{width:calc(var(--u)*3.6);height:calc(var(--u)*3.6)}
+.fh .fh-chat-t{flex:1;font-family:'Barlow Condensed',sans-serif;
+ font-style:italic;font-weight:800;font-size:calc(var(--u)*2.2);text-align:left}
+.fh .fh-chat-n{font-size:calc(var(--u)*1.25);color:#A9B2A2;white-space:nowrap}
+.fh .fh-chat-slot{display:flex;flex:none;min-width:0}
+.fh .fh-chat-slot:has(>.p3d-chatbar) .fh-chat-fallback{display:none}
+.fh .fh-chat-slot>.p3d-chatbar{position:relative;left:auto;right:auto;
+ bottom:auto;width:auto;max-width:none;height:calc(var(--u)*5.2);min-height:0}
+/* tab bar */
+.fh .fh-tabs{position:relative;flex:none;display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr) repeat(2,minmax(0,1fr));
+ align-items:end;gap:calc(var(--u)*.2);height:calc(var(--u)*7);padding:0 calc(var(--u)*.6) calc(var(--u)*.8);
+ border-top:1px solid rgba(198,255,90,.28);
+ background:linear-gradient(180deg,#10180C,#070906);
+ box-shadow:0 calc(var(--u)*-1) calc(var(--u)*2.6) rgba(0,0,0,.5)}
+.fh .fh-tab{position:relative;min-height:calc(var(--u)*5.6);display:flex;
+ flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.4);
+ color:#A9B2A2;font-family:'Barlow Condensed',sans-serif;font-weight:700;
+ font-size:calc(var(--u)*1.2);letter-spacing:calc(var(--u)*.06);text-transform:uppercase}
+.fh .fh-tab .fh-ic{width:calc(var(--u)*2);height:calc(var(--u)*2)}
+.fh .fh-tab .fh-tabava{width:calc(var(--u)*2.17);height:calc(var(--u)*2.17);border-radius:50%;
+ background:#0E1A10;box-shadow:0 0 0 2px #3A4A2E;display:flex;
+ align-items:center;justify-content:center;color:#C6FF5A;
+ font-weight:800;font-size:calc(var(--u)*1)}
+.fh .fh-tabdot{position:absolute;top:calc(var(--u)*.58);left:calc(50% + calc(var(--u)*.58));
+ width:calc(var(--u)*.67);height:calc(var(--u)*.67);border-radius:50%;background:#F7D250;
+ box-shadow:0 0 calc(var(--u)*.5) #F7D250}
+.fh .fh-tab-play{position:relative;z-index:2;align-self:end;margin-top:calc(var(--u)*-2);
+ height:calc(var(--u)*7);border-radius:calc(var(--u)*1.6) calc(var(--u)*1.6) calc(var(--u)*1.2) calc(var(--u)*1.2);
+ background:linear-gradient(180deg,#E6FFA0,#C6FF5A 40%,#9BE22D);color:#0A1205;
+ box-shadow:0 0 calc(var(--u)*2.2) rgba(198,255,90,.5),inset 0 1px 0 rgba(255,255,255,.6),0 calc(var(--u)*.4) 0 #5E8A1C;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.1);
+ font-family:'Barlow Condensed',sans-serif;font-style:italic;
+ font-weight:800;font-size:calc(var(--u)*2);letter-spacing:calc(var(--u)*.02)}
+.fh .fh-tab-play .fh-ic{width:calc(var(--u)*1.3);height:calc(var(--u)*1.3)}
+.fh .fh-hidden{display:none!important}
+.fh .fh-img{display:block;object-fit:contain}
+.fh .fh-hero-img{position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;object-position:62% 50%}
+.fh .fh-tile-art .fh-img{width:calc(var(--u)*5.8);height:calc(var(--u)*5.4)}
+.fh .fh-spin-art .fh-img{width:calc(var(--u)*7.6);height:calc(var(--u)*7.6)}
+.fh .fh-chat-art .fh-img{width:calc(var(--u)*4.6);height:calc(var(--u)*4.2)}
+.fh .fh-season-art .fh-img{width:calc(var(--u)*4.4);height:calc(var(--u)*3.5)}
+.fh .fh-promo-av .fh-img{width:calc(var(--u)*5.8);height:calc(var(--u)*5.8);border-radius:50%}
+.fh .fh-promo-cue{position:absolute;right:calc(var(--u)*-3.4);top:calc(var(--u)*.8);width:calc(var(--u)*19);
+ height:calc(var(--u)*2.5);overflow:hidden;transform:rotate(-7deg);opacity:.95}
+.fh .fh-promo-cue img{display:block;width:calc(var(--u)*19);height:calc(var(--u)*24.59);
+ max-width:none;transform:translateY(calc(var(--u)*-22.13))}
+/* landscape */
+@media (orientation:landscape){
+.fh{--u:min(1.185vw,2.564dvh);font-size:var(--u);
+ background:radial-gradient(60% 50% at 50% -10%,rgba(255,214,140,.11),rgba(255,214,140,0) 70%),radial-gradient(140% 60% at 50% 112%,rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07}
+.fh .fh-head{gap:calc(var(--u)*.8);padding:calc(var(--u)*.5) calc(var(--u)*1.4) calc(var(--u)*.3)}
+.fh .fh-brand{flex:none;font-size:calc(var(--u)*2.3)}
+.fh .fh-head .fh-sp{flex:1}
+.fh .fh-iconbtn{width:calc(var(--u)*4.2);height:calc(var(--u)*4.2)}
+.fh .fh-dot{top:calc(var(--u)*.7);right:calc(var(--u)*.8);width:calc(var(--u)*.8);height:calc(var(--u)*.8)}
+.fh .fh-gear{display:flex}
+.fh .fh-main{display:grid;grid-template-columns:calc(var(--u)*21) minmax(0,1fr) calc(var(--u)*16.6);
+ grid-template-rows:calc(var(--u)*20.2) calc(var(--u)*6.2) auto;gap:calc(var(--u)*.8);padding:calc(var(--u)*.4) calc(var(--u)*1.2) calc(var(--u)*1)}
+.fh .fh-friends{grid-column:1;grid-row:1/3;min-height:0;border-radius:calc(var(--u)*1.6);
+ padding:calc(var(--u)*.6) calc(var(--u)*1) calc(var(--u)*.8);display:flex;flex-direction:column}
+.fh .fh-ftabs{gap:calc(var(--u)*1.2)}
+.fh .fh-ftab{font-size:calc(var(--u)*1.6);min-height:calc(var(--u)*3)}
+.fh .fh-friends .fh-online{padding:calc(var(--u)*.6) 0 calc(var(--u)*.2);font-size:calc(var(--u)*1.15)}
+.fh .fh-friends .fh-onlinedot{width:calc(var(--u)*.7);height:calc(var(--u)*.7)}
+.fh .fh-friends .fh-all{display:none}
+.fh .fh-frow{gap:calc(var(--u)*.8)}
+.fh .fh-fava{width:calc(var(--u)*3.2);height:calc(var(--u)*3.2)}
+.fh .fh-fava .fh-fini{width:calc(var(--u)*3.2);height:calc(var(--u)*3.2);box-shadow:0 0 0 1.5px #C6FF5A;font-size:calc(var(--u)*1.3)}
+.fh .fh-fava .fh-pres{width:calc(var(--u)*.9);height:calc(var(--u)*.9)}
+.fh .fh-fname{font-size:calc(var(--u)*1.35)}
+.fh .fh-fstatus{font-size:calc(var(--u)*1.1)}
+.fh .fh-fact{min-height:calc(var(--u)*3.2);padding:0 calc(var(--u)*.9);border-radius:calc(var(--u)*1);
+ font-size:calc(var(--u)*1.25);letter-spacing:calc(var(--u)*.04);gap:calc(var(--u)*.4)}
+.fh .fh-allfriends{display:flex;margin-top:auto;min-height:calc(var(--u)*3.4);
+ border-radius:calc(var(--u)*1.1);font-size:calc(var(--u)*1.4);gap:calc(var(--u)*.8);width:100%}
+.fh .fh-hero{grid-column:2;grid-row:1;height:auto;min-height:0;border-radius:calc(var(--u)*1.8)}
+.fh .fh-hero-scrim{background:linear-gradient(90deg,#06090A 0,#06090A 26%,rgba(6,9,10,.6) 46%,rgba(6,9,10,0) 62%)}
+.fh .fh-hero-in{inset:calc(var(--u)*1.2) calc(var(--u)*1.4)}
+.fh .fh-tag{padding:calc(var(--u)*.3) calc(var(--u)*1.2) calc(var(--u)*.3) calc(var(--u)*.8);font-size:calc(var(--u)*1.3);
+ clip-path:polygon(calc(var(--u)*.6) 0,100% 0,calc(100% - calc(var(--u)*.6)) 100%,0 100%)}
+.fh .fh-h1{margin:calc(var(--u)*.7) 0 calc(var(--u)*.4);font-size:calc(var(--u)*3.6)}
+.fh .fh-entry{font-size:calc(var(--u)*1.2);gap:calc(var(--u)*.5)}
+.fh .fh-entry .fh-elab{font-size:calc(var(--u)*.83)}
+.fh .fh-entry .fh-eamt{font-size:calc(var(--u)*1.5)}
+.fh .fh-hero-sub{margin-top:calc(var(--u)*.2);font-size:calc(var(--u)*1.15);max-width:calc(var(--u)*13.9)}
+.fh .fh-playnow{width:calc(var(--u)*19.6);align-self:flex-start;min-height:calc(var(--u)*4.4);
+ border-radius:calc(var(--u)*1.3);font-size:calc(var(--u)*2.1)}
+.fh .fh-rail{grid-column:3;grid-row:1;min-height:0;display:flex;
+ flex-direction:column;gap:calc(var(--u)*.8)}
+.fh .fh-spin{flex:1;min-height:0;height:auto;border-radius:calc(var(--u)*1.6);
+ flex-direction:column;align-items:center;justify-content:center;
+ gap:calc(var(--u)*.1);padding:calc(var(--u)*.6);text-align:center}
+.fh .fh-spin-art{width:calc(var(--u)*6.8);height:calc(var(--u)*6.8)}
+.fh .fh-spin-art .fh-ic{width:calc(var(--u)*5.2);height:calc(var(--u)*5.2)}
+.fh .fh-spin-mid{text-align:center;flex:none}
+.fh .fh-spin-t{font-size:calc(var(--u)*2)}
+.fh .fh-spin-state{margin-top:0;font-size:calc(var(--u)*1.3)}
+.fh .fh-spin-sub{display:none}
+.fh .fh-spin .fh-chev{display:none}
+.fh .fh-season{display:flex;flex:none;height:calc(var(--u)*5);width:100%;
+ background:radial-gradient(120% 90% at 20% 50%,rgba(247,210,80,.16),rgba(247,210,80,0) 60%),linear-gradient(180deg,#172113,#0D120D);
+ border:1px solid #5A4C16;border-radius:calc(var(--u)*1.4);align-items:center;gap:calc(var(--u)*.6);
+ padding:0 calc(var(--u)*.8) 0 calc(var(--u)*.4);color:#EEF1E8;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 calc(var(--u)*1) calc(var(--u)*2.2) rgba(0,0,0,.42)}
+.fh .fh-season-art{flex:none;width:calc(var(--u)*4.4);height:calc(var(--u)*3.5);display:flex;
+ align-items:center;justify-content:center;color:#F7D250}
+.fh .fh-season-art .fh-ic{width:calc(var(--u)*3);height:calc(var(--u)*3)}
+.fh .fh-season-mid{flex:1;min-width:0;text-align:left}
+.fh .fh-season-t{display:block;font-family:'Barlow Condensed',sans-serif;
+ font-style:italic;font-weight:800;font-size:calc(var(--u)*1.45);line-height:1.05}
+.fh .fh-season-row{display:flex;align-items:center;gap:calc(var(--u)*.5);
+ font-size:calc(var(--u)*1.05);color:#F7D250;white-space:nowrap}
+.fh .fh-season-row .fh-bar{flex:1;height:calc(var(--u)*.5);border-radius:calc(var(--u)*.3);background:#283528}
+.fh .fh-modes{grid-column:2/4;grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr))}
+.fh .fh-tile{border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*.4) calc(var(--u)*.8) calc(var(--u)*.4) calc(var(--u)*.4);
+ flex-direction:row;align-items:center;gap:calc(var(--u)*.6);text-align:left}
+.fh .fh-tile-art{width:calc(var(--u)*4.1);height:calc(var(--u)*4.2);flex:none}
+.fh .fh-tile-art .fh-ic{width:calc(var(--u)*3.8);height:calc(var(--u)*3.8)}
+.fh .fh-tile-mid{min-width:0}
+.fh .fh-tile-t{display:block;font-size:calc(var(--u)*1.42);line-height:1.05;white-space:nowrap;letter-spacing:calc(var(--u)*-.02)}
+.fh .fh-tile-s{display:block;font-size:calc(var(--u)*1.05);overflow:hidden;text-overflow:ellipsis}
+.fh .fh-tile-chat{display:flex}
+.fh .fh-tile-chat .fh-tile-t{font-size:calc(var(--u)*1.24)}
+.fh .fh-tile-chat .fh-tile-art{width:calc(var(--u)*3.3)}
+.fh .fh-tile-chat .fh-tile-art .fh-img{width:calc(var(--u)*3.3);height:calc(var(--u)*3.3)}
+.fh .fh-bottom{grid-column:1/4;grid-row:3;display:grid;
+ grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);
+ gap:calc(var(--u)*.8);align-items:stretch}
+.fh .fh-week{padding:calc(var(--u)*.8) calc(var(--u)*1);gap:calc(var(--u)*.6)}
+.fh .fh-promo{min-height:calc(var(--u)*11.2)}
+.fh .fh-promo-cue{display:none}
+.fh .fh-hero-img{object-position:64% 55%}
+.fh .fh-tile-art .fh-img{width:calc(var(--u)*4.6);height:calc(var(--u)*4.2)}
+.fh .fh-spin-art .fh-img{width:calc(var(--u)*6.8);height:calc(var(--u)*6.8)}
+.fh .fh-promo-av .fh-img{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6)}
+.fh .fh-promo-av{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6)}
+.fh .fh-promo-t{font-size:calc(var(--u)*2.1)}
+.fh .fh-live{padding:calc(var(--u)*.8) calc(var(--u)*1);gap:calc(var(--u)*.6)}
+.fh .fh-live-rail{flex-direction:column;overflow:visible;margin:0;padding:0}
+.fh .fh-match{flex:none;width:100%}
+.fh .fh-chat{display:none}
+.fh .fh-chat-slot{display:none}
+.fh .fh-tabs{height:calc(var(--u)*5);padding:0 calc(var(--u)*6) calc(var(--u)*.4)}
+.fh .fh-tab{min-height:calc(var(--u)*4.4);flex-direction:row;gap:calc(var(--u)*.58)}
+.fh .fh-tabdot{top:calc(var(--u)*.75);left:calc(50% - calc(var(--u)*1.83))}
+.fh .fh-tab-play{margin-top:calc(var(--u)*-1);height:calc(var(--u)*5.4);flex-direction:row;
+ gap:calc(var(--u)*.36);font-size:calc(var(--u)*2.2)}
+}
+@media (orientation:portrait){
+.fh .fh-head .fh-sp{display:none}
+.fh .fh-rail{display:contents}
+.fh .fh-bottom{display:contents}
+.fh .fh-frows .fh-frow:nth-child(n+3){display:none}
+}`;
+
+let fhCssDone = false;
+function ensureFhCss(doc) {
+    if (fhCssDone || !doc || !doc.head ||
+        typeof doc.createElement !== "function") return;
+    if (typeof doc.getElementById === "function" &&
+        doc.getElementById("fh-home-style")) {
+        fhCssDone = true;
+        return;
+    }
+    fhCssDone = true;
+    const style = doc.createElement("style");
+    style.id = "fh-home-style";
+    style.textContent = FH_CSS;
+    doc.head.appendChild(style);
+}
+
+const FH_AVA_FILLS = ["#B9A3E8", "#8CCBFF", "#FF9B8C", "#9BE22D"];
+
 export function buildProtoHome(doc, { icons = {}, actions = {},
     venues = [], chatBarSlot = null } = {}) {
     ensureProtoExtraCss(doc);
+    ensureFhCss(doc);
     const el = (t, c, kids, opts) =>
         protoEl(doc, t, c, kids, opts);
     const ic = (n, s) => protoIcon(doc, icons, n, s);
     const open = (id, param) => () => {
         if (actions.open) actions.open(id, param);
     };
+    const nav = (id) => () => {
+        if (actions.navigate) actions.navigate(id);
+    };
+    const chev = (px, w = 1.8) => {
+        const s = protoGlyph(doc, "r", px, w);
+        s.className = "fh-chev";
+        s.style.width = `calc(var(--u) * ${px / 10})`;
+        s.style.height = `calc(var(--u) * ${px / 10})`;
+        return s;
+    };
+    const icon = (name, em) => {
+        const s = ic(name, em);
+        s.className = "fh-ic";
+        s.style.width = `calc(var(--u) * ${em})`;
+        s.style.height = `calc(var(--u) * ${em})`;
+        return s;
+    };
+    // Design images resolve through the branding slots
+    // (Step 214B adoption): slotUrl answers the shipped
+    // /assets/design default until an admin upload exists,
+    // and data-brand-slot lets the boot payload swap an
+    // already-rendered image in place.
+    const img = (slot, cls = "fh-img") => {
+        const n = el("img", cls, null,
+            { attrs: { src: slotUrl(slot), alt: "",
+                "aria-hidden": "true" } });
+        n.setAttribute?.("data-brand-slot", slot);
+        n.onerror = () => { n.style.display = "none"; };
+        return n;
+    };
     const refs = {};
 
-    // ---- top bar ----
-    const menuButton = el("button", "ib cut hm",
-        [protoGlyph(doc, "menu", 22)], {
-            type: "button", ariaLabel: "Menu",
-            dataset: { go: "menu" },
-            on: { click: open("menu") }
-        });
-    refs.avatarWrap = protoAvatar(doc, { sizeEm: 4.4 });
-    const avatarButton = el("button", null, [refs.avatarWrap], {
-        type: "button", ariaLabel: "Open profile",
-        dataset: { go: "profile-pop" },
-        on: { click: open("profile-pop") }
-    });
-    refs.nameEl = el("span", "h", "—",
-        { style: { "--z": "1.9em" } });
-    refs.levelEl = el("span", "h lm lvt", "Level —",
-        { style: { "--z": "1.25em" } });
-    refs.xpFill = el("i");
-    const xpBar = el("span", "br flat", [refs.xpFill], {
-        style: { width: "10.5em", height: ".5em", "--v": "0%" }
-    });
-    refs.xpBar = xpBar;
-    const profileButton = el("button", "c", [
-        el("span", "r", [refs.nameEl, refs.levelEl],
-            { style: { "--g": ".6em" } }),
-        xpBar
+    // ---- header: brand / wallet pill / bell (+gear L) ----
+    const brandText = el("span", null, [
+        el("span", null, "8BALL"), el("b", null, "X")
+    ]);
+    brandText.setAttribute?.("data-brand-logo-text", "");
+    const brandLogo = brandLogoImage(doc, "fh-brand-logo");
+    brandLogo.style.maxHeight = "calc(var(--u) * 3)";
+    brandLogo.style.width = "auto";
+    refs.brandButton = el("button", "fh-brand", [
+        brandText, brandLogo
     ], {
-        type: "button",
-        ariaLabel: "Profile",
-        dataset: { go: "profile-pop" },
-        style: { "--g": ".35em" },
-        on: { click: open("profile-pop") }
+        type: "button", ariaLabel: "8BallX menu",
+        dataset: { go: "menu" },
+        on: { click: open("menu") }
     });
-    refs.uidText = el("span", null, "UID —");
-    refs.uidButton = el("button", "r t sm m uidb", [
-        refs.uidText, protoGlyph(doc, "copy", 12)
-    ], {
+    refs.nameEl = el("span", "fh-hidden", "—");
+    refs.levelEl = el("span", "fh-hidden", "Level —");
+    refs.uidText = el("span", "fh-hidden", "UID —");
+    refs.uidButton = el("button", "fh-hidden", [refs.uidText], {
         type: "button", ariaLabel: "Copy UID",
         dataset: { act: "copyuid" },
-        style: { "--g": ".4em" },
         on: {
             click: () => {
                 if (actions.copyUid) actions.copyUid();
             }
         }
     });
-    const prof = el("div", "prof", [
-        avatarButton,
-        el("div", "c", [profileButton, refs.uidButton],
-            { style: { "--g": ".35em", minWidth: "0" } })
-    ]);
+    refs.xpFill = el("i");
+    refs.xpBar = el("span", "fh-hidden", [refs.xpFill]);
 
-    refs.shopButton = el("button", "nav shp", [
-        ic("bag", 2.8), el("span", "lb", "Shop")
+    refs.usdtEl = el("span", null, "— USDT");
+    refs.usdtDemoEl = el("span", null, "Demo ");
+    refs.usdtDemoEl.style.display = "none";
+    refs.depositLabelEl = el("span", "fh-dep", "DEPOSIT SOON");
+    const balanceButton = el("button", "fh-pill-bal", [
+        el("span", null, [refs.usdtDemoEl, refs.usdtEl]),
+        refs.depositLabelEl
     ], {
         type: "button",
-        dataset: { go: "shop" },
-        style: { height: "4.4em", width: "4.6em" },
-        on: { click: open("shop") }
+        ariaLabel: "Balance. Open wallet",
+        dataset: { go: "wallet-pop" },
+        on: { click: open("wallet-pop") }
     });
-    refs.depositButton = el("button", "b s off depb", [
-        protoGlyph(doc, "lock", 13, 2.4),
-        el("span", null, "Deposit soon")
+    refs.depositButton = el("button", "fh-pill-plus", [
+        el("span", null, [protoGlyph(doc, "plus", 16, 2.4)])
     ], {
         type: "button",
+        ariaLabel: "Deposit soon",
+        title: "Deposit soon",
         dataset: { go: "deposit-soon" },
-        ariaLabel: "Deposits coming soon",
-        on: { click: open("deposit-soon") }
+        on: { click: () => open(refs._depositReady
+            ? "wallet-pop" : "deposit-soon")() }
     });
+    // Compat: update() flips label text on this node.
+    refs.depositButton._labelEl = refs.depositLabelEl;
+    const pill = el("div", "fh-pill", [
+        balanceButton, refs.depositButton
+    ]);
+    refs.coinsEl = el("span", "fh-hidden", "—");
+    refs.coinsDemoEl = el("span", "fh-hidden", "Demo ");
+    refs.coinsDemoEl.style.display = "none";
+    refs.coinsPillEl = el("div", "fh-hidden",
+        [refs.coinsDemoEl, refs.coinsEl]);
+    refs.coinsPillEl.setAttribute?.("aria-hidden", "true");
 
-    const pill = (icon, label, goId, plusLabel) => {
-        const amount = el("span", "h go", "—",
-            { style: { "--z": "1.9em" } });
-        const demo = el("span", "go", "Demo ");
-        demo.style.display = "none";
-        const node = el("div", "pill cut", [
-            ic(icon, 2.8),
-            el("button", "c f1", [
-                el("span", "lb", [demo,
-                    el("span", null, label)]),
-                amount
-            ], {
-                type: "button",
-                ariaLabel: plusLabel,
-                style: { "--g": ".3em" },
-                on: { click: open(goId) }
-            }),
-            el("button", "pls", [protoGlyph(doc, "plus", 16, 2.6)],
-                {
-                    type: "button", ariaLabel: plusLabel,
-                    dataset: { go: goId },
-                    on: { click: open(goId) }
-                })
-        ]);
-        return { node, amount, demo };
-    };
-    const usdtPill = pill("coin", "USDT", "wallet-pop", "Add USDT");
-    usdtPill.node.className = "pill cut pu";
-    refs.usdtEl = usdtPill.amount;
-    refs.usdtDemoEl = usdtPill.demo;
-    const coinsPill = pill("chip", "coins", "buy-coins",
-        "Buy coins");
-    coinsPill.node.className = "pill cut pc2";
-    coinsPill.amount.className = "h";
-    refs.coinsEl = coinsPill.amount;
-    refs.coinsDemoEl = coinsPill.demo;
-    // Step 213: no coins in UI (data path dormant).
-    coinsPill.node.style.display = "none";
-    coinsPill.node.setAttribute?.("aria-hidden", "true");
-    refs.coinsPillEl = coinsPill.node;
-
-    refs.settingsButton = el("button", "ib cut gr",
-        [ic("gear", 3.2)], {
+    refs.mailBadgeEl = el("span", "fh-dot", "");
+    refs.mailBadgeEl.style.display = "none";
+    const bellIcon = icon("bell", 2.2);
+    bellIcon.className = "fh-ic fh-ring";
+    refs.mailButton = el("button", "fh-iconbtn", [
+        bellIcon, refs.mailBadgeEl
+    ], {
+        type: "button", ariaLabel: "Notifications",
+        dataset: { go: "mail-drawer" },
+        on: { click: open("mail-drawer") }
+    });
+    refs.settingsButton = el("button", "fh-iconbtn fh-gear",
+        [icon("gear", 2.1)], {
             type: "button", ariaLabel: "Settings",
             dataset: { go: "settings-pop" },
             on: { click: open("settings-pop") }
         });
+    const head = el("header", "fh-head", [
+        refs.brandButton, el("span", "fh-sp"),
+        refs.nameEl, refs.levelEl, refs.uidButton, refs.xpBar,
+        pill, refs.coinsPillEl, refs.mailButton,
+        refs.settingsButton
+    ], { attrs: { "aria-label": "8BallX" } });
+    refs.hudEl = head;
 
-    const hud = el("header", "hud", [
-        menuButton, prof, el("span", "f1 sp"),
-        refs.shopButton, refs.depositButton,
-        usdtPill.node, coinsPill.node, refs.settingsButton,
-        el("i", "brk")
+    // ---- hero ----
+    refs.heroBg = el("div", "fh-hero-bg", [
+        img("hero-london-table",
+            "fh-hero-img")
     ]);
-
-    // ---- left weekly league ----
-    refs.leagueDivEl = el("span", "h go", "—",
-        { style: { "--z": "1.3em" } });
-    refs.leaguePrizeEl = el("span",
-        "t sm go px-league-prize", "");
-    refs.leaguePrizeRowEl = el("div", "r", [
-        ic("podium", 2), refs.leaguePrizeEl
-    ], { style: { "--g": ".45em" } });
-    refs.leaguePrizeRowEl.style.display = "none";
-    refs.leagueRowsEl = el("div", "lst", [
-        el("div", "li", [
-            el("span", "nm f1 px-league-empty",
-                "League loading — play a ranked match",
-                { style: { fontSize: "1.25em" } })
-        ])
-    ]);
-    refs.leagueResetEl = el("span", null, "Resets in —");
-    const league = el("section", "lg cut", [
-        el("button", "c", [
-            el("span", "r sb", [
-                el("span", "h", "Weekly league",
-                    { style: { "--z": "1.75em" } }),
-                ic("podium", 3)
-            ]),
-            el("span", "r", [refs.leagueDivEl],
-                { style: { "--g": ".6em" } })
-        ], {
-            type: "button",
-            dataset: { go: "league-pop" },
-            style: { "--g": ".45em" },
-            on: { click: open("league-pop") }
-        }),
-        refs.leaguePrizeRowEl,
-        refs.leagueRowsEl,
-        el("button", "r t sm m", [
-            protoGlyph(doc, "clock", 13), refs.leagueResetEl
-        ], {
-            type: "button",
-            dataset: { go: "league-pop" },
-            style: { "--g": ".4em" },
-            on: { click: open("league-pop") }
-        })
-    ], { attrs: { "aria-label": "Weekly league" } });
-
-    // ---- centre hero ----
-    refs.heroBg = el("div", "bg hero-bg");
-    refs.heroVenueEl = el("span", "chipv", "—");
-    refs.heroEntryEl = el("span", null, "—");
-    refs.heroWinEl = el("span", null, "—");
-    refs.heroDemoEl = protoDemoTag(doc);
+    refs.heroEntryEl = el("span", "fh-eamt", "— USDT");
+    refs.heroTablesEl = el("span", null, "· — tables");
+    refs.heroSubEl = el("div", "fh-hero-sub",
+        "Winner takes the pot, minus the fee.");
+    refs.heroVenueEl = el("span", "fh-hidden", "—");
+    refs.heroWinEl = el("span", "fh-hidden", "—");
+    refs.heroDemoEl = el("span", "fh-hidden", "Demo");
     refs.heroDemoEl.style.display = "none";
-    refs.heroCtaEl = el("span", null, "Play now");
-    refs.formatSeg = protoSeg(doc,
-        [[4, "4X"], [8, "8X"], [16, "16X"]], 2,
-        (value, was) => {
-            // Prototype A12: tap again = back to 1 on 1.
-            const size = was ? 2 : Number(value);
-            if (was) refs.formatSeg._set(2);
-            if (actions.format) actions.format(size);
-        });
-    refs.formatSeg.id = "fmt";
-    const hero = el("div", "hero cut", [
+    refs.heroCtaEl = el("span", null, "PLAY NOW");
+    const hero = el("button", "fh-hero", [
         refs.heroBg,
-        el("button", null, null, {
-            type: "button",
-            ariaLabel: "Play 1 on 1",
-            dataset: { go: "play-setup" },
-            style: { position: "absolute", inset: "0" },
-            on: { click: open("play-setup") }
-        }),
-        el("div", "tl", [
-            el("div", "glass r", [
-                refs.heroVenueEl,
-                el("span", "r", [
-                    el("span", "lb", "Entry"),
-                    el("span", "am u",
-                        [ic("coin", 1.8), refs.heroEntryEl])
-                ], { style: { "--g": ".4em" } }),
-                el("span", "r", [
-                    el("span", "lb", "Win"),
-                    el("span", "am u",
-                        [ic("coin", 1.8), refs.heroWinEl])
-                ], { style: { "--g": ".4em" } }),
+        el("div", "fh-hero-scrim",
+            null, { attrs: { "aria-hidden": "true" } }),
+        el("div", "fh-hero-in", [
+            el("span", "fh-tag", "8-BALL · 1 ON 1"),
+            el("h1", "fh-h1", "PLAY 1 ON 1"),
+            el("div", "fh-entry", [
+                el("span", "fh-elab", "ENTRY FROM"),
+                refs.heroEntryEl, refs.heroTablesEl,
+                refs.heroVenueEl, refs.heroWinEl,
                 refs.heroDemoEl
-            ], { style: { "--g": ".9em" } }),
-            el("h1", "big", [
-                el("span", null, "Play "),
-                el("br", "pon"),
-                el("span", null, "1 on 1")
+            ]),
+            refs.heroSubEl,
+            el("span", "fh-primary fh-playnow", [
+                el("span", "fh-ring2 fh-breathe", null,
+                    { attrs: { "aria-hidden": "true" } }),
+                refs.heroCtaEl, chev(22, 3)
             ])
-        ], { style: { pointerEvents: "none" } }),
-        el("span", "b l xl cta", [
-            refs.heroCtaEl, protoGlyph(doc, "r", 20, 3)
-        ], { style: { pointerEvents: "none" } }),
-        el("div", "fmt", [
-            el("span", "lb", "Knockout",
-                { style: { color: "var(--tx)" } }),
-            refs.formatSeg
         ])
-    ]);
+    ], {
+        type: "button",
+        ariaLabel: "Play now, then choose your table",
+        dataset: { go: "play-setup" },
+        on: { click: open("play-setup") }
+    });
     refs.heroEl = hero;
 
-    const tile = (icon, title, sub, goId, param, cls = "") =>
-        el("button", `tile cut ${cls}`.trim(), [
-            ic(icon, 5.4),
-            el("span", "c", [
-                el("span", "h", title,
-                    { style: { "--z": "2em" } }),
-                typeof sub === "object" && sub !== null
-                    ? sub
-                    : el("span", "t sm m", sub)
-            ], { style: { "--g": ".4rem" } })
-        ], {
-            type: "button",
-            dataset: { go: goId },
-            on: { click: open(goId, param) }
-        });
-    // Wave 27: Quick Match, one tap into a 1 on 1 at the
-    // selected (last-used) venue. LobbyView wires it to the
-    // same guarded room path PLAY NOW uses; figures and the
-    // live count are fed from real state in update() below.
-    refs.quickVenueEl = el("span", "lb qv", "—");
-    refs.quickWinEl = el("span", null, "—");
-    refs.quickLiveEl = el("span", "t sm lm qlive", "");
-    refs.quickLiveEl.style.display = "none";
-    refs.quickButton = el("button", "tile cut on qm", [
-        el("span", "qt", [
-            ic("bolt", 1.6),
-            el("span", "h", "Quick match")
-        ]),
-        el("span", "qw", [
-            el("span", "qwa", [
-                el("span", "lb", "Win"),
-                el("span", "am u",
-                    [ic("coin", 1.8), refs.quickWinEl],
-                    { style: { "--z": "1.9em" } }),
-                refs.quickLiveEl
-            ]),
-            el("span", "qgo", [
-                el("span", null, "Play"),
-                protoGlyph(doc, "r", 14, 2.6)
+    // ---- mode tiles ----
+    const tile = (iconName, title, sub, onClick, goId,
+        cls = "", artCls = "", artSrc = null) => {
+        const subEl = typeof sub === "object" && sub !== null
+            ? sub : el("span", "fh-tile-s", sub);
+        return el("button", `fh-card fh-tile ${cls}`.trim(), [
+            el("span", `fh-tile-art ${artCls}`.trim(),
+                [artSrc ? img(artSrc)
+                    : icon(iconName, 4.6)]),
+            el("span", "fh-tile-mid", [
+                el("span", "fh-tile-t", title), subEl
             ])
-        ]),
-        refs.quickVenueEl
-    ], {
-        type: "button",
-        dataset: { act: "quick" },
-        ariaLabel: "Quick match, one tap",
-        on: {
-            click: () => {
-                if (actions.quickMatch) {
-                    actions.quickMatch();
-                }
-            }
-        }
-    });
-    const stiles = el("div", "stiles", [
-        refs.quickButton,
-        tile("trophy", "Play special", "Cups, duels", "special"),
-        tile("cueball", "Practice", "Free vs computer",
-            "practice")
-    ]);
-    const hrow = el("div", "hrow", [hero, stiles]);
-
-    // ---- venue strip ----
-    refs.venueTrack = el("div", "vtr");
-    refs.venueTrack.id = "vtr";
-    refs.venueCards = venues.map((venue, i) => {
-        const thumb = el("i", "vn");
-        if (venue.artSvg) thumb.innerHTML = venue.artSvg;
-        const card = el("button", "vc cut", [
-            el("span", "h", venue.short || venue.name,
-                { style: { "--z":
-                    `${venueNameFontEm(
-                        venue.short || venue.name)}em` } }),
-            el("span", "r sb", [
-                el("span", "am u", [ic("coin", 1.6),
-                    el("span", null, venue.entryShort || venue.entryText)],
-                    { style: { "--z":
-                        `${venueNameFontEm(
-                            venue.entryText, 1.2)}em` } }),
-                el("span", "am u", [
-                    el("span", "lb", "Win"),
-                    el("span", null, venue.winShort || venue.winText)
-                ], { style: { "--z":
-                    `${venueNameFontEm(
-                        venue.winText, 1.2)}em` } })
-            ], { style: { "--g": ".3em" } })
         ], {
             type: "button",
-            dataset: { go: "venue", venue: venue.id || i },
-            ariaLabel:
-                `${venue.name}, entry ${venue.entryText} USDT`,
-            on: { click: open("venue", i) }
+            dataset: goId ? { go: goId } : undefined,
+            ariaLabel: title,
+            on: { click: onClick }
         });
-        const wrap = el("div", "vcw", [card, thumb]);
-        refs.venueTrack.appendChild(wrap);
-        return card;
-    });
-    const ven = el("div", "ven", [
-        el("div", "r sb", [
-            el("div", "r", [
-                el("h2", "h", "Venues",
-                    { style: { "--z": "1.6em" } }),
-                el("span", "t sm m lon",
-                    "Entry doubles each tier")
-            ], { style: { "--g": ".7em", minWidth: "0" } }),
-            el("div", "r", [
-                el("button", "b q s",
-                    `All ${venues.length || 16}`, {
-                        type: "button",
-                        dataset: { go: "venues" },
-                        on: { click: open("venues") }
-                    }),
-                el("button", "x", [protoGlyph(doc, "back")], {
-                    type: "button",
-                    ariaLabel: "Previous venues",
-                    on: {
-                        click: () => {
-                            if (actions.venueScroll) {
-                                actions.venueScroll(-1);
-                            } else if (
-                                refs.venueTrack.scrollBy) {
-                                refs.venueTrack.scrollBy({
-                                    left: -refs.venueTrack
-                                        .clientWidth * .8,
-                                    behavior: "smooth"
-                                });
-                            }
-                        }
-                    }
-                }),
-                el("button", "x", [protoGlyph(doc, "r")], {
-                    type: "button",
-                    ariaLabel: "Next venues",
-                    on: {
-                        click: () => {
-                            if (actions.venueScroll) {
-                                actions.venueScroll(1);
-                            } else if (
-                                refs.venueTrack.scrollBy) {
-                                refs.venueTrack.scrollBy({
-                                    left: refs.venueTrack
-                                        .clientWidth * .8,
-                                    behavior: "smooth"
-                                });
-                            }
-                        }
-                    }
-                })
-            ], { style: { "--g": ".4em" } })
-        ]),
-        refs.venueTrack
+    };
+    refs.challengeTile = tile("challenges", "CHALLENGE",
+        "Play a friend", open("challenge-create"),
+        "challenge-create", "", "",
+        "icon-challenge-crossed-cues");
+    refs.knockoutsTile = tile("trophy", "KNOCKOUTS",
+        "4, 8 or 16 players", open("special"), "special",
+        "", "",
+        "icon-knockouts-trophy");
+    refs.practiceTile = tile("coach", "PRACTICE",
+        "Free vs CPU", open("practice"), "practice",
+        "", "fh-tilt",
+        "robot-practice-cpu");
+    refs.chatCountEl = el("span", "fh-tile-s", "—");
+    refs.chatTile = tile("chat", "WORLD CHAT",
+        refs.chatCountEl,
+        () => {
+            if (actions.chat) actions.chat();
+            else if (actions.navigate) {
+                actions.navigate("chat");
+            }
+        }, "chat", "fh-tile-chat", "",
+        "icon-world-chat");
+    const modes = el("div", "fh-modes", [
+        refs.challengeTile, refs.knockoutsTile,
+        refs.practiceTile, refs.chatTile
     ]);
-    // Step 213: Home carries no venue strip - mode first,
-    // Play now opens the table cards (play-setup/venues).
-    ven.style.display = "none";
-    ven.setAttribute?.("aria-hidden", "true");
-    refs.venueStripEl = ven;
-    const mid = el("section", "mid", [hrow, ven]);
 
-    // ---- right rail ----
-    refs.seasonTierEl = protoTag(doc, "—", "g");
-    refs.seasonFill = el("i");
-    refs.seasonBar = el("span", "br", [refs.seasonFill],
-        { style: { "--v": "0%" } });
-    const seasonTile = el("button", "tile cut pass", [
-        ic("crest", 4),
-        el("span", "c f1", [
-            el("span", "r", [
-                el("span", "h", "Season pass",
-                    { style: { "--z": "1.6em" } }),
-                refs.seasonTierEl
-            ], { style: { "--g": ".6em" } }),
-            refs.seasonBar
-        ], { style: { "--g": ".5em" } })
+    // ---- this week ----
+    refs.leagueEndsEl = el("span", "fh-ends", "Ends in —");
+    refs.leagueMedalEl = el("span", "fh-medal", "#—");
+    refs.leaguePointsEl = el("span", "fh-points", "— points");
+    refs.leagueRatingEl = el("span", "fh-rating", "— rating");
+    refs.leagueFill = el("i");
+    refs.leagueFill.style.width = "0%";
+    refs.leagueCaptionEl = el("span", "fh-caption",
+        "Play a ranked match to enter this week.");
+    refs.leagueDivEl = el("span", "fh-hidden", "—");
+    refs.leagueResetEl = el("span", "fh-hidden",
+        "Resets in —");
+    refs.leaguePrizeEl = el("span", "fh-hidden", "");
+    refs.leaguePrizeRowEl = el("div", "fh-hidden",
+        [refs.leaguePrizeEl]);
+    refs.leaguePrizeRowEl.style.display = "none";
+    const goalChip = (name) => {
+        const value = el("span", "fh-goal-v", "—");
+        const fill = el("i");
+        fill.style.width = "0%";
+        const chip = el("span", "fh-goal", [
+            el("span", "fh-goal-n", name),
+            el("span", "fh-bar gold", [fill]),
+            value
+        ]);
+        return { chip, value, fill };
+    };
+    const gSeason = goalChip("Season");
+    const gSpin = goalChip("Daily spin");
+    const gFriends = goalChip("Friends online");
+    refs.goalSeasonEl = gSeason;
+    refs.goalSpinEl = gSpin;
+    refs.goalFriendsEl = gFriends;
+    refs.leagueRowsEl = el("div", "fh-goals", [
+        gSeason.chip, gSpin.chip, gFriends.chip
+    ]);
+    const week = el("section", "fh-card fh-week", [
+        el("div", "fh-rowhead", [
+            el("span", "fh-kick", "THIS WEEK"),
+            el("span", "fh-sp"), refs.leagueEndsEl
+        ]),
+        el("button", "fh-rank", [
+            refs.leagueMedalEl,
+            el("span", "fh-rank-mid", [
+                el("span", "fh-rank-top", [
+                    refs.leaguePointsEl,
+                    refs.leagueRatingEl
+                ]),
+                el("span", "fh-bar", [refs.leagueFill]),
+                refs.leagueCaptionEl
+            ]),
+            chev(18)
+        ], {
+            type: "button",
+            ariaLabel: "This week, open ranks",
+            dataset: { go: "leaderboard" },
+            on: { click: nav("leaderboard") }
+        }),
+        refs.leagueRowsEl,
+        refs.leagueDivEl, refs.leagueResetEl,
+        refs.leaguePrizeRowEl
+    ], { attrs: { "aria-label": "This week" } });
+    refs.leagueEl = week;
+
+    // ---- promo (honest shop card, spec D8) ----
+    refs.eventSubEl = el("span", "fh-promo-s",
+        "Equip a cue that fits your game");
+    const promo = el("button", "fh-promo", [
+        el("span", "fh-promo-cue", [
+            img("cue-sprite-sheet-large",
+                "")
+        ], { attrs: { "aria-hidden": "true" } }),
+        el("span", "fh-promo-av", [
+            img("avatar-doomsday-8ball")
+        ]),
+        el("span", "fh-promo-mid", [
+            el("span", "fh-promo-badge", "SHOP"),
+            el("span", "fh-promo-t", "CUES & AVATARS"),
+            refs.eventSubEl
+        ]),
+        (() => {
+            const c = chev(18);
+            c.style.color = "#FF9A5A";
+            return c;
+        })()
     ], {
         type: "button",
+        ariaLabel: "Cues and avatars, open shop",
+        dataset: { go: "shop" },
+        on: { click: nav("shop") }
+    });
+
+    // ---- live now ----
+    refs.liveRailEl = el("div", "fh-live-rail", [
+        el("div", "fh-empty",
+            "No watchable matches right now.")
+    ]);
+    const live = el("section", "fh-card fh-live", [
+        el("div", "fh-live-head", [
+            el("span", "fh-livedot", null,
+                { attrs: { "aria-hidden": "true" } }),
+            el("span", "fh-kick", "LIVE NOW",
+                { style: { color: "#EEF1E8" } }),
+            el("span", "fh-live-sub",
+                "Matches you can watch")
+        ]),
+        refs.liveRailEl
+    ], { attrs: { "aria-label": "Live now" } });
+
+    // ---- friends / league ----
+    refs.friendsOnlineEl = el("span", null, "— online");
+    refs.friendsBadgeEl = el("span", "fh-hidden", "");
+    refs.friendsBadgeEl.style.display = "none";
+    refs.friendsRowsEl = el("div", "fh-frows", [
+        el("div", "fh-empty",
+            "Find friends by name and see when " +
+            "they're online.")
+    ]);
+    const friends = el("section", "fh-card fh-friends", [
+        el("div", "fh-ftabs", [
+            el("span", "fh-ftab on", "FRIENDS",
+                { attrs: { "aria-current": "true" } }),
+            el("button", "fh-ftab", "LEAGUE", {
+                type: "button",
+                dataset: { go: "leaderboard" },
+                on: { click: nav("leaderboard") }
+            }),
+            el("span", "fh-sp", null,
+                { style: { flex: "1" } }),
+            el("span", "fh-online", [
+                el("span", "fh-onlinedot", null,
+                    { attrs: { "aria-hidden": "true" } }),
+                refs.friendsOnlineEl
+            ]),
+            el("button", "fh-all", [
+                el("span", null, "All"), chev(15, 2.2)
+            ], {
+                type: "button", ariaLabel: "All friends",
+                dataset: { go: "friends" },
+                on: { click: nav("friends") }
+            })
+        ]),
+        refs.friendsRowsEl,
+        refs.friendsBadgeEl,
+        el("button", "fh-secondary fh-allfriends", [
+            el("span", null, "ALL FRIENDS"), chev(14, 2.4)
+        ], {
+            type: "button",
+            dataset: { go: "friends" },
+            on: { click: nav("friends") }
+        })
+    ], { attrs: { "aria-label": "Friends" } });
+    refs.friendsButton = friends;
+
+    // ---- daily spin + season (rail) ----
+    refs.collectLabelEl = el("div", "fh-spin-state", "—");
+    refs.collectSubEl = el("div", "fh-spin-sub",
+        "Hourly bonus and win box coming soon");
+    const spinArt = el("span", "fh-spin-art fh-rock",
+        [img("icon-daily-spin-wheel")]);
+    refs.collectButton = el("button", "fh-spin", [
+        spinArt,
+        el("span", "fh-spin-mid", [
+            el("div", "fh-spin-t", "DAILY SPIN"),
+            refs.collectLabelEl, refs.collectSubEl
+        ]),
+        (() => {
+            const c = chev(24, 2.6);
+            c.style.color = "#F7D250";
+            return c;
+        })()
+    ], {
+        type: "button",
+        ariaLabel: "Daily spin",
+        dataset: { go: "collect" },
+        on: { click: open("collect") }
+    });
+    refs.collectWrapEl = refs.collectButton;
+
+    refs.seasonTierEl = el("span", null, "Tier —");
+    refs.seasonFill = el("i");
+    refs.seasonFill.style.width = "0%";
+    refs.seasonBar = el("span", "fh-bar", [refs.seasonFill]);
+    const season = el("button", "fh-season", [
+        el("span", "fh-season-art", [
+            img("icon-season-pass-shield")
+        ]),
+        el("span", "fh-season-mid", [
+            el("span", "fh-season-t", "SEASON PASS"),
+            el("span", "fh-season-row", [
+                refs.seasonTierEl, refs.seasonBar
+            ])
+        ])
+    ], {
+        type: "button", ariaLabel: "Season pass",
         dataset: { go: "season-pop" },
         on: { click: open("season-pop") }
     });
-    const sideTile = (icon, title, subNode, goId, param,
-        cls = "") => el("button", `tile cut ${cls}`.trim(), [
-            ic(icon, 4),
-            el("span", "c", [
-                el("span", "h", title,
-                    { style: { "--z": "1.5em" } }),
-                subNode
-            ], { style: { "--g": ".3em" } })
+    const rail = el("div", "fh-rail",
+        [refs.collectButton, season]);
+
+    // ---- world chat row (portrait) ----
+    refs.chatOnlineEl = el("span", "fh-chat-n", "");
+    refs.chatFallback = el("button",
+        "fh-card fh-chat fh-chat-fallback", [
+            el("span", "fh-chat-art", [
+                img("icon-world-chat")
+            ]),
+            el("span", "fh-chat-t", "WORLD CHAT"),
+            refs.chatOnlineEl,
+            (() => {
+                const c = chev(20, 2.4);
+                c.style.color = "#C6FF5A";
+                return c;
+            })()
         ], {
             type: "button",
-            dataset: { go: goId },
-            on: { click: open(goId, param) }
-        });
-    refs.hourlyEl = el("span", "h lm", "—",
-        { style: { "--z": "1.4em" } });
-    refs.winBoxEl = el("span", "h go", "— wins",
-        { style: { "--z": "1.4em" } });
-    refs.eventSubEl = el("span", "t sm go", "No live event");
-    const side = el("aside", "side", [
-        seasonTile,
-        sideTile("bolt", "Hourly bonus",
-            el("span", "r", [refs.hourlyEl],
-                { style: { "--g": ".5em" } }),
-            "timed", 0),
-        sideTile("gift", "Win box",
-            el("span", "r", [refs.winBoxEl],
-                { style: { "--g": ".5em" } }),
-            "timed", 1),
-        el("button", "tile cut gd", [
-            ic("trophy", 4),
-            el("span", "c", [
-                el("span", "r", [
-                    protoTag(doc, "Event", "g"),
-                    refs.eventSubEl
-                ], { style: { "--g": ".5em" } }),
-                el("span", "h", "Knockouts",
-                    { style: { "--z": "1.5em" } })
-            ], { style: { "--g": ".35em" } })
-        ], {
-            type: "button",
-            dataset: { go: "event" },
-            on: { click: open("event") }
-        }),
-        sideTile("shield", "Club clash",
-            el("span", "t sm m", "Weekly club race"),
-            "promo", 0)
-    ]);
-
-    const lob = el("main", "lob", [league, mid, side]);
-
-    // ---- bottom dock ----
-    const chatFallback = el("button", "chatbar cut", [
-        ic("chat", 3.2),
-        el("span", "c f1", [
-            el("span", "h", "World chat",
-                { style: { "--z": "1.5em" } }),
-            el("span", "t sm m nm",
-                "Club, Friends, Challenges",
-                { style: { fontWeight: "600" } })
-        ], { style: { "--g": ".3em" } }),
-        el("span", "lm", [protoGlyph(doc, "up", 16, 2.4)])
-    ], {
-        type: "button",
-        dataset: { go: "chat" },
-        ariaLabel: "World chat",
-        on: {
-            click: () => {
-                if (actions.chat) actions.chat();
-                else if (actions.navigate) {
-                    actions.navigate("chat");
+            dataset: { go: "chat" },
+            ariaLabel: "World chat",
+            on: {
+                click: () => {
+                    if (actions.chat) actions.chat();
+                    else if (actions.navigate) {
+                        actions.navigate("chat");
+                    }
                 }
             }
-        }
-    });
-    refs.chatFallback = chatFallback;
+        });
     let chatSlot = chatBarSlot;
     if (!chatSlot) {
-        chatSlot = el("div", "proto-chat-slot");
-        chatSlot.setAttribute?.("data-chatbar-mount", "lobby");
+        chatSlot = el("div", "fh-chat-slot");
+        chatSlot.setAttribute?.(
+            "data-chatbar-mount", "lobby");
     } else {
         chatSlot.className =
-            `${chatSlot.className || ""} proto-chat-slot`.trim();
+            `${chatSlot.className || ""} fh-chat-slot`
+                .trim();
     }
-    chatSlot.appendChild(chatFallback);
+    chatSlot.appendChild(refs.chatFallback);
     refs.chatSlot = chatSlot;
 
-    const navBtn = (icon, label, onClick, cls, goId) =>
-        el("button", `nav ${cls}`, [
-            ic(icon, 3.4), el("span", "lb", label)
+    const bottom = el("div", "fh-bottom", [week, promo, live]);
+    const main = el("main", "fh-main", [
+        hero, modes, bottom, friends, rail, chatSlot
+    ]);
+
+    // ---- tab bar ----
+    const tab = (iconName, label, onClick, goId,
+        extra = null) => el("button", "fh-tab", [
+            icon(iconName, 2.4),
+            el("span", null, label), extra
         ], {
             type: "button",
             dataset: goId ? { go: goId } : undefined,
             ariaLabel: label,
             on: { click: onClick }
         });
-    refs.friendsButton = navBtn("friends", "Friends",
-        open("friends-pop"), "fr", "friends-pop");
-    refs.friendsBadgeEl = el("span", "bdg", "");
-    refs.friendsBadgeEl.style.display = "none";
-    refs.friendsButton.appendChild(refs.friendsBadgeEl);
-
-    refs.collectLabelEl = el("span", "h lm", "Collect",
-        { style: { "--z": "1.8em" } });
-    refs.collectSubEl = el("span", "lb", "Daily spin");
-    const collectWrap = el("div", "colw", [
-        ic("wheel", 6.4),
-        el("button", "col2 cut", [
-            el("span", "c", [
-                refs.collectSubEl, refs.collectLabelEl
-            ], { style: { "--g": ".3em" } })
-        ], {
-            type: "button",
-            dataset: { go: "collect" },
-            ariaLabel: "Daily spin, collect",
-            on: { click: open("collect") }
-        })
-    ]);
-    refs.collectButton = collectWrap.children[1];
-    refs.collectWrapEl = collectWrap;
-
-    refs.mailBadgeEl = el("span", "bdg", "");
-    refs.mailBadgeEl.style.display = "none";
-    const mailButton = navBtn("mail", "Mail",
-        open("mail-drawer"), "n1", "mail-drawer");
-    mailButton.appendChild(refs.mailBadgeEl);
-    refs.mailButton = mailButton;
-    const dockRight = el("div", "r dkr", [
-        mailButton,
-        navBtn("podium", "League",
-            () => actions.navigate &&
-                actions.navigate("leaderboard"),
-            "n2", "leaderboard"),
-        navBtn("cue", "Cues",
-            () => actions.navigate &&
-                actions.navigate("cues"),
-            "n4", "shop-page"),
-        navBtn("shield", "Clubs",
-            () => actions.navigate &&
-                actions.navigate("clubs"),
-            "n5", "clubs"),
-        el("button", "b y s inv", [
-            ic("gift", 2.6), el("span", null, "Invite")
-        ], {
-            type: "button",
-            dataset: { go: "invite-pop" },
-            on: { click: open("invite-pop") }
-        })
+    refs.ranksTab = tab("podium", "Ranks",
+        nav("leaderboard"), "leaderboard");
+    refs.shopButton = tab("bag", "Shop",
+        nav("shop"), "shop-page");
+    refs.clubsDotEl = el("span", "fh-tabdot", null,
+        { attrs: { "aria-hidden": "true" } });
+    refs.clubsDotEl.style.display = "none";
+    refs.clubsTab = tab("shield", "Clubs",
+        nav("clubs"), "clubs", refs.clubsDotEl);
+    refs.profileAvaEl = el("span", "fh-tabava", "8");
+    refs.profileTab = el("button", "fh-tab", [
+        refs.profileAvaEl, el("span", null, "Profile")
     ], {
-        style: { "--g": ".3em", alignItems: "flex-end" }
+        type: "button",
+        dataset: { go: "profile" },
+        ariaLabel: "Profile",
+        on: { click: nav("profile") }
     });
-    const dock = el("footer", "dock", [
-        el("div", "r dkl", [chatSlot, refs.friendsButton],
-            { style: { "--g": ".7em", alignItems: "flex-end" } }),
-        collectWrap,
-        dockRight
-    ]);
-    refs.dockEl = dock;
+    refs.playTab = el("button", "fh-tab-play", [
+        icon("ball8", 2.6), el("span", null, "PLAY")
+    ], {
+        type: "button",
+        dataset: { go: "play-setup" },
+        ariaLabel: "Play",
+        attrs: { "aria-current": "page" },
+        on: { click: open("play-setup") }
+    });
+    const tabs = el("nav", "fh-tabs", [
+        refs.ranksTab, refs.shopButton, refs.playTab,
+        refs.clubsTab, refs.profileTab
+    ], { attrs: { "aria-label": "Main" } });
+    refs.dockEl = tabs;
+    refs.tabBarEl = tabs;
 
-    const element = el("div", "home bgx",
-        [hud, lob, dock]);
-    refs.hudEl = hud;
-    refs.leagueEl = league;
+    // Venue strip removed (mode-before-table); refs kept
+    // empty for caller compatibility.
+    refs.venueCards = [];
+    refs.venueTrack = el("div", "fh-hidden");
+    refs.venueStripEl = refs.venueTrack;
+    refs.formatSeg = null;
+    refs.quickButton = null;
+
+    const element = el("div", "home fh", [head, main, tabs]);
+
+    const initial = (name) =>
+        typeof name === "string" && name.trim()
+            ? name.trim().slice(0, 1).toUpperCase() : "?";
+
+    function renderFriends(state) {
+        const rows = refs.friendsRowsEl;
+        if (typeof rows.replaceChildren === "function") {
+            rows.replaceChildren();
+        } else {
+            rows.children = [];
+        }
+        const list = state && Array.isArray(state.list)
+            ? state.list : null;
+        const online = list
+            ? list.filter((f) => f && f.online).length
+            : null;
+        refs.friendsOnlineEl.textContent =
+            online === null ? "— online"
+                : `${online} online`;
+        gFriends.value.textContent = online === null
+            ? "—" : `${online} online`;
+        gFriends.fill.style.width = list && list.length
+            ? `${Math.round(online / list.length * 100)}%`
+            : "0%";
+        if (!list) {
+            rows.appendChild(el("div", "fh-empty",
+                "Find friends by name and see when " +
+                "they're online."));
+            return;
+        }
+        if (!list.length) {
+            rows.appendChild(el("div", "fh-empty",
+                state.incoming > 0
+                    ? "Someone wants to be your friend " +
+                        "— tap All to answer."
+                    : "No friends yet — add one by name."));
+            return;
+        }
+        const sorted = [...list].sort((a, b) =>
+            Number(Boolean(b && b.online)) -
+            Number(Boolean(a && a.online)));
+        sorted.slice(0, 3).forEach((f) => {
+            const name = (f && f.username) || "—";
+            const inMatch = Boolean(f && f.inMatch);
+            const status = inMatch
+                ? `In a match${f.venue
+                    ? ` · ${f.venue}` : ""}`
+                : f && f.online ? "Available" : "Offline";
+            const action = inMatch
+                ? el("button",
+                    "fh-secondary fh-fact watch", [
+                        protoGlyph(doc, "eye", 16),
+                        el("span", null, "WATCH")
+                    ], {
+                        type: "button",
+                        ariaLabel: `Watch ${name}`,
+                        on: {
+                            click: () => {
+                                if (actions.watchFriend) {
+                                    actions.watchFriend(f);
+                                } else if (
+                                    actions.navigate) {
+                                    actions.navigate(
+                                        "friends");
+                                }
+                            }
+                        }
+                    })
+                : f && f.online
+                    ? el("button",
+                        "fh-primary fh-fact", "CHALLENGE", {
+                            type: "button",
+                            ariaLabel:
+                                `Challenge ${name}`,
+                            dataset: {
+                                go: "challenge-create"
+                            },
+                            on: {
+                                click: open(
+                                    "challenge-create", f)
+                            }
+                        })
+                    : el("button",
+                        "fh-secondary fh-fact watch", [
+                            icon("chat", 1.6)
+                        ], {
+                            type: "button",
+                            ariaLabel:
+                                `Message ${name}`,
+                            on: { click: nav("friends") }
+                        });
+            rows.appendChild(el("div", "fh-frow", [
+                el("span", "fh-fava", [
+                    el("span", "fh-fini", initial(name)),
+                    el("span", "fh-pres" +
+                        (inMatch ? " busy"
+                            : f && f.online ? " on" : ""))
+                ]),
+                el("div", "fh-fmid", [
+                    el("div", "fh-fname", name),
+                    el("div", "fh-fstatus", status)
+                ]),
+                action
+            ]));
+        });
+    }
+
+    function renderLive(matches) {
+        const railEl = refs.liveRailEl;
+        if (typeof railEl.replaceChildren === "function") {
+            railEl.replaceChildren();
+        } else {
+            railEl.children = [];
+        }
+        const list = Array.isArray(matches) ? matches : [];
+        if (!list.length) {
+            railEl.appendChild(el("div", "fh-empty",
+                "No watchable matches right now."));
+            return;
+        }
+        list.slice(0, 6).forEach((m, i) => {
+            const players = Array.isArray(m.players)
+                ? m.players : [];
+            const a = (players[0] &&
+                players[0].username) || "Player";
+            const b = (players[1] &&
+                players[1].username) || "Player";
+            const ava = (name, k) => {
+                const s = el("span", "fh-ava",
+                    initial(name));
+                s.style.background =
+                    FH_AVA_FILLS[(i + k) %
+                        FH_AVA_FILLS.length];
+                return s;
+            };
+            railEl.appendChild(el("button", "fh-match", [
+                el("span", "fh-match-top", [
+                    el("span", "fh-avas",
+                        [ava(a, 0), ava(b, 1)]),
+                    el("span", "fh-match-names", [
+                        el("span", null, `${a} `),
+                        el("span", "fh-vs", "vs"),
+                        el("span", null, ` ${b}`)
+                    ])
+                ]),
+                el("span", "fh-match-sub", [
+                    el("span", "fh-match-venue",
+                        m.venue || m.sub || "—"),
+                    el("span", "fh-watching", [
+                        protoGlyph(doc, "eye", 14),
+                        el("span", null,
+                            Number.isInteger(
+                                m.watcherCount)
+                                ? String(m.watcherCount)
+                                : "—")
+                    ])
+                ])
+            ], {
+                type: "button",
+                ariaLabel: `Watch ${a} against ${b}` +
+                    (m.venue ? ` at ${m.venue}` : ""),
+                on: {
+                    click: () => {
+                        if (actions.watchMatch) {
+                            actions.watchMatch(m);
+                        }
+                    }
+                }
+            }));
+        });
+    }
 
     function update(state = {}) {
         if (state.identity) {
@@ -1454,28 +1996,15 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             refs.levelEl.textContent =
                 Number.isInteger(idn.level) && idn.level > 0
                     ? `Level ${idn.level}` : "Level —";
-            if (refs.avatarWrap._initialEl) {
-                refs.avatarWrap._initialEl.textContent =
-                    idn.username
-                        ? idn.username.trim()
-                            .slice(0, 1).toUpperCase()
-                        : "8";
-            }
-            const hasXp = Number.isFinite(idn.xp) &&
-                Number.isFinite(idn.xpNext) && idn.xpNext > 0;
-            refs.xpBar.style["--v"] = hasXp
-                ? `${Math.max(0, Math.min(100,
-                    Math.round(idn.xp / idn.xpNext * 100)))}%`
-                : "0%";
-            if (refs.xpBar.style.setProperty) {
-                refs.xpBar.style.setProperty("--v",
-                    refs.xpBar.style["--v"]);
-            }
+            refs.profileAvaEl.textContent =
+                idn.username ? initial(idn.username) : "8";
             refs.uidText.textContent =
                 `UID ${idn.uid || "—"}`;
         }
         if ("balanceText" in state) {
-            refs.usdtEl.textContent = state.balanceText || "—";
+            const t = state.balanceText || "—";
+            refs.usdtEl.textContent =
+                /USDT/i.test(t) ? t : `${t} USDT`;
         }
         if ("coins" in state) {
             refs.coinsEl.textContent =
@@ -1492,19 +2021,25 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         }
         if ("depositReady" in state) {
             const ready = state.depositReady === true;
-            refs.depositButton.className =
-                "b s depb " + (ready ? "l" : "off");
-            refs.depositButton.children[1].textContent =
-                ready ? "Deposit" : "Deposit soon";
+            refs.depositLabelEl.textContent =
+                ready ? "ADD FUNDS" : "DEPOSIT SOON";
             refs.depositButton.setAttribute?.("aria-label",
-                ready ? "Deposit" : "Deposits coming soon");
+                ready ? "Add funds" : "Deposit soon");
+            refs.depositButton.setAttribute?.("title",
+                ready ? "Add funds" : "Deposit soon");
+            refs.depositButton.dataset.go =
+                ready ? "wallet-pop" : "deposit-soon";
+            // Click handler reads this flag.
+            refs._depositReady = ready;
         }
         if ("mailUnread" in state) {
             const n = Number.isInteger(state.mailUnread) &&
                 state.mailUnread > 0 ? state.mailUnread : 0;
-            refs.mailBadgeEl.textContent =
-                n > 99 ? "99+" : String(n || "");
-            refs.mailBadgeEl.style.display = n ? "" : "none";
+            refs.mailBadgeEl.style.display =
+                n ? "" : "none";
+            refs.mailButton.setAttribute?.("aria-label",
+                n ? `Notifications, ${n} new`
+                    : "Notifications");
         }
         if ("friendsBadge" in state) {
             const n = Number.isInteger(state.friendsBadge) &&
@@ -1518,48 +2053,27 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         if (state.hero) {
             refs.heroVenueEl.textContent =
                 state.hero.venueLabel || "—";
-            refs.heroEntryEl.textContent =
-                state.hero.entryText || "—";
             refs.heroWinEl.textContent =
                 state.hero.winText || "—";
-            refs.heroCtaEl.textContent =
-                state.hero.cta || "Play now";
-            if (state.hero.artSvg &&
-                refs.heroBg.innerHTML !== state.hero.artSvg) {
-                refs.heroBg.innerHTML = state.hero.artSvg;
+            if (state.hero.entryFromText) {
+                refs.heroEntryEl.textContent =
+                    state.hero.entryFromText;
+            } else if (state.hero.entryText) {
+                refs.heroEntryEl.textContent =
+                    `${state.hero.entryText} USDT`;
             }
-        }
-        if (state.quick) {
-            const q = state.quick;
-            refs.quickVenueEl.textContent = q.venueLabel
-                ? q.venueLabel + (q.entryText
-                    ? ` · Entry ${q.entryText}` : "")
-                : "—";
-            refs.quickVenueEl.style.fontSize =
-                `${venueNameFontEm(q.venueLabel, 1.05)}em`;
-            refs.quickWinEl.textContent = q.winText || "—";
-            // Real server activity only; omitted when the
-            // server has not reported anyone there.
-            refs.quickLiveEl.textContent = q.liveText || "";
-            refs.quickLiveEl.style.display =
-                q.liveText ? "" : "none";
-            refs.quickButton.setAttribute?.("aria-label",
-                "Quick match, one tap" +
-                (q.venueLabel
-                    ? ` at ${q.venueLabel}` : "") +
-                (q.entryText
-                    ? `, entry ${q.entryText} USDT` : "") +
-                (q.winText
-                    ? `, win ${q.winText} USDT` : ""));
-        }
-        if ("formatSize" in state) {
-            refs.formatSeg._set(state.formatSize);
-        }
-        if ("venueIndex" in state) {
-            refs.venueCards.forEach((card, i) => {
-                card.className = "vc cut" +
-                    (i === state.venueIndex ? " on" : "");
-            });
+            if (Number.isInteger(state.hero.tables)) {
+                refs.heroTablesEl.textContent =
+                    `· ${state.hero.tables} tables`;
+            }
+            if (state.hero.feeText) {
+                refs.heroSubEl.textContent =
+                    "Winner takes the pot, minus the " +
+                    `${state.hero.feeText} fee.`;
+            }
+            // Design hero art is the imported webp;
+            // venueArt SVG is only a pre-asset fallback
+            // and no longer replaces it.
         }
         if (state.league) {
             const lg = state.league;
@@ -1567,87 +2081,97 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 lg.division || "—";
             refs.leagueResetEl.textContent =
                 lg.resetText || "Resets in —";
+            refs.leagueEndsEl.textContent = lg.endsText ||
+                (lg.resetText
+                    ? lg.resetText.replace(
+                        /^Resets in/, "Ends in")
+                    : "Ends in —");
             const prize = leaguePrizeLabel(lg.reward);
             refs.leaguePrizeEl.textContent = prize || "";
             refs.leaguePrizeRowEl.style.display =
                 prize ? "" : "none";
-            const rows = Array.isArray(lg.rows) ? lg.rows : [];
-            if (typeof refs.leagueRowsEl.replaceChildren ===
-                "function") {
-                refs.leagueRowsEl.replaceChildren();
-            } else {
-                refs.leagueRowsEl.children = [];
-            }
-            if (!rows.length) {
-                refs.leagueRowsEl.appendChild(
-                    el("div", "li", [
-                        el("span", "nm f1 px-league-empty",
-                            lg.emptyText ||
-                            "No league entries yet this week",
-                            { style: { fontSize: "1.25em" } })
-                    ]));
-            }
-            rows.slice(0, 5).forEach((row) => {
-                refs.leagueRowsEl.appendChild(
-                    el("button",
-                        "li" + (row.me ? " me" : ""), [
-                            el("span",
-                                "rk" + (row.position === 1
-                                    ? " t1" : ""),
-                                dash(row.position), {
-                                    style: {
-                                        fontSize: "1.5em",
-                                        width: "1.4em"
-                                    }
-                                }),
-                            el("span", "nm f1",
-                                dash(row.username),
-                                { style: { fontSize: "1.15em" } }),
-                            el("span", "h lm",
-                                dash(row.points),
-                                { style: { "--z": "1.4em" } })
-                        ], {
-                            type: "button",
-                            dataset: { go: "player" },
-                            ariaLabel:
-                                `Player ${dash(row.username)}`,
-                            on: {
-                                click: open("player", row)
-                            }
-                        }));
-            });
+            const pos = Number.isInteger(lg.position)
+                ? lg.position : null;
+            refs.leagueMedalEl.textContent =
+                pos ? `#${pos}` : "#—";
+            refs.leaguePointsEl.textContent =
+                Number.isFinite(lg.points)
+                    ? `${lg.points} points`
+                    : "— points";
+            refs.leagueRatingEl.textContent =
+                Number.isFinite(lg.rating)
+                    ? `${Number(lg.rating)
+                        .toLocaleString("en-US")} rating`
+                    : "— rating";
+            const frac = Number.isFinite(lg.fraction)
+                ? Math.max(0, Math.min(1, lg.fraction))
+                : 0;
+            refs.leagueFill.style.width =
+                `${Math.round(frac * 100)}%`;
+            refs.leagueCaptionEl.textContent =
+                lg.caption || (pos && pos <= 3
+                    ? "You are in the top 3" +
+                        (prize ? ` — ${prize}` : "") + "."
+                    : lg.emptyText ||
+                        "Play a ranked match to " +
+                        "enter this week.");
         }
         if (state.season) {
+            const tier = state.season.tierLabel &&
+                state.season.tierLabel !== "—"
+                ? state.season.tierLabel : null;
             refs.seasonTierEl.textContent =
-                state.season.tierLabel || "—";
+                tier ? `Tier ${tier}` : "Tier —";
             const v = Number.isFinite(state.season.fraction)
-                ? `${Math.round(Math.max(0, Math.min(1,
-                    state.season.fraction)) * 100)}%`
-                : "0%";
-            refs.seasonBar.style["--v"] = v;
-            if (refs.seasonBar.style.setProperty) {
-                refs.seasonBar.style.setProperty("--v", v);
-            }
+                ? Math.round(Math.max(0, Math.min(1,
+                    state.season.fraction)) * 100)
+                : 0;
+            refs.seasonFill.style.width = `${v}%`;
+            gSeason.value.textContent =
+                tier || "—";
+            gSeason.fill.style.width = `${v}%`;
         }
         if (state.collect) {
-            refs.collectLabelEl.textContent =
-                state.collect.label || "Collect";
-            refs.collectSubEl.textContent =
-                state.collect.sub || "Daily spin";
-            // Spin only on the server-reported ready state
-            // (rewardCollectState state, passed through by
-            // the caller); claimed/unknown stay still.
             const ready = state.collect.state === "ready" ||
                 state.collect.ready === true;
-            refs.collectWrapEl.className =
-                "colw" + (ready ? " px-collect-ready" : "");
+            const claimed =
+                state.collect.state === "claimed";
+            refs.collectLabelEl.textContent = ready
+                ? "1 free spin ready"
+                : claimed ? "Come back tomorrow" : "—";
+            if (state.collect.sub &&
+                state.collect.sub !== "Daily spin") {
+                refs.collectSubEl.textContent =
+                    state.collect.sub;
+            }
+            refs.collectWrapEl.className = "fh-spin" +
+                (ready ? " px-collect-ready" : "");
+            gSpin.value.textContent = ready ? "Ready"
+                : claimed ? "Claimed" : "—";
+            gSpin.fill.style.width =
+                ready ? "100%" : claimed ? "100%" : "0%";
         }
-        if ("eventSub" in state) {
-            // Honest empty state instead of a bare dash
-            // beside the EVENT tag.
-            refs.eventSubEl.textContent =
-                state.eventSub && state.eventSub !== "—"
-                    ? state.eventSub : "No live event";
+        if ("eventSub" in state &&
+            state.eventSub && state.eventSub !== "—") {
+            refs.eventSubEl.textContent = state.eventSub;
+        }
+        if ("friends" in state) {
+            renderFriends(state.friends);
+        }
+        if ("live" in state) {
+            renderLive(state.live);
+        }
+        if ("online" in state) {
+            const n = Number.isInteger(state.online) &&
+                state.online > 0 ? state.online : null;
+            refs.chatOnlineEl.textContent =
+                n ? `${n} here now` : "";
+            refs.chatCountEl.textContent =
+                n ? `${n} here now` : "—";
+        }
+        if ("clubsBadge" in state) {
+            refs.clubsDotEl.style.display =
+                state.clubsBadge ? "" : "none";
         }
     }
 

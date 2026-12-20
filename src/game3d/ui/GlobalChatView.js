@@ -287,6 +287,20 @@ button.p3d-chat__name {
    lock row showed even when posting was open. Decide both
    rows from the gate class at higher specificity. */
 .px .p3d-chat__body:not(.gate) .lkrow { display:none; }
+/* Step214 Batch B (FinalChatP/L): message row = avatar,
+   name+rating+time, bubble; Report/Block are small text
+   actions, not proto blocks squeezing the bubble. */
+.px.p3d-chat .p3d-chat__msg { display:flex; gap:.7em;
+  align-items:flex-start; }
+.px.p3d-chat .p3d-chat__msg .c { flex:1 1 auto; min-width:0; }
+.px.p3d-chat .p3d-chat__msg .bub { overflow-wrap:anywhere; }
+.px.p3d-chat .p3d-chat__actions { display:flex; flex-direction:column;
+  gap:.2em; flex:none; margin-left:0; }
+.px.p3d-chat .p3d-chat__mini { min-height:32px; padding:.3em .5em;
+  background:none; clip-path:none; font:600 1.05em/1 var(--fb);
+  color:var(--mu); text-decoration:underline; }
+.px .p3d-chat__rating { color:var(--mu);
+  font:600 1.1em/1 var(--fb); }
 .px .p3d-chat__body.gate .lkrow { display:flex; }
 .px .p3d-chat__body.gate .p3d-chat__compose { display:none; }
 .px .p3d-chat__body:not(.gate) .p3d-chat__compose { display:flex; }
@@ -488,12 +502,9 @@ export default class GlobalChatView {
         pill.setAttribute?.("aria-label", "Wallet");
         pill.type = "button";
         const w = this.wallet;
-        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+        if (w && (w.usdt !== undefined)) {
             if (w.usdt !== undefined) {
                 pill.appendChild(el("span", "am u", String(w.usdt)));
-            }
-            if (w.coins !== undefined) {
-                pill.appendChild(el("span", "am", String(w.coins)));
             }
         } else {
             pill.appendChild(el("span", "am", "Wallet"));
@@ -619,6 +630,11 @@ export default class GlobalChatView {
 
         if (this.embedded) {
             head.style.display = "none";
+            // Step214 tab isolation: embedded in the drawer
+            // World tab, challenge strip/button belong to
+            // the Challenges tab - never leak into World.
+            this.stripEl.style.display = "none";
+            challengeRow.style.display = "none";
         }
         const body = el("div", "p3d-chat__body");
         body.append(this.gateEl, this.stripEl, challengeRow,
@@ -731,10 +747,14 @@ export default class GlobalChatView {
         }
         if (this.gateText) {
             const gate = this.minLevel || 3;
-            this.gateText.textContent =
-                `\u{1F512} World chat opens at level ${gate}.` +
-                (this.level !== null
-                    ? ` You are level ${this.level}.` : "");
+            // FinalChatP/L rules line once posting is open;
+            // the level gate only while it actually gates.
+            this.gateText.textContent = this.canPost
+                ? "No links, no selling, no asking for " +
+                    "money. Tap a name for options."
+                : `\u{1F512} World chat opens at level ${gate}.` +
+                    (this.level !== null
+                        ? ` You are level ${this.level}.` : "");
         }
         if (this.lockText) {
             this.lockText.textContent =
@@ -748,7 +768,7 @@ export default class GlobalChatView {
         if (this.input) {
             this.input.disabled = !this.canPost;
             this.input.placeholder = this.canPost
-                ? "Message everyone… (max 200 characters)"
+                ? "Message"
                 : `Reach Level ${this.minLevel || 3} to write in World chat`;
         }
         if (this.sendButton) {
@@ -1021,7 +1041,11 @@ export default class GlobalChatView {
         if (!this.listEl) {
             return;
         }
-        if (this.messages.length === 0) {
+        const visible = this.embedded
+            ? this.messages.filter(
+                (m) => m.kind !== "challenge").length
+            : this.messages.length;
+        if (visible === 0) {
             if (!this._emptyEl) {
                 this._emptyEl = this._el(
                     "div", "p3d-chat__empty", EMPTY_HISTORY_LINE);
@@ -1049,6 +1073,8 @@ export default class GlobalChatView {
         this._nodes.clear();
         this._emptyEl = null;
         for (const message of this.messages) {
+            if (this.embedded &&
+                    message.kind === "challenge") continue;
             const node = this._messageNode(message);
             this.listEl.appendChild(node);
             if (message.id) {
@@ -1098,6 +1124,10 @@ export default class GlobalChatView {
             this._renderStrip();
         }
         if (!this.listEl) {
+            return;
+        }
+        if (this.embedded && message.kind === "challenge") {
+            this._activity(message);
             return;
         }
         const nearBottom = this._isNearBottom();
@@ -1173,11 +1203,27 @@ export default class GlobalChatView {
             name.setAttribute?.("aria-label",
                 `Open ${message.username} profile card`);
             name.addEventListener("click", () => {
-                this.onNameTap({ username: message.username });
+                // Step214 shared wiring: pass the real
+                // rating + tapped message through to the
+                // profile card (ChatDrawer renders only
+                // fields the tap actually carried).
+                this.onNameTap({
+                    username: message.username,
+                    ...(Number.isFinite(message.rating)
+                        ? { rating: message.rating } : {}),
+                    ...(typeof message.body === "string" &&
+                            message.body.trim()
+                        ? { message: message.body } : {})
+                });
             });
         }
         const whoRow = this._el("span", "r wr");
         whoRow.appendChild(name);
+        if (Number.isFinite(message.rating)) {
+            whoRow.appendChild(this._el("span",
+                "p3d-chat__rating",
+                message.rating.toLocaleString()));
+        }
         // Featured badge chip beside the name (plan \u00a73,
         // Wave 4): cosmetic; absent/unknown draws nothing.
         if (message.kind === "message" && message.featuredBadge) {

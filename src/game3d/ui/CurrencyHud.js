@@ -37,6 +37,34 @@ const CSS = `
 .p3d-chud__badge--hidden { display: none; }
 .p3d-chud .ib { position: relative; }
 @media (max-width: 520px) { .p3d-chud__level { display: none; } }
+/* Step 214 Final header geometry (spec step214-home-spec):
+   gold wallet pill radius 22 border #5A4C16 bg #1A1608,
+   circled plus, 44px icon buttons radius 12 border
+   #283528, gold unread dot. Coins pill stays hidden. */
+.p3d-chud { gap: 1em; padding: calc(1.4em + env(safe-area-inset-top))
+    max(1.6em, env(safe-area-inset-right)) 1em
+    max(1.6em, env(safe-area-inset-left));
+    background: linear-gradient(180deg, rgba(7,10,7,.97),
+        rgba(7,10,7,.88));
+    border-bottom: 0; }
+.p3d-chud .pill { --k: #5A4C16; --f: #1A1608;
+    clip-path: none; border: 1px solid #5A4C16;
+    background: #1A1608; border-radius: 2.2em;
+    min-height: 4.4em; height: auto; padding: 0 .4em 0 1.4em; }
+.p3d-chud .pill::before { display: none; }
+.p3d-chud .pill .pls { width: 3em; height: 3em;
+    border-radius: 50%; border: 1.5px solid #8A7428;
+    background: none; color: #F7D250; clip-path: none; }
+.p3d-chud .pill .pls:hover { background: none; color: #F7D250; }
+.p3d-chud .ib { --k: #283528; --f: transparent;
+    clip-path: none; border: 1px solid #283528;
+    background: transparent; border-radius: 1.2em;
+    width: 4.4em; height: 4.4em; }
+.p3d-chud .ib::before { display: none; }
+.p3d-chud__badge { right: .9em; top: .8em; min-width: .9em;
+    width: .9em; height: .9em; padding: 0; border-radius: 50%;
+    background: #F7D250; color: transparent; overflow: hidden;
+    box-shadow: none; font-size: 1em; line-height: .9em; }
 `;
 
 function ensureStyle(doc) {

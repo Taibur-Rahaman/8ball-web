@@ -48,9 +48,9 @@ export default class ForgotPasswordView extends AccountScreen {
 
         const col = this._frame({ back: () => this.back(), backLabel: "Back to log in" });
 
-        const hero = this._hero("key", "FORGOT PASSWORD?");
+        const hero = this._hero("key", "RESET PASSWORD");
         hero.appendChild(this._lead(
-            "Enter the email you signed up with and we'll send you a reset link."));
+            "Enter the email on your account. We\u2019ll send a link to set a new password."));
         col.appendChild(hero);
 
         const form = this._el("form", "p3d-acct__form");
@@ -73,7 +73,7 @@ export default class ForgotPasswordView extends AccountScreen {
         field.appendChild(input);
         form.appendChild(field);
 
-        const send = this._el("button", "p3d-acct__primary", "SEND RESET LINK");
+        const send = this._el("button", "b l w xl p3d-acct__primary", "SEND RESET LINK");
         send.type = "submit";
         form.appendChild(send);
 
@@ -133,8 +133,8 @@ export default class ForgotPasswordView extends AccountScreen {
         if (r && r.ok) {
             this.sentAt = this.now();
             this._status(this.statusEl, "ok",
-                `If an account uses ${maskEmail(email)}, a reset link is on its way. ` +
-                "It works for 30 minutes.");
+                "Sent. If that email has an account, the link is on its way. " +
+                "It works once, for 30 minutes.");
             this._tick();
             this._startTick(() => this._tick());
         } else {

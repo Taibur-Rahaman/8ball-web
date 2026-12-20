@@ -60,7 +60,7 @@ import {
 const STYLE_ID = "pool3d-chatdrawer-style";
 
 export const CHAT_TABS = Object.freeze([
-    Object.freeze({ id: "world", label: "World" }),
+    Object.freeze({ id: "world", label: "Global" }),
     Object.freeze({ id: "club", label: "Club" }),
     Object.freeze({ id: "friends", label: "Friends" }),
     Object.freeze({ id: "challenges", label: "Challenges" })
@@ -75,7 +75,10 @@ export function previewLine(messages) {
     const list = Array.isArray(messages) ? messages : [];
     for (let i = list.length - 1; i >= 0; i -= 1) {
         const m = list[i];
-        if (m && typeof m.body === "string" && m.body.trim()) {
+        // Step214: challenge lines belong to the Challenges
+        // tab; the World bar preview must not leak them.
+        if (m && m.kind !== "challenge" &&
+                typeof m.body === "string" && m.body.trim()) {
             const who = m.kind === "message" && m.username
                 ? `${m.username}: ` : "";
             const line = `World: ${who}${m.body.trim()}`;
@@ -123,7 +126,7 @@ const CSS = `
 .p3d-chatbar__badge--show { display: grid; }
 .p3d-drawer {
     position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
-    z-index: 46; width: min(430px, calc(100vw - 24px));
+    z-index: 900; width: min(430px, calc(100vw - 24px));
     height: min(72vh, 640px); display: none; flex-direction: column;
     border-radius: 16px; overflow: hidden;
     border: 1px solid rgba(237,239,232,.16);
@@ -182,7 +185,13 @@ const CSS = `
 }
 
 /* Wave 26 A20/B13: prototype chat drawer + full page. */
-.px.p3d-drawer { top:0; right:0; bottom:0; width:min(42em,94%); max-width:none; background:linear-gradient(180deg,#1a2416,#0a0d08 70%); border-left:.25em solid var(--lm); border-radius:0; box-shadow:-2em 0 5em #000a; padding:0; font-family:var(--fb); color:var(--tx); }
+.px.p3d-drawer { top:0; left:auto; right:0; bottom:0;
+    /* Step214: legacy height:min(72vh,640px) + top/bottom
+       over-constrained the drawer at PC (640px tall, pane
+       squeezed, Friends row clipped); 42em at PC proto
+       font is ~985px wide. Full-height, capped width. */
+    height:auto; max-height:none;
+    width:min(42em,560px,94vw); max-width:none; background:linear-gradient(180deg,#1a2416,#0a0d08 70%); border-left:.25em solid var(--lm); border-radius:0; box-shadow:-2em 0 5em #000a; padding:0; font-family:var(--fb); color:var(--tx); }
 .px.p3d-drawer--full { left:0; width:100%; }
 .px.p3d-drawer .dh { flex:none; }
 .px.p3d-drawer .tb { flex:none; padding:0 1.2em; }
@@ -218,7 +227,21 @@ const CSS = `
 .px.p3d-drawer .p3d-profilecard--open { display:block; }
 /* protoTheme .px .msgs{min-height:14em} must not force the
    scroll area taller than the pane (footer overlap). */
-.px.p3d-drawer .p3d-drawer__scroll { min-height:0; }
+.px.p3d-drawer .p3d-drawer__scroll { min-height:0;
+    flex:1 1 auto; }
+.px.p3d-drawer .p3d-drawer__compose,
+.px.p3d-drawer .p3d-drawer__status { flex:none; }
+.px.p3d-drawer .p3d-drawer__row { flex:none; }
+/* Step214: cap drawer type at PC (fitProto inline font
+   is 23px at 1920 wide; tabs/name clipped). Portrait
+   keeps proto portrait scale. */
+.px.p3d-drawer { font-size:min(16px,1.25vw,2.33dvh) !important; }
+@media (orientation:portrait) {
+  .px.p3d-drawer { font-size:min(16px,2.9vw) !important; }
+}
+.px.p3d-drawer .tb button { flex:1 1 0; min-width:0;
+    padding:0 .3em; justify-content:center;
+    overflow:hidden; text-overflow:ellipsis; }
 .px.p3d-drawer .p3d-drawer__pane--world > .p3d-chat { flex:1 1 auto; min-height:0; }
 `;
 
@@ -307,15 +330,10 @@ export default class ChatDrawer {
         pill.type = "button";
         pill.setAttribute?.("aria-label", "Wallet");
         const w = this.wallet;
-        if (w && (w.usdt !== undefined ||
-                w.coins !== undefined)) {
+        if (w && (w.usdt !== undefined)) {
             if (w.usdt !== undefined) {
                 pill.appendChild(this._el(
                     "span", "am u", String(w.usdt)));
-            }
-            if (w.coins !== undefined) {
-                pill.appendChild(this._el(
-                    "span", "am", String(w.coins)));
             }
         } else {
             pill.appendChild(this._el("span", "am", "Wallet"));
@@ -478,10 +496,13 @@ export default class ChatDrawer {
         // Profile card (name tap).
         this.profileCard = el("div", "cut pad p3d-profilecard");
         this.profileName = el("div", "h p3d-profilecard__name", "");
+        this.profileMeta = el("div",
+            "t sm m p3d-profilecard__meta", "");
         const actions = el("div", "p3d-profilecard__actions");
         this.profileButtons = {};
         for (const [id, label] of [
-            ["challenge", "CHALLENGE"], ["add", "ADD"],
+            ["challenge", "Challenge to a match"],
+            ["add", "Add friend"],
             ["watch", "WATCH"], ["block", "BLOCK"]
         ]) {
             const b = el("button", "b q p3d-btn", label);
@@ -495,7 +516,8 @@ export default class ChatDrawer {
         dismiss.addEventListener("click", () => this.closeProfileCard());
         this.profileStatus = el("div", "p3d-drawer__status");
         this.profileCard.append(
-            this.profileName, actions, this.profileStatus, dismiss);
+            this.profileName, this.profileMeta, actions,
+            this.profileStatus, dismiss);
 
         const foot = el("div", "df");
         this.fullChatButton = el("button", "b q w p3d-btn",
@@ -562,7 +584,17 @@ export default class ChatDrawer {
     }
 
     mount(parent) {
-        if (parent && this.element) parent.appendChild(this.element);
+        // Step214 live-fail: the bar lives in the Home chat
+        // slot, which is display:none in landscape/PC - a
+        // drawer mounted there could never show (Friends/
+        // Challenges "covered by dock"). Drawer is fixed
+        // and body-level, above tab bar/dock (z 900);
+        // setLobbyVisible still closes it off-lobby.
+        const body = this.doc && this.doc.body;
+        const drawerParent = body || parent;
+        if (drawerParent && this.element) {
+            drawerParent.appendChild(this.element);
+        }
         if (parent && this.barElement) parent.appendChild(this.barElement);
         return this.element;
     }
@@ -672,6 +704,19 @@ export default class ChatDrawer {
         this.profilePlayer = { username: player.username, id: player.id || null };
         if (this.profileName) {
             this.profileName.textContent = player.username;
+        }
+        if (this.profileMeta) {
+            // FinalPlayerCardP/L meta, only from real fields
+            // the tap carried - never invented stats.
+            const parts = [];
+            if (Number.isFinite(player.rating)) {
+                parts.push(`Rating ${player.rating.toLocaleString()}`);
+            }
+            if (typeof player.message === "string" &&
+                    player.message.trim()) {
+                parts.push(`\u201c${player.message.trim()}\u201d`);
+            }
+            this.profileMeta.textContent = parts.join(" \u00b7 ");
         }
         if (this.profileStatus) this.profileStatus.textContent = "";
         if (this.profileCard) {
@@ -829,8 +874,13 @@ export default class ChatDrawer {
             "who p3d-drawer__name", `${m.username}: `);
         name.type = "button";
         name.addEventListener("click",
-            () => this.openProfileCard(
-                { username: m.username }));
+            () => this.openProfileCard({
+                username: m.username,
+                ...(Number.isFinite(m.rating)
+                    ? { rating: m.rating } : {}),
+                ...(typeof m.body === "string" && m.body.trim()
+                    ? { message: m.body } : {})
+            }));
         col.append(name,
             this._el("span", "bub", m.body || ""));
         row.append(av, col);
@@ -1153,8 +1203,13 @@ export default class ChatDrawer {
                 "nm p3d-drawer__name",
                 friend.username || "Player");
             name.type = "button";
-            name.addEventListener("click", () => this.openProfileCard(
-                { username: friend.username, id: friend.id }));
+            name.addEventListener("click", () => this.openProfileCard({
+                username: friend.username, id: friend.id,
+                ...(Number.isFinite(friend.rating)
+                    ? { rating: friend.rating } : {}),
+                ...(convo?.lastMessage?.body
+                    ? { message: convo.lastMessage.body } : {})
+            }));
             nameBox.appendChild(name);
             if (convo?.lastMessage?.body) {
                 nameBox.appendChild(this._el(

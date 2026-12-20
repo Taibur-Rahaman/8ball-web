@@ -81,9 +81,12 @@ check("M10 practice isolation: no server/money/network import",
     !/from\s+["'][^"']*(server|wallet|matchmaking|socket)/.test(
         read("../practice/PracticeAI.js") +
         read("../practice/practiceLevels.js")));
+// RE-BASELINED 2026-12-20 (batch A FinalPractice):
+// VS THE MODEL + Free/Unranked + no-USDT copy.
 check("M11 UI practice popup labelled MODEL, free/no prize copy kept",
-    /You vs MODEL/.test(read("../ui/ProtoPopups.js")) &&
-    /No entry, no prize/.test(read("../ui/ProtoPopups.js")));
+    /VS THE MODEL/.test(read("../ui/ProtoPopups.js")) &&
+    /Free · Unranked/.test(read("../ui/ProtoPopups.js")) &&
+    /No USDT in, none out/.test(read("../ui/ProtoPopups.js")));
 
 {
     const banks = bankCandidates(table, table.cue.x, table.cue.z,

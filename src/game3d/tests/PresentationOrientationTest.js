@@ -113,7 +113,8 @@ check("C1 unknown keys dropped, bad values null",
         allowWatch: false, balance: 999
     })) === JSON.stringify({
         orientation: null, sound: null, soundVolume: null,
-        haptics: null, allowWatch: false
+        // leftHanded added Step214 missing-screens
+        haptics: null, allowWatch: false, leftHanded: null
     }));
 check("C2 non-object normalises to all null",
     normalizePreferences("portrait").orientation === null);

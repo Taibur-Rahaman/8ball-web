@@ -29,6 +29,8 @@ import ViewState, { VIEW } from "./ui/ViewState.js";
 // shipping views. ensureArenaTheme keeps itself last in <head>.
 import "./ui/arenaFonts.js";
 import { ensureArenaTheme } from "./ui/arenaTheme.js";
+// Step 214B: admin branding overrides (images + colours).
+import { loadBranding } from "./ui/branding.js";
 import LoginView from "./ui/LoginView.js";
 import LobbyView, { NAV_ICONS } from "./ui/LobbyView.js";
 import LiveMatchCard from "./ui/LiveMatchCard.js";
@@ -105,7 +107,7 @@ import { hudSafeArea as tableSafeArea, readDeviceInsets } from "./camera/hudSafe
 import CuesClient from "../network/CuesClient.js";
 import RewardsClient from "../network/RewardsClient.js";
 import ScreenAwake from "./ui/screenAwake.js";
-import PageNav, { PAGE_NAV_HEIGHT } from "./ui/PageNav.js";
+import PageNav, { applyPageNavInset } from "./ui/PageNav.js";
 import CurrencyHud from "./ui/CurrencyHud.js";
 import NavDrawer from "./ui/NavDrawer.js";
 import ShopView from "./ui/ShopView.js";
@@ -131,7 +133,7 @@ import StreakChip from "./ui/StreakChip.js";
 import EmoteBar from "./ui/EmoteBar.js";
 import {
     winnerPrizeUnits, platformFeePercentText, setDisplayFeeBps,
-    STAKE_TIERS
+    modePrizeUnits, STAKE_TIERS
 } from "../match/StakeConfig.js";
 import InstallPrompt from "./ui/InstallPrompt.js";
 // Step 213 (design artboards 90-103): Your game, Match
@@ -154,6 +156,12 @@ import TournamentSession, {
 } from "../tournament/TournamentSession.js";
 import MatchResultView, { accepts as acceptsResult }
     from "./ui/MatchResultView.js";
+// Step 214 missing boards (21/22, 25/26, 29/30, 36/37, 86/87).
+import {
+    BallInHandOverlay, LossCareView, StreakGoalsView,
+    PrivateLoungeView, BuyAvatarView, applyHandedness,
+    lossStreakForResult, shouldShowLossCare
+} from "./ui/MissingScreens.js";
 
 import ProfileClient from "../network/ProfileClient.js";
 import FriendsClient from "../network/FriendsClient.js";
@@ -910,6 +918,14 @@ function applyEffectivePreferences(options = {}) {
         settingsView.setPreferences(effectivePreferences);
     }
 
+    // Step 214 (21/22): left-handed mirrors the thumb
+    // controls (power/spin/fine-aim/shoot) via one class on
+    // the body, so it applies in the lobby and mid-match.
+    if (typeof document !== "undefined" && document.body) {
+        applyHandedness(document.body,
+            effectivePreferences.leftHanded === true);
+    }
+
     return effectivePreferences;
 
 }
@@ -1121,6 +1137,11 @@ let heldLiveMatch = null;
 // until it exists.
 let reconnectOverlay = null;
 
+// Step 214: loss-care page (25/26), reached from the terminal
+// handler below when the server history says third loss in a
+// row. Built by boot(); null-safe until then.
+let lossCareView = null;
+
 // The AppShell, once boot() has built it. startNetworkMatch runs
 // from a socket event that can arrive before boot() finishes, so
 // it is reached through this rather than closed over.
@@ -1228,6 +1249,47 @@ function matchUsername(userId) {
     const seat = players.find((p) => p && p.userId === userId);
 
     return seat && typeof seat.username === "string" ? seat.username : null;
+
+}
+
+/** The other seat's masked name, or null when unknown. */
+function opponentSeatName() {
+
+    const players = Array.isArray(network.matchPlayers)
+        ? network.matchPlayers : [];
+    const seat = players.find(
+        (p) => p && p.userId && p.userId !== AuthClient.userId);
+    return seat && typeof seat.username === "string" &&
+            seat.username
+        ? maskUsername(seat.username) : null;
+
+}
+
+/**
+ * Winner's prize for the live 1v1, display arithmetic only:
+ * the server-reported entry fee through the same
+ * modePrizeUnits the lobby/HUD print (pot less the configured
+ * display fee). Null when the server never stated a fee -
+ * the reconnect card then omits the figure, never guesses.
+ */
+function currentPrizeUnits() {
+
+    const fee = network.matchEntryFee;
+    if (!Number.isInteger(fee) || fee <= 0) return null;
+    const prize = modePrizeUnits(fee, 2);
+    return prize > 0 ? prize : null;
+
+}
+
+/** Server deadline -> client epoch ms, clock-skew corrected. */
+function deadlineClientMs(payload) {
+
+    const ms = payload && payload.reconnectDeadline
+        ? Date.parse(payload.reconnectDeadline) : NaN;
+    if (!Number.isFinite(ms)) return null;
+    const skew = Number.isFinite(payload.serverNow)
+        ? payload.serverNow - Date.now() : 0;
+    return ms - skew;
 
 }
 
@@ -1881,7 +1943,15 @@ function bindTerminalReturn() {
         if (reconnectOverlay && network.matchId &&
             viewState &&
             viewState.getCurrentView() === VIEW.MATCH) {
-            reconnectOverlay.showSelf();
+            reconnectOverlay.showSelf({
+                opponentName: opponentSeatName(),
+                onRetry: () => {
+                    if (network.socket &&
+                        !network.socket.connected) {
+                        network.socket.connect();
+                    }
+                }
+            });
         }
     });
 
@@ -1910,9 +1980,32 @@ function bindTerminalReturn() {
         }
         const name = matchUsername(payload.playerId);
         reconnectOverlay.showOpponent({
-            name: name ? maskUsername(name) : null
+            name: name ? maskUsername(name) : null,
+            prizeUnits: currentPrizeUnits(),
+            deadline: deadlineClientMs(payload)
         });
     });
+
+    // The exact grace deadline, sent by the server once the
+    // timer is armed (pool:playerDisconnected itself carries
+    // none - it fires before arming). Only updates a card for
+    // the same opponent; never invents a countdown locally.
+    network.socket.on("pool:playerReconnectDeadline",
+        (payload) => {
+            if (!reconnectOverlay || !payload ||
+                payload.matchId !== network.matchId ||
+                !payload.playerId ||
+                payload.playerId === AuthClient.userId ||
+                watching) {
+                return;
+            }
+            const name = matchUsername(payload.playerId);
+            reconnectOverlay.showOpponent({
+                name: name ? maskUsername(name) : null,
+                prizeUnits: currentPrizeUnits(),
+                deadline: deadlineClientMs(payload)
+            });
+        });
 
     for (const event of ["pool:shotResult", "pool:turnChanged"]) {
         network.socket.on(event, () => {
@@ -2040,15 +2133,97 @@ function bindTerminalReturn() {
         // the lobby. A settlement-pending payload IS shown, as
         // the pending card; see MatchResultView.
         if (matchResultView && viewState &&
-            acceptsResult(payload) &&
-            matchResultView.show(payload)) {
+            acceptsResult(payload)) {
 
-            viewState.show(VIEW.RESULT);
+            const showResult = () => {
+                if (matchResultView.show(payload)) {
+                    viewState.show(VIEW.RESULT);
+                    if (gameSound) {
+                        gameSound.chime(
+                            matchResultView.won === true);
+                    }
+                }
+            };
 
-            // The result card decided who won; the chime only says it.
-            if (gameSound) {
-                gameSound.chime(matchResultView.won === true);
+            // Step 214 (25/26): a settled loss checks the
+            // server's own history first. Third loss in a
+            // row (or more) gets the care screen instead of
+            // the plain result; any failure, timeout or
+            // shorter streak keeps the result card exactly
+            // as before. Wins and pending settlements never
+            // wait on this read.
+            const iLost = payload.settled === true &&
+                payload.winnerId &&
+                AuthClient.userId &&
+                payload.winnerId !== AuthClient.userId;
+
+            if (!iLost || !lossCareView) {
+                showResult();
+                return;
             }
+
+            const read = Promise.all([
+                ProfileClient.getHistory(10).catch(() => null),
+                ProfileClient.getYourGame().catch(() => null),
+                WalletClient.getMyWallet().catch(() => null)
+            ]);
+            const timeout = new Promise((resolve) =>
+                setTimeout(() => resolve(null), 1500));
+
+            Promise.race([read, timeout]).then((answers) => {
+
+                if (!answers) {
+                    showResult();
+                    return;
+                }
+
+                const [history, yourGame, wallet] = answers;
+                const rows = history && history.ok &&
+                    Array.isArray(history.history)
+                    ? history.history : null;
+                const streak = rows
+                    ? lossStreakForResult({
+                        history: rows,
+                        matchId: payload.matchId
+                    }) : 0;
+
+                if (!shouldShowLossCare({
+                    won: false, settled: true, streak
+                })) {
+                    showResult();
+                    return;
+                }
+
+                const mine = payload.progression?.loser || {};
+                const theirs = payload.progression?.winner || {};
+                const g = yourGame && yourGame.ok
+                    ? yourGame.yourGame : null;
+
+                lossCareView.show({
+                    streak,
+                    opponentName: theirs.username || null,
+                    entryFeeUnits:
+                        Number.isFinite(payload.winnerStake)
+                            ? payload.winnerStake : null,
+                    ratingBefore: mine.ratingBefore,
+                    rating: mine.rating,
+                    ratingDelta: mine.ratingDelta,
+                    balanceUnits: wallet?.wallet &&
+                        Number.isFinite(
+                            wallet.wallet.availableBalance)
+                        ? wallet.wallet.availableBalance : null,
+                    today: g ? {
+                        matches: g.todayMatches,
+                        minutes: g.todayMinutes,
+                        netUnits: g.todayNetUnits
+                    } : null
+                });
+                viewState.show(VIEW.LOSS_CARE);
+                if (gameSound) {
+                    gameSound.chime(false);
+                }
+
+            }).catch(showResult);
 
         }
 
@@ -2525,6 +2700,25 @@ async function startEngine(container) {
 
             if (fineAim.element && gameplay.hud && gameplay.hud.root) {
                 gameplay.hud.root.appendChild(fineAim.element);
+            }
+
+            // Step 214 (21/22): ball-in-hand tip + PLACE
+            // button over the table. PLACE asks the scene's
+            // own placeCueBall(); visibility follows the
+            // scene's real ball-in-hand state.
+            if (gameplay.hud && gameplay.hud.root) {
+                const ballInHandOverlay = new BallInHandOverlay({
+                    onPlace: () => gameplay.placeCueBall()
+                });
+                ballInHandOverlay.mount(gameplay.hud.root);
+                const bihTimer = setInterval(() => {
+                    ballInHandOverlay.setActive(Boolean(
+                        gameplay.ballInHand &&
+                        gameplay.ballInHand.active));
+                }, 250);
+                if (typeof bihTimer.unref === "function") {
+                    bihTimer.unref();
+                }
             }
 
         } catch (error) {
@@ -3239,7 +3433,14 @@ async function boot() {
             supportClient,
             onBack: () =>
                 viewState.show(trustBack[VIEW.REPORT_PROBLEM]),
-            onWallet: trustWallet
+            onWallet: trustWallet,
+            // Design BACK TO HISTORY on the sent panel.
+            onNavigate: (id) => {
+                if (id === "match-history" && openStep213Page) {
+                    openStep213Page("match-history",
+                        VIEW.REPORT_PROBLEM);
+                }
+            }
         });
         const helpView = new HelpView({
             onBack: () => viewState.show(trustBack[VIEW.HELP]),
@@ -3258,8 +3459,75 @@ async function boot() {
                 viewState.show(trustBack[VIEW.ADD_TO_HOME]),
             onWallet: trustWallet
         });
+        // ---- STEP 214 MISSING BOARDS ----
+        // Loss care (25/26): callbacks reuse the result
+        // card's own paths - practice, limits, play-again -
+        // so no new money path exists here.
+        lossCareView = new LossCareView({
+            onBack: () => viewState.show(VIEW.LOBBY),
+            onPractice: () => {
+                viewState.show(VIEW.LOBBY);
+                lobbyView.openPractice();
+            },
+            onLowerVenue: () => {
+                viewState.show(VIEW.VENUES);
+                venuesView.refresh?.();
+            },
+            onLimits: async () => {
+                viewState.show(VIEW.WALLET);
+                await walletPanel.load();
+                walletPanel.openLimits();
+            },
+            onRematch: async () => {
+                try {
+                    await lobbyView.refreshBalance();
+                } catch { /* lobby shows it */ }
+                viewState.show(VIEW.LOBBY);
+                if (typeof lobbyView.playAgain === "function") {
+                    lobbyView.playAgain();
+                }
+            },
+            onHome: () => {
+                lobbyView.refreshBalance();
+                viewState.show(VIEW.LOBBY);
+            }
+        });
+        const streakGoalsView = new StreakGoalsView({
+            leagueClient: LeagueClient,
+            profileClient: ProfileClient,
+            onBack: () => viewState.show(VIEW.SETTINGS),
+            onPractice: () => {
+                viewState.show(VIEW.LOBBY);
+                lobbyView.openPractice();
+            }
+        });
+        const privateLoungeView = new PrivateLoungeView({
+            challengeClient: ChallengeClient,
+            onBack: () => {
+                privateLoungeView.stop();
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.refresh();
+            },
+            onAccepted: () => {
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.refresh();
+            }
+        });
+        const buyAvatarView = new BuyAvatarView({
+            profileClient: ProfileClient,
+            walletClient: WalletClient,
+            onBack: () => viewState.show(VIEW.SHOP),
+            onAvatarChanged: (avatar) => { myAvatar = avatar; }
+        });
+
         reconnectOverlay = new ReconnectOverlay({
-            document
+            document,
+            onRetry: () => {
+                if (network.socket &&
+                    !network.socket.connected) {
+                    network.socket.connect();
+                }
+            }
         });
 
         openStep213Page = (id, origin = null) => {
@@ -3283,6 +3551,14 @@ async function boot() {
             } else if (id === "add-to-home") {
                 open(VIEW.ADD_TO_HOME,
                     () => addToHomeView.refresh());
+            } else if (id === "streak-goals") {
+                open(VIEW.STREAK_GOALS,
+                    () => streakGoalsView.refresh());
+            } else if (id === "private-lounge") {
+                open(VIEW.PRIVATE_LOUNGE,
+                    () => privateLoungeView.refresh());
+            } else if (id === "buy-avatar") {
+                open(VIEW.BUY_AVATAR);
             }
         };
 
@@ -3304,6 +3580,14 @@ async function boot() {
         // online. No match or money path behind it.
         const friendsView = new FriendsView({
             friendsClient: FriendsClient,
+            // FinalFriends: invite opens the real invite
+            // page; your-games reads server history.
+            profileClient: ProfileClient,
+            onInvite: () => {
+                if (typeof lobbyView.onNavigate === "function") {
+                    lobbyView.onNavigate("affiliate");
+                }
+            },
             onBack: () => viewState.show(VIEW.LOBBY),
             onChange: () => lobbyView.refreshFriends(),
 
@@ -3412,6 +3696,12 @@ async function boot() {
         // not exist.
         const challengesBoard = new ChallengesBoard({
             challengeClient: ChallengeClient,
+            // Step 214 (36/37): waiting card -> private lounge.
+            onOpenLounge: (challenge, inviteeName) => {
+                privateLoungeView.showChallenge(
+                    challenge, inviteeName);
+                viewState.show(VIEW.PRIVATE_LOUNGE);
+            },
             onBack: () => viewState.show(VIEW.LOBBY),
             onChallengePosted: () => {
                 chatDrawer.worldView?.refresh();
@@ -3626,7 +3916,8 @@ async function boot() {
             onChange: (patch) => changePreference(patch),
             onBack: () => viewState.show(VIEW.LOBBY),
             onNavigateTrust: (id) => {
-                if ((id === "help" || id === "add-to-home") &&
+                if ((id === "help" || id === "add-to-home" ||
+                    id === "streak-goals") &&
                     openStep213Page) {
                     openStep213Page(id, VIEW.SETTINGS);
                 } else {
@@ -3719,6 +4010,11 @@ async function boot() {
             onCueEquipped: (skinId) => applyCueSkin(skinId),
             onCuePurchased: () => lobbyView.refreshBalance(),
             onAvatarChanged: (avatar) => { myAvatar = avatar; },
+            // Step 214 (86/87): locked avatar -> SOON buy page.
+            onBuyAvatar: (avatarId) => {
+                buyAvatarView.showAvatar(avatarId);
+                viewState.show(VIEW.BUY_AVATAR);
+            },
             onNavigate: (id) => {
                 if (typeof lobbyView.onNavigate === "function") {
                     lobbyView.onNavigate(id);
@@ -4341,6 +4637,10 @@ async function boot() {
         reportProblemView.mount(container);
         helpView.mount(container);
         addToHomeView.mount(container);
+        lossCareView.mount(container);
+        streakGoalsView.mount(container);
+        privateLoungeView.mount(container);
+        buyAvatarView.mount(container);
         reconnectOverlay.mount(container);
         leaderboardView.mount(container);
         friendsView.mount(container);
@@ -4499,6 +4799,13 @@ async function boot() {
         viewState.register(VIEW.HELP, helpView.element);
         viewState.register(
             VIEW.ADD_TO_HOME, addToHomeView.element);
+        viewState.register(VIEW.LOSS_CARE, lossCareView.element);
+        viewState.register(
+            VIEW.STREAK_GOALS, streakGoalsView.element);
+        viewState.register(
+            VIEW.PRIVATE_LOUNGE, privateLoungeView.element);
+        viewState.register(
+            VIEW.BUY_AVATAR, buyAvatarView.element);
         viewState.register(VIEW.WALLET, walletPanel.mount(container));
         viewState.register(VIEW.SHOP, shopView.element);
         viewState.register(VIEW.VENUES, venuesView.element);
@@ -4942,33 +5249,19 @@ async function boot() {
             // short by the menu's height and the card fills it.
             const element = viewState.views.get(name);
 
-            if (page && element && element.style) {
-
-                const room =
-                    `calc(${PAGE_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))`;
-
-                element.style.bottom = room;
-                element.style.height = "auto";
-
-                const card = element.firstElementChild;
-
-                if (card && card.style) {
-                    // On a phone the theme gives the card the whole
-                    // screen's height as a minimum, which would win
-                    // over a maximum: it may never be taller than
-                    // its page, and on a phone it is exactly that.
-                    card.style.maxHeight = "100%";
-                    if (getComputedStyle(card).minHeight !== "0px" &&
-                        getComputedStyle(card).minHeight !== "auto") {
-                        card.style.minHeight = "100%";
-                    }
-                }
-
+            if (page && element) {
+                // Step 214: helper only tweaks a real card
+                // child; proto-page headers must not get
+                // min-height:100% (blank Trust body bug).
+                applyPageNavInset(element);
             }
 
         };
 
         ensureArenaTheme(document);
+        // Fire-and-forget: defaults render until/unless the
+        // admin has overridden something (ui/branding.js).
+        void loadBranding();
 
         shell = new AppShell({
             viewState,

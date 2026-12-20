@@ -28,11 +28,11 @@ import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 export const STYLE_ID = "p3d-limits";
 
 export const PERIOD_WORDS = Object.freeze({
-    DAY: Object.freeze({ tab: "Daily", per: "a day", used: "today",
+    DAY: Object.freeze({ tab: "Per day", per: "a day", used: "today",
         resets: "Resets at 00:00 UTC" }),
-    WEEK: Object.freeze({ tab: "Weekly", per: "a week", used: "this week",
+    WEEK: Object.freeze({ tab: "Per week", per: "a week", used: "this week",
         resets: "Resets Monday 00:00 UTC" }),
-    MONTH: Object.freeze({ tab: "Monthly", per: "a month", used: "this month",
+    MONTH: Object.freeze({ tab: "Per month", per: "a month", used: "this month",
         resets: "Resets on the 1st, 00:00 UTC" })
 });
 
@@ -406,8 +406,9 @@ export default class LimitsView {
         check.setAttribute("aria-label", "Time check");
         check.appendChild(this._el("span", "p3d-limits__label", "TIME CHECK"));
         check.appendChild(this._el("p", "p3d-limits__intro",
-            "Every 30 minutes, the lobby shows how long you've been playing " +
-            "and your result for the session."));
+            "A reminder of how long you've been playing, " +
+            "between matches. It shows every 30 minutes " +
+            "in the lobby, with your result for the session."));
         if (typeof this.onPreviewTimeCheck === "function") {
             const preview = this._el("button", "p3d-limits__ghost",
                 "PREVIEW THE TIME CHECK");
@@ -429,8 +430,10 @@ export default class LimitsView {
                 "Hide venues with an entry above a cap you pick. " +
                 "Not available yet."],
             ["TAKE A BREAK",
-                "Lock money matches for 24 hours, 7 days or 30 days " +
-                "while practice stays open. Not available yet."],
+                "Pause paid matches and deposits for 24 hours, " +
+                "7 days or 30 days. Practice stays open, and " +
+                "you can always withdraw. A break can't be " +
+                "ended early. Not available yet."],
             ["SELF-EXCLUSION",
                 "Close money play for 6 months or more. " +
                 "Not available yet - contact support to close your account."]
@@ -452,6 +455,10 @@ export default class LimitsView {
             root.appendChild(soon);
         }
 
+        root.appendChild(this._el("p", "p3d-limits__intro",
+            "If playing stops being fun, stopping is the " +
+            "right move. These tools are here so you decide " +
+            "the rules before you play."));
         root.appendChild(this._backButton());
     }
 

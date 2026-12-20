@@ -969,9 +969,11 @@ section("I. Tappable spin, fine-aim zoom, result actions");
     check("I10 one tap hands the match to the challenge flow",
         challenged && challenged.matchId === "m1");
 
-    check("I11 PLAY AGAIN is still there, beside it",
+    // RE-BASELINED 2026-12-20 (batch C FinalWin): the
+    // play-again button reads REMATCH now.
+    check("I11 REMATCH is still there, beside it",
         view.playAgainButton &&
-        view.playAgainButton.textContent === "PLAY AGAIN");
+        view.playAgainButton.textContent === "REMATCH");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

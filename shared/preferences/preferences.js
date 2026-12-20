@@ -42,7 +42,7 @@ export const ORIENTATIONS = Object.freeze(["portrait", "landscape"]);
 
 export const PREFERENCE_KEYS = Object.freeze([
     "orientation", "sound", "soundVolume", "haptics",
-    "allowWatch"
+    "allowWatch", "leftHanded"
 ]);
 
 /** Volume a player who never chose gets (percent). */
@@ -205,7 +205,9 @@ export function resolvePreferences(input = {}) {
         sound: true,
         soundVolume: DEFAULT_SOUND_VOLUME,
         haptics: true,
-        allowWatch: true
+        allowWatch: true,
+        // Step 214 (21/22): mirror the thumb controls.
+        leftHanded: false
     };
 
     const effective = {};

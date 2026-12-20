@@ -564,7 +564,7 @@ export default class CueShop {
 
         this.element.appendChild(protoSec(this.doc, "CUES"));
         this.element.appendChild(el("p", "t m p3d-cues__note",
-            "A cue skin is a look only. Every cue plays exactly the same."));
+            "Looks only. Every cue hits with the same power, aim and spin."));
 
         if (this.state === "loading" || this.state === "idle") {
             this.element.appendChild(el("div", "emp p3d-empty",
@@ -601,7 +601,7 @@ export default class CueShop {
             setVar(heroText, "--g", ".3em");
             const heroName = el("span", "h", equippedSkin.name);
             setVar(heroName, "--z", "1.9em");
-            heroText.append(el("span", "lb", "Equipped"), heroName);
+            heroText.append(el("span", "lb", "Preview · In use"), heroName);
             const heroNote = el("div", "c f1");
             setVar(heroNote, "--g", ".4em");
             heroNote.style.minWidth = "20em";
@@ -612,10 +612,19 @@ export default class CueShop {
             this.element.appendChild(hero);
         }
 
+        const groups = [
+            ["YOURS", this.skins.filter((x) => x.owned)],
+            ["SHOP", this.skins.filter((x) => !x.owned && !x.earned)],
+            ["EARNED, NEVER SOLD",
+                this.skins.filter((x) => !x.owned && x.earned)]
+        ];
+        for (const [groupLabel, groupSkins] of groups) {
+        if (!groupSkins.length) continue;
+        this.element.appendChild(protoSec(this.doc, groupLabel));
         const grid = el("div", "gd2 p3d-cues__grid");
         setVar(grid, "--m", "19em");
 
-        for (const skin of this.skins) {
+        for (const skin of groupSkins) {
 
             const premium = skin.priceUnits !== null &&
                 skin.priceUnits >= PREMIUM_FROM_UNITS;
@@ -649,8 +658,7 @@ export default class CueShop {
             if (!skin.owned && !skin.earned &&
                 skin.priceUnits !== null && skin.priceUnits > 0) {
                 const am = el("span", "am u");
-                am.append(protoIcon(this.doc, "coin"),
-                    el("span", null, priceText));
+                am.append(el("span", null, priceText));
                 price.appendChild(am);
             } else {
                 price.appendChild(protoTag(this.doc, priceText,
@@ -698,6 +706,7 @@ export default class CueShop {
         }
 
         this.element.appendChild(grid);
+        }
 
         this.messageEl = el("div",
             "t sm p3d-cues__message" +

@@ -29,11 +29,33 @@ export const INSTALL_COPY = Object.freeze({
     title: "PLAY IT AS AN APP",
     prompt: "Full screen, one tap from your home screen.",
     ios: "In Safari: Share, then Add to Home Screen.",
+    // Step 214 design sheet steps, word for word.
     iosSteps: Object.freeze([
-        "Tap Share - the square with an arrow, in the toolbar.",
-        "Scroll down and tap Add to Home Screen.",
-        "Tap Add. 8BALLX is on your home screen."
+        "Tap Share in the browser bar",
+        "Choose Add to Home Screen",
+        "Tap Add"
     ])
+});
+
+/**
+ * The design install sheet (FinalInstallP/L), word for word
+ * where the behaviour matches. Two design lines are NOT here:
+ * "Alerts when a friend challenges you or your knockout
+ * starts" (and its iPhone follow-on) - there is no push
+ * implementation (no PushManager/VAPID anywhere), so alerts
+ * must not be claimed; and "We ask once. It stays in
+ * Settings." - "Not now" snoozes for INSTALL_SNOOZE_DAYS, it
+ * is not once. The sheet says the true snooze instead; the
+ * Settings half is true (Settings carries the row).
+ */
+export const INSTALL_SHEET_COPY = Object.freeze({
+    title: "ADD 8BALLX TO YOUR HOME SCREEN",
+    sub: "A few seconds. Nothing to download from a store.",
+    benefits: Object.freeze([
+        "Opens full screen, without the browser bars",
+        "One tap from your Home Screen back to the table"
+    ]),
+    iosSteps: INSTALL_COPY.iosSteps
 });
 
 function safeGet(storage, key) {

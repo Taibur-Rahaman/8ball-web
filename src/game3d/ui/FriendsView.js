@@ -4,6 +4,7 @@ import RankManager from "../../ranking/RankManager.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 import { initialsFor } from "./initials.js";
+import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
@@ -266,7 +267,11 @@ const CSS = `
 .px.p3d-friends { display:flex; flex-direction:column; }
 .px:not(.P) .pst { display:none; }
 .px .p3d-friends__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; overflow:hidden; }
-.px .p3d-friends__row { border:0; border-radius:0; background:rgba(237,239,232,.05); min-height:4.8em; padding:.7em 1em; margin:0; gap:1em; }
+.px .p3d-friends__row { border:0; border-radius:0; background:rgba(237,239,232,.05); min-height:4.8em; padding:.7em 1em; margin:0; gap:.7em 1em; flex-wrap:wrap; }
+.px .p3d-friends__who { flex:1 1 9em; min-width:7.5em; }
+.px .p3d-friends__actions { flex-wrap:wrap; margin-left:auto; justify-content:flex-end; }
+.px .p3d-friends__invite { display:flex; flex-wrap:wrap; align-items:center; gap:.7em 1em; padding:1em; background:rgba(198,255,90,.08); border:1px solid rgba(198,255,90,.35); }
+.px .p3d-friends__invite-words { flex:1 1 14em; min-width:0; display:flex; flex-direction:column; gap:.3em; }
 .px .p3d-friends__ava { width:4em; height:4em; border-radius:0; font:800 1.4em/1 var(--fc); }
 .px .p3d-friends__name { font:700 1.4em/1.15 var(--fb); }
 .px .p3d-friends__sub { font:600 1.15em/1.35 var(--fb); letter-spacing:0; color:var(--mu); }
@@ -389,6 +394,8 @@ export default class FriendsView {
             onWatch = null,
             onChallenge = null,
             onMessage = null,
+            onInvite = null,
+            profileClient = null,
             // How the browser is sent to connect Facebook. A test
             // passes a recorder; the page uses a real navigation.
             navigate = (url) => {
@@ -416,6 +423,14 @@ export default class FriendsView {
         // DM entry (B12): opens the chat Friends thread for
         // this friend; sending stays in ChatDrawer.
         this.onMessage = onMessage;
+        // FinalFriends INVITE A FRIEND: opens the real invite
+        // page (affiliate link); without it the button opens
+        // the Find tab instead of pretending to share.
+        this.onInvite = onInvite;
+        // YOUR GAMES WITH FRIENDS reads the server history;
+        // rows the server left unmasked are friend games.
+        this.profileClient = profileClient;
+        this.games = null;
         this.tab = "friends";
         this.navigate = navigate;
         this.doc = doc;
@@ -652,7 +667,21 @@ export default class FriendsView {
 
             try {
 
-                const result = await this.client.getFriends();
+                const [result, history] = await Promise.all([
+                    this.client.getFriends(),
+                    this.profileClient &&
+                    typeof this.profileClient.getHistory ===
+                        "function"
+                        ? this.profileClient.getHistory(20)
+                            .catch(() => null)
+                        : Promise.resolve(null)
+                ]);
+                this.games = history && history.ok &&
+                    Array.isArray(history.history)
+                    ? history.history.filter((g) =>
+                        g && g.opponentMasked === false &&
+                        g.opponentId && g.opponent)
+                    : null;
 
                 if (!result || !result.ok) {
                     this.state = "error";
@@ -805,20 +834,6 @@ export default class FriendsView {
 
     }
 
-    async _gift(friend) {
-        if (!this.client ||
-            typeof this.client.gift !== "function") {
-            this._status("Gifting is unavailable right now.", "bad");
-            return;
-        }
-        const result = await this.client.gift(friend.id)
-            .catch(() => null);
-        this._status(result && result.ok
-            ? `Gifted ${result.coins} Coins to ${friend.username}.`
-            : "Gift refused - one a day per friend, " +
-              "and you need 50 Coins.",
-            result && result.ok ? "good" : "bad");
-    }
 
     remove(player, what) {
 
@@ -1006,10 +1021,59 @@ export default class FriendsView {
             }
         }
 
-        // ---- Friends tab ----
+        // ---- Friends tab (FinalFriends) ----
         const online = friends.filter((f) => f.online).length;
+        const live = friends.filter((f) => f.playing === true);
+
+        // INVITE A FRIEND (design): the real invite page owns
+        // the link; this screen never invents one.
+        const invite = el("div", "p3d-friends__invite");
+        const inviteWords = el("span",
+            "p3d-friends__invite-words");
+        inviteWords.append(
+            el("span", "lb", "Invite a friend"),
+            el("span", "t sm m",
+                "Share your invite link. Friends who join " +
+                "with it are counted for you."));
+        invite.appendChild(inviteWords);
+        invite.appendChild(this._button(
+            typeof this.onInvite === "function"
+                ? "SHARE" : "FIND A PLAYER",
+            () => {
+                if (typeof this.onInvite === "function") {
+                    this.onInvite();
+                } else {
+                    this.tab = "find";
+                    this._paintTabs();
+                }
+            }));
+        friendsEl.appendChild(invite);
+
+        // LIVE NOW: only friends the server says are seated
+        // at a match. No venue/watcher count exists in the
+        // friends payload, so none is shown.
+        friendsEl.appendChild(this._section("LIVE NOW",
+            live.length));
+        if (!live.length) {
+            friendsEl.appendChild(el("div",
+                "t sm m p3d-friends__empty",
+                "No friends are in a match right now."));
+        }
+        for (const f of live) {
+            friendsEl.appendChild(this._row(f, {
+                online: true,
+                live: true,
+                sub: "In a match now",
+                actions: typeof this.onWatch === "function"
+                    ? [this._button("WATCH",
+                        () => this.onWatch(f), false,
+                        "p3d-friends__live")]
+                    : []
+            }));
+        }
+
         friendsEl.appendChild(this._section(
-            online ? `FRIENDS \u00b7 ${online} ONLINE` : "FRIENDS",
+            `FRIENDS \u00b7 ${online} IN THE APP`,
             friends.length));
         const summary = el("div", "r sb");
         summary.appendChild(el("span", "lb",
@@ -1034,9 +1098,9 @@ export default class FriendsView {
                 online: f.online === true,
                 live: playing,
                 sub: (playing
-                    ? `LIVE NOW \u00b7 ${rating}`
+                    ? `In a match now \u00b7 ${rating}`
                     : f.online
-                    ? `ONLINE \u00b7 ${rating}`
+                    ? `In the app now \u00b7 ${rating}`
                     : `LV ${f.level ?? 1} \u00b7 ${tier.name} ` +
                       `\u00b7 ${rating}`) +
                     (f.fromFacebook ? " \u00b7 FACEBOOK" : ""),
@@ -1049,18 +1113,74 @@ export default class FriendsView {
                         ? [this._button("CHALLENGE",
                             () => this.onChallenge(f))]
                         : []),
-                    this._button("GIFT 50 COINS",
-                        () => this._gift(f), true),
-                    ...(playing &&
-                        typeof this.onWatch === "function"
-                        ? [this._button("LIVE \u00b7 WATCH",
-                            () => this.onWatch(f), false,
-                            "p3d-friends__live")]
-                        : []),
+                    // No coin-gift button: coins UI stays
+                    // hidden (standing); the gift backend
+                    // and client method stay dormant.
                     this._button("REMOVE",
                         () => this._confirmRemove(f), true)
                 ]
             }));
+        }
+        if (friends.length &&
+                typeof this.onChallenge === "function") {
+            friendsEl.appendChild(el("div", "t sm m",
+                "Challenge opens the compose: friendly or " +
+                "for USDT, you pick the entry there."));
+        }
+
+        // YOUR GAMES WITH FRIENDS: server history rows the
+        // server left unmasked (accepted friends only).
+        friendsEl.appendChild(this._section(
+            "YOUR GAMES WITH FRIENDS",
+            this.games ? this.games.length : undefined));
+        if (!this.games || !this.games.length) {
+            friendsEl.appendChild(el("div",
+                "t sm m p3d-friends__empty",
+                "No games with friends yet. Play a friend " +
+                "and the result will show here."));
+        }
+        for (const g of (this.games || []).slice(0, 5)) {
+            const when = g.playedAt
+                ? new Date(g.playedAt) : null;
+            const whenText = when &&
+                    !Number.isNaN(when.getTime())
+                ? when.toLocaleDateString([], {
+                    weekday: "short", day: "numeric",
+                    month: "short" })
+                : "";
+            const entryText = Number.isSafeInteger(
+                    g.entryFeeUnits) && g.entryFeeUnits > 0
+                ? `${formatUsdt(g.entryFeeUnits)} entry`
+                : "friendly";
+            const row = this._row(
+                { username: g.opponent,
+                    rating: 0, level: 1 },
+                {
+                    sub: [whenText, entryText]
+                        .filter(Boolean).join(" \u00b7 "),
+                    actions:
+                        typeof this.onChallenge === "function"
+                        ? [this._button(
+                            g.won === true
+                                ? "REMATCH"
+                                : "CHALLENGE BACK",
+                            () => this.onChallenge({
+                                id: g.opponentId,
+                                username: g.opponent
+                            }), true)]
+                        : []
+                });
+            // _row names the player; the result word leads
+            // it on this section (design: Lost to / Beat).
+            const nameEl = row.children &&
+                row.children[1] && row.children[1].children &&
+                row.children[1].children[0];
+            if (nameEl) {
+                nameEl.textContent =
+                    `${g.won === true ? "Beat" : "Lost to"} ` +
+                    `${g.opponent}`;
+            }
+            friendsEl.appendChild(row);
         }
 
         // ---- Recent tab: server recent opponents if sent,

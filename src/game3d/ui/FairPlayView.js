@@ -132,11 +132,10 @@ export function fairPlaySections() {
         {
             id: "server",
             title: "The server plays every shot",
-            text: "Your phone sends three things: where you aimed, how hard, " +
-                "and the spin. The server runs that shot on its own table and " +
-                "tells both players where the balls stopped. A changed app " +
-                "can't move a ball, pot one, or take an extra turn, because " +
-                "the result never comes from a phone."
+            text: "Your phone sends aim, power and spin. The server runs " +
+                "the shot and tells both players where the balls stopped. " +
+                "A changed app can't move a ball, pot one, or take an " +
+                "extra turn, because the result never comes from a phone."
         },
         {
             id: "money",
@@ -148,22 +147,21 @@ export function fairPlaySections() {
         {
             id: "fee",
             title: `The fee is ${fee} of the pot`,
-            text: `That's the only charge for a match, and it's the same at ` +
+            text: `The only charge for a match, the same at ` +
                 "every venue and in every knockout. The prize on each venue " +
                 "card is already the figure after the fee.",
             sum: [
-                { label: `Two entries at ${tier.name}`, value: money(potUnits(tier)) },
+                { label: "Two entries at Downtown London", value: money(potUnits(tier)) },
                 { label: `Fee, ${fee}`, value: money(platformFeeUnits(tier)) },
                 { label: "Winner gets", value: money(winnerPrizeUnits(tier)), win: true }
             ]
         },
         {
             id: "matching",
-            title: "Who you play",
-            text: "You're seated with whoever has waited longest at the venue " +
-                "you chose. Your rating, your last results and your balance " +
-                "play no part. You see your opponent's name and rating " +
-                "before the first shot."
+            title: "First come, first seated",
+            text: "Public matches seat players in the order they arrive. " +
+                "Rating plays no part. You see your opponent's name and " +
+                "rating before the first shot."
         },
         {
             id: "people",
@@ -200,10 +198,10 @@ export function fairPlaySections() {
         {
             id: "report",
             title: "If something looked wrong",
-            text: "After a paid match, tap Report this match on the result " +
-                "card. The server keeps its own record of every shot in " +
-                "the match, so a person can check what happened against " +
-                "that, not against anyone's word."
+            text: "Open Match history, pick the match and tap Report a " +
+                "problem. The server keeps its own record of every shot, " +
+                "so a person can check what happened against that, not " +
+                "against anyone's word."
         }
     ];
 

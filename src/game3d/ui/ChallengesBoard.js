@@ -273,6 +273,7 @@ export default class ChallengesBoard {
             onBack = null,
             onChallengePosted = null,
             onMatchReady = null,
+            onOpenLounge = null,
             onEnterMatch = null,
             wallet = null,
             onWallet = null,
@@ -284,6 +285,10 @@ export default class ChallengesBoard {
         this.onBack = onBack;
         this.onChallengePosted = onChallengePosted;
         this.onMatchReady = onMatchReady;
+        // Step 214 (36/37): open the private-lounge waiting
+        // screen for this challenge. Optional; without it
+        // the waiting card is exactly as before.
+        this.onOpenLounge = onOpenLounge;
         this.onEnterMatch = onEnterMatch;
         this.wallet = wallet;
         this.onWallet = onWallet;
@@ -372,12 +377,9 @@ export default class ChallengesBoard {
         pill.setAttribute?.("aria-label", "Wallet");
         pill.type = "button";
         const w = this.wallet;
-        if (w && (w.usdt !== undefined || w.coins !== undefined)) {
+        if (w && (w.usdt !== undefined)) {
             if (w.usdt !== undefined) {
                 pill.appendChild(el("span", "am u", String(w.usdt)));
-            }
-            if (w.coins !== undefined) {
-                pill.appendChild(el("span", "am", String(w.coins)));
             }
         } else {
             pill.appendChild(el("span", "am", "Wallet"));
@@ -513,10 +515,11 @@ export default class ChallengesBoard {
         this.filtersEl = el("div", "r sb wr");
 
         this.openSection = el("div",
-            "lb p3d-chal__section", "OPEN CHALLENGES");
+            "lb p3d-chal__section",
+            "OPEN BOARD \u00b7 ANYONE CAN ACCEPT");
         this.openGrid = el("div", "gd2 p3d-chal__grid");
         this.mineSection = el("div",
-            "lb p3d-chal__section", "MY CHALLENGES");
+            "lb p3d-chal__section", "SENT");
         this.mineStatsEl = el("div",
             "t sm m p3d-chal__meta p3d-chal__stats", "");
         this.mineStatsEl.setAttribute?.("aria-live", "polite");
@@ -928,9 +931,11 @@ export default class ChallengesBoard {
             kv("Prize", "None — practice");
             return box;
         }
-        kv("Stake each", formatUsdt(entry));
-        kv(`Pot (${size} players)`, formatUsdt(entry * size));
-        kv(`Platform fee ${platformFeePercentText()}`,
+        kv("Entry, held when you accept", formatUsdt(entry));
+        kv(size === 2 ? "Pot, two entries"
+                : `Pot (${size} players)`,
+            formatUsdt(entry * size));
+        kv(`Fee, ${platformFeePercentText()}`,
             formatUsdt(entry * size -
                 modePrizeUnits(entry, size)));
         kv("Winner gets",
@@ -1051,6 +1056,12 @@ export default class ChallengesBoard {
                     "This page checks itself — when they " +
                     "accept, your table appears here."));
             const row = el("div", "r wr");
+            if (typeof this.onOpenLounge === "function") {
+                row.appendChild(this._flowButton(
+                    "Private lounge", "l", challenge,
+                    (c) => this.onOpenLounge(
+                        c, this._lastInviteName)));
+            }
             if (challenge.canCancel !== false) {
                 row.appendChild(this._flowButton(
                     "Cancel challenge", "d", challenge,
@@ -1440,7 +1451,9 @@ export default class ChallengesBoard {
                 c.tier === this.tierFilter));
         if (this.openSection) {
             this.openSection.textContent =
-                `${filtered.length} open`;
+                "OPEN BOARD \u00b7 ANYONE CAN ACCEPT" +
+                (filtered.length
+                    ? ` \u00b7 ${filtered.length}` : "");
         }
         const renderList = (grid, list, mine, emptyText) => {
             grid.replaceChildren();

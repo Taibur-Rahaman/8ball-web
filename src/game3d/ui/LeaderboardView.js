@@ -521,8 +521,8 @@ export const TABS = Object.freeze([
     // THE LEAGUE (2026-12-08): this week's table, by rating gained
     // since Monday 00:00 UTC. Real - the server reads it from the
     // week's settled matches (LeagueService).
-    Object.freeze({ id: "week", label: "Weekly league", enabled: true }),
-    Object.freeze({ id: "rating", label: "Rating", enabled: true }),
+    Object.freeze({ id: "week", label: "This week", enabled: true }),
+    Object.freeze({ id: "rating", label: "All time", enabled: true }),
     // TOP WINNERS (plan §1, 2026-12-15): lifetime gross winnings
     // DESC, ordered and paginated by the server like the ladder.
     Object.freeze({ id: "winnings", label: "Total won", enabled: true })
@@ -717,7 +717,7 @@ export default class LeaderboardView {
         const active = Math.max(0,
             TABS.findIndex((t) => t.id === this.mode));
         this._page = protoPage(this.doc, {
-            title: "Leaderboard",
+            title: "Ranks",
             tabs: TABS.map((t) => t.label),
             activeTab: active,
             onTab: (i) => this.setMode(TABS[i].id),
@@ -1019,7 +1019,7 @@ export default class LeaderboardView {
         this._clearBody();
 
         const box = protoEmpty(this.doc, "trophy",
-            "Unable to load the leaderboard.",
+            "Unable to load the ranks.",
             "Check your connection and try again.");
 
         this.retryButton = this._el("button", "b s l p3d-btn", "Retry");
@@ -1072,39 +1072,16 @@ export default class LeaderboardView {
         this.rowEls = [];
         this.myRow = null;
 
-        const podiumCount = this.page === 1
-            ? Math.min(3, this.entries.length) : 0;
-
-        // B9 two columns: podium + league/explainer left,
-        // list + pinned me right.
-        const two = el("div", "two");
-        setVar(two, "--cols", "1fr 1.2fr");
-        const left = el("div", "c");
-        const right = el("div", "c");
-
-        if (podiumCount > 0) {
-            const podium = el("div", "pod p3d-board__podium");
-            this.entries.slice(0, podiumCount)
-                .forEach((entry, place) => {
-                    podium.appendChild(
-                        this._buildStep(entry, place, myId));
-                });
-            left.appendChild(podium);
-        }
-        left.appendChild(week
+        // FinalRanks: one column - the week note, then every
+        // row in order, with your row pinned under the list.
+        this.bodyEl.appendChild(week
             ? this._buildLeagueNote()
             : this._buildExplainer());
-
-        const rest = this.entries.slice(podiumCount);
-        if (rest.length) {
-            const list = el("div", "lst p3d-board__list");
-            for (const entry of rest) {
-                list.appendChild(this._buildRow(entry, myId));
-            }
-            right.appendChild(list);
+        const list = el("div", "lst p3d-board__list");
+        for (const entry of this.entries) {
+            list.appendChild(this._buildRow(entry, myId));
         }
-        two.append(left, right);
-        this.bodyEl.appendChild(two);
+        this.bodyEl.appendChild(list);
 
         if (!week) {
             this.bodyEl.appendChild(this._buildPager());
@@ -1246,7 +1223,10 @@ export default class LeaderboardView {
             `rk p3d-board__pos${entry.position === 1 ? " t1" : ""}`,
             `#${entry.position}`);
         node.appendChild(rk);
-        node.appendChild(this._avatar(entry, tier.tone));
+        const whoWrap = el("span", "r p3d-board__whowrap");
+        setVar(whoWrap, "--g", ".7em");
+        whoWrap.style.minWidth = "0";
+        whoWrap.appendChild(this._avatar(entry, tier.tone));
 
         const mid = el("span", "f1 c p3d-board__who");
         setVar(mid, "--g", ".25em");
@@ -1254,6 +1234,12 @@ export default class LeaderboardView {
         setVar(nameRow, "--g", ".4em");
         nameRow.appendChild(el("span",
             "nm p3d-board__player", label));
+        if (this.mode === "week" &&
+                Number.isFinite(Number(entry.rating))) {
+            nameRow.appendChild(el("span",
+                "t sm m p3d-board__week-rating",
+                fmtNum(entry.rating)));
+        }
         if (entry.featuredBadge) {
             const chip = el("div", "p3d-board__featured-badge");
             chip.style.width = "2em";
@@ -1276,7 +1262,8 @@ export default class LeaderboardView {
         sub.append(tierEl,
             el("span", null, ` · ${entry.winRate ?? 0}%`));
         mid.appendChild(sub);
-        node.appendChild(mid);
+        whoWrap.appendChild(mid);
+        node.appendChild(whoWrap);
 
         node.appendChild(el("span", "t sm m p3d-board__wl",
             `${entry.wins ?? 0}–${entry.losses ?? 0}`));
@@ -1352,10 +1339,14 @@ export default class LeaderboardView {
         setVar(left, "--g", ".7em");
         const titles = el("span", "c");
         setVar(titles, "--g", ".3em");
-        const title = el("span", "h go", "Weekly league");
+        const title = el("span", "h go",
+            Number.isFinite(end)
+                ? `Week ends in ${timeLeft(end, this.now())}`
+                : "Week ends Monday 00:00 UTC");
         setVar(title, "--z", "1.9em");
         titles.append(title,
-            el("span", "t sm m", "By rating gained this week"));
+            el("span", "t sm m",
+                "Points are the rating you gained this week."));
         left.append(protoIcon(this.doc, "crest", 3.4), titles);
         const resets = el("span", "c");
         setVar(resets, "--g", ".3em");
@@ -1370,9 +1361,7 @@ export default class LeaderboardView {
 
         card.appendChild(el("div",
             "t sm m p3d-board__league-line",
-            Number.isFinite(end)
-                ? `Week ends in ${timeLeft(end, this.now())} · Monday 00:00 UTC`
-                : "Week ends Monday 00:00 UTC"));
+            "Monday 00:00 UTC"));
 
         const reward = league.reward;
         if (reward && typeof reward.name === "string" &&
@@ -1380,8 +1369,8 @@ export default class LeaderboardView {
             Number.isInteger(reward.minMatches)) {
             card.appendChild(el("div",
                 "t sm p3d-board__league-line",
-                `Top ${reward.top} with ${reward.minMatches}+ matches and a gain earn ` +
-                `the ${reward.name} cue. A look only.`));
+                `The top ${reward.top} with ${reward.minMatches} or more matches ` +
+                `earn the ${reward.name} cue.`));
         }
 
         const last = Array.isArray(league.lastWeek)

@@ -225,8 +225,12 @@ section("F. the remaining in-match surfaces mask at display");
     check("F1 BotMatch seats the bot masked, fallback OPPONENT",
         /p2\.name = maskUsername\(this\.botInfo\.username\)/.test(
             read("src/game3d/bots/BotMatch.js")));
+    // RE-BASELINED 2026-12-20 (batch C FinalWin/Loss):
+    // "You beat <masked>" / "<masked> won this one".
     check("F2 the match result card masks its vs line",
-        /vs \$\{maskUsername\(theirs\.username\)\}/.test(
+        /You beat \$\{maskUsername\(theirs\.username\)\}/.test(
+            read("src/game3d/ui/MatchResultView.js")) &&
+        /\$\{maskUsername\(theirs\.username\)\} won this one/.test(
             read("src/game3d/ui/MatchResultView.js")));
     check("F3 the tournament result card masks opponent and next",
         /maskUsername\(theirs\.username\)/.test(

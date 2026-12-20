@@ -212,7 +212,7 @@ const CSS = `
 }
 .p3d-clubs__status--bad { color: #FF8A7A; }
 .p3d-clubs__status--good { color: var(--cl-lime); }
-.p3d-clubs__tabs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; margin-bottom: 12px; }
+.p3d-clubs__tabs { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; margin-bottom: 12px; }
 .p3d-clubs__tab { min-height: 44px; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--cl-line); background: rgba(237,239,232,0.05); color: var(--cl-dim); font: 800 11px/1.15 system-ui, sans-serif; letter-spacing: 0.05em; cursor: pointer; }
 .p3d-clubs__tab--on { color: #101408; background: var(--cl-lime); border-color: var(--cl-lime); }
 .p3d-clubs__role { padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(247,210,80,0.5); color: var(--cl-gold); font-size: 11px; font-weight: 700; }
@@ -264,6 +264,10 @@ const CSS = `
 .px .p3d-clubs__body { padding-bottom:calc(1.2em + env(safe-area-inset-bottom, 0px)); }
 .px .p3d-clubs__body .msgs { flex:none; min-height:0; max-height:38dvh; }
 .px .p3d-clubs__body .p3d-clubs__input, .px .p3d-clubs__body .p3d-clubs__select, .px .p3d-clubs__pop .p3d-clubs__input { height:2.86em; min-height:2.86em; padding:0 .79em; }
+.px .p3d-clubs__home-grid { display:flex; flex-direction:column; gap:1.2em; }
+@media (orientation:landscape) {
+    .px .p3d-clubs__home-grid { display:grid; grid-template-columns:1fr 1.25fr 1fr; align-items:start; }
+}
 .px .p3d-clubs__compose { position:sticky; bottom:0; z-index:2; flex:none; flex-wrap:nowrap; background:#0B0E0A; border-top:1px solid var(--ln); padding:.6em 0 calc(.6em + env(safe-area-inset-bottom, 0px)); }
 .px .p3d-clubs__compose .p3d-clubs__input { flex:1 1 auto; min-width:0; }
 .px .p3d-clubs__compose .p3d-btn { flex:none; }
@@ -498,7 +502,8 @@ export default class ClubsView {
         const el = (t, c, x) => this._el(t, c, x);
         const tabs = el("div", "tb p3d-clubs__tabs");
         tabs.setAttribute?.("role", "tablist");
-        for (const [id, label] of [["chat", "Chat"],
+        for (const [id, label] of [["home", "Club"],
+                ["chat", "Chat"],
                 ["members", "Members"],
                 ["leaderboard", "Leaderboard"],
                 ["find", "Find clubs"]]) {
@@ -523,7 +528,7 @@ export default class ClubsView {
     }
 
     _paintTabs() {
-        for (const id of ["chat", "members", "leaderboard",
+        for (const id of ["home", "chat", "members", "leaderboard",
                 "find"]) {
             for (const b of this._tabButtonSets?.[id] || []) {
                 b.className = "p3d-clubs__tab" +
@@ -985,7 +990,7 @@ export default class ClubsView {
             this.state = "idle";
             this.error = null;
             if (!this._tabChosen) {
-                this.tab = this.myClub ? "chat" : "find";
+                this.tab = this.myClub ? "home" : "find";
             }
             await this._refreshChat();
             await this._refreshChallenges();
@@ -1450,11 +1455,13 @@ export default class ClubsView {
         }
 
         const bar = this._clubBar(el);
-        if (bar && this.tab !== "leaderboard") {
+        if (bar && this.tab !== "leaderboard" &&
+                this.tab !== "home") {
             this.bodyEl.appendChild(bar);
         }
 
-        if (this.tab === "chat") this._renderChatTab(el);
+        if (this.tab === "home") this._renderHomeTab(el);
+        else if (this.tab === "chat") this._renderChatTab(el);
         else if (this.tab === "members") this._renderMembersTab(el);
         else if (this.tab === "leaderboard") {
             this._renderLeaderboardTab(el);
@@ -1543,6 +1550,173 @@ export default class ClubsView {
         }
     }
 
+    /**
+     * Final Clubs landing: my-club card, Club Clash race,
+     * members. Real server figures only - no invented
+     * online counts, points or presence (the payload has
+     * none); wins are the race score the server sends.
+     */
+    _renderHomeTab(el) {
+        if (!this.myClub) {
+            const emp = el("div", "emp");
+            emp.append(el("div", "h", "No club yet"),
+                el("div", "t m p3d-clubs__line",
+                    "Find a club to join, or start your own."));
+            const find = el("button", "b l p3d-btn",
+                "FIND CLUBS");
+            find.type = "button";
+            find.addEventListener("click", () => {
+                this.tab = "find";
+                this._tabChosen = true;
+                this._render();
+            });
+            emp.appendChild(find);
+            this.bodyEl.appendChild(emp);
+            return;
+        }
+        const club = this.myClub;
+        const go = (tab) => () => {
+            this.tab = tab;
+            this._tabChosen = true;
+            this._render();
+        };
+        const card = el("div",
+            "cut on pad c p3d-clubs__home-card");
+        const head = el("div", "r");
+        head.style.gap = "1em";
+        const crest = el("span", "cut avw", "★");
+        crest.style.setProperty?.("--s", "5em");
+        crest.style.display = "grid";
+        crest.style.placeItems = "center";
+        crest.style.fontSize = "2em";
+        crest.style.color = "#C6FF5A";
+        const nameCol = el("span", "c f1");
+        const name = el("span", "h",
+            String(club.name || "My club").toUpperCase());
+        name.style.setProperty?.("--z", "2.6em");
+        const count = Number.isFinite(club.memberCount)
+            ? club.memberCount
+            : (Array.isArray(club.members)
+                ? club.members.length : 0);
+        nameCol.append(name, el("span", "t sm m",
+            `My club · ${count} members · ` +
+            `${club.wins ?? 0} wins · ` +
+            `${club.matches ?? 0} matches`));
+        head.append(crest, nameCol);
+        const actions = el("div", "r");
+        actions.style.gap = ".6em";
+        const chatBtn = el("button", "b l f1 p3d-btn",
+            "CLUB CHAT");
+        chatBtn.type = "button";
+        chatBtn.style.minHeight = "44px";
+        chatBtn.addEventListener("click", go("chat"));
+        const membersBtn = el("button", "b q f1 p3d-btn",
+            "MEMBERS");
+        membersBtn.type = "button";
+        membersBtn.style.minHeight = "44px";
+        membersBtn.addEventListener("click", go("members"));
+        actions.append(chatBtn, membersBtn);
+        card.append(head, actions);
+        const grid = el("div", "p3d-clubs__home-grid");
+        grid.appendChild(card);
+
+        // Club Clash: weekly race from the leaderboard.
+        const clash = el("div",
+            "cut pad c p3d-clubs__clash");
+        const clashHead = el("div", "r sb");
+        const clashTitle = el("span", "h", "CLUB CLASH");
+        clashTitle.style.setProperty?.("--z", "2.2em");
+        clashHead.appendChild(clashTitle);
+        if (this.league && this.league.weekEnd) {
+            clashHead.appendChild(el("span", "t sm",
+                `Ends ${this.league.weekEnd}`));
+        }
+        clash.append(clashHead, el("span", "t sm m",
+            "Weekly club race. Ranked wins by " +
+            "members add points."));
+        const rows = (Array.isArray(this.leaderboard)
+            ? this.leaderboard : []).slice(0, 3);
+        const maxWins = Math.max(1,
+            ...rows.map((r) => r.wins || 0));
+        if (!rows.length) {
+            clash.appendChild(el("span", "t sm m",
+                "No club race standings yet."));
+        }
+        for (const row of rows) {
+            const mine = row.clubId === club.id;
+            const line = el("div", "r sb");
+            line.append(
+                el("span", mine ? "t lm" : "t",
+                    `${row.name || "Club"}` +
+                    (mine ? " · your club" : "")),
+                el("span", "t",
+                    `${row.wins ?? 0} wins`));
+            const bar = el("div", null);
+            bar.style.height = ".55em";
+            bar.style.background = "#283528";
+            bar.style.borderRadius = "999px";
+            bar.style.overflow = "hidden";
+            const fill = el("div", null);
+            fill.style.height = "100%";
+            fill.style.width =
+                `${Math.round(((row.wins || 0) /
+                    maxWins) * 100)}%`;
+            fill.style.background = mine
+                ? "#C6FF5A" : "#5A6B52";
+            bar.appendChild(fill);
+            clash.append(line, bar);
+        }
+        grid.appendChild(clash);
+
+        // Members (presence is not in the payload, so no
+        // online claim - role only, as the server sends).
+        const membersCard = el("div",
+            "cut pad c p3d-clubs__members-card");
+        membersCard.appendChild(
+            el("span", "lb", "Members"));
+        const members = Array.isArray(club.members)
+            ? club.members.slice(0, 5) : [];
+        if (!members.length) {
+            membersCard.appendChild(el("span", "t sm m",
+                "Member list is still loading."));
+        }
+        for (const member of members) {
+            const row = el("div", "r");
+            row.style.gap = ".8em";
+            row.style.alignItems = "center";
+            const av = el("span", "cut avw",
+                (member.username || "P")
+                    .slice(0, 1).toUpperCase());
+            av.style.setProperty?.("--s", "3.4em");
+            av.style.display = "grid";
+            av.style.placeItems = "center";
+            const col = el("span", "c f1");
+            col.append(
+                el("span", "nm",
+                    member.username || "Player"),
+                el("span", "t sm m",
+                    member.roleLabel ||
+                    ({ owner: "Owner",
+                        co_leader: "Co-leader",
+                        officer: "Officer",
+                        member: "Member" })[member.role] ||
+                    "Member"));
+            row.append(av, col);
+            membersCard.appendChild(row);
+        }
+        const allBtn = el("button", "b q w p3d-btn",
+            "ALL MEMBERS");
+        allBtn.type = "button";
+        allBtn.style.minHeight = "44px";
+        allBtn.addEventListener("click", go("members"));
+        membersCard.appendChild(allBtn);
+        grid.appendChild(membersCard);
+        this.bodyEl.appendChild(grid);
+        // Incoming club challenges surface on the landing
+        // too - a member must not miss one behind a tab.
+        this._renderChallenges(el);
+    }
+
     _renderChatTab(el) {
         if (!this.myClub) {
             this.bodyEl.appendChild(el("div",
@@ -1551,34 +1725,12 @@ export default class ClubsView {
                 "See FIND CLUBS."));
             return;
         }
-        // Gift requests are feed cards at the top of chat.
         this.bodyEl.appendChild(
             el("div", "sec p3d-clubs__section", "CLUB CHAT"));
-        const giftRow = el("div", "p3d-clubs__row");
-        const ask = el("button", "b s y p3d-btn",
-            "REQUEST 50 COINS GIFT");
-        ask.type = "button";
-        ask.addEventListener("click", () => this._requestGift());
-        giftRow.appendChild(ask);
-        this.bodyEl.appendChild(giftRow);
-        for (const gift of this.giftRequests) {
-            const card = el("div",
-                "cut gd pad r wr p3d-clubs__item p3d-clubs__gift");
-            card.appendChild(el("div", "p3d-clubs__line",
-                `${gift.username || "A clubmate"} asks for ` +
-                `${gift.coins} Coins`));
-            if (gift.userId !== this.myUserId) {
-                const row = el("div", "p3d-clubs__row");
-                const donate = el("button", "b s l p3d-btn",
-                    `DONATE ${gift.coins} COINS`);
-                donate.type = "button";
-                donate.addEventListener("click", () =>
-                    this._donateGift(gift.id));
-                row.appendChild(donate);
-                card.appendChild(row);
-            }
-            this.bodyEl.appendChild(card);
-        }
+        // Standing rule: no coins UI. The coin gift
+        // request/donate cards are not rendered (backend
+        // ledger dormant, methods kept for a future
+        // Sir decision).
         this.bodyEl.appendChild(
             el("div", "p3d-clubs__line p3d-clubs__dim",
                 "Same rules as Global Chat: text only, max 200 " +
@@ -1736,28 +1888,13 @@ export default class ClubsView {
             "WEEKLY CLUB LEAGUE"));
         const league = this.league;
         if (league) {
-            const prizes = Array.isArray(league.prizesCoins)
-                ? league.prizesCoins : [];
+            // Standing rule: no coins UI - coin prizes and
+            // the claim button are not rendered (backend
+            // dormant). Points race only.
             leagueCard.appendChild(el("span", "t m",
                 `Week ${league.weekStart} to ${league.weekEnd}. ` +
                 "Club challenge win = 100 points, " +
-                "playing = 25. Top clubs win Coins for " +
-                "every member" +
-                (prizes.length
-                    ? ` (${prizes.join(" / ")} Coins).` : ".")));
-            prizes.forEach((prize, i) => {
-                const row = el("div", "kv");
-                row.append(el("span", "t",
-                    ["1st", "2nd", "3rd"][i] || `#${i + 1}`),
-                    el("span", "am", `${prize} Coins`));
-                leagueCard.appendChild(row);
-            });
-            const claim = el("button", "b s l p3d-btn",
-                "CLAIM LAST WEEK'S COINS PRIZE");
-            claim.type = "button";
-            claim.addEventListener("click", () =>
-                this._claimLeague());
-            leagueCard.appendChild(claim);
+                "playing = 25."));
         } else {
             leagueCard.appendChild(el("span", "t m",
                 "Weekly league is loading or unavailable."));

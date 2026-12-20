@@ -31,15 +31,15 @@ export const DEPOSIT_MIN_USDT = 10;
 export const POLL_MS = 5000;
 export const STYLE_ID = "p3d-deposit";
 
-/** The design screens' networks (prototype W1). Design only. */
-export const DESIGN_NETWORKS = Object.freeze([
-    Object.freeze({ id: "trc", name: "USDT on TRC-20",
-        sub: "Tron. Fee about 1 USDT. 1 to 3 min", conf: "19 confirmations" }),
-    Object.freeze({ id: "bep", name: "USDT on BEP-20",
-        sub: "BNB Chain. Low fee. About 1 min", conf: "15 confirmations" }),
-    Object.freeze({ id: "erc", name: "USDT on ERC-20",
-        sub: "Ethereum. High fee. 2 to 5 min", conf: "12 confirmations" })
-]);
+/**
+ * Step214 reconcile: the SOON screen names NO coin/network
+ * rail. FinalDeposit lists Tron/BNB/Polygon/Solana and the
+ * old prototype listed TRC-20/BEP-20/ERC-20 - neither is a
+ * promise this screen may make while deposits are OFF and
+ * no rail is live-verified. Kept as an empty export so no
+ * caller can render a promised rail from here.
+ */
+export const DESIGN_NETWORKS = Object.freeze([]);
 
 /** Not an address. Masked on purpose; nothing can be sent to it. */
 export const DESIGN_ADDRESS = "TDEMO\u2022\u2022\u2022NOT\u2022A\u2022REAL\u2022ADDRESS\u2022\u2022\u20228BX";
@@ -106,11 +106,14 @@ const CSS = `
 .p3d-deposit__sec { font:800 13px/1 var(--arena-font-display,system-ui,sans-serif);
   letter-spacing:.14em; text-transform:uppercase; color:rgba(237,239,232,.66); margin:0; }
 .p3d-deposit__nets { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; }
-.p3d-deposit__net { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left;
-  padding:12px; border:1px solid rgba(255,255,255,.14); background:linear-gradient(180deg,#11160F,#0B0E0A);
+.p3d-deposit .p3d-deposit__net { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left;
+  padding:12px 14px; box-sizing:border-box; width:100%; min-width:0; overflow:visible; border:1px solid rgba(255,255,255,.14); background:linear-gradient(180deg,#11160F,#0B0E0A);
   color:inherit; font:inherit; clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
 .p3d-deposit__net--on { border-color:var(--arena-lime,#C6FF5A); background:linear-gradient(180deg,#1b2812,#0B0E0A 75%); }
-.p3d-deposit__net-name { font-weight:800; }
+.p3d-deposit__net-name { font-weight:800; padding-left:2px; }
+.p3d-deposit .p3d-deposit__chip { padding:0 14px; }
+.p3d-deposit__row > span { min-width:0; overflow-wrap:anywhere; }
+.p3d-deposit__row > span:first-child { padding-left:2px; }
 .p3d-deposit__net-sub { font-size:12px; opacity:.7; line-height:1.4; }
 .p3d-deposit__demoqr { width:176px; height:176px; flex:none; display:grid; place-items:center; text-align:center;
   padding:14px; box-sizing:border-box; background:#EDEFE8; color:#B3261E;
@@ -248,7 +251,6 @@ export default class DepositView {
         this.designOnly = options.designOnly === true;
         this.onDemoTopup = options.onDemoTopup || null;
         this._designStep = 1;
-        this._designNet = "trc";
         this._designAmt = 20;
     }
 
@@ -582,40 +584,23 @@ export default class DepositView {
         }
         root.appendChild(this._soonBanner());
 
+        // FinalDeposit order: AMOUNT first, then PAY WITH.
+        // Every control stays disabled and PAY WITH names
+        // no rail (see DESIGN_NETWORKS note above).
         const locked = [];
-        locked.push(this._el("h3", "p3d-deposit__sec", "1. Coin"));
-        const coins = this._el("div", "p3d-deposit__nets");
-        const usdt = this._designButton(
-            "p3d-deposit__net p3d-deposit__net--on", "");
-        usdt.append(
-            this._el("span", "p3d-deposit__net-name", "USDT"),
-            this._el("span", "p3d-deposit__net-sub",
-                "Tether, a dollar stablecoin"));
-        const other = this._designButton("p3d-deposit__net", "");
-        other.append(
-            this._el("span", "p3d-deposit__net-name", "Other coins"),
-            this._el("span", "p3d-deposit__net-sub", "Not planned"));
-        coins.append(usdt, other);
-        locked.push(coins);
-
-        locked.push(this._el("h3", "p3d-deposit__sec", "2. Network"));
-        const nets = this._el("div", "p3d-deposit__nets");
-        for (const net of DESIGN_NETWORKS) {
-            const b = this._designButton("p3d-deposit__net" +
-                (net.id === this._designNet ? " p3d-deposit__net--on" : ""), "");
-            b.setAttribute("data-network", net.id);
-            b.append(
-                this._el("span", "p3d-deposit__net-name", net.name),
-                this._el("span", "p3d-deposit__net-sub", net.sub),
-                this._el("span", "p3d-deposit__net-sub", net.conf));
-            nets.appendChild(b);
-        }
-        locked.push(nets);
-        locked.push(this._el("p", "t sm m p3d-deposit__note",
-            "Send only USDT on the network you pick. Coins sent on " +
-            "another network can be lost for good."));
-
-        locked.push(this._el("h3", "p3d-deposit__sec", "3. Amount"));
+        locked.push(this._el("h3", "p3d-deposit__sec", "Amount"));
+        const amountBox = this._el("div",
+            "r p3d-deposit__amount");
+        const amountInput = this._el("input", "in");
+        amountInput.type = "text";
+        amountInput.value = String(this._designAmt);
+        amountInput.disabled = true;
+        amountInput.setAttribute("aria-label",
+            "Amount in USDT");
+        amountInput.setAttribute("aria-disabled", "true");
+        amountBox.append(amountInput,
+            this._el("span", "lb p3d-deposit__unit", "USDT"));
+        locked.push(amountBox);
         const chips = this._el("div", "sg p3d-deposit__chips");
         for (const v of [10, 20, 50, 100]) {
             const chip = this._designButton("p3d-deposit__chip" +
@@ -624,6 +609,18 @@ export default class DepositView {
             chips.appendChild(chip);
         }
         locked.push(chips);
+
+        locked.push(this._el("h3", "p3d-deposit__sec", "Pay with"));
+        const payWith = this._designButton(
+            "p3d-deposit__net", "");
+        payWith.append(
+            this._el("span", "p3d-deposit__net-name",
+                "Coins and networks are not decided yet"),
+            this._el("span", "p3d-deposit__net-sub",
+                "When deposits open, the coins and " +
+                "networks we support will be listed here. " +
+                "Nothing can be sent yet."));
+        locked.push(payWith);
         for (const [k, v] of [
             ["You send", `${this._designAmt} USDT`],
             ["Network fee", "Paid by your wallet"],
@@ -657,8 +654,6 @@ export default class DepositView {
 
     _renderDesignSend() {
         const root = this.element;
-        const net = DESIGN_NETWORKS.find((n) => n.id === this._designNet) ||
-            DESIGN_NETWORKS[0];
         root.replaceChildren();
         root.appendChild(this._el("h2", "h p3d-deposit__title",
             "Send and track"));
@@ -672,7 +667,8 @@ export default class DepositView {
         qr.setAttribute("aria-label",
             "Demo placeholder, not a QR code and not a real address");
         locked.push(qr);
-        locked.push(this._el("div", "lb", net.name));
+        locked.push(this._el("div", "lb",
+            "Coin and network not decided yet"));
         const addr = this._el("div", "cut pad t sm p3d-deposit__addr",
             DESIGN_ADDRESS);
         addr.setAttribute("aria-label", "Demo address, not a real address");
@@ -688,7 +684,7 @@ export default class DepositView {
         for (const [state, text] of [
             ["current", "Waiting for your transfer"],
             ["todo", "Seen on chain"],
-            ["todo", `Confirming (${net.conf})`],
+            ["todo", "Confirming on the network"],
             ["todo", "Credited by the server"]
         ]) {
             const item = this._el("li",
@@ -705,7 +701,7 @@ export default class DepositView {
         root.appendChild(this._locked(locked));
 
         const prev = this._el("button", "b q p3d-deposit__ghost",
-            "Back to coin and network");
+            "Back to amount and pay with");
         prev.type = "button";
         prev.setAttribute("data-surface", "design-prev");
         prev.addEventListener("click", () => {
