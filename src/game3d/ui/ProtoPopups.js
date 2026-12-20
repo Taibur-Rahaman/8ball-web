@@ -705,11 +705,13 @@ export default class ProtoPopups {
                     "Board designs will show here when " +
                     "the server lists them.")
         ]);
+        // Step 213: no coins tab/packs in UI (dormant data).
+        coinsPane.style.display = "none";
         const { tabsEl } = protoTabs(doc,
-            ["Cues", "Coins", "Skins"],
-            [cuesPane, coinsPane, skinsPane], 0);
+            ["Cues", "Skins"],
+            [cuesPane, skinsPane], 0);
         const body = this.el("div", "c",
-            [tabsEl, cuesPane, coinsPane, skinsPane],
+            [tabsEl, cuesPane, skinsPane],
             { style: { "--g": "1.1em" } });
         return {
             body,
@@ -2022,7 +2024,8 @@ export default class ProtoPopups {
                     }),
                     this.el("span", "t m",
                         "The hourly bonus is not live yet. " +
-                        "The daily spin is ready in Collect.")
+                        "The daily spin is not live yet " +
+                        "either.")
                 ], { style: { "--g": "1em" } }),
                 this.el("div", "c", [
                     protoKv(doc, "Reward", "—"),
@@ -2292,8 +2295,10 @@ export default class ProtoPopups {
         const collect = rewardCollectState(me);
         const claimed = collect.state === "claimed" ||
             this._local.spun === 2;
-        const segments = ["100", "250", "500", "50", "1K",
-            "150", "Box", "200"];
+        // Step 213: no server spin exists and nothing
+        // pays - the wheel claims no prizes or odds.
+        const segments = ["—", "—", "—", "—", "—",
+            "—", "—", "—"];
         const wheel = this.el("div", "whl",
             segments.map((label, i) =>
                 this.el("span", null, [
@@ -2309,17 +2314,16 @@ export default class ProtoPopups {
                 })));
         wheel.id = "whl";
         const resultEl = this.el("div", "c ce", [
-            this.el("span", "h",
-                claimed ? "Claimed today"
-                    : "One free spin a day",
+            this.el("span", "h", "Not live yet",
                 { style: { "--z": "1.8em" } }),
-            this.el("span", "t m", claimed
-                ? "Come back tomorrow for the next spin."
-                : "Coins or a win box. No purchase needed."),
+            this.el("span", "t m",
+                "The daily spin is not live yet and " +
+                "nothing is paid out here. It will open " +
+                "when its prizes are set."),
             this.state().streak
                 ? this.el("span", "t sm lm",
                     this.state().streak)
-                : null
+                : null,
         ], {
             style: { "--g": ".4em", minHeight: "5.4em" }
         });
@@ -2328,7 +2332,7 @@ export default class ProtoPopups {
             resultEl
         ], { style: { "--g": ".8em" } });
         const spinButton = this.btn(
-            claimed ? "Come back tomorrow" : "Spin",
+            "Coming soon",
             async () => {
                 if (claimed) return;
                 spinButton.disabled = true;
@@ -2358,7 +2362,7 @@ export default class ProtoPopups {
                     this.ctx.refreshHome?.();
                     this.refresh();
                 }, wait);
-            }, "l w xl", { disabled: claimed });
+            }, "l w xl", { disabled: true });
         return { body, foot: spinButton };
     }
 

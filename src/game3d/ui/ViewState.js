@@ -113,7 +113,21 @@ export const VIEW = Object.freeze({
     // Reachable only via the drawer entry main3d reveals
     // after the server confirms the platform-admin role;
     // the server remains the authority either way.
-    ADMIN_REPORTS: "ADMIN_REPORTS"
+    ADMIN_REPORTS: "ADMIN_REPORTS",
+
+    // Step 213 (design artboards 90-103, "Trust and coming
+    // back"): dedicated pages behind Profile (Your game,
+    // All matches) and Settings (Help, Add to Home Screen),
+    // plus Report a problem from Help. Reachable only from
+    // those pages, like PROFILE; backing out returns to the
+    // page that opened them. The reconnect overlay is NOT a
+    // view - it layers over VIEW.MATCH like the in-match
+    // bracket, so it is never registered here.
+    YOUR_GAME: "YOUR_GAME",
+    MATCH_HISTORY: "MATCH_HISTORY",
+    REPORT_PROBLEM: "REPORT_PROBLEM",
+    HELP: "HELP",
+    ADD_TO_HOME: "ADD_TO_HOME"
 });
 
 /** True for a name that is one of the known views. */

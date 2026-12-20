@@ -134,6 +134,15 @@ import {
     STAKE_TIERS
 } from "../match/StakeConfig.js";
 import InstallPrompt from "./ui/InstallPrompt.js";
+// Step 213 (design artboards 90-103): Your game, Match
+// history, Report a problem, Help, Add to Home Screen and
+// the reconnect overlay. Display + intent only; the server
+// owns every figure and the report store.
+import {
+    MatchHistoryView, YourGameView, ReportProblemView,
+    HelpView, AddToHomeView, ReconnectOverlay
+} from "./ui/TrustViews.js";
+import SupportClient from "../network/SupportClient.js";
 import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
 import AccountClient from "../network/AccountClient.js";
 import ForgotPasswordView from "./ui/ForgotPasswordView.js";
@@ -1105,6 +1114,13 @@ let pendingMatchId = null;
 let liveMatchCard = null;
 let heldLiveMatch = null;
 
+// Step 213 reconnect overlay: a layer over VIEW.MATCH, never
+// a ViewState entry (registering it would hide the table).
+// Built by boot(); the socket listeners in
+// bindTerminalReturn() reach it through here and no-op
+// until it exists.
+let reconnectOverlay = null;
+
 // The AppShell, once boot() has built it. startNetworkMatch runs
 // from a socket event that can arrive before boot() finishes, so
 // it is reached through this rather than closed over.
@@ -1853,7 +1869,63 @@ function bindTerminalReturn() {
 
     });
 
+    // ---- STEP 213 RECONNECT OVERLAY ----
+    // Self: the socket itself dropped while a match is on
+    // screen (socket.io keeps retrying; "connect" is the
+    // return). No deadline is known on this side - the
+    // server's grace clock is not sent to the player who
+    // dropped - so the card shows the 120s window in words
+    // and no countdown. The lobby LiveMatchCard keeps the
+    // one real deadline (match:liveMatch) as before.
+    network.socket.on("disconnect", () => {
+        if (reconnectOverlay && network.matchId &&
+            viewState &&
+            viewState.getCurrentView() === VIEW.MATCH) {
+            reconnectOverlay.showSelf();
+        }
+    });
+
+    network.socket.on("connect", () => {
+        if (reconnectOverlay &&
+            reconnectOverlay.variant === "self") {
+            reconnectOverlay.hide();
+        }
+    });
+
+    // Opponent: pool:playerDisconnected is the server's real
+    // notice ({matchId, playerId} - no deadline, no name).
+    // The name comes from the match roster, masked for
+    // match context (decision #12). There is no
+    // player-reconnected event, so the card clears on the
+    // next match activity that proves the opponent is back
+    // (a shot result or a turn change) and on any terminal
+    // event below.
+    network.socket.on("pool:playerDisconnected", (payload) => {
+        if (!reconnectOverlay || !payload ||
+            payload.matchId !== network.matchId ||
+            !payload.playerId ||
+            payload.playerId === AuthClient.userId ||
+            watching) {
+            return;
+        }
+        const name = matchUsername(payload.playerId);
+        reconnectOverlay.showOpponent({
+            name: name ? maskUsername(name) : null
+        });
+    });
+
+    for (const event of ["pool:shotResult", "pool:turnChanged"]) {
+        network.socket.on(event, () => {
+            if (reconnectOverlay &&
+                reconnectOverlay.variant === "opponent") {
+                reconnectOverlay.hide();
+            }
+        });
+    }
+
     network.socket.on("pool:gameOver", (payload) => {
+
+        if (reconnectOverlay) reconnectOverlay.hide();
 
         // A match this client was only WATCHING ends on the
         // spectator result card (§9): who won and the two masked
@@ -1985,6 +2057,8 @@ function bindTerminalReturn() {
     // A void has no winner, so there is no result to show. This
     // deliberately goes straight to the lobby.
     network.socket.on("pool:matchVoided", (payload) => {
+
+        if (reconnectOverlay) reconnectOverlay.hide();
 
         if (watching) {
 
@@ -2941,6 +3015,10 @@ async function boot() {
             doc: document,
             client: ChatClient
         });
+        // Step 213 pages are built below with the profile;
+        // this slot is filled there. Settings rows and Help
+        // links reach them through openTrustPage either way.
+        let openStep213Page = null;
         const openTrustPage = async (id) => {
             if (id === "fair-play") { fairPlay.open(); return; }
             if (id === "muted") { mutedBlocked.open(); return; }
@@ -2948,7 +3026,9 @@ async function boot() {
                 viewState.show(VIEW.WALLET);
                 await walletPanel.load();
                 walletPanel.openLimits();
+                return;
             }
+            if (openStep213Page) openStep213Page(id);
         };
 
         const lobbyView = new LobbyView({
@@ -3103,6 +3183,108 @@ async function boot() {
                 }
             }
         });
+
+        // ---- STEP 213 TRUST PAGES ----
+        // Your game / Match history read ProfileClient;
+        // Report a problem writes through SupportClient
+        // (a class or a singleton, whichever the client
+        // module exports - both shapes are honoured).
+        // Back targets follow the page that opened them:
+        // profile for Your game / All matches, settings for
+        // Help / Add to Home Screen, help for Report.
+        const supportClient = typeof SupportClient === "function"
+            ? new SupportClient() : SupportClient;
+        const trustBack = {
+            [VIEW.YOUR_GAME]: VIEW.PROFILE,
+            [VIEW.MATCH_HISTORY]: VIEW.PROFILE,
+            [VIEW.REPORT_PROBLEM]: VIEW.HELP,
+            [VIEW.HELP]: VIEW.SETTINGS,
+            [VIEW.ADD_TO_HOME]: VIEW.SETTINGS
+        };
+        const trustWallet = () => {
+            if (typeof lobbyView.onNavigate === "function") {
+                lobbyView.onNavigate("wallet");
+            }
+        };
+        const yourGameView = new YourGameView({
+            profileClient: ProfileClient,
+            onBack: () => viewState.show(trustBack[VIEW.YOUR_GAME]),
+            onWallet: trustWallet,
+            onNavigate: (id) => {
+                if (id === "practice") {
+                    viewState.show(VIEW.LOBBY);
+                    lobbyView.openPractice();
+                    return;
+                }
+                if (openStep213Page) {
+                    openStep213Page(id, VIEW.YOUR_GAME);
+                }
+            }
+        });
+        const matchHistoryView = new MatchHistoryView({
+            profileClient: ProfileClient,
+            onBack: () =>
+                viewState.show(trustBack[VIEW.MATCH_HISTORY]),
+            onWallet: trustWallet,
+            onReplay: () => lobbyView.onNavigate("replays"),
+            onReport: (match) => {
+                reportProblemView.setMatchContext(match);
+                if (openStep213Page) {
+                    openStep213Page("report",
+                        VIEW.MATCH_HISTORY);
+                }
+            }
+        });
+        const reportProblemView = new ReportProblemView({
+            supportClient,
+            onBack: () =>
+                viewState.show(trustBack[VIEW.REPORT_PROBLEM]),
+            onWallet: trustWallet
+        });
+        const helpView = new HelpView({
+            onBack: () => viewState.show(trustBack[VIEW.HELP]),
+            onWallet: trustWallet,
+            onNavigate: (id) => {
+                if ((id === "report" || id === "add-to-home") &&
+                    openStep213Page) {
+                    openStep213Page(id, VIEW.HELP);
+                } else {
+                    openTrustPage(id);
+                }
+            }
+        });
+        const addToHomeView = new AddToHomeView({
+            onBack: () =>
+                viewState.show(trustBack[VIEW.ADD_TO_HOME]),
+            onWallet: trustWallet
+        });
+        reconnectOverlay = new ReconnectOverlay({
+            document
+        });
+
+        openStep213Page = (id, origin = null) => {
+            const open = (view, refresh) => {
+                if (origin) trustBack[view] = origin;
+                viewState.show(view);
+                if (refresh) refresh();
+            };
+            if (id === "your-game") {
+                open(VIEW.YOUR_GAME,
+                    () => yourGameView.refresh());
+            } else if (id === "match-history") {
+                open(VIEW.MATCH_HISTORY,
+                    () => matchHistoryView.refresh());
+            } else if (id === "report" ||
+                id === "report-problem") {
+                open(VIEW.REPORT_PROBLEM,
+                    () => reportProblemView.refresh());
+            } else if (id === "help") {
+                open(VIEW.HELP, () => helpView.refresh());
+            } else if (id === "add-to-home") {
+                open(VIEW.ADD_TO_HOME,
+                    () => addToHomeView.refresh());
+            }
+        };
 
         const leaderboardView = new LeaderboardView({
             profileClient: ProfileClient,
@@ -3443,7 +3625,14 @@ async function boot() {
         settingsView = new SettingsView({
             onChange: (patch) => changePreference(patch),
             onBack: () => viewState.show(VIEW.LOBBY),
-            onNavigateTrust: (id) => openTrustPage(id)
+            onNavigateTrust: (id) => {
+                if ((id === "help" || id === "add-to-home") &&
+                    openStep213Page) {
+                    openStep213Page(id, VIEW.SETTINGS);
+                } else {
+                    openTrustPage(id);
+                }
+            }
         });
 
         const settingsPage = document.createElement("div");
@@ -4145,6 +4334,14 @@ async function boot() {
         });
 
         profileView.mount(container);
+        // Step 213 trust pages + the reconnect layer over
+        // the table (mounted, never registered as a view).
+        yourGameView.mount(container);
+        matchHistoryView.mount(container);
+        reportProblemView.mount(container);
+        helpView.mount(container);
+        addToHomeView.mount(container);
+        reconnectOverlay.mount(container);
         leaderboardView.mount(container);
         friendsView.mount(container);
         spectatorResultView.mount(container);
@@ -4294,6 +4491,14 @@ async function boot() {
         viewState.register(VIEW.MATCH, matchEl);
         viewState.register(VIEW.RESULT, matchResultView.element);
         viewState.register(VIEW.PROFILE, profileView.element);
+        viewState.register(VIEW.YOUR_GAME, yourGameView.element);
+        viewState.register(
+            VIEW.MATCH_HISTORY, matchHistoryView.element);
+        viewState.register(
+            VIEW.REPORT_PROBLEM, reportProblemView.element);
+        viewState.register(VIEW.HELP, helpView.element);
+        viewState.register(
+            VIEW.ADD_TO_HOME, addToHomeView.element);
         viewState.register(VIEW.WALLET, walletPanel.mount(container));
         viewState.register(VIEW.SHOP, shopView.element);
         viewState.register(VIEW.VENUES, venuesView.element);
@@ -4470,6 +4675,20 @@ async function boot() {
                 return;
             }
 
+            // Step 213: profile doors + trust pages.
+            if (id === "your-game" || id === "match-history") {
+                if (openStep213Page) {
+                    openStep213Page(id, VIEW.PROFILE);
+                }
+                return;
+            }
+
+            if (id === "help" || id === "add-to-home" ||
+                id === "report" || id === "report-problem") {
+                if (openStep213Page) openStep213Page(id);
+                return;
+            }
+
             if (id === "settings") {
                 viewState.show(VIEW.SETTINGS);
                 applyEffectivePreferences();
@@ -4637,26 +4856,35 @@ async function boot() {
         // Wave 24-B: every sub-page shows the 5-entry bar;
         // only CLUBS/FRIENDS/SHOP light their own entry, the
         // rest are reached via MORE/drawer and light nothing.
+        // Step 213 tab bar: Leaderboard/Shop/raised PLAY/
+        // Clubs/Profile. Sub-pages map to "none" (bar shown,
+        // no tab current) so PLAY stays one tap away.
         const PAGE_OF_VIEW = {
-            [VIEW.PROFILE]: "more",
-            [VIEW.LEADERBOARD]: "more",
+            [VIEW.PROFILE]: "profile",
+            [VIEW.LEADERBOARD]: "leaderboard",
             [VIEW.WALLET]: "shop",
             [VIEW.SHOP]: "shop",
-            [VIEW.TOURNAMENT]: "more",
-            [VIEW.TOURNAMENT_DETAIL]: "more",
-            [VIEW.CHALLENGES]: "more",
-            [VIEW.FRIENDS]: "friends",
-            [VIEW.SEASONS]: "more",
+            [VIEW.TOURNAMENT]: "none",
+            [VIEW.TOURNAMENT_DETAIL]: "none",
+            [VIEW.CHALLENGES]: "none",
+            [VIEW.FRIENDS]: "none",
+            [VIEW.SEASONS]: "none",
             [VIEW.CLUBS]: "clubs",
-            [VIEW.REPLAYS]: "more",
-            [VIEW.COACH]: "more",
-            [VIEW.NOTIFICATIONS]: "more",
-            [VIEW.ADMIN_REPORTS]: "more",
-            [VIEW.AFFILIATE]: "more",
-            [VIEW.SETTINGS]: "more",
-            [VIEW.CHAT]: "more",
+            [VIEW.REPLAYS]: "none",
+            [VIEW.COACH]: "none",
+            [VIEW.NOTIFICATIONS]: "none",
+            [VIEW.ADMIN_REPORTS]: "none",
+            [VIEW.AFFILIATE]: "none",
+            [VIEW.SETTINGS]: "none",
+            [VIEW.YOUR_GAME]: "none",
+            [VIEW.MATCH_HISTORY]: "none",
+            [VIEW.REPORT_PROBLEM]: "none",
+            [VIEW.HELP]: "none",
+            [VIEW.ADD_TO_HOME]: "none",
+            [VIEW.CHAT]: "none",
             [VIEW.VENUES]: "play"
         };
+
 
         // The menu replaces BACK TO LOBBY on these pages. The buttons
         // stay in the page (their handlers and tests are untouched)
@@ -4697,7 +4925,12 @@ async function boot() {
                 name !== VIEW.LOBBY && name !== VIEW.PROFILE &&
                 name !== VIEW.LEADERBOARD &&
                 name !== VIEW.WALLET && name !== VIEW.SHOP &&
-                name !== VIEW.SEASONS && name !== VIEW.VENUES);
+                name !== VIEW.SEASONS && name !== VIEW.VENUES &&
+                name !== VIEW.YOUR_GAME &&
+                name !== VIEW.MATCH_HISTORY &&
+                name !== VIEW.REPORT_PROBLEM &&
+                name !== VIEW.HELP &&
+                name !== VIEW.ADD_TO_HOME);
             if (name !== VIEW.LOGIN && name !== VIEW.MATCH) {
                 refreshHud();
             }
@@ -4879,6 +5112,10 @@ async function boot() {
         if (installPrompt.element) {
             lobbyView.mountBanner(installPrompt.element);
         }
+
+        // Step 213: the Add to Home Screen page plays the
+        // same one browser offer as the lobby card.
+        addToHomeView.setInstallPrompt(installPrompt);
 
         registerServiceWorker();
 

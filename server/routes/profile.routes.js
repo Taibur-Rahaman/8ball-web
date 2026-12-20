@@ -148,23 +148,32 @@ router.get("/me", authenticate, async (req, res) => {
 });
 
 // ------------------------------------------------------------
-// GET /api/profile/history
+// GET /api/profile/history?limit&offset
 // ------------------------------------------------------------
 //
 // The caller's OWN history only. There is deliberately no
 // :userId variant - one player's match record is not another
-// player's business, and the opponent name in each row is the
-// only cross-player detail exposed.
+// player's business, and the opponent name in each row (masked
+// first3+### unless an accepted friend, Step 213) is the only
+// cross-player detail exposed.
+//
+// Pagination (Step 213): limit/offset are clamped in the
+// service; the answer keeps `history` as the same array old
+// callers read, now beside total/hasMore/offset/limit so the
+// dedicated Match history screen can page honestly.
 
 router.get("/history", authenticate, async (req, res) => {
 
     try {
 
-        const history = await RankingService.getMatchHistory(
-            pool, req.userId, { limit: req.query.limit }
+        const page = await RankingService.getMatchHistory(
+            pool, req.userId, {
+                limit: req.query.limit,
+                offset: req.query.offset
+            }
         );
 
-        return res.json({ success: true, history });
+        return res.json({ success: true, ...page });
 
     } catch (error) {
 
@@ -172,6 +181,53 @@ router.get("/history", authenticate, async (req, res) => {
 
         return res.status(500).json({
             success: false, error: "HISTORY_UNAVAILABLE"
+        });
+
+    }
+
+});
+
+// ------------------------------------------------------------
+// GET /api/profile/your-game
+// ------------------------------------------------------------
+//
+// The caller's OWN aggregates for the "Your game" screen
+// (Step 213): stored record, streaks, winnings, highest stake,
+// recent form from real finished matches, plus (group 2) the
+// last-30-days shot aggregates with prior-window deltas,
+// worth-practising and today's matches/minutes/net from
+// recorded shots and the ledger (YourGameStatsService). Own
+// only - there is no :userId variant, and the subject is the
+// token's, never a query or body value. Nulls where there is
+// no data yet (the service decides; nothing is estimated
+// here).
+//
+// Declared BEFORE /:userId or Express would match "your-game"
+// as a user id.
+
+router.get("/your-game", authenticate, async (req, res) => {
+
+    try {
+
+        const yourGame = await RankingService.getYourGame(
+            pool, req.userId
+        );
+
+        if (!yourGame) {
+            return res.status(404).json({
+                success: false, error: "PROFILE_NOT_FOUND"
+            });
+        }
+
+        return res.json({ success: true, yourGame });
+
+    } catch (error) {
+
+        console.error(
+            "[profile] your-game failed:", error.message);
+
+        return res.status(500).json({
+            success: false, error: "YOUR_GAME_UNAVAILABLE"
         });
 
     }

@@ -112,9 +112,8 @@ export default class ShopView {
         setVar(this.soonTitleEl, "--z", "1.9em");
         const soonLine = el("span", "t sm m f1",
             "USDT deposits are not open yet, so there is " +
-            "nothing to buy with real money here. Coins are " +
-            "free - earn them by playing and from daily " +
-            "rewards - and cues can be browsed and equipped.");
+            "nothing to buy with real money here. Cues can " +
+            "be browsed and equipped.");
         soon.append(this.soonTitleEl, soonLine);
         body.appendChild(soon);
 

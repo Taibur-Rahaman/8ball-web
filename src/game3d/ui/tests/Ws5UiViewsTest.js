@@ -1034,7 +1034,7 @@ section("G. wiring: views, menus, main3d");
     // drawer destinations with icons.
     check("G3 bar carries CLUBS; all three keep their icons",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-            "play,clubs,friends,shop,more" &&
+            "leaderboard,shop,play,clubs,profile" &&
         ["seasons", "clubs", "replays"].every((id) =>
             typeof NAV_ICONS[id] === "string" &&
             NAV_ICONS[id].startsWith("<svg")));
@@ -1096,9 +1096,9 @@ section("G. wiring: views, menus, main3d");
 
     check("G9 the bottom menu shows on their pages, and their " +
         "BACK TO LOBBY buttons are hidden like the other pages",
-        /\[VIEW\.SEASONS\]: "more",/.test(main) &&
+        /\[VIEW\.SEASONS\]: "none",/.test(main) &&
         /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
-        /\[VIEW\.REPLAYS\]: "more"/.test(main) &&
+        /\[VIEW\.REPLAYS\]: "none"/.test(main) &&
         /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView, venuesView\]\)/.test(main));
 
     // 2026-12-15: registration without mounting shipped these

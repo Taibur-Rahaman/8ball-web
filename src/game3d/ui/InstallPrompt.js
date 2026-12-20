@@ -280,6 +280,32 @@ export default class InstallPrompt {
 
     }
 
+    /**
+     * True once this device has the app: running as one now,
+     * or installed earlier (the note appinstalled leaves).
+     * Step 213: the Add to Home Screen page reads this for
+     * its already-installed state.
+     */
+    get installed() {
+        return runningAsApp(this.win, this.nav) ||
+            safeGet(this.storage, INSTALLED_KEY) === "1";
+    }
+
+    /**
+     * Plays the browser's install offer, for the Add to Home
+     * Screen page's INSTALL button (Step 213). Same one-shot
+     * offer the lobby card plays; resolves the outcome
+     * ("accepted" / "dismissed") or null when there is no
+     * offer to play. iOS has no offer - the page shows the
+     * Share steps instead and never calls this there.
+     */
+    install() {
+        if (this.mode !== "prompt") {
+            return Promise.resolve(null);
+        }
+        return this._go();
+    }
+
     /** "Not now": hidden on this device for INSTALL_SNOOZE_DAYS. */
     snooze() {
         safeSet(this.storage, SNOOZE_KEY, String(this.now()));

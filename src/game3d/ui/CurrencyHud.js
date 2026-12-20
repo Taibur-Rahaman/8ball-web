@@ -132,6 +132,10 @@ export default class CurrencyHud {
         this.coinsButton = coins.button;
         this.coinsButton.className += " p3d-chud__chip--coins";
         this.coinsEl = coins.amount;
+        // Step 213: coins hidden everywhere (ledger dormant).
+        this.coinsButton.style.display = "none";
+        this.coinsButton.setAttribute?.("aria-hidden", "true");
+        this.coinsButton.tabIndex = -1;
 
         this.badgeEl = el("span",
             "bdg p3d-chud__badge p3d-chud__badge--hidden", "");

@@ -582,9 +582,10 @@ lobby.drawer.close();
     pop.closeAll();
     pop.open("collect");
     await tick(); await tick();
-    check("G9 collect wheel segments, no promised amount",
+    check("G9 collect honest not-live, no promised amount",
         allText(pop.element).includes("Daily spin") &&
-        allText(pop.element).includes("One free spin"));
+        allText(pop.element).includes("Not live yet") &&
+        allText(pop.element).includes("nothing is paid out"));
     pop.closeAll();
     pop.open("timed", 1);
     check("G10 timed win box honest not-live",

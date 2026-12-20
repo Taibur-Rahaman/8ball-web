@@ -76,6 +76,7 @@ import {
 import { registerClubChatSocket }
     from "./socket/clubChatSocket.js";
 import { createFairPlayRouter } from "./routes/fairplay.routes.js";
+import { createSupportRouter } from "./routes/support.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
 import { findEmote, emoteAllowed, MATCH_CHAT_MAX_BODY } from "../shared/constants/Emotes.js";
 import { areMatchChatRelated, matchFreeTextAllowed } from "./services/MatchChatPolicy.js";
@@ -2608,6 +2609,12 @@ app.use("/api/challenges", createChallengeRouter({
 // seated in. Reports are read by staff through /api/admin; this
 // router only receives them.
 app.use("/api/fairplay", createFairPlayRouter());
+
+// Report a problem (Step 213): a signed-in player files a
+// general problem report (match/payment/account/bug/other,
+// migration 079) and reads back their own. Filing moves no
+// money and reverses nothing - it is a message to staff.
+app.use("/api/support", createSupportRouter());
 
 // The weekly league and the daily streak (2026-12-08). Both give a
 // cue skin and nothing else; neither route reads or moves money.

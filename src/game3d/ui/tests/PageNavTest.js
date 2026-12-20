@@ -40,8 +40,9 @@ section("A. the menu");
     const nav = new PageNav({ icons: NAV_ICONS, onNavigate: (id) => went.push(id), onMore: () => { moreOpened += 1; }, document: makeDocument() });
 
     // Wave 24-B: five-entry bar; drawer carries the rest.
-    check("A1 five entries HOME/CLUBS/FRIENDS/SHOP/MORE, each with its icon",
-        PAGE_NAV_ITEMS.map((i) => i.id).join() === "play,clubs,friends,shop,more" &&
+    check("A1 tab bar Leaderboard/Shop/raised PLAY/Clubs/Profile, each with its icon",
+        PAGE_NAV_ITEMS.map((i) => i.id).join() === "leaderboard,shop,play,clubs,profile" &&
+        /p3d-pagenav__item--play/.test(nav.items.play.className) &&
         PAGE_NAV_ITEMS.every((i) => typeof NAV_ICONS[i.id] === "string" && NAV_ICONS[i.id].startsWith("<svg")));
     check("A2 hidden until a page asks for it", !/--show/.test(nav.element.className));
 
@@ -53,12 +54,18 @@ section("A. the menu");
 
     nav.items.clubs.click();
     nav.items.play.click();
-    nav.items.more.click();
-    check("A4 a tap asks to go there; MORE opens the drawer",
-        went.join() === "clubs,play" && moreOpened === 1);
+    nav.items.profile.click();
+    check("A4 a tap asks to go there; PLAY one tap from a tab",
+        went.join() === "clubs,play,profile" && moreOpened === 0);
+    nav.show("none");
+    check("A4b sub-page bar shown, no tab current, PLAY still taps",
+        nav.visible === true &&
+        !Object.values(nav.items).some((b) =>
+            /--current/.test(b.className)));
 
+    nav.show("shop");
     nav.items.shop.click();
-    check("A5 a tap on the page already open asks for nothing", went.length === 2);
+    check("A5 a tap on the page already open asks for nothing", went.length === 3);
 
     nav.show(null);
     check("A6 and it hides again (sign-in, searching, the table, the result)",

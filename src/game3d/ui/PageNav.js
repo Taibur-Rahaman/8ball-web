@@ -19,7 +19,7 @@
 const STYLE_ID = "pool3d-pagenav-style";
 
 /** The space a page keeps free at its bottom for the menu. */
-export const PAGE_NAV_HEIGHT = 54;
+export const PAGE_NAV_HEIGHT = 60;
 
 const CSS = `
 .p3d-pagenav {
@@ -61,6 +61,20 @@ const CSS = `
 .p3d-pagenav__icon svg { width: 100%; height: 100%; display: block; }
 .p3d-pagenav__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p3d-pagenav__item--current { color: #C6FF5A; cursor: default; }
+.p3d-pagenav__item--play { color: #0B0F05; }
+.p3d-pagenav__item--play .p3d-pagenav__icon {
+    width: 44px; height: 44px; margin-top: -22px;
+    padding: 9px; box-sizing: border-box;
+    background: #C6FF5A; color: #0B0F05;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px),
+        calc(100% - 10px) 100%, 0 100%, 0 10px);
+    filter: drop-shadow(0 4px 10px rgba(198,255,90,.35)); }
+.p3d-pagenav__item--play .p3d-pagenav__label {
+    color: #C6FF5A; font-size: 11px; }
+.p3d-pagenav__item--play::before { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .p3d-pagenav * { transition: none !important;
+        animation: none !important; } }
 .p3d-pagenav__item--current::before { background: #C6FF5A; }
 .p3d-pagenav__item--current .p3d-pagenav__icon { filter: drop-shadow(0 0 6px rgba(198, 255, 90, 0.45)); }
 .p3d-pagenav__item:focus-visible { outline: 2px solid #C6FF5A; outline-offset: -2px; border-radius: 8px; }
@@ -71,18 +85,18 @@ const CSS = `
 `;
 
 /**
- * Wave 24-B: the bottom bar is five entries, not thirteen.
- * HOME, CLUBS, FRIENDS, SHOP and MORE - MORE opens the
- * drawer (NavDrawer), which carries every destination the
- * old bar and rail reached. The currency HUD (CurrencyHud)
- * sits on top of these pages; this bar is the thumb row.
+ * Step 213 (Final design tab bar): Leaderboard / Shop /
+ * raised PLAY / Clubs / Profile. PLAY is one tap from
+ * every tab and from every sub-page (show("none") marks
+ * no tab current but keeps the bar). The drawer (NavDrawer)
+ * still carries the long tail via the home menu button.
  */
 export const PAGE_NAV_ITEMS = Object.freeze([
-    Object.freeze({ id: "play", label: "HOME" }),
-    Object.freeze({ id: "clubs", label: "CLUBS" }),
-    Object.freeze({ id: "friends", label: "FRIENDS" }),
+    Object.freeze({ id: "leaderboard", label: "LEADERBOARD" }),
     Object.freeze({ id: "shop", label: "SHOP" }),
-    Object.freeze({ id: "more", label: "MORE" })
+    Object.freeze({ id: "play", label: "PLAY" }),
+    Object.freeze({ id: "clubs", label: "CLUBS" }),
+    Object.freeze({ id: "profile", label: "PROFILE" })
 ]);
 
 function ensureStyle(doc) {
@@ -140,7 +154,9 @@ export default class PageNav {
             const button = doc.createElement("button");
 
             button.type = "button";
-            button.className = "p3d-pagenav__item";
+            button.className = "p3d-pagenav__item" +
+                (item.id === "play"
+                    ? " p3d-pagenav__item--play" : "");
 
             if (icons[item.id]) {
                 const icon = doc.createElement("span");
@@ -165,7 +181,8 @@ export default class PageNav {
                     }
                     return;
                 }
-                if (item.id !== this.current &&
+                if ((item.id === "play" ||
+                        item.id !== this.current) &&
                     typeof this.onNavigate === "function") {
                     this.onNavigate(item.id);
                 }
@@ -201,6 +218,8 @@ export default class PageNav {
             const on = id === this.current;
 
             button.className = "p3d-pagenav__item" +
+                (id === "play"
+                    ? " p3d-pagenav__item--play" : "") +
                 (on ? " p3d-pagenav__item--current" : "");
 
             if (on) {

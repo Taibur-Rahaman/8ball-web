@@ -54,9 +54,9 @@ console.log("\nWAVE 24-B HOME\n");
     check("A5 reachability map covers rail + hidden + lobby bits",
         REACHABILITY.length >= 25 &&
         REACHABILITY.every((r) => r.from && r.to));
-    check("A6 bottom bar is five entries",
+    check("A6 tab bar is Leaderboard/Shop/PLAY/Clubs/Profile",
         PAGE_NAV_ITEMS.map((i) => i.id).join() ===
-        "play,clubs,friends,shop,more");
+        "leaderboard,shop,play,clubs,profile");
     check("A7 every drawer/icon id has an icon drawing",
         [...drawerIds, ...HOME_ICON_ITEMS.map((i) => i.id)]
             .every((id) => typeof NAV_ICONS[id] === "string"));

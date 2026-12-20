@@ -370,6 +370,11 @@ export function protoPage(doc, options = {}) {
     const coinsAmount = pel(doc, "span", "am");
     const coinsText = pel(doc, "span", null, "—");
     coinsAmount.append(protoIcon(doc, "chip"), coinsText);
+    // Step 213: no coins anywhere in UI. The ledger/data
+    // path stays (setBalances still records it); the pill
+    // simply never shows. Top bar is USDT + lock/deposit.
+    coinsAmount.style.display = "none";
+    coinsAmount.setAttribute?.("aria-hidden", "true");
     walletButton.append(usdtAmount, coinsAmount);
     if (onWallet) {
         walletButton.addEventListener("click", onWallet);

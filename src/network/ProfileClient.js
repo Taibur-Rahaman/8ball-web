@@ -100,9 +100,47 @@ const ProfileClient = {
         return request(`/profile/${encodeURIComponent(userId)}`);
     },
 
-    /** The caller's own completed matches, newest first. */
-    getHistory(limit = 10) {
-        return request(`/profile/history?limit=${Number(limit) || 10}`);
+    /**
+     * The caller's own completed matches, newest first.
+     * Paginated (Step 213): the answer carries `history` as
+     * before, beside `total`, `hasMore`, `offset` and the
+     * clamped `limit` the server actually used. Opponent names
+     * arrive already masked (first3+###) unless the opponent is
+     * an accepted friend; `opponentMasked` on each row says
+     * which - nothing is masked here.
+     */
+    getHistory(limit = 10, offset = 0) {
+        return request(
+            `/profile/history?limit=${Number(limit) || 10}` +
+            `&offset=${Math.max(0, Math.trunc(Number(offset)) || 0)}`
+        );
+    },
+
+    /**
+     * The caller's own "Your game" aggregates (Step 213):
+     * record, win rate (null until a decided match), rating,
+     * level/xp, streaks, winnings, highest stake (null until
+     * one is recorded), recent form and last played. Every
+     * figure is the server's stored record; a null means "no
+     * data yet", to be shown as a dash, never as zero.
+     *
+     * Group 2 adds the last-30-days shot aggregates
+     * (windowDays, matchesInWindow, recordedMatchesInWindow,
+     * shotsInWindow, breaksInWindow, potRate, breakSuccess,
+     * longestRun, each rate/run null below the server's
+     * minimum sample), their deltas vs the prior 30 days
+     * (potRateDelta, breakSuccessDelta, longestRunDelta, null
+     * unless both windows are measured), worthPractising
+     * ({ area: "break"|"pot"|"run", value } or null), and
+     * today's summary (todayMatches, todayWins, todayLosses,
+     * todayMinutes - null when match timestamps cannot carry
+     * it - and todayNetUnits from the ledger, UTC day).
+     * avgShotTimeMs / avgShotTimeMsDelta are always null: no
+     * turn-start is recorded, so the server does not invent
+     * a shot time. Render nulls as dashes.
+     */
+    getYourGame() {
+        return request("/profile/your-game");
     },
 
     /**

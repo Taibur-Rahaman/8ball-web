@@ -983,6 +983,10 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     coinsPill.amount.className = "h";
     refs.coinsEl = coinsPill.amount;
     refs.coinsDemoEl = coinsPill.demo;
+    // Step 213: no coins in UI (data path dormant).
+    coinsPill.node.style.display = "none";
+    coinsPill.node.setAttribute?.("aria-hidden", "true");
+    refs.coinsPillEl = coinsPill.node;
 
     refs.settingsButton = el("button", "ib cut gr",
         [ic("gear", 3.2)], {
@@ -1252,6 +1256,11 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         ]),
         refs.venueTrack
     ]);
+    // Step 213: Home carries no venue strip - mode first,
+    // Play now opens the table cards (play-setup/venues).
+    ven.style.display = "none";
+    ven.setAttribute?.("aria-hidden", "true");
+    refs.venueStripEl = ven;
     const mid = el("section", "mid", [hrow, ven]);
 
     // ---- right rail ----

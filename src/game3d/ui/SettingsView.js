@@ -32,6 +32,9 @@
 //                 Fair play / Limits and time check / Muted and
 //                 blocked rows, reported through onNavigateTrust
 //                 and rendered only when wired - never dead rows.
+//   Help and app  (Step 213): Help / Add to Home Screen rows,
+//                 same onNavigateTrust door ("help" /
+//                 "add-to-home"), same never-dead rule.
 //
 // The view is display and intent only: it renders the
 // effective preferences it is handed and reports each change
@@ -151,6 +154,30 @@ const CSS = `
 .px .p3d-settings__switch::after { left:.3em; top:.3em; width:1.8em; height:1.8em; transform:none; background:var(--mu); }
 .px .p3d-settings__switch[aria-checked="true"] { background:var(--l4); border-color:var(--li); }
 .px .p3d-settings__switch[aria-checked="true"]::after { left:2.5em; background:var(--li); }
+
+/* Step 213 portrait scrolling: the page wrapper card had an
+   auto height, so on a tall portrait screen the card grew
+   past the viewport, the grid centred it, and the .pbd body
+   never scrolled - the last rows were unreachable. The card
+   is now exactly the page height and the body is the one
+   scroller; every row stays reachable by scrolling. */
+.p3d-settings-page .p3d-over__card {
+    width: min(880px, 100vw);
+    height: 100%;
+    max-height: 100%;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+}
+.px.p3d-settings { flex: 1 1 auto; width: 100%; }
+.px.p3d-settings .pbd {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.px .p3d-settings__trust { min-height: 44px; }
+.px .p3d-settings__label { white-space: normal; }
 `;
 
 function ensureStyle(doc) {
@@ -459,8 +486,17 @@ export default class SettingsView {
         // account links) are not rendered as dead controls.
         const grid = this._el("div", "gd2");
         grid.style = grid.style || {};
-        grid.style["--m"] = "32em";
-        grid.style["--g"] = "1.2em";
+        // Custom properties need setProperty in a real
+        // browser; bracket assignment is a silent no-op
+        // there and the grid squeezed into two narrow
+        // columns on portrait phones (Step 213 QA).
+        if (typeof grid.style.setProperty === "function") {
+            grid.style.setProperty("--m", "32em");
+            grid.style.setProperty("--g", "1.2em");
+        } else {
+            grid.style["--m"] = "32em";
+            grid.style["--g"] = "1.2em";
+        }
         grid.style.alignItems = "start";
 
         const byKey = {};
@@ -498,34 +534,48 @@ export default class SettingsView {
         ]));
         body.appendChild(grid);
 
-        // Prototype settings: "Safety and fair play" list.
+        // Prototype settings: "Safety and fair play" list,
+        // plus Step 213 "Help and app". Both render only
+        // when wired - never dead rows.
         if (typeof this.onNavigateTrust === "function") {
-            const rows = [];
-            for (const [id, label, hint] of [
+            const trustCard = (title, entries, cls) => {
+                const rows = [];
+                for (const [id, label, hint] of entries) {
+                    const row = this._el("button",
+                        "li p3d-settings__trust " +
+                        `p3d-settings__trust-${id}`);
+                    row.type = "button";
+                    row.setAttribute("data-trust", id);
+                    const words = this._el("span",
+                        "c f1 p3d-settings__words");
+                    words.appendChild(this._el(
+                        "span", "nm p3d-settings__label", label));
+                    words.appendChild(this._el(
+                        "span", "t sm m p3d-settings__hint", hint));
+                    row.append(words,
+                        this._el("span", null, "\u203a"));
+                    row.addEventListener("click",
+                        () => this.onNavigateTrust(id));
+                    this._controls[`trust-${id}`] = row;
+                    rows.push(row);
+                }
+                const card = this._card(title, rows);
+                card.className += ` ${cls}`;
+                return card;
+            };
+            body.appendChild(trustCard("Safety and fair play", [
                 ["fair-play", "Fair play", "How a match is decided"],
                 ["limits", "Limits and time check",
                     "Deposit limit, breaks, time check"],
                 ["muted", "Muted and blocked",
                     "People you muted or blocked"]
-            ]) {
-                const row = this._el("button",
-                    `li p3d-settings__trust p3d-settings__trust-${id}`);
-                row.type = "button";
-                row.setAttribute("data-trust", id);
-                const words = this._el("span", "c f1 p3d-settings__words");
-                words.appendChild(this._el(
-                    "span", "nm p3d-settings__label", label));
-                words.appendChild(this._el(
-                    "span", "t sm m p3d-settings__hint", hint));
-                row.append(words, this._el("span", null, "\u203a"));
-                row.addEventListener("click",
-                    () => this.onNavigateTrust(id));
-                this._controls[`trust-${id}`] = row;
-                rows.push(row);
-            }
-            const safety = this._card("Safety and fair play", rows);
-            safety.className += " p3d-settings__safety";
-            body.appendChild(safety);
+            ], "p3d-settings__safety"));
+            body.appendChild(trustCard("Help and app", [
+                ["help", "Help",
+                    "Fair play, limits and reporting"],
+                ["add-to-home", "Add to Home Screen",
+                    "Play full screen from your home screen"]
+            ], "p3d-settings__help-app"));
         }
 
         body.appendChild(this._el(

@@ -3,6 +3,7 @@ import XpSystem from "../../src/ranking/XpSystem.js";
 import RankManager from "../../src/ranking/RankManager.js";
 import { recordMatchResults } from "./SkillPointService.js";
 import { starUsername } from "../../shared/identity/starUsername.js";
+import { maskUsername } from "../../shared/identity/maskUsername.js";
 import {
     PARTNER_BADGE_LABEL
 } from "../../shared/identity/partnerBadge.js";
@@ -11,6 +12,7 @@ import { readLevelTierConfig }
     from "./PlatformConfigService.js";
 import { playerTierLabel }
     from "../../shared/tiers/playerTier.js";
+import { yourGameStats } from "./YourGameStatsService.js";
 
 // ============================================================
 // RANKING SERVICE - server authoritative
@@ -141,6 +143,44 @@ function accountTypeFilter(alias = "") {
 /** The sort a request gets: whitelisted, "rating" by default. */
 export function normalizeLeaderboardSort(sort) {
     return LEADERBOARD_SORTS.includes(sort) ? sort : "rating";
+}
+
+/**
+ * Deepest history page a request may ask for (Step 213). The
+ * offset is clamped, never trusted: a garbled or negative value
+ * reads as the first page, and an absurd one stops here rather
+ * than asking Postgres to skip a billion rows.
+ */
+export const MAX_HISTORY_OFFSET = 100000;
+
+/**
+ * History page size: the pre-pagination clamp, unchanged -
+ * garbled/zero reads as the default, negatives pin to 1, and
+ * nothing exceeds MAX_PAGE_SIZE however large the ask.
+ */
+export function normalizeHistoryLimit(value) {
+
+    const n = Math.trunc(Number(value));
+
+    if (!Number.isFinite(n) || n === 0) {
+        return DEFAULT_PAGE_SIZE;
+    }
+
+    return Math.min(MAX_PAGE_SIZE, Math.max(1, n));
+
+}
+
+/** History offset: garbled/negative reads as 0, capped above. */
+export function normalizeHistoryOffset(value) {
+
+    const n = Math.trunc(Number(value));
+
+    if (!Number.isFinite(n) || n <= 0) {
+        return 0;
+    }
+
+    return Math.min(MAX_HISTORY_OFFSET, n);
+
 }
 
 /**
@@ -770,36 +810,52 @@ export default class RankingService {
     }
 
     /**
-     * A player's completed matches, newest first.
+     * A page of a player's completed matches, newest first
+     * (Step 213: pagination + opponent masking).
      *
      * Joined to the opponent for a display name. Deliberately
      * exposes no escrow id, no transaction id, no wallet figure
      * and no internal status beyond the result.
+     *
+     * ---- pagination ----
+     * limit/offset are clamped here (normalizeHistoryLimit /
+     * normalizeHistoryOffset), never trusted from the query
+     * string. total counts the same joined rows the page query
+     * can return, so hasMore agrees with the pages a caller can
+     * actually walk; the m.id tie-break keeps page boundaries
+     * stable when two matches share a finished_at.
+     *
+     * ---- opponent names ----
+     * The opponent was shown full here before Step 213. The
+     * history screen is a record of matches against that
+     * opponent, so the in-match form now applies: first three
+     * characters + "###" (maskUsername, decision 12's shape),
+     * UNLESS the opponent is an accepted friend (or, defensively,
+     * the player themself) - the same full-name rule the
+     * leaderboard uses, via the same _friendIds lookup, whose
+     * failure masks everyone: the privacy-safe direction.
+     * opponentMasked says which happened, so the client never
+     * has to guess (or mask again).
+     *
+     * @returns {Promise<{history: object[], total: number,
+     *   hasMore: boolean, offset: number, limit: number}>}
+     *   history is the same row shape as before Step 213, plus
+     *   opponentMasked; old HTTP callers still read it as the
+     *   `history` array, now beside total/hasMore/offset/limit.
      */
-    static async getMatchHistory(db, userId, { limit = 20 } = {}) {
+    static async getMatchHistory(db, userId, { limit, offset } = {}) {
+
+        const size = normalizeHistoryLimit(limit);
+        const start = normalizeHistoryOffset(offset);
 
         if (typeof userId !== "string" || !userId) {
-            return [];
+            return {
+                history: [], total: 0, hasMore: false,
+                offset: start, limit: size
+            };
         }
 
-        const size = Math.min(
-            MAX_PAGE_SIZE,
-            Math.max(1, Math.trunc(Number(limit)) || DEFAULT_PAGE_SIZE)
-        );
-
-        const result = await db.query(
-            `
-            SELECT
-                m.id,
-                m.entry_fee,
-                m.pot_amount,
-                m.finished_at,
-                m.winner_id,
-                mp.rating_before,
-                mp.rating_after,
-                mp.xp_awarded,
-                opponent.username AS opponent_username,
-                opponent_mp.user_id AS opponent_id
+        const fromWhere = `
             FROM match_players mp
             JOIN matches m ON m.id = mp.match_id
             LEFT JOIN match_players opponent_mp
@@ -809,29 +865,184 @@ export default class RankingService {
                 ON opponent.id = opponent_mp.user_id
             WHERE mp.user_id = $1
             AND m.status = 'FINISHED'
-            ORDER BY m.finished_at DESC NULLS LAST
-            LIMIT $2
+        `;
+
+        const [counted, result, friendIds] = await Promise.all([
+            db.query(
+                `SELECT COUNT(*)::bigint AS total ${fromWhere}`,
+                [userId]
+            ),
+            db.query(
+                `
+                SELECT
+                    m.id,
+                    m.entry_fee,
+                    m.pot_amount,
+                    m.finished_at,
+                    m.winner_id,
+                    mp.rating_before,
+                    mp.rating_after,
+                    mp.xp_awarded,
+                    opponent.username AS opponent_username,
+                    opponent_mp.user_id AS opponent_id
+                ${fromWhere}
+                ORDER BY m.finished_at DESC NULLS LAST, m.id DESC
+                LIMIT $2 OFFSET $3
+                `,
+                [userId, size, start]
+            ),
+            RankingService._friendIds(db, userId)
+        ]);
+
+        const total = Number(counted.rows[0]?.total || 0);
+
+        const history = result.rows.map((row) => {
+
+            const full = Boolean(row.opponent_id) &&
+                (row.opponent_id === userId ||
+                    friendIds.has(row.opponent_id));
+
+            const name = row.opponent_username || "Unknown";
+
+            return {
+                matchId: row.id,
+                playedAt: row.finished_at,
+                opponent: full
+                    ? name
+                    : (maskUsername(name) || "Unknown"),
+                opponentMasked: !full && Boolean(row.opponent_username),
+                opponentId: row.opponent_id || null,
+                won: row.winner_id === userId,
+                entryFeeUnits: Number(row.entry_fee),
+                potUnits: Number(row.pot_amount),
+                ratingBefore: row.rating_before,
+                ratingAfter: row.rating_after,
+                ratingDelta:
+                    Number.isInteger(row.rating_after) &&
+                    Number.isInteger(row.rating_before)
+                        ? row.rating_after - row.rating_before
+                        : null,
+                xpAwarded: row.xp_awarded
+            };
+
+        });
+
+        return {
+            history,
+            total,
+            hasMore: start + history.length < total,
+            offset: start,
+            limit: size
+        };
+
+    }
+
+    /**
+     * The "Your game" aggregates for the caller's OWN record
+     * (Step 213). Real stored columns only - wins, losses,
+     * matches_played, streaks, total_winnings, highest_stake,
+     * rating, level, exp - plus recent form and last-played
+     * read from real FINISHED matches. Nothing is estimated:
+     * where there is no data the answer is null (winRate with
+     * no decided match, highestStakeUnits with no stake ever
+     * recorded, lastPlayedAt with no finished match), never a
+     * fabricated zero presented as a record. A finished match
+     * with no winner (a draw) counts for lastPlayedAt but is
+     * neither a W nor an L in recentForm.
+     *
+     * Step 213 group 2 adds, additively, the last-30-days shot
+     * aggregates with prior-window deltas, worth-practising
+     * and today's summary from YourGameStatsService (recorded
+     * shots in match_shot_records; null below a minimum sample
+     * and for avgShotTimeMs, which no record supports). The
+     * fields above are unchanged.
+     *
+     * @returns {Promise<object|null>} null when no such user
+     */
+    static async getYourGame(db, userId, now = new Date()) {
+
+        if (typeof userId !== "string" || !userId) {
+            return null;
+        }
+
+        const user = await db.query(
+            `
+            SELECT wins, losses, matches_played,
+                   current_streak, best_streak,
+                   total_winnings, highest_stake,
+                   rating, level, exp
+            FROM users
+            WHERE id = $1
             `,
-            [userId, size]
+            [userId]
         );
 
-        return result.rows.map((row) => ({
-            matchId: row.id,
-            playedAt: row.finished_at,
-            opponent: row.opponent_username || "Unknown",
-            opponentId: row.opponent_id || null,
-            won: row.winner_id === userId,
-            entryFeeUnits: Number(row.entry_fee),
-            potUnits: Number(row.pot_amount),
-            ratingBefore: row.rating_before,
-            ratingAfter: row.rating_after,
-            ratingDelta:
-                Number.isInteger(row.rating_after) &&
-                Number.isInteger(row.rating_before)
-                    ? row.rating_after - row.rating_before
-                    : null,
-            xpAwarded: row.xp_awarded
-        }));
+        if (!user.rows.length) {
+            return null;
+        }
+
+        const row = user.rows[0];
+
+        const [form, last] = await Promise.all([
+            db.query(
+                `
+                SELECT m.winner_id
+                FROM match_players mp
+                JOIN matches m ON m.id = mp.match_id
+                WHERE mp.user_id = $1
+                AND m.status = 'FINISHED'
+                AND m.winner_id IS NOT NULL
+                ORDER BY m.finished_at DESC NULLS LAST, m.id DESC
+                LIMIT 10
+                `,
+                [userId]
+            ),
+            db.query(
+                `
+                SELECT MAX(m.finished_at) AS last_played_at
+                FROM match_players mp
+                JOIN matches m ON m.id = mp.match_id
+                WHERE mp.user_id = $1
+                AND m.status = 'FINISHED'
+                `,
+                [userId]
+            )
+        ]);
+
+        const wins = Number(row.wins || 0);
+        const losses = Number(row.losses || 0);
+        const decided = wins + losses;
+        const xp = Number(row.exp || 0);
+        const highestStake = Number(row.highest_stake || 0);
+        const lastPlayedAt = last.rows[0]?.last_played_at || null;
+
+        const stats = await yourGameStats(db, userId, now);
+
+        return {
+            matchesPlayed: Number(row.matches_played || 0),
+            wins,
+            losses,
+            winRate: decided > 0
+                ? Math.round((wins / decided) * 10000) / 10000
+                : null,
+            rating: Number(row.rating || 0),
+            level: Number.isInteger(row.level)
+                ? row.level
+                : XpSystem.levelForXp(xp),
+            xp,
+            currentStreak: Number(row.current_streak || 0),
+            bestStreak: Number(row.best_streak || 0),
+            totalWinningsUnits: Number(row.total_winnings || 0),
+            highestStakeUnits: highestStake > 0
+                ? highestStake
+                : null,
+            recentForm: form.rows.map((r) =>
+                r.winner_id === userId ? "W" : "L"),
+            lastPlayedAt: lastPlayedAt instanceof Date
+                ? lastPlayedAt.toISOString()
+                : lastPlayedAt,
+            ...stats
+        };
 
     }
 

@@ -777,7 +777,10 @@ section("memory: history shows challenge win-rate and streak");
             players.some((p) => p.user_id === bob &&
                 p.rating_before === 1000 && p.rating_after === 984),
             JSON.stringify(players));
-        const history = await RankingService.getMatchHistory(pool, alice);
+        // Step 213: getMatchHistory returns a page object;
+        // the rows live on .history beside total/hasMore.
+        const { history } =
+            await RankingService.getMatchHistory(pool, alice);
         const row = history.find((h) => h.matchId === matchId);
         check("D8 match history shows the challenge with +16",
             Boolean(row) && row.won === true &&

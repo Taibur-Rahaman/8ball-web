@@ -2344,6 +2344,7 @@ export default class LobbyView {
         shopWrap.append(this.shopButton, this.depositButton);
         this.coinsButton.setAttribute?.(
             "data-action", "wallet");
+        this.coinsButton.style.display = "none"; // Step 213 coins hidden
         wallet.append(shopWrap, block, this.coinsButton);
         this.navEls.shop = this.shopButton;
 
@@ -4821,6 +4822,13 @@ export default class LobbyView {
             .includes("p3d-lobby__special--show");
         this.specialEl.className = "p3d-lobby__special" +
             (open ? "" : " p3d-lobby__special--show");
+    }
+
+    /** Step 213: Your game PRACTICE lands here. */
+    openPractice() {
+        if (this.protoPopups) {
+            this.protoPopups.open("practice");
+        }
     }
 
     openPlaySpecial() {

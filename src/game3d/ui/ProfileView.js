@@ -740,6 +740,12 @@ export default class ProfileView {
         const right = el("div", "c");
         left.appendChild(this._buildIdentity(p));
         right.appendChild(this._buildStats(p));
+        // Step 213: the dedicated Your game / All matches
+        // pages (design artboards 90-103). Rendered only
+        // when navigation is wired - never dead buttons.
+        if (typeof this.onNavigate === "function") {
+            right.appendChild(this._buildTrustButtons());
+        }
         right.appendChild(this._buildHistory());
         two.append(left, right);
         this.bodyEl.appendChild(two);
@@ -1427,6 +1433,32 @@ export default class ProfileView {
         section.appendChild(grid);
 
         return section;
+
+    }
+
+    /** Step 213 doors to the Your game / All matches pages. */
+    _buildTrustButtons() {
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const row = el("div", "r p3d-profile__trust");
+        this.trustButtons = {};
+        for (const [id, label, cls] of [
+            ["your-game", "Your game", ""],
+            ["match-history", "All matches", "q"]
+        ]) {
+            const button = el("button",
+                `b s ${cls} p3d-profile__${id}`.replace(/\s+/g, " "),
+                label);
+            button.type = "button";
+            button.setAttribute("data-nav", id);
+            button.style.minHeight = "44px";
+            button.style.flex = "1 1 0";
+            button.addEventListener("click",
+                () => this.onNavigate(id));
+            this.trustButtons[id] = button;
+            row.appendChild(button);
+        }
+        return row;
 
     }
 

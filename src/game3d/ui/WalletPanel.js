@@ -801,6 +801,9 @@ export default class WalletPanel {
         coinsCard.appendChild(el("span", "t sm m",
             "Coins buy cues, skins and gifts. They can't be " +
             "turned back into USDT."));
+        // Step 213: coins card + buy-coins hidden (dormant).
+        coinsCard.style.display = "none";
+        coinsCard.setAttribute?.("aria-hidden", "true");
         two.appendChild(coinsCard);
         root.appendChild(two);
 
