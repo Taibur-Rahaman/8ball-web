@@ -394,6 +394,79 @@ section("D. the player's own deposit limit");
         input(view).value === "30" && cta(view).textContent === "GET ADDRESS FOR 30 USDT");
 }
 
+// ============================================================
+section("E. the QR loads lazily and never gates the address (Step 273)");
+// ============================================================
+{
+    const ADDRESS = "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE";
+    const client = {
+        async createDeposit(units) {
+            return { ok: true, deposit: {
+                intentId: "i-qr", reference: "DEP-QR", amount: units,
+                expiresAt: "2026-12-06T13:00:00.000Z",
+                payAddress: ADDRESS, payAmount: "25.0",
+                payCurrency: "usdttrc20", network: "USDT_TRON"
+            } };
+        },
+        async getDeposit() { return { ok: false, reason: "NETWORK" }; }
+    };
+    const addrText = (view) =>
+        first(view.element, "p3d-deposit__addr")?.textContent;
+    const hasCopy = (view) => {
+        let found = false;
+        walk(view.element, (n) => {
+            if (n.textContent === "Copy address") found = true;
+        });
+        return found;
+    };
+
+    // A QR chunk that never arrives must not hold the address:
+    // open() resolves and the address + copy are already live.
+    const hanging = mountView({
+        client, qrLoader: () => new Promise(() => {})
+    }).view;
+    await hanging.open(cta(hanging));
+    check("E1 address and copy show while the QR chunk is still loading",
+        addrText(hanging) === ADDRESS && hasCopy(hanging),
+        String(addrText(hanging)));
+
+    // A failed chunk load says so honestly, keeps the address,
+    // and is not cached: the next render retries and paints.
+    let loads = 0;
+    const painted = [];
+    const flaky = mountView({
+        client,
+        qrLoader: async () => {
+            loads += 1;
+            if (loads === 1) throw new Error("chunk failed");
+            return { toCanvas: async (canvas, address, opts) => {
+                painted.push([address, opts]);
+            } };
+        }
+    }).view;
+    await flaky.open(cta(flaky));
+    await flaky._qrPaint;
+    check("E2 a failed QR load shows 'QR unavailable', address intact",
+        allText(first(flaky.element, "p3d-deposit__qr")) ===
+            "QR unavailable" &&
+        addrText(flaky) === ADDRESS && hasCopy(flaky),
+        allText(first(flaky.element, "p3d-deposit__qr")));
+
+    await flaky.renderAddress();
+    await flaky._qrPaint;
+    check("E3 the failure was not cached: next render retries and paints",
+        loads === 2 && painted.length === 1 &&
+        painted[0][0] === ADDRESS &&
+        painted[0][1].width === 200 && painted[0][1].margin === 1,
+        `${loads} loads / ${JSON.stringify(painted)}`);
+
+    await flaky.renderAddress();
+    await flaky._qrPaint;
+    check("E4 a loaded QR renderer is cached, not re-fetched",
+        loads === 2 && painted.length === 2,
+        `${loads} loads / ${painted.length} paints`);
+}
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 
 process.exitCode = failed === 0 ? 0 : 1;

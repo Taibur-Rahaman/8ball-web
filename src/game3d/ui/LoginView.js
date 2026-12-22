@@ -26,7 +26,7 @@ import {
     captureRefFromLocation, clearStoredRef
 } from "../../network/affiliateRef.js";
 import {
-    setVar, protoRoot, svgIcon, demoTag, soonTag
+    setVar, protoRoot, svgIcon, soonTag
 } from "./protoPage.js";
 import { venueArt } from "./venueArt.js";
 
@@ -127,6 +127,7 @@ const REGISTER_FIELD_ORDER =
     Object.freeze(["username", "email", "password", "confirm", "age"]);
 
 const CSS = `
+/* Step 293 (2026-12-22): dead login or-divider removed (msg kinds kept: dynamic); provably selector-only in production, no dynamic construction. */
 /* Round 4: centred flex column + overflow clipped the SIGN IN
    button at 1920x1008 and made it unreachable by scroll.
    safe center falls back to start when content overflows. */
@@ -172,22 +173,6 @@ const CSS = `
     gap: 10px;
     margin-top: 4px;
 }
-.p3d-login__or {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font: 600 11px/1 var(--arena-font-body, system-ui, sans-serif);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: rgba(237, 239, 232, 0.45);
-}
-.p3d-login__or::before,
-.p3d-login__or::after {
-    content: "";
-    flex: 1 1 0;
-    height: 1px;
-    background: rgba(255, 255, 255, 0.12);
-}
 .p3d-login__social-btn {
     pointer-events: auto;
     position: relative;
@@ -224,7 +209,7 @@ const CSS = `
 .p3d-login__forgot {
     pointer-events: auto;
     align-self: flex-end;
-    min-height: 36px;
+    min-height: 40px;
     padding: 4px 0;
     background: none;
     border: 0;
@@ -247,6 +232,7 @@ const CSS = `
     cursor: pointer;
     background: none;
     border: 0;
+    min-height: 40px;
     padding: 4px 2px;
     font: inherit;
     font-weight: 700;
@@ -488,6 +474,12 @@ export default class LoginView {
                 this.onBack();
             }
         });
+        // Step 223b: Back in sign-in has nowhere to go when
+        // the shell passes no onBack (no guest entry) - hide
+        // it there instead of a dead button. Register shows
+        // it (back to sign-in).
+        this.backButton.style.display =
+            typeof this.onBack === "function" ? "" : "none";
         card.appendChild(this.backButton);
 
         const pon = el("span", "big pon", "8BallX");
@@ -498,7 +490,7 @@ export default class LoginView {
         setVar(titleRow, "--g", ".7em");
         this.titleEl = el("h1", "h", "Sign in");
         setVar(this.titleEl, "--z", "2.8em");
-        titleRow.append(this.titleEl, demoTag(doc));
+        titleRow.append(this.titleEl);
         card.appendChild(titleRow);
         // FinalSignInP/L sub-line (design copy).
         this.subtitleEl = el("p", "t sm m p3d-login__subtitle",
@@ -1180,6 +1172,9 @@ export default class LoginView {
             return;
         }
         this.mode = "register";
+        if (this.backButton) {
+            this.backButton.style.display = "";
+        }
         if (this.titleEl) this.titleEl.textContent =
             "Create your account";
         if (this.subtitleEl) this.subtitleEl.textContent =
@@ -1216,6 +1211,10 @@ export default class LoginView {
             return;
         }
         this.mode = "signin";
+        if (this.backButton) {
+            this.backButton.style.display =
+                typeof this.onBack === "function" ? "" : "none";
+        }
         // A password left showing is not left showing for whoever
         // opens create-account next.
         this._showPasswords(false);

@@ -34,6 +34,7 @@ import {
 const STYLE_ID = "pool3d-seasons-style";
 
 const CSS = `
+/* Step 293 (2026-12-22): dead seasons head/eyebrow/title/section removed (status-bad kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-seasons {
     --se-lime: var(--arena-lime, #C6FF5A);
     --se-gold: var(--arena-gold, #F7D250);
@@ -58,25 +59,6 @@ const CSS = `
     background: rgba(20, 15, 12, 0.94);
     color: var(--se-text);
 }
-.p3d-seasons__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-.p3d-seasons__eyebrow {
-    font-family: var(--se-body);
-    font-size: 11px;
-    letter-spacing: 0.18em;
-    color: var(--se-dim);
-}
-.p3d-seasons__title {
-    font-family: var(--se-display);
-    font-size: 32px;
-    line-height: 1;
-    letter-spacing: 0.02em;
-}
 .p3d-seasons__body {
     flex: 1;
     overflow-y: auto;
@@ -84,14 +66,6 @@ const CSS = `
     min-height: 0;
     padding-right: 4px;
 }
-.p3d-seasons__section {
-    font-family: var(--se-body);
-    font-weight: 700;
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    margin: 16px 0 8px;
-}
-.p3d-seasons__section:first-child { margin-top: 0; }
 .p3d-seasons__line {
     font-family: var(--se-body);
     font-size: 14px;
@@ -135,7 +109,6 @@ const CSS = `
     @supports (max-height: 100dvh) {
         .p3d-seasons__card { height: 100dvh; max-height: 100dvh; }
     }
-    .p3d-seasons__title { font-size: 28px; }
     .p3d-seasons .p3d-btn { min-height: 44px; }
 }
 `;

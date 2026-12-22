@@ -81,6 +81,7 @@ export { coachLineText };
 const STYLE_ID = "pool3d-replays-style";
 
 const CSS = `
+/* Step 293 (2026-12-22): dead replays gold/speedrow removed (status tones kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-replays {
     --rp-lime: var(--arena-lime, #C6FF5A);
     --rp-gold: var(--arena-gold, #F7D250);
@@ -145,7 +146,6 @@ const CSS = `
     line-height: 1.5;
 }
 .p3d-replays__dim { color: var(--rp-dim); }
-.p3d-replays__gold { color: var(--rp-gold); }
 .p3d-replays__row {
     display: flex;
     gap: 8px;
@@ -293,8 +293,6 @@ const CSS = `
 }
 .p3d-replays__timeline { margin: 12px 0; }
 .p3d-replays__timeline .tl2 { width: 100%; }
-.p3d-replays__speedrow { display: flex; align-items: center;
-    gap: 10px; flex-wrap: wrap; margin: 8px 0; }
 @media (max-width: 560px) {
     .p3d-replays__card {
         height: 100vh;

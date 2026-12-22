@@ -73,6 +73,50 @@ export function slotUrl(key) {
     return override || slot.defaultPath;
 }
 
+/**
+ * Broken-image fallback for a branded <img> (Step 223E).
+ *
+ * An admin override can 404 after the payload lands (file
+ * removed, stale version, half-finished upload). Without a
+ * guard the screen kept the broken-image box forever: the
+ * refresh swap had no error path, and several screens built
+ * their image with no onerror at all. The guard reverts once
+ * to the shipped defaultPath; if that also fails (or the slot
+ * has no default, i.e. the logo) the image hides itself, and
+ * a failed logo also restores the text wordmark it replaced.
+ * Idempotent per element; safe on fake DOMs without listeners.
+ */
+export function guardBrandImage(node, key, doc) {
+    if (!node || typeof node.addEventListener !== "function") {
+        return node;
+    }
+    if (node.dataset && node.dataset.brandGuarded) return node;
+    if (node.dataset) node.dataset.brandGuarded = "1";
+    node.addEventListener("error", () => {
+        const slot = BRANDING_SLOT_BY_KEY[key];
+        const fallback = slot ? slot.defaultPath : null;
+        const src = node.getAttribute
+            ? node.getAttribute("src") : null;
+        if (fallback && src !== fallback) {
+            node.setAttribute?.("src", fallback);
+            if (node.style) node.style.display = "";
+            return;
+        }
+        if (node.style) node.style.display = "none";
+        if (key === "logo") {
+            const scope = doc ||
+                (typeof document !== "undefined" ? document : null);
+            if (scope && typeof scope.querySelectorAll === "function") {
+                for (const text of scope.querySelectorAll(
+                        "[data-brand-logo-text]")) {
+                    if (text.style) text.style.display = "";
+                }
+            }
+        }
+    });
+    return node;
+}
+
 /** The effective hex colour for a theme token, or null. */
 export function brandingColour(key) {
     const token = THEME_TOKEN_BY_KEY[key];
@@ -111,7 +155,27 @@ export function refreshBrandingImages(doc) {
             "[data-brand-slot]")) {
         const key = node.getAttribute
             ? node.getAttribute("data-brand-slot") : null;
+        if (key) guardBrandImage(node, key, doc);
         const url = key ? slotUrl(key) : null;
+        // Step 235 (F1): a deferred image (venue far card,
+        // src withheld until first carousel interaction)
+        // must not be given a src here - that would fetch
+        // exactly what the deferral exists to save. The
+        // owner hydrates it from slotUrl at interaction
+        // time, so overrides still apply.
+        if (node.getAttribute &&
+            node.getAttribute("data-brand-deferred")) {
+            continue;
+        }
+        // Step 235 (F2): the splash landscape art is a
+        // <picture> <source>; re-point its srcset, not src.
+        if (node.tagName === "SOURCE") {
+            if (url && node.getAttribute?.("srcset") !== url) {
+                node.setAttribute?.("srcset", url);
+                swapped += 1;
+            }
+            continue;
+        }
         if (key === "logo") {
             node.style.display = url ? "" : "none";
             if (url && node.getAttribute?.("src") !== url) {
@@ -147,6 +211,8 @@ export function brandLogoImage(doc, className = "") {
     img.alt = "";
     img.setAttribute?.("aria-hidden", "true");
     img.setAttribute?.("data-brand-slot", "logo");
+    img.setAttribute?.("decoding", "async");
+    guardBrandImage(img, "logo", doc);
     const url = slotUrl("logo");
     if (url) {
         img.setAttribute?.("src", url);

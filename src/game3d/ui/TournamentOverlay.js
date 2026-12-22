@@ -36,6 +36,7 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 const STYLE_ID = "pool3d-tournament-overlay-style";
 
 const CSS = `
+/* Step 293 (2026-12-22): dead tover empty removed; provably selector-only in production, no dynamic construction. */
 /* ---- CP171: THE SHARED HALF MOVED OUT ----
  *
  * The layout and visibility mechanics - position, inset, grid,
@@ -99,12 +100,6 @@ const CSS = `
     font: 600 clamp(10px, 0.95vw, 12px)/1.5 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.72);
     overflow-wrap: anywhere;
-}
-.p3d-tover__empty {
-    padding: clamp(18px, 3vw, 34px) 8px;
-    text-align: center;
-    font: 600 clamp(10px, 1vw, 12px)/1.6 system-ui, sans-serif;
-    color: rgba(255, 255, 255, 0.55);
 }
 
 /* The close control. 44px is the floor on every platform, not

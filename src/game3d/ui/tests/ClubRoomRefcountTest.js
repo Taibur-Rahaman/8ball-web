@@ -477,7 +477,11 @@ section("F. source pins");
 {
     const helper = read("../clubRoomMembership.js");
     const clubsView = read("../ClubsView.js");
-    const drawer = read("../ChatDrawer.js");
+    // Step 277: the drawer's club body (and its helper
+    // import) moved verbatim to lazy ChatDrawerTabs.js
+    // behind the eager shell; the pin reads the body
+    // file. Assertion unchanged.
+    const drawer = read("../ChatDrawerTabs.js");
     check("F1 both surfaces hold/release through the helper",
         clubsView.includes('from "./clubRoomMembership.js"') &&
         drawer.includes('from "./clubRoomMembership.js"') &&

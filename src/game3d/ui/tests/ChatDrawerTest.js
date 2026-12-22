@@ -100,6 +100,10 @@ drawer.mount(host);
 
 check("D1 bar hidden until lobby", !drawer.barElement.className.includes("--show"));
 drawer.setLobbyVisible(true);
+// Step 311: World loads lazily behind the shell; preload
+// (tabs + World) settles the chunk + wanted-open replay
+// before the preview/gate checks below.
+await drawer.preload();
 await new Promise((r) => setTimeout(r, 0));
 check("D2 bar shows on lobby with preview",
     drawer.barElement.className.includes("--show") &&

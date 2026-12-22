@@ -44,11 +44,25 @@ const BODY = "var(--arena-font-body)";
 const MONO = "var(--arena-font-mono)";
 
 export const ARENA_THEME_CSS = `
+/* Step 291 (2026-12-22): board/friends/profile/wallet/tour header + landscape-gate dead rules removed; provably selector-only in production, no dynamic construction. */
+/* Step 313 (2026-12-22): dead mode--1v1/--tournament rule + 20 fully-overridden earlier rules removed (later same-selector rules redeclare every property); cascade unchanged. */
+/* Step 315 (2026-12-22): 35 dead declarations pruned from 12 partially-overridden rules below (later same-selector rule redeclares each; surviving declarations unchanged); cascade unchanged. */
 /* ============ ground, type, shared ============ */
 html, body { background: ${BG}; }
 body { color: ${TEXT}; font-family: ${BODY}; }
 
+/* Step 223E: keyboard focus must be visible on every
+   control, not only the views that remembered a rule.
+   :focus-visible only, so taps/clicks gain no outline. */
+button:focus-visible, a:focus-visible,
+input:focus-visible, select:focus-visible,
+textarea:focus-visible, [role="button"]:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--arena-lime, #C6FF5A);
+    outline-offset: 2px;
+}
 .p3d-btn {
+    min-height: 41px;
     font: 800 clamp(13px, 1vw, 15px)/1 ${DISPLAY};
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -142,11 +156,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     background: transparent; border-bottom: 0; padding-bottom: 6px;
     align-items: center;
 }
-.p3d-lobby__brand {
-    font: 900 clamp(20px, 2vw, 26px)/1 ${DISPLAY}; letter-spacing: 0.04em;
-    color: ${TEXT};
-}
-.p3d-lobby__brand::after { content: ""; display: block; width: 36px; height: 3px; margin-top: 6px; border-radius: 2px; background: ${LIME}; }
+
 .p3d-lobby__wallet { align-items: center; }
 .p3d-lobby__balance-block {
     display: flex; align-items: center; gap: 8px;
@@ -193,30 +203,10 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     color: ${LIME}; font: 600 clamp(11px, 1vw, 13px)/1.4 ${BODY}; letter-spacing: 0.26em;
 }
 
-.p3d-lobby__modes { grid-template-columns: 1fr 1fr; }
-.p3d-lobby__mode {
-    min-height: 118px; padding: 14px 16px; align-items: flex-start; flex-direction: column;
-    justify-content: space-between; border-radius: 16px;
-    background: ${CARD1}; border: 1px solid rgba(198, 255, 90, 0.35);
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.4), 0 0 24px rgba(155,226,45,0.06);
-    color: ${TEXT};
-}
-.p3d-lobby__mode--1v1, .p3d-lobby__mode--tournament { background: ${CARD1}; }
-.p3d-lobby__mode:hover { border-color: ${LIME}; box-shadow: 0 0 0 1px ${LIME3}, 0 0 28px rgba(155,226,45,0.18); }
-.p3d-lobby__mode-info { order: 2; gap: 2px; }
-.p3d-lobby__mode-name { font: 800 clamp(15px, 1.3vw, 18px)/1.1 ${DISPLAY}; letter-spacing: 0.04em; }
-.p3d-lobby__mode-sub { color: rgba(237,239,232,0.6); font: 500 11px/1.3 ${BODY}; letter-spacing: 0.02em; text-transform: none; }
-.p3d-lobby__mode-count {
-    order: 1; background: transparent; border: 0; padding: 0;
-    font: 900 clamp(38px, 5vw, 52px)/1 ${DISPLAY}; letter-spacing: 0;
-    color: ${GOLD};
-    background: linear-gradient(180deg, #FFE28A 0%, #E0A93A 100%);
-    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-}
+.p3d-lobby__mode { border-radius: 16px; }
+.p3d-lobby__mode-sub { letter-spacing: 0.02em; text-transform: none; }
+.p3d-lobby__mode-count { border: 0; }
 
-.p3d-lobby__modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 901px) { .p3d-lobby__modes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.p3d-lobby__mode[aria-pressed="true"] { border-color: ${LIME}; }
 .p3d-lobby__venue-head { display: flex; align-items: center; gap: 14px; margin: 6px 0 14px; }
 .p3d-lobby__venue-titles .p3d-lobby__heading { margin: 0; }
 .p3d-lobby__venue-mode { margin-top: 5px; color: rgba(237,239,232,0.6); font: 500 12px/1.4 ${BODY}; }
@@ -285,7 +275,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     color: ${LIME}; font: 600 11px/1.2 ${BODY}; letter-spacing: 0.03em; text-transform: none;
 }
 .p3d-lobby__mode-live { margin-top: 5px; }
-.p3d-lobby__track .p3d-room__live { grid-area: live; margin: -4px 0 12px; font-size: 12px; }
+.p3d-lobby__track .p3d-room__live { grid-area: live; font-size: 12px; }
 
 /* PLAY AGAIN: the last table, under the modes */
 .p3d-lobby__again {
@@ -361,16 +351,8 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 }
 
 /* venue carousel: the centred venue is the big card */
-.p3d-lobby__track > .p3d-room {
-    display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; align-content: start;
-    grid-template-areas: "preview preview" "name name" "sub sub" "live live" "fee plabel" "fee prize" "play play" "lock lock";
-    padding: 14px; border-radius: 22px;
-    background: linear-gradient(180deg, #10150e 0%, #070906 100%);
-}
-.p3d-lobby__track > .p3d-room--active {
-    border-color: var(--p3d-room-active, ${LIME});
-    box-shadow: 0 0 0 1px rgba(198,255,90,0.35), 0 0 18px rgba(155,226,45,0.12);
-}
+.p3d-lobby__track > .p3d-room { display: grid; align-content: start; }
+.p3d-lobby__track > .p3d-room--active { border-color: var(--p3d-room-active, ${LIME}); }
 /* the top venues (venueCardCss marks them) wear gold when centred */
 .p3d-lobby__track > .p3d-room--istanbul.p3d-room--active,
 .p3d-lobby__track > .p3d-room--venice.p3d-room--active,
@@ -389,10 +371,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 @media (max-width: 900px) {
     .p3d-lobby__carousel { margin: 0 -12px; }
 }
-.p3d-lobby__track .p3d-room__preview {
-    grid-area: preview; height: clamp(130px, 42vw, 196px); margin-bottom: 12px;
-    align-items: flex-end; padding-bottom: 5%;
-}
 .p3d-lobby__track .p3d-room__felt { position: relative; width: 56%; height: 40%; border-width: 5px; }
 .p3d-lobby__track .p3d-room__felt::after {
     content: ""; position: absolute; inset: 0;
@@ -405,17 +383,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
         radial-gradient(circle at 76% 50%, #111111 0 4px, transparent 5px),
         radial-gradient(circle at 76% 68%, #7d3c98 0 4px, transparent 5px);
 }
-.p3d-lobby__track .p3d-room__name { grid-area: name; font-size: clamp(22px, 6vw, 28px); }
-.p3d-lobby__track .p3d-room__subtitle { grid-area: sub; margin: 4px 0 10px; font-size: 12px; }
-.p3d-lobby__track .p3d-room__fee {
-    grid-area: fee; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0;
-    font-size: clamp(22px, 5.6vw, 28px);
-}
-.p3d-lobby__track .p3d-room__fee::before { margin: 0; }
 .p3d-lobby__track .p3d-room__prize-label { grid-area: plabel; margin: 0; }
-.p3d-lobby__track .p3d-room__prize { grid-area: prize; font-size: clamp(20px, 5vw, 26px); align-self: end; }
-.p3d-lobby__track .p3d-room__play { grid-area: play; margin-top: 14px; min-height: 52px; font-size: 16px; }
-.p3d-lobby__track .p3d-room__lock { grid-area: lock; }
 .p3d-lobby__arrow {
     background: ${CARD1}; color: ${TEXT}; border: 1px solid rgba(198,255,90,0.3);
     font: 800 26px/1 ${DISPLAY};
@@ -425,14 +393,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-lobby__swipe-hint { color: rgba(237,239,232,0.45); font: 600 10px/1 ${BODY}; letter-spacing: 0.2em; text-transform: uppercase; }
 
 /* nav: a bottom tab bar on phones, a side rail on wide screens */
-.p3d-lobby__nav-item {
-    background: transparent; border: 1px solid transparent; color: rgba(237,239,232,0.6);
-    font: 700 11px/1 ${DISPLAY}; letter-spacing: 0.12em; border-radius: 12px;
-}
-.p3d-lobby__nav-item--on { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); color: rgba(237,239,232,0.75); }
-.p3d-lobby__nav-item--current { background: rgba(198,255,90,0.08); border-color: rgba(198,255,90,0.35); color: ${LIME}; }
-.p3d-lobby__nav-item:hover { color: ${TEXT}; }
-.p3d-lobby__soon { border-color: rgba(247,210,80,0.4); color: ${GOLD2}; }
+
 @media (max-width: 900px) {
     /* fill the screen so the tab bar sits at the bottom even when
      * the mode step is short */
@@ -445,29 +406,15 @@ body { color: ${TEXT}; font-family: ${BODY}; }
      * screen still scrolls from the top. */
     .p3d-lobby__main { display: flex; flex-direction: column; }
     .p3d-lobby__main::before { content: ""; flex: 1 0 0; order: 3; }
-    /* the account footer sat under the tab bar here; LOG OUT is on
-     * the Profile page now */
-    .p3d-lobby__footer { display: none; }
-    .p3d-lobby__nav {
-        gap: 0; overflow: hidden; margin: 0 -12px;
-        padding: 6px 4px; padding-bottom: max(8px, env(safe-area-inset-bottom));
-        background: rgba(7, 9, 6, 0.97); border-top: 1px solid rgba(198,255,90,0.14);
-        backdrop-filter: blur(10px);
-    }
-    .p3d-lobby__nav-item {
-        position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 4px; padding: 0 0 4px; font-size: 9.5px; letter-spacing: 0.06em; white-space: nowrap; border: 0; border-radius: 0;
-    }
-    .p3d-lobby__nav-item--on { background: transparent; border: 0; color: rgba(237,239,232,0.6); }
-    .p3d-lobby__nav-item--current { background: transparent; border: 0; color: ${LIME}; }
+
+    
+    
     /* top to bottom: the lime "you are here" bar, the icon, the name */
-    .p3d-lobby__nav-item::before { order: -2; content: ""; display: block; width: 18px; height: 3px; border-radius: 2px; background: transparent; margin-bottom: 3px; }
-    .p3d-lobby__nav-item--current::before { background: ${LIME}; }
+
     .p3d-lobby__nav-icon { width: 23px; height: 23px; }
-    .p3d-lobby__nav-item--current .p3d-lobby__nav-icon { filter: drop-shadow(0 0 6px rgba(198,255,90,0.45)); }
+    
     /* SOON rides on the icon's corner, so FRIENDS lines up with the rest */
-    .p3d-lobby__soon { font-size: 7px; padding: 1px 4px; }
-    .p3d-lobby__nav-item--soon .p3d-lobby__soon { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; font-size: 6.5px; padding: 1px 3px; }
+
 }
 .p3d-lobby__footer { border-top-color: rgba(255,255,255,0.08); }
 /* Hidden at every size now (2026-12-07). All it held was the player
@@ -519,86 +466,30 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     .p3d-lobby .p3d-lobby__status:not(:empty) { animation: none; transition: none; }
 }
 
-.p3d-search__title { font: 800 22px/1 ${DISPLAY}; letter-spacing: 0.04em; }
-.p3d-search__room { color: ${GOLD}; font: 700 14px/1.3 ${DISPLAY}; letter-spacing: 0.08em; }
-.p3d-search__vs { color: ${LIME}; font: 800 14px/1 ${DISPLAY}; letter-spacing: 0.2em; }
-
 /* Profile NET RESULT (2026-12-07): lime when ahead, red when down,
    plain at zero. The sign is in the text too, so colour is never
    the only way to tell. */
 .p3d-stat__value--up { color: ${LIME}; }
 .p3d-stat__value--down { color: #FF8A72; }
 
-/* ============ SEARCHING (2026-12-07) ============
-   The search was loose text over the table: its card class was never
-   styled. Now a centred arena card - a radar that pulses while the
-   server looks, the room and entry, a clock, YOU VS <name> once both
-   seats are filled, and CANCEL as the quiet way out. */
-.p3d-search {
-    display: flex; flex-direction: column; align-items: center;
-    gap: 8px; text-align: center;
-}
-.p3d-search__radar { position: relative; width: 104px; height: 104px; margin: 2px 0 8px; }
-.p3d-search__ring {
-    position: absolute; inset: 0; border-radius: 50%;
-    border: 2px solid rgba(198, 255, 90, 0.6);
-    opacity: 0; transform: scale(0.3);
-    animation: p3d-search-ping 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
-}
-.p3d-search__ring + .p3d-search__ring { animation-delay: 1.2s; }
-.p3d-search__ball {
-    position: absolute; left: 50%; top: 50%;
-    width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #E9ECE4 45%, #AEB4A8 100%);
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
-    transition: background var(--arena-motion-base, 200ms) ease;
-}
-@keyframes p3d-search-ping {
-    0% { opacity: 0.9; transform: scale(0.3); }
-    100% { opacity: 0; transform: scale(1); }
-}
-.p3d-search--found .p3d-search__ring { animation: none; opacity: 0; }
-.p3d-search--found .p3d-search__ball {
-    background: radial-gradient(circle at 35% 30%, #F4FFD9 0%, ${LIME} 55%, ${LIME3} 100%);
-    box-shadow: 0 0 0 6px rgba(198, 255, 90, 0.14), 0 6px 14px rgba(0, 0, 0, 0.55);
-}
-.p3d-search .p3d-search__room { margin-top: 2px; }
-.p3d-search__fee { color: rgba(237, 239, 232, 0.72); font: 600 13px/1.3 ${BODY}; opacity: 1; }
-
-.p3d-search__clock {
-    min-height: 16px; font: 700 14px/1 ${MONO};
-    letter-spacing: 0.08em; color: rgba(237, 239, 232, 0.6);
-    font-variant-numeric: tabular-nums;
-}
-.p3d-search .p3d-search__vs {
-    display: flex; align-items: center; justify-content: center;
-    gap: 12px; width: 100%; margin-top: 4px;
-}
-.p3d-search .p3d-search__vs.p3d-hidden { display: none; }
-.p3d-search__seat {
-    flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; text-align: right;
-    font: 800 17px/1.2 ${DISPLAY}; letter-spacing: 0.04em; color: ${TEXT};
-}
-.p3d-search__seat--them { text-align: left; color: ${TEXT}; }
-.p3d-search__vs-mid { flex: 0 0 auto; color: ${LIME}; font: 900 14px/1 ${DISPLAY}; letter-spacing: 0.2em; }
-.p3d-search .p3d-lobby__status { min-height: 1.4em; color: rgba(237, 239, 232, 0.72); }
-.p3d-search .p3d-btn { width: 100%; min-height: 48px; margin-top: 4px; }
-@media (prefers-reduced-motion: reduce) {
-    .p3d-search__ring { animation: none; opacity: 0.3; transform: scale(0.85); }
-    .p3d-search__ring + .p3d-search__ring { opacity: 0.15; transform: scale(1); }
-}
+/* Step 283 (2026-12-22): the legacy searching-card rules
+   (.p3d-search, --found, __radar/__ring/__ball/__clock/
+   __seat/__seat--them/__vs-mid and the p3d-search-ping
+   keyframes) were removed: no production DOM
+   creator exists - the searching screen is ProtoVenues'
+   proto radar/clock/seats. Audit: step283 summary.
+   Step 289 (2026-12-22): the standalone searching title/
+   room/vs/fee rules were then proven dead the same way
+   (selector-only; ProtoVenues owns the searching screen)
+   and removed here and from LobbyView's sheet. */
 
 /* ============ WALLET ============ */
 .p3d-wallet { background: ${BG}; color: ${TEXT}; }
-.p3d-wallet__title, .p3d-wallet__brand { font: 900 clamp(26px, 3vw, 34px)/1 ${DISPLAY}; letter-spacing: 0.02em; color: ${TEXT}; }
-.p3d-wallet__sub { color: rgba(237,239,232,0.55); }
-.p3d-wallet__head, .p3d-wallet__body, .p3d-wallet__split, .p3d-wallet__history {
+
+.p3d-wallet__history {
     background: ${CARD1}; border: 1px solid rgba(198,255,90,0.18); border-radius: 18px;
 }
-.p3d-wallet__cell { background: ${CARD2}; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; }
-.p3d-wallet__cell-label { font: 600 10px/1 ${BODY}; letter-spacing: 0.14em; color: rgba(237,239,232,0.5); text-transform: uppercase; }
-.p3d-wallet__cell-value { font: 800 15px/1.2 ${DISPLAY}; color: ${TEXT}; }
+
 .p3d-wallet__total { font: 900 clamp(36px, 5vw, 48px)/1 ${DISPLAY}; color: ${GOLD}; }
 .p3d-wallet__actions { display: flex; gap: 10px; }
 .p3d-wallet__action {
@@ -608,30 +499,25 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     border: 1px solid rgba(198,255,90,0.55); box-shadow: 0 6px 18px rgba(155,226,45,0.18);
 }
 .p3d-wallet__action-label { font: 800 16px/1 ${DISPLAY}; letter-spacing: 0.08em; text-transform: uppercase; }
-.p3d-wallet__action .p3d-wallet__badge { background: rgba(0,0,0,0.22); color: #0B0F05; border-color: transparent; }
+
 .p3d-wallet__action + .p3d-wallet__action, .p3d-wallet__action:disabled {
     background: transparent; color: ${TEXT}; border: 1px solid rgba(198,255,90,0.35); box-shadow: none;
 }
 .p3d-wallet__action:disabled { color: rgba(237,239,232,0.5); border-color: rgba(255,255,255,0.12); cursor: default; }
-.p3d-wallet__action + .p3d-wallet__action .p3d-wallet__badge, .p3d-wallet__action:disabled .p3d-wallet__badge {
-    background: rgba(247,210,80,0.12); color: ${GOLD2}; border-color: rgba(247,210,80,0.35);
-}
-.p3d-wallet__badge { background: rgba(198,255,90,0.12); color: ${LIME}; border: 1px solid rgba(198,255,90,0.3); font: 700 9px/1 ${BODY}; letter-spacing: 0.12em; border-radius: 999px; padding: 3px 7px; }
+
 .p3d-wallet__row { background: ${CARD1}; border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; }
-.p3d-wallet__row-label { font: 600 14px/1.3 ${BODY}; color: ${TEXT}; }
-.p3d-wallet__row-when { color: rgba(237,239,232,0.45); font: 500 11px/1.3 ${BODY}; }
+
 .p3d-wallet__row-amount { font: 800 15px/1 ${DISPLAY}; }
 .p3d-wallet__row--credit .p3d-wallet__row-amount { color: ${LIME}; }
 .p3d-wallet__row--debit .p3d-wallet__row-amount { color: ${TEXT}; }
 .p3d-wallet__empty, .p3d-wallet__reason { color: rgba(237,239,232,0.5); }
 
 /* deposit view */
-.p3d-deposit, .p3d-deposit__card { background: ${CARD1}; border-color: rgba(198,255,90,0.18); border-radius: 18px; color: ${TEXT}; }
+.p3d-deposit { background: ${CARD1}; border-color: rgba(198,255,90,0.18); border-radius: 18px; color: ${TEXT}; }
 .p3d-deposit__title { font: 900 24px/1 ${DISPLAY}; }
-.p3d-deposit__amount, .p3d-deposit__pay-amount { color: ${GOLD}; font-family: ${DISPLAY}; }
-.p3d-deposit__address { font-family: ${MONO}; }
+.p3d-deposit__amount { color: ${GOLD}; font-family: ${DISPLAY}; }
 .p3d-deposit__chip { background: ${CARD2}; border: 1px solid rgba(198,255,90,0.25); color: ${TEXT}; border-radius: 999px; }
-.p3d-deposit__chip--on, .p3d-deposit__chip[aria-pressed="true"] {
+.p3d-deposit__chip[aria-pressed="true"] {
     background: rgba(198,255,90,0.14); border-color: ${LIME}; color: ${LIME};
 }
 .p3d-deposit__stage { color: ${LIME}; }
@@ -667,7 +553,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-login__msg--error { color: #FF7A7A; }
 .p3d-login__msg--busy { color: rgba(237,239,232,0.6); }
 .p3d-login__switch { color: rgba(237,239,232,0.6); font: 500 13px/1.4 ${BODY}; margin-top: 14px; text-align: center; }
-.p3d-login__link { color: ${LIME}; font: 700 13px/1.4 ${BODY}; text-decoration: none; border-bottom: 1px solid rgba(198,255,90,0.4); padding: 2px 0; }
+.p3d-login__link { color: ${LIME}; font: 700 13px/1.4 ${BODY}; text-decoration: none; border-bottom: 1px solid rgba(198,255,90,0.4); }
 .p3d-login__link:hover { color: ${TEXT}; border-bottom-color: ${TEXT}; }
 
 /* ============ RESULT ============ */
@@ -744,7 +630,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-power__grip { display: none; }
 .p3d-power--interactive .p3d-power__grip {
     display: block; position: absolute; left: -6px; right: -6px; height: 16px;
-    bottom: calc(var(--p, 0) * 100% - 8px);
     border-radius: 8px; pointer-events: none;
     background: linear-gradient(180deg, #F4F6EF, #B7BFAF);
     border: 1px solid rgba(0,0,0,0.55);
@@ -763,11 +648,9 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-power--interactive .p3d-power__track::after {
     content: ""; position: absolute; left: 50%; width: 6px; height: 6px; margin-left: -4px;
     border-left: 2px solid ${LIME}; border-top: 2px solid ${LIME};
-    transform: rotate(45deg); opacity: 0.8; transition: opacity 160ms ease;
+    opacity: 0.8; transition: opacity 160ms ease;
     pointer-events: none;
 }
-.p3d-power--interactive .p3d-power__track::before { bottom: 26px; }
-.p3d-power--interactive .p3d-power__track::after { bottom: 36px; opacity: 0.45; }
 .p3d-power--live .p3d-power__track::before,
 .p3d-power--live .p3d-power__track::after { opacity: 0; }
 .p3d-hud__keys { color: rgba(237,239,232,0.45); font: 500 11px/1.3 ${BODY}; }
@@ -937,7 +820,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
        over it as SPIN is under the spin control. */
     .p3d-power {
         right: calc(max(6px, env(safe-area-inset-right)) + 9px); left: auto; top: 300px; bottom: auto;
-        width: 38px; height: calc(100% - 420px); max-height: 430px; border-radius: 19px;
+        width: 38px; max-height: 430px; border-radius: 19px;
         border: 1px solid rgba(255,255,255,0.10);
         box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 22px rgba(0,0,0,0.6);
         background:
@@ -952,7 +835,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     }
     .p3d-power--interactive .p3d-power__grip {
         left: 5px; right: 5px; height: 18px; border-radius: 9px;
-        bottom: calc(5px + var(--p, 0) * (100% - 28px));
     }
     .p3d-power__label {
         right: calc(max(6px, env(safe-area-inset-right)) + 9px); left: auto; top: 280px; bottom: auto;
@@ -1072,7 +954,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     }
     .p3d-power--interactive .p3d-power__grip {
         left: 5px; right: 5px; height: 18px; border-radius: 9px;
-        bottom: calc(5px + var(--p, 0) * (100% - 28px));
     }
     .p3d-power__label { display: none; }
 
@@ -1087,11 +968,7 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 /* ---- SMALL PHONES (2026-12-08): what a check of every screen at
  * 320 to 430px wide, and sideways, turned up ---- */
 /* The leaderboard's title ran under BACK TO LOBBY at 320px. */
-@media (max-width: 380px) {
-    .p3d-board__title { font-size: clamp(22px, 7.6vw, 30px) !important; }
-    .p3d-board__head { gap: 8px; }
-    .p3d-board__head > :first-child { min-width: 0; }
-}
+
 /* On a short screen the venue card and its JOIN button were pushed
    below the fold by the friends card: while a venue is being chosen,
    the friends card steps aside. */
@@ -1099,28 +976,16 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     .p3d-lobby:has(.p3d-lobby__venue:not([style*="none"])) .p3d-lobby__friends { display: none; }
 }
 /* The wallet opened blank for a second while its balance loaded. */
-.p3d-wallet__body:empty::before {
-    content: ""; display: block; height: 190px; border-radius: 14px;
-    background:
-        linear-gradient(rgba(255,255,255,0.07), rgba(255,255,255,0.07)) 50% 22px / 44% 18px no-repeat,
-        linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.10)) 50% 56px / 34% 34px no-repeat,
-        linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.05)) 50% 112px / 88% 30px no-repeat,
-        linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.05)) 50% 152px / 88% 30px no-repeat;
-    animation: p3d-skel-pulse 1.2s ease-in-out infinite;
-}
+
 /* "Create an account" and "Sign in" were 23px tall: a finger needs more. */
 .p3d-login__link { display: inline-block; padding: 10px 6px; margin: -10px -6px; }
 .p3d-over__winner { font: 900 clamp(28px, 4vw, 40px)/1 ${DISPLAY}; color: ${LIME}; text-align: center; letter-spacing: 0.02em; }
 .p3d-login__form { gap: 10px; }
 .p3d-login__form .p3d-btn { width: 100%; min-height: 50px; font-size: 16px; margin-top: 4px; }
 .p3d-over__reason { color: rgba(237,239,232,0.7); }
-.p3d-landscape-gate { background: ${BG}; color: ${TEXT}; font-family: ${BODY}; }
 
 /* ============ LEADERBOARD / PROFILE / TOURNAMENTS (shared surfaces) ============ */
-.p3d-leaderboard, .p3d-profile, .p3d-tlobby, .p3d-tdetail, .p3d-tresult, .p3d-tjoin { color: ${TEXT}; }
-.p3d-leaderboard__title, .p3d-profile__title, .p3d-tlobby__title, .p3d-tdetail__title, .p3d-tresult__title {
-    font: 900 clamp(26px, 3vw, 34px)/1 ${DISPLAY}; letter-spacing: 0.02em; color: ${TEXT};
-}
+.p3d-profile, .p3d-tjoin { color: ${TEXT}; }
 
 /* ============ MENU SCREENS ARE PAGES (2026-12-07) ============ */
 /* Leaderboard, profile, wallet and the two tournament screens used
@@ -1133,7 +998,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-scrim.p3d-board,
 .p3d-scrim.p3d-friends,
 .p3d-over.p3d-profile,
-.p3d-over.p3d-wallet-over,
 .p3d-over.p3d-tour,
 .p3d-over.p3d-tdet {
     background: ${BG};
@@ -1145,7 +1009,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-board .p3d-board__card,
 .p3d-friends .p3d-friends__card,
 .p3d-profile .p3d-over__card,
-.p3d-wallet-over .p3d-over__card,
 .p3d-tour .p3d-over__card,
 .p3d-tdet .p3d-over__card {
     background: ${BG};
@@ -1155,7 +1018,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     .p3d-board .p3d-board__card,
     .p3d-friends .p3d-friends__card,
     .p3d-profile .p3d-over__card,
-    .p3d-wallet-over .p3d-over__card,
     .p3d-tour .p3d-over__card,
     .p3d-tdet .p3d-over__card {
         width: 100vw;
@@ -1170,7 +1032,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
         .p3d-board .p3d-board__card,
         .p3d-friends .p3d-friends__card,
         .p3d-profile .p3d-over__card,
-        .p3d-wallet-over .p3d-over__card,
         .p3d-tour .p3d-over__card,
         .p3d-tdet .p3d-over__card { min-height: 100dvh; }
     }
@@ -1203,11 +1064,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     .p3d-over__card { animation: p3d-card-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
     .p3d-lobby__card { animation: p3d-fade-in 200ms ease-out; }
 
-    /* Lobby buttons press in under a finger. */
-    .p3d-lobby__nav-item, .p3d-lobby__mode {
-        transition: transform var(--arena-motion-fast, 120ms) ease;
-    }
-    .p3d-lobby__nav-item:active, .p3d-lobby__mode:active { transform: scale(0.96); }
 
     /* A ball potted: its chip in the score bar sinks into the socket. */
     .p3d-chip--just-potted { position: relative; }
@@ -1284,22 +1140,23 @@ body { color: ${TEXT}; font-family: ${BODY}; }
    and three buttons under 44px. Nothing is laid out again: the
    small labels come up to 11px, and the small buttons get an
    invisible box that takes the tap, so the table keeps its size. */
-.p3d-login__soon, .p3d-board__soon, .p3d-board__tier,
-.p3d-board__headrow, .p3d-board__headrow > *,
-.p3d-profile__sub, .p3d-profile__badge, .p3d-profile__meta,
-.p3d-bar__label, .p3d-bar__label span,
-.p3d-tour__empty, .p3d-wallet__badge, .p3d-wallet__cell-label,
-.p3d-lobby__practice-label, .p3d-cue__tier { font-size: 11px; }
+.p3d-login__soon,
+.p3d-board__tier,
+.p3d-profile__badge,
+.p3d-profile__meta,
+.p3d-bar__label,
+.p3d-bar__label span,
+.p3d-tour__empty,
+.p3d-lobby__practice-label,
+.p3d-cue__tier { font-size: 11px; }
 /* The match cards' status line stays at 10.5px: at 11 "YOUR SHOT ·
    OPEN TABLE" no longer fitted its card and was cut short. */
 .p3d-tour__empty { font-size: 14px; }
-.p3d-wallet__badge { white-space: nowrap; }
 
 .p3d-hud__exit, .p3d-hud .p3d-sound { overflow: visible; }
 .p3d-hud__exit::after, .p3d-hud .p3d-sound::after {
     content: ""; position: absolute; inset: -6px;
 }
-
 
 /* ============================================================
    ONE HEADER ON EVERY PAGE (2026-12-08)
@@ -1307,24 +1164,12 @@ body { color: ${TEXT}; font-family: ${BODY}; }
    Wallet, Friends, Profile, Leaderboard and Tournaments each had
    their own header. They now share the leaderboard's: a small lime
    line over a large italic title, left-aligned. */
-.p3d-friends__eyebrow, .p3d-board__eyebrow, .p3d-tour__eyebrow,
-.p3d-profile__brand, .p3d-wallet__brand {
-    font: 700 11px/1 ${BODY}; letter-spacing: 0.22em; text-transform: uppercase;
-    color: ${LIME}; margin: 0 0 6px; text-align: left; text-shadow: none;
-}
-.p3d-friends__title, .p3d-board__title, .p3d-tour__title,
-.p3d-profile__sub, .p3d-wallet__sub {
+
+.p3d-friends__title,
+.p3d-tour__title {
     font: italic 800 clamp(28px, 7.6vw, 40px)/0.95 ${DISPLAY}; letter-spacing: 0.01em;
     text-transform: uppercase; color: #fff; opacity: 1; margin: 0; text-align: left;
 }
-.p3d-friends__head, .p3d-board__head, .p3d-tour__head,
-.p3d-profile__head, .p3d-wallet__head {
-    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
-    text-align: left; margin: 0 0 16px; padding: 4px 0 12px;
-    background: none; border: 0; border-bottom: 1px solid rgba(255,255,255,0.08);
-    border-radius: 0; box-shadow: none;
-}
-
 
 /* ---- loading placeholders (2026-12-08): grey bars, not a word ---- */
 .p3d-skel { display: grid; gap: 10px; padding: 6px 0; }
@@ -1339,23 +1184,8 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-skel__bar--short { width: 62%; }
 @keyframes p3d-skel-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-    .p3d-skel__bar, .p3d-wallet__body:empty::before { animation: none; }
+    .p3d-skel__bar { animation: none; }
 }
-
-
-/* ---- the wallet page scrolls as one page (2026-12-08) ----
-   The wallet panel bounds itself to 80% of the screen and hides
-   what does not fit, expecting its history list to take up the
-   slack. With the email reminder showing there was no slack left on
-   a phone: RECENT ACTIVITY was cut off below its heading and could
-   not be reached. On its own page the panel now grows to its
-   content and the page's card does the scrolling. */
-.p3d-wallet-over .p3d-wallet { max-height: none; overflow: visible; }
-/* hidden, not visible: the body has no height limit of its own, so
-   nothing is cut off, and its rounded corners stay rounded */
-.p3d-wallet-over .p3d-wallet__body { overflow: hidden; }
-.p3d-wallet-over .p3d-wallet__history { max-height: none; overflow: visible; flex: 0 0 auto; }
-
 
 /* ============================================================
    THE MODE CARDS, REDESIGNED (2026-12-08)
@@ -1428,14 +1258,12 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 }
 @media (prefers-reduced-motion: reduce) { .p3d-lobby__mode { transition: none; } .p3d-lobby__mode:active { transform: none; } }
 
-
 /* ---- room for fine aim (2026-12-08) ----
    The two fine-aim buttons sit between the power bar and the spin
    control on an upright phone, so the bar stops a little higher. */
 @media (orientation: portrait) and (max-width: 700px) {
     .p3d-power { height: calc(100% - 476px); }
 }
-
 
 /* ============================================================
    CHOOSING A VENUE, REDESIGNED (2026-12-08)
@@ -1550,7 +1378,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     .p3d-lobby__track > .p3d-room { transition: none; }
 }
 
-
 /* ---- the result screen, lit by its result (2026-12-08) ----
    The screen already told the whole story (prize, rating, XP,
    streak). It now also looks like a win or a loss at a glance: the
@@ -1570,7 +1397,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 }
 .p3d-result__delta.p3d-result__value--up { background: rgba(198,255,90,0.10); border-color: rgba(198,255,90,0.4); }
 .p3d-result__delta.p3d-result__value--down { background: rgba(255,90,90,0.10); border-color: rgba(255,122,117,0.4); }
-
 
 /* ---- INSTALLED ON THE HOME SCREEN (2026-12-08) ----
  *
@@ -1614,7 +1440,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     html .p3d-board .p3d-board__card,
     html .p3d-friends .p3d-friends__card,
     html .p3d-profile .p3d-over__card,
-    html .p3d-wallet-over .p3d-over__card,
     html .p3d-tour .p3d-over__card,
     html .p3d-tdet .p3d-over__card { min-height: 100vh; }
 }
@@ -1677,9 +1502,10 @@ body { color: ${TEXT}; font-family: ${BODY}; }
 .p3d-lobby__mode:not(.p3d-lobby__mode--2x) .p3d-lobby__mode-art { height: 58px; margin: 12px 0 0; }
 
 /* ---- FAIR PLAY, THE FEE AND THE RATINGS (2026-12-08) ----
- * The link at the end of the rules line, and the two lines the
- * OPPONENT FOUND card gained: both ratings, and how the pair was
- * made. Words only. */
+ * The link at the end of the rules line. Words only.
+ * (Step 283, 2026-12-22: the OPPONENT FOUND card's
+ * __ratings/__fair rules went with the legacy searching
+ * card above - no production DOM creator.) */
 .p3d-lobby__rules { flex-wrap: wrap; }
 .p3d-lobby__rules-text { flex: 1 1 180px; }
 .p3d-lobby__fair {
@@ -1688,16 +1514,6 @@ body { color: ${TEXT}; font-family: ${BODY}; }
     background: rgba(198, 255, 90, 0.08); color: ${LIME};
     font: 800 11px/1 ${DISPLAY}; letter-spacing: 0.14em; cursor: pointer;
 }
-.p3d-search__ratings {
-    font: 700 13px/1.3 ${BODY}; color: rgba(237, 239, 232, 0.9);
-    font-variant-numeric: tabular-nums;
-}
-.p3d-search__ratings:empty { display: none; }
-.p3d-search__fair {
-    display: none; max-width: 30ch; margin: 0 auto; text-align: center;
-    font: 500 11.5px/1.4 ${BODY}; color: rgba(237, 239, 232, 0.55);
-}
-.p3d-search--found .p3d-search__fair { display: block; }
 
 /* ---- REPORT THIS MATCH (2026-12-08) ----
  * A quiet link under the result card's buttons, four reasons, and
@@ -1727,7 +1543,7 @@ button.p3d-board__tab.p3d-board__tab--on:not(.p3d-board__tab--current) {
 button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
 /* Four tabs on a phone: tighter letters, and the SOON badge under its label. */
 @media (max-width: 480px) {
-    .p3d-board__tabs { gap: 2px; padding: 3px; }
+    
     .p3d-board__tab { padding: 0 4px; font-size: 10.5px; letter-spacing: 0.06em; flex-direction: column; gap: 2px; }
 }
 .p3d-board__league {

@@ -26,6 +26,7 @@ import {
 } from "./protoTheme.js";
 import { paintAvatar } from "./avatars.js";
 import { initialsFor } from "./initials.js";
+import { tabUid, paintTab, wireTabKeys } from "./tablist.js";
 
 /** Element helper matching the views' own _el shape. */
 export function pel(doc, tag, className, text) {
@@ -56,6 +57,7 @@ export function setVar(node, name, value) {
 // initials inside .av need type. Appended after the theme.
 const SUPPLEMENT_ID = "p3d-proto-page";
 const SUPPLEMENT_CSS = `
+/* Step 293 (2026-12-22): dead hero cta and vcw rules removed; provably selector-only in production, no dynamic construction. */
 .px .i svg { width: 100%; height: 100%; display: block; }
 .px .av { display: grid; place-items: center; overflow: hidden;
     font: 800 1.5em/1 var(--fc); color: var(--li);
@@ -74,21 +76,21 @@ const SUPPLEMENT_CSS = `
    its box (a .b is 1.6em type with a 4em min-height =
    6.4 root-em tall, where the prototype's is 4rem).
    These restore the prototype's root-relative sizes. */
-.px .b { min-height: 2.5em; padding: 0 .94em; gap: .38em; }
-.px .b.s { min-height: 2.37em; padding: 0 .74em; }
+/* Step 317 (2026-12-22): dead min-height/padding/min-width
+   declarations pruned - the Step 223E tap-floor rules (and
+   the .sg button restyle) below redeclare each for the
+   identical selector unconditionally. */
+.px .b { padding: 0 .94em; gap: .38em; }
+.px .b.s { padding: 0 .74em; }
 .px .b.xl { min-height: 2.27em; }
-.px .hero .cta { min-height: 2.2em; left: .7em;
-    bottom: .6em; padding-left: .65em;
-    padding-right: .55em; }
 .px .bk { height: 2.43em; padding: 0 .71em 0 .36em;
     gap: .21em; }
-.px .sg button { min-height: 2.48em; padding: 0 .83em; }
 .px .tb button { height: 2.4em; padding: 0 .73em; }
 .px .bdg { min-width: 1.46em; height: 1.46em; }
-/* Tile titles wrap instead of clipping at the column edge,
-   and the venue thumb stops covering the card name. */
-.px .tile > * { min-width: 0; }
-.px .tile .h { overflow-wrap: break-word; }
+/* Step 297 (2026-12-22): dead .tile>* and .tile .h
+   rules removed - no production markup assigns bare
+   tile (Final fh-tile/p3d-home-tile instead), no
+   dynamic construction can produce it. */
 /* Step 214 live-fail: proto page roots carry .px
    themselves, so theme descendant rules (.px .ly,
    .px .pbd) never position the root or guarantee the
@@ -102,11 +104,65 @@ const SUPPLEMENT_CSS = `
 .px.ly.pg > .pbd { flex: 1; min-height: 0;
     overflow-y: auto; overflow-x: hidden;
     -webkit-overflow-scrolling: touch; }
-
-.px .vcw .vn { width: 7.5em; top: -1.1em; }
+/* Step 223a pixel audit A: Final design tokens + shape.
+   Final*.dc.html ground #070A07, card #0D120D/#161F16,
+   text #EEF1E8, muted #A9B2A2, hairline #283528, radius
+   14-18px rounded (not the prototype chamfer), italic
+   Barlow Condensed headings/buttons, lime primary with
+   inset highlight + 4px #5E8A1C base. Overrides only;
+   markup, copy and honesty states unchanged. */
+.px { --bg:#070A07; --c1:#0D120D; --c2:#161F16;
+    --tx:#EEF1E8; --mu:#A9B2A2; --ln:#283528;
+    --ll:rgba(198,255,90,.42); }
+.px .cut, .px .b, .px .sg button, .px .dlg {
+    clip-path:none; border:1px solid var(--k,var(--ln));
+    border-radius:1.4em; background:var(--f); }
+.px .cut::before, .px .b::before,
+.px .sg button::before, .px .dlg::before { display:none; }
+.px .cut.on { border-color:var(--li); }
+.px .b { border-radius:1.2em; font-style:italic; }
+.px .b.l { --f:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);
+    border-color:#C6FF5A; color:#0A1205; padding-bottom:0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),
+        0 .35em 0 #5E8A1C, 0 1em 1.8em rgba(198,255,90,.14); }
+.px .b.off { box-shadow:none; }
+.px .sg { flex-wrap:nowrap; }
+.px.P .sg { width:100%; }
+.px .sg button { border-radius:1em; font-style:italic;
+    flex:1 1 0; padding:0 .5em; }
+.px .sg button.on { background:#C6FF5A; border-color:#C6FF5A;
+    color:#0A1205; }
+.px .h { font-style:italic; }
+.px .x { border-radius:1.2em; }
+.px .bk { border-radius:1.2em; }
+.px .avw { border-radius:50%; }
+.px .av { border-radius:50%; }
+.px .pt { padding:.5em 1.4em; }
+.px .pbd { padding:1.4em; gap:1.1em; }
+.px .dlg { border-radius:1.8em; }
+.px.P .dlg { border-radius:1.8em 1.8em 0 0; }
+/* Step 223E tap floors + wallet pill. The em scale shrinks
+   phone controls under 40px (measured: back 31-36px, tabs
+   32-38px, close 31-36px, switch 23-27px at 360x740 and
+   844x390); max() keeps the design size on PC where the
+   em size already exceeds 40px. The header wallet pill
+   (.wm) had NO base rule at all - only a portrait hide -
+   so it collapsed to 30x17px in landscape; it now has the
+   pill box its markup always assumed. */
+.px .bk { min-height: 41px; }
+.px .tb button { min-height: 41px; min-width: 41px; }
+.px .sg button { min-height: max(41px, 2.48em); min-width: 41px; }
+.px .b { min-height: max(41px, 2.5em); }
+.px .b.s { min-height: max(41px, 2.37em); }
+.px .x { min-width: 41px; min-height: 41px; }
+.px .sw { min-width: 48px; min-height: 41px; }
+.px .pt .wm { min-height: 41px; padding: 0 .9em;
+    border: 1px solid var(--ln); border-radius: 999px;
+    background: rgba(237,239,232,.05); flex: none; }
+.px .in { min-height: 41px; }
 `;
 
-function ensureSupplement(doc) {
+export function ensureProtoSupplement(doc) {
     if (!doc || !doc.head ||
         typeof doc.getElementById !== "function" ||
         doc.getElementById(SUPPLEMENT_ID)) {
@@ -120,7 +176,7 @@ function ensureSupplement(doc) {
 
 export function protoRoot(doc, node) {
     ensureProtoTheme();
-    ensureSupplement(doc);
+    ensureProtoSupplement(doc);
     if (node && node.classList &&
         typeof node.classList.add === "function") {
         node.classList.add("px");
@@ -147,15 +203,33 @@ const PTH = Object.freeze({
         '<path d="M12 7.5V12l3 2"/>'
 });
 
+/**
+ * Step 239 (backlog A10): numeric size/width params for the
+ * icon/glyph helpers below are interpolated into markup or
+ * style strings. Every current caller passes a literal, so
+ * this is hardening only: coerce with Number(), fall back to
+ * the helper's existing default when the value is not a
+ * finite positive number, and clamp to a sane maximum above
+ * every current call site. Literal callers render
+ * byte-identically.
+ */
+function safeIconSize(value, fallback, max) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0
+        ? Math.min(n, max) : fallback;
+}
+
 /** SV(name, size, width): the prototype's inline stroke icon. */
 export function svgIcon(doc, name, size = 16, width = 2) {
+    const dim = safeIconSize(size, 16, 128);
+    const stroke = safeIconSize(width, 2, 10);
     const span = pel(doc, "span");
     span.setAttribute("aria-hidden", "true");
     span.innerHTML =
         `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" ` +
-        `stroke="currentColor" stroke-width="${width}" ` +
+        `stroke="currentColor" stroke-width="${stroke}" ` +
         `stroke-linecap="round" stroke-linejoin="round" ` +
-        `style="width:${size / 10}em;height:${size / 10}em;` +
+        `style="width:${dim / 10}em;height:${dim / 10}em;` +
         `flex:none;display:block">${PTH[name] || ""}</svg>`;
     return span;
 }
@@ -207,7 +281,10 @@ const ICON_SVG = Object.freeze({
 /** I(name, sizeEm): prototype icon slot, inline-drawn. */
 export function protoIcon(doc, name, sizeEm = null) {
     const i = pel(doc, "i", "i");
-    if (sizeEm) setVar(i, "--s", `${sizeEm}em`);
+    // No size (or an unusable one) keeps the CSS default:
+    // --s is simply not set, as before for null/undefined/0.
+    const size = safeIconSize(sizeEm, null, 16);
+    if (size) setVar(i, "--s", `${size}em`);
     i.setAttribute("aria-hidden", "true");
     i.innerHTML = ICON_SVG[name] || ICON_SVG.ball8;
     return i;
@@ -218,7 +295,7 @@ export function protoTag(doc, text, cls = "") {
     return pel(doc, "span", `tg ${cls}`.trim(), text);
 }
 
-/** DEMO in the prototype; the staging build is demo money. */
+/** DEMO tag: only where the server says demo money is on. */
 export function demoTag(doc) {
     return protoTag(doc, "Demo");
 }
@@ -284,7 +361,8 @@ export function protoAvatar(doc, avatarId, username, sizeEm = 4,
     level = null) {
     const wrap = pel(doc, "span", "avx");
     const frame = pel(doc, "span", "cut avw");
-    setVar(frame, "--s", `${sizeEm}em`);
+    setVar(frame, "--s",
+        `${safeIconSize(sizeEm, 4, 16)}em`);
     const face = pel(doc, "i", "av");
     paintAvatar(face, avatarId, initialsFor(username));
     frame.appendChild(face);
@@ -311,6 +389,9 @@ export function fmtNum(value) {
  * @param {string[]} [options.tabs] - tab labels, prototype order
  * @param {number} [options.activeTab]
  * @param {Function} [options.onTab] - (index)
+ * @param {boolean} [options.singlePanel] - one re-rendered
+ *   panel shared by every tab (aria-controls points at the
+ *   one panel id) instead of one panel per tab
  * @param {Function} [options.onBack]
  * @param {string} [options.backLabel] - visible back text
  * @param {Function} [options.onWallet] - wallet pill tap
@@ -325,7 +406,9 @@ export function protoPage(doc, options = {}) {
         onTab = null,
         onBack = null,
         backLabel = "Back",
-        onWallet = null
+        onWallet = null,
+        demo = false,
+        singlePanel = false
     } = options;
 
     const root = pel(doc, "div", "ly pg bgx");
@@ -339,32 +422,53 @@ export function protoPage(doc, options = {}) {
         pel(doc, "span", null, backLabel));
     backButton.setAttribute("aria-label", backLabel);
     if (onBack) backButton.addEventListener("click", onBack);
+    else backButton.disabled = true;
     head.appendChild(backButton);
 
     head.appendChild(pel(doc, "h1", "h", title));
-    head.appendChild(demoTag(doc));
+    // Step 223b: no unconditional Demo text. The tag shows
+    // only when the caller passes the server's demo rail.
+    const demoEl = demoTag(doc);
+    if (demo === true) head.appendChild(demoEl);
 
     // Tabs live in the header on wide screens and in the .pst
     // strip on portrait - the prototype renders both copies.
+    // Step 241 (A9): WAI-ARIA tabs - roving tabindex, arrow
+    // keys, and ids/aria-controls for the caller's panels
+    // (tabPanelId(i); the caller stamps role=tabpanel +
+    // aria-labelledby on its pane, or on its one shared
+    // panel when singlePanel is set).
     const tabEls = [];
+    const uid = tabUid("p3d-pg");
+    const tabPanelId = (i) => singlePanel
+        ? `${uid}-panel` : `${uid}-panel-${i}`;
+    let tabCopy = 0;
     const makeTabs = () => {
         if (!tabs || !tabs.length) return null;
+        const copy = tabCopy;
+        tabCopy += 1;
         const tb = pel(doc, "div", "tb");
         tb.setAttribute("role", "tablist");
+        const buttons = [];
         tabs.forEach((label, i) => {
             const b = pel(doc, "button", i === activeTab ? "on" : "",
                 label);
             b.type = "button";
+            b.id = `${uid}-tab-${copy}-${i}`;
             b.setAttribute("role", "tab");
-            b.setAttribute("aria-selected",
-                i === activeTab ? "true" : "false");
+            b.setAttribute("aria-controls", tabPanelId(i));
+            paintTab(b, i === activeTab);
             if (b.dataset) b.dataset.tab = `pg:${i}`;
             if (onTab) {
                 b.addEventListener("click", () => onTab(i));
+            } else {
+                b.disabled = true;
             }
+            buttons.push(b);
             tabEls.push(b);
             tb.appendChild(b);
         });
+        if (onTab) wireTabKeys(buttons, (i) => onTab(i));
         return tb;
     };
 
@@ -374,10 +478,17 @@ export function protoPage(doc, options = {}) {
     head.appendChild(pel(doc, "span", "f1"));
 
     // Wallet pill, top-right: USDT + Coins, the server's text.
-    const walletButton = pel(doc, "button", "r wm");
-    walletButton.type = "button";
+    // No wallet destination (e.g. the wallet page itself):
+    // a plain pill, never a dead button.
+    const walletButton = pel(doc,
+        onWallet ? "button" : "span", "r wm");
+    if (onWallet) walletButton.type = "button";
     setVar(walletButton, "--g", "1em");
-    walletButton.setAttribute("aria-label", "Wallet");
+    // Step 230 L4: aria-label on the no-destination <span>
+    // is ignored (generic role); label only the button.
+    if (onWallet) {
+        walletButton.setAttribute("aria-label", "Wallet");
+    }
     const usdtAmount = pel(doc, "span", "am u");
     const usdtText = pel(doc, "span", null, "—");
     usdtAmount.append(protoIcon(doc, "coin"), usdtText);
@@ -416,6 +527,15 @@ export function protoPage(doc, options = {}) {
         usdtText,
         coinsText,
         tabEls,
+        tabPanelId,
+        demoEl,
+        setDemo(on) {
+            if (on === true && !demoEl.parentNode) {
+                head.appendChild(demoEl);
+            } else if (on !== true && demoEl.parentNode) {
+                demoEl.parentNode.removeChild(demoEl);
+            }
+        },
         setTab(index) {
             tabEls.forEach((b, i) => {
                 const on = (i % (tabs ? tabs.length : 1)) === index;
@@ -423,7 +543,7 @@ export function protoPage(doc, options = {}) {
                     .split(/\s+/).filter((t) => t && t !== "on");
                 if (on) tokens.push("on");
                 b.className = tokens.join(" ");
-                b.setAttribute("aria-selected", on ? "true" : "false");
+                paintTab(b, on);
             });
         },
         setBalances({ usdt = null, coins = null } = {}) {

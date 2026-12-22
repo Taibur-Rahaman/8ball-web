@@ -448,12 +448,15 @@ const CSS = `
     outline: 2px solid var(--p3d-gold, #e9c877);
     outline-offset: 2px;
 }
-.p3d-lobby__mode--1v1 {
-    background: linear-gradient(135deg, #1e7e34 0%, #124a1f 100%);
-}
-.p3d-lobby__mode--tournament {
-    background: linear-gradient(135deg, #5a32a3 0%, #331a63 100%);
-}
+/* Step 315 (2026-12-22): .p3d-lobby__mode--1v1/--tournament rules
+ * removed - mode ids are only 2x/4x/8x/16x (LOBBY_MODES), sole
+ * construction appends the mode id to p3d-lobby__mode--; also the two
+ * .p3d-lobby__modes grid-template-columns rules below (repeat(2)/
+ * repeat(4)) - arenaTheme's later keep-last sheet redeclares
+ * repeat(3) in both contexts; and the @media(max-width:900px)
+ * .p3d-lobby__body flex-direction:column-reverse declaration -
+ * the later unconditional flex-direction:column in this sheet
+ * already won at every width. Cascade unchanged. */
 .p3d-lobby__mode-info {
     display: flex;
     flex-direction: column;
@@ -572,11 +575,7 @@ ${VENUE_RULE_LABEL_CSS}
     padding-bottom: clamp(10px, 1.4vw, 16px);
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
-.p3d-lobby__brand {
-    font: 800 clamp(16px, 2.1vw, 26px)/1 system-ui, sans-serif;
-    letter-spacing: 0.06em;
-    color: var(--p3d-gold, #e9c877);
-}
+
 .p3d-lobby__wallet {
     display: flex;
     align-items: center;
@@ -622,82 +621,30 @@ ${VENUE_RULE_LABEL_CSS}
     gap: clamp(12px, 1.8vw, 24px);
     padding-top: clamp(12px, 1.6vw, 18px);
 }
-.p3d-lobby__nav {
-    flex: 0 0 clamp(120px, 14vw, 170px);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-.p3d-lobby__nav-item {
-    padding: clamp(8px, 1vw, 12px) clamp(10px, 1.1vw, 14px);
-    border-radius: 8px;
-    font: 700 clamp(10px, 0.95vw, 13px)/1 system-ui, sans-serif;
-    letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.82);
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid transparent;
-}
-.p3d-lobby__nav-item--on {
-    background: var(--p3d-gold-wash, rgba(233, 200, 119, 0.16));
-    border-color: var(--p3d-gold-edge, rgba(233, 200, 119, 0.45));
-    color: var(--p3d-gold, #e9c877);
-}
-.p3d-lobby__nav-item--off { opacity: 0.4; }
 
 /* ---- you are here, not a link ----
  * PLAY is the section the card is already showing. It is lit so
  * the sidebar reads as a map, and cursor:default so the pointer
  * never claims it will do something. */
-.p3d-lobby__nav-item--current { cursor: default; }
 
 /* ---- not built, said in words ----
  * Opacity alone is how a temporarily-disabled control looks, and
  * FRIENDS is not temporarily disabled - it has no screen behind
  * it. The badge says so, so nobody waits for it to load. */
-.p3d-lobby__nav-item--soon {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    cursor: not-allowed;
-}
-.p3d-lobby__soon {
-    font-size: clamp(8px, 0.7vw, 9px);
-    letter-spacing: 0.1em;
-    padding: 2px 5px;
-    border-radius: 4px;
-    border: 1px solid var(--p3d-hairline, rgba(255,255,255,0.12));
-    opacity: 0.9;
-}
 
 /* ---- unread notifications (Wave 13) ----
  * The count pill on the NOTIFICATIONS entry, fed by the
  * server's unreadCount (refreshNotificationUnread). Hidden
  * at zero: an always-on "0" would be decoration, and this
  * rail does not do decoration that looks like information. */
-.p3d-lobby__nav-badge {
-    margin-left: auto;
-    font-size: clamp(8px, 0.7vw, 9px);
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: var(--p3d-gold, #e9c877);
-    color: #1a1206;
-}
+
 .p3d-lobby__nav-badge--hidden { display: none; }
 
 /* ---- each entry: icon, then its name ----
  * The icon is appended after the label text, so order: -1 brings
  * it to the front. On the side rail they sit in a row; the phone
  * tab bar (arenaTheme.js) stacks them. SOON keeps to the far end. */
-.p3d-lobby__nav-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-.p3d-lobby__nav-item--soon { justify-content: flex-start; }
-.p3d-lobby__nav-item--soon .p3d-lobby__soon { margin-left: auto; }
+
 .p3d-lobby__nav-icon {
     order: -1;
     flex: 0 0 auto;
@@ -826,34 +773,14 @@ ${VENUE_RULE_LABEL_CSS}
     color: var(--p3d-ok, #8fe3a8);
 }
 
-/* ---- searching / opponent-found overlay ----
-   Injected here because this stylesheet is always present by the
-   time a search can start: the lobby is built before Play exists
-   to be pressed. Avoids a second style block for four rules. */
-.p3d-search__title {
-    font: 800 clamp(14px, 1.6vw, 20px)/1.2 system-ui, sans-serif;
-    letter-spacing: 0.08em;
-}
-.p3d-search__room {
-    margin-top: 8px;
-    font-weight: 700;
-    color: var(--p3d-gold, #e9c877);
-    letter-spacing: 0.06em;
-}
-.p3d-search__fee { opacity: 0.75; font-size: clamp(11px,1vw,13px); }
-.p3d-search__vs {
-    margin-top: 12px;
-    font: 800 clamp(13px, 1.4vw, 17px)/1.3 system-ui, sans-serif;
-    letter-spacing: 0.12em;
-    color: #8fe3a8;
-}
-.p3d-search__vs.p3d-hidden { display: none; }
+/* Step 289 (2026-12-22): the legacy searching-overlay
+   title/room/fee/vs rules and the old lobby brand/nav/
+   icon-grid rules were removed: selector-only in
+   production (the searching screen is ProtoVenues, the
+   visible lobby is the prototype home). Live nav-icon
+   and nav-badge--hidden rules stay. */
 
 /* ---- two-step lobby: modes, then venues ---- */
-.p3d-lobby__modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 901px) {
-    .p3d-lobby__modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 .p3d-lobby__venue-head {
     display: flex;
     align-items: center;
@@ -977,8 +904,11 @@ ${VENUE_RULE_LABEL_CSS}
     }
     /* ---- CP314: NAV BECOMES THE BOTTOM BAR ----
      *
-     * column-reverse, so the nav that is FIRST in the DOM paints
-     * LAST on mobile. Source order is unchanged, which matters:
+     * column-reverse was intended here, so the nav that is FIRST
+     * in the DOM would paint LAST on mobile - but the later
+     * unconditional flex-direction:column below already overrode
+     * it at every width, so Step 315 removed the dead declaration
+     * (rendering unchanged). Source order is unchanged, which matters:
      * the nav is still the first thing after the header for
      * keyboard and screen-reader users, and no existing test that
      * walks the DOM sees a different tree.
@@ -989,31 +919,9 @@ ${VENUE_RULE_LABEL_CSS}
      * the old rail - PLAY, LEADERBOARD, PROFILE, WALLET, TOURNAMENT,
      * FRIENDS(soon) - keep their existing destinations and their
      * existing honesty badges, styled as the mock's bar. */
-    .p3d-lobby__body { flex-direction: column-reverse; gap: 12px; }
-    .p3d-lobby__nav {
-        flex: 0 0 auto;
-        flex-direction: row;
-        overflow-x: auto;
-        gap: 6px;
-        -webkit-overflow-scrolling: touch;
+    .p3d-lobby__body { gap: 12px; }
 
-        /* The bar itself. Sticky rather than fixed: fixed would
-         * leave it floating over a scrolled card and could cover
-         * the last room card, which the brief explicitly forbids.
-         * Sticky keeps it in flow, so nothing can be trapped
-         * underneath it. */
-        position: sticky;
-        bottom: 0;
-        z-index: 2;
-        justify-content: space-between;
-        padding: 8px 4px;
-        padding-bottom: max(8px, env(safe-area-inset-bottom));
-        background: rgba(10, 6, 4, 0.95);
-        border-top: 1px solid rgba(243, 198, 73, 0.3);
-    }
-    .p3d-lobby__nav-item--current {
-        color: var(--p3d-gold, #e9c877);
-    }
+
 
     /* ---- CP314: MODE CARDS ON A PHONE ---- */
     .p3d-lobby__modes { gap: 10px; }
@@ -1023,12 +931,7 @@ ${VENUE_RULE_LABEL_CSS}
      * mobile, so these are thumb targets in a row of thumb
      * targets; 44px is the floor the room and footer buttons
      * below already use and the value --p3d-touch-min names. */
-    .p3d-lobby__nav-item {
-        flex: 0 0 auto;
-        min-height: 44px;
-        display: flex;
-        align-items: center;
-    }
+
     .p3d-lobby__grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
@@ -1124,8 +1027,12 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__dot {
     position: relative;
     flex: 0 0 auto;
-    width: 18px;
-    height: 28px;
+    /* Hit area (Step 223E): the painted dot is ::before;
+       the button itself was 18x28px. Height reaches the
+       40px floor; width stays narrow so a row of dots
+       still fits a 320px screen (see report). */
+    width: 24px;
+    height: 40px;
     padding: 0;
     border: 0;
     cursor: pointer;
@@ -1144,7 +1051,7 @@ ${VENUE_RULE_LABEL_CSS}
     background-color: var(--p3d-dot, rgba(255, 255, 255, 0.25));
     transition: width 200ms ease, background-color 200ms ease;
 }
-.p3d-lobby__dot--on { width: 30px; }
+.p3d-lobby__dot--on { width: 36px; }
 .p3d-lobby__dot--on::before {
     width: 20px;
     background-color: var(--p3d-dot-on, var(--p3d-gold, #e9c877));
@@ -1482,10 +1389,7 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__hud-btn .p3d-lobby__nav-icon { width: 21px; height: 21px; }
 .p3d-lobby__mail-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: #d93b3b; color: #fff; font-size: 10px; font-weight: 800; text-align: center; }
 .p3d-lobby__coins-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(243,198,73,0.6); background: rgba(243,198,73,0.08); color: var(--p3d-gold, #e9c877); font: 800 12px/1 system-ui, sans-serif; cursor: pointer; }
-.p3d-lobby__icons { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: clamp(6px,1.4vw,12px); margin-bottom: clamp(12px,2.4vw,18px); }
-.p3d-lobby__icon-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 62px; padding: 8px 2px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.16); background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02)); color: rgba(255,255,255,0.92); cursor: pointer; font: 800 clamp(8px,1.6vw,11px)/1.1 system-ui, sans-serif; letter-spacing: 0.05em; text-align: center; }
-.p3d-lobby__icon-btn .p3d-lobby__nav-icon { width: 26px; height: 26px; color: var(--p3d-gold, #e9c877); }
-.p3d-lobby__icon-btn:hover, .p3d-lobby__icon-btn:focus-visible { border-color: rgba(243,198,73,0.6); outline: none; }
+
 .p3d-lobby__season { display: none; width: 100%; margin-bottom: clamp(12px,2.4vw,18px); padding: 11px 14px; border-radius: 14px; border: 1px solid rgba(243,198,73,0.45); background: linear-gradient(90deg, rgba(90,50,163,0.35), rgba(20,15,12,0.4)); color: inherit; cursor: pointer; text-align: left; }
 .p3d-lobby__season--show { display: block; }
 .p3d-lobby__season-row { display: flex; justify-content: space-between; gap: 10px; font: 800 12px/1.2 system-ui, sans-serif; letter-spacing: 0.06em; }
@@ -1502,7 +1406,7 @@ ${VENUE_RULE_LABEL_CSS}
 .p3d-lobby__chatbar-slot { margin-top: clamp(12px,2.4vw,18px); }
 @media (max-width: 900px) {
     .p3d-lobby__body { flex-direction: column; }
-    .p3d-lobby__icons { grid-template-columns: repeat(3, minmax(0,1fr)); }
+
     .p3d-lobby__special--show { grid-template-columns: minmax(0,1fr); }
 }
 /* ---- Wave 26: prototype home is the visible lobby ----
@@ -1621,8 +1525,12 @@ export default class LobbyView {
             friendsClient = null,
             notificationsClient = null,
             onWatchMatch = null,
+            onWatchFriend = null,
             onWatchRefresh = null,
             onCollectDaily = null,
+            onOpenDailySpin = null,
+            onOpenFirstGame = null,
+            onOpenPractice = null,
             protoClients = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
@@ -1728,11 +1636,24 @@ export default class LobbyView {
         // fresh list (main3d asks over the socket; this view has
         // no socket of its own, as ever).
         this.onWatchMatch = onWatchMatch;
+        this.onWatchFriend = onWatchFriend;
         this.onWatchRefresh = onWatchRefresh;
         // Wave 25 COLLECT wheel: main3d supplies the real
         // RewardsClient.claimDaily path; null = the wheel is
         // a door to the rewards section, never a fake claim.
         this.onCollectDaily = onCollectDaily;
+        // Step 223D: Home Daily Spin tile -> full page (5/6)
+        // instead of the collect popup; first practice ->
+        // first-game guide (13/14) when main3d says it is
+        // genuinely a first game. Both optional: without
+        // them the popup flow is exactly as before.
+        this.onOpenDailySpin = onOpenDailySpin;
+        this.onOpenFirstGame = onOpenFirstGame;
+        // Step 247 (A7): practice level picker -> full page
+        // (7/8) instead of the ProtoPopups sheet, same
+        // optional-intercept pattern as Daily Spin: without
+        // it the popup flow is exactly as before.
+        this.onOpenPractice = onOpenPractice;
         // Wave 26 prototype home/popups. protoClients is a
         // test seam only; production uses ProtoPopups' real
         // network clients plus the friends/notifications
@@ -1933,6 +1854,12 @@ export default class LobbyView {
             logout: () => this.logout(),
             openMenu: () => this.openDrawer(),
             playAgain: () => this.playAgain(),
+            watchFriend: (friend) => {
+                if (typeof this.onWatchFriend ===
+                        "function") {
+                    this.onWatchFriend(friend);
+                }
+            },
             refreshHome: () => this._protoRefreshHome(),
             clients: {
                 ...(this.friendsClient
@@ -1951,9 +1878,19 @@ export default class LobbyView {
             venues: this._protoVenues(),
             chatBarSlot: this.chatBarSlot,
             actions: {
-                open: (id, param) => id === "venues"
-                    ? this._goHome("venues")
-                    : this.protoPopups.open(id, param),
+                open: (id, param) => {
+                    if (id === "venues") {
+                        this._goHome("venues");
+                    } else if (id === "collect" &&
+                        typeof this.onOpenDailySpin ===
+                            "function") {
+                        this.onOpenDailySpin();
+                    } else if (id === "practice") {
+                        this.openPractice();
+                    } else {
+                        this.protoPopups.open(id, param);
+                    }
+                },
                 navigate: (id) => this._goHome(id),
                 copyUid: () =>
                     this.protoPopups.open("copy-uid"),
@@ -1971,6 +1908,14 @@ export default class LobbyView {
                     if (typeof this.onWatchMatch ===
                         "function") {
                         this.onWatchMatch(match);
+                    }
+                },
+                watchFriend: (friend) => {
+                    if (typeof this.onWatchFriend ===
+                        "function") {
+                        this.onWatchFriend(friend);
+                    } else {
+                        this._goHome("friends");
                     }
                 },
                 chat: () => this._goHome("chat")
@@ -4903,11 +4848,49 @@ export default class LobbyView {
             (open ? "" : " p3d-lobby__special--show");
     }
 
-    /** Step 213: Your game PRACTICE lands here. */
+    /** Step 213: Your game PRACTICE lands here. Step 223D:
+     * a genuinely first game lands on the guide first -
+     * onOpenFirstGame answers true when it showed it. */
     openPractice() {
+        if (typeof this.onOpenFirstGame === "function") {
+            Promise.resolve(this.onOpenFirstGame())
+                .then((handled) => {
+                    if (!handled) this.openPracticePopup();
+                })
+                .catch(() => this.openPracticePopup());
+            return;
+        }
+        this.openPracticePopup();
+    }
+
+    /**
+     * The practice level picker itself, no guide gate.
+     * Step 247: the full Practice page when main3d wired
+     * onOpenPractice; the ProtoPopups sheet remains only
+     * as the unwired fallback (same pattern as the Daily
+     * Spin "collect" popup). Name kept for its callers
+     * (first-game start/skip, openPractice above).
+     */
+    openPracticePopup() {
+        if (typeof this.onOpenPractice === "function") {
+            this.onOpenPractice();
+            return;
+        }
         if (this.protoPopups) {
             this.protoPopups.open("practice");
         }
+    }
+
+    /** Step 247: the Practice page's Start door - the
+     * same guarded level path the popup used. */
+    startPractice(levelId) {
+        return this._onPracticeClicked(levelId);
+    }
+
+    /** Step 247: the Practice page's online-queue door -
+     * the same debounced queue path the popup used. */
+    startPracticeQueue() {
+        return this._onPracticeQueueClicked();
     }
 
     openPlaySpecial() {

@@ -1,5 +1,13 @@
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+// Step 267 (backlog A11 phase 8): the status map lives in
+// tournamentStatus.js (eager, shared with the detail view);
+// re-exported here so this module's public shape is
+// unchanged for existing importers.
+import { STATUS_DISPLAY, describeStatus }
+    from "./tournamentStatus.js";
+
+export { STATUS_DISPLAY, describeStatus };
 
 // ============================================================
 // TOURNAMENT LOBBY VIEW
@@ -62,6 +70,8 @@ export function isCodeShaped(value) {
 }
 
 const CSS = `
+/* Step 293 (2026-12-22): dead tour note removed (badge tones kept: dynamic); provably selector-only in production, no dynamic construction. */
+/* Step 291 (2026-12-22): dead tour head removed; provably selector-only in production, no dynamic construction. */
 .p3d-tour { --p3d-gold: #e9c877; }
 .p3d-tour .p3d-over__card {
     width: min(1100px, 96vw);
@@ -72,25 +82,11 @@ const CSS = `
     text-align: left;
     padding: clamp(14px, 2vw, 26px);
 }
-.p3d-tour__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding-bottom: clamp(10px, 1.4vw, 16px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
+
 .p3d-tour__title {
     font: 800 clamp(15px, 1.9vw, 22px)/1 system-ui, sans-serif;
     letter-spacing: 0.06em;
     color: var(--p3d-gold);
-}
-.p3d-tour__note {
-    font: 600 clamp(9px, 0.85vw, 11px)/1.5 system-ui, sans-serif;
-    letter-spacing: 0.04em;
-    color: rgba(255, 255, 255, 0.5);
-    margin: clamp(10px, 1.4vw, 14px) 0 0;
 }
 /* ---- CP170 / Phase 5: 300px is SAFE, and here is why ----
  *
@@ -203,7 +199,7 @@ const CSS = `
      * grid declaration. */
     .p3d-tour__grid { grid-template-columns: minmax(0, 1fr); }
     .p3d-tour__actions .p3d-btn { min-height: 44px; }
-    .p3d-tour__head .p3d-btn { min-height: 44px; }
+    
 }
 
 /* Wave 26 B15: prototype tournament page (lobby half). */
@@ -221,7 +217,7 @@ const CSS = `
 .px .p3d-tour__value--gold { color:var(--go); }
 .px .p3d-tour__status, .px .p3d-tour__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); padding:0; text-align:left; }
 .px .p3d-tour__error { color:var(--rd); }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 `;
 
 function ensureStyle(doc) {
@@ -236,30 +232,6 @@ function ensureStyle(doc) {
     style.textContent = CSS;
 
     doc.head.appendChild(style);
-
-}
-
-/**
- * How a status is shown, and whether it can still be entered.
- *
- * `joinable` is a DISPLAY decision only - see the header. The
- * server owns the real one.
- */
-export const STATUS_DISPLAY = Object.freeze({
-    UPCOMING: { label: "OPEN", tone: "open", joinable: true },
-    REGISTRATION: { label: "OPEN", tone: "open", joinable: true },
-    FULL: { label: "FULL", tone: "closed", joinable: false },
-    STARTING: { label: "STARTING", tone: "live", joinable: false },
-    IN_PROGRESS: { label: "LIVE", tone: "live", joinable: false },
-    FINISHED: { label: "FINISHED", tone: "closed", joinable: false },
-    CANCELLED: { label: "CANCELLED", tone: "closed", joinable: false }
-});
-
-export function describeStatus(status) {
-
-    return STATUS_DISPLAY[status] ||
-        { label: String(status || "—"), tone: "closed",
-            joinable: false };
 
 }
 

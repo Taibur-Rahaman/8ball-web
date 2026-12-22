@@ -86,38 +86,10 @@ export const PENDING_SURFACE = Object.freeze({
 export const STYLE_ID = "p3d-wallet";
 
 const CSS = `
+/* Step 291 (2026-12-22): dead head/brand/sub/body/title/split/cell-family/badge/row-label/row-when removed (row--credit/debit kept: dynamic); provably selector-only in production, no dynamic construction. */
 /* ---- THE OVERLAY SHELL ---- */
-.p3d-wallet__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 14px 16px;
-    padding-top: calc(14px + env(safe-area-inset-top, 0px));
-}
-
-.p3d-wallet__brand {
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    color: var(--p3d-gold, #e9c877);
-}
-
-.p3d-wallet__sub {
-    font-size: 11px;
-    letter-spacing: 0.22em;
-    opacity: 0.6;
-}
 
 /* The head stays put; only the money scrolls. */
-.p3d-wallet__body {
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-.p3d-wallet__head .p3d-btn {
-    min-height: var(--p3d-touch-min, 44px);
-}
 
 .p3d-wallet {
     display: flex;
@@ -139,47 +111,12 @@ const CSS = `
     color: var(--p3d-text, #e8e6e3);
 }
 
-.p3d-wallet__title {
-    font-size: 13px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    opacity: 0.66;
-    margin: 0;
-}
-
 .p3d-wallet__total {
     font-size: 30px;
     font-weight: 600;
     line-height: 1.1;
     /* Long amounts wrap rather than widening the panel; a
      * horizontal scrollbar on a balance looks like a fault. */
-    overflow-wrap: anywhere;
-}
-
-.p3d-wallet__split {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-}
-
-.p3d-wallet__cell {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 10px;
-    padding: 10px 12px;
-    min-width: 0;
-}
-
-.p3d-wallet__cell-label {
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    opacity: 0.6;
-}
-
-.p3d-wallet__cell-value {
-    font-size: 17px;
-    font-weight: 600;
     overflow-wrap: anywhere;
 }
 
@@ -260,14 +197,6 @@ const CSS = `
     cursor: not-allowed;
 }
 
-.p3d-wallet__badge {
-    white-space: nowrap;
-    font-size: 10px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    opacity: 0.8;
-}
-
 .p3d-wallet__reason {
     font-size: 11px;
     line-height: 1.35;
@@ -294,8 +223,6 @@ const CSS = `
     min-width: 0;
 }
 
-.p3d-wallet__row-label { font-size: 13px; min-width: 0; }
-.p3d-wallet__row-when  { font-size: 11px; opacity: 0.5; }
 .p3d-wallet__row-amount {
     font-size: 13px;
     font-weight: 600;
@@ -311,7 +238,6 @@ const CSS = `
 }
 
 @media (max-width: 480px) {
-    .p3d-wallet__split,
     .p3d-wallet__actions { grid-template-columns: 1fr; }
     .p3d-wallet__total { font-size: 26px; }
 }
@@ -443,6 +369,11 @@ export default class WalletPanel {
                 demoTopupEnabled: rails.demoTopupEnabled === true
             }
             : null;
+        if (this._page && typeof this._page.setDemo ===
+                "function") {
+            this._page.setDemo(
+                this._railOpen("demoTopupEnabled"));
+        }
         if (this.root && !this._deposit && !this._withdraw &&
             !this._limits) {
             this.render({
@@ -722,7 +653,11 @@ export default class WalletPanel {
         setVar(usdtValue, "--z", "3.6em");
         usdtText.append(el("span", "lb", "BALANCE"), usdtValue);
         usdtLeft.append(protoIcon(this.doc, "coin", 5.4), usdtText);
-        usdtHead.append(usdtLeft, demoTag(this.doc));
+        if (this._railOpen("demoTopupEnabled")) {
+            usdtHead.append(usdtLeft, demoTag(this.doc));
+        } else {
+            usdtHead.appendChild(usdtLeft);
+        }
         usdtCard.appendChild(usdtHead);
 
         if (!ready) {
@@ -752,9 +687,15 @@ export default class WalletPanel {
         actions.appendChild(this._withdrawAction());
         usdtCard.appendChild(actions);
         usdtCard.appendChild(el("span", "t sm m p3d-wallet__reason",
-            "Demo USDT is play money. Real deposits use USDT " +
-            "on TRC-20 when they open. Withdrawals are reviewed " +
-            "and sent by our team; the amount is held until then."));
+            (this._railOpen("demoTopupEnabled")
+                ? "Demo USDT is play money. " : "") +
+            (this._railOpen("depositsEnabled")
+                ? "Deposits are open in the wallet. "
+                : "Real deposits are not open yet. ") +
+            (this._railOpen("payoutsEnabled")
+                ? "Withdrawals are reviewed and sent by " +
+                    "our team; the amount is held until then."
+                : "Withdrawals are not open yet.")));
         two.appendChild(usdtCard);
 
         const coinsCard = el("div", "cut pad c");
@@ -768,7 +709,7 @@ export default class WalletPanel {
         setVar(coinsValue, "--z", "3.6em");
         coinsText.append(el("span", "lb", "Coins"), coinsValue);
         coinsLeft.append(protoIcon(this.doc, "chip", 5.4), coinsText);
-        coinsHead.append(coinsLeft, demoTag(this.doc));
+        coinsHead.appendChild(coinsLeft);
         coinsCard.appendChild(coinsHead);
 
         const coinActions = el("div", "gd2");

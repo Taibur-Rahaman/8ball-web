@@ -6,7 +6,7 @@ import CueShop from "./CueShop.js";
 import RewardsView from "./RewardsView.js";
 import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
-import { slotUrl } from "./branding.js";
+import { slotUrl, guardBrandImage } from "./branding.js";
 import {
     partnerBadgeLabel
 } from "../../../shared/identity/partnerBadge.js";
@@ -43,6 +43,7 @@ import {
 const STYLE_ID = "pool3d-profile-style";
 
 const CSS = `
+/* Step 291 (2026-12-22): dead head/brand/sub, badges rarity, history rating/xp, empty hint removed (result--win/loss kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-profile { --p3d-gold: #e9c877; }
 .p3d-profile .p3d-over__card {
     width: min(940px, 96vw);
@@ -52,26 +53,7 @@ const CSS = `
     text-align: left;
     padding: clamp(14px, 2vw, 26px);
 }
-.p3d-profile__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding-bottom: clamp(10px, 1.4vw, 16px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-.p3d-profile__brand {
-    font: 800 clamp(15px, 1.9vw, 22px)/1 system-ui, sans-serif;
-    letter-spacing: 0.06em;
-    color: var(--p3d-gold);
-}
-.p3d-profile__sub {
-    font-size: clamp(9px, 0.85vw, 11px);
-    letter-spacing: 0.14em;
-    opacity: 0.6;
-    margin-top: 4px;
-}
+
 .p3d-profile__identity {
     display: flex;
     align-items: center;
@@ -143,7 +125,7 @@ const CSS = `
 .p3d-badges__cell--featured { border-color: #C6FF5A; box-shadow: 0 0 0 2px rgba(198, 255, 90, 0.25); }
 .p3d-badges__art { width: 40px; height: 40px; }
 .p3d-badges__name { font-size: 10px; line-height: 1.25; text-align: center; }
-.p3d-badges__rarity { font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.66; }
+
 .p3d-badges__message { min-height: 18px; margin-top: 8px; font-size: 13px; opacity: 0.8; }
 .p3d-avatar {
     width: clamp(56px, 7vw, 84px);
@@ -276,10 +258,7 @@ const CSS = `
 .p3d-history__result--loss { color: #ff8a72; }
 .p3d-history__opponent { flex: 1 1 auto; min-width: 0; }
 .p3d-history__stake { opacity: 0.75; }
-.p3d-history__rating { font-weight: 700; flex: 0 0 auto; }
-.p3d-history__rating--up { color: #8fe3a8; }
-.p3d-history__rating--down { color: #ff8a72; }
-.p3d-history__xp { opacity: 0.62; flex: 0 0 auto; }
+
 .p3d-history__date { opacity: 0.5; flex: 0 0 auto; }
 .p3d-empty {
     padding: clamp(16px, 2vw, 26px);
@@ -287,7 +266,7 @@ const CSS = `
     opacity: 0.66;
     font-size: clamp(11px, 1vw, 13px);
 }
-.p3d-empty__hint { margin-top: 6px; opacity: 0.7; }
+
 .p3d-profile__foot {
     display: flex;
     gap: 10px;
@@ -757,31 +736,50 @@ export default class ProfileView {
         const p = this.profile || {};
         const el = (t, c, x) => this._el(t, c, x);
 
-        // B8: identity/badges/avatar left, stats/history right.
+        // Step 245 (backlog A5, Step 223a pixel S1 #1): design
+        // order identity -> Season Pass -> stats -> 6 tiles ->
+        // last matches. The two-column top keeps identity +
+        // Season Pass left and stats right on wide screens;
+        // portrait collapses .two to one column, so DOM order
+        // is the visual (and reading/focus) order there too.
         const two = el("div", "two");
         setVar(two, "--cols", "1fr 1.25fr");
         const left = el("div", "c");
         const right = el("div", "c");
-        left.appendChild(this._buildIdentity(p));
-        // Final design (Sir): Season Pass lives in Profile,
-        // under identity, then the action grid.
-        left.appendChild(this._buildSeasonPass(p));
-        if (typeof this.onNavigate === "function") {
-            left.appendChild(this._buildActionGrid());
-        }
-        right.appendChild(this._buildStats(p));
-        // Step 213: the dedicated Your game / All matches
-        // pages (design artboards 90-103). Rendered only
-        // when navigation is wired - never dead buttons.
-        if (typeof this.onNavigate === "function") {
-            right.appendChild(this._buildTrustButtons());
-        }
-        right.appendChild(this._buildHistory());
+        const identity = this._buildIdentity(p);
+        identity.setAttribute?.("data-profile-section", "identity");
+        left.appendChild(identity);
+        // Final design (Sir, 20 Dec): Season Pass lives in
+        // Profile, directly under identity.
+        const seasonPass = this._buildSeasonPass(p);
+        seasonPass.setAttribute?.(
+            "data-profile-section", "season-pass");
+        left.appendChild(seasonPass);
+        const stats = this._buildStats(p);
+        stats.setAttribute?.("data-profile-section", "stats");
+        right.appendChild(stats);
         two.append(left, right);
         this.bodyEl.appendChild(two);
 
-        // Everything the profile already carried stays below:
-        // rank ladder, badge collection, cues, rewards.
+        if (typeof this.onNavigate === "function") {
+            const tiles = this._buildActionGrid();
+            tiles.setAttribute?.("data-profile-section", "tiles");
+            this.bodyEl.appendChild(tiles);
+            // Step 213: the dedicated Your game / All matches
+            // pages (design artboards 90-103), kept directly
+            // above the history they open. Rendered only when
+            // navigation is wired - never dead buttons.
+            this.bodyEl.appendChild(this._buildTrustButtons());
+        }
+        const history = this._buildHistory();
+        history.setAttribute?.(
+            "data-profile-section", "last-matches");
+        this.bodyEl.appendChild(history);
+
+        // Everything else the profile already carried stays
+        // below the design sequence: featured badges + avatar
+        // picker, rank ladder, badge collection, cues, rewards.
+        this.bodyEl.appendChild(this._buildFeaturedBadges(p));
         this.bodyEl.appendChild(this._buildRank(p));
         this._badgesSection = this._buildBadges(p);
         this.bodyEl.appendChild(this._badgesSection);
@@ -826,7 +824,10 @@ export default class ProfileView {
                 const img = this.doc.createElement("img");
                 img.src = url;
                 img.alt = "";
+                img.setAttribute?.("loading", "lazy");
+                img.setAttribute?.("decoding", "async");
                 img.setAttribute?.("data-brand-slot", "avatar-player-you");
+                guardBrandImage(img, "avatar-player-you", this.doc);
                 img.style.width = "100%";
                 img.style.height = "100%";
                 img.style.objectFit = "cover";
@@ -898,12 +899,17 @@ export default class ProfileView {
             // readers is the aria-label; visible text once.
             this.uidEl.setAttribute?.("aria-label",
                 `Copy UID ${uid}`);
-            this.uidEl.append(uidText, svgIcon(this.doc, "copy", 13),
-                el("span", "lm p3d-profile__copy", "Copy"));
+            const copyLabel = el("span",
+                "lm p3d-profile__copy", "Copy");
+            this.uidEl.append(uidText,
+                svgIcon(this.doc, "copy", 13), copyLabel);
             this.uidEl.addEventListener("click", async () => {
                 try {
                     await navigator.clipboard.writeText(uid);
-                } catch { /* copy is a convenience only */ }
+                    copyLabel.textContent = "Copied";
+                } catch {
+                    copyLabel.textContent = "Copy failed";
+                }
             });
             info.appendChild(this.uidEl);
         }
@@ -934,6 +940,20 @@ export default class ProfileView {
             bar, this.xpLabelEl);
         card.appendChild(xpRow);
         block.appendChild(card);
+
+        return block;
+
+    }
+
+    /**
+     * Featured badges shelf + avatar picker. Step 245: moved
+     * out of the identity block so Season Pass follows identity
+     * directly (design order); content and handlers unchanged.
+     */
+    _buildFeaturedBadges(p) {
+
+        const el = (t, c, x) => this._el(t, c, x);
+        const block = el("div", "c");
 
         // Featured badges: sec + Edit + three-card shelf.
         const edit = el("button", "b s q", "Edit");
@@ -1491,7 +1511,9 @@ export default class ProfileView {
             img.style.width = "4.6em";
             img.style.height = "3.6em";
             img.style.objectFit = "contain";
-            img.onerror = () => { img.style.display = "none"; };
+            img.setAttribute?.("loading", "lazy");
+            img.setAttribute?.("decoding", "async");
+            guardBrandImage(img, "icon-season-pass-shield", this.doc);
             head.appendChild(img);
         }
         card.appendChild(head);
@@ -1504,7 +1526,7 @@ export default class ProfileView {
                 `Rating ${p.rating ?? "—"}`));
         card.appendChild(tierRow);
         card.appendChild(el("span", "t m",
-            "Earn XP from matches and the daily spin."));
+            "Earn XP from matches."));
         if (progress !== null) {
             const bar = el("span", "br flat p3d-bar");
             bar.style.display = "block";
@@ -1532,7 +1554,7 @@ export default class ProfileView {
         grid.style.setProperty?.("--g", ".6em");
         this.actionButtons = {};
         const TILE_ICON_SLOTS = {
-            friends: "icon-challenge-crossed-cues",
+            affiliate: "icon-challenge-crossed-cues",
             shop: "avatar-doomsday-8ball",
             wallet: "icon-win-box-chest",
             "fair-play": "icon-season-pass-shield",
@@ -1540,7 +1562,7 @@ export default class ProfileView {
             settings: "robot-practice-cpu"
         };
         for (const [id, label, sub] of [
-            ["friends", "INVITE", "Friends & invites"],
+            ["affiliate", "INVITE FRIENDS", "Share your invite link"],
             ["shop", "CUES", "Your cue collection"],
             ["wallet", "WALLET", null],
             ["fair-play", "FAIR PLAY", "How it is judged"],
@@ -1567,7 +1589,10 @@ export default class ProfileView {
                 const img = this.doc.createElement("img");
                 img.src = tileUrl;
                 img.alt = "";
+                img.setAttribute?.("loading", "lazy");
+                img.setAttribute?.("decoding", "async");
                 img.setAttribute?.("data-brand-slot", tileSlot);
+                guardBrandImage(img, tileSlot, this.doc);
                 img.style.width = "42px";
                 img.style.height = "42px";
                 img.style.objectFit = "contain";

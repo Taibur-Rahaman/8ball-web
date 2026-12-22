@@ -21,6 +21,10 @@
 // A failed block-list load shows an error and a retry, never
 // an empty list: "nobody blocked" must mean the server said so.
 
+import {
+    tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel
+} from "./tablist.js";
+
 export const STYLE_ID = "p3d-muted-blocked";
 
 const CSS = `
@@ -162,19 +166,31 @@ export default class MutedBlockedView {
 
         const tabs = this._el("div", "p3d-mb__tabs");
         tabs.setAttribute("role", "tablist");
+        // Step 241 (A9): roving tabindex + arrow keys; one
+        // shared panel (the body, re-rendered per tab).
+        const uid = tabUid("p3d-mb");
         this.tabButtons = {};
+        const ids = ["muted", "blocked"];
+        const buttons = [];
         for (const [id, label] of [["muted", "Muted"], ["blocked", "Blocked"]]) {
             const b = this._el("button", "p3d-mb__tab", label);
             b.type = "button";
+            b.id = `${uid}-tab-${id}`;
             b.setAttribute("role", "tab");
+            b.setAttribute("aria-controls", `${uid}-panel`);
+            paintTab(b, id === this.tab);
             b.setAttribute("data-tab", id);
             b.addEventListener("click", () => this.setTab(id));
             this.tabButtons[id] = b;
+            buttons.push(b);
             tabs.appendChild(b);
         }
+        wireTabKeys(buttons, (i) => this.setTab(ids[i]));
         card.appendChild(tabs);
 
         this.body = this._el("div", "p3d-mb__body");
+        wireTabPanel(this.body, this.tabButtons[this.tab],
+            `${uid}-panel`);
         card.appendChild(this.body);
         root.appendChild(card);
         root.addEventListener("click", (event) => {
@@ -268,8 +284,9 @@ export default class MutedBlockedView {
     render() {
         if (!this.body) return;
         for (const [id, b] of Object.entries(this.tabButtons || {})) {
-            b.setAttribute("aria-selected", String(id === this.tab));
+            paintTab(b, id === this.tab);
         }
+        labelTabPanel(this.body, this.tabButtons?.[this.tab]);
         const body = this.body;
         body.replaceChildren();
         if (this.tab === "muted") this._renderMuted(body);

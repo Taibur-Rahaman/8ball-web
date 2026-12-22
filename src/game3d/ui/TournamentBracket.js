@@ -49,6 +49,7 @@ const STYLE_ID = "pool3d-tournament-bracket-style";
 // board itself, so the two compose exactly as they did before the
 // split and the screen looks identical.
 const CSS = `
+/* Step 293 (2026-12-22): dead tdet tick removed (stop states kept: dynamic); provably selector-only in production, no dynamic construction. */
 /* ---- A BRACKET DRAWN AS A BRACKET (2026-12-08) ----
  *
  * The owner asked for a roadmap. The rounds used to be a stack of
@@ -204,7 +205,6 @@ const CSS = `
     letter-spacing: 0.08em;
     color: rgba(255, 255, 255, 0.35);
 }
-.p3d-tdet__tick { flex: 0 0 auto; font: 800 10px/1 system-ui, sans-serif; }
 
 /* The champion's place, at the end of the road. */
 .p3d-tdet__round--cup { width: clamp(120px, 34vw, 170px); }

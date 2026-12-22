@@ -1,11 +1,13 @@
 import { formatUsdt } from "../../shared/money.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { playCoinFlow } from "./CoinFlow.js";
-import {
-    buildWinningCardModel, winningCardPngBlob, shareWinningCard,
-    downloadWinningCard, whatsAppShareUrl, facebookShareUrl
-} from "./winningCard.js";
+// winningCard.js is NOT imported statically (Step 271 bundle
+// audit): every use sits inside an async share/download tap
+// handler below, so the card renderer loads on first tap via
+// _winningCard() instead of riding the entry chunk. The result
+// card itself - accepts(), report, coins - stays eager.
 import { ensureProtoTheme } from "./protoTheme.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -778,9 +780,16 @@ export default class MatchResultView {
             el("button", "on", this.won ? "Win card" : "Lose card"),
             el("button", null, "Share card")
         ];
+        // Step 241 (A9): roving tabindex + arrow keys
+        // (disabled Share tab is skipped) + tabpanels.
+        const uid = tabUid("p3d-result");
         this.tabButtons.forEach((button, index) => {
             button.type = "button";
+            button.id = `${uid}-tab-${index}`;
             button.setAttribute?.("role", "tab");
+            button.setAttribute?.("aria-controls",
+                `${uid}-panel-${index}`);
+            paintTab(button, index === 0);
             if (index === 1 && !canShare) {
                 button.disabled = true;
                 button.setAttribute?.("title", this.pending
@@ -794,6 +803,12 @@ export default class MatchResultView {
 
         this.resultPaneEl = el("div", "pn on");
         this.sharePaneEl = el("div", "pn");
+        wireTabPanel(this.resultPaneEl, this.tabButtons[0],
+            `${uid}-panel-0`);
+        wireTabPanel(this.sharePaneEl, this.tabButtons[1],
+            `${uid}-panel-1`);
+        wireTabKeys(this.tabButtons,
+            (index) => this._selectTab(index));
         this._tab = 0;
 
         this.bodyEl.append(tabs, this.resultPaneEl,
@@ -816,8 +831,10 @@ export default class MatchResultView {
             node.className = base.join(" ") + (on ? " on" : "");
         };
         if (this.tabButtons) {
-            this.tabButtons.forEach((button, i) =>
-                toggleOn(button, i === index));
+            this.tabButtons.forEach((button, i) => {
+                toggleOn(button, i === index);
+                paintTab(button, i === index);
+            });
         }
         toggleOn(this.resultPaneEl, index === 0);
         toggleOn(this.sharePaneEl, index === 1);
@@ -1886,6 +1903,21 @@ export default class MatchResultView {
         return this._defaultWinningClient;
     }
 
+    // Step 271: the winning-card renderer, loaded on first
+    // share/download tap (see the import note at the top).
+    // A failed chunk load is not cached, so the next tap
+    // retries; callers already turn a throw into a status line.
+    _winningCard() {
+        if (!this._winningCardPromise) {
+            this._winningCardPromise = import("./winningCard.js")
+                .catch((error) => {
+                    this._winningCardPromise = null;
+                    throw error;
+                });
+        }
+        return this._winningCardPromise;
+    }
+
     async _cardModel() {
         if (!this._inviteLink) {
             try {
@@ -1895,6 +1927,7 @@ export default class MatchResultView {
                 this._inviteLink = null;
             }
         }
+        const { buildWinningCardModel } = await this._winningCard();
         return buildWinningCardModel(this.payload, {
             hideName: this.hideName === true,
             hideAmount: Boolean(
@@ -1911,6 +1944,8 @@ export default class MatchResultView {
         this._shareBusy = true;
         try {
             const model = await this._cardModel();
+            const { winningCardPngBlob, shareWinningCard } =
+                await this._winningCard();
             const blob = await winningCardPngBlob(model, { doc: this.doc });
             const result = await shareWinningCard(model, blob);
             if (result.ok) {
@@ -1940,6 +1975,8 @@ export default class MatchResultView {
         this._shareBusy = true;
         try {
             const model = await this._cardModel();
+            const { winningCardPngBlob, downloadWinningCard } =
+                await this._winningCard();
             const blob = await winningCardPngBlob(model, { doc: this.doc });
             const ok = downloadWinningCard(blob, { doc: this.doc });
             this._setShareStatus(ok
@@ -1977,6 +2014,8 @@ export default class MatchResultView {
         try {
             const model = await this._cardModel();
             const client = await this._winningClient();
+            const { whatsAppShareUrl, facebookShareUrl } =
+                await this._winningCard();
             client.openUrl(which === "whatsapp"
                 ? whatsAppShareUrl(model) : facebookShareUrl(model));
             return true;

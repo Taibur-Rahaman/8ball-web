@@ -1,5 +1,6 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel } from "./tablist.js";
 
 // ============================================================
 // NOTIFICATIONS VIEW (2026-12-13, plan P5)
@@ -37,6 +38,7 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 const STYLE_ID = "pool3d-notifications-style";
 
 const CSS = `
+/* Step 293 (2026-12-22): dead notifications head/eyebrow removed (status-bad kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-notifications {
     --nt-lime: var(--arena-lime, #C6FF5A);
     --nt-gold: var(--arena-gold, #F7D250);
@@ -60,19 +62,6 @@ const CSS = `
     border-radius: 14px;
     background: rgba(20, 15, 12, 0.94);
     color: var(--nt-text);
-}
-.p3d-notifications__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-.p3d-notifications__eyebrow {
-    font-family: var(--nt-body);
-    font-size: 11px;
-    letter-spacing: 0.18em;
-    color: var(--nt-dim);
 }
 .p3d-notifications__title {
     font-family: var(--nt-display);
@@ -172,7 +161,7 @@ const CSS = `
 .px .p3d-notifications__badge { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); }
 .px .p3d-notifications__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-notifications__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 `;
 
 function ensureStyle(doc) {
@@ -434,14 +423,22 @@ export default class NotificationsView {
         const el = (t, c, x) => this._el(t, c, x);
         const tabs = el("div", "tb");
         tabs.setAttribute?.("role", "tablist");
+        // Step 241 (A9): roving tabindex + arrow keys; one
+        // shared panel (the list, wired in _build).
+        this._tabUid ||= tabUid("p3d-mail");
+        const buttons = [];
         for (const tab of MAIL_TABS) {
             const b = el("button",
                 "p3d-notifications__tab" +
                 (this.tab === tab.id ? " on" : ""), tab.label);
             b.type = "button";
+            b.id = `${this._tabUid}-tab-` +
+                `${(this._tabButtonSets?.[tab.id] || []).length}` +
+                `-${tab.id}`;
             b.setAttribute?.("role", "tab");
-            b.setAttribute?.("aria-selected",
-                this.tab === tab.id ? "true" : "false");
+            b.setAttribute?.("aria-controls",
+                `${this._tabUid}-panel`);
+            paintTab(b, this.tab === tab.id);
             b.addEventListener("click", () => {
                 this.tab = tab.id;
                 this._buildChromeTabs();
@@ -452,7 +449,13 @@ export default class NotificationsView {
                 this.tabButtons[tab.id] || b;
             if (!this._tabButtonSets) this._tabButtonSets = {};
             (this._tabButtonSets[tab.id] ||= []).push(b);
+            buttons.push(b);
         }
+        wireTabKeys(buttons, (i) => {
+            this.tab = MAIL_TABS[i].id;
+            this._buildChromeTabs();
+            this._renderNotifications(this.notifications);
+        });
         return tabs;
     }
 
@@ -461,10 +464,11 @@ export default class NotificationsView {
             for (const b of this._tabButtonSets?.[tab.id] || []) {
                 b.className = "p3d-notifications__tab" +
                     (this.tab === tab.id ? " on" : "");
-                b.setAttribute?.("aria-selected",
-                    this.tab === tab.id ? "true" : "false");
+                paintTab(b, this.tab === tab.id);
             }
         }
+        labelTabPanel(this.listEl,
+            this.tabButtons?.[this.tab]);
     }
 
     _build() {
@@ -517,6 +521,8 @@ export default class NotificationsView {
         const left = el("div", "c");
         this.listEl = el("div", "lst p3d-notifications__list");
         this.listEl.setAttribute?.("aria-live", "off");
+        wireTabPanel(this.listEl, this.tabButtons?.[this.tab],
+            `${this._tabUid}-panel`);
         left.appendChild(this.listEl);
         this.detailEl = el("div", "cut pad c ne");
         this.detailEl.style = this.detailEl.style || {};

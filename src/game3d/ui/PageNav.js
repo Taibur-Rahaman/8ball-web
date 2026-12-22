@@ -18,7 +18,7 @@
 
 const STYLE_ID = "pool3d-pagenav-style";
 
-import { slotUrl } from "./branding.js";
+import { slotUrl, guardBrandImage } from "./branding.js";
 
 /**
  * Sir 20 Dec: tab icons must be beautiful like the ChatGPT
@@ -248,7 +248,10 @@ export default class PageNav {
                 const img = doc.createElement("img");
                 img.src = slotSrc;
                 img.alt = "";
+                img.setAttribute?.("loading", "lazy");
+                img.setAttribute?.("decoding", "async");
                 img.setAttribute?.("data-brand-slot", slot);
+                guardBrandImage(img, slot, doc);
                 icon.appendChild(img);
                 button.appendChild(icon);
             } else if (icons[item.id]) {

@@ -139,7 +139,24 @@ export const VIEW = Object.freeze({
     LOSS_CARE: "LOSS_CARE",
     STREAK_GOALS: "STREAK_GOALS",
     PRIVATE_LOUNGE: "PRIVATE_LOUNGE",
-    BUY_AVATAR: "BUY_AVATAR"
+    BUY_AVATAR: "BUY_AVATAR",
+
+    // Step 223D missing pages: daily spin (5/6, was a Home
+    // popup), first-game guide (13/14, had no screen) and
+    // incoming challenge (66/67, was a board card state).
+    // Splash (34/35) layers over boot, never registered.
+    DAILY_SPIN: "DAILY_SPIN",
+    FIRST_GAME: "FIRST_GAME",
+    INCOMING_CHALLENGE: "INCOMING_CHALLENGE",
+
+    // Step 247 (backlog A7): practice level picker. Was
+    // only a ProtoPopups sheet over Home (223a #3; Daily
+    // Spin already became a full page in 223D, so practice
+    // was the remaining popup). Full page now, same
+    // pattern as DAILY_SPIN: own Back head, tab bar
+    // mapped "none", CurrencyHud excluded. The popup
+    // remains only as the unwired fallback in LobbyView.
+    PRACTICE: "PRACTICE"
 });
 
 /** True for a name that is one of the known views. */
@@ -246,6 +263,7 @@ export default class ViewState {
         }
 
         this.current = name;
+        this._rescueFocus(name);
 
         // Told after the change, for things that follow the screen
         // (keeping the phone awake in a match). A listener that
@@ -287,6 +305,50 @@ export default class ViewState {
 
         this.current = null;
 
+    }
+
+    /**
+     * Focus rescue (Step 223E). Hiding the view that holds
+     * keyboard focus drops focus to <body>, so a keyboard
+     * player's next Tab restarts from the top of the page
+     * after every navigation. When (and only when) the
+     * focused element just became hidden, move focus to the
+     * newly shown view itself - never steal focus from an
+     * element that is still visible, and never on a
+     * programmatic show while focus is elsewhere.
+     */
+    _rescueFocus(name) {
+        try {
+            const doc = typeof document !== "undefined"
+                ? document : null;
+            const active = doc && doc.activeElement;
+            const shown = this.views.get(name);
+            if (!active || !shown || active === doc.body ||
+                    typeof shown.contains !== "function" ||
+                    shown.contains(active)) {
+                return;
+            }
+            let stranded = false;
+            for (const [registered, element] of this.views) {
+                if (registered !== name && element &&
+                        typeof element.contains === "function" &&
+                        element.contains(active)) {
+                    stranded = true;
+                    break;
+                }
+            }
+            if (!stranded || typeof shown.focus !== "function") {
+                return;
+            }
+            if (typeof shown.setAttribute === "function" &&
+                    typeof shown.getAttribute === "function" &&
+                    !shown.getAttribute("tabindex")) {
+                shown.setAttribute("tabindex", "-1");
+            }
+            shown.focus({ preventScroll: true });
+        } catch {
+            // Focus is a courtesy; navigation already happened.
+        }
     }
 
     _apply(name, visible) {

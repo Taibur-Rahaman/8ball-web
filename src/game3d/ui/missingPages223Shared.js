@@ -1,0 +1,364 @@
+// ============================================================
+// MISSING PAGES 223 SHARED (Step 263, backlog A11 phase 6)
+// ============================================================
+//
+// The mp-* style sheet and BasePage chrome, moved verbatim
+// out of MissingPages223.js. EAGER: FirstGameView,
+// IncomingChallengeView and SplashOverlay (teach page /
+// instant incoming challenge / boot splash) extend/use
+// them, so they stay in the entry chunk; the lazy
+// DailySpin/Practice pages in MissingPages223Lazy.js
+// import the same sheet/base, so the single style element
+// and cascade are unchanged.
+
+import { slotUrl } from "./branding.js";
+
+const STYLE_ID = "pool3d-missing-pages-223-style";
+
+/* ------------------------------------------------------------
+   Shared chrome + CSS (portrait / landscape / PC)
+   ------------------------------------------------------------ */
+
+
+const CSS = `
+.mp-page{position:absolute;inset:0;overflow-y:auto;background:
+ radial-gradient(90% 70% at 50% 0%,#101A0C 0%,#070A07 60%);
+ color:#EEF1E8;font-family:"Barlow",system-ui,sans-serif;
+ -webkit-overflow-scrolling:touch}
+.mp-wrap{max-width:560px;margin:0 auto;padding:18px 16px 96px;
+ display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.mp-head{display:flex;align-items:center;gap:12px}
+.mp-back{min-height:44px;padding:0 16px;border-radius:10px;
+ border:1px solid #283528;background:#0E140E;color:#EEF1E8;
+ font:800 14px "Barlow Condensed",sans-serif;letter-spacing:.06em;
+ cursor:pointer;flex:none}
+.mp-kicker{font:800 12px "Barlow Condensed",sans-serif;
+ letter-spacing:.14em;color:#A6E23A;text-transform:uppercase}
+.mp-title{font:900 30px/1.05 "Barlow Condensed",sans-serif;
+ letter-spacing:.02em;text-transform:uppercase;margin:2px 0 0}
+.mp-sub{color:#A9B2A2;font-size:15px;line-height:1.45;margin:0}
+.mp-card{background:linear-gradient(180deg,#121A12,#0C110C);
+ border:1px solid #283528;border-radius:16px;padding:16px;
+ display:flex;flex-direction:column;gap:10px}
+.mp-card--lime{border-color:#5E8A1C;
+ background:linear-gradient(180deg,#16220F,#0C110C)}
+.mp-row{display:flex;justify-content:space-between;gap:14px;
+ align-items:baseline}
+.mp-row+.mp-row{border-top:1px solid #1C261C;padding-top:10px}
+.mp-label{color:#A9B2A2;font-size:14px}
+.mp-value{font:800 17px "Barlow Condensed",sans-serif;
+ letter-spacing:.03em;text-align:right}
+.mp-value--lime{color:#C6FF5A}
+.mp-btn{min-height:52px;border-radius:12px;border:1px solid #283528;
+ background:#101810;color:#EEF1E8;cursor:pointer;padding:10px 16px;
+ font:900 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
+ text-transform:uppercase;text-align:center}
+.mp-btn--lime{background:linear-gradient(180deg,#E2FFA6,#C6FF5A 45%,#9BE22D);
+ color:#0B0F05;border-color:#5E8A1C}
+.mp-btn--danger{color:#FF9B8C;border-color:#5A2F2A}
+.mp-btn[disabled]{opacity:.45;cursor:not-allowed}
+.mp-btn small{display:block;font:600 12px "Barlow",sans-serif;
+ letter-spacing:0;text-transform:none;opacity:.85;margin-top:2px}
+.mp-actions{display:flex;flex-direction:column;gap:10px}
+.mp-tag{display:inline-block;align-self:flex-start;padding:3px 9px;
+ border-radius:999px;border:1px solid #5E8A1C;color:#C6FF5A;
+ font:800 11px "Barlow Condensed",sans-serif;letter-spacing:.12em}
+.mp-tag--gold{border-color:#8A7428;color:#F7D250}
+.mp-note{color:#A9B2A2;font-size:13px;line-height:1.5;margin:0}
+.mp-status{min-height:1.2em;color:#F7D250;font-size:14px}
+.mp-wheel{position:relative;width:min(300px,78vw);aspect-ratio:1;
+ margin:0 auto}
+.mp-wheel img{position:absolute;object-fit:contain}
+.mp-wheel .mp-wheel-face{inset:4%;width:92%;height:92%}
+.mp-wheel .mp-wheel-frame{inset:0;width:100%;height:100%}
+.mp-bonus{display:flex;align-items:center;gap:14px}
+.mp-bonus img{width:54px;height:44px;object-fit:contain;flex:none}
+.mp-bonus .mp-bonus-words{flex:1;min-width:0;display:flex;
+ flex-direction:column;gap:2px}
+.mp-bonus .mp-bonus-title{font:900 19px "Barlow Condensed",sans-serif;
+ letter-spacing:.04em;text-transform:uppercase}
+.mp-bonus .mp-btn{min-height:44px;padding:8px 14px;flex:none}
+.mp-hero{width:100%;border-radius:16px;border:1px solid #283528;
+ object-fit:cover;aspect-ratio:16/10;background:#0B0E0A}
+.mp-seats{display:flex;align-items:center;justify-content:center;
+ gap:18px;padding:8px 0;text-align:center}
+.mp-seat{display:flex;flex-direction:column;align-items:center;gap:4px;
+ font:800 15px "Barlow Condensed",sans-serif;letter-spacing:.05em;
+ min-width:0}
+.mp-seat .mp-seat-sub{font-size:11px;letter-spacing:.12em;color:#A9B2A2}
+.mp-vs{font:900 22px "Barlow Condensed",sans-serif;color:#A9B2A2}
+.mp-count{font:900 34px/1 "Barlow Condensed",sans-serif;color:#F7D250}
+.mp-tips{display:flex;flex-direction:column;gap:8px}
+.mp-tip{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.mp-tip b{color:#C6FF5A;font-family:"Barlow Condensed",sans-serif;
+ letter-spacing:.05em;flex:none}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap{max-width:980px;padding:12px 18px 28px}
+ .mp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;
+  align-items:start}
+ .mp-title{font-size:26px}
+ .mp-actions{flex-direction:row;flex-wrap:wrap}
+ .mp-actions .mp-btn{flex:1 1 180px}
+ .mp-wheel{width:min(240px,44vh)}
+}
+@media (min-width:1000px){
+ .mp-wrap{max-width:880px;padding-top:34px}
+ .mp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;
+  align-items:start}
+ .mp-actions{flex-direction:row;flex-wrap:wrap}
+ .mp-actions .mp-btn{flex:1 1 200px}
+}
+/* Step 247 practice page: level radio rows + fixed
+   switches, mirroring the old popup's rows. */
+.mp-robot{width:min(220px,60vw);aspect-ratio:1;object-fit:contain;
+ margin:0 auto}
+.mp-level{display:flex;align-items:center;gap:12px;width:100%;
+ min-height:56px;padding:10px 14px;border-radius:12px;cursor:pointer;
+ border:1px solid #283528;background:#101810;color:#EEF1E8;
+ text-align:left;box-sizing:border-box}
+.mp-level--on{border-color:#5E8A1C;background:#16220F}
+.mp-level-words{flex:1;min-width:0;display:flex;
+ flex-direction:column;gap:2px}
+.mp-level-name{font:900 19px "Barlow Condensed",sans-serif;
+ letter-spacing:.04em;text-transform:uppercase}
+.mp-level-dot{font-size:20px;flex:none}
+.mp-switch{width:52px;height:30px;border-radius:999px;flex:none;
+ border:1px solid #5E8A1C;background:#2A4413;position:relative;
+ cursor:not-allowed;padding:0}
+.mp-switch::after{content:"";position:absolute;top:3px;right:3px;
+ width:22px;height:22px;border-radius:50%;background:#C6FF5A}
+.mp-switch[disabled]{opacity:.75}
+/* Splash (34/35): full-bleed branding art, wordmark, connect
+   line, 18+ footer. Sits above every view until hidden. */
+.mp-splash{position:fixed;inset:0;z-index:200;background:#050605;
+ color:#EEF1E8;font-family:"Barlow",system-ui,sans-serif;
+ display:flex;flex-direction:column;align-items:center;
+ justify-content:center;gap:14px;text-align:center;
+ padding:24px;box-sizing:border-box;transition:opacity .25s}
+.mp-splash--hide{opacity:0;pointer-events:none}
+/* Step 235 (F2): one <picture> - the browser fetches only
+   the orientation that matches, instead of both <img>s
+   with one display:none (which still downloads). */
+.mp-splash__bg{position:absolute;inset:0;display:block}
+.mp-splash__bg img{width:100%;height:100%;display:block;
+ object-fit:cover;opacity:.55}
+.mp-splash__logo{position:relative;max-width:min(320px,70vw);
+ max-height:120px;object-fit:contain}
+.mp-splash__word{position:relative;text-shadow:0 2px 18px rgba(0,0,0,.85);font:900 52px/1
+ "Barlow Condensed",sans-serif;letter-spacing:.06em}
+.mp-splash__word span{color:#C6FF5A}
+.mp-splash__tag{position:relative;font:800 14px
+ "Barlow Condensed",sans-serif;letter-spacing:.34em;color:#F7D250}
+.mp-splash__connect{position:relative;text-shadow:0 1px 10px rgba(0,0,0,.9);color:#D8DECF;font-size:15px}
+.mp-splash__spin{position:relative;width:34px;height:34px;
+ border-radius:50%;border:3px solid #283528;border-top-color:#C6FF5A;
+ animation:mp-spin 0.9s linear infinite}
+@keyframes mp-spin{to{transform:rotate(360deg)}}
+.mp-splash__legal{position:absolute;left:16px;right:16px;
+ bottom:calc(18px + env(safe-area-inset-bottom));
+ color:#A9B2A2;font-size:13px;line-height:1.45}
+/* Step 230 L1: splash spinner/fade honour reduced motion
+   (venue swipe already did; this sheet had no block). */
+@media (prefers-reduced-motion:reduce){
+ .mp-splash{transition:none}
+ .mp-splash__spin{animation:none}
+}
+`;
+
+export function ensureStyle(doc) {
+    if (!doc || typeof doc.getElementById !== "function" ||
+        doc.getElementById(STYLE_ID)) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (doc.head || doc.body).appendChild(style);
+}
+
+export class BasePage {
+
+    constructor(options = {}) {
+        this.doc = options.document ||
+            (typeof document !== "undefined" ? document : null);
+        this.onBack = options.onBack || null;
+        this.options = options;
+        this.element = null;
+        if (this.doc) {
+            ensureStyle(this.doc);
+            this.element = this._el("div", "mp-page");
+            this.wrap = this._el("div", "mp-wrap");
+            this.element.appendChild(this.wrap);
+        }
+    }
+
+    _el(tag, className, text) {
+        const node = this.doc.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    _img(slot, className) {
+        const url = slotUrl(slot);
+        if (!url) return null;
+        const img = this._el("img", className);
+        img.setAttribute?.("src", url);
+        img.setAttribute?.("alt", "");
+        // Step 235 (F2): popup art is never first paint.
+        img.setAttribute?.("loading", "lazy");
+        img.setAttribute?.("decoding", "async");
+        img.setAttribute?.("data-brand-slot", slot);
+        img.onerror = () => { img.style.display = "none"; };
+        return img;
+    }
+
+    mount(parent) {
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+        return this.element;
+    }
+
+    _head(kicker, title, sub) {
+        const head = this._el("div", "mp-head");
+        const back = this._el("button", "mp-back", "‹ Back");
+        back.type = "button";
+        back.setAttribute?.("data-focus-key", "__back");
+        back.addEventListener("click", () => {
+            if (typeof this.onBack === "function") this.onBack();
+        });
+        this.backButton = back;
+        const words = this._el("div");
+        words.append(
+            this._el("div", "mp-kicker", kicker),
+            this._el("h1", "mp-title", title));
+        head.append(back, words);
+        this.wrap.appendChild(head);
+        if (sub) {
+            this.wrap.appendChild(this._el("p", "mp-sub", sub));
+        }
+    }
+
+    _card(cls) {
+        return this._el("div", `mp-card${cls ? ` ${cls}` : ""}`);
+    }
+
+    _row(label, value, valueCls) {
+        const row = this._el("div", "mp-row");
+        row.append(
+            this._el("span", "mp-label", label),
+            this._el("span",
+                `mp-value${valueCls ? ` ${valueCls}` : ""}`,
+                value));
+        return row;
+    }
+
+    _button(label, cls, onClick, small) {
+        const button = this._el("button",
+            `mp-btn${cls ? ` ${cls}` : ""}`);
+        button.type = "button";
+        button.setAttribute?.("data-focus-key", String(label));
+        button.appendChild(this._el("span", null, label));
+        if (small) {
+            button.appendChild(this._el("small", null, small));
+        }
+        if (typeof onClick === "function") {
+            button.addEventListener("click", onClick);
+        }
+        return button;
+    }
+
+    /**
+     * Step 230 M1: a full re-render must not destroy
+     * keyboard focus. These pages re-render asynchronously
+     * (wallet/profile resolve, accept/decline result,
+     * expiry) after the user may already be tabbing, and
+     * replaceChildren() dropped focus to <body> - worst on
+     * Incoming Accept/Decline. _clear() records the focused
+     * control's identity; _restoreFocus() (end of every
+     * _render) refocuses its equivalent, or Back when the
+     * equivalent is gone/disabled (acting, expired).
+     */
+    _clear() {
+        const retained = this._pendingFocusKey || null;
+        this._pendingFocusKey = null;
+        const active = this.doc && this.doc.activeElement;
+        if (active && this.wrap &&
+            this._contains(this.wrap, active)) {
+            this._pendingFocusKey =
+                (typeof active.getAttribute === "function" &&
+                    active.getAttribute("data-focus-key")) ||
+                (typeof active.getAttribute === "function" &&
+                    active.getAttribute("aria-label")) ||
+                String(active.textContent || "").trim() ||
+                String(active.className || "");
+            // A retained key (control temporarily disabled
+            // while acting) outranks the Back fallback it
+            // was parked on, so focus returns to the
+            // original control when it re-enables.
+            if (retained && retained !== "__back" &&
+                this._pendingFocusKey === "__back") {
+                this._pendingFocusKey = retained;
+            }
+        }
+        if (this.wrap) this.wrap.replaceChildren();
+    }
+
+    _contains(root, node) {
+        if (!root || !node) return false;
+        if (root === node) return true;
+        if (typeof root.contains === "function") {
+            try { return root.contains(node); } catch { /* fall through */ }
+        }
+        for (const child of root.children || []) {
+            if (this._contains(child, node)) return true;
+        }
+        return false;
+    }
+
+    _restoreFocus() {
+        const key = this._pendingFocusKey;
+        this._pendingFocusKey = null;
+        if (!key || !this.wrap) return;
+        const candidates = [];
+        const walk = (node) => {
+            if (!node || typeof node !== "object") return;
+            const tag = String(node.tagName || "").toUpperCase();
+            if (tag === "BUTTON" || tag === "A" ||
+                tag === "INPUT" || tag === "SELECT" ||
+                tag === "TEXTAREA" ||
+                (typeof node.getAttribute === "function" &&
+                    node.getAttribute("tabindex") !== null)) {
+                candidates.push(node);
+            }
+            for (const child of node.children || []) walk(child);
+        };
+        walk(this.wrap);
+        const keyOf = (node) =>
+            (typeof node.getAttribute === "function" &&
+                (node.getAttribute("data-focus-key") ||
+                    node.getAttribute("aria-label"))) ||
+            String(node.textContent || "").trim() ||
+            String(node.className || "");
+        const anyMatch = candidates.find((node) =>
+            keyOf(node) === key);
+        if (anyMatch && anyMatch.disabled) {
+            // Park on Back below, but retain the key for
+            // the re-render that re-enables this control
+            // (accept/decline failure). show() clears it.
+            this._pendingFocusKey = key;
+        }
+        const match = anyMatch && !anyMatch.disabled
+            ? anyMatch : null;
+        const target = match ||
+            candidates.find((node) =>
+                keyOf(node) === "__back" && !node.disabled) ||
+            candidates.find((node) => !node.disabled);
+        if (target && typeof target.focus === "function") {
+            try { target.focus(); } catch { /* noop */ }
+        }
+    }
+
+}
+

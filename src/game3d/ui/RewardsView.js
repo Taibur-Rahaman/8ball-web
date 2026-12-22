@@ -35,11 +35,7 @@ const STYLE_ID = "pool3d-rewards-style";
 export const CONFIRM_MS = 5000;
 
 const CSS = `
-.p3d-rewards__note {
-    font-size: clamp(11px, 0.95vw, 13px);
-    opacity: 0.7;
-    margin: -4px 0 10px;
-}
+/* Step 293 (2026-12-22): dead rewards note/row removed (message kinds kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-rewards__balance {
     display: flex;
     gap: 16px;
@@ -89,13 +85,6 @@ const CSS = `
 .p3d-rewards__countdown {
     font: 700 clamp(12px, 1.1vw, 14px)/1.2 system-ui, sans-serif;
     color: #c6ff5a;
-}
-.p3d-rewards__row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-width: 0;
 }
 .p3d-rewards__action.p3d-btn { min-height: 44px; min-width: 96px; padding: 10px 14px; flex: 0 0 auto; }
 .p3d-rewards__message { min-height: 18px; font-size: 13px; opacity: 0.85; }
@@ -167,10 +156,7 @@ export function dailyRewardText(reward) {
 
     const parts = [];
 
-    if (reward.coins > 0) {
-        parts.push(`${reward.coins} Coins`);
-    }
-
+    // Step 223b: coins stay hidden in UI (ledger dormant).
     if (reward.practiceTickets > 0) {
         parts.push(`${reward.practiceTickets} practice ticket${reward.practiceTickets > 1 ? "s" : ""}`);
     }
@@ -201,7 +187,7 @@ export function mysteryBoxOddsText(odds) {
     }
 
     const labels = {
-        COINS: "Coins", SKIN: "cue skin",
+        SKIN: "cue skin",
         BADGE: "badge", AVATAR: "avatar"
     };
 
@@ -378,11 +364,6 @@ export default class RewardsView {
         this.element.appendChild(
             this._el("h3", "p3d-section__title", "REWARDS"));
 
-        this.element.appendChild(this._el(
-            "p", "p3d-rewards__note",
-            "Coins are a free currency for practice and fun. " +
-            "They can never be withdrawn or converted to USDT."));
-
         if (this.state === "loading") {
             this.element.appendChild(this._el("p", "p3d-rewards__empty", "Loading rewards…"));
             return;
@@ -398,9 +379,6 @@ export default class RewardsView {
         const me = this.me;
 
         const balance = this._el("div", "p3d-rewards__balance");
-        const coins = this._el("span");
-        coins.appendChild(this._el("strong", "", `${me.coins || 0} Coins`));
-        balance.appendChild(coins);
         balance.appendChild(this._el(
             "span", "", `Day streak: ${me.streak || 0}`));
         balance.appendChild(this._el(

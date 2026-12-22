@@ -113,8 +113,14 @@ export function createProtoLayer(doc, { kind = "ov",
     const layer = doc.createElement("div");
     layer.className = kind === "dr"
         ? `ly dr ${side}` : "ly ov";
-    if (label && layer.setAttribute) {
-        layer.setAttribute("aria-label", label);
-    }
+    // Step 230 M3: the layer is only the scrim. The panel
+    // inside (ProtoPopups._layer) already carries
+    // role=dialog + aria-modal + aria-label; putting the
+    // same trio here nested two identically named modal
+    // dialogs. Keep semantics on the panel alone, and let
+    // ProtoPopups own the Tab trap + focus restore that
+    // aria-modal promises. `label` stays in the signature
+    // so callers keep naming the surface they open.
+    void label;
     return layer;
 }

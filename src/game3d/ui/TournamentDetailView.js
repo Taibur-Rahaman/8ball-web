@@ -6,8 +6,10 @@ import TournamentBracket, { roundLabel }
 // The SAME status map the tournament list uses. Shared rather
 // than re-stated so the two screens cannot disagree about what a
 // server status means - and so a new status added to one is not
-// silently missing from the other.
-import { describeStatus } from "./TournamentLobbyView.js";
+// silently missing from the other. Step 267 (backlog A11
+// phase 8): the map moved to tournamentStatus.js so this
+// eager screen no longer imports the (now lazy) list page.
+import { describeStatus } from "./tournamentStatus.js";
 import { uiTicker } from "./uiTicker.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
@@ -75,6 +77,7 @@ export function isCodeShaped(value) {
 }
 
 const CSS = `
+/* Step 293 (2026-12-22): dead tdet head removed; provably selector-only in production, no dynamic construction. */
 .p3d-tdet { --p3d-gold: #e9c877; }
 .p3d-tdet .p3d-over__card {
     width: min(1100px, 96vw);
@@ -84,15 +87,6 @@ const CSS = `
     overflow-x: hidden;
     text-align: left;
     padding: clamp(14px, 2vw, 26px);
-}
-.p3d-tdet__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding-bottom: clamp(10px, 1.4vw, 16px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 .p3d-tdet__title {
     font: 800 clamp(15px, 1.9vw, 22px)/1.25 system-ui, sans-serif;
@@ -242,7 +236,6 @@ const CSS = `
     @supports (max-height: 100dvh) {
         .p3d-tdet .p3d-over__card { max-height: 100dvh; }
     }
-    .p3d-tdet__head .p3d-btn { min-height: 44px; }
 
     /* Full-width, stacked, 44px. The PLAY control enters a paid
        match, so it must be hard to mis-tap on a phone. */
@@ -326,7 +319,7 @@ const CSS = `
 .px .p3d-tdet__prematch-round { font:800 1.8em/1 var(--fc); text-transform:uppercase; }
 .px .p3d-tdet__prematch-line { font:700 1.4em/1.15 var(--fb); }
 .px .p3d-tdet__prematch-wait { font:600 1.15em/1.35 var(--fb); color:var(--mu); }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 `;
 
 function ensureStyle(doc) {

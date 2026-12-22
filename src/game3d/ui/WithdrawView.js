@@ -74,10 +74,18 @@ const CSS = `
 .p3d-withdraw__chips { display:flex; gap:8px; flex-wrap:wrap; }
 .p3d-withdraw .p3d-withdraw__chip { min-height:44px; padding:0 16px; }
 .p3d-withdraw__row > span { min-width:0; overflow-wrap:anywhere; }
-.p3d-withdraw__row > span:first-child { padding-left:2px; } border:1px solid rgba(255,255,255,.16);
+.p3d-withdraw__row > span:first-child { padding-left:2px; }
+/* Step 287 (2026-12-22): the chip base rule below lost its
+   selector, so the sheet did not parse and browsers dropped
+   these declarations (and the --on rule after them) by error
+   recovery. Selector restored in the same double-class form
+   as the min-height rule above, so it beats the proto
+   theme's .px button reset; --on takes the same form so the
+   selected chip's lime border/text still win over the base. */
+.p3d-withdraw .p3d-withdraw__chip { border:1px solid rgba(255,255,255,.16);
   background:transparent; color:inherit; font:800 14px/1 var(--arena-font-display,system-ui,sans-serif);
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
-.p3d-withdraw__chip--on { border-color:var(--arena-lime,#C6FF5A); color:var(--arena-lime,#C6FF5A); }
+.p3d-withdraw .p3d-withdraw__chip--on { border-color:var(--arena-lime,#C6FF5A); color:var(--arena-lime,#C6FF5A); }
 .p3d-withdraw__row { display:flex; justify-content:space-between; gap:10px; font-size:14px;
   padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); }
 .p3d-withdraw__steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }

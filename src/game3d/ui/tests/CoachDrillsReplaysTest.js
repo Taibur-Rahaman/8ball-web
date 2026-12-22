@@ -175,12 +175,14 @@ section("A. pure helpers");
             "attempts,successful" &&
         drillFields("long-pot").map((f) => f.key).join() ===
             "attempts,pots,keptTurn");
-    check("A3 result line carries score, verdict, Coins",
+    check("A3 result line carries score and verdict, no coins",
         drillResultText({ drill: "long-pot", score: 75,
             passed: true, rewardCoins: 50 })
             .includes("75/100") &&
         drillResultText({ drill: "long-pot", score: 75,
-            passed: true, rewardCoins: 50 }).includes("+50 Coins"));
+            passed: true, rewardCoins: 50 }).includes("Passed") &&
+        !drillResultText({ drill: "long-pot", score: 75,
+            passed: true, rewardCoins: 50 }).includes("Coins"));
     check("A4 feed + match lines name drill / players / best",
         feedLine({ drill: "break", score: 80, passed: true,
             at: "2026-12-14T10:00:00.000Z" }).includes("80/100") &&

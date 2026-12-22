@@ -21,6 +21,7 @@ import {
     brandingVersion,
     applyBranding,
     loadBranding,
+    refreshBrandingImages,
     resetBranding
 } from "../branding.js";
 
@@ -149,6 +150,50 @@ check("loadBranding survives bad JSON",
             json: async () => { throw new Error("not json"); }
         })
     }) === false);
+
+// Step 235 (F1/F2): refresh must not fetch deferred far-card
+// art, and must re-point the splash <source> srcset.
+{
+    resetBranding();
+    const node = (tag, attrs) => {
+        const n = {
+            tagName: tag, style: {}, dataset: {},
+            _attrs: { ...attrs },
+            getAttribute(k) {
+                return k in n._attrs ? n._attrs[k] : null;
+            },
+            setAttribute(k, v) { n._attrs[k] = String(v); },
+            addEventListener() {}
+        };
+        return n;
+    };
+    const deferred = node("IMG", {
+        "data-brand-slot": "venue-london-downtown",
+        "data-brand-deferred": "1"
+    });
+    const source = node("SOURCE", {
+        "data-brand-slot": "splash-landscape",
+        srcset: "/stale.webp"
+    });
+    const normal = node("IMG", {
+        "data-brand-slot": "venue-sydney-harbour-lounge",
+        src: "/stale.webp"
+    });
+    const doc235 = {
+        querySelectorAll: (sel) => sel === "[data-brand-slot]"
+            ? [deferred, source, normal] : []
+    };
+    refreshBrandingImages(doc235);
+    check("Step235 deferred img gets no src from refresh (F1)",
+        deferred.getAttribute("src") === null);
+    check("Step235 splash source srcset re-pointed (F2)",
+        source.getAttribute("srcset") ===
+            "/assets/design/splash-landscape.webp" &&
+        source.getAttribute("src") === null);
+    check("Step235 normal img still re-pointed",
+        normal.getAttribute("src") ===
+            "/assets/design/venue-sydney-harbour-lounge.webp");
+}
 
 console.log(`\nBrandingClientTest: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

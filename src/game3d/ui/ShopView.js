@@ -20,6 +20,7 @@ import {
     pel, setVar, protoPage, protoIcon, protoTag, protoEmpty,
     protoAvatar, clearNode
 } from "./protoPage.js";
+import { wireTabPanel } from "./tablist.js";
 import { AVATARS, AVATAR_IDS, isAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
 import {
@@ -124,6 +125,9 @@ export default class ShopView {
         this.panes = TABS.map((label, i) => {
             const pane = el("div",
                 `pn c${i === 0 ? " on" : ""}`);
+            // Step 241 (A9): real tabpanel per tab.
+            wireTabPanel(pane, this._page.tabEls[i],
+                this._page.tabPanelId(i));
             if (pane.dataset) pane.dataset.pane = `pg:${i}`;
             body.appendChild(pane);
             return pane;

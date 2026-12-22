@@ -48,6 +48,7 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 const STYLE_ID = "pool3d-settings-style";
 
 const CSS = `
+/* Step 293 (2026-12-22): dead settings back removed (quality kept: segment key); provably selector-only in production, no dynamic construction. */
 .p3d-settings__note {
     font-size: clamp(11px, 0.95vw, 13px);
     opacity: 0.7;
@@ -134,13 +135,11 @@ const CSS = `
     margin-top: 12px;
     min-height: 1.2em;
 }
-.p3d-settings__back { margin-top: 14px; }
 
 /* Wave 26 B17: prototype page chrome (layer pg) over the real
    preference controls. Only preferences that exist render. */
 .px.p3d-settings { display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
 .px:not(.P) .pst { display:none; }
-.px .p3d-settings__back { display:none; }
 .px .p3d-settings__row { padding:.75em 0; border-bottom:1px solid var(--ln); gap:1em; }
 .px .p3d-settings__label { font:700 1.4em/1.15 var(--fb); }
 .px .p3d-settings__hint { font:600 1.15em/1.35 var(--fb); color:var(--mu); opacity:1; }
@@ -150,8 +149,8 @@ const CSS = `
 .px .p3d-settings__segment button { --c:.5em; --k:var(--ln); --f:linear-gradient(180deg,#11160F,#0B0E0A); position:relative; isolation:isolate; clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c)); background:var(--k); min-height:3.6em; padding:0 1.2em; font:800 1.45em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; color:var(--mu); opacity:1; }
 .px .p3d-settings__segment button::before { content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:var(--f); }
 .px .p3d-settings__segment button[aria-pressed="true"] { --k:var(--li); --f:linear-gradient(180deg,#263a18,#10160c); color:var(--li); background:var(--k); }
-.px .p3d-settings__switch { width:4.8em; height:2.6em; min-height:2.6em; border-radius:1.3em; background:#1a2017; border:1px solid var(--ln); }
-.px .p3d-settings__switch::after { left:.3em; top:.3em; width:1.8em; height:1.8em; transform:none; background:var(--mu); }
+.px .p3d-settings__switch { width:max(48px,4.8em); height:max(41px,2.6em); min-height:max(41px,2.6em); border-radius:1.3em; background:#1a2017; border:1px solid var(--ln); }
+.px .p3d-settings__switch::after { left:.3em; top:50%; width:1.8em; height:1.8em; transform:translateY(-50%); background:var(--mu); }
 .px .p3d-settings__switch[aria-checked="true"] { background:var(--l4); border-color:var(--li); }
 .px .p3d-settings__switch[aria-checked="true"]::after { left:2.5em; background:var(--li); }
 
@@ -580,6 +579,8 @@ export default class SettingsView {
                     "Day streak and this week's goals"]
             ], "p3d-settings__progress"));
             body.appendChild(trustCard("Help and app", [
+                ["first-game", "First game guide",
+                    "Free practice, how a shot works"],
                 ["help", "Help",
                     "Fair play, limits and reporting"],
                 ["add-to-home", "Add to Home Screen",
