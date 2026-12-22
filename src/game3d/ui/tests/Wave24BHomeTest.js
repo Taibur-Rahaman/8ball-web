@@ -85,6 +85,7 @@ console.log("\nWAVE 24-B HOME\n");
             "FRIENDS"].every((l) => text.includes(l)));
     check("B4 PLAY SPECIAL button + panel entries",
         text.includes("PLAY SPECIAL"));
+    await lobby.protoPopups.preload(); // Step 275: lazy bodies
     lobby.specialButton.click();
     // Wave 26 stale pin updated: PLAY SPECIAL now opens the
     // prototype special popup (Tournament/Challenges cards),

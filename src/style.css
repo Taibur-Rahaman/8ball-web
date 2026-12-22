@@ -58,6 +58,40 @@ body,
 
 body {
     font-family: Arial, Helvetica, sans-serif;
+    /* No pull-to-refresh / rubber-band stealing a shot drag,
+       and no grey tap flash over the dark design. */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    /* Long-press must not raise copy-text selection / the iOS
+       callout over the game (Sir, 21 Dec 2026). Inherited by
+       every view; real text fields opt back in below. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Chat compose, login/OTP fields, report textarea and any
+   editable surface stay selectable with the normal callout,
+   as does the own-UID line (copy-for-support, ProfileView). */
+input, textarea,
+[contenteditable]:not([contenteditable="false"]),
+.p3d-profile__uid {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+}
+
+/* Design art must not long-press-save or drag out either. */
+img {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+}
+
+/* Controls handle their own taps: manipulation removes the
+   double-tap-zoom delay/gesture on buttons and fields without
+   locking pinch-zoom for the page (see index.html). */
+button, a, input, select, textarea, [role="button"] {
+    touch-action: manipulation;
 }
 
 /* ---- CP312: THE AIM SURFACE MUST KEEP ITS OWN GESTURES ----

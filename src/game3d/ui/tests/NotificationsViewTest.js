@@ -425,8 +425,11 @@ section("D. wiring: views, menus, main3d");
 
 {
     const main = read("../../main3d.js");
+    // Step 257 (A11 phase 3): the view is lazy, so the pin
+    // follows the dynamic import; construction on
+    // NotificationClient is asserted exactly as before.
     check("D7 main3d builds the view on NotificationClient",
-        /import NotificationsView from "\.\/ui\/NotificationsView\.js";/.test(main) &&
+        /await import\("\.\/ui\/NotificationsView\.js"\)/.test(main) &&
         /import NotificationClient from "\.\.\/network\/NotificationClient\.js";/.test(main) &&
         /new NotificationsView\(\{\s*notificationClient: NotificationClient,/.test(main));
     check("D8 main3d registers the view with ViewState",

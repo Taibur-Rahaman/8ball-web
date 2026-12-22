@@ -537,7 +537,27 @@ section("E. it is not a view, and does not become one");
         // streak-goals / private lounge / buy-avatar -
         // deliberate screens, none an overlay view.
         "LOSS_CARE", "STREAK_GOALS", "PRIVATE_LOUNGE",
-        "BUY_AVATAR"
+        "BUY_AVATAR",
+        // 2026-12-20 Step 223D missing pages: DAILY_SPIN
+        // (full page, was a Home popup), FIRST_GAME (guide,
+        // had no screen) and INCOMING_CHALLENGE (dedicated
+        // page, was a board card state) - deliberate
+        // lobby-reachable screens, none an overlay view.
+        // Admitted deliberately after verifying main3d
+        // registers all three, maps them in PAGE_OF_VIEW
+        // ("none") and excludes them from the fixed
+        // CurrencyHud; run87 flagged them here because
+        // Step 223D added the views without re-baselining
+        // this pin.
+        "DAILY_SPIN", "FIRST_GAME", "INCOMING_CHALLENGE",
+        // 2026-12-21 Step 247 (backlog A7): PRACTICE -
+        // practice level picker full page (was a Home
+        // popup; Daily Spin already a page since 223D) -
+        // deliberate lobby-reachable screen, not an
+        // overlay view. Admitted after verifying main3d
+        // registers it, maps it in PAGE_OF_VIEW ("none")
+        // and excludes it from the fixed CurrencyHud.
+        "PRACTICE"
     ];
 
     const unexpected = viewNames.filter(

@@ -4,12 +4,17 @@
 
 import { readFileSync } from "node:fs";
 import {
-    BallInHandOverlay, LossCareView, StreakGoalsView,
-    PrivateLoungeView, BuyAvatarView, applyHandedness,
-    avatarBuyModel, consecutiveLosses, countdownText,
-    goalsModel, lossStreakForResult, lowerTier, loungeModel,
+    BallInHandOverlay, LossCareView, applyHandedness,
+    consecutiveLosses, countdownText,
+    lossStreakForResult, lowerTier,
     shouldShowLossCare, tipSeen, markTipSeen
 } from "../MissingScreens.js";
+// Step 263 (A11 phase 6): the three door pages + models
+// moved verbatim to the lazy module; imports follow.
+import {
+    StreakGoalsView, PrivateLoungeView, BuyAvatarView,
+    avatarBuyModel, goalsModel, loungeModel
+} from "../MissingScreensLazy.js";
 import {
     normalizePreferences, resolvePreferences,
     validatePreferencePatch
@@ -21,7 +26,11 @@ import { makeDocument, allText, findByClass }
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const main = read("../../main3d.js");
-const moduleSrc = read("../MissingScreens.js");
+// Step 263: the sheet/base and lazy pages live in their
+// own modules now; source pins read all three together.
+const moduleSrc = read("../MissingScreens.js") +
+    read("../MissingScreensLazy.js") +
+    read("../missingScreensShared.js");
 
 let passed = 0, failed = 0;
 function check(label, ok, detail = "") {
@@ -346,7 +355,7 @@ check("H4 lounge + buy-avatar entry points wired",
     /onOpenLounge:/.test(main) && /onBuyAvatar:/.test(main) &&
     /"streak-goals"/.test(main));
 check("H5 standing rules: no coins, no deposit sale in module",
-    !/coin/i.test(moduleSrc.replace(/no coins[^\n]*/i, "")) &&
+    !/coin/i.test(moduleSrc.replace(/no coins[^\n]*/gi, "")) &&
     !/createDeposit|demoTopup/.test(moduleSrc));
 
 check("H6 shop + admin reports actually mounted (live blank fix)",

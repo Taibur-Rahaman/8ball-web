@@ -85,6 +85,12 @@ export function makeNode(tag) {
                 fn();
             }
         },
+        // Step 241: focus tracking for keyboard-navigation
+        // suites (roving tabindex). Purely additive.
+        focused: false,
+        focus() {
+            el.focused = true;
+        },
         getBoundingClientRect: () => ({
             left: 0, top: 0, width: 800, height: 600,
             right: 800, bottom: 600

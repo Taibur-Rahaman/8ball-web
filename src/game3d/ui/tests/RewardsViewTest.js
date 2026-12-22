@@ -121,10 +121,10 @@ check("A3 90 seconds is 1m 30s", formatCountdown(90) === "1m 30s");
 check("A4 9 seconds is 9s", formatCountdown(9) === "9s");
 check("A5 zero and negative are Expired",
     formatCountdown(0) === "Expired" && formatCountdown(-5) === "Expired");
-check("A6 day 1 reads 100 Coins",
-    dailyRewardText({ day: 1, coins: 100, practiceTickets: 0, freeChallengeEntries: 0, skinDays: 0 }) === "Day 1: 100 Coins");
-check("A7 day 2 reads Coins plus a practice ticket",
-    dailyRewardText({ day: 2, coins: 200, practiceTickets: 1, freeChallengeEntries: 0, skinDays: 0 }).includes("200 Coins") &&
+check("A6 day 1 coins stay hidden (step 223b)",
+    !dailyRewardText({ day: 1, coins: 100, practiceTickets: 0, freeChallengeEntries: 0, skinDays: 0 }).includes("Coins"));
+check("A7 day 2 reads a practice ticket, no coins",
+    !dailyRewardText({ day: 2, coins: 200, practiceTickets: 1, freeChallengeEntries: 0, skinDays: 0 }).includes("Coins") &&
     dailyRewardText({ day: 2, coins: 200, practiceTickets: 1, freeChallengeEntries: 0, skinDays: 0 }).includes("1 practice ticket"));
 check("A8 day 3 reads a 1-day cue skin",
     dailyRewardText({ day: 3, coins: 0, practiceTickets: 0, freeChallengeEntries: 0, skinDays: 1 }).includes("1-day cue skin"));
@@ -140,12 +140,12 @@ section("B. the section draws what the server sent");
     await view.refresh();
 
     const text = allText(view.element);
-    check("B1 the Coins balance and the streak are shown",
-        text.includes("350 Coins") && text.includes("Day streak: 3"), text);
-    check("B2 Coins are labelled as never withdrawable / convertible",
-        text.includes("never be withdrawn or converted to USDT"), text);
-    check("B3 today's reward (day 4, 500 Coins) is shown with a CLAIM button",
-        text.includes("Day 4: 500 Coins") &&
+    check("B1 streak shown, coins balance hidden",
+        !text.includes("350 Coins") && text.includes("Day streak: 3"), text);
+    check("B2 no coins note in UI",
+        !text.includes("Coins are a free currency"), text);
+    check("B3 today's reward shown with a CLAIM button, no coins",
+        !text.includes("500 Coins") &&
         buttons(view.element).some((b) => b.textContent === "CLAIM"), text);
     check("B4 the temporary skin is shown with its countdown",
         text.includes("neon") && text.includes("3d 0h"), text);

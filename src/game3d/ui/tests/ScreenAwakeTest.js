@@ -156,16 +156,28 @@ section("D. sizes");
 {
     const theme = read("../arenaTheme.js");
     const block = theme.slice(theme.indexOf("LEGIBILITY AND THUMBS"));
+    // Step 291 (2026-12-22): board soon, profile sub and
+    // wallet cell-label in this list proved selector-only
+    // (no production DOM creator), so their rules were
+    // removed in the dead-class sweep. D1 now pins the
+    // live small labels at 11px plus the dead labels'
+    // absence from this block.
     check("D1 the small labels the audit found are 11px or more",
-        [".p3d-login__soon", ".p3d-board__soon", ".p3d-profile__sub", ".p3d-profile__meta",
-            ".p3d-wallet__cell-label", ".p3d-lobby__practice-label", ".p3d-bar__label"]
+        [".p3d-login__soon", ".p3d-profile__meta",
+            ".p3d-lobby__practice-label", ".p3d-bar__label"]
             .every((c) => block.includes(c)) && /\{ font-size: 11px; \}/.test(block) &&
-        /\.p3d-tour__empty \{ font-size: 14px; \}/.test(block));
+        /\.p3d-tour__empty \{ font-size: 14px; \}/.test(block) &&
+        [".p3d-board__soon", ".p3d-profile__sub", ".p3d-wallet__cell-label"]
+            .every((c) => !block.includes(c)));
     check("D2 EXIT and sound take a tap on a 46px box without growing on screen",
         /\.p3d-hud__exit::after, \.p3d-hud \.p3d-sound::after \{\s*content: ""; position: absolute; inset: -6px;/.test(block) &&
         /height: 34px; min-height: 34px;/.test(theme));
-    check("D3 the wallet's network tag stays on one line",
-        /\.p3d-wallet__badge \{ white-space: nowrap; \}/.test(block));
+    // Step 291 (2026-12-22): D3 used to pin the wallet
+    // badge's nowrap rule. That badge class has no
+    // production DOM creator, so the dead rule was
+    // removed; D3 now pins its absence.
+    check("D3 the dead wallet network tag rule stays gone",
+        !block.includes(".p3d-wallet__badge"));
     let ok = true;
     let css = "";
     try { css = (await import("../arenaTheme.js")).ARENA_THEME_CSS; } catch { ok = false; }

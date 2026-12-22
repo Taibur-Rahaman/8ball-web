@@ -29,6 +29,7 @@ function check(name, cond, detail = "") {
 const read = (rel) => readFileSync(
     new URL(rel, import.meta.url), "utf8");
 const protoTheme = read("../protoTheme.js");
+const homeView = read("../HomeView.js");
 const friendsView = read("../FriendsView.js");
 const clubsView = read("../ClubsView.js");
 const currencyHud = read("../CurrencyHud.js");
@@ -37,16 +38,20 @@ const pageNav = read("../PageNav.js");
 console.log("\nWAVE 26 ROUND 3 GROUP B\n");
 
 // ---- #1 season tile fits label + badge, no clip ----
-check("A1 season label shrunk, one line, never clipped",
-    protoTheme.includes(".px .side .tile.pass .h{--z:1.1em!important;") &&
-    protoTheme.includes("white-space:nowrap;overflow:visible;flex:0 1 auto}"));
-check("A2 season row wraps instead of clipping a long tier",
-    protoTheme.includes(
-        ".px .tile.pass .r{flex-wrap:wrap;row-gap:.3em;--g:.4em!important}"));
-check("A3 season icon + badge shrunk to fund the row",
-    protoTheme.includes(".px .side .tile.pass>.px-ic{") &&
-    protoTheme.includes("width:2.8em!important;height:2.8em!important}") &&
-    protoTheme.includes(".px .tile.pass .tg{font-size:.92em;padding:0 .4em}"));
+// Step 295 (2026-12-22): the proto .side/.tile.pass markup
+// is gone (Final fh-season replaced it; markup-class
+// inventory proves side/tile/pass are never assigned as
+// classes), so those rules were removed as dead. Pin the
+// live Final season tile instead, dead rules stay removed.
+check("A1 Final fh-season present; dead proto pass rules removed",
+    homeView.includes('"fh-season"') &&
+    homeView.includes(".fh .fh-season{") &&
+    !protoTheme.includes(".tile.pass"));
+check("A2 dead proto side/tile rules stay removed",
+    !protoTheme.includes(".px .side") &&
+    !protoTheme.includes(".px .tile"));
+check("A3 season label text is the Final fh-season-t",
+    homeView.includes('"fh-season-t"'));
 check("A4 no ellipsis reintroduced on the season tile",
     !/\.tile\.pass[^{]*\{[^}]*text-overflow:ellipsis/.test(protoTheme));
 

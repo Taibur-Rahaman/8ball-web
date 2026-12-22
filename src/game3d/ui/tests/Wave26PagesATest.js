@@ -19,8 +19,13 @@ import ShopView from "../ShopView.js";
 import ProfileView from "../ProfileView.js";
 import LeaderboardView from "../LeaderboardView.js";
 import SeasonsView from "../SeasonsView.js";
-import { ProtoVenues, ProtoMatchmaking, fkUnits }
+// Step 265 (backlog A11 phase 7): the venues page moved
+// verbatim to ProtoVenuesLazy.js; matchmaking + fkUnits
+// stayed eager in ProtoVenues.js.
+import { ProtoMatchmaking, fkUnits }
     from "../ProtoVenues.js";
+import { ProtoVenues, fkPrizeUnits }
+    from "../ProtoVenuesLazy.js";
 import {
     toBalanceModel, toHistoryModel
 } from "../../../wallet/WalletModel.js";
@@ -80,16 +85,30 @@ section("B2 venues");
         onShortfall: (info) => short.push(info)
     });
     const text = allText(venues.element);
-    check("page chrome: back, Venues, Demo, wallet pill",
+    check("page chrome: back, Venues, no Demo, wallet pill",
         has(venues.element, "pt") && text.includes("Venues") &&
-        text.includes("Demo") && has(venues.element, "wm"));
+        !text.includes("Demo") && has(venues.element, "wm"));
     check("16 venue cards with real names and fees",
         Object.keys(venues.cards).length === 16 &&
         text.includes("LONDON") &&
         text.includes("MANHATTAN") &&
         text.includes("1/16") && text.includes("16/16"));
-    check("winner gets is pot minus the fee (1 USDT 2X -> 1.8)",
-        text.includes("1.8"));
+    // Step 240 (A8): winner prints two decimals (design
+    // "1.80"), entry stays "1 USDT"; PLAY sits inline on
+    // the money row, no separate card foot row.
+    check("winner gets is pot minus the fee (1 USDT 2X -> 1.80)",
+        text.includes("1.80 USDT") &&
+        !text.includes("1.8 USDT"));
+    const londonMoney = findByClass(
+        venues.cards.london, "p3d-vcard__money");
+    const tokyoMoney = findByClass(
+        venues.cards.tokyo, "p3d-vcard__money");
+    check("PLAY/DEPOSIT SOON inline on the money row (A8)",
+        londonMoney.length === 1 &&
+        allText(londonMoney[0]).includes("PLAY") &&
+        allText(londonMoney[0]).includes("1.80") &&
+        tokyoMoney.length === 1 &&
+        allText(tokyoMoney[0]).includes("DEPOSIT SOON"));
     check("unaffordable venue says DEPOSIT SOON, affordable says PLAY",
         text.includes("DEPOSIT SOON") && text.includes("PLAY"));
     venues.cards.london.click();
@@ -102,11 +121,17 @@ section("B2 venues");
         short[0].shortfallUnits === 5_000_000 &&
         played.length === 1);
     venues.setMode(4);
-    check("4X prize is the 4-player pot minus fee (3.6)",
-        allText(venues.element).includes("3.6"));
+    check("4X prize is the 4-player pot minus fee (3.60)",
+        allText(venues.element).includes("3.60 USDT"));
     check("fkUnits compacts big fees like the prototype",
         fkUnits(32_768_000_000) === "32.8K" &&
         fkUnits(1_000_000) === "1");
+    check("fkPrizeUnits pads winner to two decimals (A8)",
+        fkPrizeUnits(1_800_000) === "1.80" &&
+        fkPrizeUnits(3_600_000) === "3.60" &&
+        fkPrizeUnits(7_372_800_000) === "7,372.80" &&
+        fkPrizeUnits(29_491_200_000) === "29.5K" &&
+        fkPrizeUnits(2_000_000) === "2.00");
     venues.setActivity([
         { size: 4, entryFeeUnits: 1_000_000, playing: 7, waiting: 1 }
     ]);

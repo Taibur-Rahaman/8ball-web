@@ -708,10 +708,19 @@ section("G. doors, registration, wiring");
 
 {
     const main = read("../../main3d.js");
-    check("G11 main3d imports TrustViews + SupportClient",
-        main.includes('from "./ui/TrustViews.js"') &&
+    // Step 261: the five pages load lazily (dynamic
+    // TrustViews import); only the reconnect overlay is a
+    // static import, so it paints instantly on disconnect.
+    // Step 269: SupportClient (sole shell use is the lazy
+    // Report page) loads dynamically with that page too.
+    check("G11 main3d lazy-loads TrustViews + SupportClient, eager overlay",
+        main.includes('import("./ui/TrustViews.js")') &&
+        !main.includes('from "./ui/TrustViews.js"') &&
+        main.includes('from "./ui/ReconnectOverlay.js"') &&
+        !main.includes(
+            'import SupportClient from "../network/SupportClient.js"') &&
         main.includes(
-            'import SupportClient from "../network/SupportClient.js"'));
+            'import("../network/SupportClient.js")'));
     check("G12 main3d registers all five views",
         ["VIEW.YOUR_GAME", "VIEW.MATCH_HISTORY",
             "VIEW.REPORT_PROBLEM", "VIEW.HELP",
@@ -755,7 +764,9 @@ section("H. design-extraction details + coins hidden");
     check("H3 day labels",
         dayLabel(new Date().toISOString()) === "Today" &&
         dayLabel(new Date(Date.now() - 86400000).toISOString()) === "Yesterday");
-    const trust = read("../TrustViews.js");
+    // Step 261: the shared sheet moved to trustShared.js
+    // (eager, with the overlay); same rules, new home.
+    const trust = read("../trustShared.js");
     check("H4 opponent gold banner + reduced motion + sheet",
         trust.includes("p3d-trust-reconnect--opponent") &&
         trust.includes("#F3C649") &&
@@ -774,7 +785,7 @@ section("H. design-extraction details + coins hidden");
     check("H6 home venue strip hidden (mode before table)",
         home.includes('ven.style.display = "none"') ||
         home.includes('refs.venueTrack = el("div", "fh-hidden")'));
-    const popups = read("../ProtoPopups.js");
+    const popups = read("../ProtoPopupScreens.js"); // Step 275: bodies moved
     check("H7 shop coins tab gone, spin claims no prizes/odds",
         popups.includes('["Cues", "Skins"]') &&
         popups.includes("nothing is paid out here") &&

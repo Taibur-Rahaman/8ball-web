@@ -73,9 +73,10 @@ const read = (rel) => readFileSync(
         }),
         navigate() {}, playVenue: () => false
     });
+    await pop.preload(); // Step 275: bodies are lazy
     pop.open("play-setup");
     const text = allText(pop.element || pop.root || {});
-    const src = read("../ProtoPopups.js");
+    const src = read("../ProtoPopupScreens.js"); // Step 275: bodies moved
     check("2 play-setup players step before venue",
         src.indexOf('"1 · Players"') > -1 &&
         src.indexOf('"1 · Players"') <
@@ -105,7 +106,8 @@ const read = (rel) => readFileSync(
     check("3c proto root positioned, body scrolls",
         proto.includes(".px.ly.pg { position: absolute") &&
         proto.includes(".px.ly.pg > .pbd"));
-    const trust = read("../TrustViews.js");
+    // Step 261: shared trust sheet moved to trustShared.js.
+    const trust = read("../trustShared.js");
     check("4 report send scroll margin + body padding",
         trust.includes("p3d-trust__send") &&
         trust.includes("scroll-margin-bottom"));

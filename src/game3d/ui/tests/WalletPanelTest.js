@@ -972,8 +972,14 @@ check("K5 the panel scrolls its own body, not the page",
     /overflow:\s*hidden/.test(css) &&
     /overflow-y:\s*auto/.test(css));
 
+// Step 291 (2026-12-22): K6 used to count two
+// overflow-wrap rules; the second was the dead
+// .p3d-wallet__cell-value (no production DOM creator),
+// removed in the dead-class sweep. K6 now pins the live
+// total rule's wrap plus the dead cell rule's absence.
 check("K6 long amounts wrap instead of overflowing horizontally",
-    (css.match(/overflow-wrap:\s*anywhere/g) || []).length >= 2);
+    /\.p3d-wallet__total \{[^}]*overflow-wrap:\s*anywhere/.test(css) &&
+    !css.includes(".p3d-wallet__cell-value"));
 
 check("K7 a narrow viewport collapses to one column",
     /@media \(max-width: 480px\)/.test(css) &&

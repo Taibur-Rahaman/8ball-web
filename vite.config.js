@@ -1,7 +1,8 @@
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { defineConfig } from "vite";
+import { transform as transformCss } from "lightningcss";
 
 // ============================================================
 // VITE CONFIG
@@ -152,9 +153,318 @@ function excludeDesignB64FromDist() {
     };
 }
 
+// ============================================================
+// DEAD FONT FALLBACKS + TEMPLATE ICONS MUST NOT SHIP (Step 271)
+// ============================================================
+//
+// Bundle audit, 2026-12-21. Two lots of dist weight nothing can
+// ever fetch:
+//
+//   - 29 .woff font files, 330,348 B. The @fontsource CSS lists
+//     woff2 first in every @font-face src, so a browser only
+//     downloads the .woff copy if it cannot do woff2 (pre-2014
+//     Chrome/Firefox, pre-2016 Safari). Such a browser cannot
+//     run this app at all - ES modules, WebGL and the Rapier
+//     WASM all need far newer engines - and if one somehow
+//     asked, font-display: swap falls back to a system font.
+//     The woff2 files (374,460 B) ship untouched.
+//   - public/icons.svg, 5,031 B: Vite-template social symbols
+//     (bluesky/discord/github/x). Nothing in src, server,
+//     public HTML/manifest or tests references it; the real
+//     icons are inline SVG (NavIcons) and /favicon.svg.
+//
+// Same shape as excludeDesignB64FromDist above: the sources
+// stay (push tooling does not propagate deletions), this
+// build-only plugin removes the copies from the output and
+// fails the build if any survive.
+function excludeDeadWeightFromDist() {
+    let outDir = null;
+    return {
+        name: "exclude-dead-weight-from-dist",
+        apply: "build",
+        configResolved(config) {
+            outDir = resolve(config.root, config.build.outDir);
+        },
+        closeBundle() {
+            const assetsDir = join(outDir, "assets");
+            for (const name of readdirSync(assetsDir)) {
+                if (name.endsWith(".woff")) {
+                    rmSync(join(assetsDir, name), { force: true });
+                }
+            }
+            rmSync(join(outDir, "icons.svg"), { force: true });
+            const survivors = readdirSync(assetsDir)
+                .filter((name) => name.endsWith(".woff"));
+            if (survivors.length > 0 ||
+                    existsSync(join(outDir, "icons.svg"))) {
+                throw new Error(
+                    "exclude-dead-weight-from-dist: " +
+                    `${survivors.length} .woff file(s) / icons.svg ` +
+                    "still in dist after removal; refusing to " +
+                    "ship dead weight");
+            }
+        }
+    };
+}
+
+// ============================================================
+// CSS-IN-JS SHEETS MUST SHIP MINIFIED (Step 281 arena sheet;
+// generalised Step 285, 2026-12-22)
+// ============================================================
+//
+// Every view carries its sheet as a JS template literal
+// (const CSS = `...`, HOME_CSS, FH_CSS, ...; 68 sheets,
+// ~531 kB evaluated) because ensureStyle() injects it as a
+// <style> in cascade order and Node tests import/read those
+// modules directly - a .css import would break both. The
+// cost: Vite minifies real CSS assets with Lightning CSS
+// (build.cssMinify defaults to it), but a CSS string inside
+// JS ships verbatim, comments and indentation included.
+// Step 281 minified the Arena sheet alone (entry -26,012 B);
+// the Step 285 audit found the rest still riding unminified:
+// ~150 kB evaluated in the entry chunk (LobbyView 44,276,
+// MatchResultView 12,058, TournamentBracket 8,208, ...),
+// ~105 kB in initial preloads (HomeView FH/HOME/PROTO_EXTRA,
+// ChatDrawer, GlobalChatView, protoTheme EXTRA, ...) and
+// ~179 kB in lazy chunks (GameplayHUD 47,501, LeaderboardView
+// 12,051, ...). Comments alone are a large share (GameplayHUD
+// 17,849 B of its 47,501).
+//
+// This build-only plugin closes that gap for every sheet:
+// it evaluates same-file string-token interpolations
+// (${BODY}, ${VENUE_TRACK_TRANSFORM}, the Arena tokens),
+// minifies with the same Lightning CSS engine (declared
+// devDependency, same ^1.33.0 Vite itself uses), and
+// replaces the template with the minified string. Targets
+// are Vite's default build target (baseline-widely-available:
+// Chrome/Edge 111, Firefox 114, Safari 16.4), so no syntax
+// ships that the JS bundle does not already assume. Source,
+// dev server and Node tests keep the readable sheets
+// byte-identical; cascade order, specificity and selectors
+// are the minifier's to preserve, exactly as for the shipped
+// CSS asset. No sheet is split or lazy-loaded, so first
+// paint and injection order are unchanged.
+//
+// The one sheet with interpolations that are not same-file
+// tokens is LobbyView's CSS (${venueCardCss()} and
+// ${VENUE_RULE_LABEL_CSS}, each on its own line between
+// rules): the segments either side are minified separately
+// and the interpolations are kept verbatim in a template
+// literal, so the evaluated sheet is the same rules in the
+// same order. An interpolation that is neither a same-file
+// token nor on its own line stops the build.
+//
+// Step 285 carried ONE documented exclusion: WithdrawView's
+// CSS did not parse (a chip rule that had lost its selector,
+// dropped by browser error recovery). Step 287 (2026-12-22)
+// restored that selector in source, so the exclusion is
+// gone and the sheet minifies like every other. There are
+// no exclusions now: a sheet that does not parse fails the
+// build in minify() below instead of shipping as-is.
+//
+// Fail-loud, in the Step 222/271 shape: if a sheet, a token,
+// or the minified output is not in the expected shape, the
+// build stops instead of silently shipping the unminified
+// sheet (or a broken one).
+function minifyCssInJs() {
+    return {
+        name: "minify-css-in-js",
+        apply: "build",
+        transform(code, id) {
+            const path = id.split("?")[0].replace(/\\/g, "/");
+            if (!path.includes("/src/") ||
+                    path.includes("/tests/") ||
+                    !path.endsWith(".js")) {
+                return null;
+            }
+            const fail = (why) => {
+                throw new Error(
+                    `minify-css-in-js: ${path}: ${why}; ` +
+                    "refusing to ship CSS-in-JS unminified");
+            };
+            const targets = {
+                chrome: 111 << 16,
+                edge: 111 << 16,
+                firefox: 114 << 16,
+                safari: (16 << 16) | (4 << 8)
+            };
+            const minify = (css, label) => {
+                let result;
+                try {
+                    result = transformCss({
+                        filename: `${label}.css`,
+                        code: Buffer.from(css),
+                        minify: true,
+                        targets
+                    });
+                } catch (error) {
+                    fail(`${label} does not parse as CSS ` +
+                        `(${error.message})`);
+                }
+                const out = result.code.toString();
+                const keyframes = (s) =>
+                    (s.match(/@keyframes/g) || []).length;
+                if (result.warnings.length > 0 ||
+                        out.length === 0 ||
+                        out.length >= css.length ||
+                        out.includes("/*") ||
+                        keyframes(out) !== keyframes(css)) {
+                    fail(`${label} minified sheet failed ` +
+                        "its sanity checks");
+                }
+                return out;
+            };
+            // Same-file string tokens a sheet may interpolate:
+            // const BODY = "..."; / export const X =\n "...";
+            const tokens = {};
+            for (const m of code.matchAll(
+                    /^(?:export )?const (\w+) =\s*\n?\s*("(?:[^"\\]|\\.)*");$/gm)) {
+                try {
+                    tokens[m[1]] = JSON.parse(m[2]);
+                } catch {
+                    // Not a plain string literal; not a token.
+                }
+            }
+            const replacements = [];
+            for (const m of code.matchAll(
+                    /(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*`/g)) {
+                const name = m[1];
+                const isSheet = name === "CSS" ||
+                    name.endsWith("_CSS") ||
+                    (path.endsWith("/protoTheme.js") &&
+                        name === "EXTRA");
+                if (!isSheet) {
+                    continue;
+                }
+                const bodyStart = m.index + m[0].length;
+                let end = bodyStart;
+                while (end < code.length) {
+                    if (code[end] === "\\") {
+                        end += 2;
+                        continue;
+                    }
+                    if (code[end] === "`") {
+                        break;
+                    }
+                    end += 1;
+                }
+                if (end >= code.length) {
+                    fail(`${name} template end not found`);
+                }
+                const body = code.slice(bodyStart, end);
+                // Split on interpolations. A same-file token
+                // is evaluated into the current segment; any
+                // other interpolation must sit on its own
+                // line between rules and is kept verbatim,
+                // with the segments either side minified
+                // separately.
+                const segments = [];
+                let segment = "";
+                let last = 0;
+                let keptInterpolation = false;
+                for (const im of body.matchAll(
+                        /\$\{([^}]*)\}/g)) {
+                    const expr = im[1];
+                    segment += body.slice(last, im.index);
+                    last = im.index + im[0].length;
+                    if (/^\w+$/.test(expr) &&
+                            expr in tokens) {
+                        segment += tokens[expr];
+                        continue;
+                    }
+                    const lineStart =
+                        body.lastIndexOf("\n", im.index) + 1;
+                    const lineEnd = body.indexOf("\n", last);
+                    const before = body.slice(
+                        lineStart, im.index);
+                    const after = body.slice(last,
+                        lineEnd < 0 ? body.length : lineEnd);
+                    if (before.trim() !== "" ||
+                            after.trim() !== "") {
+                        fail("unknown token interpolation " +
+                            `\${${expr}} in ${name} is not ` +
+                            "on its own line");
+                    }
+                    segments.push({ css: segment });
+                    segments.push({ expr });
+                    segment = "";
+                    keptInterpolation = true;
+                }
+                segment += body.slice(last);
+                segments.push({ css: segment });
+                if (segment.includes("${")) {
+                    fail(`unresolved interpolation left ` +
+                        `in ${name}`);
+                }
+                const parts = segments.map((part) => {
+                    if (part.expr) {
+                        return `\${${part.expr}}`;
+                    }
+                    if (part.css.trim() === "") {
+                        return "";
+                    }
+                    const out = minify(part.css, name);
+                    if (name === "ARENA_THEME_CSS" &&
+                            !out.includes(".p3d-btn{")) {
+                        fail("ARENA_THEME_CSS minified " +
+                            "sheet lost .p3d-btn");
+                    }
+                    if (keptInterpolation &&
+                            (out.includes("`") ||
+                                out.includes("${"))) {
+                        fail(`${name} minified segment ` +
+                            "cannot ride in a template");
+                    }
+                    return out;
+                });
+                replacements.push({
+                    start: bodyStart - 1,
+                    end: end + 1,
+                    text: keptInterpolation
+                        ? `\`${parts.join("")}\``
+                        : JSON.stringify(parts.join(""))
+                });
+            }
+            // A sheet carried as one quoted string instead of
+            // a template (protoTheme's CSS, already compact
+            // but not minified): same treatment.
+            for (const m of code.matchAll(
+                    /(?:export\s+)?const\s+(CSS|[A-Za-z_$][\w$]*_CSS)\s*=\s*("(?:[^"\\]|\\.)*");/g)) {
+                let css;
+                try {
+                    css = JSON.parse(m[2]);
+                } catch {
+                    continue;
+                }
+                if (css.length < 1000 || !css.includes("{")) {
+                    continue;
+                }
+                const start = m.index +
+                    m[0].indexOf(m[2]);
+                replacements.push({
+                    start,
+                    end: start + m[2].length,
+                    text: JSON.stringify(minify(css, m[1]))
+                });
+            }
+            if (replacements.length === 0) {
+                return null;
+            }
+            replacements.sort((a, b) => b.start - a.start);
+            let outCode = code;
+            for (const r of replacements) {
+                outCode = outCode.slice(0, r.start) +
+                    r.text + outCode.slice(r.end);
+            }
+            return { code: outCode, map: null };
+        }
+    };
+}
+
 export default defineConfig({
 
-    plugins: [adminPanelRoute(), excludeDesignB64FromDist()],
+    plugins: [adminPanelRoute(), excludeDesignB64FromDist(),
+        excludeDeadWeightFromDist(), minifyCssInJs()],
 
     // ==========================================================
     // RAPIER: BINARY WASM IN THE BROWSER, COMPAT IN NODE (Wave 10)

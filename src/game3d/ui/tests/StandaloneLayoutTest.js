@@ -112,10 +112,15 @@ for (const card of [
 check("B5 the result and dialog card keeps its 24px margin",
     /html \.p3d-over__card \{ max-height: calc\(100vh - 24px\); \}/.test(caps));
 
+// Step 283 (2026-12-22): ".p3d-wallet-over .p3d-over__card"
+// left this list with the dead-class sweep - the wrapper
+// class has no production DOM creator (WalletPanel's root
+// is protoPage chrome), so its arena rules were removed.
+// The six live cards stay pinned.
 for (const card of [
     ".p3d-lobby__card", ".p3d-board .p3d-board__card",
     ".p3d-friends .p3d-friends__card", ".p3d-profile .p3d-over__card",
-    ".p3d-wallet-over .p3d-over__card", ".p3d-tour .p3d-over__card",
+    ".p3d-tour .p3d-over__card",
     ".p3d-tdet .p3d-over__card"
 ]) {
     check(`B6 ${card} fills 100vh on an installed phone`,

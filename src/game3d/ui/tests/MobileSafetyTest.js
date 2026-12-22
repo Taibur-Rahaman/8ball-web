@@ -427,8 +427,12 @@ section("C. the shared touch floor");
     const lobby = read("src/game3d/ui/LobbyView.js");
     const nav = rulesFor(lobby, ".p3d-lobby__nav-item");
 
-    check("C3 the lobby's horizontally-scrolling nav is 44px",
-        nav.some((b) => /min-height:\s*44px/.test(b)),
+    // Step 289 (2026-12-22): the lobby nav rail has no DOM
+    // creator (prototype home replaced it); its rules were
+    // proven dead and removed, so there is no nav tap
+    // target left to floor. Pin the absence instead.
+    check("C3 dead lobby nav-item rules stay removed",
+        nav.length === 0,
         JSON.stringify(nav.map((b) => b.replace(/\s+/g, " "))));
 
     check("C3b and none of its rules still says 40px",

@@ -211,21 +211,23 @@ section("C. layout: icon first; on phones, icon over name");
     check("C1 the icon is ordered before the label text",
         /\.p3d-lobby__nav-icon \{[^}]*order: -1;/.test(lobbyCss));
 
-    check("C2 on the side rail, icon and name sit in a row",
-        /\.p3d-lobby__nav-item \{\s*display: flex;\s*align-items: center;/
-            .test(lobbyCss));
+    // Step 289 (2026-12-22): the legacy lobby nav rail has no
+    // DOM creator (prototype home replaced it), so its
+    // nav-item/soon rules were proven dead and removed from
+    // both sheets. C2-C4 now pin that absence plus the live
+    // nav-icon rules (hud/home-dock glyphs) staying.
+    check("C2 dead side-rail nav-item rules stay removed",
+        !/\.p3d-lobby__nav-item[\s{:.]/.test(lobbyCss) &&
+        !/\.p3d-lobby__nav-item[\s{:.]/.test(theme));
 
     const phone = theme.slice(theme.indexOf("@media (max-width: 900px)"));
 
-    check("C3 on phones the entry stacks: bar, icon, name",
-        /\.p3d-lobby__nav-item \{[^}]*flex-direction: column;/.test(phone) &&
-        /\.p3d-lobby__nav-item::before \{ order: -2;/.test(phone) &&
+    check("C3 on phones the live nav-icon keeps its size",
         /\.p3d-lobby__nav-icon \{ width: 23px; height: 23px; \}/.test(phone));
 
-    check("C4 SOON is pinned to the icon's corner, so FRIENDS lines up",
-        /\.p3d-lobby__nav-item--soon \.p3d-lobby__soon \{ position: absolute;/
-            .test(phone) &&
-        /\.p3d-lobby__nav-item \{\s*position: relative;/.test(phone));
+    check("C4 dead SOON badge rules stay removed",
+        !/\.p3d-lobby__soon[\s{:.]/.test(lobbyCss) &&
+        !/\.p3d-lobby__soon[\s{:.]/.test(theme));
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

@@ -39,14 +39,23 @@ console.log("\nWAVE 26 ROUND 2 GROUP A\n");
 // ---- #3 hero title / centre column margins ----
 check("A1 heading UA margins reset (hero title vs CTA)",
     protoTheme.includes(".px h1,.px h2,.px h3{margin:0}"));
-check("A2 hero glass wraps inside the hero",
-    protoTheme.includes(".px .hero .glass{flex-wrap:wrap") &&
-    protoTheme.includes(".px .hero .tl{max-width:"));
+// Step 295 (2026-12-22): the proto .hero/.glass/.tl markup
+// is gone (Final fh-hero replaced it; markup-class
+// inventory proves the classes are never assigned), so
+// those rules were removed as dead. Pin the live Final
+// hero instead, and that the dead rules stay removed.
+check("A2 Final fh-hero present; dead proto hero rules removed",
+    homeView.includes('"fh-hero"') &&
+    homeView.includes(".fh .fh-hero{") &&
+    !protoTheme.includes(".px .hero"));
 
 // ---- #4/#19 tile + league empty wrap, event copy ----
-check("B1 tile words wrap instead of ellipsising",
-    protoTheme.includes(
-        ".px .tile .h,.px .tile .t{white-space:normal;"));
+// Step 295: proto .tile markup is gone (Final fh-tile
+// replaced it); the wrap rules were removed as dead.
+check("B1 Final fh-tile present; dead proto tile rules removed",
+    homeView.includes("fh-tile") &&
+    homeView.includes(".fh .fh-tile{") &&
+    !protoTheme.includes(".px .tile"));
 check("B2 week caption wraps in full (Final Home)",
     homeView.includes(".fh .fh-caption{") &&
     homeView.includes('"fh-caption"'));
@@ -115,10 +124,14 @@ check("D7 promo dash keeps honest shop copy",
 home.update({ eventSub: "Starts Friday" });
 check("D8 real promo sub passes through",
     home.refs.eventSubEl.textContent === "Starts Friday");
-check("D9 spin animation respects reduced motion",
-    protoTheme.includes("@keyframes px-collect-spin") &&
-    protoTheme.includes(
-        ".px .colw.px-collect-ready>.px-ic{animation:none}"));
+// Step 289 (2026-12-22): the collect wheel's colw ancestor
+// has no DOM creator (the fh-spin button carries
+// px-collect-ready directly), so the colw spin rules and
+// their keyframes were proven dead and removed. D9 pins
+// that absence; D4-D6 still pin the ready toggle itself.
+check("D9 dead colw spin rules and keyframes stay removed",
+    !protoTheme.includes("@keyframes px-collect-spin") &&
+    !protoTheme.includes(".colw"));
 
 // ---- #5 wallet buy-coins fit ----
 check("E1 buy-coins button carries its fit class",
@@ -130,16 +143,29 @@ check("F1 compose row is sticky with safe-area padding",
     clubsView.includes("p3d-clubs__compose") &&
     clubsView.includes("position:sticky") &&
     clubsView.includes("env(safe-area-inset-bottom"));
-check("F2 compose input is root-em height",
-    clubsView.includes("height:2.86em"));
+// Step 223E floored every tap target at 41px: the root-em
+// height is kept verbatim inside max(), so PC pixels are
+// unchanged and only the shrunken phone scale gains the
+// floor. Pin the floored form, not the pre-floor string.
+check("F2 compose input is root-em height, 41px floored",
+    clubsView.includes("height:max(41px,2.86em)") &&
+    clubsView.includes("min-height:max(41px,2.86em)"));
 
 // ---- #7 portrait dock grid + dock chat bar box ----
-check("G1 portrait dock is a 4-column grid",
-    protoTheme.includes(".px.P .dock{display:grid;") &&
-    protoTheme.includes(
-        "grid-template-columns:repeat(4,minmax(0,1fr))"));
-check("G2 chat bar box is root-em, not font-inflated",
-    homeView.includes("font:600 1em/1.25 var(--fb)") &&
+// Step 295: proto .dock markup is gone (Final fh-tabs
+// replaced it, pinned in G3); the portrait dock grid
+// rules were removed as dead.
+check("G1 Final fh-tabs present; dead proto dock rules removed",
+    homeView.includes('"fh-tabs"') &&
+    !protoTheme.includes(".px.P .dock") &&
+    !protoTheme.includes(".px .dock"));
+// Step 297: the .px .dock .p3d-chatbar box this pinned
+// was dead (no bare dock markup; Final fh-tabs/fh-chat-
+// slot replaced it) and was removed. Pin the live
+// fh-chat-slot chatbar sizing plus dead-stays-removed.
+check("G2 chat bar box is Final fh-chat-slot, dead dock rule removed",
+    homeView.includes(".fh .fh-chat-slot>.p3d-chatbar{") &&
+    !homeView.includes(".px .dock .p3d-chatbar") &&
     !homeView.includes("font:600 1.25em/1.25 var(--fb)"));
 check("G3 Final tab bar raised PLAY present",
     homeView.includes(".fh .fh-tab-play{") &&

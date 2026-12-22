@@ -59,7 +59,7 @@ section("A. structure and loading state");
 
     check("A4 the header names the screen",
         allText(view.element).includes("Profile") &&
-        allText(view.element).includes("Demo"));
+        !allText(view.element).includes("Demo"));
 
     check("A5 a back button exists",
         Boolean(view.backButton) &&
@@ -511,6 +511,103 @@ section("H. LOG OUT lives on the profile page");
 
     check("H6 with no onLogout a click does nothing and never throws",
         !threw);
+}
+
+
+// ============================================================
+section("I. Step 245 design order (backlog A5, 2026-12-21)");
+// ============================================================
+//
+// Design (Step 223a pixel S1 #1): identity -> Season Pass ->
+// stats -> 6 tiles -> last matches. Before Step 245 the DOM
+// order was identity(+featured badges/avatar) -> Season Pass
+// -> tiles -> stats -> history, so portrait showed tiles
+// before stats and featured badges before Season Pass.
+
+{
+    const nav = [];
+    const client = makeProfileClient();
+    client.updateProfile = async () => ({ ok: true });
+    const view = make(client, {
+        onNavigate: (id) => nav.push(id)
+    });
+
+    await view.refresh();
+
+    const order = [];
+    const walk = (node) => {
+        const name = node.getAttribute &&
+            node.getAttribute("data-profile-section");
+        if (name) order.push(name);
+        for (const child of node.children || []) walk(child);
+    };
+    walk(view.element);
+
+    check("I1 sections render in design order",
+        order.join(",") ===
+            "identity,season-pass,stats,tiles,last-matches",
+        order.join(","));
+
+    const text = allText(view.element);
+    const at = (needle) => text.indexOf(needle);
+
+    check("I2 Season Pass follows identity, before stats",
+        at("PlayerOne") < at("SEASON PASS") &&
+        at("SEASON PASS") < at("STATISTICS"));
+
+    check("I3 stats come before the 6 tiles",
+        at("STATISTICS") < at("INVITE FRIENDS"));
+
+    check("I4 tiles come before last matches",
+        at("SETTINGS") < at("Match history"));
+
+    check("I5 exactly the 6 design tiles, in design order",
+        Object.keys(view.actionButtons).join(",") ===
+            "affiliate,shop,wallet,fair-play,limits,settings",
+        Object.keys(view.actionButtons).join(","));
+
+    check("I6 featured badges + avatar picker are preserved, " +
+        "below last matches",
+        at("Match history") < at("Featured badges") &&
+        at("Featured badges") < at("CHANGE AVATAR"));
+
+    // Handlers survive the reorder: Season Pass card and a
+    // tile still navigate.
+    const season = findByClass(
+        view.element, "p3d-profile__season")[0];
+    season.click();
+    view.actionButtons.wallet.click();
+    check("I7 Season Pass + tile handlers still navigate",
+        nav.join(",") === "seasons,wallet", nav.join(","));
+
+    check("I8 trust doors + logout are preserved",
+        Boolean(view.trustButtons["your-game"]) &&
+        Boolean(view.trustButtons["match-history"]) &&
+        findByClass(view.element,
+            "p3d-profile__logout").length === 1);
+}
+
+{
+    // No navigation wired: no tiles/trust doors (never dead
+    // buttons), the rest keeps design order.
+    const view = make(makeProfileClient());
+
+    await view.refresh();
+
+    const order = [];
+    const walk = (node) => {
+        const name = node.getAttribute &&
+            node.getAttribute("data-profile-section");
+        if (name) order.push(name);
+        for (const child of node.children || []) walk(child);
+    };
+    walk(view.element);
+
+    check("I9 without navigation: identity, Season Pass, " +
+        "stats, last matches - and no tiles",
+        order.join(",") ===
+            "identity,season-pass,stats,last-matches",
+        order.join(","));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

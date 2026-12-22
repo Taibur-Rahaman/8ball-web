@@ -102,11 +102,22 @@ section("C. one header, plain words, placeholders");
 {
     const theme = read("../arenaTheme.js");
     const block = theme.slice(theme.indexOf("ONE HEADER ON EVERY PAGE"));
-    check("C1 the five pages share one title style and one small line above it",
-        [".p3d-friends__title", ".p3d-board__title", ".p3d-tour__title", ".p3d-profile__sub", ".p3d-wallet__sub"]
+    // Step 291 (2026-12-22): the board/profile/wallet
+    // header classes in this list (board title/eyebrow,
+    // profile sub/brand, wallet sub/brand, friends
+    // eyebrow) proved selector-only - those pages render
+    // protoPage chrome - so their arena rules were
+    // removed in the dead-class sweep. C1 now pins the
+    // live friends/tour title style plus the dead
+    // header rules' absence. (Step 283 had already
+    // removed .p3d-tour__eyebrow the same way.)
+    check("C1 the live page titles share one style; the dead header rules stay gone",
+        [".p3d-friends__title", ".p3d-tour__title"]
             .every((c) => block.includes(c)) &&
-        [".p3d-friends__eyebrow", ".p3d-board__eyebrow", ".p3d-tour__eyebrow", ".p3d-profile__brand", ".p3d-wallet__brand"]
-            .every((c) => block.includes(c)));
+        [".p3d-board__title", ".p3d-profile__sub", ".p3d-wallet__sub",
+            ".p3d-friends__eyebrow", ".p3d-board__eyebrow",
+            ".p3d-profile__brand", ".p3d-wallet__brand"]
+            .every((c) => !block.includes(c)));
 
     const lobby = read("../LobbyView.js");
     check("C2 the mode cards lead with the prize in plain words",
@@ -140,19 +151,31 @@ section("C. one header, plain words, placeholders");
     check("C4 it never draws a silly number of bars",
         buildSkeleton(doc, { rows: 500 }).children.length === 9 &&
         buildSkeleton(doc, { rows: -3 }).children.length === 2);
-    check("C5 Profile and Friends use it; the wallet's is drawn in the stylesheet",
+    // Step 291 (2026-12-22): C5 used to pin the wallet's
+    // .p3d-wallet__body:empty placeholder. That body class
+    // has no production DOM creator (protoPage chrome),
+    // so the dead rule was removed. C5 now pins the
+    // skeleton uses plus the placeholder's absence.
+    check("C5 Profile and Friends use it; the dead wallet placeholder stays gone",
         /buildSkeleton\(this\.doc, \{ rows: 6 \}\)/.test(read("../ProfileView.js")) &&
         /buildSkeleton\(this\.doc, \{ rows: 4 \}\)/.test(read("../FriendsView.js")) &&
-        /\.p3d-wallet__body:empty::before \{\s*content: "";/.test(theme));
+        !theme.includes(".p3d-wallet__body"));
 }
 
 section("D. the wallet page");
 
 {
     const theme = read("../arenaTheme.js");
-    check("D1 on its page the wallet grows to its content and the page scrolls: nothing is cut off",
-        /\.p3d-wallet-over \.p3d-wallet \{ max-height: none; overflow: visible; \}/.test(theme) &&
-        /\.p3d-wallet-over \.p3d-wallet__history \{ max-height: none; overflow: visible; flex: 0 0 auto; \}/.test(theme));
+    // Step 283 (2026-12-22): D1 used to pin the
+    // .p3d-wallet-over scroll rules. That wrapper class has
+    // no production DOM creator (WalletPanel's root is
+    // protoPage chrome), so the dead rules were removed in
+    // the dead-class sweep. D1 now pins the removal itself
+    // plus the live wallet surface rules that remain.
+    check("D1 the dead wallet-over wrapper rules are gone; the live wallet rules stay",
+        !theme.includes(".p3d-wallet-over") &&
+        /\.p3d-wallet \{ background:/.test(theme) &&
+        theme.includes(".p3d-wallet__history"));
 }
 
 section("E. choosing a venue");

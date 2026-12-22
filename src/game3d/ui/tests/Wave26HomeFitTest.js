@@ -157,13 +157,19 @@ check("C3 home wrap fills the card with no em cap",
 // ---- D. home rows/tiles shrink instead of overlapping ----
 const themeSrc = readFileSync(
     new URL("../protoTheme.js", import.meta.url), "utf8");
-check("D1 HUD, lob and hrow children may shrink",
+// Step 289 (2026-12-22): lob/hrow have no DOM creator
+// (selector-only prototype leftovers), so their shrink
+// rules were proven dead and removed; HUD shrink stays.
+check("D1 HUD children may shrink; dead lob/hrow stay removed",
     themeSrc.includes(".px .hud>*{min-width:0}") &&
-    themeSrc.includes(".px .lob>*{min-width:0;min-height:0}") &&
-    themeSrc.includes(".px .hrow>*{min-width:0;min-height:0}"));
-check("D2 tiles clip their own content, never overlap",
-    themeSrc.includes(".px .tile{min-width:0;overflow:hidden}") &&
-    themeSrc.includes(".px .tile>.c{flex:1 1 auto;min-width:0}"));
+    !themeSrc.includes(".lob") &&
+    !themeSrc.includes(".hrow"));
+// Step 295 (2026-12-22): proto .tile markup is gone
+// (Final fh-tile replaced it; markup-class inventory
+// proves tile is never assigned), so the containment
+// rules were removed as dead, like lob/hrow in D1.
+check("D2 dead proto tile rules stay removed",
+    !themeSrc.includes(".px .tile"));
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

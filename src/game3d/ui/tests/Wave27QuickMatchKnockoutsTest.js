@@ -36,9 +36,13 @@ check("A3 Las Vegas scales like Manhattan",
     venueNameFontEm("Las Vegas") ===
     venueNameFontEm("Manhattan"));
 const homeSrc = src("../HomeView.js");
-check("A4 QM/venue CSS has no ellipsis cut",
-    !/\.qm[^{]*\{[^}]*ellipsis/.test(homeSrc) &&
-    homeSrc.includes(".px .vc .h{white-space:nowrap"));
+// Step 289 (2026-12-22): the prototype QM/venue-chip
+// classes (qm/vc family) have no DOM creator in the Final
+// home, so their CSS was proven dead and removed whole -
+// stronger than the old no-ellipsis pin.
+check("A4 dead QM/venue-chip CSS stays removed",
+    !/\.qm[\s{:.]/.test(homeSrc) &&
+    !homeSrc.includes(".px .vc "));
 
 // B. Step 214 Final Home: hero entry-from/tables, mode
 // tiles, no Quick Match tile / format seg (mode-before-

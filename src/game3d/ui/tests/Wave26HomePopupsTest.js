@@ -412,7 +412,7 @@ lobby.drawer.close();
     await tick();
     check("E3 coin packs not purchasable",
         allText(pop.element)
-            .includes("not on sale") &&
+            .includes("Not on sale") &&
         buttons(pop.element, "Pay")
             .every((b) => b.disabled));
     pop.closeAll();
@@ -486,7 +486,10 @@ lobby.drawer.close();
     await tick();
     check("F1 play-setup lists venues + pay rows",
         allText(pop.element).includes("Pick your table") &&
-        allText(pop.element).includes("Winner gets"));
+        allText(pop.element).includes("Winner gets") &&
+        // Step 240 (A8): winner two decimals, not "1.8".
+        allText(pop.element).includes("1.80 USDT") &&
+        !allText(pop.element).includes("1.8 USDT"));
     button(pop.element, "Find opponent").click();
     await tick();
     check("F2 play-setup confirm plays 1v1 room",
@@ -535,20 +538,15 @@ lobby.drawer.close();
     walk(pop.element, (n) => {
         if (n.tagName === "INPUT") giftInputs.push(n);
     });
-    check("G3 gift honest fixed 50, no fake amount/note",
-        allText(pop.element).includes("50 coins") &&
-        allText(pop.element).includes("After gift") &&
-        allText(pop.element).includes("1,200") &&
-        buttons(pop.element, "500").length === 0 &&
-        buttons(pop.element, "250").length === 0 &&
-        buttons(pop.element, "100").length === 0 &&
+    check("G3 gift off while coins hidden (step 223b)",
+        allText(pop.element).includes("Gifts are off") &&
+        !allText(pop.element).includes("50 coins") &&
+        buttons(pop.element, "Send").length === 0 &&
         giftInputs.length === 0,
         `inputs=${giftInputs.length} text=` +
             allText(pop.element));
-    button(pop.element, "Send 50 coins").click();
-    await tick();
-    check("G4 gift calls FriendsClient.gift",
-        calls.includes("friends.gift:f1"), calls.join());
+    check("G4 gift sends nothing",
+        !calls.includes("friends.gift:f1"), calls.join());
     pop.closeAll();
     pop.open("invite-pop");
     await tick(); await tick();
@@ -695,6 +693,40 @@ lobby.drawer.close();
     standalone.closeAll();
     check("I4 closeAll empties",
         standalone.stack.length === 0);
+    // Step 230 M3: one dialog, Tab trap, focus restore.
+    const doc3 = makeDocument();
+    const opener = { isConnected: true, focused: false,
+        focus() { this.focused = true; } };
+    doc3.activeElement = opener;
+    const modal = new ProtoPopups({
+        document: doc3, icons: NAV_ICONS,
+        getState: () => ({ venues: lobby._protoVenues(),
+            venueIndex: 0, formatSize: 2,
+            balanceUnits: null, coins: null, identity: {} }),
+        navigate: () => {}, clients: fakeClients
+    });
+    modal.open("shop");
+    let dialogs = 0;
+    walk(modal.element, (n) => {
+        if (n.getAttribute &&
+            n.getAttribute("role") === "dialog") dialogs += 1;
+        if (n.tagName === "BUTTON") {
+            n.focus = () => { n._focused = true;
+                doc3.activeElement = n; };
+        }
+    });
+    check("I5 exactly one modal dialog in the layer",
+        dialogs === 1, String(dialogs));
+    const items = modal._focusables(modal.top().layer);
+    doc3.activeElement = items[items.length - 1];
+    let prevented = false;
+    modal._trapTab({ shiftKey: false,
+        preventDefault: () => { prevented = true; } });
+    check("I6 Tab wraps last -> first inside modal",
+        prevented && items[0]._focused === true);
+    modal.back();
+    check("I7 back restores focus to the opener",
+        opener.focused === true);
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

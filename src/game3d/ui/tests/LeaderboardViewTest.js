@@ -183,7 +183,7 @@ section("A. structure");
     // scope said in an eyebrow above it.
     check("A3 the title renders",
         allText(view.element).includes("Ranks") &&
-        allText(view.element).includes("Demo"));
+        !allText(view.element).includes("Demo"));
 
     check("A4 it starts loading",
         allText(view.element).includes("Loading"));
@@ -822,11 +822,17 @@ section("G. no private data, mobile-safe structure");
     check("G5 and never writes innerHTML",
         !/innerHTML/.test(source));
 
-    // 2026-12-07: the rows are compact enough for a phone, so the
-    // header row is kept and re-gridded rather than hidden.
-    check("G6 mobile rules re-grid the header row with the rows",
-        /max-width: 900px[\s\S]{0,1200}p3d-board__headrow,\s*\.p3d-board__list \.p3d-board__row,\s*\.p3d-board__you\s*\{\s*grid-template-columns/
-            .test(source));
+    // Step 291 (2026-12-22): G6 used to pin the mobile
+    // re-grid of .p3d-board__headrow with the rows. That
+    // header row has no production DOM creator (B10 above
+    // already pins its absence from the markup), so its
+    // dead rules were removed in the dead-class sweep.
+    // G6 now pins the live rows' mobile re-grid plus the
+    // headrow rule's absence.
+    check("G6 mobile rules re-grid the rows; the dead header row stays gone",
+        /max-width: 900px[\s\S]{0,1200}\.p3d-board__list \.p3d-board__row,\s*\.p3d-board__you\s*\{\s*grid-template-columns/
+            .test(source) &&
+        !source.includes(".p3d-board__headrow"));
 
     check("G7 mobile touch targets are at least 44px",
         /min-height: 44px/.test(source));
