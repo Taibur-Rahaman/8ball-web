@@ -132,8 +132,8 @@ export const TOKENS_CSS = `
      * The two stops of the room-card gradient in LobbyView, named.
      * Kept as separate tokens rather than one gradient token so a
      * flat panel and a card can share the same family. */
-    --p3d-surface-1: rgba(38, 28, 20, 0.92);
-    --p3d-surface-2: rgba(20, 16, 12, 0.92);
+    --p3d-surface-1: rgba(32, 41, 26, 0.92);
+    --p3d-surface-2: rgba(13, 18, 13, 0.92);
     --p3d-surface-raised: rgba(255, 255, 255, 0.05);
     --p3d-hairline: rgba(255, 255, 255, 0.12);
     --p3d-edge: rgba(255, 255, 255, 0.14);
@@ -155,8 +155,8 @@ export const TOKENS_CSS = `
     --p3d-gap-2: clamp(8px, 1.2vw, 14px);
     --p3d-gap-3: clamp(12px, 1.8vw, 24px);
     --p3d-pad-card: clamp(12px, 1.3vw, 18px);
-    --p3d-radius: 8px;
-    --p3d-radius-card: 12px;
+    --p3d-radius: 10px;
+    --p3d-radius-card: 16px;
 
     /* ---- touch ----
      * 44px is the floor the per-file media queries already use.

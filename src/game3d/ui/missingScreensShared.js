@@ -159,6 +159,154 @@ const CSS = `
  .p3d-left-handed .p3d-english__presets{right:0;left:auto;
   justify-content:flex-end}
 }
+/* Step 328 Batch H: unowned screens (Goals / Lounge /
+   AvatarBuy / Loss). Rounded green surfaces, capped centred
+   column, two-column at >=700px, CTAs side by side and
+   above the tab bar at P/L/W. Layout only: SOON honesty,
+   masking, MODEL labelling and copy are unchanged. */
+.ms-wrap{max-width:980px;padding:14px 16px 24px;gap:12px}
+.ms-head{gap:10px}
+.ms-back{border-radius:12px;background:#141d14}
+.ms-kicker{color:#c6ff5a}
+.ms-title{font-size:28px}
+.ms-sub{font-size:14px}
+.ms-card{background:linear-gradient(180deg,#20291a,#0d120d);
+ border-radius:18px;padding:14px;gap:8px}
+.ms-card--lime{background:linear-gradient(180deg,#26351b,#0d120d)}
+.ms-btn{border-radius:14px;min-height:50px}
+.ms-actions{flex-direction:row;flex-wrap:wrap}
+.ms-actions .ms-btn{flex:1 1 150px}
+.ms-avatar-hero{padding:2px 0}
+.ms-page .ms-avatar-hero .avw{width:148px;height:148px;
+ border-radius:50%;clip-path:none}
+.ms-seat .avw{width:52px;height:52px;border-radius:50%;
+ clip-path:none}
+.ms-page .avw{display:block;overflow:hidden;flex:none}
+.ms-page .avw .av{display:block;width:100%;height:100%}
+.ms-page .avw .av svg{display:block;width:100%;height:100%}
+.ms-page .ms-seat .avw .av{display:flex;align-items:center;
+ justify-content:center;font:900 16px "Barlow Condensed",sans-serif;
+ color:#c6ff5a;background:#1e2e12}
+.ms-day{border-radius:12px;max-height:48px}
+.ms-goal{gap:4px}
+.ms-bar{height:7px}
+.ms-status{margin:0}
+@media (min-width:700px){
+ .ms-grid{display:grid;grid-template-columns:1fr 1fr;
+  gap:12px;align-items:start}
+ .ms-actions .ms-btn{flex:1 1 200px}
+}
+/* Short landscape (844x390): head/sub compact, cards in two
+   columns, actions tucked under the shorter column via a
+   display:contents grid so the CTA clears the tab dock
+   (~y326) without scrolling. */
+@media (orientation:landscape) and (max-height:560px){
+ .ms-wrap{max-width:980px;padding:10px 18px 16px;gap:8px}
+ .ms-back{min-height:38px;padding:0 12px}
+ .ms-title{font-size:22px}
+ .ms-sub{font-size:13px}
+ .ms-card{padding:12px;gap:6px;border-radius:16px}
+ .ms-big{font-size:36px}
+ .ms-note{font-size:12.5px;line-height:1.4}
+ .ms-btn{min-height:46px;padding:8px 12px}
+ .ms-day{max-height:38px}
+ .ms-seats{padding:2px 0;gap:14px}
+ .ms-count{font-size:28px}
+ .ms-page .ms-avatar-hero .avw{width:118px;height:118px}
+ .ms-screen-goals .ms-wrap,.ms-screen-avatarbuy .ms-wrap,
+ .ms-screen-lounge .ms-wrap,.ms-screen-loss .ms-wrap{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;
+  align-items:start}
+ .ms-screen-goals .ms-grid,.ms-screen-avatarbuy .ms-grid,
+ .ms-screen-lounge .ms-grid,.ms-screen-loss .ms-grid{
+  display:contents}
+ .ms-screen-goals .ms-head,.ms-screen-avatarbuy .ms-head,
+ .ms-screen-lounge .ms-head,.ms-screen-loss .ms-head{
+  grid-column:1;grid-row:1}
+ .ms-screen-goals .ms-sub,.ms-screen-avatarbuy .ms-sub,
+ .ms-screen-loss .ms-sub{grid-column:2;grid-row:1;
+  align-self:center;text-align:right}
+ .ms-screen-lounge .ms-head{grid-column:1/-1}
+ .ms-screen-lounge .ms-sub{grid-column:1/-1;grid-row:2}
+ .ms-screen-goals .ms-card:first-child,
+ .ms-screen-avatarbuy .ms-card:first-child,
+ .ms-screen-loss .ms-card:first-child,
+ .ms-screen-lounge .ms-card:first-child{
+  grid-column:1;grid-row:3}
+ .ms-screen-lounge .ms-card:first-child{grid-row:3}
+ .ms-screen-goals .ms-card:last-child,
+ .ms-screen-avatarbuy .ms-card:last-child{
+  grid-column:2;grid-row:3/span 2}
+ .ms-screen-loss .ms-card:last-child,
+ .ms-screen-lounge .ms-card:last-child{
+  grid-column:2;grid-row:3}
+ .ms-screen-goals .ms-actions,
+ .ms-screen-avatarbuy .ms-actions{
+  grid-column:1;grid-row:4}
+ .ms-actions .ms-btn{flex:1 1 120px}
+ .ms-row+.ms-row{padding-top:6px}
+ .ms-value{font-size:16px}
+ .ms-goal{flex-direction:row;align-items:center;gap:10px}
+ .ms-goal .ms-row{flex:1}
+ .ms-goal .ms-bar{flex:1}
+ .ms-screen-lounge .ms-actions{grid-column:1/-1}
+ .ms-screen-loss .ms-actions{display:grid;
+  grid-template-columns:1fr;gap:6px;grid-row:4}
+ .ms-screen-loss .ms-actions .ms-btn{min-height:42px;
+  padding:5px 8px;font-size:15px}
+ .ms-screen-loss .ms-btn small{font-size:11px}
+ .ms-screen-loss .ms-loss-foot{grid-column:2;grid-row:4;
+  align-self:end;align-items:center;justify-content:flex-end}
+ .ms-wrap{padding-top:6px}
+ .ms-card{padding:10px;gap:4px}
+ .ms-big{font-size:30px}
+ .ms-day{max-height:34px}
+ .ms-btn small{display:inline;margin:0 0 0 6px;font-size:11px}
+ .ms-page .ms-avatar-hero .avw{width:96px;height:96px}
+ .ms-seat .avw{width:40px;height:40px}
+ .ms-seat{gap:3px}
+ .ms-goal .ms-value{white-space:nowrap}
+ .ms-screen-lounge .ms-head{grid-column:1;grid-row:1}
+ .ms-screen-lounge .ms-sub{grid-column:2;grid-row:1;
+  align-self:center;text-align:right}
+ .ms-screen-lounge .ms-actions{grid-row:4}
+ .ms-label{font-size:13px}
+ .ms-screen-loss .ms-btn{font-size:14px;padding:4px 8px;
+  min-height:40px}
+ .ms-screen-loss .ms-btn small{font-size:10px}
+ .ms-card{padding:8px 10px;gap:3px}
+ .ms-day{max-height:30px}
+ .ms-big{font-size:28px}
+ .ms-note{font-size:11.5px;line-height:1.3}
+ .ms-screen-loss .ms-actions{width:100%}
+ .ms-screen-loss .ms-actions .ms-btn{width:100%}
+ .ms-screen-loss .ms-btn small{display:none}
+ .ms-screen-loss .ms-loss-foot .ms-btn{min-height:40px}
+ .ms-screen-loss .ms-actions,.ms-screen-loss .ms-loss-foot{
+  justify-self:stretch}
+ .ms-screen-loss .ms-wrap{gap:6px 12px}
+ .ms-screen-loss .ms-back{min-height:34px}
+ .ms-screen-loss .ms-row+.ms-row{padding-top:4px}
+ .ms-screen-loss .ms-actions{gap:4px}
+ .ms-screen-loss .ms-actions .ms-btn{min-height:40px}
+ .ms-screen-loss .ms-actions{display:grid!important;
+  grid-template-columns:1fr!important;width:100%!important;
+  justify-self:stretch!important}
+ .ms-screen-loss .ms-actions .ms-btn{width:100%!important;
+  box-sizing:border-box}
+ .ms-screen-loss .ms-actions--care{grid-column:1}
+ .ms-screen-loss .ms-actions--next{grid-column:2}
+ .ms-screen-loss .ms-loss-foot .ms-btn{min-height:38px;
+  padding:4px 14px}
+}
+/* Wide: Loss actions two-column, everything capped. */
+@media (min-width:1000px){
+ .ms-wrap{max-width:980px;padding-top:22px}
+ .ms-screen-loss .ms-actions{display:grid;
+  grid-template-columns:1fr 1fr;gap:10px}
+ .ms-page .ms-avatar-hero .avw{width:168px;height:168px}
+}
+
 `;
 
 export function ensureStyle(doc) {

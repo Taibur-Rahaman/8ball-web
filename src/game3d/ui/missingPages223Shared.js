@@ -159,6 +159,127 @@ const CSS = `
  color:#A9B2A2;font-size:13px;line-height:1.45}
 /* Step 230 L1: splash spinner/fade honour reduced motion
    (venue swipe already did; this sheet had no block). */
+
+/* Step 328 batch D: landscape/wide two-column layouts in
+   the Final L artboards' shape (rounded green cards,
+   lime #C6FF5A). Portrait rules above are untouched. */
+.mp-seat-ava{width:64px;height:64px;border-radius:50%;
+ display:grid;place-items:center;font:900 24px
+ "Barlow Condensed",sans-serif;color:#EEF1E8;
+ background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);
+ border:2px solid rgba(198,255,90,.55)}
+.mp-count{text-align:center}
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .mp-wrap{max-width:1120px}
+ .mp-card{border-radius:18px;
+  background:linear-gradient(180deg,#20291a,#0d120d)}
+ .mp-btn{border-radius:14px}
+ .mp-grid--practice,.mp-grid--spin{display:grid;gap:14px;
+  align-items:start}
+ .mp-grid--practice{grid-template-columns:minmax(0,1fr)
+   minmax(0,1.1fr);grid-template-areas:"hero levels"
+   "hero start" "fixed online" "coach coach"}
+ .mp-grid--practice>.mp-actions{display:contents}
+ .mp-practice-hero{grid-area:hero}
+ .mp-practice-levels{grid-area:levels}
+ .mp-practice-fixed{grid-area:fixed}
+ .mp-practice-online{grid-area:online}
+ .mp-practice-start{grid-area:start}
+ .mp-practice-coach{grid-area:coach}
+ .mp-grid--spin{grid-template-columns:minmax(0,.95fr)
+   minmax(0,1.05fr)}
+ .mp-wrap:has(.mp-incoming-seats),
+ .mp-wrap:has(.mp-first-hero){display:grid;gap:12px 16px;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+  align-content:start}
+ .mp-wrap:has(.mp-incoming-seats)>.mp-head,
+ .mp-wrap:has(.mp-incoming-seats)>.mp-sub,
+ .mp-wrap:has(.mp-first-hero)>.mp-head,
+ .mp-wrap:has(.mp-first-hero)>.mp-sub{grid-column:1/-1}
+ .mp-incoming-seats{grid-column:1;grid-row:3/5;
+  justify-content:center}
+ .mp-incoming-money{grid-column:2;grid-row:3}
+ .mp-incoming-status{grid-column:2;grid-row:4;margin:0}
+ .mp-incoming-actions{grid-column:1/-1;flex-direction:row}
+ .mp-incoming-actions .mp-btn{flex:1 1 0}
+ .mp-count{font-size:48px}
+ .mp-first-hero{grid-column:1;grid-row:3/5;height:100%;
+  min-height:220px;aspect-ratio:auto}
+ .mp-first-seats{grid-column:2;grid-row:3}
+ .mp-first-tips{grid-column:2;grid-row:4}
+ .mp-first-actions{grid-column:1/-1;flex-direction:row}
+ .mp-first-actions .mp-btn{flex:1 1 0}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap{max-width:1060px;padding:8px 16px 76px;gap:8px}
+ .mp-title{font-size:24px}
+ .mp-sub{font-size:13px;margin-top:-4px}
+ .mp-head{gap:10px}
+ .mp-back{min-height:40px}
+ .mp-card{padding:12px;gap:8px}
+ .mp-robot{width:min(190px,40vh)}
+ .mp-practice-hero .mp-note{font-size:12px}
+ .mp-level{min-height:42px;padding:5px 12px;border-radius:14px}
+ .mp-level-name{font-size:17px}
+ .mp-level .mp-note{font-size:12px}
+ .mp-practice-levels{gap:6px}
+ .mp-practice-levels .mp-actions{gap:6px}
+ .mp-practice-note{display:none}
+ .mp-practice-start{min-height:48px;font-size:19px}
+ .mp-wheel{width:min(168px,42vh)}
+ .mp-spin-sub{display:none}
+ .mp-grid--spin .mp-actions{gap:8px}
+ .mp-bonus{gap:10px}
+ .mp-bonus img{width:42px;height:36px}
+ .mp-bonus .mp-bonus-title{font-size:17px}
+ .mp-bonus .mp-btn{min-height:42px}
+ .mp-first-hero{min-height:0}
+ .mp-seat-ava{width:52px;height:52px;font-size:20px}
+ .mp-count{font-size:38px}
+ /* Compact head + 2x2 levels so levels+START (Practice)
+    and hourly/win-box/odds (Spin) sit above the tab bar
+    at 844x390; secondary rows scroll below. */
+ .mp-wrap:has(.mp-grid--practice)>.mp-sub,
+ .mp-wrap:has(.mp-grid--spin)>.mp-sub{display:none}
+ .mp-practice-levels .mp-actions{display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+ .mp-level{min-height:52px}
+ .mp-robot{width:min(112px,30vh)}
+ .mp-practice-hero .mp-note{display:none}
+ .mp-wheel{width:min(118px,32vh)}
+ .mp-bonus-words{min-width:0}
+ .mp-bonus .mp-bonus-title{white-space:nowrap;font-size:16px}
+ .mp-bonus .mp-note{white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+ .mp-bonus .mp-btn{padding:8px 10px;font-size:14px;max-width:44%}
+ .mp-level{min-height:46px;padding:4px 10px}
+ .mp-level .mp-note{font-size:11px;line-height:1.25}
+ .mp-practice-hero{padding:8px;gap:4px}
+ .mp-grid--spin .mp-card{padding:10px;gap:6px}
+ .mp-grid--spin .mp-btn{min-height:44px}
+ .mp-level .mp-note{white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+ .mp-level-words{min-width:0}
+ .mp-level{min-height:44px}
+ .mp-practice-levels{padding:10px;gap:6px}
+ .mp-practice-levels .mp-level{min-width:0}
+ .mp-wrap:has(.mp-first-hero)>.mp-sub{display:none}
+ .mp-first-seats .mp-note{display:none}
+ .mp-incoming-money .mp-note{display:none}
+ .mp-incoming-money .mp-row{padding:3px 0}
+ .mp-incoming-money,.mp-incoming-seats{padding:10px}
+ .mp-incoming-seats .mp-seat-ava{width:44px;height:44px;
+  font-size:18px}
+ .mp-incoming-actions .mp-btn{min-height:46px}
+}
+@media (min-width:1000px){
+ .mp-wrap{padding-top:26px}
+ .mp-title{font-size:34px}
+ .mp-wheel{width:min(320px,44vh)}
+ .mp-robot{width:min(280px,52vh)}
+ .mp-level{min-height:58px}
+}
 @media (prefers-reduced-motion:reduce){
  .mp-splash{transition:none}
  .mp-splash__spin{animation:none}

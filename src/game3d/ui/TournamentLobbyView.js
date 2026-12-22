@@ -1,4 +1,5 @@
 import { formatUsdt } from "../../shared/money.js";
+import { slotUrl, guardBrandImage } from "./branding.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 // Step 267 (backlog A11 phase 8): the status map lives in
 // tournamentStatus.js (eager, shared with the detail view);
@@ -218,6 +219,122 @@ const CSS = `
 .px .p3d-tour__status, .px .p3d-tour__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); padding:0; text-align:left; }
 .px .p3d-tour__error { color:var(--rd); }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+
+/* Step 328 Batch C: Knockouts toward the design concept - size
+   tabs (4/8/16) + venue-art carousel + ENTRY/PRIZE/SEATED card +
+   full-width JOIN, rounded green-black, lime #c6ff5a, capped
+   two-column desktop. Honest states unchanged: prize is the
+   server pool (no invented winner-gets), JOIN still confirms. */
+.px.b328-ko .pbd { gap:10px; padding:12px 14px 30px; }
+.px.b328-ko .pbd > .t { font-size:12.5px; line-height:1.4; margin:0; }
+.px.b328-ko .p3d-tour__status { font-size:13px; }
+.px.b328-ko .b328-ko__tabs { display:flex; gap:7px; align-items:center; }
+.px.b328-ko .b328-ko__tab { flex:1 1 0; min-height:40px;
+    border-radius:10px; background:#141b11; color:#a9b2a2;
+    border:1px solid rgba(237,239,232,.14);
+    font:800 14px/1 var(--fc); letter-spacing:.06em; }
+.px.b328-ko .b328-ko__tab.on { background:#c6ff5a; color:#0b0f05;
+    border-color:#c6ff5a; }
+.px.b328-ko .b328-ko__mine { flex:none; min-height:38px;
+    padding:0 14px; border-radius:10px; background:#20291a;
+    color:#f7d250; border:1px solid rgba(247,210,80,.5);
+    font:800 13px/1 var(--fc); letter-spacing:.06em; }
+.px.b328-ko .b328-ko__carousel { display:flex; flex-direction:column;
+    gap:8px; }
+.px.b328-ko .p3d-tour__card--featured { display:flex;
+    flex-direction:column; gap:9px; padding:0 0 12px;
+    border-radius:18px; clip-path:none; overflow:hidden;
+    background:#141b11; border:1px solid rgba(237,239,232,.12);
+    align-items:stretch; }
+.px.b328-ko .p3d-tour__card--featured::before { display:none; }
+.px.b328-ko .b328-ko__art { position:relative; height:168px;
+    flex:none; background:#0d120d; }
+.px.b328-ko .b328-ko__art img { width:100%; height:100%;
+    display:block; object-fit:cover; }
+.px.b328-ko .b328-ko__art .p3d-tour__badge { position:absolute;
+    left:12px; bottom:10px; }
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__name {
+    font-size:24px; padding:2px 14px 0; }
+.px.b328-ko .p3d-tour__badge { border-radius:999px; font-size:11px;
+    padding:4px 9px; background:rgba(13,18,13,.82); color:#c6ff5a;
+    border:1px solid rgba(198,255,90,.45); align-self:flex-start;
+    margin:0 14px; }
+.px.b328-ko .b328-ko__art .p3d-tour__badge { margin:0; }
+.px.b328-ko .p3d-tour__meta { display:grid; gap:8px;
+    grid-template-columns:repeat(4, minmax(0,1fr));
+    padding:0 14px; }
+.px.b328-ko .p3d-tour__cell { gap:2px; }
+.px.b328-ko .p3d-tour__label { font-size:10.5px; }
+.px.b328-ko .p3d-tour__value { font-size:16px; white-space:nowrap; }
+.px.b328-ko .b328-ko__seated { margin:0 14px; height:7px;
+    border-radius:999px; background:rgba(237,239,232,.14);
+    overflow:hidden; }
+.px.b328-ko .b328-ko__seated > i { display:block; height:100%;
+    background:#c6ff5a; border-radius:999px; }
+.px.b328-ko .p3d-tour__actions { display:flex; gap:8px;
+    padding:0 14px; flex-wrap:nowrap; }
+.px.b328-ko .p3d-tour__actions .b { min-height:50px; padding:0 14px;
+    font-size:15px; border-radius:13px; clip-path:none; }
+.px.b328-ko .p3d-tour__actions .b::before { display:none; }
+.px.b328-ko .p3d-tour__join { flex:1 1 auto; background:#c6ff5a;
+    color:#0b0f05; }
+.px.b328-ko .p3d-tour__actions .b.q { flex:none; background:#20291a;
+    color:#eef1e8; }
+.px.b328-ko .b328-ko__nav { display:flex; align-items:center;
+    gap:10px; }
+.px.b328-ko .b328-ko__arrow { width:44px; height:44px; flex:none;
+    border-radius:12px; background:#141b11; color:#c6ff5a;
+    border:1px solid rgba(198,255,90,.4); font-size:20px; }
+.px.b328-ko .b328-ko__arrow[disabled] { opacity:.35; }
+.px.b328-ko .b328-ko__dots { flex:1; display:flex; gap:6px;
+    justify-content:center; }
+.px.b328-ko .b328-ko__dots > i { width:22px; height:5px;
+    border-radius:999px; background:rgba(237,239,232,.2); }
+.px.b328-ko .b328-ko__dots > i.on { background:#c6ff5a; }
+.px.b328-ko .sec .h { font-size:14px; letter-spacing:.09em; }
+.px.b328-ko .p3d-tour__grid { display:flex; flex-direction:column;
+    gap:7px; }
+.px.b328-ko .p3d-tour__grid .p3d-tour__card { display:grid;
+    grid-template-columns:minmax(0,1fr) auto; column-gap:12px;
+    row-gap:3px; align-items:center; padding:10px 12px;
+    border-radius:14px; background:#141b11;
+    border:1px solid rgba(237,239,232,.09); }
+.px.b328-ko .p3d-tour__grid .p3d-tour__name { font-size:16px; }
+.px.b328-ko .p3d-tour__grid .p3d-tour__badge { margin:0;
+    justify-self:start; }
+.px.b328-ko .p3d-tour__grid .p3d-tour__meta { padding:0;
+    grid-template-columns:repeat(2, minmax(0,1fr));
+    grid-column:1; }
+.px.b328-ko .p3d-tour__grid .p3d-tour__value { font-size:14px; }
+.px.b328-ko .p3d-tour__grid .p3d-tour__actions { padding:0;
+    grid-row:1 / span 3; grid-column:2; flex-direction:column; }
+.px.b328-ko .p3d-tour__grid .p3d-tour__actions .b {
+    min-height:40px; font-size:13px; border-radius:11px; }
+.px.b328-ko .p3d-tour__empty { font-size:13px; padding:14px 4px; }
+@media (min-width:700px) {
+    /* Phone-landscape design: carousel left, join/list right. */
+    .px.b328-ko .pbd { width:100%; max-width:980px;
+        margin-inline:auto; padding:14px 18px 30px; }
+    .px.b328-ko .b328-ko__art { height:210px; }
+    .px.b328-ko .b328-ko__layout { display:grid; gap:14px;
+        grid-template-columns:1.15fr 1fr; align-items:start; }
+}
+@media (min-width:700px) and (max-height:560px) {
+    /* Phone landscape: art left, entry/join right, JOIN in frame. */
+    .px.b328-ko .pbd > .t { white-space:nowrap; overflow:hidden;
+        text-overflow:ellipsis; }
+    .px.b328-ko .p3d-tour__card--featured { display:grid;
+        grid-template-columns:1fr 1.1fr; column-gap:12px;
+        padding:0 12px 12px 0; align-items:center; }
+    .px.b328-ko .b328-ko__art { grid-row:1 / span 5; height:100%;
+        min-height:178px; }
+    .px.b328-ko .p3d-tour__card--featured .p3d-tour__name {
+        padding:10px 0 0; font-size:21px; }
+    .px.b328-ko .p3d-tour__meta { padding:0; }
+    .px.b328-ko .b328-ko__seated { margin:0; }
+    .px.b328-ko .p3d-tour__actions { padding:0; }
+    .px.b328-ko .p3d-tour__actions .b { min-height:46px; }
+}
 `;
 
 function ensureStyle(doc) {
@@ -277,6 +394,33 @@ export function describeDeadline(closesAt, now = Date.now()) {
 
 }
 
+/** Branding slot for a tournament's venue art, by city word in
+ *  its server name; the shipped hero art otherwise. Art only -
+ *  the name/figures stay the server's. Pure. */
+export function venueSlotForName(name) {
+    const n = String(name || "").toLowerCase();
+    const slots = [
+        ["tokyo", "venue-tokyo-lantern-hall"],
+        ["london", "venue-london-downtown"],
+        ["sydney", "venue-sydney-harbour-lounge"],
+        ["lisbon", "venue-lisbon-summer-club"],
+        ["vegas", "venue-las-vegas-neon-room"],
+        ["jakarta", "venue-jakarta-ring-of-fire"],
+        ["toronto", "venue-toronto-lakeshore-suite"],
+        ["cairo", "venue-cairo-nile-lounge"],
+        ["dubai", "venue-dubai-sky-lounge"],
+        ["shanghai", "venue-shanghai-bund-club"],
+        ["paris", "venue-paris-rooftop-club"],
+        ["rio", "venue-rio-carnival-club"],
+        ["istanbul", "venue-istanbul-bosphorus-hall"],
+        ["venice", "venue-venice-masquerade-hall"],
+        ["monaco", "venue-monaco-riviera-club"],
+        ["manhattan", "venue-manhattan-penthouse"]
+    ];
+    const hit = slots.find(([word]) => n.includes(word));
+    return hit ? hit[1] : "hero-london-table";
+}
+
 export default class TournamentLobbyView {
 
     /**
@@ -319,6 +463,9 @@ export default class TournamentLobbyView {
         this.doc = doc;
 
         this.tournaments = [];
+        // Step 328 Batch C carousel state (display only).
+        this._koSize = null;
+        this._koIndex = 0;
         this.state = "idle";
         this.error = null;
 
@@ -382,7 +529,8 @@ export default class TournamentLobbyView {
         const el = (t, c, x) => this._el(t, c, x);
 
         this.element = el("div",
-            "px ly pg bgx p3d-over p3d-over--show p3d-tour");
+            "px ly pg bgx p3d-over p3d-over--show p3d-tour " +
+            "b328-ko");
         if (typeof window !== "undefined") {
             this._unwatchProtoFit = watchProtoFit(this.element);
         }
@@ -402,11 +550,16 @@ export default class TournamentLobbyView {
 
         this.status = el("div", "p3d-tour__status", "");
         this.status.setAttribute?.("aria-live", "polite");
-        this.featuredEl = el("div", "c");
+        this.koTabsEl = el("div", "b328-ko__tabs");
+        this.featuredEl = el("div", "b328-ko__carousel");
         this.comingSection = el("div", "sec");
         this.comingSection.appendChild(
             el("span", "h", "Coming up"));
         this.grid = el("div", "lst p3d-tour__grid");
+        const koSide = el("div", "c");
+        koSide.append(this.comingSection, this.grid);
+        this.koLayoutEl = el("div", "b328-ko__layout");
+        this.koLayoutEl.append(this.featuredEl, koSide);
 
         const body = el("div", "pbd");
         body.append(
@@ -415,8 +568,7 @@ export default class TournamentLobbyView {
                 "players; an unfilled knockout refunds " +
                 "every entry in full. Leave before it starts " +
                 "and your whole entry comes back."),
-            this.status, this.featuredEl,
-            this.comingSection, this.grid);
+            this.status, this.koTabsEl, this.koLayoutEl);
         this.card.append(head, body);
         this.element.appendChild(this.card);
         this._render();
@@ -615,15 +767,108 @@ export default class TournamentLobbyView {
 
         }
 
-        this.tournaments.forEach((tournament, i) => {
-            const card = this._buildCard(tournament, i === 0);
-            if (i === 0 && this.featuredEl) {
-                this.featuredEl.appendChild(card);
-            } else {
-                this.grid.appendChild(card);
+        // Step 328 Batch C: size tabs + venue carousel over the
+        // server list. Filtering is display only; every other
+        // tournament stays listed under Coming up.
+        if (this._koSize === null) {
+            const first = this.tournaments[0];
+            this._koSize = [4, 8, 16].includes(
+                first && first.maxPlayers)
+                ? first.maxPlayers : 8;
+        }
+        const inSize = this.tournaments.filter(
+            (t) => t.maxPlayers === this._koSize);
+        if (this._koIndex >= inSize.length) this._koIndex = 0;
+        const featured = inSize[this._koIndex] || null;
+        this._renderKoTabs();
+        if (featured) {
+            this.featuredEl.appendChild(
+                this._buildCard(featured, true));
+            if (inSize.length > 1) {
+                this.featuredEl.appendChild(
+                    this._koNav(inSize.length));
             }
-        });
+        } else {
+            this.featuredEl.appendChild(el(
+                "div", "p3d-tour__empty",
+                `No ${this._koSize}-player knockouts are ` +
+                "open right now."));
+        }
+        for (const tournament of this.tournaments) {
+            if (featured && tournament.id === featured.id) {
+                continue;
+            }
+            this.grid.appendChild(
+                this._buildCard(tournament, false));
+        }
+        if (this.comingSection) {
+            this.comingSection.style.display =
+                this.grid.children && this.grid.children.length
+                    ? "" : "none";
+        }
 
+    }
+
+    _renderKoTabs() {
+        if (!this.koTabsEl) return;
+        const el = (t, c, x) => this._el(t, c, x);
+        this.koTabsEl.replaceChildren();
+        for (const size of [4, 8, 16]) {
+            const tab = el("button",
+                "b328-ko__tab" +
+                (this._koSize === size ? " on" : ""),
+                `${size} PLAYERS`);
+            tab.type = "button";
+            tab.setAttribute?.("aria-pressed",
+                this._koSize === size ? "true" : "false");
+            tab.addEventListener("click", () => {
+                this._koSize = size;
+                this._koIndex = 0;
+                this._render();
+            });
+            this.koTabsEl.appendChild(tab);
+        }
+        const mine = this.tournaments.find(
+            (t) => t.you && t.you.registered);
+        if (mine) {
+            const pill = el("button", "b328-ko__mine",
+                "MY BRACKET");
+            pill.type = "button";
+            pill.addEventListener("click", () => {
+                if (typeof this.onOpen === "function") {
+                    this.onOpen(mine.id);
+                }
+            });
+            this.koTabsEl.appendChild(pill);
+        }
+    }
+
+    _koNav(count) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const nav = el("div", "b328-ko__nav");
+        const prev = el("button", "b328-ko__arrow", "‹");
+        prev.type = "button";
+        prev.setAttribute?.("aria-label",
+            "Previous knockout");
+        prev.addEventListener("click", () => {
+            this._koIndex =
+                (this._koIndex - 1 + count) % count;
+            this._render();
+        });
+        const dots = el("span", "b328-ko__dots");
+        for (let i = 0; i < count; i++) {
+            dots.appendChild(el("i",
+                i === this._koIndex ? "on" : ""));
+        }
+        const next = el("button", "b328-ko__arrow", "›");
+        next.type = "button";
+        next.setAttribute?.("aria-label", "Next knockout");
+        next.addEventListener("click", () => {
+            this._koIndex = (this._koIndex + 1) % count;
+            this._render();
+        });
+        nav.append(prev, dots, next);
+        return nav;
     }
 
     _explain(reason) {
@@ -681,20 +926,33 @@ export default class TournamentLobbyView {
                 : "li p3d-tour__card") +
             (mine ? " p3d-tour__card--mine" : "")
         );
+        const display = describeStatus(tournament.status);
+        const badge = el(
+            "div",
+            `tg k p3d-tour__badge p3d-tour__badge--${display.tone}`,
+            mine ? `${display.label} \u00b7 ENTERED` : display.label
+        );
         if (featured) {
-            card.appendChild(el("span", "h go", "\u265b"));
+            // Venue art (branding slot; admin override swaps in
+            // place via data-brand-slot, as on Home).
+            const slot = venueSlotForName(tournament.name);
+            const art = el("div", "b328-ko__art");
+            const img = el("img", "b328-ko__img");
+            img.alt = "";
+            img.setAttribute?.("aria-hidden", "true");
+            img.setAttribute?.("loading", "lazy");
+            img.setAttribute?.("data-brand-slot", slot);
+            const url = slotUrl(slot);
+            if (url) img.src = url;
+            guardBrandImage(img, slot, this.doc);
+            art.append(img, badge);
+            card.appendChild(art);
         }
 
         card.appendChild(el(
             "div", "p3d-tour__name", tournament.name || "Knockout"));
 
-        const display = describeStatus(tournament.status);
-
-        card.appendChild(el(
-            "div",
-            `tg k p3d-tour__badge p3d-tour__badge--${display.tone}`,
-            mine ? `${display.label} · ENTERED` : display.label
-        ));
+        if (!featured) card.appendChild(badge);
 
         const meta = el("div", "r wr p3d-tour__meta");
 
@@ -743,6 +1001,22 @@ export default class TournamentLobbyView {
 
         card.appendChild(meta);
 
+        if (featured) {
+            const max = Number(tournament.maxPlayers) || 0;
+            const seated = Math.min(max, Math.max(0,
+                Number(tournament.registeredPlayers) || 0));
+            const bar = el("div", "b328-ko__seated");
+            bar.setAttribute?.("role", "img");
+            bar.setAttribute?.("aria-label",
+                `${seated} of ${max} seated`);
+            const fill = el("i");
+            fill.style = fill.style || {};
+            fill.style.width = max
+                ? `${Math.round(seated / max * 100)}%` : "0%";
+            bar.appendChild(fill);
+            card.appendChild(bar);
+        }
+
         const actions = el("div", "r wr p3d-tour__actions");
 
         const submitting = this._registering.has(tournament.id);
@@ -764,7 +1038,10 @@ export default class TournamentLobbyView {
                 : mine
                     ? "YOU'RE IN · OPEN BRACKET"
                     : display.joinable
-                        ? "JOIN"
+                        ? (tournament.entryFeeUnits
+                            ? `JOIN · ${formatUsdt(
+                                tournament.entryFeeUnits)}`
+                            : "JOIN · FREE")
                         : display.label
         );
 

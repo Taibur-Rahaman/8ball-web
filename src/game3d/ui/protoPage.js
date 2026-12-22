@@ -160,6 +160,65 @@ const SUPPLEMENT_CSS = `
     border: 1px solid var(--ln); border-radius: 999px;
     background: rgba(237,239,232,.05); flex: none; }
 .px .in { min-height: 41px; }
+/* Step 328 Batch B (desktop/landscape chrome): Final*
+   artboards draw a top bar (8BALLX wordmark + gold
+   balance pill) with back+title on the row below
+   (title y~80-92); local had back+title at y~13-34 and
+   no wordmark. Landscape/wide (.px not .P) now gets the
+   two-row chrome; portrait phone (.P) is byte-for-byte
+   the old single row (brand hidden). No bell: no
+   notifications destination is wired into protoPage,
+   so a bell would be a dead control. */
+.px .pbrand { display: none; }
+.px:not(.P) .pt { display: grid; align-items: center;
+    column-gap: 1em; row-gap: .2em;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "brand . wallet"
+        "back title tabs";
+    padding-top: .7em; padding-bottom: .7em; }
+.px:not(.P) .pbrand { display: flex; grid-area: brand;
+    font: italic 900 2em/1 var(--fc); letter-spacing: .04em;
+    color: var(--tx); }
+.px:not(.P) .pbrand-x { color: var(--li); }
+.px:not(.P) .pt .bk { grid-area: back; justify-self: start; }
+.px:not(.P) .pt > .h { grid-area: title; min-width: 0; }
+.px:not(.P) .pt .tb { grid-area: tabs; justify-self: end; }
+.px:not(.P) .pt .wm { grid-area: wallet; justify-self: end; }
+.px:not(.P) .pt .tg { grid-area: title; justify-self: end; }
+.px:not(.P) .pt .f1 { display: none; }
+/* Wallet pill reads as the design gold balance pill. */
+.px .pt .wm { border-color: rgba(247,210,80,.5);
+    background: linear-gradient(180deg,#1A1608,#0D120D); }
+/* Rounded green surfaces where the port stayed square
+   grey (rows/stat boxes/notes/inputs; audit #2). */
+.px .note { border-radius: 1.2em; }
+.px .emp { border-radius: 1.6em; }
+.px .kv { padding-left: .4em; padding-right: .4em; }
+.px .msg .bub { clip-path: none; border-radius: 1.2em;
+    background: #161F16; }
+.px .msg.me .bub { background: rgba(198,255,90,.16); }
+.px .avx .lv { clip-path: none; border-radius: .5em; }
+.px .step > b { clip-path: none; border-radius: .35em; }
+.px .tier .no { border-radius: .8em .8em 0 0; }
+.px .sw { background: #20291A; }
+.px .sw.on { background: #4F7D12; }
+/* Wide scaffolding (audit #3): past 1100px the page
+   column caps and centres instead of stretching rows
+   to ~1300px; header and body share the same inset so
+   chrome aligns with content. Landscape phone (844)
+   is untouched - it already matches the design box. */
+@media (min-width: 1100px) {
+    .px:not(.P) .pt, .px:not(.P) .pbd {
+        padding-left: max(1.4em, calc((100% - 1100px) / 2));
+        padding-right: max(1.4em, calc((100% - 1100px) / 2)); }
+    .px:not(.P) .pbd .two { gap: 1.6em; }
+}
+/* CTA clearance: the scrolling body keeps room below
+   its last row and scroll-padding so a focused/anchored
+   CTA never lands under the tab dock. The dock inset
+   itself is applyPageNavInset (PageNav.js). */
+.px.ly.pg > .pbd { scroll-padding-bottom: 1.6em;
+    padding-bottom: calc(max(20px, 1.4em) + env(safe-area-inset-bottom, 0px)); }
 `;
 
 export function ensureProtoSupplement(doc) {
@@ -416,6 +475,21 @@ export function protoPage(doc, options = {}) {
 
     const head = pel(doc, "header", "pt");
 
+    // Step 328 Batch B: design chrome wordmark (Final*
+    // artboards: 8BALLX + balance pill top bar, title row
+    // below). Shown only in the landscape/wide two-row
+    // chrome (supplement CSS); portrait keeps the single
+    // back+title row. Plain text, not a button: no home
+    // destination is wired into protoPage, and a dead
+    // tappable logo would be a lie. Branding slots (admin
+    // logo art) still own Home; this is the text wordmark
+    // the design draws on sub-pages.
+    const brand = pel(doc, "span", "pbrand");
+    brand.setAttribute("aria-hidden", "true");
+    brand.append(pel(doc, "span", null, "8BALL"),
+        pel(doc, "span", "pbrand-x", "X"));
+    head.appendChild(brand);
+
     const backButton = pel(doc, "button", "bk cut");
     backButton.type = "button";
     backButton.append(svgIcon(doc, "back"),
@@ -522,6 +596,7 @@ export function protoPage(doc, options = {}) {
         root,
         body,
         head,
+        brand,
         backButton,
         walletButton,
         usdtText,

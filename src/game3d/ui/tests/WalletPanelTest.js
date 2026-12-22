@@ -416,9 +416,9 @@ check("A1 the panel renders and reports READY",
 check("A2 available, locked and total are all shown",
     ready.text.includes("Available") &&
     ready.text.includes("Held in matches") &&
-    ready.text.includes("2.5 USDT") &&
-    ready.text.includes("0.5 USDT") &&
-    ready.text.includes("3 USDT"),
+    ready.text.includes("2.50 USDT") &&
+    ready.text.includes("0.50 USDT") &&
+    ready.text.includes("3.00 USDT"),
     ready.text.slice(0, 160));
 
 check("A3 total is exactly available + locked",
@@ -747,7 +747,7 @@ check("H3 a failed history load says so without hiding the balance",
             toBalanceModel(serverWallet(1_000_000, 0)), null);
 
         return p.panel.state === WALLET_STATE.READY &&
-            p.text.includes("1 USDT") &&
+            p.text.includes("1.00 USDT") &&
             p.text.includes("Activity unavailable.");
     })(),
     "one failing read must not blank the other");
@@ -905,7 +905,7 @@ check("J5 the model never sums history into a balance",
         const rowText = findByClass(p.root, "p3d-wallet__row-amount")
             .map((n) => allText(n)).join(" | ");
 
-        return balanceText.includes("1 USDT") &&
+        return balanceText.includes("1.00 USDT") &&
             !balanceText.includes("999") &&
             // CONTROL: the contradicting ledger row really did
             // render, so the assertion above is not passing
@@ -1199,7 +1199,7 @@ check("L8 a re-render shows the NEW balance and drops the old",
 
         const shown = allText(panel.element);
 
-        return shown.includes("2 USDT") && !shown.includes("1 USDT");
+        return shown.includes("2.00 USDT") && !shown.includes("1.00 USDT");
     })());
 
 check("L9 BACK, DEPOSIT and WITHDRAW are the only controls that do anything",

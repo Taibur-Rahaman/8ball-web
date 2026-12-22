@@ -25,6 +25,7 @@
 
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 import { ensureStyle } from "./designTokens.js";
+import { formatDesignUnits } from "./trustShared.js";
 
 export const WITHDRAW_MIN_USDT = 10;
 export const STYLE_ID = "p3d-withdraw";
@@ -97,6 +98,29 @@ const CSS = `
 .p3d-withdraw__step-words { display:flex; flex-direction:column; gap:2px; }
 .p3d-withdraw__status--RESERVED, .p3d-withdraw__status--REVIEW_REQUIRED,
 .p3d-withdraw__status--SUBMITTING, .p3d-withdraw__status--SUBMITTED { color:var(--arena-gold,#F7D250); border-color:rgba(247,210,80,.4); }
+
+/* Step328 BatchE: capped, two-column landscape/wide like
+   FinalWithdrawL; rounded green, no chamfer. SOON lock and
+   disabled controls unchanged (deliberate). */
+.px .p3d-withdraw { width:100%; max-width:1060px; margin:0 auto;
+  gap:12px; border-radius:18px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+.px .p3d-withdraw__soon { clip-path:none; border-radius:14px; }
+.px .p3d-withdraw .p3d-withdraw__chip { clip-path:none;
+  border-radius:12px; }
+.px .p3d-withdraw__field, .px .p3d-withdraw__item,
+.px .p3d-withdraw__dest, .px .p3d-withdraw__gate {
+  border-radius:14px; background:#0d120d; }
+.px .p3d-withdraw__title { font-size:20px; opacity:1; }
+.px .p3d-withdraw__step-n { clip-path:none; border-radius:9px; }
+@media (min-width:700px) {
+  .px .p3d-withdraw__locked { display:grid; align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; row-gap:12px; }
+  .px .p3d-withdraw__locked > .p3d-withdraw__title {
+    grid-column:1 / -1; }
+}
+
 `;
 
 /** What each server state means to a player. Never "sent" before PAID. */
@@ -240,7 +264,9 @@ export default class WithdrawView {
         root.appendChild(el("h3", "h p3d-withdraw__title", "Withdraw USDT · TRC-20"));
         if (this.availableUnits !== null) {
             root.appendChild(el("p", "t sm m p3d-withdraw__note",
-                `Available: ${formatUsdt(this.availableUnits)}`));
+                `Available: ${Number.isFinite(this.availableUnits)
+                    ? `${formatDesignUnits(this.availableUnits)} USDT`
+                    : "\u2014"}`));
         }
 
         if (this.emailConfirmed === false && typeof this.onVerifyEmail === "function") {
@@ -443,7 +469,9 @@ export default class WithdrawView {
 
         add(el("p", "t sm m p3d-withdraw__note",
             this.availableUnits !== null
-                ? `Available: ${formatUsdt(this.availableUnits)}`
+                ? `Available: ${Number.isFinite(this.availableUnits)
+                    ? `${formatDesignUnits(this.availableUnits)} USDT`
+                    : "\u2014"}`
                 : "Available: \u2014"));
         add(el("h3", "h p3d-withdraw__title", "Send to"));
         add(el("p", "t sm m p3d-withdraw__note",

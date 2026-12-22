@@ -178,10 +178,12 @@ const ballAt = (number, hole) => ({
     const side = holes.find((h) => !h.corner);
     const oval = flash.pocket(ballAt(0, side));
 
-    check("A6 the cue ball (a scratch) flashes red, oval for a side pocket",
+    // Step328 Batch F: side pockets are ROUND now (the old
+    // 0.25x0.30 ellipse read crooked); flash follows the hole.
+    check("A6 the cue ball (a scratch) flashes red, round for a side pocket",
         oval.mesh.material.color.getHex() === FLASH_COLOR.CUE_BALL &&
         Math.abs(oval.mesh.scale.x / oval.mesh.scale.y - side.rx / side.rz) < 1e-9 &&
-        side.rx !== side.rz);
+        side.rx === side.rz);
 
     flash.dispose();
 

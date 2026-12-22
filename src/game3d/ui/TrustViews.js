@@ -822,7 +822,7 @@ export class YourGameView extends TrustPage {
         const form = Array.isArray(g.recentForm)
             ? g.recentForm.filter((x) => x === "W" || x === "L")
             : [];
-        const formCard = el("div", "cut pad c");
+        const formCard = el("div", "cut pad c p3d-trust__form-card");
         const formWon = form.filter((x) => x === "W").length;
         formCard.appendChild(protoSec(this.doc, "FORM"));
         if (form.length) {

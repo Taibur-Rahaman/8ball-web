@@ -18,7 +18,7 @@ check("R5 spin presets anchored inward (right)",/\.p3d-english__presets \{[^}]*r
 check("R6 spin preset tap target >=40px phone",/\.p3d-english__preset \{ min-width: 44px; height: 40px; \}/.test(spin));
 check("R7 called chip above presets desktop",/bottom: calc\(204px/.test(pocket));
 check("R8 called chip above presets phone",/bottom: calc\(198px/.test(pocket));
-check("R9 B4 header pause+phrases present",/p3d-hud__exit/.test(hud)&&/p3d-hud__phrases/.test(hud));
-check("R10 phone header targets 44px",/width:44px;height:44px;top:8px/.test(hud));
+check("R9 FinalMatch header exit+phrases present",/p3d-hud__exit/.test(hud)&&/p3d-hud__phrases/.test(hud));
+check("R10 phone header targets 44px",/width:84px;height:44px/.test(hud)&&/width:44px;height:44px/.test(hud));
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed?1:0);

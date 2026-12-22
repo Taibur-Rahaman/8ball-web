@@ -251,6 +251,63 @@ export const VENUE_SWIPE_CSS = `
   .px .vs-sub{display:none}
   .px .vs-arrow{height:4.2em;min-height:44px}
 }
+
+/* Step 328 batch D: Table (play-setup) full-page feel at
+   landscape/wide, matching FinalTableL (venue card left,
+   details right) instead of a centred modal sheet with a
+   ~110px venue strip and the stats below the fold. Scoped
+   by :has(.vs-wrap) so only play-setup is touched; portrait
+   keeps the sheet exactly as before. Peek/arrows/dots/pill
+   (Sir order) unchanged. */
+@media (orientation:landscape) and (min-width:700px){
+  .px .dlg:has(.vs-wrap){width:min(1280px,calc(100% - 24px));
+    height:calc(100% - 24px);max-height:calc(100% - 24px);
+    clip-path:none;border-radius:20px;overflow:hidden;
+    border:1px solid rgba(198,255,90,.35);
+    background:linear-gradient(180deg,#20291a,#0d120d 46%,#0d120d)}
+  .px .dlg:has(.vs-wrap) .dh{padding:10px 18px 4px}
+  .px .dlg:has(.vs-wrap) .df{padding:8px 18px 14px}
+  .px .dlg:has(.vs-wrap) .db{padding:4px 18px 10px}
+  .px .dlg:has(.vs-wrap) .db>.c{display:grid;gap:12px 18px;
+    grid-template-columns:minmax(0,1.3fr) minmax(300px,.85fr);
+    grid-template-areas:"venue players" "venue label"
+      "venue stats" "venue note";align-content:start}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(1){grid-area:players}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(2){grid-area:label}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(3){grid-area:venue;
+    min-width:0}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(4){grid-area:stats}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(n+5){grid-area:note}
+  .px .dlg:has(.vs-wrap) .vs-viewport{border-radius:18px}
+  .px .dlg:has(.vs-wrap) .vs-card{border-radius:18px}
+  .px .dlg:has(.vs-wrap) .vs-img{height:clamp(260px,46vh,400px)}
+  .px .dlg:has(.vs-wrap) .vs-name{font-size:clamp(30px,4.2vw,52px)}
+  .px .dlg:has(.vs-wrap) .cut{clip-path:none;border-radius:16px}
+  .px .dlg:has(.vs-wrap) .sg button{min-height:46px;
+    font-size:max(15px,1.45em);border-radius:14px}
+  .px .dlg:has(.vs-wrap) .b.xl{min-height:56px;
+    font-size:max(20px,2.2em);border-radius:16px;clip-path:none}
+}
+@media (orientation:landscape) and (max-height:560px){
+  .px .dlg:has(.vs-wrap){width:calc(100% - 16px);
+    height:calc(100% - 16px);max-height:calc(100% - 16px);
+    border-radius:18px}
+  .px .dlg:has(.vs-wrap) .dh{padding:6px 14px 0}
+  .px .dlg:has(.vs-wrap) .dh .h{font-size:22px}
+  .px .dlg:has(.vs-wrap) .df{padding:6px 14px 10px}
+  .px .dlg:has(.vs-wrap) .db{padding:2px 14px 6px}
+  .px .dlg:has(.vs-wrap) .db>.c{gap:6px 14px;
+    grid-template-columns:minmax(0,1.25fr) minmax(280px,.9fr)}
+  .px .dlg:has(.vs-wrap) .vs-wrap{gap:4px}
+  .px .dlg:has(.vs-wrap) .vs-hint{padding:4px 12px;font-size:12px}
+  .px .dlg:has(.vs-wrap) .vs-img{height:min(168px,44vh)}
+  .px .dlg:has(.vs-wrap) .vs-name{font-size:30px}
+  .px .dlg:has(.vs-wrap) .vs-sub{display:block;font-size:12px}
+  .px .dlg:has(.vs-wrap) .vs-dot{height:30px}
+  .px .dlg:has(.vs-wrap) .sg button{min-height:40px}
+  .px .dlg:has(.vs-wrap) .b.xl{min-height:48px;font-size:20px}
+  .px .dlg:has(.vs-wrap) .pad{padding:10px 12px}
+}
 @media (prefers-reduced-motion:reduce){
   .px .vs-track{transition:none}
   .px .vs-track.vs-nudge{animation:none}

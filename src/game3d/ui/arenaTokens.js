@@ -67,9 +67,12 @@ export const ARENA_TOKENS_CSS = `
      * One near-black ground and two card surfaces. The two cards
      * are separate tokens, not one with an opacity, because a card
      * on a card has to stay legible without stacking alpha. */
-    --arena-bg: #050605;
-    --arena-card-1: #0B0E0A;
-    --arena-card-2: #0F130E;
+    --arena-bg: #070A07;
+    --arena-card-1: #0D120D;
+    --arena-card-2: #161F16;
+    --arena-card-3: #20291A;
+    --arena-line: #283528;
+    --arena-muted: #A9B2A2;
 
     /* ---- action lime ----
      * The primary action colour and its two darker steps, for
@@ -87,7 +90,7 @@ export const ARENA_TOKENS_CSS = `
     --arena-gold-3: #C9A44A;
 
     /* ---- text ---- */
-    --arena-text: #EDEFE8;
+    --arena-text: #EEF1E8;
 
     /* ---- type ----
      * Intended family first, real fallback behind. No font is

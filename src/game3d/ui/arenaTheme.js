@@ -1575,6 +1575,102 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
 #app.p3d-watching .p3d-power__label,
 #app.p3d-watching .p3d-shoot,
 #app.p3d-watching .p3d-fineaim { visibility: hidden; }
+
+/* ============================================================
+   STEP 328 BATCH B - CHROME / SYSTEMIC (desktop+landscape)
+   Audit step324 ranked #1 chrome, #2 square grey, #3 no
+   max-width/two-column. This sheet is kept last in <head>,
+   so these rules lift every screen that uses the shared
+   class families without editing screen files. Portrait
+   phone layout is not changed by the chrome rules below.
+   ============================================================ */
+
+/* ---- container primitives screens inherit ---- */
+.p3d-shell { width: min(1100px, 100%); margin-inline: auto;
+    box-sizing: border-box; }
+.p3d-two-col { display: grid; gap: 14px;
+    grid-template-columns: 1fr; align-items: start; }
+@media (orientation: landscape) and (min-width: 700px),
+       (min-width: 1000px) {
+    .p3d-two-col { grid-template-columns: 1fr 1fr; }
+    .p3d-two-col--wide-first { grid-template-columns: 1.4fr 1fr; }
+}
+
+/* ---- #2 square grey -> rounded green-black ----
+   Generic card/row/item families get the design radius;
+   full-bleed page cards are excluded. Known grey
+   surfaces get the design green gradient + hairline. */
+[class*="__card"]:not(.p3d-lobby__card):not(.p3d-board__card):not(.p3d-friends__card):not(.p3d-tour__card):not(.p3d-login__card) {
+    border-radius: 16px; }
+[class*="__row"], [class*="__item"] { border-radius: 12px; }
+.p3d-clubs__card, .p3d-clubs__row, .p3d-clubs__item,
+.p3d-board__row, .p3d-history__row, .p3d-trust__row,
+.p3d-settings__row, .p3d-notifications__item,
+.p3d-friends__row, .p3d-chal__row, .p3d-replays__row,
+.p3d-coach__row, .p3d-wallet__row {
+    background: linear-gradient(180deg, #161F16, #0D120D);
+    border: 1px solid #283528; }
+.p3d-clubs__input, .p3d-clubs__select {
+    border-radius: 12px; background: #0D120D;
+    border: 1px solid #283528; color: #EEF1E8; }
+.ms-card, .mp-card {
+    background: linear-gradient(180deg, #161F16, #0D120D);
+    border-color: #283528; border-radius: 16px; }
+.ms-btn, .mp-btn, .ms-back, .mp-back { border-radius: 14px; }
+.ms-btn--lime, .mp-btn--lime {
+    background: linear-gradient(180deg, #D8FF8A, #C6FF5A 45%, #9BE22D); }
+
+/* ---- #1 chrome on ms/mp pages (landscape/wide) ----
+   Wordmark row above back+title, matching the Final*
+   top bar; title lands near the design y~80. No balance
+   pill here: ms/mp chrome carries no balance data, and
+   inventing one would be a fake figure. Portrait phone
+   keeps back+title at the top, unchanged. */
+@media (orientation: landscape) and (min-width: 700px),
+       (min-width: 1000px) {
+    .ms-head, .mp-head { flex-wrap: wrap; row-gap: 6px; }
+    .ms-head::before, .mp-head::before {
+        content: "8BALLX"; flex: 1 0 100%;
+        font: italic 900 24px/1 var(--arena-font-display);
+        letter-spacing: 0.04em; color: #EEF1E8; }
+    .ms-wrap, .mp-wrap { padding-top: 14px; }
+}
+
+/* ---- #3 wide caps: rows stop stretching ~1300px ---- */
+@media (min-width: 1100px) {
+    .p3d-clubs__body { max-width: 1100px; margin-inline: auto;
+        width: 100%; box-sizing: border-box; }
+    .ms-wrap, .mp-wrap { max-width: 980px; }
+}
+/* px screens that never inject the proto supplement
+   (Clubs et al.) still get rounded green surfaces. */
+.px .cut, .px .dlg { border-radius: 16px; }
+.px .li, .px .st { border-radius: 14px;
+    background: linear-gradient(180deg, #161F16, #0D120D);
+    border: 1px solid #283528; }
+.px .b { border-radius: 14px; }
+.px .in { border-radius: 12px; background: #0D120D; }
+.px .tg, .px .pc { border-radius: 999px; }
+/* Clubs header is hand-built .pt, not protoPage: give it
+   the same wordmark row in landscape/wide. */
+@media (orientation: landscape) and (min-width: 700px),
+       (min-width: 1000px) {
+    .p3d-clubs .pt { flex-wrap: wrap; row-gap: 4px; }
+    .p3d-clubs .pt::before {
+        content: "8BALLX"; flex: 1 0 100%;
+        font: italic 900 22px/1 var(--arena-font-display);
+        letter-spacing: 0.04em; color: #EEF1E8; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+    /* Landscape phone: ms/mp wraps already cap at 980;
+       keep the foot clear of the floating dock even on
+       pages the inset helper has not touched. */
+    .ms-wrap, .mp-wrap {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+    .p3d-pagenav-inset .ms-wrap,
+    .p3d-pagenav-inset .mp-wrap {
+        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+}
 `;
 
 let observed = null;

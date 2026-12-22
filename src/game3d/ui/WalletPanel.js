@@ -85,6 +85,19 @@ export const PENDING_SURFACE = Object.freeze({
 
 export const STYLE_ID = "p3d-wallet";
 
+/* Step328 BatchE: design balance format "12.40 USDT" - at
+   least two decimals, extra precision kept, integer maths
+   only (display only; the units are the server's). */
+export function twoDecimalUsdt(units) {
+    if (!Number.isSafeInteger(units)) return "\u2014";
+    const abs = Math.abs(units);
+    const whole = Math.floor(abs / 1_000_000);
+    let fraction = String(abs % 1_000_000)
+        .padStart(6, "0").replace(/0+$/, "");
+    if (fraction.length < 2) fraction = fraction.padEnd(2, "0");
+    return `${units < 0 ? "-" : ""}${whole}.${fraction} USDT`;
+}
+
 const CSS = `
 /* Step 291 (2026-12-22): dead head/brand/sub/body/title/split/cell-family/badge/row-label/row-when removed (row--credit/debit kept: dynamic); provably selector-only in production, no dynamic construction. */
 /* ---- THE OVERLAY SHELL ---- */
@@ -259,6 +272,47 @@ const CSS = `
     overflow-wrap: break-word;
     text-align: center;
 }
+
+/* Step328 BatchE: desktop/landscape like the FinalWalletL
+   artboard - capped width, balance left / activity right,
+   no stretched rows; portrait compact so SET A LIMIT sits
+   above the fold. Coins card stays hidden (deliberate). */
+.px .p3d-wallet { width:100%; max-width:1060px; margin:0 auto;
+  gap:10px; padding:4px 2px 12px; }
+.px .p3d-wallet__top { grid-template-columns:1fr; }
+.px .p3d-wallet__balance-card { border-radius:18px;
+  background:linear-gradient(180deg,#1a1608,#0d120d 72%); }
+.px .p3d-wallet__balance-card .kv { padding:.42em 0; }
+.px .p3d-wallet__actions { grid-template-columns:1fr 1fr !important;
+  gap:8px; }
+.px .p3d-wallet__actions .b { min-height:48px; border-radius:14px;
+  white-space:normal; text-align:center; }
+.px .p3d-wallet__filter .sg { width:100%; }
+.px .p3d-wallet__filter .sg button { min-height:40px;
+  border-radius:10px; }
+.px .p3d-wallet__history { gap:6px; }
+.px .p3d-wallet__history .li { min-height:52px; padding:.45em .8em;
+  border-radius:14px; background:linear-gradient(180deg,#161f16,#0d120d); }
+.px .p3d-wallet__limitrow { border-radius:16px; padding:.7em 1em;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+.px .p3d-wallet__limits { width:auto; min-height:44px;
+  border-radius:12px; padding:0 18px; flex:none; }
+@media (min-width:700px) {
+  .px .p3d-wallet { display:grid; align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas:"top sec" "top filter" "top history"
+      "limit history" "email history";
+    grid-template-rows:auto auto auto auto auto;
+    column-gap:18px; row-gap:10px; }
+  .px .p3d-wallet__top { grid-area:top; }
+  .px .p3d-wallet__activity-sec { grid-area:sec; }
+  .px .p3d-wallet__filter { grid-area:filter; }
+  .px .p3d-wallet__history { grid-area:history;
+    max-height:calc(100dvh - 210px); overflow-y:auto; }
+  .px .p3d-wallet__limitrow { grid-area:limit; }
+  .px .p3d-wallet__email { grid-area:email; }
+}
+
 `;
 
 export function ensureStyle(doc) {
@@ -640,16 +694,16 @@ export default class WalletPanel {
         if (history && history.ok === true) this._history = history;
 
         // ---- B6: the two balance cards ----
-        const two = el("div", "two");
+        const two = el("div", "two p3d-wallet__top");
 
-        const usdtCard = el("div", "cut gd pad c");
+        const usdtCard = el("div", "cut gd pad c p3d-wallet__balance-card");
         const usdtHead = el("div", "r sb");
         const usdtLeft = el("div", "r");
         setVar(usdtLeft, "--g", "1em");
         const usdtText = el("div", "c");
         setVar(usdtText, "--g", ".4em");
         const usdtValue = el("span", "h go p3d-wallet__total",
-            ready ? balance.totalText : "—");
+            ready ? twoDecimalUsdt(balance.totalUnits) : "—");
         setVar(usdtValue, "--z", "3.6em");
         usdtText.append(el("span", "lb", "BALANCE"), usdtValue);
         usdtLeft.append(protoIcon(this.doc, "coin", 5.4), usdtText);
@@ -666,8 +720,10 @@ export default class WalletPanel {
                 "Balance unavailable."));
         } else {
             for (const [label, value] of [
-                ["Available", balance.availableText],
-                ["Held in matches", balance.lockedText]
+                ["Available",
+                    twoDecimalUsdt(balance.availableUnits)],
+                ["Held in matches",
+                    twoDecimalUsdt(balance.lockedUnits)]
             ]) {
                 const kv = el("div", "kv");
                 const v = el("span", "h", value);
@@ -749,7 +805,7 @@ export default class WalletPanel {
         root.appendChild(two);
 
         // ---- deposit limit row ----
-        const limitRow = el("div", "cut pad r sb wr");
+        const limitRow = el("div", "cut pad r sb wr p3d-wallet__limitrow");
         const limitText = el("div", "c");
         setVar(limitText, "--g", ".3em");
         limitText.append(el("span", "lb", "Limits and time check"),
@@ -788,9 +844,11 @@ export default class WalletPanel {
         }
 
         // ---- history: filter + rows, the server's ledger ----
-        root.appendChild(protoSec(this.doc, "ACTIVITY"));
+        const activitySec = protoSec(this.doc, "ACTIVITY");
+        activitySec.className += " p3d-wallet__activity-sec";
+        root.appendChild(activitySec);
 
-        const seg = el("div", "r");
+        const seg = el("div", "r p3d-wallet__filter");
         const sg = el("div", "sg");
         this._txButtons = {};
         for (const name of ["All", "Matches", "Top-ups", "Shop"]) {
@@ -824,7 +882,8 @@ export default class WalletPanel {
         this._body.replaceChildren(root);
         if (this._page) {
             this._page.setBalances({
-                usdt: ready ? balance.totalText : null,
+                usdt: ready
+                    ? twoDecimalUsdt(balance.totalUnits) : null,
                 coins: this._coins
             });
         }

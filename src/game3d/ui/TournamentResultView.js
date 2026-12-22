@@ -283,6 +283,23 @@ const CSS = `
         .p3d-tres__card { max-height: 100dvh; }
     }
 }
+/* Step 328 Batch C: rounded green-black sheet, lime primary;
+   capped width at every size. */
+.p3d-tres__card { width:min(460px, 94vw); border-radius:18px;
+    background:linear-gradient(180deg,#141b11,#0d120d);
+    border:1px solid rgba(198,255,90,.28); padding:18px;
+    max-height:calc(100dvh - 32px); }
+.p3d-tres__btn { min-height:48px; border-radius:12px;
+    font-size:13px; background:#20291a; color:#eef1e8;
+    border:1px solid rgba(237,239,232,.18); }
+.p3d-tres__btn:hover { background:#28351f; }
+.p3d-tres__btn--primary { background:#c6ff5a; color:#0b0f05;
+    border-color:#c6ff5a; }
+.p3d-tres__btn--primary:hover { background:#d4ff85; }
+@media (max-width:720px) {
+    .p3d-tres__card { width:min(460px, 94vw); border-radius:18px;
+        padding:16px 14px calc(16px + env(safe-area-inset-bottom)); }
+}
 `;
 
 function ensureStyle(doc) {

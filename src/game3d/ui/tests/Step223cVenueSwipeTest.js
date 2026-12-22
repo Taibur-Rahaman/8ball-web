@@ -417,10 +417,15 @@ console.log("\nSTEP 223c VENUE SWIPE\n");
     };
     const farPrev = cardImg("far-prev");
     const farNext = cardImg("far-next");
-    check("G1 far cards src-less + deferred on first open",
+    // Step 328 Batch H: far cards carry a transparent
+    // placeholder (no broken <img>), still deferred so no
+    // venue art fetches until first interaction.
+    check("G1 far cards placeholder + deferred on first open",
         farPrev && farNext &&
-        !farPrev.getAttribute("src") &&
-        !farNext.getAttribute("src") &&
+        String(farPrev.getAttribute("src"))
+            .startsWith("data:image/gif") &&
+        String(farNext.getAttribute("src"))
+            .startsWith("data:image/gif") &&
         farPrev.getAttribute("data-brand-deferred") === "1" &&
         farNext.getAttribute("data-brand-deferred") === "1" &&
         farPrev.getAttribute("data-brand-slot") &&
@@ -455,7 +460,8 @@ console.log("\nSTEP 223c VENUE SWIPE\n");
     walk(byDataset(pop2.element, "venueKind", "far-next")[0],
         (n) => { if (n.tagName === "IMG") far2 = n; });
     check("G5 fresh open defers far art again",
-        far2 && !far2.getAttribute("src") &&
+        far2 && String(far2.getAttribute("src"))
+            .startsWith("data:image/gif") &&
         far2.getAttribute("data-brand-deferred") === "1");
 }
 

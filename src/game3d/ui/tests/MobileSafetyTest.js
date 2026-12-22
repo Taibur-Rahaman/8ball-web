@@ -470,14 +470,20 @@ section("D. safe-area, only where an edge is touched");
         JSON.stringify(meter.map((b) => b.replace(/\s+/g, " "))
             .slice(0, 2)));
 
-    // The mobile half belongs to GameplayHUD, which already owns
-    // this selector below 900px. A second rule of equal
-    // specificity here would be decided by stylesheet injection
-    // order - a coin toss, not a fix.
-    check("D1b AimPowerUI declares NO media query for it - the "
-        + "mobile rule lives in GameplayHUD",
-        !/@media/.test(aim),
-        "two equal-specificity rules would race on inject order");
+    // The mobile half belonged to GameplayHUD (bare .p3d-power
+    // below 900px). Step328 Batch F (FinalMatch rails) moved the
+    // meter anchors into AimPowerUI media queries, but ONLY at
+    // higher specificity (.px.p3d-power, 0-2-0 > 0-1-0), so the
+    // winner is decided by specificity, never injection order.
+    // A bare-selector media rule here would race - still banned.
+    const aimMedia = aim.slice(aim.indexOf("@media"));
+    check("D1b AimPowerUI media rules outrank GameplayHUD by "
+        + "specificity - no equal-specificity race",
+        aim.includes("@media") &&
+        aimMedia.includes(".px.p3d-power{") &&
+        !/(^|\n)\s*\.p3d-power\s*\{/.test(aimMedia) &&
+        aimMedia.includes("safe-area-inset-right"),
+        "bare .p3d-power in a media query would race on inject order");
 
     const hud = read("src/game3d/ui/GameplayHUD.js");
     const hudMeter = rulesFor(hud, ".p3d-power");

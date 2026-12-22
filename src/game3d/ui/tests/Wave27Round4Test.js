@@ -83,13 +83,16 @@ check("C3 unsafe inline center removed, class applied",
     login.includes('"c scy p3d-login__card"') &&
     !login.includes('card.style.justifyContent = "center"'));
 
+// Step328 Batch A moved these caps from inline styles into the
+// screen-scoped CSS (same contract, new home).
 check("C5 login root capped at viewport height",
-    login.includes('this.element.style.height = "100%";') &&
-    login.includes('this.element.style.maxHeight = "100%";') &&
-    login.includes('this.element.style.overflow = "hidden";'));
+    login.includes(".px.ly.pg.p3d-login {") &&
+    login.includes("height: 100%;") &&
+    login.includes("max-height: 100%;") &&
+    login.includes("overflow: hidden;"));
 check("C4 grid row capped so card can scroll",
     login.includes(
-        'two.style.gridTemplateRows = "minmax(0, 1fr)";'));
+        "grid-template-rows: auto auto minmax(0, 1fr)"));
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

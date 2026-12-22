@@ -137,6 +137,18 @@ const CSS = `
     }
     .p3d-tover__close { min-height: 44px; }
 }
+/* Step 328 Batch C: rounded green-black, capped width. */
+.p3d-tover__card { width:min(920px, 94vw); border-radius:18px;
+    background:linear-gradient(180deg,#141b11,#0d120d);
+    border:1px solid rgba(198,255,90,.25); padding:16px;
+    max-height:calc(100dvh - 32px); }
+.p3d-tover__close { border-radius:11px; background:#20291a;
+    color:#eef1e8; border:1px solid rgba(237,239,232,.18); }
+.p3d-tover__close:hover { background:#28351f; }
+@media (max-width:720px) {
+    .p3d-tover__card { width:94vw; border-radius:18px;
+        padding:14px 12px calc(14px + env(safe-area-inset-bottom)); }
+}
 `;
 
 function ensureStyle(doc) {

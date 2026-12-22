@@ -81,7 +81,8 @@ export default class VerifyEmailView extends AccountScreen {
         const col = this._frame({
             label: afterSignUp ? "STEP 2 OF 2" : "CONFIRM YOUR EMAIL",
             back: () => this.later(),
-            backLabel: "Do this later"
+            backLabel: "Do this later",
+            variant: "verify"
         });
         this.colEl = col;
 
@@ -91,9 +92,8 @@ export default class VerifyEmailView extends AccountScreen {
         hero.appendChild(this.leadEl);
         col.appendChild(hero);
 
-        this.formEl = this._el("div", "p3d-acct__form");
-        this.formEl.style.gap = "18px";
-        this.formEl.style.paddingTop = "30px";
+        this.formEl = this._el("div",
+            "p3d-acct__form p3d-acct__form--verify");
         col.appendChild(this.formEl);
 
         const foot = this._el("div", "p3d-acct__foot");

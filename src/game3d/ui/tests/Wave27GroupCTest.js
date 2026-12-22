@@ -154,7 +154,7 @@ section("B. withdraw design-only (W3)");
     check("B1 WITHDRAW SOON banner, design only",
         text.includes("Withdraw soon") && text.includes("Real payouts are off"));
     check("B2 real available balance, no invented fee",
-        text.includes("Available: 12.5 USDT") &&
+        text.includes("Available: 12.50 USDT") /* Step328 Batch E */ &&
         text.includes("Shown before you confirm") &&
         !/1\.00 USDT/.test(text));
     check("B3 status steps, prototype order",

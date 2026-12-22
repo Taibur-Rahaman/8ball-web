@@ -106,6 +106,140 @@ const CSS = `
   .px.p3d-trust-page *, .px.p3d-trust-reconnect * {
     transition: none !important;
     animation: none !important; } }
+
+/* Step328 BatchE: trust pages capped + two-column at
+   landscape/wide (no ~1300px rows), rounded green,
+   Install empty-top fixed, Reconnect centred card +
+   spinner, OppAway bottom pill. 120s copy unchanged. */
+.px.ly.pg.p3d-trust-page > .pbd { width:100%;
+  max-width:1060px; margin:0 auto; }
+.px .p3d-trust__form-chip { width:34px; height:30px;
+  clip-path:none; border-radius:9px; font-size:15px; }
+.px .p3d-trust__stat, .px .p3d-trust-page .st {
+  border-radius:14px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; }
+.px .p3d-trust__shot-stats { grid-template-columns:1fr 1fr; }
+.px .p3d-trust-page .li { border-radius:14px; }
+.px .p3d-trust__all-matches { border-radius:14px;
+  background:#0d120d; border:1px solid #283528;
+  color:#eef1e8; box-shadow:none; }
+@media (min-width:700px) {
+  .px.ly.pg.p3d-trust-page > .pbd { display:grid;
+    align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; row-gap:12px; }
+  .px.ly.pg.p3d-trust-page > .pbd > .sec,
+  .px.ly.pg.p3d-trust-page > .pbd > .lst,
+  .px.ly.pg.p3d-trust-page > .pbd > .emp,
+  .px.ly.pg.p3d-trust-page > .pbd > .note,
+  .px .p3d-trust__all-matches,
+  .px .p3d-trust__window-note { grid-column:1 / -1; }
+  .px .p3d-trust__faq, .px .p3d-trust__reports {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:8px; align-items:start; }
+  .px .p3d-trust__list { display:flex;
+    flex-direction:column; gap:6px; }
+  .px .p3d-trust__list .li { min-height:52px;
+    padding:.45em .8em; }
+}
+/* Install: card at the top, not pushed to the bottom. */
+.px.P.p3d-trust-add-home .pbd { justify-content:flex-start; }
+.px .p3d-trust__install, .px .p3d-trust__install-btn,
+.px .p3d-trust__not-now, .px .p3d-trust__ask-note {
+  width:100%; max-width:640px; margin-left:auto;
+  margin-right:auto; }
+.px .p3d-trust__install { border-radius:18px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+.px .p3d-trust__install-btn { border-radius:14px; }
+.px .p3d-trust__not-now.b { --f:transparent;
+  --k:transparent; background:transparent;
+  clip-path:none; border:0; box-shadow:none; color:#a9b2a2;
+  text-decoration:underline; min-height:44px; }
+.px .p3d-trust__not-now.b::before { display:none; }
+.px .p3d-trust__ask-note { text-align:center; }
+.px .p3d-trust__install .p3d-trust__benefit {
+  align-self:stretch; text-align:left; }
+.px .p3d-trust__form-card, .px .p3d-trust__worth {
+  border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+@media (min-width:700px) {
+  .px.ly.pg.p3d-trust-add-home > .pbd {
+    grid-template-areas:"hero install" "hero notnow"
+      "hero note"; }
+  .px .p3d-trust__install { grid-area:hero; }
+  .px .p3d-trust__install-btn { grid-area:install; }
+  .px .p3d-trust__not-now { grid-area:notnow; }
+  .px .p3d-trust__ask-note { grid-area:note; }
+}
+/* Reconnect (self): centred card + spinner, dark outline
+   TRY AGAIN (design), lime only on spinner/countdown. */
+.px.ly.ov.p3d-trust-reconnect,
+.px.P.ly.ov.p3d-trust-reconnect { align-items:center;
+  justify-content:center; padding:16px; }
+.px.p3d-trust-reconnect .dlg { width:min(440px,100%);
+  border-radius:20px; clip-path:none;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; padding:22px; gap:14px; }
+.px .p3d-trust__spinner { display:none; width:44px;
+  height:44px; border-radius:50%; margin:0 auto;
+  border:4px solid rgba(198,255,90,.22);
+  border-top-color:#c6ff5a;
+  animation:p3d-trust-spin 1s linear infinite; }
+.px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent)
+  .p3d-trust__spinner { display:block; }
+@keyframes p3d-trust-spin { to { transform:rotate(360deg); } }
+.px .p3d-trust__reconnect-line::before { content:"\\2713  ";
+  color:#c6ff5a; font-weight:800; }
+.px.p3d-trust-reconnect .p3d-trust__retry.b {
+  --f:#0d120d; --k:#3a4a3a; background:#0d120d;
+  clip-path:none; border:1px solid #3a4a3a; color:#eef1e8;
+  box-shadow:none; border-radius:14px; min-height:48px;
+  padding-bottom:0; }
+.px.p3d-trust-reconnect .p3d-trust__retry.b::before {
+  display:none; }
+.px .p3d-trust__wifi, .px .p3d-trust__progress {
+  display:none; }
+/* OppAway: bottom pill, white sentence case, wifi icon,
+   gold countdown right, gold progress along the bottom. */
+.px.ly.ov.p3d-trust-reconnect--opponent,
+.px.P.ly.ov.p3d-trust-reconnect--opponent {
+  align-items:flex-end; justify-content:center;
+  padding:0 12px max(18px, env(safe-area-inset-bottom)); }
+.px.p3d-trust-reconnect--opponent .dlg {
+  width:min(560px,100%); padding:12px 16px 14px;
+  border-radius:16px; text-align:left; align-items:stretch;
+  background:linear-gradient(180deg,#20291a,#0d120d);
+  border:1px solid rgba(247,210,80,.55); color:#eef1e8;
+  display:grid; column-gap:12px; row-gap:2px;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"wifi status count"
+    "wifi status count" "bar bar bar"; }
+.px.p3d-trust-reconnect--opponent .p3d-trust__wifi {
+  display:grid; place-items:center; grid-area:wifi;
+  color:#f7d250; }
+.px.p3d-trust-reconnect--opponent .p3d-trust__status {
+  grid-area:status; align-items:flex-start;
+  text-align:left; gap:2px; }
+.px.p3d-trust-reconnect--opponent
+  .p3d-trust__reconnect-title {
+  font:700 16px/1.25 var(--fb); text-transform:none;
+  letter-spacing:0; color:#eef1e8; }
+.px.p3d-trust-reconnect--opponent
+  .p3d-trust__reconnect-body { font-size:13px;
+  color:#a9b2a2; margin:0; }
+.px.p3d-trust-reconnect--opponent .p3d-trust__count-row {
+  grid-area:count; align-self:center; }
+.px.p3d-trust-reconnect--opponent .p3d-trust__countdown {
+  color:#f7d250; font-size:22px; }
+.px.p3d-trust-reconnect--opponent .p3d-trust__progress {
+  display:block; grid-area:bar; height:4px;
+  border-radius:2px; background:rgba(247,210,80,.22);
+  overflow:hidden; margin-top:8px; }
+.px .p3d-trust__progress-fill { display:block; height:100%;
+  width:100%; background:#f7d250; border-radius:2px; }
+
 `;
 
 export function ensureTrustStyle(doc) {

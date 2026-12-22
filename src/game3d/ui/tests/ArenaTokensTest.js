@@ -185,17 +185,20 @@ check("B5 OPT-IN: importing the module injects nothing by itself, "
 section("C. the handoff values, pinned");
 // ============================================================
 
+// Step 328 Batch B: ground/cards/text re-pinned to the
+// Final* design values (#070A07 / #0D120D / #161F16 /
+// #EEF1E8) per audit #2 - intended design change.
 const EXPECTED = Object.freeze({
-    "--arena-bg": "#050605",
-    "--arena-card-1": "#0B0E0A",
-    "--arena-card-2": "#0F130E",
+    "--arena-bg": "#070A07",
+    "--arena-card-1": "#0D120D",
+    "--arena-card-2": "#161F16",
     "--arena-lime": "#C6FF5A",
     "--arena-lime-2": "#9BE22D",
     "--arena-lime-3": "#78B81C",
     "--arena-gold": "#F7D250",
     "--arena-gold-2": "#F2C14E",
     "--arena-gold-3": "#C9A44A",
-    "--arena-text": "#EDEFE8"
+    "--arena-text": "#EEF1E8"
 });
 
 for (const [name, want] of Object.entries(EXPECTED)) {

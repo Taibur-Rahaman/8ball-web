@@ -205,7 +205,7 @@ section("B6 wallet");
     const text = allText(panel.element);
     check("two cards: USDT + Coins, Demo tags",
         text.includes("USDT") && text.includes("Coins") &&
-        text.includes("2.5 USDT") && has(panel.element, "two"));
+        text.includes("2.50 USDT") /* Step328 Batch E two-decimal format */ && has(panel.element, "two"));
     check("demo top-up labelled, deposit/withdraw soon (Wave 27 design)",
         text.includes("Demo top-up") &&
         text.includes("Deposit soon") &&

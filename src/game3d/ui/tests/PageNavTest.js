@@ -74,6 +74,19 @@ section("A. the menu");
     const css = read("../PageNav.js");
     check("A7 thumb-sized entries, above the phone's home bar",
         /min-height: 56px/.test(css) && /env\(safe-area-inset-bottom/.test(css) && PAGE_NAV_HEIGHT >= 52);
+    // Step 328 Batch B: landscape/wide floating dock +
+    // orientation-aware clearance; portrait bar unchanged.
+    check("A8 landscape/wide dock, clear var, inset class",
+        /--p3d-pagenav-clear: 90px/.test(css) &&
+        /--p3d-pagenav-clear: 80px/.test(css) &&
+        /width: min\(680px/.test(css) &&
+        /p3d-pagenav-inset/.test(css) &&
+        /var\(--p3d-pagenav-clear/.test(css));
+    const proto = read("../protoPage.js");
+    check("A9 design wordmark chrome, portrait brand hidden",
+        proto.includes('"pbrand"') &&
+        proto.includes(".px .pbrand { display: none; }") &&
+        proto.includes('grid-template-areas: "brand . wallet"'));
 }
 
 section("B. how the app uses it");

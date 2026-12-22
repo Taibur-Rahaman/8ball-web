@@ -229,6 +229,28 @@ const CSS = `
         .p3d-tjoin__card { max-height: 100dvh; }
     }
 }
+/* Step 328 Batch C: rounded green-black sheet, lime confirm;
+   capped width at every size (never full-bleed/stretched). */
+.p3d-tjoin__card { width:min(440px, 94vw); border-radius:18px;
+    background:linear-gradient(180deg,#141b11,#0d120d);
+    border:1px solid rgba(198,255,90,.28);
+    padding:18px; max-height:calc(100dvh - 32px); }
+.p3d-tjoin__name { color:#eef1e8; }
+.p3d-tjoin__rows { margin-top:12px; }
+.p3d-tjoin__row { padding:8px 0; font-size:13px; }
+.p3d-tjoin__val--fee { color:#f7d250; }
+.p3d-tjoin__buttons { margin-top:14px; }
+.p3d-tjoin__btn { min-height:48px; border-radius:12px;
+    font-size:13px; background:#20291a; color:#eef1e8;
+    border:1px solid rgba(237,239,232,.18); }
+.p3d-tjoin__btn:hover { background:#28351f; }
+.p3d-tjoin__btn--confirm { background:#c6ff5a; color:#0b0f05;
+    border-color:#c6ff5a; }
+.p3d-tjoin__btn--confirm:hover { background:#d4ff85; }
+@media (max-width:720px) {
+    .p3d-tjoin__card { width:min(440px, 94vw); border-radius:18px;
+        padding:16px 14px calc(16px + env(safe-area-inset-bottom)); }
+}
 `;
 
 function ensureStyle(doc) {
