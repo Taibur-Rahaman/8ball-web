@@ -1,5 +1,6 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { paintBadge } from "./badges.js";
+import { paintAvatar } from "./avatars.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 
 // ============================================================
@@ -300,6 +301,22 @@ button.p3d-chat__name {
 .px .p3d-chat__body.gate .lkrow { display:flex; }
 .px .p3d-chat__body.gate .p3d-chat__compose { display:none; }
 .px .p3d-chat__body:not(.gate) .p3d-chat__compose { display:flex; }
+/* Step 328 batch D: full-page chat centred at desktop/
+   landscape width, rounded green bubbles/buttons. */
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .px.p3d-chat:not(.p3d-chat--embedded) .p3d-chat__body,
+ .px.p3d-chat:not(.p3d-chat--embedded) .pt,
+ .px.p3d-chat:not(.p3d-chat--embedded) .pst{
+  width:min(980px,100%);margin:0 auto}
+ .px.p3d-chat .bub{border-radius:14px;clip-path:none;
+  background:rgba(32,41,26,.85)}
+ .px.p3d-chat .p3d-btn{border-radius:12px;clip-path:none;
+  min-height:44px;font-size:max(14px,1.35em)}
+ .px.p3d-chat .p3d-chat__input{border-radius:14px;
+  font-size:max(14px,1.4em)}
+ .px.p3d-chat .p3d-chat__msg{font-size:max(13px,1.3em)}
+}
 `;
 
 function ensureStyle(doc) {
@@ -1185,6 +1202,9 @@ export default class GlobalChatView {
         const node = this._el("div", "msg p3d-chat__msg");
         const av = this._el("span", "cut avw",
             (message.username || "P").slice(0, 1).toUpperCase());
+        paintAvatar(av, message.avatar,
+            (message.username || "P").slice(0, 1)
+                .toUpperCase());
         av.style = av.style || {};
         av.style["--s"] = "3.2em";
         av.style.textAlign = "center";

@@ -162,6 +162,64 @@ const CSS = `
 .px .p3d-notifications__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-notifications__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+
+/* Step 328 Batch C: design density (rows ~84px, not ~150-190px),
+   rounded green-black surfaces, lime #c6ff5a. px units on purpose:
+   the proto em scale is 9px in phone landscape and 17px on desktop,
+   so em sizing is what stretched/shrank this screen. Screen-scoped. */
+.px.p3d-notifications .pbd { gap:10px; padding:12px 14px 28px; }
+.px.p3d-notifications .tb { gap:6px; }
+.px.p3d-notifications .tb button { height:36px; padding:0 14px;
+    font-size:14px; border:1px solid rgba(237,239,232,.16);
+    border-radius:999px; color:#a9b2a2; }
+.px.p3d-notifications .tb button.on { background:#c6ff5a;
+    border-color:#c6ff5a; color:#0b0f05; }
+.px.p3d-notifications .p3d-notifications__badge { font-size:12px; }
+.px.p3d-notifications .p3d-btn { min-height:36px; padding:0 14px;
+    font-size:13px; border-radius:10px; clip-path:none; }
+.px.p3d-notifications .sec .h { font-size:13px; letter-spacing:.1em; }
+.px.p3d-notifications .p3d-notifications__list { gap:8px; }
+.px.p3d-notifications .p3d-notifications__item { display:flex;
+    align-items:center; gap:12px; min-height:84px; padding:8px 12px;
+    border-radius:14px; background:#141b11;
+    border:1px solid rgba(237,239,232,.08); font-size:14px; }
+.px.p3d-notifications .p3d-notifications__item--unread {
+    border-color:rgba(198,255,90,.45); box-shadow:none;
+    background:#18220f; }
+.px.p3d-notifications .p3d-notifications__item > .h.go {
+    flex:none; width:40px; height:40px; display:grid;
+    place-items:center; border-radius:50%; background:#20291a;
+    color:#c6ff5a; font-size:18px; }
+.px.p3d-notifications .p3d-notifications__item .f1.c { gap:2px; min-width:0; }
+.px.p3d-notifications .p3d-notifications__item .nm {
+    font-size:15px; line-height:1.2; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+.px.p3d-notifications .p3d-notifications__body { font-size:13px;
+    line-height:1.3; display:-webkit-box; -webkit-line-clamp:2;
+    -webkit-box-orient:vertical; overflow:hidden; }
+.px.p3d-notifications .p3d-notifications__kind { font-size:10px;
+    letter-spacing:.12em; }
+.px.p3d-notifications .p3d-notifications__item > .c:last-child {
+    gap:6px; align-items:flex-end; flex:none; }
+.px.p3d-notifications .p3d-notifications__time { font-size:12px; }
+.px.p3d-notifications .p3d-notifications__action { height:26px;
+    padding:0 10px; border-radius:999px; font-size:11px; }
+/* The stray detail card is not in the design; the row itself is
+   the tap target (same mark-read + deep link), so it stays in the
+   DOM for its Open control but never takes layout space. */
+.px.p3d-notifications .two { display:block; }
+.px.p3d-notifications .two > .cut { display:none; }
+@media (min-width:700px) {
+    /* Phone-landscape design on desktop: capped width, list in
+       two columns, never a ~1300px stretched row. */
+    .px.p3d-notifications .pbd { width:100%; max-width:980px;
+        margin-inline:auto; padding:14px 18px 28px; }
+    .px.p3d-notifications .p3d-notifications__list {
+        display:grid; grid-template-columns:1fr 1fr;
+        align-content:start; }
+    .px.p3d-notifications .p3d-notifications__list .sec {
+        grid-column:1 / -1; }
+}
 `;
 
 function ensureStyle(doc) {

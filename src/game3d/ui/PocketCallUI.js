@@ -93,25 +93,19 @@ const MARKER_PAD = 14;
 const _v = new THREE.Vector3();
 
 const CSS = `
+/* Step 319 (2026-12-22): dead bottom/transform/gap/padding/
+   border-radius/background/border/box-shadow/white-space/
+   transition pruned (the later .p3d-call card rule below
+   redeclares each). */
 .p3d-call {
     position: absolute;
     left: 50%;
-    bottom: 26px;
-    transform: translateX(-50%);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 8px 18px 9px;
-    border-radius: 14px;
-    background: rgba(7, 9, 6, 0.9);
-    border: 1px solid rgba(198, 255, 90, 0.35);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-    white-space: nowrap;
     /* The prompt takes no taps: the rings on the table do. */
     pointer-events: none;
     opacity: 0;
-    transition: opacity 180ms ease;
 }
 
 /* Shown only while the 8 is legally on - see GameplayScene. */
@@ -417,6 +411,18 @@ const CSS = `
     }
     .p3d-call__called-name { font-size: 16px; }
 }
+
+/* ---- FINAL MATCH (Batch F, Sir 22 Dec): called-pocket chip
+   rounded green-black, lime name. Position unchanged (pinned
+   above the preset row). ---- */
+.px.p3d-call__called{clip-path:none;border-radius:14px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35)}
+
+
+/* Batch F wide: called chip clear of the right-rail power track. */
+@media (min-width:901px){
+ .px.p3d-call__called{right:96px}
+}
+
 `;
 
 function ensureStyle() {

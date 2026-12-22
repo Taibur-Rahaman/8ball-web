@@ -431,6 +431,38 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
     .p3d-board__skel { animation: none; }
 }
+
+/* Step328 BatchE: Ranks wide density - capped width,
+   week rail left + compact list right at landscape/wide
+   (FinalRanksL), rows ~52px so ~6 fit the L fold. */
+.px .p3d-board__card { width:100%; max-width:1060px;
+  margin:0 auto; }
+.px .p3d-board__list .p3d-board__row { min-height:52px;
+  padding:6px 12px; margin-bottom:6px; border-radius:14px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; }
+.px .p3d-board__you { min-height:54px; padding:7px 12px;
+  border-radius:14px; margin-top:8px; }
+.px .p3d-board__who { justify-content:flex-start;
+  text-align:left; align-items:flex-start; }
+.px .p3d-board__names, .px .p3d-board__player,
+.px .p3d-board__sub { text-align:left;
+  justify-content:flex-start; }
+.px .p3d-board__list .p3d-board__row,
+.px .p3d-board__you { overflow:visible; }
+.px .p3d-board__whowrap { align-items:center; }
+.px .p3d-board__ava { width:38px; height:38px; }
+.px .p3d-board__body > .cut { border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+@media (min-width:700px) {
+  .px .p3d-board__body { display:grid; align-items:start;
+    grid-template-columns:300px minmax(0,1fr);
+    column-gap:18px; row-gap:10px; }
+  .px .p3d-board__body > .emp,
+  .px .p3d-board__pager { grid-column:1 / -1; }
+  .px .p3d-board__list { min-width:0; }
+}
+
 `;
 
 function ensureStyle(doc) {

@@ -108,8 +108,17 @@ export const protoPopupScreens = {
         // interaction; data-brand-deferred tells
         // refreshBrandingImages not to fetch it either.
         const url = slotUrl(slot);
+        // Step 328 Batch H: deferred far-venue cards shipped
+        // src-less (broken <img> DOM nodes, audit Table x2).
+        // A transparent placeholder keeps the deferral (no
+        // venue fetch) and the branding swap: hydration on
+        // first interaction and refreshBrandingImages both
+        // overwrite src via data-brand-slot/deferred.
+        const placeholder = "data:image/gif;base64," +
+            "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
         const node = this.el("img", null, null, {
-            attrs: { src: defer ? null : url, alt: "",
+            attrs: { src: defer || !url ? placeholder : url,
+                alt: "",
                 "aria-hidden": "true",
                 loading: "lazy", decoding: "async" },
             style

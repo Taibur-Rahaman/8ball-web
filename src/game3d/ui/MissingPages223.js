@@ -175,19 +175,25 @@ export class FirstGameView extends BasePage {
             "computer. Tips show up only when they help.");
 
         const hero = this._img(
-            "table-first-shot-portrait", "mp-hero");
+            "table-first-shot-portrait",
+            "mp-hero mp-first-hero");
         if (hero) this.wrap.appendChild(hero);
 
-        const card = this._card("mp-card--lime");
+        const card = this._card(
+            "mp-card--lime mp-first-seats");
         card.appendChild(
             this._el("span", "mp-tag", "FREE PRACTICE"));
         const seats = this._el("div", "mp-seats");
         const you = this._el("div", "mp-seat");
         you.append(
+            this._el("span", "mp-seat-ava",
+                (this.username || "You").slice(0, 1)
+                    .toUpperCase()),
             this._el("span", null, this.username || "You"),
             this._el("span", "mp-seat-sub", "YOUR BREAK"));
         const cpu = this._el("div", "mp-seat");
         cpu.append(
+            this._el("span", "mp-seat-ava", "8"),
             this._el("span", null, "MODEL"),
             this._el("span", "mp-seat-sub", "EASY · COMPUTER"));
         seats.append(you, this._el("span", "mp-vs", "VS"), cpu);
@@ -199,7 +205,7 @@ export class FirstGameView extends BasePage {
                 "never a paid match."));
         this.wrap.appendChild(card);
 
-        const tips = this._card();
+        const tips = this._card("mp-first-tips");
         const tipList = this._el("div", "mp-tips");
         for (const [word, text] of [
             ["AIM", "Drag on the table to aim."],
@@ -217,7 +223,8 @@ export class FirstGameView extends BasePage {
             tipList);
         this.wrap.appendChild(tips);
 
-        const actions = this._el("div", "mp-actions");
+        const actions = this._el("div",
+            "mp-actions mp-first-actions");
         actions.append(
             this._button("Start free practice", "mp-btn--lime",
                 () => this.options.onStart?.(),
@@ -331,16 +338,20 @@ export class IncomingChallengeView extends BasePage {
                 ? `${model.who} challenges you.`
                 : "A friend challenges you.");
 
-        const seatsCard = this._card("mp-card--lime");
+        const seatsCard = this._card(
+            "mp-card--lime mp-incoming-seats");
         const seats = this._el("div", "mp-seats");
         const you = this._el("div", "mp-seat");
         you.append(
+            this._el("span", "mp-seat-ava", "Y"),
             this._el("span", null, "You"),
             this._el("span", "mp-seat-sub",
                 this.myRating !== null
                     ? `RATING ${this.myRating}` : "RATING —"));
         const them = this._el("div", "mp-seat");
         them.append(
+            this._el("span", "mp-seat-ava",
+                (model.who || "C").slice(0, 1).toUpperCase()),
             this._el("span", null, model.who || "Challenger"),
             this._el("span", "mp-seat-sub",
                 model.creatorRating !== null
@@ -356,7 +367,7 @@ export class IncomingChallengeView extends BasePage {
         seatsCard.appendChild(this.countEl);
         this.wrap.appendChild(seatsCard);
 
-        const money = this._card();
+        const money = this._card("mp-incoming-money");
         if (model.entryUnits > 0) {
             money.append(
                 this._row("Entry, held when you accept",
@@ -393,7 +404,8 @@ export class IncomingChallengeView extends BasePage {
         // transition to Expired are announced once via a
         // polite live region (the 1s countdown itself is
         // correctly not live).
-        this.statusEl = this._el("p", "mp-status",
+        this.statusEl = this._el("p",
+            "mp-status mp-incoming-status",
             this._statusText ||
             (model.state === "expired"
                 ? "This challenge has expired." : ""));
@@ -401,7 +413,8 @@ export class IncomingChallengeView extends BasePage {
         this.statusEl.setAttribute?.("aria-live", "polite");
         this.wrap.appendChild(this.statusEl);
 
-        const actions = this._el("div", "mp-actions");
+        const actions = this._el("div",
+            "mp-actions mp-incoming-actions");
         const accept = this._button(model.acceptLabel,
             "mp-btn--lime",
             () => this._act(this.options.onAccept));

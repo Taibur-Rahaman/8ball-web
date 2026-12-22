@@ -82,6 +82,37 @@ const CSS = `
 .p3d-mb__message { margin:0; font-size:13px; line-height:1.45; }
 .p3d-mb__message--ok { color:var(--arena-lime,#C6FF5A); }
 .p3d-mb__message--bad { color:#FF8A85; }
+
+/* Step328 BatchE: rounded green, wider card, full-width
+   segmented tabs (BLOCKED reachable above the fold at
+   every viewport), rows two-column at wide. Honest
+   muted empty state unchanged. */
+.p3d-mb__card { width:min(760px,100%); border-radius:20px;
+  clip-path:none; background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; }
+.p3d-mb__head, .p3d-mb__tabs { flex:none; }
+.p3d-mb__close { clip-path:none; border-radius:12px; }
+.p3d-mb__tabs { gap:8px; }
+.p3d-mb__tab { flex:1 1 0; clip-path:none; border-radius:12px;
+  min-height:44px; }
+.p3d-mb__tab[aria-selected="true"] { background:#c6ff5a;
+  border-color:#c6ff5a; color:#0a1205; }
+.p3d-mb__row { clip-path:none; border-radius:14px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+.p3d-mb__avatar { clip-path:none; border-radius:50%; }
+.p3d-mb__action { clip-path:none; border-radius:12px; }
+.p3d-mb__empty { border-radius:16px; padding:22px 16px; }
+.p3d-mb__note { border-radius:12px; }
+@media (min-width:700px) {
+  .p3d-mb__body { display:grid; align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:14px; }
+  .p3d-mb__body > .p3d-mb__note,
+  .p3d-mb__body > .p3d-mb__count,
+  .p3d-mb__body > .p3d-mb__empty,
+  .p3d-mb__body > .p3d-mb__message { grid-column:1 / -1; }
+}
+
 `;
 
 function ensureStyle(doc) {

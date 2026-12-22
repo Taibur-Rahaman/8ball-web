@@ -119,7 +119,8 @@ export default class ResetPasswordView extends AccountScreen {
         this.busy = false;
         this.serverSaid = null;
 
-        const col = this._frame({ back: () => this.back(), backLabel: "Back to log in" });
+        const col = this._frame({ back: () => this.back(),
+            backLabel: "Back to log in", variant: "reset" });
         this.colEl = col;
 
         const hero = this._hero(null, "SET A NEW\nPASSWORD", { left: true });
@@ -216,11 +217,9 @@ export default class ResetPasswordView extends AccountScreen {
 
         const body = this.bodyEl;
         body.replaceChildren();
-        body.style.gap = "12px";
 
-        const form = this._el("form", "p3d-acct__form");
-        form.style.paddingTop = "0";
-        form.style.gap = "12px";
+        const form = this._el("form",
+            "p3d-acct__form p3d-acct__form--reset");
         form.setAttribute("novalidate", "novalidate");
         form.addEventListener("submit", (event) => {
             if (event && event.preventDefault) event.preventDefault();

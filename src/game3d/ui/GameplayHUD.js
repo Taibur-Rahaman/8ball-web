@@ -110,7 +110,7 @@ const CSS = `
     width: clamp(24px, 2.2vw, 34px);
     height: clamp(24px, 2.2vw, 34px);
     border-radius: 50%;
-    background: linear-gradient(160deg, #4a3career, #2a1f18);
+    /* Step 319 (2026-12-22): dead first background pruned (invalid #4a3career hex, and redeclared by the next line). */
     background: linear-gradient(160deg, #59422c, #2a1f18);
     border: 1px solid rgba(224, 186, 106, 0.30);
     flex: none;
@@ -273,7 +273,8 @@ const CSS = `
 .px.p3d-hud .p3d-player{flex:1 1 0;width:auto;min-width:0;height:76px;padding:8px 14px;border:0;border-radius:0;background:linear-gradient(180deg,#141B11,#0B0E0A);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 1px rgba(237,239,232,.16)}
 .px.p3d-hud .p3d-player--active{box-shadow:inset 0 0 0 2px #C6FF5A,0 0 22px rgba(198,255,90,.28)}
 .px.p3d-hud .p3d-player__avatar{width:52px;height:52px;border-radius:0;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:#1B2416;border:0;color:#C6FF5A;font:900 18px "Barlow Condensed",sans-serif;position:relative}
-.px.p3d-hud .p3d-player__level{position:absolute;right:-2px;bottom:-2px;background:#C6FF5A;color:#0B0E0A;font:900 10px/1 "Barlow Condensed",sans-serif;padding:2px 4px}
+/* Step 319: dead right:-2px/bottom:-2px pruned (later identical-selector rule sets right:0;bottom:0). */
+.px.p3d-hud .p3d-player__level{position:absolute;background:#C6FF5A;color:#0B0E0A;font:900 10px/1 "Barlow Condensed",sans-serif;padding:2px 4px}
 .px.p3d-hud .p3d-player__name{font:800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;color:#EDEFE8;text-transform:uppercase}
 .px.p3d-hud .p3d-player__group{font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;color:#C6FF5A;text-transform:uppercase}
 .px.p3d-hud .p3d-player__chips{display:flex;gap:4px;margin-top:4px}
@@ -286,7 +287,8 @@ const CSS = `
 .px.p3d-hud button.p3d-btn.p3d-hud__exit,.px.p3d-hud .p3d-hud__phrases{position:absolute;top:14px;width:60px;height:60px;display:grid;place-items:center;border:0;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:linear-gradient(180deg,#141B11,#0B0E0A);color:#EDEFE8;font:900 20px "Barlow Condensed",sans-serif;pointer-events:auto;cursor:pointer;z-index:61}
 .px.p3d-hud button.p3d-btn.p3d-hud__exit{left:12px}
 .px.p3d-hud .p3d-hud__phrases{right:12px;font-size:24px}
-.px.p3d-hud .p3d-strip{left:0;right:0;transform:none;bottom:0;padding:10px 16px;background:rgba(5,7,5,.82);border-top:1px solid rgba(237,239,232,.12);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.04em;text-align:left}
+/* Step 319: dead background/letter-spacing pruned (later grouped rule containing this selector redeclares both). */
+.px.p3d-hud .p3d-strip{left:0;right:0;transform:none;bottom:0;padding:10px 16px;border-top:1px solid rgba(237,239,232,.12);font:700 14px "Barlow Condensed",sans-serif;text-align:left}
 .px.p3d-hud .p3d-practice-tag{top:104px}
 @media (max-width:900px){
  .px.p3d-hud .p3d-hud__players{padding:0 58px;gap:8px;top:6px}
@@ -305,10 +307,9 @@ const CSS = `
 .px.p3d-hud .p3d-player__row{margin-top:2px;margin-left:64px}
 .px.p3d-hud .p3d-player__level{right:0;bottom:0}
 @media (orientation:portrait) and (max-width:700px){
- .px.p3d-hud .p3d-hud__players{left:0;right:0;width:auto;padding:0 54px;gap:6px;justify-content:flex-start}
- .px.p3d-hud .p3d-player{width:auto;flex:1 1 0;height:62px}
+ /* Step 319: dead players/player/exit declarations pruned (the identical-media block below redeclares each with !important, same values); justify-content kept. */
+ .px.p3d-hud .p3d-hud__players{justify-content:flex-start}
  .px.p3d-hud .p3d-player__row{margin-left:42px}
- .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:8px;left:6px}
  .px.p3d-hud .p3d-hud__phrases{top:8px;right:6px}
  .px.p3d-hud .p3d-mobile-balls{display:none}
  .px.p3d-hud .p3d-strip{display:block !important}
@@ -873,9 +874,9 @@ const CSS = `
             max(64px, env(safe-area-inset-bottom)) + 78px + 8px);
     }
 
+    /* Step 319: dead min-width:0 pruned (later same-media .p3d-player rule redeclares it). */
     .p3d-player {
         width: 50%;
-        min-width: 0;
         padding: 5px 7px;
         border-radius: 8px;
     }
@@ -1305,6 +1306,195 @@ const CSS = `
     color: #A3AC9C;
 }
 .px.p3d-hud--watching .p3d-watchnote { display: block; }
+
+/* ---- FINAL MATCH HEADER (Sir, 22 Dec 23:02: "আপাতত এটাতেই করো"
+   - the FinalMatch design header is the target, superseding the
+   B4 cut-corner cards/centre clock above) ----
+   Rounded green-black seat cards (radius 16, #20291a -> #0d120d),
+   avatar circle, name + YOUR SHOT/WAITING with the shot seconds in
+   the active card, SOLIDS 1-7 / STRIPES 9-15, ball chips; EXIT
+   pill and phrases button on the row/rail below; lime #C6FF5A
+   only where the design puts it. The centre conic clock is
+   retired visually - its seconds live in the active card now -
+   but the element and its render path stay, so nothing that
+   reads the clock breaks. */
+.px.p3d-hud .p3d-hud__players .p3d-turnclock{display:none}
+.px.p3d-hud .p3d-player{clip-path:none;border-radius:16px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(237,239,232,.14);box-shadow:0 10px 24px rgba(0,0,0,.5);position:relative}
+.px.p3d-hud .p3d-player--active{border-color:#C6FF5A;box-shadow:0 0 0 1px rgba(198,255,90,.45),0 10px 24px rgba(0,0,0,.5)}
+.px.p3d-hud .p3d-player__avatar{border-radius:50%;clip-path:none;background:radial-gradient(circle at 35% 25%,#4c5747,#161f16 70%);border:2px solid rgba(198,255,90,.5);color:#C6FF5A}
+.px.p3d-hud .p3d-player__level{right:-4px;bottom:-4px;border-radius:999px;background:#C6FF5A;color:#0d120d}
+.px.p3d-hud .p3d-player__name{text-transform:none;color:#EEF1E8}
+.px.p3d-hud .p3d-player__turn{display:none}
+.px.p3d-hud .p3d-player__status{display:block;margin-top:2px;font:700 11px/1.2 "Barlow",system-ui,sans-serif;letter-spacing:.06em;color:#A9B2A2;white-space:nowrap}
+.px.p3d-hud .p3d-player__status--on{color:#C6FF5A}
+.px.p3d-hud .p3d-player__status--urgent{color:#FF7A7A}
+.px.p3d-hud .p3d-player__row{margin-left:0;margin-top:6px}
+.px.p3d-hud .p3d-player__group{color:#C9CEC4;font:700 11px/1 "Barlow",system-ui,sans-serif;letter-spacing:.08em}
+.px.p3d-hud .p3d-player__group .p3d-dot{display:none}
+.px.p3d-hud .p3d-player__chips{display:flex;gap:3px;margin-top:6px}
+.px.p3d-hud .p3d-chip{width:17px;height:17px;flex:0 0 17px;font-size:8px}
+/* Opponent card mirrored, as drawn: avatar right, words right.
+   :last-child, not nth-child(2) - the retired clock sits between
+   the cards in the DOM, so nth-child(2) was the clock. */
+.px.p3d-hud .p3d-player:last-child .p3d-player__top{flex-direction:row-reverse}
+.px.p3d-hud .p3d-player:last-child .p3d-player__name,
+.px.p3d-hud .p3d-player:last-child .p3d-player__status{text-align:right}
+.px.p3d-hud .p3d-player:last-child .p3d-player__row{justify-content:flex-end}
+.px.p3d-hud .p3d-player:last-child .p3d-player__chips{justify-content:flex-end}
+.px.p3d-hud button.p3d-btn.p3d-hud__exit,.px.p3d-hud .p3d-hud__phrases{clip-path:none;border-radius:12px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(237,239,232,.16);box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.px.p3d-hud button.p3d-btn.p3d-hud__exit{color:#FF9A9A;font:800 15px/1 "Barlow",system-ui,sans-serif;letter-spacing:.04em}
+.px.p3d-hud .p3d-hud__phrases{color:#EEF1E8;font-size:19px}
+.px.p3d-hud .p3d-strip{clip-path:none;border-radius:14px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.12)}
+.px.p3d-hud .p3d-banner__title{font:italic 900 clamp(30px,7vw,52px)/1.05 "Barlow Condensed",sans-serif;letter-spacing:.02em;color:#EEF1E8;text-shadow:0 3px 0 rgba(198,255,90,.55),0 10px 28px rgba(0,0,0,.8)}
+.px.p3d-hud .p3d-banner__detail{font:800 clamp(11px,2.4vw,15px)/1.2 "Barlow",sans-serif;letter-spacing:.22em;color:#C6FF5A}
+.px.p3d-hud .p3d-hud__prize{clip-path:none;border-radius:14px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(247,210,80,.35)}
+.px.p3d-hud .p3d-practice-tag{clip-path:none;border-radius:999px;border:1px solid rgba(198,255,90,.4)}
+.px.p3d-hud .p3d-connection{clip-path:none;border-radius:16px}
+.px.p3d-hud .p3d-watchnote{clip-path:none;border-radius:12px}
+@media (orientation:portrait) and (max-width:700px){
+ .px.p3d-hud .p3d-hud__players{top:8px;padding:0 8px;gap:8px}
+ .px.p3d-hud .p3d-player{height:92px;padding:10px}
+ .px.p3d-hud .p3d-player__avatar{width:40px;height:40px;font-size:14px}
+ .px.p3d-hud .p3d-player__name{font-size:15px}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:108px;left:8px;width:84px;height:44px}
+ .px.p3d-hud .p3d-hud__phrases{top:108px;right:8px;width:44px;height:44px}
+ .px.p3d-hud .p3d-hud__match{top:112px;left:100px;right:60px}
+ .px.p3d-hud .p3d-hud__prize{position:fixed;top:160px;right:8px;width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+ .px.p3d-hud .p3d-practice-tag{top:160px;left:8px;transform:none}
+ .px.p3d-hud .p3d-strip{left:8px;right:8px;bottom:8px}
+}
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-hud .p3d-hud__players{top:6px;padding:0 8px;gap:8px}
+ .px.p3d-hud .p3d-player{flex:0 1 264px;height:64px;padding:8px 12px;border-radius:16px}
+ .px.p3d-hud .p3d-player:first-child{margin-right:auto}
+ .px.p3d-hud .p3d-player:last-child{margin-left:auto}
+ .px.p3d-hud .p3d-player__avatar{width:34px;height:34px;font-size:12px}
+ .px.p3d-hud .p3d-player__name{font-size:15px}
+ .px.p3d-hud .p3d-player__status{position:absolute;top:26px;left:58px;margin:0}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__status{left:auto;right:58px}
+ .px.p3d-hud .p3d-player__row{position:absolute;bottom:8px;right:12px;margin:0}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__row{right:auto;left:12px}
+ .px.p3d-hud .p3d-player__chips{position:absolute;bottom:7px;left:58px;margin:0}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__chips{left:auto;right:58px}
+ .px.p3d-hud .p3d-chip{width:15px;height:15px;flex-basis:15px}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:78px;left:8px;width:76px;height:42px}
+ .px.p3d-hud .p3d-hud__phrases{top:auto;bottom:8px;left:8px;right:auto;width:44px;height:44px}
+ .px.p3d-hud .p3d-hud__match{display:flex;position:absolute;top:14px;left:290px;right:290px;flex-direction:column;align-items:center;pointer-events:none;z-index:2}
+ .px.p3d-hud .p3d-hud__prize{position:fixed;top:78px;right:8px;width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;text-align:center}
+ .px.p3d-hud .p3d-practice-tag{top:78px}
+ .px.p3d-hud .p3d-strip{display:none}
+}
+@media (min-width:901px){
+ .px.p3d-hud .p3d-hud__players{top:12px;padding:0 16px;gap:16px}
+ .px.p3d-hud .p3d-player{flex:0 1 360px;height:84px;padding:12px 16px}
+ .px.p3d-hud .p3d-player:first-child{margin-right:auto}
+ .px.p3d-hud .p3d-player:last-child{margin-left:auto}
+ .px.p3d-hud .p3d-player__avatar{width:46px;height:46px}
+ .px.p3d-hud .p3d-player__name{font-size:19px}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:108px;left:16px;width:92px;height:46px}
+ .px.p3d-hud .p3d-hud__phrases{top:164px;left:16px;right:auto;width:46px;height:46px}
+ .px.p3d-hud .p3d-hud__match{display:flex;position:absolute;top:22px;left:calc(50% - 240px);right:calc(50% - 240px);flex-direction:column;align-items:center;pointer-events:none;z-index:2}
+ .px.p3d-hud .p3d-hud__prize{position:fixed;top:108px;right:16px;width:64px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;text-align:center}
+ .px.p3d-hud .p3d-practice-tag{top:108px}
+ .px.p3d-hud .p3d-strip{left:50%;right:auto;transform:translateX(-50%);bottom:12px;width:min(720px,62vw);text-align:center}
+}
+
+/* Batch F portrait card grid: avatar spans the words, chips run
+   the card's full width under them, as drawn. !important tops
+   because the retired B4 portrait block pins exit/cards with
+   !important and would otherwise win. */
+.px.p3d-hud .p3d-player{display:grid;grid-template-columns:44px 1fr;column-gap:8px;align-content:start}
+.px.p3d-hud .p3d-player__top{display:contents}
+.px.p3d-hud .p3d-player__avatar{grid-row:1/4}
+.px.p3d-hud .p3d-player__partner-badge{grid-column:2}
+.px.p3d-hud .p3d-player__status{grid-column:2}
+.px.p3d-hud .p3d-player__row{grid-column:2}
+.px.p3d-hud .p3d-player__chips{grid-column:1/-1}
+.px.p3d-hud .p3d-player:last-child{grid-template-columns:1fr 44px}
+.px.p3d-hud .p3d-player:last-child .p3d-player__avatar{grid-column:2}
+.px.p3d-hud .p3d-player:last-child .p3d-player__name,
+.px.p3d-hud .p3d-player:last-child .p3d-player__status,
+.px.p3d-hud .p3d-player:last-child .p3d-player__row{grid-column:1}
+.px.p3d-hud .p3d-hud__prize-coin{display:none}
+@media (orientation:portrait) and (max-width:700px){
+ .px.p3d-hud .p3d-hud__players{top:8px !important;padding:0 8px !important;gap:8px !important}
+ .px.p3d-hud .p3d-player{height:92px !important}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:108px !important;left:8px !important;height:44px !important}
+ .px.p3d-hud .p3d-hud__phrases{top:108px !important;right:8px !important}
+ .px.p3d-hud .p3d-hud__prize{padding:7px 4px}
+}
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-hud .p3d-player{display:block}
+ .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:78px !important;left:8px !important}
+ .px.p3d-hud .p3d-hud__phrases{top:auto !important;bottom:8px !important;left:8px !important;right:auto !important}
+}
+@media (min-width:901px){
+ .px.p3d-hud .p3d-player{grid-template-columns:52px 1fr}
+ .px.p3d-hud .p3d-player:last-child{grid-template-columns:1fr 52px}
+}
+
+
+/* Batch F card rows, explicit (DOM order is top/row/eight/
+   status/chips, which is not the drawn order). */
+.px.p3d-hud .p3d-player__name{grid-row:1;align-self:end}
+.px.p3d-hud .p3d-player__status{grid-row:2}
+.px.p3d-hud .p3d-player__row{grid-row:3}
+.px.p3d-hud .p3d-player__chips{grid-row:4}
+.px.p3d-hud button.p3d-btn.p3d-hud__exit{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+
+
+/* Batch F landscape seat pills: two drawn lines - avatar/name/
+   status, then chips/group - inside a 64px pill. */
+.px.p3d-hud .p3d-hud__prize-words{display:flex;flex-direction:column;align-items:center;gap:2px}
+.px.p3d-hud .p3d-hud__prize-label{font-size:8px;letter-spacing:.08em;color:#A9B2A2}
+.px.p3d-hud .p3d-hud__prize-amount{font:800 13px/1.1 "Barlow",sans-serif;color:#F7D250;white-space:normal;text-align:center}
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-hud .p3d-player{display:grid;grid-template-columns:40px 1fr auto;grid-template-rows:24px 20px;column-gap:7px;align-content:center}
+ .px.p3d-hud .p3d-player__avatar{grid-row:1/3;grid-column:1}
+ .px.p3d-hud .p3d-player__name{grid-row:1;grid-column:2;align-self:center}
+ .px.p3d-hud .p3d-player__status{position:static;grid-row:1;grid-column:3;align-self:center}
+ .px.p3d-hud .p3d-player__chips{position:static;grid-row:2;grid-column:2;margin:0}
+ .px.p3d-hud .p3d-player__row{position:static;grid-row:2;grid-column:3;margin:0;align-self:center}
+ .px.p3d-hud .p3d-player:last-child{grid-template-columns:auto 1fr 40px}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__avatar{grid-column:3}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__name{grid-column:2;text-align:right}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__status{grid-column:1}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__chips{grid-column:2;justify-content:flex-end}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__row{grid-column:1}
+}
+
+
+/* Batch F card grid, explicit columns; partner badge and the
+   eight-ball line float in the card corner instead of taking a
+   grid cell (an auto-placed badge pushed the status into an
+   implicit third column, truncating YOUR SHOT). */
+.px.p3d-hud .p3d-player__name{grid-column:2}
+.px.p3d-hud .p3d-player__status{grid-column:2}
+.px.p3d-hud .p3d-player__row{display:flex;grid-column:2;align-items:center;gap:6px}
+.px.p3d-hud .p3d-player:last-child .p3d-player__name,
+.px.p3d-hud .p3d-player:last-child .p3d-player__status,
+.px.p3d-hud .p3d-player:last-child .p3d-player__row{grid-column:1}
+.px.p3d-hud .p3d-player__partner-badge{position:absolute;top:6px;right:8px}
+.px.p3d-hud .p3d-player:last-child .p3d-player__partner-badge{right:auto;left:8px}
+.px.p3d-hud .p3d-player__eight{position:absolute;bottom:6px;right:8px}
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-hud .p3d-player__name{grid-column:2}
+ .px.p3d-hud .p3d-player__status{grid-column:3}
+ .px.p3d-hud .p3d-player__row{grid-column:3}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__name{grid-column:2}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__status{grid-column:1}
+ .px.p3d-hud .p3d-player:last-child .p3d-player__row{grid-column:1}
+}
+
+
+/* Batch F: status line flush with the name column (arena theme
+   indented it 43px, truncating YOUR SHOT · 18 s). */
+.px.p3d-hud .p3d-player__status{margin:2px 0 0;text-align:left}
+.px.p3d-hud .p3d-player:last-child .p3d-player__status{text-align:right}
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-hud .p3d-player__status{margin:0}
+}
+
 `;
 
 // How long a shot banner stays up.
@@ -1761,8 +1951,11 @@ export default class GameplayHUD {
                     ? model.localSeat === id
                     : true;
 
+            const seconds = active &&
+                typeof model.turnSecondsLeft === "number"
+                ? model.turnSecondsLeft : null;
             const key = [group, numbers.join(","),
-                [...potted].join(","), active, mine].join("|");
+                [...potted].join(","), active, mine, seconds].join("|");
 
             if (panel.chipsKey === key || !panel.chips) {
                 return;
@@ -1777,24 +1970,25 @@ export default class GameplayHUD {
             // count picked out in white, then "/7 POTTED" muted.
             // Same text as before, so anything reading textContent
             // still reads "YOUR SHOT · 1/7 POTTED".
+            // FinalMatch card line (Batch F): YOUR SHOT · 18 s on
+            // the active card, WAITING on the other. The potted
+            // count the line used to carry is already in the chips
+            // (dimmed sockets), so it is not repeated here. No
+            // clock running (offline/practice) shows no seconds -
+            // never an invented countdown.
             panel.status.replaceChildren();
-
-            if (group === GROUP.NONE) {
-                panel.status.append(
-                    el("span", "p3d-player__state", `${who} · `),
-                    el("span", "p3d-player__of", "OPEN TABLE"));
-            } else {
-                // " POTTED" is its own span so a phone can drop it:
-                // in a 150px card "WAITING · 4/7 POTTED" was cut to
-                // "WAITING · 4/7 P..." (2026-12-07).
-                panel.status.append(
-                    el("span", "p3d-player__state", `${who} · `),
-                    el("b", "p3d-player__count", String(done)),
-                    el("span", "p3d-player__of", `/${numbers.length}`),
-                    el("span", "p3d-player__of p3d-player__potted", " POTTED"));
-            }
+            panel.status.append(
+                el("span", "p3d-player__state", who),
+                ...(seconds !== null
+                    ? [el("span", "p3d-player__of", ` · ${seconds} s`)]
+                    : []));
+            void done;
 
             panel.status.classList.toggle("p3d-player__status--on", active);
+            panel.status.classList.toggle(
+                "p3d-player__status--urgent",
+                seconds !== null &&
+                    seconds <= SHOT_CLOCK_WARNING_SECONDS);
 
             panel.chips.replaceChildren();
 
@@ -2283,7 +2477,7 @@ export default class GameplayHUD {
 
     _buildExit() {
 
-        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "❚❚");
+        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "↪ EXIT");
         this.exitBtn.type = "button";
         this.exitBtn.setAttribute?.("aria-label", "Exit match");
         this.exitBtn.addEventListener("click", () => this.openExitSheet());
@@ -2767,7 +2961,10 @@ export default class GameplayHUD {
             });
 
             this._set(`group${id}`, d.label, (v) => {
-                panel.groupText.textContent = v;
+                panel.groupText.textContent =
+                    v === "SOLIDS" ? "SOLIDS 1–7"
+                    : v === "STRIPES" ? "STRIPES 9–15"
+                    : v;
             });
 
             this._set(`dot${id}`, d.group, (v) => {

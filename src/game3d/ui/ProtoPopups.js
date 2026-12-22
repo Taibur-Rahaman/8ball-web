@@ -93,6 +93,84 @@ const WIDTHS = Object.freeze({
 });
 
 
+
+// Step 328 Batch H: popup sheet integration cleanup.
+// Rounded green sheet (radius 20, #20291a -> #0d120d),
+// capped width at wide, footer CTAs side by side instead
+// of stacked full-width, compact at short landscape.
+// play-setup is excluded: Batch D owns its table layout
+// (venueSwipe); only its far-venue img placeholder landed
+// here (ProtoPopupScreens.img). Layout only.
+const BATCH_H_STYLE_ID = "pool3d-proto-popups-batch-h";
+function ensureBatchHCss(doc) {
+    if (!doc || typeof doc.getElementById !== "function" ||
+        doc.getElementById(BATCH_H_STYLE_ID)) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = BATCH_H_STYLE_ID;
+    style.textContent = `
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg{
+ clip-path:none;border-radius:20px;
+ border:1px solid rgba(198,255,90,.35);
+ background:linear-gradient(180deg,#20291a,#0d120d);
+ width:min(var(--w,46em),calc(100% - 24px),980px);
+ max-height:calc(100dvh - 24px)}
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg::before{
+ display:none}
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .cut{
+ clip-path:none;border-radius:14px;
+ border:1px solid #283528;
+ background:linear-gradient(180deg,#1a2417,#0d120d)}
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .cut::before{
+ display:none}
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .cut.on{
+ border-color:#c6ff5a;
+ background:linear-gradient(180deg,#263a18,#10160c)}
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .b,
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .sg button{
+ clip-path:none;border-radius:14px;background:var(--f);
+ border:1px solid var(--k)}
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .b::before,
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .sg button::before{
+ display:none}
+.px-popups .px-layer:not([data-go="play-setup"]) .dlg .sg button.on{
+ background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
+.px-popups .px-layer .df{flex-wrap:wrap}
+.px-popups .px-layer .df .b{min-width:0}
+@media (min-width:700px){
+ .px-popups .px-layer .df{flex-wrap:nowrap}
+}
+.px-popups .px-layer .df .b.w{width:auto;flex:1 1 auto}
+.px-popups .px-layer[data-go="challenge-create"] .dlg{
+ width:min(780px,calc(100% - 24px))}
+.px-popups .px-layer[data-go="challenge-join"] .dlg{
+ width:min(640px,calc(100% - 24px))}
+.px-popups .px-layer[data-go="challenge-create"] .sg button{
+ clip-path:none;border-radius:14px;min-height:44px}
+.px-popups .px-layer[data-go="challenge-create"] .sg .i{
+ width:28px;height:28px}
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .px-layer:not([data-go="play-setup"]) .dlg{
+  max-height:calc(100dvh - 12px)}
+ .px-popups .px-layer .dh{padding:.7em 1.2em .4em}
+ .px-popups .px-layer .db{padding:.2em 1.2em .8em;gap:.7em}
+ .px-popups .px-layer .df{padding:.6em 1.2em .8em}
+ .px-popups .px-layer[data-go="challenge-create"] .sg .i{
+  width:22px;height:22px}
+}
+@media (min-width:1000px){
+ .px-popups .px-layer[data-go="challenge-create"] .dlg,
+ .px-popups .px-layer[data-go="challenge-join"] .dlg{
+  font-size:14px}
+ .px-popups .px-layer[data-go="challenge-create"] .sg button{
+  padding:.5em .8em}
+}
+.px-popups .px-layer[data-go="challenge-create"] .sg button.on .am{
+ color:#0b0f05}`;
+    (doc.head || doc.body).appendChild(style);
+}
+
 export default class ProtoPopups {
 
     /**
@@ -139,6 +217,7 @@ export default class ProtoPopups {
         ensureProtoExtraCss(this.doc);
         ensureProtoSupplement(this.doc);
         ensureVenueSwipeCss(this.doc);
+        ensureBatchHCss(this.doc);
         this.element = protoEl(this.doc, "div",
             "px px-popups");
         this.element.style.position = "absolute";

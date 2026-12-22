@@ -414,6 +414,92 @@ const CSS = `
     .p3d-result[data-sequence-stage] .p3d-result__next {
         opacity:1; transform:none; }
 }
+
+/* Step328 BatchE: Win gold amount ~58px design style,
+   actions above the fold; landscape/wide two-column like
+   FinalWinL (verdict+amount+actions left, ledger right);
+   rounded green, no chamfer. Masking unchanged. */
+.px.p3d-result .p3d-over__card { width:min(1060px,96vw);
+  max-height:calc(100dvh - 20px); border-radius:20px;
+  clip-path:none; border:1px solid #283528;
+  background:radial-gradient(70% 90% at 50% -30%,
+    rgba(198,255,90,.14), rgba(5,6,5,0) 62%),
+    linear-gradient(180deg,#161f16,#0d120d);
+  padding:16px 20px; }
+.px.p3d-result .p3d-result__verdict {
+  font-size:clamp(44px,6vw,56px); font-style:italic; }
+.px.p3d-result .p3d-result__verdict--win { color:#f7d250;
+  text-shadow:0 2px 0 rgba(0,0,0,.45),
+    0 14px 28px rgba(247,210,80,.22); }
+.px.p3d-result .p3d-result__amount {
+  font-size:clamp(46px,7vw,58px); font-style:italic;
+  color:#f7d250; margin-top:6px; }
+.px.p3d-result .p3d-result__amount--loss { color:#ff7a7a; }
+.px.p3d-result .p3d-result__cell { clip-path:none;
+  border-radius:14px; border:1px solid #283528;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  padding:10px 12px; }
+.px.p3d-result .p3d-result__balance { clip-path:none;
+  border-radius:14px; }
+.px.p3d-result .p3d-btn { clip-path:none; border-radius:14px;
+  min-height:48px; }
+.px.p3d-result .p3d-result__again,
+.px.p3d-result .p3d-result__share-main {
+  background:linear-gradient(180deg,#d8ff8a,#c6ff5a 45%,#9be22d);
+  padding-bottom:0; }
+.p3d-result__sharecard { clip-path:none; border-radius:18px; }
+.px.p3d-result .p3d-result__buttons { display:grid;
+  grid-template-columns:1fr 1fr; gap:10px; }
+.px.p3d-result .p3d-result__buttons .p3d-result__again {
+  grid-column:1 / -1; }
+.px.p3d-result .tb { margin-bottom:10px; }
+@media (min-width:700px) {
+  /* Independent columns: grid rows let the tall right
+     ledger push the amount/actions below the L fold. */
+  .px.p3d-result .pn.on { display:block; }
+  .px.p3d-result .pn.on > * { margin-bottom:8px; }
+  .px.p3d-result .p3d-result__eyebrow,
+  .px.p3d-result .p3d-result__verdict,
+  .px.p3d-result .p3d-result__vs,
+  .px.p3d-result .p3d-result__amount,
+  .px.p3d-result .p3d-result__balance,
+  .px.p3d-result .p3d-result__actions {
+    width:44%; clear:left; }
+  .px.p3d-result .p3d-result__seqbar,
+  .px.p3d-result .p3d-result__next,
+  .px.p3d-result .p3d-result__grid,
+  .px.p3d-result .p3d-result__settle,
+  .px.p3d-result .p3d-result__rating,
+  .px.p3d-result .p3d-bar,
+  .px.p3d-result .p3d-result__xpline {
+    float:right; clear:right; width:52%; }
+  .px.p3d-result .p3d-result__pending,
+  .px.p3d-result .p3d-result__pendingnote {
+    clear:both; }
+  .px.p3d-result .pn.on::after { content:"";
+    display:block; clear:both; }
+}
+.px.p3d-result .p3d-result__grid {
+  grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.px.p3d-result .p3d-result__value { font-size:21px; }
+.px.p3d-result .p3d-result__next-cards { gap:8px; }
+@media (max-height:560px) {
+  .px.p3d-result .p3d-over__card { padding:10px 16px; }
+  .px.p3d-result .tb { margin-bottom:4px; }
+  .px.p3d-result .tb button { min-height:36px; }
+  .px.p3d-result .p3d-result__verdict { font-size:42px; }
+  .px.p3d-result .p3d-result__amount { font-size:52px; }
+  .px.p3d-result .p3d-result__pendingnote { display:none; }
+  .px.p3d-result .p3d-result__next { margin-top:0; }
+  .px.p3d-result .p3d-result__grid { margin-top:0; }
+  .px.p3d-result .p3d-result__cell { padding:7px 10px; }
+  .px.p3d-result .p3d-result__value { font-size:19px; }
+  .px.p3d-result .p3d-result__balance { padding:8px 12px; }
+  .px.p3d-result .p3d-btn { min-height:44px; }
+  .px.p3d-result .p3d-result__settle .kv { padding:.3em 0; }
+  .px.p3d-result .p3d-result__rating { font-size:13px; }
+}
+
 `;
 
 function ensureStyle(doc) {

@@ -111,6 +111,26 @@ const CSS = `
     }
     .p3d-seasons .p3d-btn { min-height: 44px; }
 }
+
+/* Step328 BatchE: capped centred body (was a 640px left
+   column at wide), tier track + two-column earn/your
+   season at landscape/wide, rounded green. */
+.px .p3d-seasons__card { width:100%; max-width:1060px;
+  margin:0 auto; height:auto; max-height:none;
+  background:transparent; }
+.px .p3d-seasons__body { overflow:visible; }
+.px .p3d-seasons__reward { border-radius:14px; }
+.px .p3d-seasons .cut { border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+.px .p3d-seasons .trk2 { display:grid; overflow:visible;
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.px .p3d-seasons .tier { width:auto; height:auto; }
+.px .p3d-seasons .rw { height:auto; min-height:118px; }
+@media (min-width:700px) {
+  .px .p3d-seasons .trk2 {
+    grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+
 `;
 
 function ensureStyle(doc) {

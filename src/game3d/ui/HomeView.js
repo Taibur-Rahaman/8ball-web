@@ -1330,6 +1330,16 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     ]);
     brandText.setAttribute?.("data-brand-logo-text", "");
     const brandLogo = brandLogoImage(doc, "fh-brand-logo");
+    // Step 328: no-upload logo img shipped src-less (broken
+    // <img> in the live DOM, audit Home x1 / Table x1 of 3).
+    // A transparent placeholder keeps data-brand-slot swap
+    // behaviour: refreshBrandingImages still replaces src
+    // and toggles display when an admin logo exists.
+    if (brandLogo.getAttribute &&
+            !brandLogo.getAttribute("src")) {
+        brandLogo.setAttribute?.("src",
+            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+    }
     brandLogo.style.maxHeight = "calc(var(--u) * 3)";
     brandLogo.style.width = "auto";
     refs.brandButton = el("button", "fh-brand", [

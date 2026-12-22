@@ -255,6 +255,59 @@ const CSS = `
 .px .p3d-tdet__cup--won .p3d-tdet__cup-name { color:var(--go); }
 .px .p3d-tdet__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-tdet__road { border:0; border-radius:0; background:rgba(237,239,232,.05); }
+
+/* Step 328 Batch C: bracket density - semi/final visible in one
+   portrait frame (grouped rounds, design-style), rounds as
+   fitting columns in landscape/desktop, rounded green-black,
+   lime #c6ff5a. Board data/rendering logic untouched. */
+.px.p3d-tdet__rounds .p3d-tdet__road { padding:7px 10px;
+    margin:0 0 8px; border-radius:12px; background:#0d120d;
+    border:1px solid rgba(237,239,232,.09); }
+.px.p3d-tdet__rounds .p3d-tdet__stop { min-width:42px; gap:3px; }
+.px.p3d-tdet__rounds .p3d-tdet__stop-dot { width:20px; height:20px;
+    font-size:10px; }
+.px.p3d-tdet__rounds .p3d-tdet__stop-name { font-size:9px; }
+.px.p3d-tdet__rounds .p3d-tdet__tree { gap:10px; padding:0;
+    min-height:0; overflow:visible; align-items:start; }
+.px.p3d-tdet__rounds .p3d-tdet__round { flex:1 1 0; width:auto;
+    min-width:0; gap:7px; }
+.px.p3d-tdet__rounds .p3d-tdet__round-name { font-size:14px;
+    letter-spacing:.08em; }
+.px.p3d-tdet__rounds .p3d-tdet__cells { gap:7px;
+    justify-content:flex-start; }
+.px.p3d-tdet__rounds .p3d-tdet__node { border-radius:12px;
+    clip-path:none; background:#141b11;
+    border:1px solid rgba(237,239,232,.1); overflow:hidden; }
+.px.p3d-tdet__rounds .p3d-tdet__node::before { display:none; }
+.px.p3d-tdet__rounds .p3d-tdet__node--mine {
+    border-color:rgba(198,255,90,.65); background:#18220f; }
+.px.p3d-tdet__rounds .p3d-tdet__slot { padding:6px 9px;
+    font-size:13px; gap:7px; min-height:38px; }
+.px.p3d-tdet__rounds .p3d-tdet__slot .avw { width:26px;
+    height:26px; padding:0; font-size:12px; display:grid;
+    place-items:center; border-radius:50%; clip-path:none;
+    background:#20291a; }
+.px.p3d-tdet__rounds .p3d-tdet__seed { font-size:10.5px; }
+.px.p3d-tdet__rounds .p3d-tdet__cup { padding:10px 8px;
+    border-radius:12px; clip-path:none; background:#141b11;
+    border:1px dashed rgba(247,210,80,.45); gap:3px; }
+.px.p3d-tdet__rounds .p3d-tdet__cup::before { display:none; }
+.px.p3d-tdet__rounds .p3d-tdet__cup-icon { font-size:19px; }
+.px.p3d-tdet__rounds .p3d-tdet__cup-name { font-size:13px; }
+.px.p3d-tdet__rounds .p3d-tdet__empty { font-size:13px;
+    padding:14px 4px; }
+@media (max-width:620px) {
+    /* Portrait: grouped rounds stacked (QUARTER/SEMI/FINAL all
+       in frame), each match one compact row. */
+    .px.p3d-tdet__rounds .p3d-tdet__tree {
+        flex-direction:column; gap:12px; }
+    .px.p3d-tdet__rounds .p3d-tdet__round { width:100%; }
+    .px.p3d-tdet__rounds .p3d-tdet__node { display:flex; }
+    .px.p3d-tdet__rounds .p3d-tdet__slot { flex:1 1 0;
+        min-width:0; }
+    .px.p3d-tdet__rounds .p3d-tdet__slot + .p3d-tdet__slot {
+        border-top:0; border-left:1px solid rgba(237,239,232,.1); }
+}
 `;
 
 /** Injects the board's rules once per document. */

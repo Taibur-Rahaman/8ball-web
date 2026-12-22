@@ -320,6 +320,125 @@ const CSS = `
 .px .p3d-tdet__prematch-line { font:700 1.4em/1.15 var(--fb); }
 .px .p3d-tdet__prematch-wait { font:600 1.15em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+
+/* Step 328 Batch C: bracket screen density - compact hero/next
+   match so semi+final sit above the fold, rounded green-black,
+   lime #c6ff5a, capped width on desktop. Figures untouched. */
+.px.p3d-tdet .pbd { gap:10px; padding:12px 14px 30px; }
+.px.p3d-tdet .pbd > .cut.gd { display:grid; gap:8px 10px;
+    grid-template-columns:auto minmax(0,1fr);
+    grid-template-areas:"i w" "s s"; align-items:center;
+    padding:11px 13px; border-radius:16px; clip-path:none;
+    background:#141b11; border:1px solid rgba(247,210,80,.35); }
+.px.p3d-tdet .pbd > .cut.gd::before { display:none; }
+.px.p3d-tdet .pbd > .cut.gd > .h.go { grid-area:i; font-size:22px; }
+.px.p3d-tdet .pbd > .cut.gd > .c.f1 { grid-area:w; gap:2px;
+    min-width:0; }
+.px.p3d-tdet .p3d-tdet__title { font-size:21px; }
+.px.p3d-tdet .p3d-tdet__badge { border-radius:999px; font-size:11px;
+    padding:3px 8px; margin:0; color:#c6ff5a;
+    border:1px solid rgba(198,255,90,.45); }
+.px.p3d-tdet .pbd > .cut.gd .t { font-size:12.5px; line-height:1.35; }
+.px.p3d-tdet .p3d-tdet__stats { grid-area:s; display:grid;
+    grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+.px.p3d-tdet .p3d-tdet__stat { padding:0; background:none;
+    border:0; gap:2px; }
+.px.p3d-tdet .p3d-tdet__label { font-size:10.5px; }
+.px.p3d-tdet .p3d-tdet__value { font-size:16px; white-space:nowrap; }
+.px.p3d-tdet .p3d-tdet__you { padding:11px 13px; border-radius:14px;
+    background:#18220f; border:1px solid rgba(198,255,90,.45);
+    font-size:13.5px; line-height:1.4; gap:5px; }
+.px.p3d-tdet .p3d-tdet__you--out { background:#141b11;
+    border-color:rgba(237,239,232,.14); }
+.px.p3d-tdet .p3d-tdet__prematch-title { font-size:11px; }
+.px.p3d-tdet .p3d-tdet__prematch-round { font-size:18px; }
+.px.p3d-tdet .p3d-tdet__prematch-line { font-size:14px; }
+.px.p3d-tdet .p3d-tdet__prematch-wait { font-size:12.5px;
+    line-height:1.35; }
+.px.p3d-tdet .p3d-tdet__you .b { min-height:46px; padding:0 16px;
+    font-size:14px; border-radius:11px; clip-path:none;
+    background:#c6ff5a; color:#0b0f05; margin-top:4px; }
+.px.p3d-tdet .p3d-tdet__you .b::before { display:none; }
+.px.p3d-tdet .p3d-tdet__champion { padding:11px 13px;
+    border-radius:14px; clip-path:none; background:#141b11;
+    border:1px solid rgba(247,210,80,.45); gap:3px; }
+.px.p3d-tdet .p3d-tdet__champion::before { display:none; }
+.px.p3d-tdet .p3d-tdet__champion-name { font-size:19px; }
+.px.p3d-tdet .sec .h { font-size:14px; letter-spacing:.09em; }
+.px.p3d-tdet .pbd > .cut.pad.c { padding:8px 13px;
+    border-radius:14px; clip-path:none; background:#141b11;
+    border:1px solid rgba(237,239,232,.1); gap:0; }
+.px.p3d-tdet .pbd > .cut.pad.c::before { display:none; }
+.px.p3d-tdet .kv { padding:7px 0; }
+.px.p3d-tdet .kv .t { font-size:13px; }
+.px.p3d-tdet .kv .am { font-size:15px; }
+.px.p3d-tdet .p3d-tdet__status { font-size:13px; }
+.px.p3d-tdet .p3d-tdet__room { gap:8px; margin-top:6px; }
+/* Grouped bracket list (the visible board): compact rows. */
+.px.p3d-tdet .p3d-tdet__list { gap:12px; }
+.px.p3d-tdet .p3d-tdet__list-round { gap:6px; }
+.px.p3d-tdet .p3d-tdet__list .sec .h { font-size:13px; }
+.px.p3d-tdet .p3d-tdet__list .lst { gap:5px; }
+.px.p3d-tdet .p3d-tdet__list-row { min-height:42px;
+    padding:7px 12px; border-radius:12px; background:#141b11;
+    border:1px solid rgba(237,239,232,.09); gap:10px; }
+.px.p3d-tdet .p3d-tdet__list-row.me { background:#18220f;
+    border-color:rgba(198,255,90,.55); box-shadow:none; }
+.px.p3d-tdet .p3d-tdet__list-row .nm { font-size:14px; }
+.px.p3d-tdet .p3d-tdet__list-row .tg { height:22px; padding:0 8px;
+    border-radius:999px; font-size:10.5px; }
+/* Next-match block: lines share rows instead of stacking tall. */
+.px.p3d-tdet .p3d-tdet__prematch { display:flex; flex-wrap:wrap;
+    align-items:baseline; gap:2px 10px; }
+@media (max-width:620px) {
+    .px.p3d-tdet .pbd > .cut.gd .t { display:-webkit-box;
+        -webkit-line-clamp:1; -webkit-box-orient:vertical;
+        overflow:hidden; }
+}
+@media (min-width:700px) {
+    .px.p3d-tdet .pbd { width:100%; max-width:980px;
+        margin-inline:auto; padding:14px 18px 30px; }
+    .px.p3d-tdet .pbd > .cut.gd {
+        grid-template-columns:auto minmax(0,1fr) auto;
+        grid-template-areas:"i w s"; }
+    .px.p3d-tdet .p3d-tdet__stats { gap:20px; }
+    /* Phone-landscape design: hero/next-match left, bracket right. */
+    .px.p3d-tdet .pbd { display:grid; align-items:start;
+        grid-template-columns:5fr 7fr;
+        grid-template-areas:"hero bsec" "you list"
+            "psec list" "prize list"; }
+    .px.p3d-tdet .pbd > .cut.gd { grid-area:hero; }
+    .px.p3d-tdet .p3d-tdet__you { grid-area:you; }
+    .px.p3d-tdet .b328-bracket-sec { grid-area:bsec; }
+    .px.p3d-tdet .p3d-tdet__list { grid-area:list;
+        display:grid; grid-template-columns:1fr 1fr;
+        grid-template-areas:"q s" "q f";
+        align-items:start; }
+    .px.p3d-tdet .p3d-tdet__list-round:nth-child(1) {
+        grid-area:q; }
+    .px.p3d-tdet .p3d-tdet__list-round:nth-child(2) {
+        grid-area:s; }
+    .px.p3d-tdet .p3d-tdet__list-round:nth-child(3) {
+        grid-area:f; }
+    .px.p3d-tdet .b328-prize-sec { grid-area:psec; }
+    .px.p3d-tdet .pbd > .cut.pad.c { grid-area:prize; }
+    .px.p3d-tdet .p3d-tdet__status,
+    .px.p3d-tdet .p3d-tdet__champion { grid-column:1 / -1; }
+    .px.p3d-tdet .pbd > .cut.gd {
+        grid-template-columns:auto minmax(0,1fr);
+        grid-template-areas:"i w" "s s"; }
+    .px.p3d-tdet .p3d-tdet__stats { gap:12px; }
+}
+@media (min-width:700px) and (max-height:560px) {
+    .px.p3d-tdet .pbd { gap:7px; padding-top:8px; }
+    .px.p3d-tdet .pbd > .cut.gd { padding:8px 11px; }
+    .px.p3d-tdet .p3d-tdet__you { padding:8px 11px; }
+    .px.p3d-tdet .p3d-tdet__list { gap:8px; }
+    .px.p3d-tdet .p3d-tdet__list-round { gap:4px; }
+    .px.p3d-tdet .p3d-tdet__list .lst { gap:4px; }
+    .px.p3d-tdet .p3d-tdet__list-row { min-height:38px;
+        padding:5px 10px; }
+}
 `;
 
 function ensureStyle(doc) {
@@ -586,9 +705,9 @@ export default class TournamentDetailView {
         this.statusEl = el("div", "p3d-tdet__status", "");
         this.statusEl.setAttribute?.("aria-live", "polite");
 
-        const bracketSec = el("div", "sec");
+        const bracketSec = el("div", "sec b328-bracket-sec");
         bracketSec.appendChild(el("span", "h", "Knockout bracket"));
-        const prizeSec = el("div", "sec");
+        const prizeSec = el("div", "sec b328-prize-sec");
         prizeSec.appendChild(el("span", "h", "Prize"));
         this.prizeEl = el("div", "cut pad c");
 
@@ -1807,7 +1926,9 @@ export default class TournamentDetailView {
             const sec = el("div", "sec");
             sec.appendChild(el("span", "h",
                 roundLabel(round, total)));
-            list.appendChild(sec);
+            const roundWrap = el(
+                "div", "c p3d-tdet__list-round");
+            roundWrap.appendChild(sec);
             const box = el("div", "lst");
             for (const node of nodes) {
                 const mine = me &&
@@ -1830,7 +1951,8 @@ export default class TournamentDetailView {
                     el("span", "tg k", status));
                 box.appendChild(row);
             }
-            list.appendChild(box);
+            roundWrap.appendChild(box);
+            list.appendChild(roundWrap);
         }
         this.listEl = list;
         if (typeof this.roundsEl.parentNode.insertBefore ===

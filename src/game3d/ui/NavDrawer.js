@@ -43,6 +43,16 @@ const CSS = `
 .p3d-navdrawer__badge { margin-left: auto; }
 .p3d-navdrawer__badge--hidden { display: none; }
 .p3d-navdrawer__admin--hidden { display: none; }
+/* Step 328 batch D: wider rounded panel at desktop/
+   landscape, floored item type. */
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .p3d-navdrawer__panel{width:min(420px,44vw)!important;
+  border-radius:0 20px 20px 0;
+  background:linear-gradient(180deg,#20291a,#0d120d 55%)}
+ .p3d-navdrawer__item{min-height:48px;
+  font-size:max(14px,1.35em);border-radius:12px}
+}
 `;
 
 function ensureStyle(doc) {

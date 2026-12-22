@@ -1,6 +1,7 @@
 import { buildSkeleton } from "./skeleton.js";
 import { formatUsdt } from "../../shared/money.js";
-import RankManager from "../../ranking/RankManager.js";
+import RankManager, { RANKS }
+    from "../../ranking/RankManager.js";
 import XpSystem from "../../ranking/XpSystem.js";
 import CueShop from "./CueShop.js";
 import RewardsView from "./RewardsView.js";
@@ -267,13 +268,12 @@ const CSS = `
     font-size: clamp(11px, 1vw, 13px);
 }
 
+/* Step 319 (2026-12-22): dead display/margin-top/padding-top/
+   border-top pruned (the identical-selector rule right below
+   redeclares each); gap/flex-wrap kept. */
 .p3d-profile__foot {
-    display: flex;
     gap: 10px;
     flex-wrap: wrap;
-    margin-top: clamp(14px, 1.8vw, 20px);
-    padding-top: clamp(10px, 1.2vw, 14px);
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .p3d-profile__foot {
@@ -312,6 +312,74 @@ const CSS = `
     .p3d-history__opponent { flex: 1 0 55%; }
     .p3d-history__date { flex: 1 0 100%; }
     .p3d-profile__foot .p3d-btn { min-height: 44px; flex: 1 1 auto; }
+}
+/* Step 328 batch D: wide/landscape two-column profile in
+   the FinalProfileL shape - centred max-width, rounded
+   green cards, season tier chips, px-floored type (proto
+   fit shrank profile buttons to ~7px at 844x390). */
+.p3d-profile__tier-chips{display:flex;gap:8px;flex-wrap:wrap}
+.p3d-profile__tier-chip{display:inline-flex;align-items:center;
+ gap:6px;padding:6px 12px;border-radius:999px;
+ border:1px solid rgba(237,239,232,.22);
+ font:800 12px/1 "Barlow Condensed",sans-serif;
+ letter-spacing:.08em;color:#A9B2A2}
+.p3d-profile__tier-chip--got{color:#EEF1E8;
+ border-color:rgba(198,255,90,.5);
+ background:rgba(198,255,90,.12)}
+.p3d-profile__tier-chip--now{color:#0B0F05;background:#C6FF5A;
+ border-color:#C6FF5A}
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .px .pbd:has([data-profile-section="identity"]){
+  width:min(1280px,100%);margin:0 auto;padding:16px 18px 84px}
+ .px:has([data-profile-section="identity"]) .pt{
+  width:min(1280px,100%);margin:0 auto}
+ .px .pbd:has([data-profile-section="identity"]) .cut{
+  clip-path:none;border-radius:18px;
+  background:linear-gradient(180deg,#20291a,#0d120d)}
+ .px .pbd:has([data-profile-section="identity"]) .st{
+  border-radius:14px;
+  background:linear-gradient(180deg,#20291a,#0d120d)}
+ .px .p3d-profile__season-art{width:72px!important;
+  height:56px!important}
+ .px .p3d-profile__action{min-height:64px!important}
+ .px .p3d-profile__action img{width:36px!important;
+  height:36px!important}
+ .px .pbd .p3d-stats{
+  grid-template-columns:repeat(3,minmax(0,1fr))}
+ .px .p3d-profile__identity .avw{width:104px;height:104px}
+ .px .p3d-profile__name{white-space:nowrap;
+  font-size:clamp(24px,2.6vw,38px)!important}
+ .px .p3d-profile__season-art{width:56px!important;
+  height:44px!important}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px .pbd:has([data-profile-section="identity"]) .t{
+  font-size:max(12px,1.3em)}
+ .px .pbd:has([data-profile-section="identity"]) .lb{
+  font-size:max(11px,1.15em)}
+ .px .pbd:has([data-profile-section="identity"]) .b{
+  font-size:max(13px,1.35em);min-height:42px}
+ .px .pbd:has([data-profile-section="identity"]) .h{
+  font-size:max(15px,var(--z,1.8em))}
+ .px .p3d-profile__name{font-size:22px}
+ /* Landscape: identity + season side by side, stats
+    full-width under them (was season below the fold). */
+ .px .pbd:has([data-profile-section="identity"])>.two{
+  display:grid;gap:12px;grid-template-columns:1fr 1fr;
+  grid-template-areas:"identity season" "stats stats"}
+ .px .pbd:has([data-profile-section="identity"])>.two>.c{
+  display:contents}
+ .px [data-profile-section="identity"]{grid-area:identity}
+ .px [data-profile-section="season-pass"]{grid-area:season}
+ .px [data-profile-section="stats"]{grid-area:stats}
+ .px .pbd .p3d-stats{
+  grid-template-columns:repeat(4,minmax(0,1fr))}
+ .px .pbd .st{padding:8px 10px}
+ .px .p3d-profile__season{gap:.4em!important}
+ .px .p3d-profile__season-art{width:48px!important;
+  height:38px!important}
+ .p3d-profile__tier-chip{padding:4px 9px;font-size:11px}
 }
 `;
 
@@ -1527,6 +1595,34 @@ export default class ProfileView {
         card.appendChild(tierRow);
         card.appendChild(el("span", "t m",
             "Earn XP from matches."));
+        // Step 328: FinalProfile tier chips, restored from
+        // the real rank ladder (RANKS): the
+        // band below is GOT (rating passed it), the current
+        // band is NOW, the band above is NEXT. No invented
+        // pass tiers - where the ladder ends, chips stop.
+        const ladder = RANKS || [];
+        const bandIndex = ladder.findIndex(
+            (band) => band.id === rank.id);
+        if (bandIndex >= 0 && ladder.length > 1) {
+            const chips = el("span",
+                "p3d-profile__tier-chips");
+            const chip = (band, state) => {
+                const node = el("span",
+                    "p3d-profile__tier-chip" +
+                    ` p3d-profile__tier-chip--${state}`,
+                    `${String(band.name).toUpperCase()} · ` +
+                    state.toUpperCase());
+                chips.appendChild(node);
+            };
+            if (bandIndex > 0) {
+                chip(ladder[bandIndex - 1], "got");
+            }
+            chip(ladder[bandIndex], "now");
+            if (bandIndex < ladder.length - 1) {
+                chip(ladder[bandIndex + 1], "next");
+            }
+            card.appendChild(chips);
+        }
         if (progress !== null) {
             const bar = el("span", "br flat p3d-bar");
             bar.style.display = "block";

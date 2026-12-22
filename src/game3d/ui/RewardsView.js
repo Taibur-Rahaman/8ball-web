@@ -97,6 +97,26 @@ const CSS = `
     margin: 14px 0 8px;
     opacity: 0.9;
 }
+
+/* Step328 BatchE: capped width, denser grids at
+   landscape/wide, rounded green cards. Coins stay
+   hidden (deliberate). */
+.p3d-rewards { width:100%; max-width:1060px; margin:0 auto; }
+.p3d-rewards__daily, .p3d-rewards__prize,
+.p3d-rewards__card { border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; }
+.p3d-rewards__daily { display:flex; flex-wrap:wrap;
+  align-items:center; gap:10px 16px; }
+@media (min-width:700px) {
+  .p3d-rewards__grid {
+    grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (min-width:1000px) {
+  .p3d-rewards__grid {
+    grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+
 `;
 
 function ensureStyle(doc) {

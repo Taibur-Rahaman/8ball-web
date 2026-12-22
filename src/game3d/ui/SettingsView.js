@@ -177,6 +177,44 @@ const CSS = `
 }
 .px .p3d-settings__trust { min-height: 44px; }
 .px .p3d-settings__label { white-space: normal; }
+
+/* Step328 BatchE: design toggle/segment lime #c6ff5a (was
+   dark #4f7d18 track), rounded green cards, capped
+   two-column body at landscape/wide. No new controls:
+   Big ball numbers / Shot celebrations / Clock tick have
+   no backing preference (reported, not faked). */
+.px .p3d-settings__switch { width:52px; height:32px;
+  min-height:44px; border-radius:16px; background:#2a352a;
+  border:1px solid #283528; }
+.px .p3d-settings__switch::after { left:4px; width:22px;
+  height:22px; background:#a9b2a2; }
+.px .p3d-settings__switch[aria-checked="true"] {
+  background:#c6ff5a; border-color:#c6ff5a; }
+.px .p3d-settings__switch[aria-checked="true"]::after {
+  left:24px; background:#0a1205; }
+.px .p3d-settings__segment button { clip-path:none;
+  border-radius:12px; min-height:44px; padding:0 14px;
+  background:#0d120d; border:1px solid #283528; }
+.px .p3d-settings__segment button::before { display:none; }
+.px .p3d-settings__segment button[aria-pressed="true"] {
+  background:#c6ff5a; border-color:#c6ff5a; color:#0a1205; }
+.px.p3d-settings .cut { border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+.px.p3d-settings .pbd { width:100%; max-width:1060px;
+  margin:0 auto; }
+.px .p3d-settings__trust { border-radius:14px; min-height:52px; }
+@media (min-width:700px) {
+  .px.p3d-settings .pbd { display:grid; align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; row-gap:12px; }
+  .px.p3d-settings .pbd > .p3d-settings__note,
+  .px.p3d-settings .pbd > .gd2,
+  .px.p3d-settings .pbd > .p3d-settings__status {
+    grid-column:1 / -1; }
+  .px.p3d-settings .pbd > .gd2 {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+}
+
 `;
 
 function ensureStyle(doc) {

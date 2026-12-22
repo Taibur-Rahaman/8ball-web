@@ -101,21 +101,54 @@ const CSS = `
 .p3d-pagenav__item--play .p3d-pagenav__icon { width: 38px; height: 38px; margin-top: -14px; }
 .p3d-pagenav__item--play.p3d-pagenav__item--current { color: #0A1205; }
 .p3d-pagenav__item:focus-visible { outline: 2px solid #C6FF5A; outline-offset: -2px; border-radius: 8px; }
-@media (orientation: landscape) {
+/* Step 328 Batch B: landscape/wide the bar becomes a
+   centred floating dock (design sub-pages carry no
+   full-width tab bar; desktop stretched it edge to
+   edge and it ate ~64px of a 390px-tall landscape).
+   Portrait phone keeps the full-width bar untouched.
+   --p3d-pagenav-clear is the room applyPageNavInset
+   reserves: portrait 90 (70 bar + raised PLAY),
+   dock 80 (56 dock + 8 float + 16 gap). */
+:root { --p3d-pagenav-clear: 90px; }
+@media (orientation: landscape), (min-width: 1000px) {
+    :root { --p3d-pagenav-clear: 80px; }
     .p3d-pagenav {
-        height: calc(50px + env(safe-area-inset-bottom, 0px));
-        padding: 0 60px calc(4px + env(safe-area-inset-bottom, 0px));
+        left: 50%; right: auto;
+        transform: translateX(-50%);
+        width: min(680px, calc(100% - 24px));
+        height: 56px;
+        padding: 0 10px 4px;
+        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        border: 1px solid rgba(198,255,90,0.32);
+        border-radius: 18px;
+        background: linear-gradient(180deg, #161F16 0%, #0D120D 100%);
+        box-shadow: 0 14px 34px rgba(0,0,0,0.55);
     }
-    .p3d-pagenav__item { min-height: 44px; flex-direction: row; gap: 7px; }
+    .p3d-pagenav__item { min-height: 48px; flex-direction: row; gap: 7px;
+        border-radius: 12px; }
+    .p3d-pagenav__icon { width: 26px; height: 26px; }
     .p3d-pagenav__item--play {
-        margin-top: -10px;
-        height: 54px;
-        min-height: 54px;
+        margin-top: 0;
+        height: 48px;
+        min-height: 48px;
         flex-direction: row;
         gap: 8px;
         font-size: 22px;
+        border-radius: 14px;
     }
+    .p3d-pagenav__item--play .p3d-pagenav__icon {
+        width: 30px; height: 30px; margin-top: 0; }
 }
+/* CTA clearance inside an inset page: the page box
+   already ends above the bar/dock, so the ms/mp wraps'
+   own 96px bottom padding double-counted it and pushed
+   CTAs (AvatarBuy BUY-SOON) below the fold. Inside an
+   inset page the wrap keeps a normal 20px foot. */
+.p3d-pagenav-inset .ms-wrap,
+.p3d-pagenav-inset .mp-wrap {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.p3d-pagenav-inset { scroll-padding-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) {
     .p3d-pagenav * { transition: none !important;
         animation: none !important; } }
@@ -135,11 +168,16 @@ const CSS = `
  */
 export function applyPageNavInset(element) {
     if (!element || !element.style) return false;
-    // +20: raised PLAY extends above the bar (portrait
-    // margin-top:-20px); page foot/last row must clear it.
+    // Room the bar/dock needs, per orientation (CSS var
+    // in the sheet above; 90px fallback = portrait bar
+    // 70 + raised PLAY 20, the pre-328 value).
     const room =
-        `calc(${PAGE_NAV_HEIGHT + 20}px + env(safe-area-inset-bottom, 0px))`;
+        `calc(var(--p3d-pagenav-clear, ${PAGE_NAV_HEIGHT + 20}px) + env(safe-area-inset-bottom, 0px))`;
     element.style.bottom = room;
+    if (element.classList &&
+        typeof element.classList.add === "function") {
+        element.classList.add("p3d-pagenav-inset");
+    }
     element.style.height = "auto";
     const first = element.firstElementChild || null;
     if (!first || !first.style) return true;

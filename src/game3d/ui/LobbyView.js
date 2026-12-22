@@ -2226,6 +2226,16 @@ export default class LobbyView {
             el("span", null, "8BallX"));
         const brandLogo = brandLogoImage(
             this.doc, "p3d-home-brand__logo");
+    // Step 328: no-upload logo img shipped src-less (broken
+    // <img> in the live DOM, audit Home x1 / Table x1 of 3).
+    // A transparent placeholder keeps data-brand-slot swap
+    // behaviour: refreshBrandingImages still replaces src
+    // and toggles display when an admin logo exists.
+    if (brandLogo.getAttribute &&
+            !brandLogo.getAttribute("src")) {
+        brandLogo.setAttribute?.("src",
+            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+    }
         brandLogo.style.maxHeight = "34px";
         brandLogo.style.width = "auto";
         brand.append(brandText, brandLogo);

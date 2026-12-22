@@ -251,6 +251,9 @@ export class StreakGoalsView extends BaseView {
         super(options);
         this.options = options;
         this.model = null;
+        if (this.element) {
+            this.element.className += " ms-screen-goals";
+        }
         this.state = "idle";
 
         if (this.doc) {
@@ -427,6 +430,9 @@ export class PrivateLoungeView extends BaseView {
         super(options);
         this.options = options;
         this.challenge = null;
+        if (this.element) {
+            this.element.className += " ms-screen-lounge";
+        }
         this.status = "";
         this._timer = null;
 
@@ -605,6 +611,10 @@ export class PrivateLoungeView extends BaseView {
         const seatRow = this._el("div", "ms-seats");
         const seat = (name, state, ready) => {
             const box = this._el("div", "ms-seat");
+            try {
+                box.appendChild(protoAvatar(
+                    this.doc, null, name, 3.2));
+            } catch { /* initials circle is decoration */ }
             box.append(
                 this._el("span", null, name),
                 this._el("span",
@@ -698,6 +708,9 @@ export class BuyAvatarView extends BaseView {
         super(options);
         this.options = options;
         this.avatarId = null;
+        if (this.element) {
+            this.element.className += " ms-screen-avatarbuy";
+        }
         this.owned = false;
         this.inUse = false;
         this.balanceUnits = null;

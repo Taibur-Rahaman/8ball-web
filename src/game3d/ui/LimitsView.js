@@ -97,6 +97,32 @@ const CSS = `
 .p3d-limits__tag { font:800 10px/1 var(--arena-font-body,system-ui,sans-serif); letter-spacing:.14em;
   text-transform:uppercase; color:var(--arena-gold,#F7D250); border:1px solid rgba(247,210,80,.45);
   padding:4px 7px; }
+
+/* Step328 BatchE: capped, two-column landscape/wide like
+   FinalLimitsL (limit left, time/break right); rounded
+   green cards, lime SAVE. */
+.px .p3d-limits { width:100%; max-width:1060px; margin:0 auto;
+  gap:12px; }
+.px .p3d-limits__card { clip-path:none; border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  padding:14px 16px; }
+.px .p3d-limits__amount, .px .p3d-limits__pending {
+  border-radius:14px; background:#0d120d; }
+.px .p3d-limits__period { border-radius:12px; min-height:44px;
+  display:grid; place-items:center; padding:10px 6px; }
+.px .p3d-limits__period[aria-pressed="true"] {
+  background:#c6ff5a; color:#0a1205; border-color:#c6ff5a; }
+.px .p3d-limits__primary { border-radius:14px; }
+.px .p3d-limits__tag { border-radius:8px; }
+@media (min-width:700px) {
+  .px .p3d-limits { display:grid; align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; row-gap:12px; }
+  .px .p3d-limits > .p3d-limits__title,
+  .px .p3d-limits > .p3d-limits__intro,
+  .px .p3d-limits > .p3d-limits__message { grid-column:1 / -1; }
+}
+
 `;
 
 export function ensureStyle(doc) {

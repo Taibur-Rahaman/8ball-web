@@ -80,6 +80,20 @@ const VENUE_CSS = `
   padding:0 .8em; box-shadow:none; }
 .p3d-mm .pt { flex-wrap:wrap; }
 .p3d-mm .pt .h { white-space:nowrap; }
+/* Step 328 batch D: venues grid centred at desktop width
+   with taller rounded art cards (FinalVenuesL shape). */
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .px .pbd:has(.p3d-vcard){width:min(1240px,100%);
+  margin:0 auto;padding:16px 18px 84px}
+ .px:has(.p3d-vcard) .pt{width:min(1240px,100%);margin:0 auto}
+ .p3d-vcard{min-height:190px;border-radius:18px}
+ .p3d-vcard .b.s{min-height:42px;border-radius:12px;
+  font-size:max(13px,1.35em)}
+}
+@media (min-width:1000px){
+ .p3d-vcard{min-height:230px}
+}
 `;
 function ensureVenueStyle(doc) {
     if (!doc || !doc.head ||

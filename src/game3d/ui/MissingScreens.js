@@ -344,6 +344,9 @@ export class LossCareView extends BaseView {
         super(options);
         this.options = options;
         this.model = null;
+        if (this.element) {
+            this.element.className += " ms-screen-loss";
+        }
 
         if (this.doc) {
             this._render();
@@ -412,7 +415,8 @@ export class LossCareView extends BaseView {
         grid.appendChild(care);
         this.wrap.appendChild(grid);
 
-        const actions = this._el("div", "ms-actions");
+        const actions = this._el("div",
+            "ms-actions ms-actions--care");
         actions.appendChild(this._button(
             "Free practice", "ms-btn--lime",
             () => this.options.onPractice?.(),
@@ -433,7 +437,8 @@ export class LossCareView extends BaseView {
                 "Practice stays open."));
         this.wrap.appendChild(actions);
 
-        const next = this._el("div", "ms-actions");
+        const next = this._el("div",
+            "ms-actions ms-actions--next");
         const rematch = this._button(
             Number.isFinite(m.entryFeeUnits) &&
             m.entryFeeUnits > 0
@@ -458,7 +463,7 @@ export class LossCareView extends BaseView {
                         { sign: true })}`
                     : "")
             : "Today's totals are not available yet.";
-        const foot = this._el("div", "ms-row");
+        const foot = this._el("div", "ms-row ms-loss-foot");
         foot.append(
             this._el("span", "ms-label", todayText),
             this._button("Set a limit", "",

@@ -21,6 +21,30 @@
 
 export const INSTALL_SNOOZE_DAYS = 14;
 
+/* Step328 BatchE: screen-scoped card sizing (the base
+   .p3d-install rules live in the shared arena theme):
+   capped width, rounded green, lime INSTALL. */
+const INSTALL_STYLE_ID = "p3d-install-batch-e";
+const INSTALL_CSS = `
+.p3d-install { width:100%; max-width:560px; margin:0 auto;
+  box-sizing:border-box; border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; padding:14px 16px; }
+.p3d-install__go { border-radius:12px; min-height:44px;
+  background:#c6ff5a; color:#0a1205; border:0;
+  font-weight:800; padding:0 18px; cursor:pointer; }
+.p3d-install__close { min-width:44px; min-height:44px; }
+`;
+function ensureInstallStyle(doc) {
+    if (!doc || typeof doc.getElementById !== "function" ||
+        typeof doc.createElement !== "function" ||
+        doc.getElementById(INSTALL_STYLE_ID)) return;
+    const style = doc.createElement("style");
+    style.id = INSTALL_STYLE_ID;
+    style.textContent = INSTALL_CSS;
+    (doc.head || doc.documentElement)?.appendChild?.(style);
+}
+
 const SNOOZE_KEY = "arena.install.snoozedAt";
 const INSTALLED_KEY = "arena.install.installed";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -201,6 +225,7 @@ export default class InstallPrompt {
 
     _build() {
 
+        ensureInstallStyle(this.doc);
         const card = this._el("div", "p3d-install");
         card.setAttribute?.("role", "region");
         card.setAttribute?.("aria-label", "Install the app");

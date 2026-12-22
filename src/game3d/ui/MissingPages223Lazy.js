@@ -114,7 +114,7 @@ export class DailySpinView extends BasePage {
             "Season XP and cosmetics. Never USDT, " +
             "never a purchase.");
 
-        const grid = this._el("div", "mp-grid");
+        const grid = this._el("div", "mp-grid mp-grid--spin");
 
         const wheelCard = this._card("mp-card--lime");
         const wheel = this._el("div", "mp-wheel");
@@ -126,7 +126,7 @@ export class DailySpinView extends BasePage {
         wheelCard.append(
             wheel,
             this._el("span", "mp-tag mp-tag--gold", "NOT LIVE YET"),
-            this._el("p", "mp-sub",
+            this._el("p", "mp-sub mp-spin-sub",
                 "The daily spin is not live yet and nothing " +
                 "is paid out here. It will open when its " +
                 "prizes are set."));
@@ -257,10 +257,12 @@ export class PracticeView extends BasePage {
         this._head("Practice", "VS THE MODEL",
             "Free · Unranked · 30 s per shot");
 
-        const grid = this._el("div", "mp-grid");
+        const grid = this._el("div",
+            "mp-grid mp-grid--practice");
 
         const main = this._el("div", "mp-actions");
-        const hero = this._card("mp-card--lime");
+        const hero = this._card(
+            "mp-card--lime mp-practice-hero");
         const robot = this._img(
             "robot-practice-cpu", "mp-robot");
         if (robot) hero.appendChild(robot);
@@ -271,7 +273,7 @@ export class PracticeView extends BasePage {
                 "The model never plays in money matches."));
         main.appendChild(hero);
 
-        const levelsCard = this._card();
+        const levelsCard = this._card("mp-practice-levels");
         levelsCard.appendChild(
             this._el("span", "mp-kicker", "Choose a level"));
         const group = this._el("div", "mp-actions");
@@ -305,7 +307,7 @@ export class PracticeView extends BasePage {
         }
         levelsCard.append(
             group,
-            this._el("p", "mp-note",
+            this._el("p", "mp-note mp-practice-note",
                 "Same table, same rules and the same " +
                 "30-second clock as a paid match. Call " +
                 "your pocket once the groups are set."));
@@ -313,23 +315,25 @@ export class PracticeView extends BasePage {
         grid.appendChild(main);
 
         const side = this._el("div", "mp-actions");
-        const fixed = this._card();
+        const fixed = this._card("mp-practice-fixed");
         fixed.append(
             this._switchRow("Shot clock",
                 "30 seconds, same as real matches"),
             this._switchRow("Long aim guide",
                 "Practice only"));
         side.appendChild(fixed);
-        side.appendChild(this._button(
-            "Play practice online", "",
+        const onlineBtn = this._button(
+            "Play practice online", "mp-practice-online",
             () => this.options.onPracticeQueue?.(),
-            "Free tables against real players · Free"));
-        side.appendChild(this._button(
-            "Start practice ›", "mp-btn--lime",
-            () => this.options.onStart?.(this.levelId)));
-        side.appendChild(this._button(
-            "Coach and drills", "",
-            () => this.options.onCoach?.()));
+            "Free tables against real players · Free");
+        const startBtn = this._button(
+            "Start practice ›",
+            "mp-btn--lime mp-practice-start",
+            () => this.options.onStart?.(this.levelId));
+        const coachBtn = this._button(
+            "Coach and drills", "mp-practice-coach",
+            () => this.options.onCoach?.());
+        side.append(onlineBtn, startBtn, coachBtn);
         grid.appendChild(side);
 
         this.wrap.appendChild(grid);

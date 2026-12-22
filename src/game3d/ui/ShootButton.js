@@ -133,6 +133,12 @@ const CSS = `
         max-width: calc(100vw - 132px);
     }
 }
+
+/* ---- FINAL MATCH (Batch F, Sir 22 Dec): rounded lime pill,
+   no cut corner. Position unchanged. ---- */
+.p3d-shoot.px{clip-path:none;border-radius:999px;background:linear-gradient(180deg,#d8ff8a,#C6FF5A 55%,#9BE22D);box-shadow:0 10px 24px rgba(198,255,90,.28),0 8px 18px rgba(0,0,0,.45)}
+.p3d-shoot.px:active{background:linear-gradient(180deg,#d8ff8a,#C6FF5A 55%,#9BE22D)}
+
 `;
 
 function ensureStyle(doc) {

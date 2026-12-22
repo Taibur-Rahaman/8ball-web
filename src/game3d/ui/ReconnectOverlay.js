@@ -84,7 +84,26 @@ export class ReconnectOverlay {
         }
 
         const card = pel(doc, "div", "cut dlg pad c");
-        const status = pel(doc, "div", "c ce");
+        // Step328 BatchE: design spinner (self) + wifi icon
+        // and progress bar (opponent). Decorative only.
+        this.spinnerEl = pel(doc, "div",
+            "p3d-trust__spinner");
+        this.spinnerEl.setAttribute("aria-hidden", "true");
+        card.appendChild(this.spinnerEl);
+        this.wifiEl = pel(doc, "span", "p3d-trust__wifi");
+        this.wifiEl.setAttribute("aria-hidden", "true");
+        this.wifiEl.innerHTML =
+            '<svg width="26" height="26" viewBox="0 0 24 24" ' +
+            'fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round">' +
+            '<path d="M5 12.5a10 10 0 0 1 14 0"/>' +
+            '<path d="M8.5 16a5 5 0 0 1 7 0"/>' +
+            '<circle cx="12" cy="19.5" r="1" ' +
+            'fill="currentColor" stroke="none"/>' +
+            '<path d="M3 3l18 18"/></svg>';
+        card.appendChild(this.wifiEl);
+        const status = pel(doc, "div",
+            "c ce p3d-trust__status");
         status.setAttribute("aria-live", "polite");
         this.titleEl = pel(doc, "div",
             "h p3d-trust__reconnect-title", "RECONNECTING");
@@ -95,7 +114,8 @@ export class ReconnectOverlay {
         card.appendChild(status);
 
         // Only rendered when a real deadline was handed in.
-        const countdownRow = pel(doc, "div", "r ce");
+        const countdownRow = pel(doc, "div",
+            "r ce p3d-trust__count-row");
         this.countdownEl = pel(doc, "div",
             "p3d-trust__countdown", "");
         this.countdownEl.setAttribute("aria-hidden", "true");
@@ -107,6 +127,13 @@ export class ReconnectOverlay {
         countdownRow.style.display = "none";
         this.countdownRowEl = countdownRow;
         card.appendChild(countdownRow);
+        this.progressEl = pel(doc, "div",
+            "p3d-trust__progress");
+        this.progressEl.setAttribute("aria-hidden", "true");
+        this.progressFillEl = pel(doc, "i",
+            "p3d-trust__progress-fill");
+        this.progressEl.appendChild(this.progressFillEl);
+        card.appendChild(this.progressEl);
 
         this.linesEl = pel(doc, "div",
             "c p3d-trust__reconnect-lines");
@@ -263,6 +290,12 @@ export class ReconnectOverlay {
         const seconds = Math.max(0,
             Math.ceil((this.deadline - this.now()) / 1000));
         this.countdownEl.textContent = `${seconds} s`;
+        if (this.progressFillEl) {
+            const share = Math.max(0, Math.min(1,
+                seconds / RECONNECT_WINDOW_SECONDS));
+            this.progressFillEl.style.width =
+                `${Math.round(share * 100)}%`;
+        }
     }
 
     _stopTimer() {

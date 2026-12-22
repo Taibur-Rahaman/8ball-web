@@ -29,6 +29,91 @@ import {
 
 const TABS = Object.freeze(["Cues", "Skins", "Badges", "Avatars"]);
 
+const STYLE_ID = "pool3d-shop-style";
+
+/* Step 328 Batch C: design density for Shop/Avatars - 4-column
+   84x106 avatar tiles (was 2-col ~172x150), compact DEPOSIT SOON
+   banner and BUY-SOON strip with scroll room so it never sits
+   behind the tab bar, rounded green-black, lime #c6ff5a, capped
+   width on desktop (phone-landscape design, no stretched rows).
+   Screen-scoped (.b328-shop); prices/ownership untouched. */
+const CSS = `
+.px.b328-shop .pbd { gap:10px; padding:12px 14px 32px; }
+.px.b328-shop .pbd > .cut.gd { padding:9px 12px; border-radius:14px;
+    clip-path:none; background:#141b11;
+    border:1px solid rgba(247,210,80,.4); gap:10px; }
+.px.b328-shop .pbd > .cut.gd::before { display:none; }
+.px.b328-shop .pbd > .cut.gd .h { font-size:16px; color:#f7d250; }
+.px.b328-shop .pbd > .cut.gd .t { font-size:12.5px; line-height:1.35; }
+.px.b328-shop .pn.on { gap:9px; }
+.px.b328-shop .pn .t.m { font-size:12.5px; line-height:1.35; margin:0; }
+.px.b328-shop .sec .h { font-size:14px; letter-spacing:.09em; }
+.px.b328-shop .pn > .cut.on, .px.b328-shop .pn > .cut.pad.r {
+    padding:10px 12px; border-radius:16px; clip-path:none;
+    background:#141b11; border:1px solid rgba(237,239,232,.1);
+    gap:12px; align-items:center; }
+.px.b328-shop .pn > .cut.on { border-color:rgba(198,255,90,.45);
+    background:#18220f; }
+.px.b328-shop .pn > .cut::before { display:none; }
+.px.b328-shop .pn > .cut .h { font-size:17px; }
+.px.b328-shop .pn > .cut .lb { font-size:11px; }
+.px.b328-shop .pn > .cut .t { font-size:12.5px; line-height:1.35; }
+.px.b328-shop .pn > .cut .avw { width:54px; height:54px; }
+.px.b328-shop .pn > .cut .b.s { min-height:44px; padding:0 16px;
+    font-size:13px; border-radius:11px; clip-path:none; flex:none;
+    color:#0b0f05; background:#c6ff5a; border:1px solid #c6ff5a; }
+.px.b328-shop .pn > .cut .b.s::before { display:none; }
+/* Avatar / badge / skin tiles: design 4-col 84x106. */
+.px.b328-shop .pn > .gd2 { display:grid; gap:8px;
+    grid-template-columns:repeat(4, minmax(0,1fr)); }
+.px.b328-shop .pn > .gd2 > .cut { height:106px; padding:8px 4px;
+    border-radius:14px; clip-path:none; background:#141b11;
+    border:1px solid rgba(237,239,232,.09); gap:5px;
+    justify-content:center; overflow:hidden; }
+.px.b328-shop .pn > .gd2 > .cut::before { display:none; }
+.px.b328-shop .pn > .gd2 > .cut.on { border-color:rgba(198,255,90,.6);
+    background:#18220f; }
+.px.b328-shop .pn > .gd2 .avw { width:46px; height:46px; padding:0; }
+.px.b328-shop .pn > .gd2 .h { font-size:13px; }
+.px.b328-shop .pn > .gd2 .t { font-size:11.5px; line-height:1.2;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    max-width:100%; }
+.px.b328-shop .pn > .gd2 .tg { height:19px; padding:0 6px;
+    border-radius:999px; font-size:9.5px; }
+.px.b328-shop .pn > .gd2 .i { width:42px; height:42px; }
+.px.b328-shop .pn > .gd2 .b.s { min-height:34px; padding:0 10px;
+    font-size:12px; border-radius:9px; clip-path:none; }
+.px.b328-shop .lst .li { min-height:48px; padding:7px 10px;
+    border-radius:12px; background:#141b11; font-size:13px; }
+@media (min-width:700px) {
+    .px.b328-shop .pbd { width:100%; max-width:980px;
+        margin-inline:auto; padding:14px 18px 32px; }
+    .px.b328-shop .pn > .gd2 {
+        grid-template-columns:repeat(auto-fill, 92px);
+        justify-content:start; }
+    .px.b328-shop .pn > .cut.on, .px.b328-shop .pn > .cut.pad.r {
+        max-width:640px; }
+}
+@media (min-width:700px) and (max-height:560px) {
+    .px.b328-shop .pbd { gap:7px; padding-top:9px; }
+    .px.b328-shop .pbd > .cut.gd { padding:6px 11px; }
+    .px.b328-shop .pbd > .cut.gd .t { white-space:nowrap;
+        overflow:hidden; text-overflow:ellipsis; }
+    .px.b328-shop .pn.on { gap:7px; }
+    .px.b328-shop .pn > .t.m { display:none; }
+    .px.b328-shop .pn > .cut.on { padding:7px 11px; }
+    .px.b328-shop .pn > .cut .avw { width:42px; height:42px; }
+}
+`;
+
+function ensureStyle(doc) {
+    if (!doc || !doc.head || doc.getElementById(STYLE_ID)) return;
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    doc.head.appendChild(style);
+}
+
 export default class ShopView {
 
     /**
@@ -92,6 +177,7 @@ export default class ShopView {
     }
 
     _build() {
+        ensureStyle(this.doc);
         const el = (t, c, x) => this._el(t, c, x);
         this._page = protoPage(this.doc, {
             title: "Shop",
@@ -105,6 +191,12 @@ export default class ShopView {
                 ? () => this.onNavigate("wallet") : null
         });
         this.element = this._page.root;
+        if (this.element.classList &&
+                typeof this.element.classList.add === "function") {
+            this.element.classList.add("b328-shop");
+        } else {
+            this.element.className += " b328-shop";
+        }
         this.backButton = this._page.backButton;
         this.usdtEl = this._page.usdtText;
         this.coinsEl = this._page.coinsText;

@@ -170,6 +170,20 @@ const MM_CSS = `
 .p3d-mm-fly.r { right:-3.4em; animation-name:p3d-mm-flyr; }
 .p3d-mm .pt { flex-wrap:wrap; }
 .p3d-mm .pt .h { white-space:nowrap; }
+/* Step 328 batch D: Search/Vs centred max-width column at
+   landscape/wide instead of full-bleed stretch, rounded
+   green cards, floored cancel type. */
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .px.p3d-mm .pbd{width:min(980px,100%);margin:0 auto;
+  padding:14px 18px 84px}
+ .px.p3d-mm .pt{width:min(980px,100%);margin:0 auto}
+ .px.p3d-mm .cut{clip-path:none;border-radius:18px;
+  background:linear-gradient(180deg,#20291a,#0d120d)}
+ .px.p3d-mm .b{border-radius:14px;clip-path:none;
+  font-size:max(14px,1.6em);min-height:48px}
+ .px.p3d-mm .t{font-size:max(13px,1.3em)}
+}
 @keyframes p3d-mm-fly {
     from { transform:translate(0,1.6em) scale(.7); opacity:0; }
     35% { opacity:1; }
