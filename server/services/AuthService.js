@@ -1,8 +1,8 @@
 import crypto from "crypto";
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import pool from "../config/database.js";
+import { passwordHashGate } from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
 
@@ -329,7 +329,9 @@ export default class AuthService {
 
         }
 
-        const passwordHash = await bcrypt.hash(
+        // Step 304: through the shared password-hash gate
+        // (bounded concurrency + queue, shed as SERVER_BUSY).
+        const passwordHash = await passwordHashGate.hash(
             password,
             BCRYPT_ROUNDS
         );
@@ -502,7 +504,11 @@ export default class AuthService {
             user?.password_hash ||
             "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinva";
 
-        const passwordValid = await bcrypt.compare(
+        // Step 304: through the shared password-hash gate.
+        // Admission depends only on global load, so a shed
+        // (SERVER_BUSY) is identical for a real account, a
+        // wrong password and a name that does not exist.
+        const passwordValid = await passwordHashGate.compare(
             password,
             hash
         );

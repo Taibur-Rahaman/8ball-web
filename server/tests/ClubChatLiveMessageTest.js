@@ -407,6 +407,7 @@ section("source: wiring, clients, no migration");
     const clubNotifier = read("server/net/clubChatNotifier.js");
     const clubsView = read("src/game3d/ui/ClubsView.js");
     const drawer = read("src/game3d/ui/ChatDrawer.js");
+    const drawerTabs = read("src/game3d/ui/ChatDrawerTabs.js");
 
     check("S1 server.js wires membership + the Global " +
         "block predicate into the club notifier",
@@ -422,11 +423,17 @@ section("source: wiring, clients, no migration");
             "{ authorUserId: req.userId }"));
     check("S3 the notifier emits clubChat:message",
         clubNotifier.includes('"clubChat:message"'));
+    // Re-baselined 2026-12-22 (Step 279): Step 277 split the
+    // drawer tabs behind the eager ChatDrawer shell, moving the
+    // clubChat:message listener verbatim to ChatDrawerTabs.js.
+    // S4 now pins the listener there; the no-innerHTML guard is
+    // kept on all three files (strengthened, not loosened).
     check("S4 both clients listen, text only",
         clubsView.includes('"clubChat:message"') &&
-        drawer.includes('"clubChat:message"') &&
+        drawerTabs.includes('"clubChat:message"') &&
         !clubsView.includes("innerHTML") &&
-        !drawer.includes("innerHTML"));
+        !drawer.includes("innerHTML") &&
+        !drawerTabs.includes("innerHTML"));
     check("S5 no new migration was added for this",
         !fs.readdirSync(path.join(REPO_ROOT,
             "database/migrations"))

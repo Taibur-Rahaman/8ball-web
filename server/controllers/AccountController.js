@@ -38,7 +38,9 @@ const STATUS = Object.freeze({
     [RECOVERY_ERROR.CODE_EXPIRED]: 400,
     [RECOVERY_ERROR.CODE_WRONG]: 400,
     [RECOVERY_ERROR.CODE_LOCKED]: 400,
-    [RECOVERY_ERROR.EMAIL_UNAVAILABLE]: 409
+    [RECOVERY_ERROR.EMAIL_UNAVAILABLE]: 409,
+    // Step 304: password-hash gate shed; link unspent.
+    [RECOVERY_ERROR.SERVER_BUSY]: 503
 });
 
 function field(req, name) {
@@ -48,7 +50,8 @@ function field(req, name) {
 
 function refuse(res, outcome) {
     const { success: _s, reason, ...extra } = outcome;
-    if (reason === RECOVERY_ERROR.RESEND_TOO_SOON &&
+    if ((reason === RECOVERY_ERROR.RESEND_TOO_SOON ||
+            reason === RECOVERY_ERROR.SERVER_BUSY) &&
         Number.isInteger(extra.retryAfterSeconds)) {
         res.set("Retry-After", String(extra.retryAfterSeconds));
     }

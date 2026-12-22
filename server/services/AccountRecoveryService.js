@@ -1,7 +1,9 @@
 import crypto from "crypto";
-import bcrypt from "bcryptjs";
 
 import pool from "../config/database.js";
+import {
+    passwordHashGate, isPasswordHashBusy
+} from "./PasswordHashGate.js";
 import { ACCESS_TOKEN_SECRET, BCRYPT_ROUNDS } from "../config/auth.js";
 import { defaultMailer, resetLink, templates } from "../mail/Mailer.js";
 
@@ -92,7 +94,12 @@ export const RECOVERY_ERROR = Object.freeze({
     CODE_EXPIRED: "CODE_EXPIRED",
     CODE_WRONG: "CODE_WRONG",
     CODE_LOCKED: "CODE_LOCKED",
-    EMAIL_UNAVAILABLE: "EMAIL_UNAVAILABLE"
+    EMAIL_UNAVAILABLE: "EMAIL_UNAVAILABLE",
+    // Step 304: the password-hash gate shed the compare/hash
+    // under load. The reset link is NOT spent; the player
+    // retries after Retry-After. Same answer whatever the
+    // account, so it leaks nothing about existence.
+    SERVER_BUSY: "SERVER_BUSY"
 });
 
 /** The rules a new password is held to, by id. */
@@ -386,8 +393,10 @@ export async function resetPassword(token, password, {
     db = pool,
     mailer = defaultMailer(),
     now = new Date(),
-    hash = (text) => bcrypt.hash(text, BCRYPT_ROUNDS),
-    compare = (text, digest) => bcrypt.compare(text, digest),
+    // Step 304: defaults run through the shared password-hash
+    // gate; injected doubles (tests) bypass it unchanged.
+    hash = (text) => passwordHashGate.hash(text, BCRYPT_ROUNDS),
+    compare = (text, digest) => passwordHashGate.compare(text, digest),
     log = warn
 } = {}) {
 
@@ -423,21 +432,39 @@ export async function resetPassword(token, password, {
     let samePassword = false;
     let digest = null;
 
-    if (seenLink && !seenLink.used_at &&
-        time(seenLink.expires_at) > now.getTime()) {
+    try {
 
-        seenUser = (await db.query(
-            `SELECT id, email, password_hash, status FROM users
-             WHERE id = $1`,
-            [seenLink.user_id])).rows[0] || null;
+        if (seenLink && !seenLink.used_at &&
+            time(seenLink.expires_at) > now.getTime()) {
 
-        if (seenUser && seenUser.status === "ACTIVE") {
-            samePassword = await compare(
-                password, seenUser.password_hash);
-            if (!samePassword) {
-                digest = await hash(password);
+            seenUser = (await db.query(
+                `SELECT id, email, password_hash, status FROM users
+                 WHERE id = $1`,
+                [seenLink.user_id])).rows[0] || null;
+
+            if (seenUser && seenUser.status === "ACTIVE") {
+                samePassword = await compare(
+                    password, seenUser.password_hash);
+                if (!samePassword) {
+                    digest = await hash(password);
+                }
             }
+
         }
+
+    } catch (error) {
+
+        // Step 304: shed by the password-hash gate before any
+        // transaction opened, so the link is unspent and the
+        // player can retry it after Retry-After.
+        if (isPasswordHashBusy(error)) {
+            return {
+                success: false,
+                reason: RECOVERY_ERROR.SERVER_BUSY,
+                retryAfterSeconds: error.retryAfterSeconds
+            };
+        }
+        throw error;
 
     }
 
@@ -545,8 +572,8 @@ export async function resetPassword(token, password, {
 export async function adminSetPassword(userId, password, {
     db = pool,
     now = new Date(),
-    hash = (text) => bcrypt.hash(text, BCRYPT_ROUNDS),
-    compare = (text, digest) => bcrypt.compare(text, digest)
+    hash = (text) => passwordHashGate.hash(text, BCRYPT_ROUNDS),
+    compare = (text, digest) => passwordHashGate.compare(text, digest)
 } = {}) {
     const problems = passwordProblems(password);
     if (problems.length > 0) {
@@ -563,11 +590,24 @@ export async function adminSetPassword(userId, password, {
          WHERE id = $1`, [userId])).rows[0] || null;
     let samePassword = false;
     let digest = null;
-    if (seenUser && seenUser.status === "ACTIVE") {
-        samePassword = await compare(password, seenUser.password_hash);
-        if (!samePassword) {
-            digest = await hash(password);
+    try {
+        if (seenUser && seenUser.status === "ACTIVE") {
+            samePassword = await compare(password, seenUser.password_hash);
+            if (!samePassword) {
+                digest = await hash(password);
+            }
         }
+    } catch (error) {
+        // Step 304: shed by the password-hash gate; nothing
+        // was written, the operator retries.
+        if (isPasswordHashBusy(error)) {
+            return {
+                success: false,
+                reason: RECOVERY_ERROR.SERVER_BUSY,
+                retryAfterSeconds: error.retryAfterSeconds
+            };
+        }
+        throw error;
     }
     return inTransaction(db, async (client) => {
         const user = (await client.query(

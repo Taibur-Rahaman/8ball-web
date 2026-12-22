@@ -10,12 +10,14 @@
 //                from a cache, so a player can never be shown an old
 //                build (or an old balance) after a deploy. Only when
 //                the network fails is the offline page shown.
-//   /assets/     the build's own files. Their names carry a content
-//                hash, so a cached copy is always the right one:
-//                served from the cache when there, cached on first
-//                use otherwise. The cache is capped.
-//   /sounds/,    the same.
-//   /icons/
+//   /assets/     the build's own hashed files: a cached copy is
+//                always the right one, served cache-first.
+//   design art,  /assets/design/, /sounds/ and /icons/ carry
+//   sounds,      STABLE names (Step 223E): cache-first forever
+//   icons        meant a replaced image never arrived. These
+//                are stale-while-revalidate - instant from cache,
+//                refreshed in the background for next time.
+//                The cache is capped either way.
 //   everything   left alone - no respondWith at all, so the browser
 //   else         does exactly what it did before this file existed.
 //                That includes every /api and /socket.io request,
@@ -68,8 +70,13 @@ function routeFor(request, origin) {
         return "page";
     }
 
-    if (path.startsWith("/assets/") || path.startsWith("/sounds/") ||
+    if (path.startsWith("/assets/design/") ||
+        path.startsWith("/sounds/") ||
         path.startsWith("/icons/")) {
+        return "asset-revalidate";
+    }
+
+    if (path.startsWith("/assets/")) {
         return "asset";
     }
 
@@ -103,6 +110,32 @@ async function trim(cache) {
     for (let i = 0; i < keys.length - MAX_ASSETS; i += 1) {
         await cache.delete(keys[i]);
     }
+
+}
+
+async function assetRevalidate(event) {
+
+    const request = event.request;
+    const cache = await caches.open(ASSET_CACHE);
+    const hit = await cache.match(request);
+
+    const refresh = fetch(request).then(async (response) => {
+        if (response && response.status === 200 &&
+                response.type === "basic") {
+            await cache.put(request, response.clone());
+            await trim(cache);
+        }
+        return response;
+    });
+
+    if (hit) {
+        // Serve now, refresh for next time; a failed refresh
+        // keeps the cached copy and stays silent.
+        event.waitUntil(refresh.catch(() => {}));
+        return hit;
+    }
+
+    return refresh;
 
 }
 
@@ -163,6 +196,8 @@ self.addEventListener("fetch", (event) => {
         event.respondWith(pageFromNetwork(event));
     } else if (route === "asset") {
         event.respondWith(assetFromCache(event.request));
+    } else if (route === "asset-revalidate") {
+        event.respondWith(assetRevalidate(event));
     }
 
 });

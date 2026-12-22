@@ -7,15 +7,18 @@
     on notched phones; the CSS already reads env(safe-area-inset-*)
     to keep controls clear of the cutout.
 
-    maximum-scale=1 stops the double-tap/pinch zoom that otherwise
-    fires mid-shot while aiming. user-scalable is deliberately NOT
-    set to "no": pinch-zoom stays available for accessibility, it
-    just no longer zooms past 1x on a tap.
+    No maximum-scale / user-scalable lock (Step 223E): capping
+    scale at 1 blocked pinch-zoom for low-vision players on
+    Android Chrome, whatever the old comment claimed. Double-tap
+    zoom mid-shot is prevented by touch-action instead
+    (src/style.css: manipulation on controls, none on canvas).
   -->
   <meta
     name="viewport"
-    content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
+  <meta name="description"
+    content="8BALLX - 1v1 8-ball pool matches and knockouts, plus free practice against the computer." />
   <meta name="theme-color" content="#0a0d10" />
   <meta name="mobile-web-app-capable" content="yes" />
   <!--
@@ -44,6 +47,12 @@
 
 <body>
   <div id="app"></div>
+  <noscript>
+    <p style="color:#EDEFE8;background:#0a0d10;font-family:system-ui,sans-serif;padding:24px">
+      8BALLX needs JavaScript to run the game. Please enable
+      JavaScript and reload.
+    </p>
+  </noscript>
   <script type="module" src="/src/game3d/main3d.js"></script>
 </body>
 </html>

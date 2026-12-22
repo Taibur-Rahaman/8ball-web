@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
+    "lightningcss": "^1.33.0",
     "vite": "^8.2.0"
   },
   "dependencies": {
@@ -27,7 +28,7 @@
     "@fontsource/barlow": "^5.2.6",
     "@fontsource/barlow-condensed": "^5.2.6",
     "@fontsource/jetbrains-mono": "^5.2.6",
-    "bcryptjs": "^3.0.2",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",

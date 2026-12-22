@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 
 import pool from "../server/config/database.js";
 import { BCRYPT_ROUNDS } from "../server/config/auth.js";

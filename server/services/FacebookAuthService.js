@@ -1,8 +1,10 @@
 import crypto from "crypto";
-import bcrypt from "bcryptjs";
 
 import pool from "../config/database.js";
 import AuthService from "./AuthService.js";
+import {
+    passwordHashGate, isPasswordHashBusy
+} from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
 import FriendshipService, { FACEBOOK_ID_PATTERN } from "./FriendshipService.js";
@@ -345,7 +347,24 @@ export default class FacebookAuthService {
         // No usable password: a random one nobody knows. The player
         // can set one later through "forgot password" if they gave
         // Facebook's email, or keep using Facebook.
-        const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
+        // Step 304: placeholder hash through the shared
+        // password-hash gate. A shed creates nothing and
+        // answers SERVER_BUSY (the route still redirects
+        // "failed", as for any refused sign-in).
+        let passwordHash;
+        try {
+            passwordHash = await passwordHashGate.hash(
+                crypto.randomBytes(32).toString("hex"), 10);
+        } catch (error) {
+            if (isPasswordHashBusy(error)) {
+                return {
+                    ok: false,
+                    error: "SERVER_BUSY",
+                    retryAfterSeconds: error.retryAfterSeconds
+                };
+            }
+            throw error;
+        }
 
         for (let attempt = 0; attempt < 6; attempt += 1) {
 

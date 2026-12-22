@@ -1,6 +1,6 @@
 import { test, expect, chromium } from "@playwright/test";
 
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 
 // The scratch-only pool factory. It re-runs assertNotProduction()
 // on the database name before handing back a connection, so this

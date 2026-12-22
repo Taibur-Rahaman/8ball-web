@@ -26,7 +26,7 @@ import "dotenv/config";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 
 import {
     assertNotProduction,

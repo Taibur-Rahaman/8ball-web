@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 
 // CP636 single-page experiment: player B is a plain socket client.
 import { io as ioClient } from "socket.io-client";

@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import net from "node:net";
 
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { io as ioClient } from "socket.io-client";
 
 import {

@@ -1,4 +1,7 @@
 import AuthService from "../services/AuthService.js";
+import {
+    isPasswordHashBusy, passwordHashBusyResponse
+} from "../services/PasswordHashGate.js";
 
 import {
     REFRESH_COOKIE,
@@ -30,6 +33,20 @@ function requestContext(req) {
         userAgent: req.get("user-agent") || null,
         ipAddress: req.ip || null
     };
+
+}
+
+/**
+ * Step 304: the password-hash gate shed this register/login
+ * under load. One fixed 503 shape + Retry-After, identical
+ * whether the account exists or not — never a 401 (wrong
+ * password) and never counted as one by the login throttle.
+ */
+function sendBusy(res, error) {
+
+    const busy = passwordHashBusyResponse(error);
+    res.setHeader("Retry-After", String(busy.retryAfterSeconds));
+    return res.status(busy.status).json(busy.body);
 
 }
 
@@ -141,6 +158,10 @@ export default class AuthController {
 
         } catch (error) {
 
+            if (isPasswordHashBusy(error)) {
+                return sendBusy(res, error);
+            }
+
             return res.status(400).json({
                 success: false,
                 message: error.message
@@ -171,6 +192,10 @@ export default class AuthController {
             return sendSession(res, result);
 
         } catch (error) {
+
+            if (isPasswordHashBusy(error)) {
+                return sendBusy(res, error);
+            }
 
             // 401 rather than 400: the request was well-formed,
             // the credentials were not accepted.
