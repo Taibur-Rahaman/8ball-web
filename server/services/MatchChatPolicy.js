@@ -1,45 +1,50 @@
 // ============================================================
-// MATCH CHAT POLICY (Wave24-A, 2026-12-17)
+// MATCH CHAT POLICY (Batch G, Sir 2026-12-22)
 // ============================================================
 //
-// Server authority for in-match free typing: only against an
-// accepted friend or a clubmate (Sir's rule). Phrase/emoji
-// quick chat (pool:emote) is unchanged for everyone seated
-// or watching. This module only answers the relation
-// question; the socket handler in server.js owns seating,
-// cooldown and content validation (ChatService.validateBody,
-// so links/wallets/profanity rules match World chat).
+// Server authority for in-match chat: preset phrase + emoji
+// ids ONLY (shared/constants/Emotes.js), whoever the opponent
+// is - friend, clubmate or stranger, seated or watching. No
+// custom/free-text message during a game. This supersedes the
+// Wave24-A (17 Dec) friend/clubmate typing exception, so the
+// relation query that fed it is gone: relation no longer
+// grants anything at the table.
+//
+// Friend DMs, club chat and World chat OUTSIDE a match are
+// separate services (DirectMessageService, ClubService,
+// ChatService) and keep free typing unchanged.
+//
+// The socket handlers in server.js own seating/watching and
+// the cooldown; this module owns the preset-only verdict so
+// it can be unit-tested without binding a port.
 
-import { matchFreeTextAllowed } from "../../shared/constants/Emotes.js";
+import {
+    matchFreeTextAllowed,
+    MATCH_CHAT_REJECTED_REASON,
+    MATCH_CHAT_REJECTED_MESSAGE
+} from "../../shared/constants/Emotes.js";
 
 export { matchFreeTextAllowed };
 
-/**
- * Are a and b accepted friends or members of the same club?
- * One parameterised query; ids come from the verified socket
- * and the match roster, never from a client payload.
- */
-export async function areMatchChatRelated(db, a, b) {
-    if (!db || !a || !b || a === b) {
-        return { isFriend: false, isClubmate: false };
+/** The clean error a typed in-match message gets back. */
+export const MATCH_CHAT_REJECTION = Object.freeze({
+    reason: MATCH_CHAT_REJECTED_REASON,
+    message: MATCH_CHAT_REJECTED_MESSAGE
+});
+
+// Fields a client might smuggle typed words in under. A preset
+// payload is { matchId, id } and nothing else; any of these
+// carrying a value makes the whole payload a typed message,
+// even alongside a valid preset id.
+const FREE_TEXT_FIELDS = Object.freeze(["text", "message", "body"]);
+
+/** Does this payload carry typed words, under any field name? */
+export function matchChatHasFreeText(data) {
+    if (!data || typeof data !== "object") {
+        return false;
     }
-    const { rows } = await db.query(
-        `SELECT
-           EXISTS (SELECT 1 FROM friendships
-                    WHERE status = 'ACCEPTED'
-                      AND ((requester_id = $1 AND addressee_id = $2)
-                        OR (requester_id = $2 AND addressee_id = $1))
-                  ) AS is_friend,
-           EXISTS (SELECT 1 FROM club_members m1
-                     JOIN club_members m2
-                       ON m2.club_id = m1.club_id
-                    WHERE m1.user_id = $1 AND m2.user_id = $2
-                  ) AS is_clubmate`,
-        [a, b]
-    );
-    const row = rows[0] || {};
-    return {
-        isFriend: row.is_friend === true,
-        isClubmate: row.is_clubmate === true
-    };
+    return FREE_TEXT_FIELDS.some((field) => {
+        const value = data[field];
+        return value !== undefined && value !== null && value !== "";
+    });
 }

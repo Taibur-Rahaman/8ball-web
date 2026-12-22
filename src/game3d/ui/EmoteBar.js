@@ -8,17 +8,18 @@
 // the server relays a phrase - the player's own included - a bubble
 // shows who said it for a moment.
 //
-// ---- PHRASE + EMOJI FOR EVERYONE; TYPING IS GATED ----
-// Wave24-A (Sir, 17 Dec): phrase/emoji ids are still relayed
-// by id only. Free typing exists ONLY when the server says
-// the opponent is a friend/clubmate (setFreeTextAllowed,
-// fed by pool:chatEligibility); the input is hidden otherwise
-// and the server refuses pool:chatText regardless, so a
-// changed app gains nothing. Watchers never see the input.
+// ---- PHRASE + EMOJI ONLY; NO FREE TYPING (Batch F/G, Sir
+// 22 Dec) ----
+// In-match chat is preset phrases + emoji, relayed by id only.
+// The free-text input that Wave24-A gated behind friend/
+// clubmate eligibility is REMOVED: there is no input to show,
+// sendText() always refuses, and setFreeTextAllowed() is kept
+// only so existing callers (main3d's pool:chatEligibility
+// handler) stay harmless - it can no longer enable typing.
+// Batch G locks the same rule server-side.
 //
 // ---- WATCHERS (§9, 2026-12-15) ----
-// An admitted watcher gets this same bar: fixed phrases only,
-// never free text. The server flags a watcher's phrase
+// An admitted watcher gets this same bar: fixed phrases only. The server flags a watcher's phrase
 // (watcher: true) and the bubble says "Watcher" - the watcher's
 // name is nobody at the table's business. A seated player's
 // bubble keeps the masked seat name, as before.
@@ -169,6 +170,43 @@ const CSS = `
         calc(100% - 6px) 100%, 0 100%);
     background: rgba(198,255,90,0.16);
 }
+
+/* ---- FINAL MATCH (Batch F, Sir 22 Dec): the said-phrase bubble
+   sits where the design draws it - centre of the EXIT row in
+   portrait, top centre in landscape - and the quick-chat panel
+   is rounded green-black, no cut corners. The bar's own button
+   stays where the HUD phrases button expects it. */
+.p3d-emote.px .p3d-emote__button{clip-path:none;border-radius:12px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(237,239,232,.16);box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.p3d-emote.px .p3d-emote__list{clip-path:none;border-radius:16px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35)}
+.p3d-emote.px .p3d-emote__phrase{clip-path:none;border-radius:10px;background:rgba(237,239,232,.05);border:1px solid rgba(237,239,232,.14);box-shadow:none}
+.p3d-emote__bubble.px{clip-path:none;border-radius:12px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(237,239,232,.14)}
+@media (orientation:portrait) and (max-width:700px){
+ .p3d-emote__bubble{top:calc(max(6px,env(safe-area-inset-top)) + 102px);max-width:min(52vw,220px)}
+}
+@media (orientation:landscape) and (max-height:520px){
+ .p3d-emote__bubble{top:10px}
+}
+
+
+/* Batch F: ONE chat button on the board - the HUD phrases
+   button (which toggles this bar via p3d:phrases). This bar's
+   own button stays in the DOM for its cooldown/disabled logic
+   but is not drawn twice. The list opens from the phrases
+   button's corner. */
+.p3d-emote__button{display:none}
+@media (orientation:portrait) and (max-width:700px){
+ .p3d-emote{top:108px;left:auto;right:8px}
+ .p3d-emote__list{top:calc(100% + 52px);right:0;left:auto}
+}
+@media (orientation:landscape) and (max-height:520px){
+ .p3d-emote{top:auto;bottom:8px;left:8px;right:auto}
+ .p3d-emote__list{top:auto;bottom:52px;left:0;right:auto}
+}
+@media (min-width:901px){
+ .p3d-emote{top:164px;left:16px;right:auto}
+ .p3d-emote__list{top:0;left:56px;right:auto}
+}
+
 `;
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -219,7 +257,9 @@ export default class EmoteBar {
 
         this.doc = doc;
         this.onSend = onSend;
-        this.onSendText = onSendText;
+        // onSendText accepted for caller compatibility; free
+        // typing is removed (Batch F), so it is never called.
+        void onSendText;
         this.freeTextAllowed = false;
         this.now = now;
         this.ticker = ticker;
@@ -337,28 +377,6 @@ export default class EmoteBar {
         }
         list.append(phr, cap, emos);
 
-        const textRow = doc.createElement("div");
-        textRow.className = "p3d-emote__textrow";
-        const textInput = doc.createElement("input");
-        textInput.type = "text";
-        textInput.className = "p3d-emote__text";
-        textInput.placeholder = "Message…";
-        textInput.setAttribute?.("maxlength", String(MATCH_CHAT_MAX_BODY));
-        textInput.setAttribute?.("aria-label", "Message opponent");
-        textInput.addEventListener("keydown", (e) => {
-            if (e && e.key === "Enter") this.sendText(textInput.value);
-        });
-        const sendTextBtn = doc.createElement("button");
-        sendTextBtn.type = "button";
-        sendTextBtn.className = "p3d-emote__send";
-        sendTextBtn.textContent = "SEND";
-        sendTextBtn.addEventListener("click",
-            () => this.sendText(textInput.value));
-        textRow.append(textInput, sendTextBtn);
-        this.textRow = textRow;
-        this.textInput = textInput;
-        list.appendChild(textRow);
-
         this.chatNote = doc.createElement("div");
         this.chatNote.className = "p3d-emote__note";
         list.appendChild(this.chatNote);
@@ -449,7 +467,6 @@ export default class EmoteBar {
         if (!this.active) {
 
             this.freeTextAllowed = false;
-            this._paintTextRow();
             this.open = false;
             this._clearBubble();
             this._lastSentAt = null;
@@ -554,48 +571,28 @@ export default class EmoteBar {
 
     }
 
-    /** Prototype note, honest about the typing gate. */
+    /** Preset + emoji only, said plainly in the panel. */
     _paintChatNote() {
         if (this.chatNote) {
-            this.chatNote.textContent = this.freeTextAllowed
-                ? "Phrases, emotes, or type to your friend."
-                : "Free typing is off during matches. " +
-                    "Phrases and emotes only.";
+            this.chatNote.textContent =
+                "Free typing is off during matches. " +
+                "Phrases and emotes only.";
         }
     }
 
-    /** Server said friend/clubmate (or not): show/hide typing. */
-    setFreeTextAllowed(allowed) {
-        this.freeTextAllowed = allowed === true && !this.watcherMode;
-        this._paintTextRow();
-        return this.freeTextAllowed;
+    /**
+     * Kept for caller compatibility (main3d still forwards
+     * pool:chatEligibility): free typing is removed, so this
+     * can never enable an input. Always returns false.
+     */
+    setFreeTextAllowed() {
+        this.freeTextAllowed = false;
+        return false;
     }
 
-    _paintTextRow() {
-        this._paintChatNote();
-        if (this.textRow) {
-            this.textRow.className = "p3d-emote__textrow" +
-                (this.freeTextAllowed ? " p3d-emote__textrow--on" : "");
-        }
-    }
-
-    /** Typed message: gated here AND refused server-side. */
-    sendText(text) {
-        const value = typeof text === "string" ? text.trim() : "";
-        if (!this.active || !this.freeTextAllowed || !value ||
-            value.length > MATCH_CHAT_MAX_BODY) {
-            return false;
-        }
-        const now = this.now();
-        if (!emoteAllowed(this._lastSentAt, now)) return false;
-        this._lastSentAt = now;
-        this.open = false;
-        this._paint();
-        if (this.textInput) this.textInput.value = "";
-        if (typeof this.onSendText === "function") {
-            try { this.onSendText(value); } catch { /* not said */ }
-        }
-        return true;
+    /** No free-text input exists; a typed send always refuses. */
+    sendText() {
+        return false;
     }
 
     /** Server relayed a typed message (friend/clubmate only). */

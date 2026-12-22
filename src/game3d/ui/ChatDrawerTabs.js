@@ -1,4 +1,5 @@
 import { shouldAutoScroll } from "./GlobalChatView.js";
+import { paintAvatar } from "./avatars.js";
 import { formatUsdt } from "../../shared/money.js";
 import {
     holdClubRoom,
@@ -163,6 +164,8 @@ export const chatDrawerTabs = {
         }
         const row = this._el("div", "msg p3d-drawer__msg");
         const av = this._el("span", "cut avw",
+            m.username.slice(0, 1).toUpperCase());
+        paintAvatar(av, m.avatar,
             m.username.slice(0, 1).toUpperCase());
         av.style = av.style || {};
         av.style["--s"] = "3.2em";
@@ -486,6 +489,9 @@ export const chatDrawerTabs = {
             const convo = this._conversationFor(friend.username);
             const row = this._el("div", "li p3d-drawer__row");
             const av = this._el("span", "cut avw",
+                (friend.username || "P").slice(0, 1)
+                    .toUpperCase());
+            paintAvatar(av, friend.avatar,
                 (friend.username || "P").slice(0, 1)
                     .toUpperCase());
             av.style = av.style || {};

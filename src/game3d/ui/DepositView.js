@@ -128,6 +128,37 @@ const CSS = `
 .p3d-deposit__demo[disabled] { opacity:.5; cursor:default; }
 .p3d-deposit__ghost { min-height:44px; border-radius:12px; border:1px solid rgba(255,255,255,.18);
   background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
+
+/* Step328 BatchE: capped, two-column landscape/wide like
+   FinalDepositL; rounded green, no chamfer. SOON lock and
+   disabled controls unchanged (deliberate). */
+.px .p3d-deposit { width:100%; max-width:1060px; margin:0 auto;
+  gap:12px; border-radius:18px;
+  background:linear-gradient(180deg,#161f16,#0d120d); }
+.px .p3d-deposit__soon, .px .p3d-deposit .p3d-deposit__net,
+.px .p3d-deposit__demo, .px .p3d-deposit__demoqr {
+  clip-path:none; border-radius:14px; }
+.px .p3d-deposit__amount, .px .p3d-deposit__addr,
+.px .p3d-deposit__status { border-radius:14px;
+  background:#0d120d; }
+.px .p3d-deposit__chip { border-radius:12px; min-height:44px; }
+.px .p3d-deposit__chip[aria-pressed="true"] {
+  background:#c6ff5a; color:#0a1205; }
+.px .p3d-deposit__title { font-size:22px; opacity:1; }
+@media (max-height:560px) {
+  .px .p3d-deposit { gap:8px; padding:12px 16px; }
+  .px .p3d-deposit__soon { padding:8px 12px; }
+  .px .p3d-deposit__title { font-size:18px; }
+}
+@media (min-width:700px) {
+  .px .p3d-deposit__locked { display:grid; align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; row-gap:12px; }
+  .px .p3d-deposit__locked > .p3d-deposit__sec,
+  .px .p3d-deposit__locked > .p3d-deposit__note { grid-column:1 / -1; }
+  .px .p3d-deposit__demoqr { width:200px; height:200px; }
+}
+
 `;
 
 export function ensureStyle(doc) {

@@ -95,6 +95,148 @@ const CSS = `
     letter-spacing:.05em; }
 .px .p3d-chal__result.won { color:var(--li); }
 .px .p3d-chal__result.lost { color:var(--mu); }
+
+/* Step 328 Batch C: design density - FOR YOU card compact, SENT
+   as a row, OPEN BOARD + throw-a-challenge above the fold (was:
+   two full money cards pushing both below it), rounded
+   green-black, lime #c6ff5a, capped two-column desktop.
+   Screen-scoped (.b328-chal); every figure/button unchanged. */
+.px.b328-chal .pbd { gap:10px; padding:12px 14px 30px; }
+.px.b328-chal .p3d-chal__flow { gap:8px; }
+.px.b328-chal .p3d-chal__flowcard { gap:8px; padding:12px;
+    border-radius:16px; clip-path:none; background:#141b11;
+    border:1px solid rgba(198,255,90,.45); }
+.px.b328-chal .p3d-chal__flowcard::before { display:none; }
+.px.b328-chal .p3d-chal__flowcard .c.f1 { gap:2px; }
+.px.b328-chal .p3d-chal__flowcard .lb { font-size:11px; }
+.px.b328-chal .p3d-chal__flowcard .h { font-size:19px; }
+.px.b328-chal .p3d-chal__flowcard .t { font-size:12.5px;
+    line-height:1.35; margin:0; }
+.px.b328-chal .p3d-chal__countdown { font-size:22px; color:#f7d250; }
+.px.b328-chal .p3d-chal__flowcard > .cut.pad.c { display:grid;
+    grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px;
+    padding:8px 10px; border-radius:12px; clip-path:none;
+    background:#0d120d; border:1px solid rgba(237,239,232,.09); }
+.px.b328-chal .p3d-chal__flowcard > .cut.pad.c::before {
+    display:none; }
+.px.b328-chal .p3d-chal__flowcard .kv { flex-direction:column;
+    align-items:flex-start; gap:2px; padding:0; border:0; }
+.px.b328-chal .p3d-chal__flowcard .kv .t { font-size:10.5px;
+    line-height:1.2; }
+.px.b328-chal .p3d-chal__flowcard .kv .h { font-size:15px;
+    color:#f7d250; white-space:nowrap; }
+.px.b328-chal .p3d-chal__steps { gap:12px; }
+.px.b328-chal .p3d-chal__step { font-size:11px; gap:5px; }
+.px.b328-chal .p3d-chal__step .n { width:20px; height:20px;
+    border-radius:50%; clip-path:none; font-size:11px; }
+.px.b328-chal .p3d-chal__flowcard > .r.wr { gap:8px;
+    flex-wrap:nowrap; }
+.px.b328-chal .p3d-chal__flowcard > .r.wr .b { flex:1 1 0;
+    min-height:44px; padding:0 10px; font-size:13px;
+    border-radius:11px; clip-path:none; white-space:normal; }
+.px.b328-chal .p3d-chal__flowcard > .r.wr .b::before {
+    display:none; }
+.px.b328-chal .p3d-chal__flowcard > .r.wr .b.l {
+    background:#c6ff5a; color:#0b0f05; }
+.px.b328-chal .p3d-chal__flowcard > .r.wr .b.q {
+    background:#20291a; color:#eef1e8; }
+/* SENT is a row in the design, not a second money card: its
+   stake figures stay in the DOM (and in the throw summary). */
+.px.b328-chal [data-flow-state="waiting"] > .cut.pad.c,
+.px.b328-chal [data-flow-state="waiting"] > p { display:none; }
+.px.b328-chal [data-flow-state="waiting"] { display:grid;
+    grid-template-columns:minmax(0,1fr) auto; column-gap:12px;
+    align-items:center; }
+.px.b328-chal [data-flow-state="waiting"] > .r.sb {
+    grid-column:1; grid-row:1; min-width:0; }
+/* Design SENT row: state is in the title + countdown; the
+   step tracker returns where there is room (below). */
+.px.b328-chal [data-flow-state="waiting"] .p3d-chal__steps {
+    display:none; }
+.px.b328-chal [data-flow-state="waiting"] > .r.wr {
+    grid-column:2; grid-row:1; }
+@media (min-width:700px) {
+    .px.b328-chal [data-flow-state="waiting"] .p3d-chal__steps {
+        display:flex; grid-column:1; grid-row:2; }
+    .px.b328-chal [data-flow-state="waiting"] > .r.wr {
+        grid-row:1 / span 2; }
+}
+.px.b328-chal [data-flow-state="waiting"] > .r.wr .b {
+    flex:none; padding:0 16px; }
+.px.b328-chal .pn.on { gap:9px; }
+.px.b328-chal .p3d-chal__section { font-size:13px;
+    letter-spacing:.09em; color:#eef1e8; }
+.px.b328-chal .p3d-chal__grid { display:flex; flex-direction:column;
+    gap:7px; }
+.px.b328-chal .p3d-chal__card { display:grid; column-gap:12px;
+    row-gap:2px; align-items:center;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"t b" "m b";
+    padding:10px 12px; border-radius:14px; clip-path:none;
+    background:#141b11; border:1px solid rgba(237,239,232,.09);
+    min-height:62px; }
+.px.b328-chal .p3d-chal__card::before { display:none; }
+.px.b328-chal .p3d-chal__title { grid-area:t; font-size:16px; }
+.px.b328-chal .p3d-chal__meta { grid-area:m; font-size:12.5px;
+    line-height:1.3; }
+.px.b328-chal .p3d-chal__card > .r.sb:not(.p3d-chal__row) {
+    display:none; }
+.px.b328-chal .p3d-chal__row { grid-area:b; gap:7px;
+    flex-wrap:nowrap; }
+.px.b328-chal .p3d-chal__row .b { min-height:42px; padding:0 16px;
+    font-size:13px; border-radius:11px; clip-path:none; }
+.px.b328-chal .p3d-chal__row .b::before { display:none; }
+.px.b328-chal .p3d-chal__row .b.l { background:#c6ff5a;
+    color:#0b0f05; }
+.px.b328-chal .p3d-chal__form { gap:7px; padding:10px;
+    border-radius:14px; clip-path:none; background:#0d120d;
+    border:1px solid rgba(237,239,232,.1); }
+.px.b328-chal .p3d-chal__form::before { display:none; }
+.px.b328-chal .p3d-chal__form select,
+.px.b328-chal .p3d-chal__form input { height:42px; flex:1 1 104px;
+    min-width:0; padding:0 10px; border-radius:10px;
+    font-size:13px; background:#141b11; }
+.px.b328-chal .p3d-chal__form .b { flex:1 1 150px;
+    min-height:44px; padding:0 14px; font-size:14px;
+    border-radius:11px; clip-path:none; background:#c6ff5a;
+    color:#0b0f05; }
+.px.b328-chal .p3d-chal__form .b::before { display:none; }
+.px.b328-chal .p3d-chal__summary { font-size:12px; line-height:1.35; }
+.px.b328-chal .pn > .cut.gd { padding:10px 12px; border-radius:14px;
+    clip-path:none; background:#141b11;
+    border:1px solid rgba(247,210,80,.35); gap:10px;
+    align-items:center; }
+.px.b328-chal .pn > .cut.gd::before { display:none; }
+.px.b328-chal .pn > .cut.gd .h { font-size:16px; }
+.px.b328-chal .pn > .cut.gd .t { font-size:12.5px; line-height:1.35; }
+.px.b328-chal .pn > .cut.gd .b { min-height:40px; padding:0 14px;
+    font-size:13px; border-radius:11px; clip-path:none;
+    background:#c6ff5a; color:#0b0f05; }
+.px.b328-chal .pn > .cut.gd .b::before { display:none; }
+.px.b328-chal .gd2 { gap:7px; }
+.px.b328-chal .gd2 .st { padding:8px 10px; border-radius:12px;
+    background:#141b11; gap:8px; align-items:center; }
+.px.b328-chal .gd2 .st .lb { font-size:10.5px; }
+.px.b328-chal .gd2 .st .am { font-size:15px; }
+.px.b328-chal .sg { gap:5px; }
+.px.b328-chal .sg button { min-height:34px; padding:0 11px;
+    font-size:12.5px; border-radius:999px; clip-path:none;
+    background:#141b11; border:1px solid rgba(237,239,232,.14);
+    color:#a9b2a2; }
+.px.b328-chal .sg button::before { display:none; }
+.px.b328-chal .sg button.on { background:#c6ff5a; color:#0b0f05;
+    border-color:#c6ff5a; }
+@media (min-width:700px) {
+    /* Phone-landscape design: FOR YOU/SENT left, OPEN BOARD +
+       NEW CHALLENGE right, capped width. */
+    .px.b328-chal .pbd { display:grid; width:100%;
+        max-width:980px; margin-inline:auto;
+        grid-template-columns:1fr 1fr; align-items:start;
+        padding:14px 18px 30px; }
+    .px.b328-chal .pbd > .p3d-tour__status { grid-column:1 / -1; }
+    .px.b328-chal .p3d-chal__grid {
+        grid-template-columns:none; }
+}
 `;
 
 function ensureStyle(doc) {
@@ -459,7 +601,8 @@ export default class ChallengesBoard {
         const el = (t, c, x) => this._el(t, c, x);
 
         this.element = el("div",
-            "px ly pg bgx p3d-over p3d-over--show p3d-tour");
+            "px ly pg bgx p3d-over p3d-over--show p3d-tour " +
+            "b328-chal");
         if (typeof window !== "undefined") {
             this._unwatchProtoFit = watchProtoFit(this.element);
         }
@@ -556,9 +699,12 @@ export default class ChallengesBoard {
             wireTabPanel(this.panes[id], this.tabButtons?.[id],
                 `${this._tabUid}-panel-${id}`);
         }
-        this.panes.open.append(this.kingEl, this.tiersEl,
-            this.filtersEl, form, this.friendNote,
-            this.openSection, this.openGrid);
+        // Step 328 Batch C: design order - OPEN BOARD and the
+        // throw-a-challenge form above the fold; King/tiers/
+        // filters (not in the design board) below them.
+        this.panes.open.append(this.openSection, this.openGrid,
+            form, this.friendNote, this.kingEl, this.tiersEl,
+            this.filtersEl);
         this.panes.mine.append(this.mineSection,
             this.mineStatsEl, this.mineGrid);
 

@@ -330,15 +330,25 @@ export function isCornerPocket(position) {
 //           hole contains the physics capture circle (asserted in
 //           TablePocketVisualTest) and both jaw tips land on its
 //           rim. A corner ball can only vanish where black is drawn.
-//   side    the board's ellipse is 0.264 x 0.327; it is 0.25 x
-//           0.30 here, centred 0.291 out. Since 2026-12-07 the side
-//           jaws are regulation (SIDE_POCKET_EXTRA,
-//           SIDE_FACING_MITRE) and were fitted to THIS ellipse: each
-//           jaw ends on its outline at the cushion's back line, so
-//           the cushions end at the hole, as drawn. It sits behind
-//           the nose line like the board's - 0.041, the rule
-//           books' 3/8 in shelf - and PocketController carries a
-//           caught ball into it before the ball drops.
+//   side    ROUND, r 0.27, centred 0.21 out (Batch F, Sir
+//           22 Dec: the middle pockets looked crooked/bent). It was
+//           a 0.25 x 0.30 ellipse centred 0.291 out: elongated
+//           along the rail, wholly behind the cushion nose, its
+//           black core shifted by the hole texture and a bright
+//           silver collar crescent on the outer side - together
+//           they read as a bent eye, not a pocket, in every
+//           orientation. A circle centred nearer the nose line
+//           reads like the FinalMatch board's side pockets and
+//           like the corners. The regulation jaws are untouched
+//           (SIDE_POCKET_EXTRA, SIDE_FACING_MITRE): each jaw tip
+//           (back line, 0.2688 along) still lands on this circle's
+//           outline - dx -0.03, dz 0.2688, r 0.27 - so the
+//           cushions still end at the hole. The hole now bites
+//           0.06 into the cloth past the nose, as drawn on the
+//           design board. Physics is untouched: the capture
+//           sensor stays at pocketPositions() with
+//           TABLE.POCKET_RADIUS, and PocketController carries a
+//           caught ball to this centre before it drops.
 //
 // Both are larger than the WPA openings (corner 4.5 in, side 5 in,
 // at 1 in = 0.096 on this 50 in wide bed). On purpose: at true size
@@ -351,11 +361,11 @@ export const VISUAL_POCKET = Object.freeze({
     CORNER_OFFSET: 0.14,
     CORNER_RADIUS: 18.5 * ARENA_UNIT,
     CORNER_RIM: 21 * ARENA_UNIT,
-    SIDE_OFFSET: 0.291,
-    SIDE_RADIUS_X: 0.25,
-    SIDE_RADIUS_Z: 0.30,
-    SIDE_RIM_X: 0.25 + 1.5 * ARENA_UNIT,
-    SIDE_RIM_Z: 0.30 + 2 * ARENA_UNIT
+    SIDE_OFFSET: 0.21,
+    SIDE_RADIUS_X: 0.27,
+    SIDE_RADIUS_Z: 0.27,
+    SIDE_RIM_X: 0.27 + 1.5 * ARENA_UNIT,
+    SIDE_RIM_Z: 0.27 + 1.5 * ARENA_UNIT
 });
 
 /**
@@ -2633,8 +2643,12 @@ export default class PoolTable {
             const band = 7 * u;
             const outerX = X - edge;
             // How far round the rim the collar reaches, measured from
-            // straight out of the table: a little past the half way.
-            const reach = (104 * Math.PI) / 180;
+            // straight out of the table: just past the half way
+            // (Batch F: 104 degrees put the silver tips inboard of
+            // the cushions' back line once the hole went round and
+            // moved toward the nose - bright tips hovering over the
+            // jaws were half of the crooked look).
+            const reach = (92 * Math.PI) / 180;
             const STEPS = 28;
             // straight out of the table is angle 0 on the +x side and
             // PI on the -x side

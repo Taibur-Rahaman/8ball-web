@@ -810,12 +810,14 @@ export function createPocketHoleTexture(kind = "corner") {
     ctx.fillStyle = "#050403";
     ctx.fillRect(0, 0, S, S);
 
-    // GameplayPortrait: corner r 14 at +2,+2 inside the r 18.5 hole;
-    // side 10 x 13 at +3 inside the 14.5 x 18 ellipse (the mesh is
-    // scaled to that ellipse, so in unit space it is near round).
+    // GameplayPortrait: corner r 14 at +2,+2 inside the r 18.5 hole.
+    // Side (Batch F): the hole is round now and the inner core is
+    // nearly centred - the old 3/14.5 shift inside a 0.7 core left
+    // a wide brown crescent on the outer side, which with the
+    // elongated ellipse read as a bent pocket.
     const corner = kind !== "side";
-    const innerR = corner ? 14 / 18.5 : 0.7;
-    const shift = corner ? (2 * Math.SQRT2) / 18.5 : 3 / 14.5;
+    const innerR = corner ? 14 / 18.5 : 0.8;
+    const shift = corner ? (2 * Math.SQRT2) / 18.5 : 0.07;
 
     ctx.save();
     ctx.translate(R + shift * R, R);

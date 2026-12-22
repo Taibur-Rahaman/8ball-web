@@ -1,6 +1,7 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { protoIcon } from "./protoPage.js";
+import { paintAvatar } from "./avatars.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel } from "./tablist.js";
 import {
     isOwnChatMessage,
@@ -316,6 +317,31 @@ const CSS = `
 }
 .px.p3d-clubs .pt,
 .px.p3d-clubs .pst { position: relative; z-index: 1; flex: none; }
+/* Step 328 batch D: wide/landscape centred column (tab row
+   kept - Sir's call), rounded green cards instead of
+   chamfers, px-floored buttons. */
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .px.p3d-clubs .p3d-clubs__body{width:min(1180px,100%);
+  margin:0 auto;padding:16px 18px 84px}
+ .px.p3d-clubs .pt,.px.p3d-clubs .pst{
+  width:min(1180px,100%);margin:0 auto}
+ .px .p3d-clubs__item{border-radius:14px;
+  background:linear-gradient(180deg,#20291a,#0d120d);
+  border:1px solid rgba(198,255,90,.16)}
+ .px.p3d-clubs .cut{clip-path:none;border-radius:16px}
+ .px.p3d-clubs .p3d-btn{min-height:44px;
+  font-size:max(14px,1.35em);border-radius:12px}
+ .px .p3d-clubs__line,.px .p3d-clubs__msg{
+  font-size:max(13px,1.3em)}
+ .px .p3d-clubs__input,.px .p3d-clubs__select{
+  border-radius:14px;font-size:max(14px,1.4em)}
+ .px.p3d-clubs .tb button{font-size:max(14px,1.5em);
+  height:44px}
+ .px.p3d-clubs .bk{font-size:max(13px,1.4em);height:42px}
+ .px .p3d-clubs__home-grid{gap:16px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -1526,6 +1552,9 @@ export default class ClubsView {
             const av = el("span", "cut avw",
                 (message.username || "P")
                     .slice(0, 1).toUpperCase());
+            paintAvatar(av, message.avatar,
+                (message.username || "P")
+                    .slice(0, 1).toUpperCase());
             av.style = av.style || {};
             av.style["--s"] = "3.2em";
             av.style.textAlign = "center";
@@ -1732,6 +1761,9 @@ export default class ClubsView {
             row.style.gap = ".8em";
             row.style.alignItems = "center";
             const av = el("span", "cut avw",
+                (member.username || "P")
+                    .slice(0, 1).toUpperCase());
+            paintAvatar(av, member.avatar,
                 (member.username || "P")
                     .slice(0, 1).toUpperCase());
             av.style.setProperty?.("--s", "3.4em");

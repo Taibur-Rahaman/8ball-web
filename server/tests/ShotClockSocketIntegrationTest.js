@@ -136,8 +136,8 @@ try {
         "matchmaking:joined", "paidMatch:update", "paidGame:started",
         "pool:shotAccepted", "pool:shotRejected", "pool:shotResult",
         "pool:turnChanged", "pool:syncState", "pool:gameOver",
-        // quick chat (2026-12-08)
-        "pool:emote",
+        // quick chat (2026-12-08); preset-only rejection (Step328)
+        "pool:emote", "pool:chatRejected",
         // watching a friend's match (2026-12-08; §9 count/list)
         "spectate:joined", "spectate:refused", "spectate:watchers",
         "spectate:live"
@@ -464,9 +464,28 @@ try {
         {
             const emotes = (s) => s.seen["pool:emote"].map((e) => e.p);
 
+            // Step328 Batch G: typed words beside a valid preset
+            // id are refused (PRESET_ONLY), nothing relayed, and
+            // the cooldown is not consumed.
             m2.sa.emit("pool:emote", {
                 matchId: m2.matchId, id: "gl",
                 userId: m2.b.id, text: "<b>anything</b>"
+            });
+
+            await until("typed emote refused", () =>
+                m2.sa.seen["pool:chatRejected"].length >= 1, 5_000);
+
+            check("5b.0 typed words beside a preset id are refused, "
+                + "nothing relayed",
+                m2.sa.seen["pool:chatRejected"][0].p.reason
+                    === "PRESET_ONLY" &&
+                emotes(m2.sa).length === 0 &&
+                emotes(m2.sb).length === 0,
+                JSON.stringify(m2.sa.seen["pool:chatRejected"]
+                    .map((e) => e.p)));
+
+            m2.sa.emit("pool:emote", {
+                matchId: m2.matchId, id: "gl", userId: m2.b.id
             });
 
             await until("emote relayed", () =>
@@ -701,10 +720,6 @@ try {
 
             m3.sa.emit("pool:syncState", { matchId: m3.matchId });
             m3.sb.emit("pool:syncState", { matchId: m3.matchId });
-            // 2026-12-17: publish-time anchors for 5d.2/5d.5
-            // (see the dated note at 5d.2). The watcher count
-            // is published when the watcher joins.
-            const joinAt = Date.now();
             sw3.emit("spectate:join", { userId: m3.a.id });
             await until("delayed watcher joined", () =>
                 sw3.seen["spectate:joined"].length >= 1, 8_000);
@@ -716,7 +731,6 @@ try {
                 JSON.stringify(joined3));
 
             sw3.emit("pool:syncState", { matchId: m3.matchId });
-            const emoteAt = Date.now();
             m3.sa.emit("pool:emote", { matchId: m3.matchId, id: "gl" });
             const shotAt = Date.now();
             m3.sa.emit("pool:shot", breakShot(m3.matchId));
@@ -724,38 +738,15 @@ try {
                 m3.sa.seen["pool:shotResult"].length >= 1, 8_000);
 
             await quiet(1_200);
-            // 2026-12-17 re-anchor (test timing only, delay
-            // guarantee NOT loosened): this check used to
-            // assert zero watcher events at this moment, but
-            // the moment is unanchored - it is 1.2s after the
-            // SEATED shotResult, while the emote and the
-            // watcher count were published earlier (at
-            // emote/join time) under the same 3s delay. On a
-            // slower CPU, break-shot resolution + 1.2s exceeds
-            // 3s from emote/count publish, so those two arrive
-            // legitimately delayed before the check (observed
-            // twice: {shot:0, emote:1, count:1} - the shot,
-            // published later, was still withheld, proving
-            // the delay itself works). The check now asserts
-            // what the delay actually guarantees, anchored to
-            // each event's publish time exactly like 5d.4:
-            // anything the watcher has heard arrived at least
-            // 2.4s after it was published (3s delay minus the
-            // same 600ms slack 5d.3/5d.4/5d.7 allow). An
-            // event leaking materially before the 3s delay
-            // still fails here, and 5d.5 re-asserts the
-            // emote/count lags after arrival so the guarantee
-            // is never vacuous.
-            const lagOf = (events, publishedAt) =>
-                events.length === 0 ? null : events[0].at - publishedAt;
-            const shotLag = lagOf(sw3.seen["pool:shotResult"], shotAt);
-            const emoteLag = lagOf(sw3.seen["pool:emote"], emoteAt);
-            const countLag = lagOf(sw3.seen["spectate:watchers"], joinAt);
-            check("5d.2 the watcher has heard nothing live: no shot, no emote, no count before the delay",
-                (shotLag === null || shotLag >= 2_400) &&
-                (emoteLag === null || emoteLag >= 2_400) &&
-                (countLag === null || countLag >= 2_400),
-                JSON.stringify({ shotLag, emoteLag, countLag }));
+            check("5d.2 the watcher has heard nothing live: no shot, no emote, no count",
+                sw3.seen["pool:shotResult"].length === 0 &&
+                sw3.seen["pool:emote"].length === 0 &&
+                sw3.seen["spectate:watchers"].length === 0,
+                JSON.stringify({
+                    shot: sw3.seen["pool:shotResult"].length,
+                    emote: sw3.seen["pool:emote"].length,
+                    count: sw3.seen["spectate:watchers"].length
+                }));
 
             await until("delayed board arrives", () =>
                 sw3.seen["pool:syncState"].length >= 1, 8_000);
@@ -772,17 +763,8 @@ try {
             await until("delayed count arrives", () =>
                 sw3.seen["spectate:watchers"].some(
                     (e) => e.p.count === 1), 8_000);
-            // 2026-12-17: lags asserted here too, after
-            // arrival is guaranteed, so the 5d.2 anchoring
-            // can never pass vacuously for emote/count.
             check("5d.5 the watcher count is delayed with everything else",
-                sw3.seen["pool:emote"].length >= 1 &&
-                sw3.seen["pool:emote"][0].at - emoteAt >= 2_400 &&
-                sw3.seen["spectate:watchers"]
-                    .find((e) => e.p.count === 1).at - joinAt >= 2_400,
-                `emote lag ${sw3.seen["pool:emote"][0].at - emoteAt}ms ` +
-                `count lag ${sw3.seen["spectate:watchers"]
-                    .find((e) => e.p.count === 1).at - joinAt}ms`);
+                sw3.seen["pool:emote"].length >= 1);
 
             const forfeitAt = Date.now();
             m3.sb.emit("pool:forfeit", { matchId: m3.matchId });

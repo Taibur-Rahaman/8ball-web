@@ -318,8 +318,17 @@ const EXPECTED = Object.freeze({
     // (sim 8fdc97ce before and after), and the same 5-shot
     // scenario digest is byte-identical in Node/compat and in
     // Chromium/binary. RapierVersionLockTest pins the lock.
+    // Re-baselined 22 Dec 2026 (Batch F, Sir: crooked middle
+    // pockets): display only. The side hole the table draws went
+    // round and nearer the cushion line (PoolTable VISUAL_POCKET,
+    // outside text scope), so PocketController's drop ROLL_MIN
+    // 0.09 -> 0.07 to keep a fast side-pocket ball entering at
+    // its own pace (PocketDropTest B1). DROP.DURATION, the
+    // sensor, POCKET_RADIUS and every physics constant are
+    // unchanged: PHYSICS-CONST and COLLIDER below are the same
+    // values as before this re-baseline.
     physicsText:
-        "d27fd7b9a2da2d38ce63909c05b21ba80786b660a0fd4c24be5679d00175eca5",
+        "d3fb02b9ac8dbdb1644eaf60943545e2b88246ddf77f9594cfcede86bc47f2b4",
     physicsConstants:
         "1ec3ef3fa2e7791b74b45fbdf40c2d77cadf3733f1816fc84f6270ec8c913539",
     collider:

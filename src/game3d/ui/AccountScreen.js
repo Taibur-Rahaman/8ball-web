@@ -123,6 +123,336 @@ const CSS = `
 .p3d-acct__field .p3d-acct__input:focus, .p3d-acct__field .p3d-acct__input:focus-visible {
   outline:none; box-shadow:none; border:0; }
 @media (max-height: 700px) { .p3d-acct__hero { padding-top:20px; } .p3d-acct__ring { width:76px; height:76px; } }
+
+/* ---- Step 328: account pages in px, Final landscape design ----
+   Same root cause as login: the proto fit() font scaled the
+   em-based title/buttons with the window, and the single
+   420px column ran past the fold at 844x390 (CONFIRM y400,
+   SET NEW PASSWORD y507, SEND RESET LINK y352). Portrait is
+   the Final P board (back + step, left title, no ring);
+   landscape/desktop is the Final L two-column board. DOM
+   order and flows unchanged: hero/form are display:contents
+   in landscape so their children join the grid. */
+.px.ly.pg.p3d-acct {
+    box-sizing: border-box;
+    font-size: 10px !important;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background:
+        radial-gradient(70% 55% at 50% -10%,
+            rgba(198, 255, 90, 0.13), rgba(7, 10, 7, 0) 62%),
+        #070a07;
+}
+.px.p3d-acct .p3d-acct__col {
+    width: 100%;
+    max-width: 440px;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 18px 20px 24px;
+    box-sizing: border-box;
+}
+.px.p3d-acct .p3d-acct__head { min-height: 40px; gap: 10px; }
+.px.p3d-acct .p3d-acct__back {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 14px 0 8px;
+    border-radius: 12px;
+    border: 1px solid #283528;
+    background: #10160f;
+    color: #eef1e8;
+    font-size: 14px;
+}
+.px.p3d-acct .p3d-acct__step {
+    flex: none;
+    text-align: left;
+    font: italic 800 20px/1 var(--fc, sans-serif);
+    letter-spacing: 0.03em;
+    color: #eef1e8;
+}
+.px.p3d-acct .p3d-acct__hero,
+.px.p3d-acct .p3d-acct__hero--left {
+    align-items: flex-start;
+    text-align: left;
+    padding-top: 20px;
+    gap: 8px;
+}
+.px.p3d-acct .p3d-acct__ring { display: none; }
+.px.p3d-acct .p3d-acct__title,
+.px.p3d-acct .p3d-acct__hero--left .p3d-acct__title {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1;
+}
+.px.p3d-acct .p3d-acct__lead {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.45;
+    color: #a9b2a2;
+}
+.px.p3d-acct .p3d-acct__form { gap: 14px; padding-top: 20px; }
+.px.p3d-acct .p3d-acct__form--verify { gap: 14px; padding-top: 20px; }
+.px.p3d-acct .p3d-acct__form--reset { gap: 12px; padding-top: 0; }
+.px.p3d-acct .p3d-acct__label { gap: 7px; }
+.px.p3d-acct .p3d-acct__label-text {
+    font: 600 12.5px/1.2 var(--fb, system-ui, sans-serif);
+    letter-spacing: 0.06em;
+    color: #a9b2a2;
+}
+.px.p3d-acct .p3d-acct__field {
+    height: 52px;
+    border-radius: 14px;
+    border: 1px solid #283528;
+    background: #0f150f;
+}
+.px.p3d-acct .p3d-acct__field:focus-within {
+    border-color: #c6ff5a;
+    box-shadow: 0 0 0 1px rgba(198, 255, 90, 0.55);
+}
+.px.p3d-acct .p3d-acct__input {
+    font-size: 15px;
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+}
+.px.p3d-acct .p3d-acct__primary {
+    width: 100%;
+    height: 54px;
+    min-height: 54px;
+    border-radius: 14px;
+    font-size: 20px;
+}
+.px.p3d-acct .p3d-acct__link {
+    border: 0;
+    background: none;
+    min-height: 40px;
+    color: #c6ff5a;
+    font-size: 14.5px;
+}
+.px.p3d-acct .p3d-acct__link--quiet { color: #a9b2a2; }
+.px.p3d-acct .p3d-acct__link:disabled { color: #7e8779; }
+.px.p3d-acct .p3d-acct__note {
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid #283528;
+    background: #10160f;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #c9cec4;
+    text-align: left;
+}
+.px.p3d-acct .p3d-acct__digit {
+    height: 58px;
+    border-radius: 14px;
+    border: 1px solid #283528;
+    background: #0f150f;
+    font-size: 28px;
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+}
+.px.p3d-acct .p3d-acct__row { font-size: 14px; }
+.px.p3d-acct .p3d-acct__foot {
+    margin-top: auto;
+    padding-top: 20px;
+    align-items: flex-start;
+    text-align: left;
+}
+.px.p3d-acct .p3d-acct__status { border-radius: 14px; }
+.px.p3d-acct .p3d-acct__rules { gap: 6px; font-size: 13px; }
+/* Verify portrait follows Final P: digits, CONFIRM, then the
+   resend/change row, then the why-we-ask card. */
+.px.p3d-acct--verify .p3d-acct__otp { order: 1; }
+.px.p3d-acct--verify .p3d-acct__label { order: 1; }
+.px.p3d-acct--verify .p3d-acct__primary { order: 2; }
+.px.p3d-acct--verify .p3d-acct__row { order: 3; }
+.px.p3d-acct--verify .p3d-acct__slot { order: 4; }
+.px.p3d-acct--verify .p3d-acct__note { order: 5; }
+.px.p3d-acct--verify .p3d-acct__form > .p3d-acct__link { order: 6; }
+
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+    .px.ly.pg.p3d-acct {
+        padding: clamp(12px, 3vh, 28px) clamp(16px, 3vw, 40px);
+    }
+    .px.p3d-acct .p3d-acct__col {
+        display: grid;
+        width: min(980px, 100%);
+        max-width: 980px;
+        height: min(500px, 100%);
+        min-height: 0;
+        margin: auto;
+        padding: 0;
+        flex: none;
+        grid-template-columns:
+            minmax(300px, 440px) minmax(330px, 440px);
+        grid-template-rows:
+            auto auto auto auto auto minmax(0, 1fr) auto;
+        justify-content: center;
+        column-gap: clamp(24px, 4vw, 56px);
+        row-gap: 0;
+    }
+    .px.p3d-acct .p3d-acct__head {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+    .px.p3d-acct .p3d-acct__hero,
+    .px.p3d-acct .p3d-acct__form { display: contents; }
+    .px.p3d-acct .p3d-acct__title {
+        grid-column: 1;
+        grid-row: 2;
+        margin-top: 16px;
+    }
+    .px.p3d-acct .p3d-acct__lead {
+        grid-column: 1;
+        grid-row: 3;
+        margin-top: 8px;
+        max-width: 420px;
+    }
+    .px.p3d-acct .p3d-acct__foot {
+        grid-column: 1;
+        grid-row: 7;
+        align-self: end;
+        margin: 0;
+        padding: 0;
+    }
+    /* Verify: digits + CONFIRM left, resend + why card right. */
+    .px.p3d-acct--verify .p3d-acct__otp {
+        grid-column: 1;
+        grid-row: 4;
+        margin-top: 18px;
+    }
+    .px.p3d-acct--verify .p3d-acct__label {
+        grid-column: 1;
+        grid-row: 4;
+        margin-top: 18px;
+    }
+    .px.p3d-acct--verify .p3d-acct__primary {
+        grid-column: 1;
+        grid-row: 5;
+        margin-top: 14px;
+    }
+    .px.p3d-acct--verify .p3d-acct__slot {
+        grid-column: 1;
+        grid-row: 6;
+        align-self: start;
+        margin-top: 12px;
+    }
+    .px.p3d-acct--verify .p3d-acct__row {
+        grid-column: 2;
+        grid-row: 2;
+        align-self: start;
+        margin-top: 22px;
+    }
+    .px.p3d-acct--verify .p3d-acct__note {
+        grid-column: 2;
+        grid-row: 3 / span 2;
+        align-self: start;
+        margin-top: 14px;
+    }
+    .px.p3d-acct--verify .p3d-acct__form > .p3d-acct__link {
+        grid-column: 2;
+        grid-row: 5;
+        justify-self: start;
+        margin-top: 14px;
+    }
+    /* Reset: title, rules and note left; fields right. */
+    .px.p3d-acct--reset .p3d-acct__label:first-of-type {
+        grid-column: 2;
+        grid-row: 2;
+        margin-top: 16px;
+    }
+    .px.p3d-acct--reset .p3d-acct__meter {
+        grid-column: 2;
+        grid-row: 3;
+        margin-top: 10px;
+    }
+    .px.p3d-acct--reset .p3d-acct__rules {
+        grid-column: 1;
+        grid-row: 4;
+        margin-top: 18px;
+    }
+    .px.p3d-acct--reset .p3d-acct__label:last-of-type {
+        grid-column: 2;
+        grid-row: 4;
+        margin-top: 14px !important;
+    }
+    .px.p3d-acct--reset .p3d-acct__primary {
+        grid-column: 2;
+        grid-row: 5;
+        margin-top: 14px !important;
+    }
+    .px.p3d-acct--reset .p3d-acct__form > .p3d-acct__slot {
+        grid-column: 2;
+        grid-row: 6;
+        align-self: start;
+        margin-top: 12px;
+    }
+    .px.p3d-acct--reset .p3d-acct__note {
+        grid-column: 1;
+        grid-row: 5;
+        align-self: start;
+        margin-top: 16px;
+    }
+    /* Problem / saved states: status + button right. */
+    .px.p3d-acct--reset .p3d-acct__col > .p3d-acct__form > .p3d-acct__slot {
+        grid-column: 2;
+        grid-row: 2;
+        align-self: start;
+        margin-top: 16px;
+    }
+    .px.p3d-acct--reset .p3d-acct__col > .p3d-acct__form > .p3d-acct__primary {
+        grid-column: 2;
+        grid-row: 3;
+        margin-top: 14px;
+    }
+    /* Forgot: explanation left, field + button right. */
+    .px.p3d-acct--forgot .p3d-acct__field {
+        grid-column: 2;
+        grid-row: 2;
+        margin-top: 16px;
+    }
+    .px.p3d-acct--forgot .p3d-acct__primary {
+        grid-column: 2;
+        grid-row: 3;
+        margin-top: 14px;
+    }
+    .px.p3d-acct--forgot .p3d-acct__slot {
+        grid-column: 2;
+        grid-row: 4;
+        align-self: start;
+        margin-top: 12px;
+    }
+}
+@media (min-width: 700px) and (min-aspect-ratio: 1/1)
+    and (max-height: 540px) {
+    .px.p3d-acct .p3d-acct__title { font-size: 28px; }
+    .px.p3d-acct .p3d-acct__digit { height: 52px; }
+    .px.p3d-acct .p3d-acct__field { height: 48px; }
+    .px.p3d-acct .p3d-acct__primary {
+        height: 50px;
+        min-height: 50px;
+    }
+}
+@media (min-width: 700px) and (min-aspect-ratio: 1/1)
+    and (min-height: 600px) {
+    /* Desktop: the two columns sit on one centred card. */
+    .px.p3d-acct .p3d-acct__col { position: relative; }
+    .px.p3d-acct .p3d-acct__col::before {
+        content: "";
+        position: absolute;
+        inset: -26px -30px;
+        border-radius: 20px;
+        border: 1px solid #283528;
+        background: linear-gradient(180deg, #10160f, #0d120d);
+        z-index: -1;
+    }
+    .px.p3d-acct .p3d-acct__title { font-size: 36px; }
+    .px.p3d-acct .p3d-acct__digit { height: 62px; }
+    .px.p3d-acct .p3d-acct__field { height: 54px; }
+    .px.p3d-acct .p3d-acct__primary {
+        height: 56px;
+        min-height: 56px;
+    }
+}
 `;
 
 const SVG = Object.freeze({
@@ -260,9 +590,11 @@ export class AccountScreen {
      * The page frame: overlay, glow, column and a header with a back
      * arrow (and an optional step label). Returns the column.
      */
-    _frame({ label = null, back = null, backLabel = "Back" } = {}) {
+    _frame({ label = null, back = null, backLabel = "Back",
+        variant = null } = {}) {
         ensureStyle(this.doc);
-        const overlay = this._el("div", "ly pg bgx p3d-acct");
+        const overlay = this._el("div", "ly pg bgx p3d-acct" +
+            (variant ? ` p3d-acct--${variant}` : ""));
         protoRoot(this.doc, overlay);
         overlay.setAttribute("role", "dialog");
         overlay.setAttribute("aria-modal", "true");

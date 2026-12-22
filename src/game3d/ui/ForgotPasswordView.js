@@ -46,7 +46,8 @@ export default class ForgotPasswordView extends AccountScreen {
         this.busy = false;
         this.sentAt = null;
 
-        const col = this._frame({ back: () => this.back(), backLabel: "Back to log in" });
+        const col = this._frame({ back: () => this.back(),
+            backLabel: "Back to log in", variant: "forgot" });
 
         const hero = this._hero("key", "RESET PASSWORD");
         hero.appendChild(this._lead(

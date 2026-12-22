@@ -77,10 +77,11 @@ const PULL_BOTTOM_MARGIN = 28;
 const PULL_TRAVEL_FLOOR = 90;
 
 const CSS = `
+/* Step 319 (2026-12-22): dead right/bottom pruned here and
+   right/bottom/text-align on .p3d-power__label below (later
+   identical-selector rules re-anchor both to the left). */
 .p3d-power {
     position: absolute;
-    right: 28px;
-    bottom: 28px;
     width: 26px;
     height: 210px;
     border-radius: 13px;
@@ -119,10 +120,7 @@ const CSS = `
 }
 .p3d-power__label {
     position: absolute;
-    right: 62px;
-    bottom: 28px;
     min-width: 74px;
-    text-align: right;
     font: 600 13px/1.35 system-ui, sans-serif;
     color: rgba(255, 255, 255, 0.86);
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
@@ -255,6 +253,31 @@ const CSS = `
 .p3d-power__label.px .p3d-power__pct {
     font: 900 24px/1 "Barlow Condensed", sans-serif; color: #EDEFE8;
 }
+
+/* ---- FINAL MATCH RAILS (Batch F, Sir 22 Dec) ----
+   POWER track in the right rail (portrait under SPIN, landscape
+   and wide on the right as drawn), rounded capsule, lime fill.
+   Anchors only; the pull gesture reads pointer travel, not
+   these numbers. */
+.p3d-power.px{clip-path:none;border-radius:19px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid rgba(237,239,232,.12);box-shadow:0 10px 22px rgba(0,0,0,.55)}
+@media (orientation:portrait) and (max-width:700px){
+ .px.p3d-power{right:calc(max(8px,env(safe-area-inset-right)) + 9px);left:auto;top:356px;bottom:auto;width:38px;height:calc(100dvh - 560px);min-height:150px}
+ .px.p3d-power__label{right:max(8px,env(safe-area-inset-right));left:auto;top:322px;bottom:auto;width:56px;min-width:0;align-items:center;text-align:center}
+}
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-power{right:calc(max(8px,env(safe-area-inset-right)) + 9px);left:auto;top:168px;bottom:auto;width:38px;height:calc(100dvh - 196px);min-height:120px}
+ .px.p3d-power__label{display:flex;right:max(8px,env(safe-area-inset-right));left:auto;top:132px;bottom:auto;width:56px;min-width:0;align-items:center;text-align:center}
+}
+@media (min-width:901px){
+ .px.p3d-power{right:36px;left:auto;bottom:96px;width:38px;height:300px}
+ .px.p3d-power__label{right:24px;left:auto;bottom:64px;width:64px;min-width:0;align-items:center;text-align:center}
+}
+
+
+/* Batch F: one POWER caption (the label cap), not the arena
+   theme's ::before as well. */
+.px.p3d-power__label::before{content:none}
+
 `;
 
 function ensureStyle() {

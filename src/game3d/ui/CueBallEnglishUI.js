@@ -194,7 +194,7 @@ const CSS = `
         justify-content: flex-end;
         bottom: calc(100% + 56px);
     }
-    .p3d-english__preset { min-width: 40px; }
+    /* Step 319 (2026-12-22): dead portrait .p3d-english__preset min-width:40px rule removed whole (the unconditional rule below redeclares it). */
 }
 .p3d-english__preset {
     min-width: 40px;
@@ -257,6 +257,33 @@ const CSS = `
         margin: -8.5px 0 0 -8.5px;
     }
 }
+
+/* ---- FINAL MATCH RAILS (Batch F, Sir 22 Dec) ----
+   Portrait: SPIN stands in the right rail under the winner pill,
+   POWER under it, FINE AIM at the foot - the FinalMatch order.
+   The preset row is fixed above SHOOT instead of riding the disc
+   (it would cover the header from up there). Landscape/wide:
+   SPIN on the left rail. Rounded chips, no cut corners. */
+.p3d-english.px .p3d-english__preset{clip-path:none;border-radius:10px;background:linear-gradient(180deg,#20291a,#0d120d);border:1px solid rgba(198,255,90,.35);box-shadow:none}
+@media (orientation:portrait) and (max-width:700px){
+ .px.p3d-english{right:max(8px,env(safe-area-inset-right));left:auto;top:238px;bottom:auto;width:56px;height:56px}
+ .px.p3d-english .p3d-english__presets{position:fixed;right:72px;left:auto;bottom:calc(128px + env(safe-area-inset-bottom));justify-content:flex-end}
+}
+@media (orientation:landscape) and (max-height:520px){
+ .px.p3d-english{left:max(14px,env(safe-area-inset-left));right:auto;top:196px;bottom:auto;width:62px;height:62px}
+ .px.p3d-english .p3d-english__presets{position:fixed;left:96px;right:auto;bottom:calc(14px + env(safe-area-inset-bottom));justify-content:flex-start}
+}
+@media (min-width:901px){
+ .px.p3d-english{left:28px;right:auto;bottom:76px;width:84px;height:84px}
+}
+
+
+/* Batch F wide: preset row extends right from the left-rail disc
+   (right-anchoring it hung FOLLOW/DRAW off the glass). */
+@media (min-width:901px){
+ .px.p3d-english .p3d-english__presets{left:0;right:auto;justify-content:flex-start}
+}
+
 `;
 
 function ensureStyle() {

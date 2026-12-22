@@ -1537,17 +1537,59 @@ try {
         connectionTimeoutMillis: 5000
     });
 
+    // Step325 (22 Dec 2026): sibling of TournamentRestartRecovery
+    // K5 (Step322). The single immediate probe became a bounded
+    // poll (100 ms interval, 5 s deadline, same probe connection,
+    // same query). Why: pg-pool's end() resolves when idle-client
+    // teardown has been INITIATED, not when the sockets have closed
+    // or the Postgres backends have exited, so a backend still
+    // processing its Terminate can appear in pg_stat_activity at
+    // the probe instant under full-suite load (K5, run128). This
+    // does not mask a real leak: the poll still FAILS unless the
+    // count reaches exact zero within the deadline, a checked-out
+    // client blocks pool.end() until release, and a leaked idle
+    // client cannot vanish inside the window - the app pool sets
+    // no idleTimeoutMillis, so pg's 10 s default exceeds the 5 s
+    // deadline. A probe error still fails immediately.
+    let probeAttempts = 0;
+    let probeWaitedMs = 0;
+
     try {
 
         await probe.connect();
 
-        const r = await probe.query(
-            `SELECT COUNT(*)::int AS n FROM pg_stat_activity
-             WHERE datname = $1`,
-            [scratch]
-        );
+        const probeStarted = Date.now();
+        const probeDeadlineMs = 5000;
 
-        lingering = r.rows[0].n;
+        for (;;) {
+
+            probeAttempts += 1;
+
+            const r = await probe.query(
+                `SELECT COUNT(*)::int AS n FROM pg_stat_activity
+                 WHERE datname = $1`,
+                [scratch]
+            );
+
+            lingering = r.rows[0].n;
+
+            if (lingering === 0) {
+                break;
+            }
+
+            probeWaitedMs = Date.now() - probeStarted;
+
+            if (probeWaitedMs >= probeDeadlineMs) {
+                break;
+            }
+
+            await new Promise((resolve) => setTimeout(
+                resolve,
+                Math.min(100, probeDeadlineMs - probeWaitedMs)));
+
+            probeWaitedMs = Date.now() - probeStarted;
+
+        }
 
     } catch {
         lingering = null;
@@ -1562,7 +1604,8 @@ try {
         lingering === 0,
         lingering === null
             ? "could not probe pg_stat_activity"
-            : `${lingering} still attached`);
+            : `${lingering} still attached after ` +
+              `${probeAttempts} probe(s) over ${probeWaitedMs} ms`);
 
     try {
 

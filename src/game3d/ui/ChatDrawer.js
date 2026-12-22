@@ -244,6 +244,35 @@ const CSS = `
     padding:0 .3em; justify-content:center;
     overflow:hidden; text-overflow:ellipsis; }
 .px.p3d-drawer .p3d-drawer__pane--world > .p3d-chat { flex:1 1 auto; min-height:0; }
+/* Step 328 batch D: desktop/landscape drawer becomes a
+   wide panel with a full-page feel (FinalChatL), rounded
+   green, type floored (was ~9px at 844x390); PlayerCard
+   centres as a card instead of a bottom sheet. Portrait
+   drawer unchanged. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-drawer{width:min(600px,74vw);
+  font-size:max(11px,min(16px,1.25vw)) !important;
+  border-radius:20px 0 0 20px;
+  background:linear-gradient(180deg,#20291a,#0d120d 55%)}
+}
+@media (min-width:1000px){
+ .px.p3d-drawer{width:min(760px,58vw);
+  border-radius:20px 0 0 20px;
+  background:linear-gradient(180deg,#20291a,#0d120d 55%)}
+ .px.p3d-drawer .p3d-profilecard--open{
+  inset:auto 24px 24px 24px;border-radius:18px;
+  padding:22px;background:linear-gradient(180deg,#20291a,#0d120d)}
+ .px.p3d-drawer .p3d-profilecard__actions{
+  grid-template-columns:repeat(4,1fr)}
+ .px.p3d-drawer .p3d-btn{border-radius:12px;clip-path:none}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-drawer .p3d-profilecard--open{
+  inset:auto 16px 16px 16px;border-radius:18px;
+  background:linear-gradient(180deg,#20291a,#0d120d)}
+ .px.p3d-drawer .p3d-btn{border-radius:12px;clip-path:none;
+  min-height:42px}
+}
 `;
 
 function ensureStyle(doc) {

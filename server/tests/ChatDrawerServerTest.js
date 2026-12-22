@@ -1,11 +1,14 @@
-// Wave24-A server rules: World level gate + match free-text
-// restriction (friend/clubmate only) + emoji quick chat.
+// Wave24-A server rules: World level gate + emoji quick chat.
+// Batch G (Sir, 22 Dec 2026) re-baseline: in-match chat is
+// preset + emoji ONLY - the friend/clubmate typing exception
+// is gone (full suite: MatchChatPresetOnlyTest.js). World
+// free typing above is unchanged.
 // Run: node server/tests/ChatDrawerServerTest.js
 import ChatService, {
     CHAT_WORLD_MIN_LEVEL, worldChatCanPost
 } from "../services/ChatService.js";
 import {
-    areMatchChatRelated, matchFreeTextAllowed
+    matchFreeTextAllowed
 } from "../services/MatchChatPolicy.js";
 import { EMOTES, findEmote } from "../../shared/constants/Emotes.js";
 
@@ -57,29 +60,18 @@ check("A2 below gate cannot post, at gate can",
     check("A6 history canPost true at gate", histOk.canPost === true);
 }
 
-// B quick-chat restriction
-check("B1 friend may type", matchFreeTextAllowed(
-    { seated: true, isFriend: true }) === true);
-check("B2 clubmate may type", matchFreeTextAllowed(
-    { seated: true, isClubmate: true }) === true);
+// B quick-chat restriction (Batch G: preset + emoji only,
+// whoever the opponent is)
+check("B1 friend may NOT type in-match",
+    matchFreeTextAllowed({ seated: true, isFriend: true }) === false);
+check("B2 clubmate may NOT type in-match",
+    matchFreeTextAllowed({ seated: true, isClubmate: true }) === false);
 check("B3 stranger may not type (phrase/emoji only)",
     matchFreeTextAllowed({ seated: true }) === false);
 check("B4 watcher never types, even if friend",
     matchFreeTextAllowed({ seated: true, watcher: true, isFriend: true }) === false);
 check("B5 not seated may not type",
     matchFreeTextAllowed({ isFriend: true }) === false);
-{
-    const fakeDb = { async query(sql, params) {
-        check("B6 relation query is parameterised, both tables",
-            sql.includes("friendships") && sql.includes("club_members") &&
-            params.join() === "a,b");
-        return { rows: [{ is_friend: true, is_clubmate: false }] };
-    }};
-    const rel = await areMatchChatRelated(fakeDb, "a", "b");
-    check("B7 relation result mapped", rel.isFriend && !rel.isClubmate);
-    const self = await areMatchChatRelated(fakeDb, "a", "a");
-    check("B8 self is never related", !self.isFriend && !self.isClubmate);
-}
 
 // C emoji quick chat
 check("C1 emoji phrases exist by id",

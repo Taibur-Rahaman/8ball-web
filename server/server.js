@@ -78,8 +78,10 @@ import { registerClubChatSocket }
 import { createFairPlayRouter } from "./routes/fairplay.routes.js";
 import { createSupportRouter } from "./routes/support.routes.js";
 import { createLeagueRouter } from "./routes/league.routes.js";
-import { findEmote, emoteAllowed, MATCH_CHAT_MAX_BODY } from "../shared/constants/Emotes.js";
-import { areMatchChatRelated, matchFreeTextAllowed } from "./services/MatchChatPolicy.js";
+import { findEmote, emoteAllowed } from "../shared/constants/Emotes.js";
+import {
+    matchChatHasFreeText, MATCH_CHAT_REJECTION
+} from "./services/MatchChatPolicy.js";
 import FriendshipService from "./services/FriendshipService.js";
 import { getInfluencerConfig } from "./services/InfluencerService.js";
 import {
@@ -6654,8 +6656,14 @@ io.on("connection", (socket) => {
     // is only watching - never a string from the payload.
     // Seated players hear it now; watchers hear it through
     // the broadcast buffer, on the match's delay.
-    // Anything else is dropped without a reply: there is nothing a
-    // client needs to be told about a phrase that was not sent.
+    // Batch G (Sir, 22 Dec): preset + emoji ONLY during a game,
+    // whoever the opponent is. A payload carrying typed words
+    // is refused to the sender only with pool:chatRejected
+    // (PRESET_ONLY); an id that is not a preset is dropped
+    // silently, as before. Either way nothing is relayed and
+    // the cooldown is not consumed. A sender who is neither
+    // seated nor watching this match still gets silence, so
+    // match ids cannot be probed.
     //
     // It touches no game state. The board, the turn, the clock and
     // the money never hear about it.
@@ -6672,6 +6680,13 @@ io.on("connection", (socket) => {
         const watchingThis = socket.data.watching === game.matchId;
 
         if (!seated && !watchingThis) {
+            return;
+        }
+
+        if (matchChatHasFreeText(data)) {
+            socket.emit("pool:chatRejected", {
+                matchId: game.matchId, ...MATCH_CHAT_REJECTION
+            });
             return;
         }
 
@@ -6698,61 +6713,33 @@ io.on("connection", (socket) => {
 
     });
 
-    // ---- MATCH FREE TEXT (Wave24-A) ----
-    // Phrase/emoji above is for everyone; typing is ONLY
-    // friend/clubmate (Sir, 17 Dec), enforced HERE: seated,
-    // opponent from the match roster (never the payload),
-    // relation from friendships/club_members, content through
-    // the same ChatService.validateBody as World chat, same
-    // cooldown as emotes. Watchers are refused outright.
-    // pool:chatEligibility lets the client hide/show the
-    // input; it grants nothing by itself.
-    const matchChatOpponent = (game, userId) =>
-        (game.userIds || []).find((id) => id && id !== userId) || null;
-
-    socket.on("pool:chatEligibility", async (data) => {
+    // ---- MATCH TYPED TEXT: REFUSED (Batch G, Sir 22 Dec) ----
+    // During a game, opponent chat is preset templates + emoji
+    // only - no custom message, friend/clubmate included (the
+    // 17 Dec typing exception is superseded). Friend DMs, club
+    // chat and World chat outside the match keep free typing.
+    // pool:chatEligibility stays so an older client hides its
+    // input row: the answer is now always freeText:false, no
+    // relation lookup. pool:chatText stays only to refuse a
+    // typed message cleanly (sender only, PRESET_ONLY) instead
+    // of relaying it; a stranger naming a match still gets
+    // silence, so match ids cannot be probed.
+    socket.on("pool:chatEligibility", (data) => {
         const game = getPoolGame((data || {}).matchId);
-        const userId = socket.data.userId;
-        if (!game || !game.isPlayer(userId)) {
-            socket.emit("pool:chatEligibility", {
-                matchId: (data || {}).matchId || null, freeText: false
-            });
-            return;
-        }
-        const opponentId = matchChatOpponent(game, userId);
-        let related = { isFriend: false, isClubmate: false };
-        try {
-            related = await areMatchChatRelated(pgPool, userId, opponentId);
-        } catch { /* fail closed: phrase/emoji only */ }
         socket.emit("pool:chatEligibility", {
-            matchId: game.matchId,
-            freeText: matchFreeTextAllowed({
-                seated: true, watcher: false, ...related
-            })
+            matchId: game ? game.matchId
+                : ((data || {}).matchId || null),
+            freeText: false
         });
     });
 
-    socket.on("pool:chatText", async (data) => {
+    socket.on("pool:chatText", (data) => {
         const game = getPoolGame((data || {}).matchId);
         const userId = socket.data.userId;
-        if (!game || !game.isPlayer(userId)) return;
-        const text = typeof (data || {}).text === "string"
-            ? data.text.trim() : "";
-        if (!text || text.length > MATCH_CHAT_MAX_BODY) return;
-        if (chatService.validateBody(text)) return;
-        const now = Date.now();
-        if (!emoteAllowed(socket.data.lastEmoteAt, now)) return;
-        const opponentId = matchChatOpponent(game, userId);
-        let related = { isFriend: false, isClubmate: false };
-        try {
-            related = await areMatchChatRelated(pgPool, userId, opponentId);
-        } catch { return; }
-        if (!matchFreeTextAllowed({
-            seated: true, watcher: false, ...related
-        })) return;
-        socket.data.lastEmoteAt = now;
-        emitToMatch(game.matchId, "pool:chatText", {
-            matchId: game.matchId, userId, text
+        if (!game || (!game.isPlayer(userId) &&
+                socket.data.watching !== game.matchId)) return;
+        socket.emit("pool:chatRejected", {
+            matchId: game.matchId, ...MATCH_CHAT_REJECTION
         });
     });
 

@@ -4,6 +4,7 @@ import RankManager from "../../ranking/RankManager.js";
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 
 import { initialsFor } from "./initials.js";
+import { paintAvatar } from "./avatars.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
@@ -324,6 +325,34 @@ const CSS = `
 }
 .px.p3d-friends .pt,
 .px.p3d-friends .pst { position: relative; z-index: 1; flex: none; }
+/* Step 328 batch D: landscape/wide - centred max-width
+   column, rounded green rows, px-floored type/buttons
+   (proto-fit shrank buttons to 9.45px at 844x390). */
+@media (orientation:landscape) and (max-height:560px),
+       (min-width:1000px){
+ .px.p3d-friends .pbd{width:min(1080px,100%);margin:0 auto;
+  padding:14px 18px 84px}
+ .px.p3d-friends .pt,.px.p3d-friends .pst{
+  width:min(1080px,100%);margin:0 auto}
+ .px .p3d-friends__row{border-radius:16px;clip-path:none;
+  background:linear-gradient(180deg,#20291a,#0d120d);
+  border:1px solid rgba(198,255,90,.18);min-height:64px}
+ .px .p3d-friends__invite{border-radius:16px}
+ .px .p3d-friends__ava{border-radius:50%;clip-path:none;width:48px;
+  height:48px;font-size:16px;overflow:visible}
+ .px .p3d-friends__name{font-size:max(15px,1.4em)}
+ .px .p3d-friends__sub{font-size:max(12px,1.15em)}
+ .px .p3d-friends__section{font-size:max(12px,1.15em)}
+ .px.p3d-friends .p3d-btn,.px .p3d-friends__act{
+  min-height:42px;font-size:max(14px,1.35em);
+  border-radius:12px;clip-path:none;padding:0 14px}
+ .px .p3d-friends__input{border-radius:14px;
+  font-size:max(14px,1.4em);min-height:46px}
+ .px.p3d-friends .tb button{font-size:max(14px,1.5em);
+  height:44px}
+ .px.p3d-friends .bk{font-size:max(13px,1.4em);height:42px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -887,6 +916,10 @@ export default class FriendsView {
         const tier = tierOf(player);
 
         const ava = el("span", "cut avw p3d-friends__ava", initialsFor(player.username));
+        // Real emblem when the payload carries one;
+        // initials stay where there is no art.
+        paintAvatar(ava, player.avatar,
+            initialsFor(player.username));
 
         ava.style.borderColor = tier.tone;
 

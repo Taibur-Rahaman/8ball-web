@@ -165,23 +165,24 @@ console.log("F. the public strip, by-match join, count and delay (§9)");
     const e = server.indexOf('socket.on("pool:emote"');
     // 2026-12-17 run43 re-baseline: Wave24-A match free text
     // (pool:chatText) now sits between emote and rematch, so
-    // the emote slice ends at that handler. The emote guard
-    // itself is unchanged; the free-text handler is pinned
-    // separately: seated only (watchers refused outright),
-    // friend/clubmate relation required, body validated.
+    // the emote slice ends at that handler.
+    // Batch G re-baseline (Sir, 22 Dec 2026): in-match chat is
+    // preset + emoji ONLY, friend/clubmate included. The
+    // chatText handler now only refuses (PRESET_ONLY to the
+    // seated/watching sender); nothing typed is relayed, so a
+    // watcher still has no coaching channel.
     const emote = server.slice(e,
         server.indexOf('socket.on("pool:chatEligibility"', e));
     const chatText = server.slice(
         server.indexOf('socket.on("pool:chatText"'),
         server.indexOf('socket.on("pool:rematch"', e));
     check("F9 a watcher may emote (flagged), a stranger may not; no free text", /const seated = game\.isPlayer\(userId\);/.test(emote) && /socket\.data\.watching === game\.matchId/.test(emote) && /watcher: !seated/.test(emote) && !/data\.text|\.message/.test(emote));
-    check("F9b match free text is seated friend/clubmate only, never watchers",
-        /if \(!game \|\| !game\.isPlayer\(userId\)\) return;/
+    check("F9b match typed text is refused for everyone (preset-only), never relayed",
+        /if \(!game \|\| \(!game\.isPlayer\(userId\) &&\s*socket\.data\.watching !== game\.matchId\)\) return;/
             .test(chatText) &&
-        /matchFreeTextAllowed\(\{\s*seated: true, watcher: false/
+        /socket\.emit\("pool:chatRejected", \{\s*matchId: game\.matchId, \.\.\.MATCH_CHAT_REJECTION\s*\}\);/
             .test(chatText) &&
-        /chatService\.validateBody\(text\)/.test(chatText) &&
-        !/socket\.data\.watching/.test(chatText));
+        !/emitToMatch|validateBody|areMatchChatRelated/.test(chatText));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

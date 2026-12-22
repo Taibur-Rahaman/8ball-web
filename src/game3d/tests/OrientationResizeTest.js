@@ -422,7 +422,12 @@ section("G. gameplay runs in BOTH orientations - no gate");
 
     check("G3 orientation queries are layout-only: compound " +
         "with a size cap, never orientation alone",
-        orientationQueries.length === 3 &&
+        // Batch F (22 Dec, FinalMatch header): 3 -> 10. The seven
+        // new queries are the same two compound caps
+        // (portrait+max-width:700px, landscape+max-height:520px)
+        // sizing the seat cards / EXIT row / rails; layout only,
+        // no gate, G1/G2 unchanged.
+        orientationQueries.length === 10 &&
         orientationQueries.every((q) =>
             /max-(width|height):/.test(q)),
         JSON.stringify(orientationQueries));

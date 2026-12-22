@@ -138,6 +138,78 @@ const CSS = `
 @media (max-width: 620px) {
     .p3d-cues__grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Step 328 Batch C: design compact cue rows (~52px, ~7 visible)
+   instead of ~150px cards (2/fold); rounded green-black, lime
+   #c6ff5a. Same DOM/buttons/prices - layout only. The hero keeps
+   its branding art but stops eating the fold. */
+.px .p3d-cues { display:flex; flex-direction:column; gap:8px; }
+.px .p3d-cues .sec .h { font-size:14px; letter-spacing:.1em; }
+.px .p3d-cues .p3d-cues__note { margin:0; font-size:12.5px; }
+.px .p3d-cues > .cut.on { display:flex; align-items:center; gap:14px;
+    padding:10px 14px; border-radius:16px; clip-path:none;
+    background-color:#141b11; border:1px solid rgba(198,255,90,.4);
+    min-height:72px; }
+.px .p3d-cues > .cut.on::before { display:none; }
+.px .p3d-cues > .cut.on .f1 { min-width:0 !important; }
+.px .p3d-cues > .cut.on .cq { aspect-ratio:auto; height:34px; }
+.px .p3d-cues > .cut.on .h { font-size:19px; }
+.px .p3d-cues > .cut.on .lb { font-size:11px; }
+.px .p3d-cues > .cut.on .t { font-size:12.5px; line-height:1.35; }
+.px .p3d-cues .p3d-cues__grid { display:flex; flex-direction:column; gap:6px; }
+.px .p3d-cues .p3d-cue { display:grid; align-items:center; column-gap:12px;
+    grid-template-columns:118px minmax(0,1fr) auto;
+    min-height:52px; padding:6px 10px; border-radius:12px;
+    clip-path:none; background:#141b11;
+    border:1px solid rgba(237,239,232,.08); }
+.px .p3d-cues .p3d-cue::before { display:none; }
+.px .p3d-cues .p3d-cue--equipped { border-color:rgba(198,255,90,.55);
+    background:#18220f; }
+.px .p3d-cues .p3d-cue__picture { padding:5px 8px; gap:0; border-radius:9px;
+    background:linear-gradient(180deg,#20291a,#0d120d); }
+.px .p3d-cues .p3d-cue__picture--tier { padding-top:5px; }
+.px .p3d-cues .p3d-cue__detail { height:26px; }
+.px .p3d-cues .p3d-cue__whole { display:none; }
+.px .p3d-cues .p3d-cue__tier { top:2px; right:4px; font-size:7px; padding:1px 5px; }
+.px .p3d-cues .p3d-cue .r.sb { min-width:0; }
+.px .p3d-cues .p3d-cue__name { font-size:15px; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+.px .p3d-cues .p3d-cue > .r.sb .tg { display:none; }
+.px .p3d-cues .p3d-cue .tg { height:20px; padding:0 7px; border-radius:999px;
+    font-size:10px; }
+.px .p3d-cues .p3d-cue__row { gap:10px; flex-wrap:nowrap; }
+.px .p3d-cues .p3d-cue__price { margin:0; font-size:13px; white-space:nowrap; }
+.px .p3d-cues .p3d-cue__price .am { font-size:15px; color:#f7d250; }
+.px .p3d-cues .p3d-cue__action.p3d-btn { min-height:38px; min-width:72px;
+    padding:0 14px; font-size:13px; border-radius:10px;
+    clip-path:none; }
+.px .p3d-cues .p3d-cue__inuse { min-width:72px; padding:9px 10px; font-size:11px;
+    color:#0b0f05; background:#c6ff5a; border-color:#c6ff5a; }
+.px .p3d-cues .p3d-cues__message { min-height:0; margin:0; font-size:12.5px; }
+@media (max-width:560px) {
+    .px .p3d-cues .p3d-cue { grid-template-columns:88px minmax(0,1fr) auto;
+        column-gap:9px; padding:6px 8px; }
+    .px .p3d-cues > .cut.on .t { display:none; }
+    .px .p3d-cues .p3d-cue__action.p3d-btn, .p3d-cue__inuse { min-width:60px; }
+}
+@media (min-width:700px) and (max-height:560px) {
+    .px .p3d-cues { display:grid; column-gap:14px; row-gap:7px;
+        grid-template-columns:1fr 1.25fr; align-items:start; }
+    .px .p3d-cues > .sec:first-child,
+    .px .p3d-cues__note { grid-column:1; }
+    .px .p3d-cues > .cut.on { grid-column:1; grid-row:3 / span 6;
+        min-height:150px; align-items:flex-start;
+        flex-direction:column; justify-content:center; }
+    .px .p3d-cues > .sec:not(:first-child),
+    .px .p3d-cues .p3d-cues__grid,
+    .px .p3d-cues__message { grid-column:2; }
+    .px .p3d-cues .p3d-cues__grid { display:flex; }
+}
+@media (min-width:900px) {
+    /* Desktop = phone-landscape design, two row columns. */
+    .px .p3d-cues .p3d-cues__grid { display:grid;
+        grid-template-columns:1fr 1fr; gap:8px; }
+}
 `;
 
 function ensureStyle(doc) {

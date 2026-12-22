@@ -77,7 +77,14 @@ const DROP = Object.freeze({
     // slowest case (a ball running down the rail into a corner)
     // was left 0.09 s to sink and vanished in 3 frames: the pop
     // PocketDropTest D2 exists to catch. 0.22 gives it 0.11 s back.
-    ROLL_MIN: 0.09,
+    // ROLL_MIN was 0.09 until Batch F (22 Dec) made the side
+    // hole round and moved its centre toward the cushion line:
+    // the roll into a side pocket is shorter now, and at 12 u/s
+    // the 0.09 floor braked the first drop frame to 0.65x of
+    // rolling pace (PocketDropTest B1). 0.07 lets the curve
+    // leave at the ball's own speed again; DURATION, the sink
+    // band and every physics number are unchanged.
+    ROLL_MIN: 0.07,
     ROLL_MAX: 0.22,
 
     // Where the ball stops along its line through the room a

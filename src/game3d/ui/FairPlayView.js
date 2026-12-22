@@ -105,6 +105,37 @@ const CSS = `
   border:1px solid rgba(237,239,232,.22); background:transparent; color:inherit;
   font:800 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.05em; text-transform:uppercase;
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
+
+/* Step328 BatchE: rounded green icon cards like
+   FinalFairPlayP/L, no chamfer; 2-col landscape, 3-col
+   wide; hero compact so cards start above the fold. */
+.p3d-fair__card { width:min(1060px,100%); border-radius:20px;
+  clip-path:none; background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; }
+.p3d-fair__close, .p3d-fair__action { clip-path:none;
+  border-radius:12px; }
+.p3d-fair__hero { clip-path:none; border-radius:16px;
+  padding:14px 16px; }
+.p3d-fair__shield { clip-path:none; border-radius:14px;
+  width:44px; height:44px; }
+.p3d-fair__hero-h { font-size:24px; }
+.p3d-fair__grid { grid-template-columns:1fr; }
+.p3d-fair__item { clip-path:none; border-radius:16px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; }
+.p3d-fair__icon { display:grid; place-items:center;
+  width:38px; height:38px; border-radius:12px;
+  border:1px solid rgba(198,255,90,.45); color:#c6ff5a;
+  font:900 18px/1 var(--arena-font-display,system-ui,sans-serif);
+  margin-bottom:10px; }
+.p3d-fair__sum { border-radius:12px; background:#0d120d; }
+@media (min-width:700px) {
+  .p3d-fair__grid { grid-template-columns:1fr 1fr; }
+}
+@media (min-width:1000px) {
+  .p3d-fair__grid { grid-template-columns:1fr 1fr 1fr; }
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -302,6 +333,17 @@ export default class FairPlayView {
             const item = doc.createElement("section");
             item.className = "p3d-fair__item";
             item.setAttribute("data-fair", section.id);
+            // Step328 BatchE: design icon-card glyph.
+            const glyph = { server: "8", money: "\u25a3",
+                fee: "%", matching: "\u21c4",
+                people: "\u25cb", cues: "\u2726",
+                clock: "\u25f7", wallet: "\u25a3",
+                report: "!" }[section.id] || "8";
+            const icon = doc.createElement("span");
+            icon.className = "p3d-fair__icon";
+            icon.textContent = glyph;
+            icon.setAttribute("aria-hidden", "true");
+            item.appendChild(icon);
 
             const h = doc.createElement("h3");
             h.className = "p3d-fair__h";

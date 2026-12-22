@@ -1011,12 +1011,30 @@ try {
     // handlers - so the old explanation no longer fits the code,
     // and a new one should not be assumed either.
     //
-    // Selecting the identifying columns instead. K5 is unchanged:
-    // still exact zero, still the same single probe at the same
-    // moment, no retry and no sleep. The only difference is that a
-    // failure now arrives with the backend's pid, its state, when
-    // it started and - most usefully - the last statement it ran,
-    // which identifies the owner without a second run.
+    // Selecting the identifying columns instead. K5's assertion is
+    // unchanged: still exact zero attached backends. The only
+    // difference from a bare count is that a failure now arrives
+    // with the backend's pid, its state, when it started and - most
+    // usefully - the last statement it ran, which identifies the
+    // owner without a second run.
+    //
+    // Step322 (22 Dec 2026): the single immediate probe became a
+    // bounded poll (100 ms interval, 5 s deadline, same probe
+    // connection). Why: pg-pool's end() resolves when idle-client
+    // teardown has been INITIATED, not when the sockets have closed
+    // or the Postgres backends have exited (_remove filters the
+    // client out synchronously, then calls client.end()
+    // asynchronously; the end callback fires at zero clients). A
+    // backend still processing its Terminate therefore appeared in
+    // pg_stat_activity at the probe instant under full-suite load
+    // (run128: 1 attached, K4/K6 green; Step321: 5/5 isolated
+    // re-runs green). This does not mask a real leak: the poll
+    // still FAILS unless the count reaches exact zero within the
+    // deadline, a checked-out client blocks pool.end() until
+    // release, and a leaked idle client cannot vanish inside the
+    // window - the app pool sets no idleTimeoutMillis, so pg's
+    // 10 s default exceeds the 5 s deadline. A probe error still
+    // fails immediately, exactly as before.
     //
     // state and query are the two that matter. An 'idle' backend
     // whose last query is a presence UPDATE is a write that
@@ -1035,33 +1053,66 @@ try {
         connectionTimeoutMillis: 5000
     });
 
+    let probeAttempts = 0;
+    let probeWaitedMs = 0;
+    let firstDetail = "";
+
     try {
 
         await probe.connect();
 
-        const r = await probe.query(
-            `SELECT pid,
-                    state,
-                    application_name,
-                    backend_start,
-                    state_change,
-                    LEFT(COALESCE(query, ''), 120) AS last_query
-             FROM pg_stat_activity
-             WHERE datname = $1
-             ORDER BY backend_start`,
-            [scratch]
-        );
+        const probeStarted = Date.now();
+        const probeDeadlineMs = 5000;
 
-        lingering = r.rows.length;
+        for (;;) {
 
-        detail = JSON.stringify(r.rows.map((row) => ({
-            pid: row.pid,
-            state: row.state,
-            app: row.application_name,
-            started: String(row.backend_start),
-            changed: String(row.state_change),
-            lastQuery: String(row.last_query).replace(/\s+/g, " ")
-        })));
+            probeAttempts += 1;
+
+            const r = await probe.query(
+                `SELECT pid,
+                        state,
+                        application_name,
+                        backend_start,
+                        state_change,
+                        LEFT(COALESCE(query, ''), 120) AS last_query
+                 FROM pg_stat_activity
+                 WHERE datname = $1
+                 ORDER BY backend_start`,
+                [scratch]
+            );
+
+            lingering = r.rows.length;
+
+            detail = JSON.stringify(r.rows.map((row) => ({
+                pid: row.pid,
+                state: row.state,
+                app: row.application_name,
+                started: String(row.backend_start),
+                changed: String(row.state_change),
+                lastQuery: String(row.last_query).replace(/\s+/g, " ")
+            })));
+
+            if (lingering === 0) {
+                break;
+            }
+
+            if (!firstDetail) {
+                firstDetail = detail;
+            }
+
+            probeWaitedMs = Date.now() - probeStarted;
+
+            if (probeWaitedMs >= probeDeadlineMs) {
+                break;
+            }
+
+            await new Promise((resolve) => setTimeout(
+                resolve,
+                Math.min(100, probeDeadlineMs - probeWaitedMs)));
+
+            probeWaitedMs = Date.now() - probeStarted;
+
+        }
 
     } catch {
         lingering = null;
@@ -1076,7 +1127,12 @@ try {
         lingering === 0,
         lingering === null
             ? "could not probe pg_stat_activity"
-            : `${lingering} still attached: ${detail}`);
+            : `${lingering} still attached after ` +
+              `${probeAttempts} probe(s) over ${probeWaitedMs} ms: ` +
+              `${detail}` +
+              (firstDetail && firstDetail !== detail
+                  ? ` (first probe: ${firstDetail})`
+                  : ""));
 
     try {
 
