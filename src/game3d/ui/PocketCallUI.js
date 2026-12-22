@@ -622,14 +622,23 @@ export default class PocketCallUI {
         // rings above remain the control).
         this.calledEl = document.createElement("div");
         this.calledEl.className = "px p3d-call__called";
-        const calledCap = document.createElement("span");
-        calledCap.className = "p3d-call__called-cap";
-        calledCap.textContent = "Called pocket";
+        // FinalMatch bottom strip: ball disc + title/sub words.
+        const calledBall = document.createElement("span");
+        calledBall.className = "p3d-call__called-ball";
+        calledBall.textContent = "8";
+        const calledWords = document.createElement("span");
+        calledWords.className = "p3d-call__called-words";
         this.calledNameEl = document.createElement("span");
         this.calledNameEl.className = "p3d-call__called-name";
         this.calledNameEl.textContent = "Not called";
-        this.calledEl.appendChild(calledCap);
-        this.calledEl.appendChild(this.calledNameEl);
+        const calledCap = document.createElement("span");
+        calledCap.className = "p3d-call__called-cap";
+        calledCap.textContent = "Tap a pocket to call your next shot";
+        this.calledCapEl = calledCap;
+        calledWords.appendChild(this.calledNameEl);
+        calledWords.appendChild(calledCap);
+        this.calledEl.appendChild(calledBall);
+        this.calledEl.appendChild(calledWords);
 
         container.appendChild(this.layer);
         container.appendChild(this.root);
@@ -1209,6 +1218,11 @@ export default class PocketCallUI {
             this.calledNameEl.textContent = this.selected === null
                 ? "Not called"
                 : this.names[this.selected];
+        }
+        if (this.calledCapEl) {
+            this.calledCapEl.textContent = this.selected === null
+                ? "Tap a pocket to call your next shot"
+                : "Called pocket";
         }
 
     }

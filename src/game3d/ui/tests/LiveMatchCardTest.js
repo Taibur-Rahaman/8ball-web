@@ -209,14 +209,14 @@ check("E4 card writes text, never markup, and reaches no wallet/network",
         card.replace(/\/\/[^\n]*/g, "")));
 
 
-console.log("F. main3d wiring (decision #4 lobby card)");
+console.log("F. main3d wiring (Sir 23 Dec: straight back to match)");
 {
     const main = read("../../main3d.js");
-    check("F1 main3d listens for match:liveMatch and shows card masked",
+    check("F1 main3d listens for match:liveMatch, routes to table",
         /socket\.on\("match:liveMatch"/.test(main) &&
-        /maskUsername\(payload\.opponentUsername\)/.test(main));
-    check("F2 paidGame:started held only for the live match",
-        /heldLiveMatch && network\.matchId === heldLiveMatch\.matchId/.test(main));
+        /heldLiveMatch = null/.test(main));
+    check("F2 paidGame:started not held behind the lobby card",
+        !/heldLiveMatch\.started = true/.test(main));
     // Wave 9: window widened - onRejoin now also sets the
     // "Setting up the table…" loading line when the deferred
     // engine has not finished. Same intent.

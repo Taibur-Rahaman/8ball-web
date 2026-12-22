@@ -29,6 +29,20 @@ import { maskUsername } from "../../../shared/identity/maskUsername.js";
 // session and returns to LOGIN. An ordinary network failure does
 // neither: the token may be perfectly good and the server merely
 // unreachable, so silently logging the player out would be wrong.
+//
+// ---- cold start: splash -> Home (Sir, 2026-12-23) ----
+// Persistent login: once logged in, a player stays logged in
+// until they log out themselves. On cold start/reopen the
+// splash (mounted by main3d before the shell starts) stays up
+// while the stored session restores, then Home appears
+// directly. LOGIN is never shown first - no login flash. The
+// splash cannot stick: if restore/connect takes longer than
+// bootTimeoutMs, or restore reports the server unavailable,
+// LOGIN is shown (session kept) and restore keeps retrying in
+// the background, entering Home by itself when the server
+// answers. Only a server refusal (401: logout elsewhere,
+// password reset, admin revocation) or a deliberate logout on
+// this browser ends the session.
 
 /**
  * Handshake rejections, as emitted by the server's io.use()
@@ -236,6 +250,22 @@ export default class AppShell {
         this.onBotMatchFound = null;
 
         this._authExpiryUnsubscribe = null;
+
+        // Cold-start restore. bootTimeoutMs bounds the splash;
+        // restoreRetryMs is how often a kept-but-unavailable
+        // session is retried behind the login screen.
+        this.bootTimeoutMs = Number.isFinite(deps.bootTimeoutMs)
+            ? deps.bootTimeoutMs
+            : 8000;
+        this.restoreRetryMs = Number.isFinite(deps.restoreRetryMs)
+            ? deps.restoreRetryMs
+            : 10000;
+        this._bootTimer = null;
+        this._restoreTimer = null;
+        this._bootInProgress = false;
+        // Bumped on logout/expiry/login so a late restore answer
+        // can never resurrect a session that has since ended.
+        this._bootGeneration = 0;
 
         if (this.authClient &&
             typeof this.authClient.onSessionExpired === "function") {
@@ -802,7 +832,16 @@ export default class AppShell {
     /**
      * The boot decision.
      *
-     * @returns {string} the view that was shown.
+     * No stored session (or a deliberate logout on this
+     * browser): LOGIN at once. A stored session: show NOTHING -
+     * the splash main3d mounted stays up - while the session
+     * restores, then connect; LOBBY appears on the socket's
+     * "connect", LOGIN only if the server refuses the session
+     * or the boot timeout passes. Never a login flash, never a
+     * stuck splash.
+     *
+     * @returns {string|null} the view shown synchronously, or
+     *   null while restoring behind the splash.
      */
     start() {
 
@@ -816,11 +855,13 @@ export default class AppShell {
 
         }
 
-        const token = this.authClient
-            ? this.authClient.accessToken
-            : null;
+        const auth = this.authClient;
 
-        if (!token) {
+        const mayHaveSession = Boolean(auth) &&
+            !auth.signedOut &&
+            Boolean(auth.accessToken || auth.hasSession);
+
+        if (!mayHaveSession) {
 
             // No stored session: show LOGIN and do NOT open a
             // socket. An unauthenticated connect would be
@@ -833,11 +874,190 @@ export default class AppShell {
 
         }
 
-        this.viewState.show(VIEW.LOGIN);
+        if (this._bootInProgress) {
+            return null;
+        }
 
-        this._connect(token);
+        this._bootInProgress = true;
 
-        return VIEW.LOGIN;
+        const generation = ++this._bootGeneration;
+
+        this._armBootTimeout(generation);
+        this._restoreSession(generation);
+
+        return null;
+
+    }
+
+    /** Bounds the splash: slow restore/connect -> LOGIN. */
+    _armBootTimeout(generation) {
+
+        this._clearBootTimer();
+
+        this._bootTimer = setTimeout(() => {
+
+            this._bootTimer = null;
+
+            if (generation !== this._bootGeneration ||
+                this._enteredLobby) {
+                return;
+            }
+
+            // The session is KEPT - this is only the splash
+            // giving up. Restore/reconnect continue behind the
+            // login screen and enter Home when they succeed.
+            if (this.viewState.getCurrentView() !== VIEW.LOGIN) {
+
+                this.viewState.show(VIEW.LOGIN);
+
+                if (this.loginView &&
+                    typeof this.loginView._setMessage ===
+                        "function") {
+
+                    this.loginView._setMessage(
+                        "Cannot reach the server. Retrying...",
+                        "busy"
+                    );
+
+                }
+
+            }
+
+        }, this.bootTimeoutMs);
+
+        if (this._bootTimer &&
+            typeof this._bootTimer.unref === "function") {
+            this._bootTimer.unref();
+        }
+
+    }
+
+    _clearBootTimer() {
+
+        if (this._bootTimer !== null) {
+            clearTimeout(this._bootTimer);
+            this._bootTimer = null;
+        }
+
+    }
+
+    _clearRestoreTimer() {
+
+        if (this._restoreTimer !== null) {
+            clearTimeout(this._restoreTimer);
+            this._restoreTimer = null;
+        }
+
+    }
+
+    /** One restore attempt; retries while unavailable. */
+    _restoreSession(generation) {
+
+        const auth = this.authClient;
+
+        if (!auth || typeof auth.restoreSession !== "function") {
+
+            // Legacy/fake client with only a stored token: the
+            // handshake is the verdict, exactly as before - but
+            // still behind the splash, not a login flash.
+            this._connect(auth ? auth.accessToken : null);
+
+            return;
+
+        }
+
+        let attempt;
+
+        try {
+            attempt = auth.restoreSession({
+                timeoutMs: this.bootTimeoutMs
+            });
+        } catch {
+            attempt = Promise.resolve({ status: "unavailable" });
+        }
+
+        Promise.resolve(attempt)
+            .then((result) =>
+                this._onRestoreResult(result, generation))
+            .catch(() => this._onRestoreResult(
+                { status: "unavailable" }, generation));
+
+    }
+
+    _onRestoreResult(result, generation) {
+
+        if (generation !== this._bootGeneration ||
+            this._enteredLobby ||
+            (this.authClient && this.authClient.signedOut)) {
+            return;
+        }
+
+        const status = result && result.status;
+
+        if (status === "restored") {
+
+            const token = this.authClient
+                ? this.authClient.accessToken
+                : null;
+
+            if (token) {
+                this._connect(token);
+                return;
+            }
+
+            // Restored without a token cannot handshake; fall
+            // through to unavailable and keep retrying.
+
+        }
+
+        if (status === "signed-out") {
+
+            this._bootInProgress = false;
+            this._clearBootTimer();
+            this._clearRestoreTimer();
+            this.viewState.show(VIEW.LOGIN);
+
+            return;
+
+        }
+
+        // Unavailable (offline / deploy / timeout): login for
+        // now, session kept, retry behind it until Home.
+        this._clearBootTimer();
+
+        if (this.viewState.getCurrentView() !== VIEW.LOGIN) {
+
+            this.viewState.show(VIEW.LOGIN);
+
+            if (this.loginView &&
+                typeof this.loginView._setMessage === "function") {
+
+                this.loginView._setMessage(
+                    "Cannot reach the server. Retrying...",
+                    "busy"
+                );
+
+            }
+
+        }
+
+        this._clearRestoreTimer();
+
+        this._restoreTimer = setTimeout(() => {
+
+            this._restoreTimer = null;
+
+            if (generation === this._bootGeneration &&
+                !this._enteredLobby) {
+                this._restoreSession(generation);
+            }
+
+        }, this.restoreRetryMs);
+
+        if (this._restoreTimer &&
+            typeof this._restoreTimer.unref === "function") {
+            this._restoreTimer.unref();
+        }
 
     }
 
@@ -908,6 +1128,9 @@ export default class AppShell {
         }
 
         this._enteredLobby = true;
+        this._bootInProgress = false;
+        this._clearBootTimer();
+        this._clearRestoreTimer();
 
         this.viewState.show(VIEW.LOBBY);
 
@@ -921,6 +1144,11 @@ export default class AppShell {
     }
 
     _onAuthExpired(error) {
+
+        this._bootGeneration += 1;
+        this._bootInProgress = false;
+        this._clearBootTimer();
+        this._clearRestoreTimer();
 
         if (this.authClient &&
             typeof this.authClient.logout === "function") {
@@ -980,6 +1208,11 @@ export default class AppShell {
     /** LoginView reported a successful sign-in. */
     _afterLogin() {
 
+        this._bootGeneration += 1;
+        this._bootInProgress = false;
+        this._clearBootTimer();
+        this._clearRestoreTimer();
+
         const token = this.authClient
             ? this.authClient.accessToken
             : null;
@@ -1000,6 +1233,36 @@ export default class AppShell {
      * runs - see LobbyView.logout(). This must not call it again.
      */
     _afterLogout() {
+
+        this._bootGeneration += 1;
+        this._bootInProgress = false;
+        this._clearBootTimer();
+        this._clearRestoreTimer();
+
+        // Manual logout must end the session SERVER-side too,
+        // not just clear this tab: revoke the refresh token and
+        // clear the cookies. LobbyView already cleared local
+        // keys (and set the signed-out marker); the cookie is
+        // what the server needs. Fire-and-forget - the marker
+        // protects this browser even if the request is lost.
+        const auth = this.authClient;
+
+        if (auth && typeof auth.manualLogout === "function") {
+
+            try {
+
+                const pending = auth.manualLogout();
+
+                if (pending &&
+                    typeof pending.catch === "function") {
+                    pending.catch(() => {});
+                }
+
+            } catch {
+                // Local logout already happened; nothing to undo.
+            }
+
+        }
 
         const socket = this.networkManager
             ? this.networkManager.socket

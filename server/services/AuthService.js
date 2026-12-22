@@ -5,6 +5,7 @@ import pool from "../config/database.js";
 import { passwordHashGate } from "./PasswordHashGate.js";
 import WalletService from "./WalletService.js";
 import AffiliateService from "./AffiliateService.js";
+import { refreshDecision } from "./refreshTokenPolicy.js";
 
 import {
     ACCESS_TOKEN_SECRET,
@@ -600,9 +601,13 @@ export default class AuthService {
     // --------------------------------------------------------
     //
     // Rotating: every refresh burns the presented token and issues
-    // a new one. Presenting an already-rotated token means it was
-    // captured and replayed, so every session for that user is
-    // revoked.
+    // a new one with a fresh TTL (persistent login - see
+    // refreshTokenPolicy.js). Presenting an already-rotated token
+    // AFTER the short grace window means it was captured and
+    // replayed, so every session for that user is revoked. Within
+    // the grace window it is two tabs refreshing at once, or a
+    // response lost to a deploy/restart and retried: a fresh token
+    // is issued and nobody is logged out.
 
     static async refresh({
         refreshToken,
@@ -659,7 +664,44 @@ export default class AuthService {
 
             }
 
-            if (stored.rotated_to || stored.revoked_at) {
+            // The tail of this token's rotation chain, if it was
+            // rotated: the grace decision needs to know whether
+            // the chain is still live or was ended by a logout,
+            // password reset or admin revocation.
+            let chainTail = null;
+
+            if (stored.rotated_to) {
+
+                const chainResult = await client.query(
+                    `
+                    WITH RECURSIVE chain AS (
+                        SELECT id, revoked_at, rotated_to,
+                               expires_at, 0 AS depth
+                        FROM refresh_tokens
+                        WHERE id = $1
+                        UNION ALL
+                        SELECT r.id, r.revoked_at, r.rotated_to,
+                               r.expires_at, c.depth + 1
+                        FROM refresh_tokens r
+                        JOIN chain c ON r.id = c.rotated_to
+                    )
+                    SELECT * FROM chain
+                    ORDER BY depth DESC
+                    LIMIT 1
+                    `,
+                    [stored.rotated_to]
+                );
+
+                chainTail = chainResult.rows[0] || null;
+
+            }
+
+            const decision = refreshDecision({
+                stored,
+                chainTail
+            });
+
+            if (decision === "reuse") {
 
                 // Replay of a spent token. Assume compromise and
                 // invalidate the entire family.
@@ -681,11 +723,23 @@ export default class AuthService {
 
             }
 
-            if (new Date(stored.expires_at) < new Date()) {
+            if (decision === "revoked") {
+
+                // Logged out / reset / admin-revoked. Refuse this
+                // token only - never the player's other sessions.
+                throw new Error("Invalid or expired refresh token.");
+
+            }
+
+            if (decision === "expired") {
 
                 throw new Error("Refresh token has expired.");
 
             }
+
+            // "ok" rotates below; "grace" issues a fresh token
+            // beside the chain the other tab/response already
+            // created, leaving that chain untouched.
 
             const userResult = await client.query(
                 `SELECT * FROM users WHERE id = $1`,
@@ -715,15 +769,19 @@ export default class AuthService {
                     { userAgent, ipAddress }
                 );
 
-            await client.query(
-                `
-                UPDATE refresh_tokens
-                SET rotated_to = $1,
-                    revoked_at = NOW()
-                WHERE id = $2
-                `,
-                [next.id, stored.id]
-            );
+            if (decision === "ok") {
+
+                await client.query(
+                    `
+                    UPDATE refresh_tokens
+                    SET rotated_to = $1,
+                        revoked_at = NOW()
+                    WHERE id = $2
+                    `,
+                    [next.id, stored.id]
+                );
+
+            }
 
             await client.query("COMMIT");
 
@@ -765,9 +823,18 @@ export default class AuthService {
 
         await pool.query(
             `
+            WITH RECURSIVE chain AS (
+                SELECT id, rotated_to
+                FROM refresh_tokens
+                WHERE token_hash = $1
+                UNION ALL
+                SELECT r.id, r.rotated_to
+                FROM refresh_tokens r
+                JOIN chain c ON r.id = c.rotated_to
+            )
             UPDATE refresh_tokens
             SET revoked_at = NOW()
-            WHERE token_hash = $1
+            WHERE id IN (SELECT id FROM chain)
             AND revoked_at IS NULL
             `,
             [AuthService._hashToken(refreshToken)]

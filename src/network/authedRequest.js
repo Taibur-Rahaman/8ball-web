@@ -91,13 +91,29 @@ export async function authedRequest(path, {
         if (!token) {
 
             if (!refreshed && AuthClient.hasSession &&
+                !AuthClient.signedOut &&
                 typeof AuthClient.refresh === "function") {
 
                 refreshed = true;
 
                 try {
                     await AuthClient.refresh();
-                } catch {
+                } catch (error) {
+
+                    // Offline/deploy: the session is kept, the
+                    // call simply could not be made.
+                    if (typeof AuthClient.isTransientAuthError ===
+                            "function" &&
+                        AuthClient.isTransientAuthError(error)) {
+
+                        return {
+                            ok: false,
+                            status: error.status,
+                            reason: networkReason
+                        };
+
+                    }
+
                     return { ok: false, reason: "UNAUTHENTICATED" };
                 }
 
@@ -155,7 +171,20 @@ export async function authedRequest(path, {
 
             try {
                 await AuthClient.refresh();
-            } catch {
+            } catch (error) {
+
+                if (typeof AuthClient.isTransientAuthError ===
+                        "function" &&
+                    AuthClient.isTransientAuthError(error)) {
+
+                    return {
+                        ok: false,
+                        status: error.status,
+                        reason: networkReason
+                    };
+
+                }
+
                 return {
                     ok: false,
                     status: 401,

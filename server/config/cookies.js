@@ -3,7 +3,7 @@
 // ============================================================
 //
 // The refresh token used to live in localStorage, where any
-// script on the page could read it. A 30-day credential that
+// script on the page could read it. A long-lived credential that
 // mints access tokens, readable by an XSS, is the single worst
 // thing this codebase stored - so it moves into a cookie the
 // browser will not hand to JavaScript at all.
@@ -53,7 +53,7 @@ export const CSRF_HEADER = "x-csrf-token";
  *
  * Every route that needs it - refresh, logout, logout-all - is
  * mounted under /api/auth, so the browser never attaches a
- * 30-day credential to a wallet call, a match request or a
+ * long-lived credential to a wallet call, a match request or a
  * tournament read. Narrowing this is free defence in depth: it
  * shrinks the set of endpoints where a bug could reflect it.
  */
@@ -154,7 +154,7 @@ export function sameSitePolicy(env = process.env) {
  */
 export function refreshCookieOptions({
     env = process.env,
-    ttlDays = Number(env.REFRESH_TOKEN_TTL_DAYS || 30)
+    ttlDays = Number(env.REFRESH_TOKEN_TTL_DAYS || 365)
 } = {}) {
 
     return {
@@ -176,7 +176,7 @@ export function refreshCookieOptions({
  */
 export function csrfCookieOptions({
     env = process.env,
-    ttlDays = Number(env.REFRESH_TOKEN_TTL_DAYS || 30)
+    ttlDays = Number(env.REFRESH_TOKEN_TTL_DAYS || 365)
 } = {}) {
 
     return {

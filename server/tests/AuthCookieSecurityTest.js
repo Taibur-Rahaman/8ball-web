@@ -146,8 +146,10 @@ section("A. the refresh cookie");
         REFRESH_COOKIE_PATH === "/api/auth",
         "never attached to a wallet, match or tournament call");
 
+    // Persistent login (2026-12-23): 365 days, rotating on
+    // every refresh, under Chrome's 400-day cookie cap.
     check("A6 its lifetime matches the refresh TTL",
-        Number(attrs["max-age"]) === 30 * 24 * 60 * 60,
+        Number(attrs["max-age"]) === 365 * 24 * 60 * 60,
         attrs["max-age"]);
 
     check("A7 a custom TTL is honoured",
@@ -553,16 +555,16 @@ section("G. rotation and revocation are untouched");
     check("G1 refresh tokens are stored hashed",
         /_hashToken/.test(service));
 
-    check("G2 a rotated token is refused",
-        /stored\.rotated_to \|\| stored\.revoked_at/
-            .test(service));
+    check("G2 a rotated token goes through the policy decision",
+        /refreshDecision\(\{/.test(service) &&
+        /decision === "reuse"/.test(service));
 
     check("G3 rotation happens under a row lock",
         /FOR UPDATE/.test(service));
 
-    check("G4 logout revokes by hash",
-        /SET revoked_at = NOW\(\)[\s\S]{0,140}token_hash = \$1/
-            .test(service));
+    check("G4 logout revokes by hash, whole rotation chain",
+        /token_hash = \$1/.test(service) &&
+        /WITH RECURSIVE chain/.test(service));
 
     check("G5 logout-all revokes every session",
         /static async logoutAll/.test(service));

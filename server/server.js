@@ -6225,6 +6225,15 @@ io.on("connection", (socket) => {
         // here and cancel somebody else's clock.
         playerGrace.cancel(game.matchId, socket.data.userId);
 
+        // Was this seat marked away? Read BEFORE
+        // markConnected clears it: the opponent's OppAway
+        // countdown card needs a real "back" signal, or it
+        // stays up until the next shot/turn change even
+        // though this player already returned in-window.
+        const wasAway =
+            game.disconnected &&
+            game.disconnected.has(socket.data.userId);
+
         game.markConnected(socket.data.userId);
 
         // ---- RECONNECT: re-join the broadcast room ----
@@ -6248,6 +6257,20 @@ io.on("connection", (socket) => {
         // join a match it is not part of - membership comes from
         // socket.data.userId, set by the handshake guard.
         socket.join(`match:${game.matchId}`);
+
+        // Tell the seated opponent this player is back, so
+        // their OppAway countdown clears immediately. Only
+        // on a real away -> back transition; a routine sync
+        // from a player who never dropped emits nothing.
+        // Identity is the handshake userId, as everywhere
+        // in this handler.
+        if (wasAway) {
+            emitToMatch(game.matchId,
+                "pool:playerReconnected", {
+                    matchId: game.matchId,
+                    playerId: socket.data.userId
+                });
+        }
 
         // ---- THIS PLAYER IS AT THE TABLE ----
         //

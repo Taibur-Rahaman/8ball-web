@@ -1750,18 +1750,21 @@ const TID_B2 = "77777777-2222-4333-8444-555555555555";
     // 2026-12-20 Step 214 follow-up: pool:playerReconnectDeadline
     // (exact grace deadline for the opponent card) bound in the
     // same guard: fifteen binds, sixteen events.
+    // 2026-12-23 reconnect audit: pool:playerReconnected
+    // (opponent back at the table; clears the OppAway card)
+    // bound in the same guard: sixteen binds, seventeen events.
     // pair is pinned by its literal array below because the
     // extraction only sees literal event names.
     const boundEvents = [...main.matchAll(
         /network\.socket\.on\("([^"]+)"/g)]
         .map((m) => m[1]).sort();
     check("V15b the only listeners are the terminal-return pair and the table's own extras",
-        socketBinds === 15 &&
+        socketBinds === 16 &&
         boundEvents.join(",") === [
             "connect", "disconnect", "match:liveMatch",
             "pool:chatEligibility", "pool:chatText",
             "pool:emote", "pool:gameOver", "pool:matchVoided",
-            "pool:playerDisconnected",
+            "pool:playerDisconnected", "pool:playerReconnected",
             "pool:playerReconnectDeadline", "spectate:joined",
             "spectate:live", "spectate:refused",
             "spectate:watchers"

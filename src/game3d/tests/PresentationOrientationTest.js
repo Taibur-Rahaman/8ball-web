@@ -229,8 +229,13 @@ section("F. safe area letterbox rules");
         letterbox.alignY === 0.5 && letterbox.tight === true);
 
     const pillarbox = hudSafeArea(1920, 1080, {}, "portrait");
+    // RE-BASELINED 2026-12-23 (Step 334, FinalMatch same-to-same):
+    // portrait insets are now {top:187,right:76,bottom:97,left:10}
+    // - the board sits between the FinalMatch HUD rows. All four
+    // sides pinned (was top+right only).
     check("F5 pillarbox uses the portrait insets",
-        pillarbox.top === 119 && pillarbox.right === 66,
+        pillarbox.top === 187 && pillarbox.right === 76 &&
+        pillarbox.bottom === 97 && pillarbox.left === 10,
         JSON.stringify(pillarbox));
     check("F6 pillarbox centres the column",
         pillarbox.alignX === 0.5);
@@ -321,6 +326,21 @@ section("H. page classes and the opportunistic lock");
         await attemptOrientationLock("portrait", {}) === false);
     check("H6 a bad orientation is never locked",
         await attemptOrientationLock("diagonal", nav) === false);
+}
+
+{
+    // Step 334: the FinalMatch board rotate button emits
+    // p3d:rotate; main3d must listen and attempt the lock.
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const root = path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)), "../../..");
+    const main = fs.readFileSync(
+        path.join(root, "src/game3d/main3d.js"), "utf8");
+    check("H7 main3d listens for p3d:rotate and attempts the lock",
+        /addEventListener\("p3d:rotate"/.test(main) &&
+        /attemptOrientationLock\(target\)/.test(main));
 }
 
 console.log(`\n  ${passed} passed, ${failed} failed\n`);

@@ -390,6 +390,7 @@ export default class CueBallEnglishUI {
                 }
 
                 this.setPreset(x, y);
+                this.root.classList.remove("p3d-english--presets-open");
 
             });
 
@@ -710,6 +711,8 @@ export default class CueBallEnglishUI {
 
         this.dragging = true;
         this.pointerId = event.pointerId;
+        this._downX = event.clientX;
+        this._downY = event.clientY;
 
         this.root.classList.add("p3d-english--active");
 
@@ -781,6 +784,14 @@ export default class CueBallEnglishUI {
         this.pointerId = null;
 
         this.root.classList.remove("p3d-english--active");
+
+        // A tap (not a drag) on the disc toggles the preset popup:
+        // presets live off-table in the FinalMatch layout.
+        if (event && typeof event.clientX === "number" &&
+            Math.hypot(event.clientX - (this._downX ?? event.clientX),
+                event.clientY - (this._downY ?? event.clientY)) < 6) {
+            this.root.classList.toggle("p3d-english--presets-open");
+        }
 
         // The offset stays where it was put. Letting go of the tip
         // is not the same as choosing centre-ball, and the shot has

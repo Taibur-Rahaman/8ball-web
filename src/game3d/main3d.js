@@ -202,7 +202,7 @@ import InstallPrompt from "./ui/InstallPrompt.js";
 // overlay stays eager, because it must paint the instant a
 // connection drops. Its shared style/formatter module
 // (ui/trustShared.js) rides with it in the entry.
-import { ReconnectOverlay }
+import { ReconnectOverlay, RECONNECT_WINDOW_SECONDS }
     from "./ui/ReconnectOverlay.js";
 // SupportClient is LAZY since Step 269 (backlog A11
 // phase 9): its sole shell use is the Report-a-problem
@@ -1203,12 +1203,12 @@ let tournamentJoinDialog = null;
 
 let pendingMatchId = null;
 
-// Reconnect card (decision #4, 2026-12-13): when the server says
-// a live match is waiting (match:liveMatch, deadline from the
-// grace timer), the following paidGame:started is HELD so the
-// lobby can show the match with its 120s countdown; REJOIN
-// replays it into startNetworkMatch. Null deadline (second tab,
-// no clock) never holds - the player goes straight to the table.
+// Reconnect routing (Sir, 23 Dec 2026, superseding decision
+// #4's lobby hold): when the server says a live match is
+// waiting (match:liveMatch), the following paidGame:started
+// routes straight back into that same match - no lobby card
+// hold, no REJOIN tap while the 120s grace clock runs. The
+// card component stays built but is hidden on this path.
 let liveMatchCard = null;
 let heldLiveMatch = null;
 
@@ -1320,6 +1320,26 @@ let terminalBound = false;
 let emoteBar = null;
 // B4 HUD phrases button toggles the quick-chat bar.
 if (typeof document !== "undefined") document.addEventListener("p3d:phrases", () => { if (emoteBar) emoteBar.toggle(); });
+
+// ROTATE (Step 334, FinalMatch board control): the HUD's rotate
+// button emits p3d:rotate with the other orientation. Attempt
+// the device lock for it; attemptOrientationLock is graceful -
+// no API or a refusal (not fullscreen, desktop) resolves false
+// and the presentation simply stays as it is. A missing/invalid
+// detail toggles from the current viewport shape.
+if (typeof document !== "undefined") {
+    document.addEventListener("p3d:rotate", (event) => {
+        const asked = event && event.detail &&
+            event.detail.orientation;
+        const target = (asked === "portrait" ||
+            asked === "landscape")
+            ? asked
+            : ((typeof window !== "undefined" &&
+                window.innerHeight > window.innerWidth)
+                ? "landscape" : "portrait");
+        attemptOrientationLock(target).catch(() => {});
+    });
+}
 
 // Long-press / right-click must not raise the copy-text menu
 // over the game (Sir, 21 Dec 2026; CSS half in style.css).
@@ -2004,25 +2024,30 @@ function bindTerminalReturn() {
     // that announce is not terminal from the server's side.
     network.socket.on("match:liveMatch", (payload) => {
 
-        if (!payload || !payload.matchId ||
-            !payload.reconnectDeadline) {
+        if (!payload || !payload.matchId) {
             return;
         }
 
-        heldLiveMatch = { matchId: payload.matchId, started: false };
+        // Sir, 23 Dec 2026 (supersedes decision #4's lobby
+        // hold): exit mid-match -> splash -> straight back
+        // into the SAME match while the 120s window is open,
+        // never dumped on Home behind a REJOIN tap while the
+        // grace clock keeps running. The server emits
+        // paidGame:started immediately after this event and
+        // onPaidGameStarted routes it to the table; nothing
+        // is held. The belt below covers a paidGame:started
+        // that somehow landed first. A null deadline (second
+        // tab, no clock) routes the same way.
+        heldLiveMatch = null;
 
         if (liveMatchCard) {
-            // Decision #12: opponent masked in match context.
-            liveMatchCard.show({
-                ...payload,
-                opponentUsername: payload.opponentUsername
-                    ? maskUsername(payload.opponentUsername)
-                    : payload.opponentUsername
-            });
+            liveMatchCard.hide();
         }
 
-        if (viewState) {
-            viewState.show(VIEW.LOBBY);
+        if (network.matchId === payload.matchId &&
+            viewState &&
+            viewState.getCurrentView() !== VIEW.MATCH) {
+            startNetworkMatch();
         }
 
     });
@@ -2030,16 +2055,20 @@ function bindTerminalReturn() {
     // ---- STEP 213 RECONNECT OVERLAY ----
     // Self: the socket itself dropped while a match is on
     // screen (socket.io keeps retrying; "connect" is the
-    // return). No deadline is known on this side - the
-    // server's grace clock is not sent to the player who
-    // dropped - so the card shows the 120s window in words
-    // and no countdown. The lobby LiveMatchCard keeps the
-    // one real deadline (match:liveMatch) as before.
+    // return). The server's exact grace deadline cannot be
+    // sent to the player who dropped, so the countdown
+    // (FinalReconnectP/L) runs from the drop this client
+    // observed plus the real 120s window. That is the
+    // conservative direction: the server arms its clock
+    // when IT detects the drop, never earlier, so this
+    // countdown can only understate the time left.
     network.socket.on("disconnect", () => {
         if (reconnectOverlay && network.matchId &&
             viewState &&
             viewState.getCurrentView() === VIEW.MATCH) {
             reconnectOverlay.showSelf({
+                deadline: Date.now() +
+                    RECONNECT_WINDOW_SECONDS * 1000,
                 opponentName: opponentSeatName(),
                 onRetry: () => {
                     if (network.socket &&
@@ -2061,11 +2090,10 @@ function bindTerminalReturn() {
     // Opponent: pool:playerDisconnected is the server's real
     // notice ({matchId, playerId} - no deadline, no name).
     // The name comes from the match roster, masked for
-    // match context (decision #12). There is no
-    // player-reconnected event, so the card clears on the
-    // next match activity that proves the opponent is back
-    // (a shot result or a turn change) and on any terminal
-    // event below.
+    // match context (decision #12). The card clears on
+    // pool:playerReconnected, on match activity that proves
+    // the opponent is back (a shot result or a turn change)
+    // and on any terminal event below.
     network.socket.on("pool:playerDisconnected", (payload) => {
         if (!reconnectOverlay || !payload ||
             payload.matchId !== network.matchId ||
@@ -2102,6 +2130,22 @@ function bindTerminalReturn() {
                 deadline: deadlineClientMs(payload)
             });
         });
+
+    // The opponent is back at the table (server emits this
+    // from pool:syncState when a seat that was marked away
+    // returns): the OppAway card clears at once, not only
+    // when the next shot or turn change happens to prove it.
+    network.socket.on("pool:playerReconnected", (payload) => {
+        if (!reconnectOverlay || !payload ||
+            payload.matchId !== network.matchId ||
+            !payload.playerId ||
+            payload.playerId === AuthClient.userId) {
+            return;
+        }
+        if (reconnectOverlay.variant === "opponent") {
+            reconnectOverlay.hide();
+        }
+    });
 
     for (const event of ["pool:shotResult", "pool:turnChanged"]) {
         network.socket.on(event, () => {
@@ -2445,12 +2489,13 @@ function bindTerminalReturn() {
 
 network.onPaidGameStarted = () => {
 
-    // Hold a rejoinable live match behind the lobby card
-    // (decision #4); every other start goes straight through.
-    if (heldLiveMatch && network.matchId === heldLiveMatch.matchId) {
-        heldLiveMatch.started = true;
-        return;
-    }
+    // A rejoinable live match routes straight back to its
+    // table (Sir, 23 Dec 2026); nothing is held behind the
+    // lobby card. Binding here too covers the manual-login
+    // path, where the socket is created after boot: the
+    // reconnect/terminal listeners must exist from the
+    // first match arrival onward (idempotent).
+    bindTerminalReturn();
 
     startNetworkMatch();
 
@@ -3153,7 +3198,12 @@ async function boot() {
 
     // Step 223D (34/35): splash art while the shell builds;
     // hidden by the first real view show below (and in the
-    // boot catch), never on a fake timer.
+    // boot catch), never on a fake timer. Cold start with a
+    // stored session (persistent login, 2026-12-23): AppShell
+    // shows no view while the session restores, so this splash
+    // stays up and Home (LOBBY) is the first view shown - no
+    // login flash. AppShell's boot timeout shows LOGIN if
+    // restore/connect is slow, so the splash cannot stick.
     const splash = new SplashOverlay({ document });
     splash.mount(document.body);
 
@@ -6245,6 +6295,20 @@ async function boot() {
         }
 
         shell.start();
+
+        // Cold start with a stored session: shell.start()
+        // has just created the socket and begun connecting.
+        // Bind the reconnect/terminal listeners NOW, in the
+        // same tick, before any server packet can arrive -
+        // match:liveMatch / paidGame:started for a match
+        // left mid-game must route straight back to that
+        // table, and an opponent-away notice during engine
+        // load must not be missed. Previously these bound
+        // only when a match started, so the cold-start
+        // liveMatch was always missed. No socket (signed
+        // out) is a no-op; the login path binds on first
+        // paidGame:started instead.
+        bindTerminalReturn();
 
         // ---- FACEBOOK SIGN-IN (2026-12-07) ----
         //

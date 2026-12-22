@@ -183,9 +183,14 @@ check(
     AuthClient.userId === null
 );
 
+// Persistent login (2026-12-23): the ONE key logout leaves is
+// the signedOut marker, so a session cookie that could not be
+// revoked server-side cannot resurrect the player on reopen.
 check(
-    "4d storage is empty - no orphan keys left behind",
-    store.size === 0,
+    "4d only the signedOut marker remains - no session keys",
+    store.size === 1 &&
+    store.getItem("signedOut") !== null &&
+    AuthClient.signedOut === true,
     store.keys().join(",")
 );
 
@@ -208,8 +213,8 @@ check(
 );
 
 check(
-    "5c storage still empty",
-    store.size === 0
+    "5c storage still holds only the signedOut marker",
+    store.size === 1 && store.getItem("signedOut") !== null
 );
 
 section("6. no network traffic");
@@ -235,8 +240,10 @@ check(
 AuthClient.logout();
 
 check(
-    "R2 and cleared again",
-    store.size === 0 && fetchCalls === 0
+    "R2 and cleared again (marker only, still no network)",
+    store.size === 1 &&
+    store.getItem("signedOut") !== null &&
+    fetchCalls === 0
 );
 
 // Step 184: the public username is kept beside the id so chat
@@ -291,7 +298,8 @@ check(
     "8d logout removes the username with the session",
     AuthClient.username === null &&
     store.getItem("username") === null &&
-    store.size === 0,
+    store.size === 1 &&
+    store.getItem("signedOut") !== null,
     store.keys().join(",")
 );
 

@@ -222,9 +222,13 @@ section("3-5. stored token, successful handshake");
         t.networkManager.connectCalls[0] === TOKEN
     );
 
+    // Cold start (2026-12-23): no login flash. Nothing is
+    // shown while the stored session restores - main3d's
+    // splash stays up - until the SERVER accepts (LOBBY) or
+    // refuses/times out (LOGIN).
     check(
-        "3b still LOGIN until the SERVER accepts",
-        t.viewState.getCurrentView() === VIEW.LOGIN
+        "3b no view (splash) until the SERVER accepts",
+        t.viewState.getCurrentView() === null
     );
 
     t.networkManager.socket.connected = true;
@@ -273,7 +277,7 @@ for (const message of [
     check(
         `6  "${message}" → refresh recovery is allowed to run`,
         t.authClient.logoutCalls === 0 &&
-        t.viewState.getCurrentView() === VIEW.LOGIN
+        t.viewState.getCurrentView() !== VIEW.LOBBY
     );
 
     // NetworkManager calls this only after refresh has failed.
@@ -314,7 +318,7 @@ for (const message of [
 
     check(
         "19b does not falsely claim authentication",
-        t.viewState.getCurrentView() === VIEW.LOGIN
+        t.viewState.getCurrentView() !== VIEW.LOBBY
     );
 
     check(

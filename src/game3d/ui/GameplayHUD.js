@@ -1740,7 +1740,7 @@ export default class GameplayHUD {
 
         this.panels.forEach((panel, index) => {
             if (panel && panel.avatar) {
-                paintAvatar(panel.avatar, bySeat.get(index + 1), `P${index + 1}`);
+                paintAvatar(panel.avatar, bySeat.get(index + 1), (panel.name.textContent.trim().charAt(0) || `P${index + 1}`).toUpperCase());
             }
         });
 
@@ -2115,7 +2115,11 @@ export default class GameplayHUD {
         this.bannerTitle = el("div", "p3d-banner__title", "");
         this.bannerDetail = el("div", "p3d-banner__detail", "");
 
-        this.bannerEl.append(this.bannerTitle, this.bannerDetail);
+        const bars = el("div", "p3d-banner__bars");
+        for (let i = 0; i < 4; i += 1) {
+            bars.appendChild(el("span", "p3d-banner__bar"));
+        }
+        this.bannerEl.append(this.bannerTitle, bars, this.bannerDetail);
 
         this.root.appendChild(this.bannerEl);
 
@@ -2208,7 +2212,10 @@ export default class GameplayHUD {
         // watching this one.
         this.setWatcherCount(0);
 
-        this.prizeLabel.textContent = label;
+        this.prizeLabel.textContent =
+            /^winner gets$/i.test(label) ? "WINNER"
+            : /^champion receives$/i.test(label) ? "CHAMPION"
+            : label;
         this.prizeAmount.textContent = amount;
         this.prizeEl.style.display = label && amount ? "" : "none";
 
@@ -2482,7 +2489,45 @@ export default class GameplayHUD {
         this.exitBtn.setAttribute?.("aria-label", "Exit match");
         this.exitBtn.addEventListener("click", () => this.openExitSheet());
         this.root.appendChild(this.exitBtn);
-        this.phrasesBtn = el("button", "p3d-hud__phrases", "💬");
+        // FinalMatch rotate control: asks for the other
+        // presentation. The app may wire onRotate; otherwise a
+        // p3d:rotate event plus an opportunistic device lock
+        // (refusals swallowed - a page cannot rotate the phone).
+        this.rotateBtn = el("button", "p3d-hud__rotate");
+        this.rotateBtn.type = "button";
+        this.rotateBtn.setAttribute?.("aria-label",
+            "Turn the table to the other orientation");
+        try {
+            this.rotateBtn.innerHTML =
+                '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="13" height="8" rx="1.6"></rect><path d="M8 7.5A7 7 0 0 1 19.5 9"></path><path d="M20 5.4v3.8h-3.8"></path></svg>';
+        } catch { this.rotateBtn.textContent = "⟳"; }
+        this.rotateBtn.addEventListener("click", () => {
+            const target = (typeof window !== "undefined" &&
+                window.innerHeight > window.innerWidth)
+                ? "landscape" : "portrait";
+            if (typeof this.onRotate === "function") {
+                this.onRotate(target);
+            } else if (typeof document !== "undefined") {
+                document.dispatchEvent?.(new CustomEvent(
+                    "p3d:rotate", { detail: { orientation: target } }));
+            }
+            try {
+                const lock = typeof navigator !== "undefined" &&
+                    navigator.screen && navigator.screen.orientation &&
+                    navigator.screen.orientation.lock;
+                if (typeof lock === "function") {
+                    const r = lock.call(
+                        navigator.screen.orientation, target);
+                    if (r && typeof r.catch === "function") r.catch(() => {});
+                }
+            } catch { /* lock is opportunistic only */ }
+        });
+        this.root.appendChild(this.rotateBtn);
+        this.phrasesBtn = el("button", "p3d-hud__phrases");
+        try {
+            this.phrasesBtn.innerHTML =
+                '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>';
+        } catch { this.phrasesBtn.textContent = "💬"; }
         this.phrasesBtn.type = "button";
         this.phrasesBtn.setAttribute?.("aria-label", "Phrases and emotes");
         this.phrasesBtn.addEventListener("click", () => {
@@ -2957,7 +3002,16 @@ export default class GameplayHUD {
                 (v) => { panel.turn.textContent = v; });
 
             this._set(`name${id}`, d.name, (v) => {
-                if (v) panel.name.textContent = v;
+                if (v) {
+                    panel.name.textContent = v;
+                    // Spec: default avatar is a lettered disc.
+                    if (panel.avatar.firstChild &&
+                        /^(P[12]|[A-Za-z])$/.test(
+                            String(panel.avatar.firstChild.textContent || "").trim())) {
+                        panel.avatar.firstChild.textContent =
+                            v.trim().charAt(0).toUpperCase();
+                    }
+                }
             });
 
             this._set(`group${id}`, d.label, (v) => {

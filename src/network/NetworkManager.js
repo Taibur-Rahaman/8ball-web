@@ -396,6 +396,19 @@ export default class NetworkManager {
             return this._authRefreshPromise;
         }
 
+        // A deliberate logout in this browser must not be
+        // undone by a racing socket reconnect.
+        if (AuthClient.signedOut) {
+
+            if (typeof this.onAuthExpired === "function") {
+                this.onAuthExpired(
+                    new Error("Signed out."));
+            }
+
+            return Promise.resolve(false);
+
+        }
+
         this._authRefreshPromise = AuthClient.refresh()
             .then(() => {
 
@@ -412,10 +425,12 @@ export default class NetworkManager {
             })
             .catch((error) => {
 
-                // Do not log the player out for a network outage.
+                // Do not log the player out for a network
+                // outage, a deploy 5xx, or a rate limit.
                 // AuthClient's automatic refresh retry will keep
-                // trying while the refresh token remains valid.
-                if (error && error.isNetworkError) {
+                // trying while the refresh token remains valid,
+                // and socket.io's own reconnection re-asks here.
+                if (AuthClient.isTransientAuthError(error)) {
                     return false;
                 }
 

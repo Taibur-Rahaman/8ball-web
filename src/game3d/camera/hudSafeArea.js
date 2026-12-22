@@ -46,7 +46,10 @@
 // 2026-12-08, a little bigger again at the owner's request: the top
 // bar sits 6px higher, the column is 66px (spin 56px, 6px in, 4px of
 // air) and the table runs to 4px off the left and bottom edges.
-export const PORTRAIT_INSETS = Object.freeze({ top: 119, right: 66, bottom: 4, left: 4 });
+// Step 334 (FinalMatch same-to-same): cards (10+93) + EXIT/chat
+// row (40) above; right rail 58+10; preset/SHOOT row + called
+// strip below. Board sits between them, never under the HUD.
+export const PORTRAIT_INSETS = Object.freeze({ top: 187, right: 76, bottom: 97, left: 10 });
 
 /**
  * Sideways on a phone: the screen is this tall or less (the same
@@ -54,7 +57,7 @@ export const PORTRAIT_INSETS = Object.freeze({ top: 119, right: 66, bottom: 4, l
  * 84px wide, 6px in, with 6px of air.
  */
 export const LANDSCAPE_PHONE_HEIGHT = 520;
-export const LANDSCAPE_COLUMN = 96;
+export const LANDSCAPE_COLUMN = 122;
 
 /** The HUD's own edges before a notch moves them (see the CSS). */
 const HUD_TOP = 6;
@@ -126,7 +129,7 @@ export function hudSafeArea(width, height, device = {},
             bottom: PORTRAIT_INSETS.bottom + inset("bottom"),
             left: PORTRAIT_INSETS.left + inset("left"),
             alignX: 0,
-            alignY: 1
+            alignY: 0.5
         };
     }
 
@@ -135,9 +138,9 @@ export function hudSafeArea(width, height, device = {},
     // other card and the power bar), the table between them.
     if (height <= LANDSCAPE_PHONE_HEIGHT) {
         return {
-            top: 6,
+            top: 56,
             right: LANDSCAPE_COLUMN + Math.max(0, inset("right") - 6),
-            bottom: 6 + inset("bottom"),
+            bottom: 8 + inset("bottom"),
             left: LANDSCAPE_COLUMN + Math.max(0, inset("left") - 6),
             // nothing floats over the table here, so it needs no air
             tight: true
@@ -145,8 +148,8 @@ export function hudSafeArea(width, height, device = {},
     }
 
     return height >= 600
-        ? { top: 104, right: 84, bottom: 28, left: 84 }
-        : { top: 0, right: 64, bottom: 16, left: 64 };
+        ? { top: 72, right: 116, bottom: 72, left: 116 }
+        : { top: 64, right: 106, bottom: 64, left: 106 };
 
 }
 
