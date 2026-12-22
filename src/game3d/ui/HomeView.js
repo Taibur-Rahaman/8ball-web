@@ -24,7 +24,12 @@
  * kind "nav" goes through onNavigate(id) (cannot carry a
  * stake); kind "home" is handled on the home screen itself.
  */
-import { slotUrl, brandLogoImage } from "./branding.js";
+import {
+    slotUrl, brandLogoImage, guardBrandImage
+} from "./branding.js";
+import {
+    tabUid, paintTab, wireTabKeys, wireTabPanel
+} from "./tablist.js";
 
 export const POOLHOME_ACTIONS = Object.freeze({
     "home": Object.freeze({ kind: "home", id: "play" }),
@@ -359,9 +364,7 @@ export const HOME_CSS = `
 .p3d-home-dock__badge--hidden { display: none; }
 .p3d-home-collect { min-width: 104px; border-color: rgba(247,210,80,.65);
     background: radial-gradient(circle at 50% 0%, rgba(247,210,80,.28), var(--arena-card-2, #0F130E) 72%); }
-.p3d-home-collect__wheel { width: 30px; height: 30px; border-radius: 50%;
-    border: 3px dashed var(--arena-gold, #F7D250); display: grid;
-    place-items: center; font-size: 13px; color: var(--arena-gold, #F7D250); }
+
 .p3d-home-collect__sub { font: 600 10px/1 var(--arena-font-body, sans-serif);
     letter-spacing: .04em; opacity: .75; text-transform: none; }
 .p3d-home-invite { border-color: rgba(198,255,90,.55); }
@@ -423,93 +426,32 @@ export const PROTO_ICON_ALIAS = Object.freeze({
 });
 
 const PROTO_EXTRA_CSS = `
+/* Step 289 (2026-12-22): dead prototype quick-match/
+   venue-chip/chat-slot classes pruned (selector-only,
+   no dynamic construction); live rules unchanged. */
+/* Step 297 (2026-12-22): dead .tile/.nav .px-ic,
+   .hero .bg svg and .dock .p3d-chatbar (x3) rules
+   removed - no production markup assigns bare
+   tile/nav/hero/dock (Final fh-/p3d- classes instead),
+   no dynamic construction can produce them; the live
+   chatbar sizing is .fh .fh-chat-slot>.p3d-chatbar. */
 .px .px-ic{display:inline-flex;flex:none;color:var(--li)}
 .px .px-ic svg{width:100%;height:100%;display:block}
-.px .tile .px-ic,.px .nav .px-ic{color:var(--li)}
 .px .pill .px-ic{color:var(--go)}
 .px .avw .px-av{display:grid;place-items:center;width:100%;height:100%;
   font:900 1.9em/1 var(--fc);color:var(--li)}
 .px .vn{overflow:hidden;background:#0B0E0A}
 .px .vn svg{width:100%;height:100%;display:block}
-.px .hero .bg svg{width:100%;height:100%;display:block}
 .px .px-cue{display:block;width:100%;height:.9em;border-radius:.45em;
   background:linear-gradient(90deg,#3a2a18,#c9a44a 55%,var(--li));
   box-shadow:0 .4em .5em rgba(0,0,0,.7)}
-.px .px-home-root{position:absolute;inset:0}
-.px .proto-chat-slot{display:flex;flex:none;min-width:0}
-.px .proto-chat-slot:has(>.p3d-chatbar)>.chatbar:not(.p3d-chatbar){display:none}
-/* Wave 26 integration: the ChatDrawer bar lives IN the
-   prototype dock slot, so it must not fixed-position
-   itself over the dock nav (ChatDrawer.css pins it
-   bottom-left for the legacy mount). */
-/* Root-em box: the old font:1.25em inflated every em in
-   the bar (21em wide = 26.25 root-em, min-height 5.2em
-   from ChatDrawer = 6.5 root-em), overflowing the dock
-   and pushing INVITE/FRIENDS off the 720p edge. Type
-   sizes live on the children instead. */
-.px .proto-chat-slot>.p3d-chatbar,.px .dock .p3d-chatbar{
-  position:relative;left:auto;right:auto;bottom:auto;
-  width:21em;max-width:21em;height:4.6em;min-height:0;
-  border-radius:2px;border:1px solid var(--ln);
-  background:rgba(9,11,8,.86);
-  font:600 1em/1.25 var(--fb)}
-.px .dock .p3d-chatbar .h{--z:1.5em}
-.px.P .dock .p3d-chatbar{width:100%;max-width:none;flex:none}
 .px .px-banner{position:absolute;top:5.6em;left:50%;
   transform:translateX(-50%);z-index:30;max-width:92%}
 .px .px-banner:empty{display:none}
 .px .tst{z-index:120}
 /* Wave 27 Group A: Quick Match tile (merged prototype QM).
    Venue name wraps/scales in full - never ellipsis-cut. */
-.px .stiles .tile.qm{flex:2.8;flex-direction:column;
-  align-items:stretch;justify-content:center;gap:.35em;
-  padding:.7em .8em;
-  --f:linear-gradient(180deg,#1d2c12,#0B0E0A 80%)}
-.px .qm .qt{display:flex;align-items:center;gap:.4em;min-width:0}
-.px .stiles .tile.qm .h{--z:1.55em!important;white-space:nowrap;
-  overflow:visible;text-overflow:clip}
-.px .qm .qv{color:var(--li);white-space:normal;
-  overflow:visible;text-overflow:clip;line-height:1.15;
-  letter-spacing:.06em}
-.px .qm .qw{display:flex;align-items:center;gap:.6em;min-width:0}
-.px .qm .qwa{display:flex;flex-direction:column;gap:.1em;
-  flex:1;min-width:0}
-.px .qm .qlive{white-space:normal;line-height:1.2}
-.px .qm .qgo{display:flex;align-items:center;padding-left:.35em;
-  justify-content:center;gap:.3em;flex:none;width:5.6em;
-  height:2.6em;font:900 1.5em/1 var(--fc);
-  letter-spacing:.05em;text-transform:uppercase;
-  color:var(--ink);
-  background:linear-gradient(180deg,#E2FF93,var(--li) 40%,var(--l2));
-  clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em)}
-.px .vc .h{white-space:nowrap;overflow:visible;
-  text-overflow:clip}
-.px .hero .chipv{white-space:nowrap}
-.px.P .stiles .tile.qm{flex:1.6;padding:.6em .7em}
-.px.P .stiles .tile.qm .h{--z:1.4em!important}
-.px.P .qm .qgo{width:4.6em;height:2.3em;font-size:1.3em}
-.px .stiles .tile .px-ic{width:2.6em!important;height:2.6em!important}
-.px .stiles .tile.qm .qt .px-ic{width:1.6em!important;height:1.6em!important}
-.px .stiles .tile.qm .qw .px-ic{width:1.5em!important;height:1.5em!important}
-.px .qm .qt{flex-wrap:wrap;row-gap:.1em}
-.px .stiles .tile .t{font-size:.95em;line-height:1.15}
-.px .stiles .tile{padding:.35em .6em;gap:.45em;flex:1}
-.px .stiles .tile .h{--z:1.2em!important}
-.px .vc .px-ic{width:1.1em!important;height:1.1em!important}
-.px .vc .lb{font-size:.95em}
-.px .stiles .tile.qm{padding:.35em .7em;gap:.15em}
-.px .stiles .tile.qm .h{--z:1.4em!important}
-.px .qm .am{font-size:1.35em}
-.px .qm .qgo{width:3.9em;height:1.6em;font-size:1.3em}
-.px.P .qm .qgo{width:3.6em}
-.px .stiles{gap:.5em}
-.px .stiles .tile .h{white-space:nowrap}
-.px.P .stiles .tile:not(.qm) .h{white-space:normal}
-.px.P .stiles .tile{flex-direction:column;align-items:flex-start;
-  justify-content:center;gap:.4em}
-.px.P .stiles .tile.qm{align-items:stretch}
-.px.P .stiles .tile .h{--z:1.35em!important}
-.px.P .stiles .tile.qm .h{--z:1.3em!important}
+
 `;
 
 let protoExtraDone = false;
@@ -613,11 +555,28 @@ export function protoEl(doc, tag, className, children, opts = {}) {
     return node;
 }
 
+/**
+ * Step 239 (backlog A10): numeric size/width params for the
+ * icon/glyph helpers below are interpolated into markup or
+ * style strings. Every current caller passes a literal, so
+ * this is hardening only: coerce with Number(), fall back to
+ * the helper's existing default when the value is not a
+ * finite positive number, and clamp to a sane maximum above
+ * every current call site. Literal callers render
+ * byte-identically.
+ */
+function safeIconSize(value, fallback, max) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0
+        ? Math.min(n, max) : fallback;
+}
+
 /** Prototype icon at em size, from the app's NAV_ICONS. */
 export function protoIcon(doc, icons, name, sizeEm = 3) {
     const key = PROTO_ICON_ALIAS[name] || name;
+    const size = safeIconSize(sizeEm, 3, 16);
     const span = protoEl(doc, "i", "px-ic", null, {
-        style: { width: `${sizeEm}em`, height: `${sizeEm}em` },
+        style: { width: `${size}em`, height: `${size}em` },
         attrs: { "aria-hidden": "true" }
     });
     span.innerHTML = (icons && icons[key]) || "";
@@ -644,15 +603,17 @@ const PROTO_GLYPHS = Object.freeze({
 });
 
 export function protoGlyph(doc, name, sizePx = 16, width = 2) {
+    const size = safeIconSize(sizePx, 16, 128);
+    const stroke = safeIconSize(width, 2, 10);
     const span = protoEl(doc, "span", "px-ic", null, {
         style: {
-            width: `${sizePx / 10}em`, height: `${sizePx / 10}em`
+            width: `${size / 10}em`, height: `${size / 10}em`
         },
         attrs: { "aria-hidden": "true" }
     });
     span.innerHTML =
         '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" ' +
-        `stroke="currentColor" stroke-width="${width}" ` +
+        `stroke="currentColor" stroke-width="${stroke}" ` +
         'stroke-linecap="round" stroke-linejoin="round">' +
         (PROTO_GLYPHS[name] || "") + "</svg>";
     return span;
@@ -665,7 +626,8 @@ export function protoAvatar(doc, { name = "", level = null,
         ? name.trim().slice(0, 1).toUpperCase() : "8";
     const box = protoEl(doc, "span", "cut avw", [
         protoEl(doc, "span", "px-av", initial)
-    ], { style: { "--s": `${sizeEm}em` } });
+    ], { style: { "--s":
+        `${safeIconSize(sizeEm, 4.4, 16)}em` } });
     const wrap = protoEl(doc, "span", "avx", [box]);
     if (Number.isInteger(level) && level > 0) {
         wrap.appendChild(
@@ -787,9 +749,13 @@ export function protoTabs(doc, labels, panes, current = 0) {
     const tabsEl = protoEl(doc, "div", "tb",
         null, { attrs: { role: "tablist" } });
     const tabButtons = [];
+    // Step 241 (A9): roving tabindex + arrow keys + real
+    // tabpanels (the panes are persistent per tab here).
+    const uid = tabUid("p3d-tabs");
     const show = (index) => {
         tabButtons.forEach((b, i) => {
             b.className = i === index ? "on" : "";
+            paintTab(b, i === index);
         });
         panes.forEach((p, i) => {
             p.className = "pn" + (i === index ? " on" : "");
@@ -802,12 +768,16 @@ export function protoTabs(doc, labels, panes, current = 0) {
                 attrs: { role: "tab" },
                 on: { click: () => show(i) }
             });
+        button.id = `${uid}-tab-${i}`;
+        paintTab(button, i === current);
         tabButtons.push(button);
         tabsEl.appendChild(button);
     });
     panes.forEach((p, i) => {
         p.className = "pn" + (i === current ? " on" : "");
+        wireTabPanel(p, tabButtons[i], `${uid}-panel-${i}`);
     });
+    wireTabKeys(tabButtons, (i) => show(i));
     return { tabsEl, panes, show, tabButtons };
 }
 
@@ -908,7 +878,7 @@ const FH_CSS = `
  border:1px solid #283528;border-radius:calc(var(--u)*1.8);
  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 calc(var(--u)*1) calc(var(--u)*2.2) rgba(0,0,0,.42)}
 .fh .fh-kick{font-size:calc(var(--u)*1.05);font-weight:800;letter-spacing:calc(var(--u)*.16);color:#A9B2A2}
-.fh .fh-disp{font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800}
+
 .fh .fh-chev{display:inline-flex;flex:none}
 .fh .fh-chev svg{width:100%;height:100%;display:block}
 .fh .fh-ic{display:inline-flex;flex:none}
@@ -930,15 +900,19 @@ const FH_CSS = `
 .fh .fh-brand b{color:#C6FF5A;font-weight:800}
 .fh .fh-pill{display:flex;align-items:center;min-height:calc(var(--u)*4.4);
  padding:0 0 0 calc(var(--u)*1.4);border-radius:calc(var(--u)*2.2);border:1px solid #5A4C16;background:#1A1608}
-.fh .fh-pill-bal{min-height:calc(var(--u)*4.4);display:flex;flex-direction:column;
+/* Step 317 (2026-12-22): dead sizing declarations pruned
+   sheet-wide - the Step 223E tap-floor rules at the end of
+   this sheet redeclare each for the identical selector
+   unconditionally, so none of them ever won. */
+.fh .fh-pill-bal{display:flex;flex-direction:column;
  justify-content:center;color:#F7D250;font-weight:700;font-size:calc(var(--u)*1.5);
  font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.05}
 .fh .fh-pill-bal .fh-dep{font-size:calc(var(--u)*.57);font-weight:800;letter-spacing:calc(var(--u)*.12);color:#C9A44A}
-.fh .fh-pill-plus{flex:none;width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);display:flex;
+.fh .fh-pill-plus{flex:none;display:flex;
  align-items:center;justify-content:center;color:#F7D250}
 .fh .fh-pill-plus span{width:calc(var(--u)*3);height:calc(var(--u)*3);border-radius:calc(var(--u)*1.5);
  border:1.5px solid #8A7428;display:flex;align-items:center;justify-content:center}
-.fh .fh-iconbtn{position:relative;flex:none;width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);
+.fh .fh-iconbtn{position:relative;flex:none;
  border-radius:calc(var(--u)*1.2);border:1px solid #283528;color:#EEF1E8;
  display:flex;align-items:center;justify-content:center}
 .fh .fh-dot{position:absolute;top:calc(var(--u)*.8);right:calc(var(--u)*.9);width:calc(var(--u)*.9);height:calc(var(--u)*.9);
@@ -998,7 +972,7 @@ const FH_CSS = `
 .fh .fh-rowhead .fh-sp{flex:1}
 .fh .fh-ends{font-size:calc(var(--u)*1.15);color:#A9B2A2}
 .fh .fh-rank{display:flex;align-items:center;gap:calc(var(--u)*1);color:inherit;
- min-height:calc(var(--u)*4.4);width:100%}
+ width:100%}
 .fh .fh-medal{flex:none;width:calc(var(--u)*4);height:calc(var(--u)*4);border-radius:50%;
  display:flex;align-items:center;justify-content:center;
  background:radial-gradient(circle at 35% 30%,#FFE59A,#C99A1E 60%,#6A4C0C);
@@ -1070,14 +1044,14 @@ const FH_CSS = `
 .fh .fh-friends{flex:none;padding:calc(var(--u)*.8) calc(var(--u)*1.2) calc(var(--u)*.4)}
 .fh .fh-ftabs{display:flex;align-items:center;gap:calc(var(--u)*1.4)}
 .fh .fh-ftab{font-family:'Barlow Condensed',sans-serif;font-style:italic;
- font-weight:800;font-size:calc(var(--u)*1.8);color:#A9B2A2;min-height:calc(var(--u)*3.4);
+ font-weight:800;font-size:calc(var(--u)*1.8);color:#A9B2A2;
  display:flex;align-items:center}
 .fh .fh-ftab.on{color:#C6FF5A;border-bottom:2px solid #C6FF5A}
 .fh .fh-online{display:flex;align-items:center;gap:calc(var(--u)*.5);
  font-size:calc(var(--u)*1.25);color:#A9B2A2}
 .fh .fh-onlinedot{width:calc(var(--u)*.8);height:calc(var(--u)*.8);border-radius:50%;
  background:#C6FF5A;box-shadow:0 0 calc(var(--u)*.6) #C6FF5A;flex:none}
-.fh .fh-all{min-height:calc(var(--u)*3.4);display:flex;align-items:center;gap:calc(var(--u)*.2);
+.fh .fh-all{display:flex;align-items:center;gap:calc(var(--u)*.2);
  font-weight:700;font-size:calc(var(--u)*1.3);color:#C6FF5A}
 .fh .fh-frow{display:flex;align-items:center;gap:calc(var(--u)*1);padding:calc(var(--u)*.6) 0;
  border-top:1px solid #1E2A1E}
@@ -1135,17 +1109,14 @@ const FH_CSS = `
  border-top:1px solid rgba(198,255,90,.28);
  background:linear-gradient(180deg,#10180C,#070906);
  box-shadow:0 calc(var(--u)*-1) calc(var(--u)*2.6) rgba(0,0,0,.5)}
-.fh .fh-tab{position:relative;min-height:calc(var(--u)*5.6);display:flex;
+.fh .fh-tab{position:relative;display:flex;
  flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.4);
  color:#A9B2A2;font-family:'Barlow Condensed',sans-serif;font-weight:700;
  font-size:calc(var(--u)*1.2);letter-spacing:calc(var(--u)*.06);text-transform:uppercase}
 .fh .fh-tab .fh-ic{width:calc(var(--u)*2);height:calc(var(--u)*2)}
 .fh .fh-tab .fh-tabimg{width:calc(var(--u)*3.2);height:calc(var(--u)*3.2);object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
 .fh .fh-tab-play .fh-tabimg{width:calc(var(--u)*3.8);height:calc(var(--u)*3.8);object-fit:contain;margin-top:calc(var(--u)*-1.4);filter:drop-shadow(0 4px 8px rgba(0,0,0,.55))}
-.fh .fh-tab .fh-tabava{width:calc(var(--u)*2.17);height:calc(var(--u)*2.17);border-radius:50%;
- background:#0E1A10;box-shadow:0 0 0 2px #3A4A2E;display:flex;
- align-items:center;justify-content:center;color:#C6FF5A;
- font-weight:800;font-size:calc(var(--u)*1)}
+
 .fh .fh-tabdot{position:absolute;top:calc(var(--u)*.58);left:calc(50% + calc(var(--u)*.58));
  width:calc(var(--u)*.67);height:calc(var(--u)*.67);border-radius:50%;background:#F7D250;
  box-shadow:0 0 calc(var(--u)*.5) #F7D250}
@@ -1177,7 +1148,6 @@ const FH_CSS = `
 .fh .fh-head{gap:calc(var(--u)*.8);padding:calc(var(--u)*.5) calc(var(--u)*1.4) calc(var(--u)*.3)}
 .fh .fh-brand{flex:none;font-size:calc(var(--u)*2.3)}
 .fh .fh-head .fh-sp{flex:1}
-.fh .fh-iconbtn{width:calc(var(--u)*4.2);height:calc(var(--u)*4.2)}
 .fh .fh-dot{top:calc(var(--u)*.7);right:calc(var(--u)*.8);width:calc(var(--u)*.8);height:calc(var(--u)*.8)}
 .fh .fh-gear{display:flex}
 .fh .fh-main{display:grid;grid-template-columns:calc(var(--u)*21) minmax(0,1fr) calc(var(--u)*16.6);
@@ -1185,7 +1155,7 @@ const FH_CSS = `
 .fh .fh-friends{grid-column:1;grid-row:1/3;min-height:0;border-radius:calc(var(--u)*1.6);
  padding:calc(var(--u)*.6) calc(var(--u)*1) calc(var(--u)*.8);display:flex;flex-direction:column}
 .fh .fh-ftabs{gap:calc(var(--u)*1.2)}
-.fh .fh-ftab{font-size:calc(var(--u)*1.6);min-height:calc(var(--u)*3)}
+.fh .fh-ftab{font-size:calc(var(--u)*1.6)}
 .fh .fh-friends .fh-online{padding:calc(var(--u)*.6) 0 calc(var(--u)*.2);font-size:calc(var(--u)*1.15)}
 .fh .fh-friends .fh-onlinedot{width:calc(var(--u)*.7);height:calc(var(--u)*.7)}
 .fh .fh-friends .fh-all{display:none}
@@ -1197,7 +1167,7 @@ const FH_CSS = `
 .fh .fh-fstatus{font-size:calc(var(--u)*1.1)}
 .fh .fh-fact{min-height:calc(var(--u)*3.2);padding:0 calc(var(--u)*.9);border-radius:calc(var(--u)*1);
  font-size:calc(var(--u)*1.25);letter-spacing:calc(var(--u)*.04);gap:calc(var(--u)*.4)}
-.fh .fh-allfriends{display:flex;margin-top:auto;min-height:calc(var(--u)*3.4);
+.fh .fh-allfriends{display:flex;margin-top:auto;
  border-radius:calc(var(--u)*1.1);font-size:calc(var(--u)*1.4);gap:calc(var(--u)*.8);width:100%}
 .fh .fh-hero{grid-column:2;grid-row:1;height:auto;min-height:0;border-radius:calc(var(--u)*1.8)}
 .fh .fh-hero-scrim{background:linear-gradient(90deg,#06090A 0,#06090A 26%,rgba(6,9,10,.6) 46%,rgba(6,9,10,0) 62%)}
@@ -1246,7 +1216,7 @@ const FH_CSS = `
 .fh .fh-tile-t{display:block;font-size:calc(var(--u)*1.42);line-height:1.05;white-space:nowrap;letter-spacing:calc(var(--u)*-.02)}
 .fh .fh-tile-s{display:block;font-size:calc(var(--u)*1.05);overflow:hidden;text-overflow:ellipsis}
 .fh .fh-tile-chat{display:flex}
-.fh .fh-tile-chat .fh-tile-t{font-size:calc(var(--u)*1.24)}
+.fh .fh-tile-chat .fh-tile-t{font-size:calc(var(--u)*1.05);letter-spacing:calc(var(--u)*-.03)}
 .fh .fh-tile-chat .fh-tile-art{width:calc(var(--u)*3.3)}
 .fh .fh-tile-chat .fh-tile-art .fh-img{width:calc(var(--u)*3.3);height:calc(var(--u)*3.3)}
 .fh .fh-bottom{grid-column:1/4;grid-row:3;display:grid;
@@ -1267,11 +1237,19 @@ const FH_CSS = `
 .fh .fh-chat{display:none}
 .fh .fh-chat-slot{display:none}
 .fh .fh-tabs{height:calc(var(--u)*5);padding:0 calc(var(--u)*6) calc(var(--u)*.4)}
-.fh .fh-tab{min-height:calc(var(--u)*4.4);flex-direction:row;gap:calc(var(--u)*.58)}
+.fh .fh-tab{flex-direction:row;gap:calc(var(--u)*.58)}
 .fh .fh-tabdot{top:calc(var(--u)*.75);left:calc(50% - calc(var(--u)*1.83))}
 .fh .fh-tab-play{margin-top:calc(var(--u)*-1);height:calc(var(--u)*5.4);flex-direction:row;
  gap:calc(var(--u)*.36);font-size:calc(var(--u)*2.2)}
 }
+/* Step 223E tap floors: the --u scale shrinks these under
+   40px on phones (brand 21px, tabs 30px, pill 39px measured
+   at 360px portrait / 844px landscape). max() keeps the
+   design size wherever it is already >= 40px (PC). */
+.fh .fh-brand{min-height:41px}
+.fh .fh-pill-bal,.fh .fh-rank,.fh .fh-tab{min-height:max(41px,calc(var(--u)*4.4))}
+.fh .fh-pill-plus,.fh .fh-iconbtn{width:max(41px,calc(var(--u)*4.4));height:max(41px,calc(var(--u)*4.4))}
+.fh .fh-ftab,.fh .fh-all,.fh .fh-allfriends{min-height:max(41px,calc(var(--u)*3.4));min-width:41px}
 @media (orientation:portrait){
 .fh .fh-head .fh-sp{display:none}
 .fh .fh-rail{display:contents}
@@ -1311,17 +1289,19 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         if (actions.navigate) actions.navigate(id);
     };
     const chev = (px, w = 1.8) => {
-        const s = protoGlyph(doc, "r", px, w);
+        const size = safeIconSize(px, 16, 128);
+        const s = protoGlyph(doc, "r", size, w);
         s.className = "fh-chev";
-        s.style.width = `calc(var(--u) * ${px / 10})`;
-        s.style.height = `calc(var(--u) * ${px / 10})`;
+        s.style.width = `calc(var(--u) * ${size / 10})`;
+        s.style.height = `calc(var(--u) * ${size / 10})`;
         return s;
     };
     const icon = (name, em) => {
-        const s = ic(name, em);
+        const size = safeIconSize(em, 3, 16);
+        const s = ic(name, size);
         s.className = "fh-ic";
-        s.style.width = `calc(var(--u) * ${em})`;
-        s.style.height = `calc(var(--u) * ${em})`;
+        s.style.width = `calc(var(--u) * ${size})`;
+        s.style.height = `calc(var(--u) * ${size})`;
         return s;
     };
     // Design images resolve through the branding slots
@@ -1330,11 +1310,16 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     // and data-brand-slot lets the boot payload swap an
     // already-rendered image in place.
     const img = (slot, cls = "fh-img") => {
+        // Lazy: the home tree is built behind the sign-in card,
+        // so its design art must not compete with first paint
+        // (Step 223E measured ~4.5 MB of eager venue/hero art
+        // downloading on the sign-in screen).
         const n = el("img", cls, null,
             { attrs: { src: slotUrl(slot), alt: "",
-                "aria-hidden": "true" } });
+                "aria-hidden": "true",
+                loading: "lazy", decoding: "async" } });
         n.setAttribute?.("data-brand-slot", slot);
-        n.onerror = () => { n.style.display = "none"; };
+        guardBrandImage(n, slot, doc);
         return n;
     };
     const refs = {};

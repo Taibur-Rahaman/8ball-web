@@ -540,9 +540,31 @@ try {
     }));
     const daysAgo = (d) =>
         `NOW() - INTERVAL '${d} days'`;
-    const todayAt = (hours) =>
+    // "Today" fixtures must already be finished at ANY UTC
+    // clock: the 30-day window rightly excludes future
+    // finishes (finished_at <= now), so stamping fixed
+    // 01:12/02:18/03:00 UTC finishes made D1 undercount
+    // before 03:00 UTC (full-suite run91: expected 9, got
+    // 6 at 01:11 UTC). Anchor to NOW() instead, clamped to
+    // UTC day start so the finish still counts as today
+    // even in the first minutes after midnight:
+    //   dayStart <= finish <= NOW()   at every clock.
+    // Starts are finish - duration, so a match seeded just
+    // after midnight may have started yesterday; today
+    // counts by finished_at and minutes sum durations, so
+    // both stay exact. NOW() is one instant per INSERT, so
+    // started/finished expressions agree.
+    const utcDayStart =
         `(date_trunc('day', NOW() AT TIME ZONE 'UTC')` +
-        ` AT TIME ZONE 'UTC' + INTERVAL '${hours} hours')`;
+        ` AT TIME ZONE 'UTC')`;
+    const todayPast = (minutesAgo) =>
+        `GREATEST(${utcDayStart},` +
+        ` NOW() - INTERVAL '${minutesAgo} minutes')`;
+    const todayMatch = (minutesAgo, durationMinutes) => ({
+        startedExpr: `(${todayPast(minutesAgo)}` +
+            ` - INTERVAL '${durationMinutes} minutes')`,
+        finishedExpr: todayPast(minutesAgo)
+    });
 
     // ---- hero current window: 5 recorded matches ----
     // M1: 11 hero shots, 7 potting, break won, run 4.
@@ -655,31 +677,31 @@ try {
         shots: real(old, hero, opp)
     });
 
-    // ---- hero today: W 12min, L 18min, draw 0min ----
+    // ---- hero today: W 12min, L 18min, draw 0min, all
+    // already finished today at any clock (see todayPast) --
     await seedMatch({
         player: hero, opponent: opp, winner: hero,
-        startedExpr: todayAt(1), finishedExpr: todayAt(1.2)
+        ...todayMatch(50, 12)
     });
     await seedMatch({
         player: hero, opponent: opp, winner: opp,
-        startedExpr: todayAt(2), finishedExpr: todayAt(2.3)
+        ...todayMatch(30, 18)
     });
     await seedMatch({
         player: hero, opponent: opp, winner: null,
-        startedExpr: todayAt(3), finishedExpr: todayAt(3)
+        ...todayMatch(10, 0)
     });
     // Ledger today: entries both signs, win, refund; plus a
     // yesterday win and a today DEPOSIT that must not count.
     // Net = 180000 + 50000 - 200000 = 30000.
     const ledger = [
-        ["MATCH_ENTRY", -100000, todayAt(1)],
-        ["MATCH_ENTRY", 100000, todayAt(2)],
-        ["MATCH_WIN", 180000, todayAt(1.2)],
-        ["MATCH_REFUND", 50000, todayAt(3)],
+        ["MATCH_ENTRY", -100000, todayPast(55)],
+        ["MATCH_ENTRY", 100000, todayPast(35)],
+        ["MATCH_WIN", 180000, todayPast(50)],
+        ["MATCH_REFUND", 50000, todayPast(10)],
         ["MATCH_WIN", 999999,
-            `(date_trunc('day', NOW() AT TIME ZONE 'UTC')` +
-            ` AT TIME ZONE 'UTC' - INTERVAL '1 hour')`],
-        ["DEPOSIT", 5000000, todayAt(1)]
+            `(${utcDayStart} - INTERVAL '1 hour')`],
+        ["DEPOSIT", 5000000, todayPast(45)]
     ];
     for (const [type, amount, at] of ledger) {
         await pool.query(
@@ -726,14 +748,15 @@ try {
     // ---- todayMinutes null cases ----
     await seedMatch({
         player: noStamp, opponent: opp, winner: noStamp,
-        finishedExpr: todayAt(1)
+        finishedExpr: todayPast(20)
     });
     await seedMatch({
         player: longMatch, opponent: opp, winner: opp,
+        // Started 4h before day start, finished today:
+        // duration always > the 3h plausibility cap.
         startedExpr:
-            `(date_trunc('day', NOW() AT TIME ZONE 'UTC')` +
-            ` AT TIME ZONE 'UTC' - INTERVAL '4 hours')`,
-        finishedExpr: todayAt(1)
+            `(${utcDayStart} - INTERVAL '4 hours')`,
+        finishedExpr: todayPast(20)
     });
 
     section("database: window aggregates + today");

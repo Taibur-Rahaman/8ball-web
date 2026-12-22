@@ -31,6 +31,7 @@ export const FAST_AFTER = 22;
 export const FAST_FACTOR = 3;
 
 const CSS = `
+/* Step 293 (2026-12-22): dead fineaim btn-down selector pruned, active kept; provably selector-only in production, no dynamic construction. */
 .p3d-fineaim {
     position: absolute;
     z-index: 5;
@@ -55,7 +56,7 @@ const CSS = `
 }
 /* an invisible margin round each, so a thumb need not be exact */
 .p3d-fineaim__btn::after { content: ""; position: absolute; inset: -5px -2px; }
-.p3d-fineaim__btn:active, .p3d-fineaim__btn--down { background: rgba(198, 255, 90, 0.22); }
+.p3d-fineaim__btn:active { background: rgba(198, 255, 90, 0.22); }
 /* WS6: the zoom button is a word, not a chevron - wider, and
    small enough to read at this size. */
 .p3d-fineaim__btn--zoom {

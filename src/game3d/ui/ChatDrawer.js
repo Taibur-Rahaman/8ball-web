@@ -1,12 +1,8 @@
-import GlobalChatView, {
-    shouldAutoScroll
-} from "./GlobalChatView.js";
-import { formatUsdt } from "../../shared/money.js";
+// Step 311: GlobalChatView (World) is NOT imported
+// statically - it loads lazily behind this shell (see
+// _ensureWorld below). The bar/preview/unread shell, drawer
+// chrome and sync entry calls stay eager.
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
-import {
-    holdClubRoom,
-    releaseClubRoom
-} from "./clubRoomMembership.js";
 
 // ============================================================
 // CHAT DRAWER + LOBBY CHAT BAR (Wave24-A, 2026-12-17)
@@ -59,6 +55,13 @@ import {
 
 const STYLE_ID = "pool3d-chatdrawer-style";
 
+// Step 277: once the tab bodies chunk has loaded, later
+// ChatDrawer instances install it synchronously (rebuilt
+// lobby, no placeholder) - the ProtoPopups pattern.
+// Step 311: same for the World (GlobalChatView) chunk.
+let loadedTabsModule = null;
+let loadedWorldModule = null;
+
 export const CHAT_TABS = Object.freeze([
     Object.freeze({ id: "world", label: "Global" }),
     Object.freeze({ id: "club", label: "Club" }),
@@ -106,6 +109,7 @@ export function profileCardActions(player) {
 }
 
 const CSS = `
+/* Step 291 (2026-12-22): dead line/dim/section/profile/profile-name/badge removed (pane--world/friends kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-chatbar {
     position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
     z-index: 45; max-width: min(430px, calc(100vw - 24px));
@@ -200,16 +204,13 @@ const CSS = `
 .px.p3d-drawer .df { flex:none; }
 .px.p3d-chatbar { left:1.2em; right:auto; bottom:1.2em; width:min(34em,calc(100% - 2.4em)); height:auto; min-height:5.2em; border-radius:0; background:linear-gradient(90deg,#10130eF2,#10130e88); border:1px solid var(--ln); border-left:.3em solid var(--lm); color:var(--tx); font-family:var(--fb); }
 .px.p3d-chatbar .p3d-chatbar__preview { font:600 1.25em/1.3 var(--fb); color:var(--mu); }
-.px .p3d-drawer__line { font:600 1.3em/1.4 var(--fb); color:var(--tx); }
-.px .p3d-drawer__dim { color:var(--mu); }
-.px .p3d-drawer__section { font:800 1.5em/1 var(--fc); letter-spacing:.06em; text-transform:uppercase; color:var(--mu); margin:.6em 0 .2em; }
+
 .px .p3d-drawer__msg { font:600 1.3em/1.35 var(--fb); }
 .px .p3d-drawer__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; font:600 1.4em var(--fb); padding:0 1.1em; }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
-.px .p3d-drawer__profile { border:0; border-radius:0; background:linear-gradient(180deg,#1a2416,#0d110b); font-family:var(--fb); color:var(--tx); }
-.px .p3d-drawer__profile-name { font:800 2em/1 var(--fc); letter-spacing:.04em; text-transform:uppercase; }
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+
 .px .p3d-drawer__status { font:600 1.25em/1.4 var(--fb); color:var(--mu); }
-.px .p3d-drawer__badge { position:static; margin-left:auto; }
+
 .px.p3d-drawer--full .p3d-drawer__pane--friends.p3d-drawer__pane--on { display:flex; flex-direction:column; }
 /* Visibility must outrank protoTheme: the drawer/bar mount
    inside a .px ancestor, so .px .drw / .px .chatbar
@@ -272,6 +273,9 @@ export default class ChatDrawer {
             onBlockPlayer = null,
             onJoinChallenge = null,
             onComposeChallenge = null,
+            onWallet = null,
+            tabsLoader = null,
+            worldLoader = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -280,8 +284,23 @@ export default class ChatDrawer {
             clubClient, friendsClient, dmClient,
             challengeClient, onChallengePlayer, onWatchPlayer,
             onAddFriend, onBlockPlayer, onJoinChallenge,
-            onComposeChallenge, doc
+            onComposeChallenge, onWallet, doc
         });
+        // Step 277 test seam (precedent: ProtoPopups
+        // ctx.screensLoader); seam loads do not populate
+        // the module cache.
+        this._tabsLoader = tabsLoader;
+        // Step 311 test seam, same terms as tabsLoader.
+        this._worldLoader = worldLoader;
+        this._worldLoaded = false;
+        this._worldPromise = null;
+        this._worldOpenWanted = false;
+        this._worldRefreshQueued = false;
+        this._tabsLoaded = false;
+        this._tabsPromise = null;
+        if (loadedTabsModule) {
+            this._installTabs(loadedTabsModule);
+        }
         this.tab = "world";
         this.isOpen = false;
         this.lobbyVisible = false;
@@ -423,30 +442,15 @@ export default class ChatDrawer {
                 `pn p3d-drawer__pane p3d-drawer__pane--${tab.id}`);
         }
 
-        // World: the existing view, embedded (moderation kept).
-        this.worldView = new GlobalChatView({
-            chatClient: this.chatClient,
-            getSocket: this.getSocket,
-            // Step 184: a getter, read at render time - the
-            // drawer is built before sign-in, so a snapshot
-            // here would be null (or a previous player) for
-            // the whole session. Own World messages then
-            // carry no Report/Block.
-            getCurrentUsername: this.getCurrentUsername,
-            embedded: true,
-            onComposeChallenge: this.onComposeChallenge,
-            onNameTap: (player) => this.openProfileCard(player),
-            onActivity: (message, messages) => {
-                this.previewEl.textContent = previewLine(messages);
-                if (message && !this.isOpen) {
-                    this.unread += 1;
-                    this._paintBadge();
-                }
-            },
-            document: this.doc
-        });
-        if (this.worldView.element) {
-            this.panes.world.appendChild(this.worldView.element);
+        // World: the existing view, embedded (moderation
+        // kept), loaded lazily (Step 311). Until the chunk
+        // lands the pane holds only this status line - no
+        // input, message row or Report/Block button exists
+        // yet, so nothing can send/report/block early.
+        this.worldStatus = el("div", "p3d-drawer__status", "");
+        this.panes.world.appendChild(this.worldStatus);
+        if (loadedWorldModule && !this._worldLoader) {
+            this._installWorld(loadedWorldModule);
         }
 
         this.clubHead = el("div", "r wr");
@@ -628,9 +632,13 @@ export default class ChatDrawer {
         this.lobbyVisible = visible === true;
         if (!this.lobbyVisible) this.close();
         this._paintOpen();
-        if (this.lobbyVisible && this.worldView) {
-            // Keep preview/socket warm without opening a page.
-            this.worldView.open();
+        if (this.lobbyVisible) {
+            // Keep preview/socket warm without opening a
+            // page. Step 311: first lobby entry starts the
+            // World chunk; the wanted-open replays on
+            // install, and open()'s history fetch adopts
+            // the preview/gate/slow-mode state then.
+            this._wantWorldOpen();
         }
     }
 
@@ -692,7 +700,7 @@ export default class ChatDrawer {
     }
 
     _loadTab(tab) {
-        if (tab === "world" && this.worldView) this.worldView.open();
+        if (tab === "world") this._wantWorldOpen();
         if (tab === "club") this.refreshClub();
         if (tab === "friends") this.refreshFriends();
         if (tab === "challenges") this.refreshChallenges();
@@ -735,794 +743,250 @@ export default class ChatDrawer {
         }
     }
 
-    async profileAction(action) {
-        const player = this.profilePlayer;
-        if (!player || !profileCardActions(player).includes(action)) {
-            return { ok: false, reason: "NO_PLAYER" };
-        }
-        const say = (t) => {
-            if (this.profileStatus) this.profileStatus.textContent = t;
-        };
-        if (action === "challenge") {
-            if (typeof this.onChallengePlayer === "function") {
-                this.onChallengePlayer(player);
-                this.close();
-                return { ok: true, action };
-            }
-            say("Challenge is not available right now.");
-            return { ok: false, reason: "UNAVAILABLE" };
-        }
-        if (action === "watch") {
-            if (typeof this.onWatchPlayer === "function") {
-                this.onWatchPlayer(player);
-                return { ok: true, action };
-            }
-            say("Watch is not available right now.");
-            return { ok: false, reason: "UNAVAILABLE" };
-        }
-        if (action === "add") {
-            const fn = typeof this.onAddFriend === "function"
-                ? this.onAddFriend
-                : (this.friendsClient?.request
-                    ? (u) => this.friendsClient.request(u) : null);
-            if (!fn) return { ok: false, reason: "UNAVAILABLE" };
-            const result = await fn(player.username);
-            say(result?.ok
-                ? `Friend request sent to ${player.username}.`
-                : "Could not send that request.");
-            return result || { ok: false };
-        }
-        // block
-        const fn = typeof this.onBlockPlayer === "function"
-            ? this.onBlockPlayer
-            : (this.chatClient?.blockUser
-                ? (u) => this.chatClient.blockUser(u) : null);
-        if (!fn) return { ok: false, reason: "UNAVAILABLE" };
-        const result = await fn(player.username);
-        if (result?.ok) {
-            say(`Blocked ${player.username}.`);
-            this.worldView?.refresh();
-        } else {
-            say("Could not block that player.");
-        }
-        return result || { ok: false };
-    }
+    // ---- Step 311: lazy World (GlobalChatView) ----
+    // State adoption, not event replay: before the chunk
+    // lands there is no socket handler and no chat:join, so
+    // live chat:message / messageHidden / slowMode events
+    // are simply not received. Nothing is lost that the
+    // view's own open() cannot re-adopt: open() refetches
+    // history (last 50, viewer-filtered server-side -
+    // blocked authors and auto-hidden rows excluded) with
+    // canPost/minLevel/level/slowMode, renders it (which
+    // sets the bar preview via onActivity(null,...)), then
+    // binds the socket and emits chat:join, whose
+    // chat:history re-renders the same adopted state.
+    // Honest degradation, bounded to the chunk flight:
+    // the preview stays on its default line and messages
+    // arriving before the bind do not increment the unread
+    // badge (history adoption never increments it). After
+    // install, behaviour is the eager view byte-identical
+    // (GlobalChatView.js untouched). Challenge cards are
+    // not rendered embedded and accept lives in the
+    // Challenges tab/board, so no accept flow waits on
+    // this chunk; a challenge-posted refresh before load
+    // queues and replays after install (refreshWorld).
 
-    // ---- club ----
-    async refreshClub() {
-        if (!this.clubClient?.getMyClub) {
-            this._renderClub("Club chat is unavailable right now.");
-            return { ok: false };
-        }
-        const mine = await this.clubClient.getMyClub().catch(() => null);
-        this.club = mine?.ok ? (mine.club || null) : null;
-        if (!this.club) {
-            this.clubMessages = [];
-            this._renderClub(
-                "You are not in a club yet — join one from CLUBS, then chat here.");
-            this._syncClubRoom();
-            return { ok: true, club: null };
-        }
-        const chat = this.clubClient.getClubChat
-            ? await this.clubClient.getClubChat(this.club.id).catch(() => null)
-            : null;
-        this.clubMessages = chat?.ok && Array.isArray(chat.messages)
-            ? chat.messages.slice(-50) : [];
-        this._renderClub();
-        this._syncClubRoom();
-        return { ok: true, club: this.club };
-    }
-
-    _renderClub(emptyText) {
-        if (!this.clubScroll) return;
-        if (this.clubHead) {
-            while (this.clubHead.firstChild) {
-                this.clubHead.removeChild(
-                    this.clubHead.firstChild);
-            }
-            if (this.club) {
-                const words = this._el("span", "c f1");
-                words.append(
-                    this._el("span", "h", this.club.name),
-                    this._el("span", "t sm m",
-                        this.club.memberCount !== undefined
-                            ? `${this.club.memberCount} members`
-                            : "Club chat"));
-                this.clubHead.append(
-                    this._el("span", "h go", "\u265f"), words);
-            }
-        }
-        this.clubScroll.replaceChildren?.();
-        while (this.clubScroll.firstChild) {
-            this.clubScroll.removeChild(this.clubScroll.firstChild);
-        }
-        this._clubNodes.clear();
-        const composeOn = Boolean(this.club);
-        if (this.clubInput) this.clubInput.disabled = !composeOn;
-        if (this.clubSend) this.clubSend.disabled = !composeOn;
-        if (!this.clubMessages.length) {
-            this.clubScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                emptyText || "No messages yet \u2014 say hello to your club."));
-            return;
-        }
-        for (const m of this.clubMessages) {
-            const row = this._clubRow(m);
-            if (m.id) this._clubNodes.set(m.id, row);
-            this.clubScroll.appendChild(row);
-        }
-    }
-
-    /**
-     * One club-chat row, shared by the history render and
-     * the live append (Step 195) so both draw identically.
-     * Text only, never markup.
-     */
-    _clubRow(m) {
-        if (!m.username) {
-            return this._el(
-                "div", "sys p3d-drawer__msg", m.body || "");
-        }
-        const row = this._el("div", "msg p3d-drawer__msg");
-        const av = this._el("span", "cut avw",
-            m.username.slice(0, 1).toUpperCase());
-        av.style = av.style || {};
-        av.style["--s"] = "3.2em";
-        av.style.textAlign = "center";
-        const col = this._el("div", "c");
-        const name = this._el("button",
-            "who p3d-drawer__name", `${m.username}: `);
-        name.type = "button";
-        name.addEventListener("click",
-            () => this.openProfileCard({
-                username: m.username,
-                ...(Number.isFinite(m.rating)
-                    ? { rating: m.rating } : {}),
-                ...(typeof m.body === "string" && m.body.trim()
-                    ? { message: m.body } : {})
-            }));
-        col.append(name,
-            this._el("span", "bub", m.body || ""));
-        row.append(av, col);
-        return row;
-    }
-
-    /**
-     * Live message + auto-hide announces (Steps 193, 195,
-     * mirroring ClubsView Steps 191/195). Binds the
-     * clubChat:message and clubChat:messageHidden
-     * handlers once per socket and
-     * holds exactly my club's room (Step 199 refcount,
-     * shared with ClubsView on this socket): acquire on
-     * entry / club change, release the old room first,
-     * release outright when no longer in a club - the
-     * socket leaves a room only when its last holder
-     * releases, so closing either surface never strands
-     * the other outside the room. The join is only a
-     * request - the server membership-gates it on the
-     * verified handshake, so naming a club here grants
-     * nothing. A same-club sync re-emits the idempotent
-     * join (reconnect recovery) and changes no count.
-     * No socket (or a throwing getter)
-     * simply keeps the pre-live behaviour: the next
-     * history fetch delivers new lines and excludes
-     * hidden ones. A sync
-     * landing after close() (refresh still in flight) binds
-     * nothing - re-entry binds afresh.
-     */
-    _syncClubRoom() {
-        if (!this.isOpen) {
-            return;
-        }
-        let socket = null;
-        try {
-            socket = typeof this.getSocket === "function"
-                ? this.getSocket()
-                : null;
-        } catch {
-            socket = null;
-        }
-        if (!socket || typeof socket.on !== "function" ||
-            typeof socket.emit !== "function") {
-            return;
-        }
-        if (socket !== this._clubSocket) {
-            // A new socket (reconnect): drop the old
-            // binding so handlers never stack, then bind
-            // fresh and re-join below.
-            this._unbindClubSocket();
-            this._clubSocket = socket;
-            this._clubHideHandler = (payload = {}) => {
-                this._onClubMessageHidden(payload);
-            };
-            socket.on("clubChat:messageHidden",
-                this._clubHideHandler);
-            this._clubMessageHandler = (payload = {}) => {
-                this._onClubMessage(payload);
-            };
-            socket.on("clubChat:message",
-                this._clubMessageHandler);
-        }
-        const clubId = this.club && this.club.id
-            ? this.club.id
-            : null;
-        // Step 199: move this tab's hold to my club's room
-        // through the shared refcount (see ClubsView): a
-        // same-club sync only re-emits the idempotent join,
-        // a club change releases the old room first, and
-        // that release leaves the socket's room only if no
-        // other surface still holds it.
-        this._joinedClubId = holdClubRoom(socket,
-            this._joinedClubId, clubId);
-    }
-
-    /**
-     * Remove the live handlers and release this tab's hold
-     * on the room (Step 199: the socket leaves only when
-     * the last holding surface releases).
-     */
-    _unbindClubSocket() {
-        const socket = this._clubSocket;
-        if (socket && this._clubHideHandler &&
-            typeof socket.off === "function") {
-            socket.off("clubChat:messageHidden",
-                this._clubHideHandler);
-        }
-        if (socket && this._clubMessageHandler &&
-            typeof socket.off === "function") {
-            socket.off("clubChat:message",
-                this._clubMessageHandler);
-        }
-        if (socket && this._joinedClubId) {
-            releaseClubRoom(socket, this._joinedClubId);
-        }
-        this._clubSocket = null;
-        this._clubHideHandler = null;
-        this._clubMessageHandler = null;
-        this._joinedClubId = null;
-    }
-
-    /**
-     * A club message was auto-hidden (Step 193): remove it
-     * live, no refetch. Only my club's events count - the
-     * payload is {clubId, id} and nothing else is read.
-     */
-    _onClubMessageHidden(payload = {}) {
-        const { clubId, id } = payload || {};
-        if (!id || !this.club || clubId !== this.club.id) {
-            return;
-        }
-        this._removeClubMessage(id);
-    }
-
-    /**
-     * A new club message arrived live (Step 195): append
-     * it node-level, no refetch, no re-render - the scroll
-     * position (unless already at the bottom, the Global
-     * Chat rule) and anything typed in the compose box
-     * survive. Only my club's events count, and only the
-     * public history fields are read - anything else in
-     * the payload is dropped, never rendered or stored.
-     * Deduped by public id: the author's own line also
-     * lands via the post-response refetch, and a line a
-     * history fetch already delivered must not double,
-     * whichever arrives second.
-     */
-    _onClubMessage(payload = {}) {
-        const { clubId, message } = payload || {};
-        if (!this.club || clubId !== this.club.id ||
-            !message || typeof message !== "object" ||
-            typeof message.id !== "string" ||
-            message.id === "" ||
-            typeof message.body !== "string") {
-            return;
-        }
-        if (this.clubMessages.some(
-                (m) => m.id === message.id)) {
-            return;
-        }
-        const clean = {
-            id: message.id,
-            username: typeof message.username === "string"
-                ? message.username : null,
-            body: message.body,
-            kind: typeof message.kind === "string" &&
-                    message.kind !== ""
-                ? message.kind : "message",
-            createdAt: message.createdAt ?? null,
-            featuredBadge:
-                typeof message.featuredBadge === "string"
-                    ? message.featuredBadge : null
-        };
-        const wasEmpty = this.clubMessages.length === 0;
-        this.clubMessages.push(clean);
-        // History shows the last 50; the live list keeps
-        // the same bound, evicting the oldest row.
-        while (this.clubMessages.length > 50) {
-            const evicted = this.clubMessages.shift();
-            const stale = this._clubNodes.get(evicted.id);
-            if (stale) {
-                this._clubNodes.delete(evicted.id);
-                if (stale.parentNode &&
-                    typeof stale.parentNode.removeChild ===
-                        "function") {
-                    stale.parentNode.removeChild(stale);
-                } else if (typeof stale.remove === "function") {
-                    stale.remove();
+    _installWorld(mod) {
+        if (this.worldView) return;
+        const GlobalChatView = mod.default;
+        this.worldView = new GlobalChatView({
+            chatClient: this.chatClient,
+            getSocket: this.getSocket,
+            // Step 184: a getter, read at render time - the
+            // drawer is built before sign-in, so a snapshot
+            // here would be null (or a previous player) for
+            // the whole session. Own World messages then
+            // carry no Report/Block.
+            getCurrentUsername: this.getCurrentUsername,
+            embedded: true,
+            onComposeChallenge: this.onComposeChallenge,
+            onNameTap: (player) => this.openProfileCard(player),
+            onActivity: (message, messages) => {
+                this.previewEl.textContent = previewLine(messages);
+                if (message && !this.isOpen) {
+                    this.unread += 1;
+                    this._paintBadge();
                 }
-            }
-        }
-        if (!this.clubScroll || !this.doc) {
-            return;
-        }
-        const nearBottom = shouldAutoScroll({
-            scrollTop: this.clubScroll.scrollTop,
-            clientHeight: this.clubScroll.clientHeight,
-            scrollHeight: this.clubScroll.scrollHeight
+            },
+            document: this.doc
         });
-        if (wasEmpty) {
-            // Drop the "No messages yet" placeholder.
-            while (this.clubScroll.firstChild) {
-                this.clubScroll.removeChild(
-                    this.clubScroll.firstChild);
-            }
+        this._worldLoaded = true;
+        if (this.worldStatus) {
+            this.worldStatus.textContent = "";
+            this.worldStatus.style.display = "none";
         }
-        const row = this._clubRow(clean);
-        this._clubNodes.set(clean.id, row);
-        this.clubScroll.appendChild(row);
-        if (nearBottom) {
-            this.clubScroll.scrollTop =
-                this.clubScroll.scrollHeight;
+        if (this.worldView.element && this.panes?.world) {
+            this.panes.world.appendChild(this.worldView.element);
+        }
+        // Replay queued intent in order: a wanted open
+        // (lobby warming / World entry) supersedes a queued
+        // refresh - open() refreshes history too, and also
+        // binds the socket the refresh alone would not.
+        if (this._worldOpenWanted) {
+            this._worldOpenWanted = false;
+            this._worldRefreshQueued = false;
+            this.worldView.open();
+        } else if (this._worldRefreshQueued) {
+            this._worldRefreshQueued = false;
+            this.worldView.refresh();
         }
     }
 
-    /**
-     * Drop one club line by public id: out of the list and
-     * out of the rendered rows, without re-rendering - the
-     * scroll position and anything typed in the compose
-     * box survive. Returns whether anything was removed.
-     */
-    _removeClubMessage(messageId) {
-        const before = this.clubMessages.length;
-        this.clubMessages = this.clubMessages.filter(
-            (m) => m.id !== messageId);
-        const node = this._clubNodes.get(messageId);
-        if (node) {
-            this._clubNodes.delete(messageId);
-            if (node.parentNode &&
-                typeof node.parentNode.removeChild ===
-                    "function") {
-                node.parentNode.removeChild(node);
-            } else if (typeof node.remove === "function") {
-                node.remove();
-            }
+    /** Load the World chunk once; retry on failure (a
+     *  failed chunk is not cached and queued intent is
+     *  kept). Resolves true/false, never throws. */
+    _ensureWorld() {
+        if (this._worldLoaded) return Promise.resolve(true);
+        if (!this._worldPromise) {
+            const load = this._worldLoader ||
+                (() => import("./GlobalChatView.js"));
+            this._worldPromise = Promise.resolve()
+                .then(load)
+                .then((mod) => {
+                    if (!this._worldLoader) {
+                        loadedWorldModule = mod;
+                    }
+                    this._installWorld(mod);
+                    this._worldPromise = null;
+                    return true;
+                })
+                .catch(() => {
+                    this._worldPromise = null;
+                    if (this.worldStatus) {
+                        this.worldStatus.style.display = "";
+                        this.worldStatus.textContent =
+                            "World chat could not load. " +
+                            "Close it and try again.";
+                    }
+                    return false;
+                });
         }
-        const removed = this.clubMessages.length !== before;
-        if (removed && this.clubMessages.length === 0 &&
-            this.clubScroll) {
-            this.clubScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                "No messages yet \u2014 say hello to your club."));
-        }
-        return removed;
+        return this._worldPromise;
     }
 
-    async sendClub(text) {
-        const value = typeof text === "string" ? text.trim() : "";
-        if (!value || !this.club || !this.clubClient?.postClubChat) {
-            return { ok: false, reason: "EMPTY_MESSAGE" };
-        }
-        const result = await this.clubClient
-            .postClubChat(this.club.id, value).catch(() => null);
-        if (!result?.ok) {
-            if (this.clubStatus) {
-                this.clubStatus.textContent =
-                    "That message was not sent.";
-            }
-            return result || { ok: false };
-        }
-        if (this.clubInput) this.clubInput.value = "";
-        await this.refreshClub();
-        return result;
-    }
-
-    // ---- friends + private DMs (migration 078) ----
-    async refreshFriends() {
-        this._bindDmSocket();
-        if (!this.friendsClient?.getFriends) {
-            this._renderFriends("Friends are unavailable right now.");
-            return { ok: false };
-        }
-        const [result, dm] = await Promise.all([
-            this.friendsClient.getFriends().catch(() => null),
-            this.dmClient?.listConversations
-                ? this.dmClient.listConversations().catch(() => null)
-                : null
-        ]);
-        this.friends = result?.ok && Array.isArray(result.friends)
-            ? result.friends : [];
-        this.onlineIds = new Set(
-            result?.ok && Array.isArray(result.online) ? result.online : []);
-        if (dm?.ok && Array.isArray(dm.conversations)) {
-            this.conversations = dm.conversations;
-            this.dmUnread = Number(dm.unreadCount || 0);
-        }
-        this._renderFriends();
-        return result || { ok: false };
-    }
-
-    _conversationFor(username) {
-        const wanted = String(username || "").toLowerCase();
-        return this.conversations.find((c) =>
-            String(c.username || "").toLowerCase() === wanted) || null;
-    }
-
-    _renderFriends(emptyText) {
-        if (!this.friendsScroll) return;
-        if (this.activeDm) {
-            this._renderDmThread();
+    /** Lobby warming / World entry: open now if loaded,
+     *  else queue the open and start the chunk. Sync -
+     *  the drawer/bar never wait on the download. */
+    _wantWorldOpen() {
+        if (this.worldView) {
+            this.worldView.open();
             return;
         }
-        while (this.friendsScroll.firstChild) {
-            this.friendsScroll.removeChild(this.friendsScroll.firstChild);
+        this._worldOpenWanted = true;
+        if (this.worldStatus) {
+            this.worldStatus.style.display = "";
+            this.worldStatus.textContent =
+                "Loading World chat\u2026";
         }
-        if (this.dmInput) this.dmInput.disabled = true;
-        if (this.dmSend) this.dmSend.disabled = true;
-        if (!this.friends.length) {
-            this.friendsScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                emptyText || "No friends yet \u2014 add players from World chat."));
-            return;
-        }
-        const isOnline = (f) => f.online === true ||
-            this.onlineIds.has(f.id);
-        // Unread conversations first, then online, then the
-        // server's order - the thread you owe a reply floats up.
-        const sorted = [...this.friends].sort((a, b) => {
-            const unread = (f) =>
-                this._conversationFor(f.username)?.unreadCount || 0;
-            return (unread(b) > 0) - (unread(a) > 0) ||
-                Number(isOnline(b)) - Number(isOnline(a));
-        });
-        for (const friend of sorted) {
-            const convo = this._conversationFor(friend.username);
-            const row = this._el("div", "li p3d-drawer__row");
-            const av = this._el("span", "cut avw",
-                (friend.username || "P").slice(0, 1)
-                    .toUpperCase());
-            av.style = av.style || {};
-            av.style["--s"] = "3.6em";
-            av.style.textAlign = "center";
-            const dot = this._el("span",
-                "dot p3d-drawer__dot" +
-                (isOnline(friend)
-                    ? " on p3d-drawer__dot--on" : ""));
-            const nameBox = this._el("div",
-                "f1 c p3d-drawer__row-name");
-            const name = this._el("button",
-                "nm p3d-drawer__name",
-                friend.username || "Player");
-            name.type = "button";
-            name.addEventListener("click", () => this.openProfileCard({
-                username: friend.username, id: friend.id,
-                ...(Number.isFinite(friend.rating)
-                    ? { rating: friend.rating } : {}),
-                ...(convo?.lastMessage?.body
-                    ? { message: convo.lastMessage.body } : {})
-            }));
-            nameBox.appendChild(name);
-            if (convo?.lastMessage?.body) {
-                nameBox.appendChild(this._el(
-                    "div", "t sm m p3d-drawer__preview",
-                    `${convo.lastMessage.mine ? "You: " : ""}` +
-                    convo.lastMessage.body));
-            }
-            row.append(av, dot, nameBox);
-            if (convo?.unreadCount > 0) {
-                row.appendChild(this._el("span",
-                    "bdg p3d-drawer__unread",
-                    convo.unreadCount > 99
-                        ? "99+" : String(convo.unreadCount)));
-            }
-            const message = this._el("button",
-                "b s l p3d-btn", "MESSAGE");
-            message.type = "button";
-            message.disabled = !this.dmClient?.getThread;
-            message.addEventListener("click",
-                () => this.openDm(friend.username));
-            row.appendChild(message);
-            this.friendsScroll.appendChild(row);
-        }
+        void this._ensureWorld();
     }
 
-    /** Open one friend's thread: fetch, render, mark read. */
-    async openDm(username) {
-        if (!username || !this.dmClient?.getThread) {
-            return { ok: false, reason: "UNAVAILABLE" };
+    /** Challenge-posted / block refresh delegate (Step
+     *  311): refresh now if loaded, else queue it behind
+     *  the chunk - the history adopted on install already
+     *  carries the posted card / block filtering. */
+    refreshWorld() {
+        if (this.worldView) return this.worldView.refresh();
+        this._worldRefreshQueued = true;
+        return this._ensureWorld();
+    }
+
+    // ---- Step 277: lazy tab bodies ----
+    // Club / Friends+DM / Challenges bodies and the
+    // profile-card actions live in ChatDrawerTabs.js,
+    // loaded on first tab entry or lobby-idle prefetch.
+    // Every tab refetches on entry and binds its socket
+    // handlers only on entry, so nothing is lost while
+    // the chunk is in flight; the World tab, chat bar,
+    // preview warming and unread badge above stay eager.
+    // A failed chunk is not cached: the next entry,
+    // action or preload retries (lazyView pattern).
+    // (Step 311: World is lazy too - see above; the bar,
+    // preview shell and unread badge stay eager.)
+
+    _installTabs(mod) {
+        Object.assign(this, mod.chatDrawerTabs);
+        this._tabsLoaded = true;
+    }
+
+    /** Idle-prefetch / first-entry load of the tab bodies
+     *  and (Step 311) the World view. Construction only -
+     *  no socket bind or history fetch unless an open was
+     *  already wanted. Resolves true when both installed,
+     *  false on failure; never throws into a tap handler. */
+    preload() {
+        return Promise.all(
+            [this._ensureTabs(), this._ensureWorld()])
+            .then(([tabs, world]) => tabs && world);
+    }
+
+    _ensureTabs() {
+        if (this._tabsLoaded) return Promise.resolve(true);
+        if (!this._tabsPromise) {
+            const load = this._tabsLoader ||
+                (() => import("./ChatDrawerTabs.js"));
+            this._tabsPromise = Promise.resolve()
+                .then(load)
+                .then((mod) => {
+                    if (!this._tabsLoader) {
+                        loadedTabsModule = mod;
+                    }
+                    this._installTabs(mod);
+                    this._tabsPromise = null;
+                    return true;
+                })
+                .catch(() => {
+                    this._tabsPromise = null;
+                    return false;
+                });
         }
-        this._bindDmSocket();
-        const result = await this.dmClient.getThread(username)
-            .catch(() => null);
-        if (!result?.ok) {
-            if (this.friendsStatus) {
-                this.friendsStatus.textContent =
-                    result?.reason === "NOT_FRIENDS"
-                        ? "You can only message accepted friends."
-                        : "That conversation could not be opened.";
-            }
-            return result || { ok: false };
+        return this._tabsPromise;
+    }
+
+    async _tabCall(name, args, statusEl) {
+        if (await this._ensureTabs()) {
+            return this[name](...args);
         }
-        this.activeDm = result.username || username;
-        this.dmMessages = Array.isArray(result.messages)
-            ? result.messages : [];
-        if (this.friendsStatus) this.friendsStatus.textContent = "";
-        this._renderDmThread();
-        // Mark read after the thread is on screen; the badge
-        // clears locally, the server row is the truth on entry.
-        const marked = this.dmClient.markRead
-            ? await this.dmClient.markRead(this.activeDm)
-                .catch(() => null)
-            : null;
-        if (marked?.ok) {
-            const convo = this._conversationFor(this.activeDm);
-            if (convo) {
-                this.dmUnread = Math.max(
-                    0, this.dmUnread - (convo.unreadCount || 0));
-                convo.unreadCount = 0;
-            }
+        if (statusEl) {
+            statusEl.textContent =
+                "Chat could not load. Close it and try again.";
         }
-        return result;
+        return { ok: false, reason: "UNAVAILABLE" };
+    }
+
+    profileAction(action) {
+        return this._tabCall(
+            "profileAction", [action], this.profileStatus);
+    }
+
+    refreshClub() {
+        return this._tabCall(
+            "refreshClub", [], this.clubStatus);
+    }
+
+    sendClub(text) {
+        return this._tabCall(
+            "sendClub", [text], this.clubStatus);
+    }
+
+    refreshFriends() {
+        return this._tabCall(
+            "refreshFriends", [], this.friendsStatus);
+    }
+
+    openDm(username) {
+        return this._tabCall(
+            "openDm", [username], this.friendsStatus);
     }
 
     closeDm() {
-        this.activeDm = null;
-        this.dmMessages = [];
-        this._renderFriends();
-        this.refreshFriends();
+        return this._tabCall(
+            "closeDm", [], this.friendsStatus);
     }
 
-    _renderDmThread() {
-        if (!this.friendsScroll || !this.activeDm) return;
-        while (this.friendsScroll.firstChild) {
-            this.friendsScroll.removeChild(this.friendsScroll.firstChild);
-        }
-        const head = this._el("div",
-            "r wr p3d-drawer__dm-head");
-        const back = this._el("button", "b q s p3d-btn",
-            "\u2190 FRIENDS");
-        back.type = "button";
-        back.addEventListener("click", () => this.closeDm());
-        head.append(back, this._el(
-            "div", "h p3d-drawer__dm-title", this.activeDm));
-        this.friendsScroll.appendChild(head);
-        if (!this.dmMessages.length) {
-            this.friendsScroll.appendChild(this._el(
-                "div", "p3d-drawer__empty",
-                "No messages yet — say hello."));
-        }
-        for (const m of this.dmMessages) {
-            const row = this._el("div", "msg p3d-drawer__msg" +
-                (m.mine ? " me p3d-drawer__dm-mine" : ""));
-            const who = m.mine ? "You" : (m.from || this.activeDm);
-            const col = this._el("div", "c");
-            col.append(this._el("span", "who", `${who}: `),
-                this._el("span", "bub", m.body || ""));
-            row.appendChild(col);
-            if (!m.mine && m.id && this.dmClient?.reportMessage) {
-                const report = this._el(
-                    "button", "b q s p3d-drawer__report",
-                    "report");
-                report.type = "button";
-                report.addEventListener("click",
-                    () => this.reportDm(m.id));
-                row.appendChild(report);
-            }
-            this.friendsScroll.appendChild(row);
-        }
-        if (this.dmInput) {
-            this.dmInput.disabled = false;
-            this.dmInput.placeholder =
-                `Message ${this.activeDm}… (max 200)`;
-        }
-        if (this.dmSend) this.dmSend.disabled = false;
-        this.friendsScroll.scrollTop =
-            this.friendsScroll.scrollHeight || 0;
+    sendDm(text) {
+        return this._tabCall(
+            "sendDm", [text], this.friendsStatus);
     }
 
-    async sendDm(text) {
-        const value = typeof text === "string" ? text.trim() : "";
-        if (!value || !this.activeDm || !this.dmClient?.send) {
-            return { ok: false, reason: "EMPTY_MESSAGE" };
-        }
-        const result = await this.dmClient
-            .send(this.activeDm, value).catch(() => null);
-        if (!result?.ok) {
-            if (this.friendsStatus) {
-                this.friendsStatus.textContent =
-                    result?.reason === "MUTED"
-                        ? "You are muted right now."
-                        : result?.reason === "CANNOT_MESSAGE"
-                            ? "This message cannot be delivered."
-                            : result?.reason === "NOT_FRIENDS"
-                                ? "You can only message accepted friends."
-                                : "That message was not sent.";
-            }
-            return result || { ok: false };
-        }
-        if (this.dmInput) this.dmInput.value = "";
-        if (this.friendsStatus) this.friendsStatus.textContent = "";
-        if (result.message) {
-            this.dmMessages.push(result.message);
-            this._upsertConversation(this.activeDm, result.message,
-                { unread: 0 });
-            this._renderDmThread();
-        }
-        return result;
+    reportDm(messageId) {
+        return this._tabCall(
+            "reportDm", [messageId], this.friendsStatus);
     }
 
-    async reportDm(messageId) {
-        if (!messageId || !this.dmClient?.reportMessage) {
-            return { ok: false, reason: "UNAVAILABLE" };
-        }
-        const result = await this.dmClient
-            .reportMessage(messageId).catch(() => null);
-        if (this.friendsStatus) {
-            this.friendsStatus.textContent = result?.ok
-                ? "Reported — staff will review it."
-                : result?.reason === "ALREADY_REPORTED"
-                    ? "You already reported that message."
-                    : "That report was not sent.";
-        }
-        return result || { ok: false };
+    refreshChallenges() {
+        return this._tabCall(
+            "refreshChallenges", [], this.challengeStatus);
     }
 
-    /** Move a conversation to the top with its latest message
-     *  (live arrival or my own send) and adjust its unread. */
-    _upsertConversation(username, message, { unread = null } = {}) {
-        let convo = this._conversationFor(username);
-        if (!convo) {
-            convo = { username, unreadCount: 0 };
-            this.conversations.unshift(convo);
-        } else {
-            this.conversations = [convo, ...this.conversations
-                .filter((c) => c !== convo)];
-        }
-        convo.lastMessage = {
-            from: message.from || null,
-            mine: Boolean(message.mine),
-            body: message.body || "",
-            createdAt: message.createdAt || null
-        };
-        convo.lastAt = message.createdAt || convo.lastAt || null;
-        if (unread !== null) convo.unreadCount = unread;
-        return convo;
+    joinChallenge(challenge) {
+        return this._tabCall(
+            "joinChallenge", [challenge],
+            this.challengeStatus);
     }
 
-    /** Live DMs arrive on my user room (dm:message). Bound
-     *  once per socket, the GlobalChatView pattern. */
-    _bindDmSocket() {
-        const socket = typeof this.getSocket === "function"
-            ? this.getSocket()
-            : null;
-        if (!socket || typeof socket.on !== "function" ||
-            socket === this._dmSocket) {
-            return;
-        }
-        this._dmSocket = socket;
-        socket.on("dm:message", (payload = {}) => {
-            const { username, message } = payload;
-            if (!username || !message) return;
-            const inThread = this.activeDm &&
-                String(this.activeDm).toLowerCase() ===
-                    String(username).toLowerCase();
-            if (inThread) {
-                if (!this.dmMessages.some((m) => m.id === message.id)) {
-                    this.dmMessages.push(message);
-                    this._renderDmThread();
-                }
-                this._upsertConversation(username, message,
-                    { unread: 0 });
-                this.dmClient?.markRead?.(username).catch(() => null);
-                return;
-            }
-            const convo = this._upsertConversation(username, message);
-            convo.unreadCount = (convo.unreadCount || 0) + 1;
-            this.dmUnread += 1;
-            if (!this.isOpen) {
-                this.unread += 1;
-                this._paintBadge();
-            }
-            if (this.tab === "friends" && !this.activeDm) {
-                this._renderFriends();
-            }
-        });
-    }
-
-    // ---- challenges ----
-    async refreshChallenges() {
-        if (!this.challengeClient?.list) {
-            this._renderChallenges("Challenges are unavailable right now.");
-            return { ok: false };
-        }
-        const result = await this.challengeClient.list().catch(() => null);
-        this.challenges = openDuelCards(result?.challenges);
-        this._renderChallenges();
-        return result || { ok: false };
-    }
-
-    _renderChallenges(emptyText) {
-        if (!this.challengesScroll) return;
-        while (this.challengesScroll.firstChild) {
-            this.challengesScroll.removeChild(
-                this.challengesScroll.firstChild);
-        }
-        if (!this.challenges.length) {
-            this.challengesScroll.appendChild(this._el(
-                "div", "emp p3d-drawer__empty",
-                emptyText ||
-                "No open duels right now \u2014 throw one from the CHALLENGES board."));
-            return;
-        }
-        for (const c of this.challenges) {
-            const card = this._el("div",
-                "cut pad r sb p3d-drawer__card");
-            const label = c.category === "PRACTICE"
-                ? "Practice duel" : "1v1 Duel";
-            const words = this._el("span", "c f1");
-            words.appendChild(this._el("div",
-                "h p3d-drawer__card-title",
-                `${label} · ${c.tier || ""}`.trim()));
-            words.appendChild(this._el("div",
-                "t sm m p3d-drawer__card-meta",
-                `Entry ${formatUsdt(c.entryFeeUnits)} \u00b7 ` +
-                `${c.slotsFilled ?? 1}/${c.size ?? 2} players`));
-            card.appendChild(words);
-            const join = this._el("button",
-                "b s l p3d-btn", "JOIN");
-            join.type = "button";
-            join.disabled = this._joining.has(c.id);
-            join.addEventListener("click", () => this.joinChallenge(c));
-            card.appendChild(join);
-            this.challengesScroll.appendChild(card);
-        }
-        if (typeof this.onComposeChallenge === "function") {
-            const throwButton = this._el("button",
-                "b y w p3d-btn", "THROW A CHALLENGE");
-            throwButton.type = "button";
-            throwButton.addEventListener("click",
-                () => this.onComposeChallenge());
-            this.challengesScroll.appendChild(throwButton);
-        }
-    }
-
-    /** Tap-to-join: server charges/seats; drawer only reports. */
-    async joinChallenge(challenge) {
-        if (!challenge?.id || this._joining.has(challenge.id) ||
-            !this.challengeClient?.join) {
-            return { ok: false, reason: "UNAVAILABLE" };
-        }
-        this._joining.add(challenge.id);
-        this._renderChallenges();
-        const result = await this.challengeClient.join(challenge.id)
-            .catch(() => null);
-        this._joining.delete(challenge.id);
-        if (!result?.ok) {
-            if (this.challengeStatus) {
-                this.challengeStatus.textContent =
-                    `Could not join: ${result?.reason || "try again"}`;
-            }
-            await this.refreshChallenges();
-            return result || { ok: false };
-        }
-        if (this.challengeStatus) {
-            this.challengeStatus.textContent = result.started
-                ? "Joined — your table is ready in MY CHALLENGES."
-                : "Joined — waiting for the table to fill.";
-        }
-        if (typeof this.onJoinChallenge === "function") {
-            this.onJoinChallenge(challenge, result);
-        }
-        await this.refreshChallenges();
-        return result;
-    }
+    /** close() drops the club live listeners; before the
+     *  bodies load there is nothing bound to drop (the
+     *  installed body replaces this stub). */
+    _unbindClubSocket() {}
 }

@@ -58,6 +58,11 @@
 //   decision, not a budget change). Neither number is
 //   loosened; see hidden_files/loadtest-rootcause-2026-12-18.md
 //   in the goal workspace.
+//   NOTE 2026-12-22 (Step301): password hashing moved to the
+//   native `bcrypt` package (same cost 12, same $2b$ hashes);
+//   compare now runs on the libuv threadpool, parallel across
+//   cores, so the serial N x compare floor above no longer
+//   applies. Budgets and the 30 s timeout are UNCHANGED.
 //   chat post p95   < 2 s
 //   notify list p95 < 2 s
 //   practice p95    < 5 s
@@ -100,7 +105,7 @@ process.env.REFRESH_TOKEN_SECRET ||= "test-dummy-refresh-123";
 
 import "dotenv/config";
 
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

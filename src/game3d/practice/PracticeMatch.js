@@ -164,6 +164,12 @@ export default class PracticeMatch {
         /** The last plan, for tests and the console. */
         this.lastPlan = null;
 
+        // Sentiment streak (2026-12-20, MODEL tiers): signed
+        // consecutive pots (+) / misses (-) by the computer,
+        // inferred from its balls-remaining between its turns.
+        this._streak = 0;
+        this._pendingOwnRemaining = null;
+
         /** The player's shot clock; the HUD reads it through the scene. */
         this.now = now;
         this.turnClock = new PracticeClock({ now });
@@ -198,6 +204,8 @@ export default class PracticeMatch {
         this.active = true;
         this.level = level;
         this._busy = false;
+        this._streak = 0;
+        this._pendingOwnRemaining = null;
 
         const [p1, p2] = g.rules.players;
 
@@ -542,7 +550,26 @@ export default class PracticeMatch {
 
         const g = this.gameplay;
         const table = describeTable(g);
-        const plan = planShot(table, { level: this.level, random: this.random });
+
+        // Settle the previous computer shot into the streak:
+        // its own balls went down = pot, otherwise a miss.
+        // (A human foul potting a computer ball would read as
+        // a pot here - rare, and it only nudges style odds.)
+        if (this._pendingOwnRemaining !== null &&
+            Number.isFinite(table.ballsRemaining)) {
+            const potted = table.ballsRemaining < this._pendingOwnRemaining;
+            this._streak = potted
+                ? Math.max(1, this._streak + 1)
+                : Math.min(-1, this._streak - 1);
+        }
+        this._pendingOwnRemaining = Number.isFinite(table.ballsRemaining)
+            ? table.ballsRemaining : null;
+
+        const plan = planShot(table, {
+            level: this.level,
+            random: this.random,
+            sentimentContext: { streak: this._streak }
+        });
         const shot = execute(plan, { level: this.level, random: this.random });
 
         this.lastPlan = { plan, shot };
@@ -565,7 +592,17 @@ export default class PracticeMatch {
         while (turn > Math.PI) turn -= 2 * Math.PI;
         while (turn < -Math.PI) turn += 2 * Math.PI;
 
-        const steps = Math.max(1, Math.round(AIM_SWEEP_MS / AIM_STEP_MS));
+        // Style timing (MODEL tiers): a FAST shot snaps the aim
+        // round and holds briefly, a SLOW/SPIN shot lines up
+        // deliberately. Non-MODEL plans carry no thinkMs and
+        // keep the fixed sweep/hold.
+        const thinkMs = Number.isFinite(shot.thinkMs) ? shot.thinkMs : null;
+        const sweepMs = thinkMs === null ? AIM_SWEEP_MS
+            : Math.min(800, Math.max(220, thinkMs * 0.4));
+        const holdMs = thinkMs === null ? AIM_HOLD_MS
+            : Math.min(900, Math.max(120, thinkMs * 0.35));
+
+        const steps = Math.max(1, Math.round(sweepMs / AIM_STEP_MS));
         let step = 0;
 
         const sweep = () => {
@@ -585,7 +622,7 @@ export default class PracticeMatch {
             if (step < steps) {
                 this._after(AIM_STEP_MS, sweep);
             } else {
-                this._after(AIM_HOLD_MS, () => this._shoot(token, shot));
+                this._after(holdMs, () => this._shoot(token, shot));
             }
 
         };

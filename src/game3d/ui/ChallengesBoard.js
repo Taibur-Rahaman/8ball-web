@@ -3,6 +3,7 @@ import {
     modePrizeUnits, platformFeePercentText
 } from "../../match/StakeConfig.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
 
 // ============================================================
 // CHALLENGES BOARD
@@ -35,6 +36,7 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 const STYLE_ID = "p3d-challenges-style";
 
 const CSS = `
+/* Step 293 (2026-12-22): dead chal status removed; provably selector-only in production, no dynamic construction. */
 .p3d-chal__grid { display: grid; gap: 10px; margin-top: 12px; }
 .p3d-chal__card { border: 1px solid var(--arena-line, #2a2a2a);
     border-radius: 10px; padding: 12px; }
@@ -48,7 +50,6 @@ const CSS = `
     padding: 8px; border-radius: 8px; }
 .p3d-chal__section { font-weight: 700; margin-top: 18px;
     letter-spacing: .04em; }
-.p3d-chal__status { margin-top: 8px; min-height: 1.2em; }
 
 /* Wave 26 B14: prototype challenges page. */
 .px.p3d-tour { display:flex; flex-direction:column; }
@@ -63,7 +64,7 @@ const CSS = `
 .px .p3d-chal__form select, .px .p3d-chal__form input { height:4em; padding:0 1.1em; background:#070907; border:1px solid var(--ln); border-radius:2px; font:600 1.4em var(--fb); color:var(--tx); }
 .px .p3d-chal__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
 .px .p3d-tour__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 
 /* Wave 27 B: challenge flow states (new / sent-waiting /
    incoming / accepted), merged prototype §5. */
@@ -274,6 +275,7 @@ export default class ChallengesBoard {
             onChallengePosted = null,
             onMatchReady = null,
             onOpenLounge = null,
+            onOpenIncoming = null,
             onEnterMatch = null,
             wallet = null,
             onWallet = null,
@@ -289,6 +291,11 @@ export default class ChallengesBoard {
         // screen for this challenge. Optional; without it
         // the waiting card is exactly as before.
         this.onOpenLounge = onOpenLounge;
+        // Step 223D (66/67): open the dedicated incoming-
+        // challenge page. Optional; without it the card is
+        // exactly as before. Handlers it receives are this
+        // board's own join/decline - no new money path.
+        this.onOpenIncoming = onOpenIncoming;
         this.onEnterMatch = onEnterMatch;
         this.wallet = wallet;
         this.onWallet = onWallet;
@@ -395,13 +402,23 @@ export default class ChallengesBoard {
         const el = (t, c, x) => this._el(t, c, x);
         const tabs = el("div", "tb");
         tabs.setAttribute?.("role", "tablist");
+        // Step 241 (A9): roving tabindex + arrow keys +
+        // tabpanel wiring (panes wired in _build).
+        this._tabUid ||= tabUid("p3d-chal");
+        const ids = ["open", "mine"];
+        const buttons = [];
         for (const [id, label] of [["open", "Open"],
                 ["mine", "Mine"]]) {
             const b = el("button",
                 "p3d-chal__tab" + (this.tab === id ? " on" : ""),
                 label);
             b.type = "button";
+            b.id = `${this._tabUid}-tab-` +
+                `${(this._tabButtonSets?.[id] || []).length}-${id}`;
             b.setAttribute?.("role", "tab");
+            b.setAttribute?.("aria-controls",
+                `${this._tabUid}-panel-${id}`);
+            paintTab(b, this.tab === id);
             b.addEventListener("click", () => {
                 this.tab = id;
                 this._paintTabs();
@@ -410,8 +427,13 @@ export default class ChallengesBoard {
             this._tabButtonSets[id].push(b);
             (this.tabButtons ||= {})[id] =
                 this.tabButtons[id] || b;
+            buttons.push(b);
             tabs.appendChild(b);
         }
+        wireTabKeys(buttons, (i) => {
+            this.tab = ids[i];
+            this._paintTabs();
+        });
         return tabs;
     }
 
@@ -420,6 +442,7 @@ export default class ChallengesBoard {
             for (const b of this._tabButtonSets?.[id] || []) {
                 b.className = "p3d-chal__tab" +
                     (this.tab === id ? " on" : "");
+                paintTab(b, this.tab === id);
             }
             if (this.panes?.[id]) {
                 this.panes[id].className = "pn" +
@@ -529,6 +552,10 @@ export default class ChallengesBoard {
             open: el("div", "pn on"),
             mine: el("div", "pn")
         };
+        for (const id of ["open", "mine"]) {
+            wireTabPanel(this.panes[id], this.tabButtons?.[id],
+                `${this._tabUid}-panel-${id}`);
+        }
         this.panes.open.append(this.kingEl, this.tiersEl,
             this.filtersEl, form, this.friendNote,
             this.openSection, this.openGrid);
@@ -751,7 +778,7 @@ export default class ChallengesBoard {
         if (!result.ok) {
             this._setStatus(`Could not join: ${result.reason}`);
             this._render();
-            return;
+            return result;
         }
 
         // CHAT-HOOK: a filled challenge posts its start to chat.
@@ -771,6 +798,7 @@ export default class ChallengesBoard {
         }
 
         await this.refresh();
+        return result;
 
     }
 
@@ -888,11 +916,12 @@ export default class ChallengesBoard {
         if (!result.ok) {
             this._setStatus(`Could not decline: ${result.reason}`);
             this._render();
-            return;
+            return result;
         }
 
         this._setStatus("Declined — the challenge is cancelled.");
         await this.refresh();
+        return result;
 
     }
 
@@ -1014,6 +1043,14 @@ export default class ChallengesBoard {
                     "the table. Declining costs nothing — " +
                     "their stake is refunded."));
             const row = el("div", "r wr");
+            if (typeof this.onOpenIncoming === "function") {
+                row.appendChild(this._flowButton(
+                    "View challenge", "s", challenge,
+                    (c) => this.onOpenIncoming(c, {
+                        accept: (x) => this._join(x),
+                        decline: (x) => this._decline(x)
+                    })));
+            }
             if (challenge.canJoin !== false) {
                 row.appendChild(this._flowButton(
                     challenge.entryFeeUnits > 0

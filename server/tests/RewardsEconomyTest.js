@@ -862,8 +862,8 @@ section("H. wiring: migration, routes, client");
         !/\bearn\w*\s*\(/.test(strip(client)));
 
     const view = read("../../src/game3d/ui/RewardsView.js");
-    check("H9 the view says Coins can never be withdrawn or converted",
-        view.includes("never be withdrawn") && view.includes("never be withdrawn or converted to USDT"));
+    check("H9 coins stay hidden in the view (step 223b)",
+        !view.includes("Coins are a free currency"));
 
     const cueService = read("../services/CueSkinService.js");
     check("H10 the cue shop honours unexpired temporary skins (list, equip, match display)",

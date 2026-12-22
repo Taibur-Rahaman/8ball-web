@@ -484,10 +484,17 @@ check("E4 critical runtime libraries have exactly ONE version",
 // @dimforge/rapier3d (Wave 10, 2026-12-15): the binary-WASM
 // client twin of rapier3d-compat, version-locked to it - see
 // RapierVersionLockTest. Reviewed addition, same rule.
+// lightningcss (Step 281, 2026-12-22): devDependency only,
+// the CSS minifier Vite already bundles for build.cssMinify,
+// declared directly because vite.config.js now imports it to
+// minify the Arena theme sheet at build time. No runtime
+// module imports it (E3 walks server/ and stays green).
 check("E5 CP200 added no dependency (the 17 are the baseline, qrcode, the three font packages, nodemailer and binary rapier3d)",
     Object.keys(pkg.dependencies || {}).length === 17 &&
     typeof (pkg.dependencies || {}).nodemailer === "string" &&
-    Object.keys(pkg.devDependencies || {}).length === 2);
+    Object.keys(pkg.devDependencies || {}).length === 3 &&
+    typeof (pkg.devDependencies || {}).lightningcss ===
+        "string");
 
 // ============================================================
 section("F. startup order and migration policy");

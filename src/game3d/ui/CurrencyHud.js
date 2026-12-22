@@ -23,17 +23,16 @@ import {
 const STYLE_ID = "pool3d-currency-hud-style"; // MUST differ from GameplayHUD: same id meant whichever mounted first suppressed the other stylesheet (live B4 blank HUD, 18 Dec)
 
 const CSS = `
+/* Step 317 (2026-12-22): dead gap/padding/background/
+   border-bottom pruned from this rule and dead right/top
+   from .p3d-chud__badge below - the Step 214 restyle rules
+   later in this sheet redeclare each for the identical
+   selector unconditionally. */
 .p3d-chud { position: fixed; top: 0; left: 0; right: 0; z-index: 45;
-    display: none; align-items: center; gap: .8em;
-    padding: calc(.6em + env(safe-area-inset-top))
-        max(1em, env(safe-area-inset-right)) .6em
-        max(1em, env(safe-area-inset-left));
-    background: linear-gradient(180deg, rgba(7,9,6,.96),
-        rgba(7,9,6,.82));
-    border-bottom: 1px solid var(--ll); }
+    display: none; align-items: center; }
 .p3d-chud--show { display: flex; }
 .p3d-chud__spacer { flex: 1 1 auto; }
-.p3d-chud__badge { position: absolute; right: -.2em; top: -.2em; }
+.p3d-chud__badge { position: absolute; }
 .p3d-chud__badge--hidden { display: none; }
 .p3d-chud .ib { position: relative; }
 @media (max-width: 520px) { .p3d-chud__level { display: none; } }

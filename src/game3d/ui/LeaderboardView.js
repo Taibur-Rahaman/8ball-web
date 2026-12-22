@@ -12,6 +12,7 @@ import {
     setVar, protoPage, protoIcon, protoAvatar, protoEmpty,
     fmtNum
 } from "./protoPage.js";
+import { wireTabPanel, labelTabPanel } from "./tablist.js";
 
 // ============================================================
 // LEADERBOARD VIEW
@@ -71,6 +72,7 @@ import {
 const STYLE_ID = "pool3d-leaderboard-style";
 
 const CSS = `
+/* Step 291 (2026-12-22): dead head/tabs/podium/headrow rules removed (step--1/2/3 kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-board {
     --p3d-gold: #e9c877;
     --lb-lime: var(--arena-lime, #C6FF5A);
@@ -100,42 +102,9 @@ const CSS = `
 }
 
 /* ---- head ---- */
-.p3d-board__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-}
-.p3d-board__titles { min-width: 0; }
-.p3d-board__eyebrow {
-    font: 700 11px/1 var(--lb-body);
-    letter-spacing: 0.24em;
-    color: var(--lb-lime);
-    margin-bottom: 6px;
-}
-.p3d-board__title {
-    font-family: var(--lb-display);
-    font-style: italic;
-    font-weight: 800;
-    font-size: clamp(30px, 5vw, 44px);
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    color: #fff;
-    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
-    white-space: nowrap;
-}
 
 /* ---- tabs: one segmented control ---- */
-.p3d-board__tabs {
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    margin-bottom: 8px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--lb-line);
-}
+
 .p3d-board__tab {
     flex: 1 1 0;
     display: inline-flex;
@@ -155,16 +124,8 @@ const CSS = `
     color: #0b1205;
     box-shadow: 0 6px 18px rgba(155, 226, 45, 0.25);
 }
-.p3d-board__tab--off { opacity: 0.6; }
-.p3d-board__tab--soon { cursor: not-allowed; }
+
 .p3d-board__tab--current { cursor: default; }
-.p3d-board__soon {
-    font-size: 8px;
-    letter-spacing: 0.1em;
-    padding: 3px 5px;
-    border-radius: 5px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-}
 
 /* ---- avatars: initials in a ring ---- */
 .p3d-board__ava {
@@ -182,14 +143,7 @@ const CSS = `
 }
 
 /* ---- podium ---- */
-.p3d-board__podium {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: clamp(8px, 2vw, 16px);
-    padding: 22px 0 4px;
-    margin-bottom: 18px;
-}
+
 .p3d-board__step {
     flex: 1 1 0;
     min-width: 0;
@@ -288,7 +242,6 @@ const CSS = `
 }
 
 /* ---- list ---- */
-.p3d-board__headrow,
 .p3d-board__list .p3d-board__row,
 .p3d-board__you {
     display: grid;
@@ -298,20 +251,11 @@ const CSS = `
 }
 /* THIS WEEK carries no winnings figure, so its rows keep the
    four-column shape instead of a column of dashes. */
-.p3d-board__body--week .p3d-board__headrow,
 .p3d-board__body--week .p3d-board__list .p3d-board__row,
 .p3d-board__youslot--week .p3d-board__you {
     grid-template-columns: 44px minmax(0, 1fr) 66px 74px;
 }
-.p3d-board__headrow {
-    padding: 0 14px 8px;
-    font: 700 10px/1 var(--lb-body);
-    letter-spacing: 0.16em;
-    color: var(--lb-dim);
-}
-.p3d-board__headrow > :nth-child(3),
-.p3d-board__headrow > :nth-child(4),
-.p3d-board__headrow > :nth-child(5) { text-align: right; }
+
 .p3d-board__list .p3d-board__row {
     min-height: 58px;
     padding: 8px 14px;
@@ -336,7 +280,7 @@ const CSS = `
     min-width: 0;
 }
 .p3d-board__names { min-width: 0; }
-.p3d-board__name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
 .p3d-board__featured-badge { width: 20px; height: 20px; flex: 0 0 auto; }
 .p3d-board__partner-badge {
     flex: 0 0 auto;
@@ -456,21 +400,19 @@ const CSS = `
     @supports (max-height: 100dvh) {
         .p3d-board__card { max-height: 100dvh; }
     }
-    .p3d-board__title { font-size: 32px; }
-    .p3d-board__headrow,
+    
     .p3d-board__list .p3d-board__row,
     .p3d-board__you {
         grid-template-columns: 34px minmax(0, 1fr) 40px 78px 50px;
         gap: 8px;
     }
-    .p3d-board__body--week .p3d-board__headrow,
     .p3d-board__body--week .p3d-board__list .p3d-board__row,
     .p3d-board__youslot--week .p3d-board__you {
         grid-template-columns: 34px minmax(0, 1fr) 46px 56px;
     }
     .p3d-board__won { font-size: 11px; }
     .p3d-board__tab { font-size: 11px; letter-spacing: 0.06em; }
-    .p3d-board__headrow { padding: 0 10px 8px; }
+    
     .p3d-board__list .p3d-board__row,
     .p3d-board__you { padding: 8px 10px; }
     .p3d-board__ava { width: 32px; height: 32px; font-size: 12px; }
@@ -720,6 +662,7 @@ export default class LeaderboardView {
             title: "Ranks",
             tabs: TABS.map((t) => t.label),
             activeTab: active,
+            singlePanel: true,
             onTab: (i) => this.setMode(TABS[i].id),
             onBack: () => {
                 if (typeof this.onBack === "function") {
@@ -735,6 +678,10 @@ export default class LeaderboardView {
         this.card = this._page.body;
         this.card.className += " p3d-panel p3d-board__card";
         this.bodyEl = el("div", "c p3d-board__body");
+        // Step 241 (A9): one re-rendered panel for every tab;
+        // _markTabs re-points its label at the selected tab.
+        wireTabPanel(this.bodyEl, this._page.tabEls[active],
+            this._page.tabPanelId(active));
         this.youSlot = el("div", "p3d-board__youslot");
         this.card.append(this.bodyEl, this.youSlot);
 
@@ -791,6 +738,10 @@ export default class LeaderboardView {
 
         const active = TABS.findIndex((t) => t.id === this.mode);
         if (this._page) this._page.setTab(active);
+        if (this.bodyEl && this._page && active >= 0) {
+            labelTabPanel(this.bodyEl,
+                this._page.tabEls[active]);
+        }
 
         for (const tab of TABS) {
             const node = this.tabEls && this.tabEls[tab.id];

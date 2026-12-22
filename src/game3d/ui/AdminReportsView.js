@@ -78,6 +78,24 @@ const CSS = `
     flex: 1 1 200px; }
 .p3d-admin-reports__club-empty { color: #A3AC9C;
     font-size: 13px; }
+/* Step 223E: this view borrows proto classes (b q, in)
+   without the .px scope, so its controls rendered as
+   unstyled 19px browser defaults at every viewport.
+   Style them here, in the view's own sheet. */
+.p3d-admin-reports button,
+.p3d-admin-reports input,
+.p3d-admin-reports select {
+    min-height: 40px; padding: 8px 14px;
+    font: 600 14px/1.2 "Barlow", system-ui, sans-serif;
+    color: #EDEFE8; background: rgba(237,239,232,0.06);
+    border: 1px solid rgba(237,239,232,0.22);
+    border-radius: 8px; cursor: pointer; }
+.p3d-admin-reports input,
+.p3d-admin-reports select { cursor: text; }
+.p3d-admin-reports button:focus-visible,
+.p3d-admin-reports input:focus-visible,
+.p3d-admin-reports select:focus-visible {
+    outline: 2px solid #C6FF5A; outline-offset: 2px; }
 `;
 
 function ensureStyle(doc) {

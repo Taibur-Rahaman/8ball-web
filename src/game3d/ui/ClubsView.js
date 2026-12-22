@@ -1,5 +1,7 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import { protoIcon } from "./protoPage.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel } from "./tablist.js";
 import {
     isOwnChatMessage,
     shouldAutoScroll
@@ -91,6 +93,7 @@ import {
 const STYLE_ID = "pool3d-clubs-style";
 
 const CSS = `
+/* Step 291 (2026-12-22): dead head/eyebrow/gold/gift removed (status--bad/good kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-clubs {
     --cl-lime: var(--arena-lime, #C6FF5A);
     --cl-gold: var(--arena-gold, #F7D250);
@@ -115,19 +118,7 @@ const CSS = `
     background: rgba(20, 15, 12, 0.94);
     color: var(--cl-text);
 }
-.p3d-clubs__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-.p3d-clubs__eyebrow {
-    font-family: var(--cl-body);
-    font-size: 11px;
-    letter-spacing: 0.18em;
-    color: var(--cl-dim);
-}
+
 .p3d-clubs__title {
     font-family: var(--cl-display);
     font-size: 32px;
@@ -155,7 +146,7 @@ const CSS = `
     line-height: 1.5;
 }
 .p3d-clubs__dim { color: var(--cl-dim); }
-.p3d-clubs__gold { color: var(--cl-gold); }
+
 .p3d-clubs__row {
     display: flex;
     gap: 8px;
@@ -216,7 +207,7 @@ const CSS = `
 .p3d-clubs__tab { min-height: 44px; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--cl-line); background: rgba(237,239,232,0.05); color: var(--cl-dim); font: 800 11px/1.15 system-ui, sans-serif; letter-spacing: 0.05em; cursor: pointer; }
 .p3d-clubs__tab--on { color: #101408; background: var(--cl-lime); border-color: var(--cl-lime); }
 .p3d-clubs__role { padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(247,210,80,0.5); color: var(--cl-gold); font-size: 11px; font-weight: 700; }
-.p3d-clubs__gift { border-color: rgba(247,210,80,0.45); }
+
 @media (max-width: 560px) {
     .p3d-clubs__card {
         height: 100vh;
@@ -240,7 +231,7 @@ const CSS = `
 .px .p3d-clubs__section { font:700 1.15em/1 var(--fc); letter-spacing:.08em; text-transform:uppercase; color:var(--mu); margin:0; }
 .px .p3d-clubs__line { font:600 1.3em/1.35 var(--fb); }
 .px .p3d-clubs__dim { color:var(--mu); }
-.px .p3d-clubs__gold { color:var(--go); }
+
 .px .p3d-clubs__row { display:flex; gap:.6em; margin:0; flex-wrap:wrap; align-items:center; }
 .px .p3d-clubs__input, .px .p3d-clubs__select { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; color:var(--tx); font:600 1.4em var(--fb); padding:0 1.1em; }
 .px .p3d-clubs__item { border:0; border-radius:0; padding:.7em 1em; margin:0; background:rgba(237,239,232,.05); font:600 1.3em/1.35 var(--fb); }
@@ -251,7 +242,12 @@ const CSS = `
 .px .p3d-clubs__status--bad { color:var(--rd); }
 .px .p3d-clubs__status--good { color:var(--li); }
 .px .p3d-clubs__role { border-radius:2px; font:700 1.05em/1 var(--fb); letter-spacing:.06em; text-transform:uppercase; padding:.35em .5em; }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+/* Step 249 (223a #2): Final design buttons are rounded
+   (radius 1.2em, italic), not prototype-chamfered. This
+   rule tied the protoPage supplement's .px .b on
+   specificity and won on injection order, so CLUB CHAT /
+   MEMBERS stayed chamfered; pin the design shape here. */
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); font-style:italic; letter-spacing:.05em; text-transform:uppercase; border-radius:1.2em; clip-path:none; }
 .px .p3d-clubs__pop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(2,3,2,.74); z-index:5; }
 .px .ly.p3d-clubs__pop--hide { display:none; }
 /* Wave 26 round 2 Group A: the chat compose box sat at
@@ -260,10 +256,14 @@ const CSS = `
    body fold by the 14em-min message list). Root-em
    input height, a shorter list floor, and the compose
    row sticks to the body bottom with safe-area padding
-   so it is always fully visible. */
+   so it is always fully visible. Step 223E: the 2.86em
+   height sits inside max(41px, ...) so the shrunken
+   phone em-scale still clears the 40px tap-target
+   floor; at PC scale 2.86em wins and pixels are
+   unchanged. */
 .px .p3d-clubs__body { padding-bottom:calc(1.2em + env(safe-area-inset-bottom, 0px)); }
 .px .p3d-clubs__body .msgs { flex:none; min-height:0; max-height:38dvh; }
-.px .p3d-clubs__body .p3d-clubs__input, .px .p3d-clubs__body .p3d-clubs__select, .px .p3d-clubs__pop .p3d-clubs__input { height:2.86em; min-height:2.86em; padding:0 .79em; }
+.px .p3d-clubs__body .p3d-clubs__input, .px .p3d-clubs__body .p3d-clubs__select, .px .p3d-clubs__pop .p3d-clubs__input { height:max(41px,2.86em); min-height:max(41px,2.86em); padding:0 .79em; }
 .px .p3d-clubs__home-grid { display:flex; flex-direction:column; gap:1.2em; }
 @media (orientation:landscape) {
     .px .p3d-clubs__home-grid { display:grid; grid-template-columns:1fr 1.25fr 1fr; align-items:start; }
@@ -423,6 +423,16 @@ export default class ClubsView {
      *        club room for the live message + auto-hide
      *        announces (Steps 191, 195); without it, both
      *        land on the next history fetch, as before.
+     * @param {Function} [options.onChallengeMember] -
+     *        (member) => void. Opens the private-challenge
+     *        compose naming this member; sends nothing by
+     *        itself (the FriendsView onChallenge contract).
+     *        Without it, no CHALLENGE button is rendered.
+     * @param {Function} [options.onWatchMember] -
+     *        (member) => void. Asks the server to watch this
+     *        member's match; the server decides at the tap
+     *        (the FriendsView onWatch contract). Without
+     *        it, no WATCH button is rendered.
      * @param {Function} [options.onBack]
      * @param {Document} [options.document]
      */
@@ -432,6 +442,8 @@ export default class ClubsView {
             chatClient = null,
             getCurrentUsername = null,
             getSocket = null,
+            onChallengeMember = null,
+            onWatchMember = null,
             onBack = null,
             myUserId = null,
             document: doc =
@@ -466,6 +478,8 @@ export default class ClubsView {
         this.giftRequests = [];
         this.searchResults = null;
         this.searchQuery = "";
+        this.onChallengeMember = onChallengeMember;
+        this.onWatchMember = onWatchMember;
         this.onBack = onBack;
         this.doc = doc;
 
@@ -502,6 +516,12 @@ export default class ClubsView {
         const el = (t, c, x) => this._el(t, c, x);
         const tabs = el("div", "tb p3d-clubs__tabs");
         tabs.setAttribute?.("role", "tablist");
+        // Step 241 (A9): roving tabindex + arrow keys; one
+        // shared panel (bodyEl, wired in _build).
+        this._tabUid ||= tabUid("p3d-clubs");
+        const ids = ["home", "chat", "members",
+            "leaderboard", "find"];
+        const buttons = [];
         for (const [id, label] of [["home", "Club"],
                 ["chat", "Chat"],
                 ["members", "Members"],
@@ -512,7 +532,12 @@ export default class ClubsView {
                 (this.tab === id ? " on p3d-clubs__tab--on" : ""),
                 label);
             b.type = "button";
+            b.id = `${this._tabUid}-tab-` +
+                `${(this._tabButtonSets?.[id] || []).length}-${id}`;
             b.setAttribute?.("role", "tab");
+            b.setAttribute?.("aria-controls",
+                `${this._tabUid}-panel`);
+            paintTab(b, this.tab === id);
             b.addEventListener("click", () => {
                 this.tab = id;
                 this._tabChosen = true;
@@ -522,8 +547,14 @@ export default class ClubsView {
             this._tabButtonSets[id].push(b);
             (this.tabButtons ||= {})[id] =
                 this.tabButtons[id] || b;
+            buttons.push(b);
             tabs.appendChild(b);
         }
+        wireTabKeys(buttons, (i) => {
+            this.tab = ids[i];
+            this._tabChosen = true;
+            this._render();
+        });
         return tabs;
     }
 
@@ -534,8 +565,11 @@ export default class ClubsView {
                 b.className = "p3d-clubs__tab" +
                     (this.tab === id
                         ? " on p3d-clubs__tab--on" : "");
+                paintTab(b, this.tab === id);
             }
         }
+        labelTabPanel(this.bodyEl,
+            this.tabButtons?.[this.tab]);
     }
 
     _popup(title) {
@@ -606,6 +640,8 @@ export default class ClubsView {
         pst.appendChild(this._tabs());
 
         this.bodyEl = el("div", "pbd p3d-clubs__body");
+        wireTabPanel(this.bodyEl, this.tabButtons?.[this.tab],
+            `${this._tabUid}-panel`);
         this.statusEl = el("div", "p3d-clubs__status");
         this.statusEl.setAttribute?.("aria-live", "polite");
 
@@ -1584,12 +1620,14 @@ export default class ClubsView {
             "cut on pad c p3d-clubs__home-card");
         const head = el("div", "r");
         head.style.gap = "1em";
-        const crest = el("span", "cut avw", "★");
-        crest.style.setProperty?.("--s", "5em");
-        crest.style.display = "grid";
-        crest.style.placeItems = "center";
-        crest.style.fontSize = "2em";
-        crest.style.color = "#C6FF5A";
+        // Step 249 (223a #2): the drawn crest icon, not the
+        // star-glyph placeholder. Decorative (aria-hidden
+        // inside protoIcon); the club name beside it is the
+        // label. No club-uploaded emblem exists in the
+        // payload, so none is claimed.
+        const crest = protoIcon(this.doc, "crest", 5);
+        crest.className =
+            `${crest.className || ""} p3d-clubs__crest`.trim();
         const nameCol = el("span", "c f1");
         const name = el("span", "h",
             String(club.name || "My club").toUpperCase());
@@ -1670,6 +1708,15 @@ export default class ClubsView {
 
         // Members (presence is not in the payload, so no
         // online claim - role only, as the server sends).
+        // Step 249 (223a #2): CHALLENGE / WATCH actions on
+        // each member row of this landing card, like the
+        // design's members block. CHALLENGE only opens the
+        // private-duel compose (nothing sent); WATCH asks
+        // the server, which refuses honestly when the
+        // member is not in a watchable match. Neither
+        // button claims the member is online. Own row gets
+        // no actions; a button renders only when main3d
+        // wired its callback.
         const membersCard = el("div",
             "cut pad c p3d-clubs__members-card");
         membersCard.appendChild(
@@ -1702,6 +1749,36 @@ export default class ClubsView {
                         member: "Member" })[member.role] ||
                     "Member"));
             row.append(av, col);
+            const isSelf = member.userId != null &&
+                this.myUserId != null &&
+                String(member.userId) ===
+                    String(this.myUserId);
+            if (!isSelf && member.username) {
+                if (typeof this.onChallengeMember ===
+                        "function") {
+                    const challenge = el("button",
+                        "b s l p3d-btn p3d-clubs__member-act",
+                        "CHALLENGE");
+                    challenge.type = "button";
+                    challenge.setAttribute?.("aria-label",
+                        `Challenge ${member.username}`);
+                    challenge.addEventListener("click",
+                        () => this.onChallengeMember(member));
+                    row.appendChild(challenge);
+                }
+                if (typeof this.onWatchMember ===
+                        "function") {
+                    const watch = el("button",
+                        "b s q p3d-btn p3d-clubs__member-act",
+                        "WATCH");
+                    watch.type = "button";
+                    watch.setAttribute?.("aria-label",
+                        `Watch ${member.username}'s match`);
+                    watch.addEventListener("click",
+                        () => this.onWatchMember(member));
+                    row.appendChild(watch);
+                }
+            }
             membersCard.appendChild(row);
         }
         const allBtn = el("button", "b q w p3d-btn",

@@ -19,7 +19,7 @@
 //   * there is no outbound HTTP anywhere in server/ production
 //     code - no fetch, no axios, no http.request
 //   * there is no payment or blockchain SDK in package.json -
-//     the whole dependency list is rapier, bcryptjs, cors,
+//     the whole dependency list is rapier, bcrypt, cors,
 //     dotenv, express, jsonwebtoken, pg, pixi, socket.io, three
 //   * `resolveProvider()` returns NullPayoutProvider on BOTH
 //     branches, so flipping WITHDRAWAL_SEND_IMPLEMENTED would

@@ -3,6 +3,12 @@ import { BALL_RADIUS, CUSHION_RESTITUTION } from "../physics/PhysicsConstants.js
 import { SHOT } from "../gameplay/ShotController3D.js";
 import { HEAD_STRING_Z, ZONE } from "../game/BallInHandController.js";
 import { PRACTICE_LEVEL, isModelLevel } from "./practiceLevels.js";
+import { stylePlannedShot } from "./sentimentShots.js";
+
+export {
+    SHOT_STYLE, SPIN_KIND, seededRng, sentimentFromContext,
+    styleProbabilities, chooseShotStyle, applyShotStyle
+} from "./sentimentShots.js";
 
 // ============================================================
 // THE COMPUTER OPPONENT (2026-12-07) - PRACTICE ONLY
@@ -606,15 +612,30 @@ export function describeTable(gameplay) {
     const onTable = new Set(balls.map((b) => b.number));
     const player = rules.getCurrentPlayer();
 
+    // Sentiment context (2026-12-20): balls remaining per side
+    // for the MODEL tiers' shot-style variation. Open table =
+    // level score; the streak is tracked by PracticeMatch and
+    // merged in there, it is not visible from one snapshot.
+    const group = player && player.group ? player.group : "NONE";
+    const solidsLeft = balls.filter((b) => b.number < 8).length;
+    const stripesLeft = balls.filter((b) => b.number > 8).length;
+    const ballsRemaining = group === "SOLIDS" ? solidsLeft
+        : group === "STRIPES" ? stripesLeft : 7;
+    const oppBallsRemaining = group === "SOLIDS" ? stripesLeft
+        : group === "STRIPES" ? solidsLeft : 7;
+
     return {
         cue: { x: cue.x, z: cue.z },
         balls,
         targets: rules.getValidTargets(player).filter((n) => onTable.has(n)),
-        group: player && player.group ? player.group : "NONE",
+        group,
         isBreak: rules.state === "BREAK",
         eightOn: rules.isEightBallAvailable(player),
         ballInHand: Boolean(rules.ballInHand),
-        zone: rules.ballInHandZone || ZONE.ANYWHERE
+        zone: rules.ballInHandZone || ZONE.ANYWHERE,
+        ballsRemaining,
+        oppBallsRemaining,
+        scoreDiff: oppBallsRemaining - ballsRemaining
     };
 
 }
@@ -1704,7 +1725,22 @@ function callFor(table, shot) {
  * @returns {{kind, direction:{x,z}, power, englishX, englishY,
  *   calledPocket, number?, pocket?, chance?}}
  */
-export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.random } = {}) {
+export function planShot(table, {
+    level = PRACTICE_LEVEL.MEDIUM,
+    random = Math.random,
+    // Match context for sentiment-driven style (MODEL tiers
+    // only): scoreDiff, streak, balls remaining. Defaults to
+    // the table snapshot's own score fields.
+    sentimentContext = null
+} = {}) {
+
+    const styleContext = {
+        ballsRemaining: table.ballsRemaining,
+        oppBallsRemaining: table.oppBallsRemaining,
+        scoreDiff: table.scoreDiff,
+        eightOn: table.eightOn,
+        ...(sentimentContext || {})
+    };
 
     const tuning = tuningFor(level);
     const { cue } = table;
@@ -1746,7 +1782,9 @@ export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.r
                 : level === PRACTICE_LEVEL.MODEL_MEDIUM ? 0.04 : 0 });
         if (pro && pro.value >= 0.02 && pro.mc.potRate >= 0.05) {
             const choice = pro.candidate;
-            return {
+            // MODEL tiers: sentiment style (spin / fast / slow /
+            // normal) varies execution only; PRO is untouched.
+            return stylePlannedShot({
                 kind: "POT",
                 number: choice.number,
                 pocket: choice.pocket,
@@ -1765,7 +1803,7 @@ export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.r
                     opponentBest: pro.opponentBest,
                     samples: pro.mc.samples
                 }
-            };
+            }, { level, context: styleContext, random });
         }
         // Falls through to the contact fallback below.
     } else {
@@ -1800,7 +1838,10 @@ export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.r
 
     const eight = table.balls.find((b) => b.number === 8);
 
-    return {
+    // Contact fallback: styled too for MODEL tiers (a trailing
+    // model still hits its safety harder / with spin), no-op
+    // for PRO and the legacy levels.
+    return stylePlannedShot({
         ...fallback,
         englishX: 0,
         englishY: 0,
@@ -1809,7 +1850,7 @@ export function planShot(table, { level = PRACTICE_LEVEL.MEDIUM, random = Math.r
         calledPocket: table.eightOn && eight
             ? nearestPocketTo(eight.x, eight.z)
             : callFor(table, fallback)
-    };
+    }, { level, context: { ...styleContext, difficulty: 0.7 }, random });
 
 }
 
@@ -1832,6 +1873,20 @@ export function execute(plan, { level = PRACTICE_LEVEL.MEDIUM, random = Math.ran
             level === PRACTICE_LEVEL.MODEL_HARD ? 0 : 0.03;
     } else if (level === PRACTICE_LEVEL.EASY && random() < 0.15) {
         sigma *= 3;
+    }
+
+    // Sentiment style scales the tier's OWN error width: a
+    // FAST/SPIN stroke wanders more, a SLOW one less. Tier
+    // ordering is preserved (EASY stays missable; MODEL_HARD's
+    // base sigma is 0, so its variation is spin/power, not
+    // aim wander).
+    if (plan.kind !== "BREAK" && isModelLevel(level)) {
+        if (Number.isFinite(plan.aimSigmaMultiplier)) {
+            sigma *= plan.aimSigmaMultiplier;
+        }
+        if (Number.isFinite(plan.powerSigmaMultiplier)) {
+            powerSigma *= plan.powerSigmaMultiplier;
+        }
     }
 
     const turned = rotate(plan.direction.x, plan.direction.z, gaussian(random) * sigma * DEG);

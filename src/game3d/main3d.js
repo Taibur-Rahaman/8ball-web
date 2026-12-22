@@ -35,15 +35,40 @@ import LoginView from "./ui/LoginView.js";
 import LobbyView, { NAV_ICONS } from "./ui/LobbyView.js";
 import LiveMatchCard from "./ui/LiveMatchCard.js";
 import AppShell from "./ui/AppShell.js";
-import ProfileView from "./ui/ProfileView.js";
-import WalletPanel from "./ui/WalletPanel.js";
-import LeaderboardView from "./ui/LeaderboardView.js";
-import FriendsView from "./ui/FriendsView.js";
+// ProfileView is LAZY since Step 259 (backlog A11 phase 4):
+// a primary nav page that refetches on entry, loaded through
+// ui/lazyView.js and idle-prefetched from the lobby. Its
+// synchronous shell calls (setBalances from refreshHud,
+// openSection from the cues/rewards home icons) queue and
+// replay in lazyView, never dropped. CueShop/RewardsView
+// ride with it (and with ShopView below).
+// WalletPanel is LAZY since Step 309 (backlog A11,
+// dedicated money-surface audit): the page refetches on
+// every entry and its constructor is pure field init, so
+// it loads through ui/lazyView.js with Deposit/Withdraw/
+// Limits riding in the same chunk, idle-prefetched from
+// the lobby. Its synchronous shell calls (setMoneyRails
+// from the boot rails read, setEmailVerified from every
+// session answer, the assigned onVerifyEmail /
+// onPreviewTimeCheck callbacks) queue and replay in
+// lazyView, never dropped; unknown rails still render
+// SOON - only the server's word arms a rail.
+// Leaderboard + Friends are LAZY since Step 255 (backlog A11
+// phase 2): display pages that refetch on entry, loaded
+// through ui/lazyView.js (idle-prefetched from the lobby
+// like the WS5 pages - both are primary nav destinations).
+// Their synchronous shell calls (setBalances from
+// refreshHud, _status/showChallengeHint from watch/result
+// paths) queue and replay in lazyView, never dropped.
 import SpectatorResultView from "./ui/SpectatorResultView.js";
 import ChatDrawer from "./ui/ChatDrawer.js";
 import ChatClient from "../network/ChatClient.js";
 import DirectMessageClient from "../network/DirectMessageClient.js";
-import ChallengesBoard from "./ui/ChallengesBoard.js";
+// ChallengesBoard is LAZY since Step 259 (backlog A11
+// phase 4): a primary nav page that refetches on entry,
+// loaded through ui/lazyView.js and idle-prefetched from
+// the lobby. openForFriend (friend/club CHALLENGE) and
+// setStatus (match-ready) queue and replay in lazyView.
 import ChallengeClient from "../network/ChallengeClient.js";
 // WS5 views (2026-12-13): seasons, clubs, replays + shot
 // coach, all on Ws5Client. LAZY since Wave 8 perf
@@ -58,11 +83,16 @@ import { createLazyView } from "./ui/lazyView.js";
 import { createEngineGate } from "./engineGate.js";
 // Notifications (2026-12-13, plan P5): the in-app list, on
 // NotificationClient - the same thin fetch surface the
-// notifications routes were built with.
-import NotificationsView from "./ui/NotificationsView.js";
+// notifications routes were built with. LAZY since Step 257
+// (backlog A11 phase 3): refetched on entry, socket bound in
+// open() (the existing delegate), onUnreadCount assigned in
+// the load closure before any badge call can happen.
 // Step 203: admin reported-messages review (read-only),
 // over ChatClient.listAdminReports (Step 201 API).
-import AdminReportsView from "./ui/AdminReportsView.js";
+// LAZY since Step 253 (backlog A11 phase 1): admin-only and
+// opened rarely, so it loads through ui/lazyView.js on first
+// entry like the WS5 views - and is deliberately NOT idle-
+// prefetched, or every player would download it anyway.
 import NotificationClient from "../network/NotificationClient.js";
 // Affiliate / invite (2026-12-15, client changes §7): own code,
 // link and invited-friends activity from /api/affiliate.
@@ -75,8 +105,11 @@ import { clearStoredRef } from "../network/affiliateRef.js";
 // Settings (2026-12-15, client changes section 2 + 9):
 // orientation, sound, vibration, allow-friends-to-watch.
 // The view reports one-field patches; persistence and the
-// forced presentation are wired below.
-import SettingsView from "./ui/SettingsView.js";
+// forced presentation are wired below. LAZY since Step 257
+// (backlog A11 phase 3): the synchronous setPreferences /
+// setStatus calls from preference persistence queue and
+// replay in ui/lazyView.js, never dropped, and never trigger
+// the download by themselves.
 import PreferencesClient from "../network/PreferencesClient.js";
 import {
     applyPresentationClasses,
@@ -110,25 +143,48 @@ import ScreenAwake from "./ui/screenAwake.js";
 import PageNav, { applyPageNavInset } from "./ui/PageNav.js";
 import CurrencyHud from "./ui/CurrencyHud.js";
 import NavDrawer from "./ui/NavDrawer.js";
-import ShopView from "./ui/ShopView.js";
-import {
-    ProtoVenues, ProtoMatchmaking
-} from "./ui/ProtoVenues.js";
+// ShopView is LAZY since Step 259 (backlog A11 phase 4):
+// a nav page that refetches on entry, loaded through
+// ui/lazyView.js and idle-prefetched from the lobby. Its
+// synchronous shell calls (setMoneyRails from the boot
+// rails read, setBalances from refreshHud, setTab from
+// shop-badges) queue and replay in lazyView.
+// ProtoVenues page is LAZY since Step 265 (backlog A11
+// phase 7): a door page loaded through ui/lazyView.js and
+// idle-prefetched from the lobby; its entry calls
+// (setMode/selectTier) trigger the load and its shell state
+// (setBalances/setBalance/setActivity) queues and replays
+// in lazyView. ProtoMatchmaking stays statically imported:
+// the searching screen appears the moment a queue joins
+// with the entry held, and its Cancel button must never
+// wait on a chunk.
+import { ProtoMatchmaking } from "./ui/ProtoVenues.js";
 import FineAim from "./ui/FineAim.js";
 import Haptics from "./audio/Haptics.js";
 import { installTapFeedback } from "./audio/tapFeedback.js";
 import SoundToggle from "./ui/SoundToggle.js";
-import TournamentLobbyView from "./ui/TournamentLobbyView.js";
+// TournamentLobbyView + TournamentJoinDialog are LAZY
+// since Step 267 (backlog A11 phase 8): the list is a door
+// page (refresh on entry) and the dialog opens only on a
+// join tap (show entry delegate; no escrow before its own
+// Confirm), so they load through ui/lazyView.js and
+// idle-prefetch from the lobby as a primary play
+// destination (home EVENT / KNOCKOUTS door). Detail /
+// Overlay / Result stay statically imported: PLAY YOUR
+// MATCH, the waiting-room countdown/leave, the in-match
+// bracket and the advance result card are instant
+// server-event surfaces and must never wait on a chunk.
 import TournamentDetailView from "./ui/TournamentDetailView.js";
 import TournamentOverlay from "./ui/TournamentOverlay.js";
 import TournamentResultView from "./ui/TournamentResultView.js";
-import TournamentJoinDialog from "./ui/TournamentJoinDialog.js";
 import TournamentClient from "../network/TournamentClient.js";
 import LobbyClient from "../network/LobbyClient.js";
 import ResponsibleClient from "../network/ResponsibleClient.js";
 import RealityCheck from "./ui/RealityCheck.js";
-import FairPlayView from "./ui/FairPlayView.js";
-import MutedBlockedView from "./ui/MutedBlockedView.js";
+// FairPlayView / MutedBlockedView are LAZY since Step 253
+// (backlog A11 phase 1): rarely opened, self-mounting on
+// open(), so they load through ui/lazyView.js on first open
+// instead of riding in the entry chunk. Not idle-prefetched.
 import StreakChip from "./ui/StreakChip.js";
 import EmoteBar from "./ui/EmoteBar.js";
 import {
@@ -139,12 +195,19 @@ import InstallPrompt from "./ui/InstallPrompt.js";
 // Step 213 (design artboards 90-103): Your game, Match
 // history, Report a problem, Help, Add to Home Screen and
 // the reconnect overlay. Display + intent only; the server
-// owns every figure and the report store.
-import {
-    MatchHistoryView, YourGameView, ReportProblemView,
-    HelpView, AddToHomeView, ReconnectOverlay
-} from "./ui/TrustViews.js";
-import SupportClient from "../network/SupportClient.js";
+// owns every figure and the report store. Step 261
+// (backlog A11 phase 5): the five pages are LAZY through
+// ui/lazyView.js (first open loads TrustViews.js; refresh
+// on entry refetches/rerenders) - only the reconnect
+// overlay stays eager, because it must paint the instant a
+// connection drops. Its shared style/formatter module
+// (ui/trustShared.js) rides with it in the entry.
+import { ReconnectOverlay }
+    from "./ui/ReconnectOverlay.js";
+// SupportClient is LAZY since Step 269 (backlog A11
+// phase 9): its sole shell use is the Report-a-problem
+// page, itself lazy since Step 261, so it loads in that
+// page's load closure instead of riding in the entry.
 import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
 import AccountClient from "../network/AccountClient.js";
 import ForgotPasswordView from "./ui/ForgotPasswordView.js";
@@ -158,10 +221,29 @@ import MatchResultView, { accepts as acceptsResult }
     from "./ui/MatchResultView.js";
 // Step 214 missing boards (21/22, 25/26, 29/30, 36/37, 86/87).
 import {
-    BallInHandOverlay, LossCareView, StreakGoalsView,
-    PrivateLoungeView, BuyAvatarView, applyHandedness,
+    BallInHandOverlay, LossCareView, applyHandedness,
     lossStreakForResult, shouldShowLossCare
 } from "./ui/MissingScreens.js";
+// StreakGoals/PrivateLounge/BuyAvatar are LAZY since Step
+// 263 (backlog A11 phase 6): door pages that refetch or
+// re-render on entry, loaded through ui/lazyView.js on
+// first open (not idle-prefetched, like the Trust pages).
+// showAvatar/showChallenge are entry delegates; stop()
+// never triggers the download. BallInHand/LossCare above
+// stay eager (instant on the live table / settled result).
+// Step 223D missing pages (5/6 spin, 13/14 first game,
+// 34/35 splash, 66/67 incoming challenge).
+import {
+    FirstGameView, IncomingChallengeView,
+    SplashOverlay, firstGameSeen, markFirstGameSeen,
+    shouldShowFirstGame
+} from "./ui/MissingPages223.js";
+// DailySpin/Practice are LAZY since Step 263 (backlog A11
+// phase 6): door pages that refresh/re-render on entry,
+// loaded through ui/lazyView.js on first open (not idle-
+// prefetched). PracticeView.show is an entry delegate.
+// FirstGame/Incoming/Splash above stay eager (teach page /
+// instant incoming challenge / boot splash).
 
 import ProfileClient from "../network/ProfileClient.js";
 import FriendsClient from "../network/FriendsClient.js";
@@ -1238,6 +1320,20 @@ let terminalBound = false;
 let emoteBar = null;
 // B4 HUD phrases button toggles the quick-chat bar.
 if (typeof document !== "undefined") document.addEventListener("p3d:phrases", () => { if (emoteBar) emoteBar.toggle(); });
+
+// Long-press / right-click must not raise the copy-text menu
+// over the game (Sir, 21 Dec 2026; CSS half in style.css).
+// Real text fields and the copyable own-UID line keep theirs.
+if (typeof document !== "undefined") {
+    document.addEventListener("contextmenu", (event) => {
+        const t = event.target;
+        if (t && typeof t.closest === "function" && t.closest(
+            'input, textarea, select, ' +
+            '[contenteditable]:not([contenteditable="false"]), ' +
+            ".p3d-profile__uid")) return;
+        event.preventDefault();
+    });
+}
 
 /** The username the server sent for a seat in the current match. */
 function matchUsername(userId) {
@@ -2784,21 +2880,25 @@ async function startEngine(container) {
         window.poolNetwork = network;
         window.poolAuth = AuthClient;
 
-        // Both names route to the same implementation - there is
-        // exactly one reset path.
-        window.resetPoolGame = () => gameplay.resetGame();
-
-        installDebugKeys(gameplay);
-
-        console.log(
-            "8 Ball Pro - gameplay engine ready.\n" +
-            "  move mouse   aim\n" +
-            "  drag + release  power and shoot\n" +
-            "  right-drag   orbit (3D mode)\n" +
-            "  1 / 2        camera mode\n" +
-            "  R reset  B break  C cue  P physics state\n" +
-            "  window.poolGame / window.pool3d"
-        );
+        // Debug surface stays behind the same gate as the
+        // console helpers above (Step 223E). It used to be
+        // unconditional: on the live site pressing R reset
+        // the game and B broke the rack mid-match, and the
+        // banner advertised both. Staging/localhost keep
+        // them (DEBUG_HELPERS), production does not.
+        if (DEBUG_HELPERS) {
+            // Both names route to the same implementation -
+            // there is exactly one reset path.
+            window.resetPoolGame = () => gameplay.resetGame();
+            console.log(
+                "8 Ball Pro - gameplay engine ready.\n" +
+                "  move mouse   aim\n" +
+                "  drag + release  power and shoot\n" +
+                "  R reset  B break  C cue  P physics state\n" +
+                "  window.poolGame / window.pool3d"
+            );
+            installDebugKeys(gameplay);
+        }
 
         // A match that arrived while this chunk was loading.
         drainPendingMatch();
@@ -3051,6 +3151,12 @@ async function boot() {
 
     const container = document.getElementById("app");
 
+    // Step 223D (34/35): splash art while the shell builds;
+    // hidden by the first real view show below (and in the
+    // boot catch), never on a fake timer.
+    const splash = new SplashOverlay({ document });
+    splash.mount(document.body);
+
     // Off the table from the first paint: the engine builds the
     // table, the spin control and the power meter while the sign-in
     // card is up, and none of them belongs on it.
@@ -3128,6 +3234,11 @@ async function boot() {
         // bracket mid-match cannot pause the table.
         const showView = viewState.show.bind(viewState);
 
+        // Step 235 (F5): assigned where the view is built
+        // below; declared here so the lifecycle seam can
+        // stop its countdown on any exit path.
+        let incomingChallengeView = null;
+
         viewState.show = (name) => {
 
             const shown = showView(name);
@@ -3148,12 +3259,26 @@ async function boot() {
                 botMatch.stop();
             }
 
+            // Step 235 (F5): the incoming-challenge
+            // countdown stops whenever another view is
+            // current, not only on Back/accept/decline/
+            // expiry - leaving via nav used to leave the
+            // 1 s tick running until the challenge expired.
+            // Re-opening re-arms it via show().
+            if (incomingChallengeView &&
+                viewState.getCurrentView() !==
+                    VIEW.INCOMING_CHALLENGE) {
+                incomingChallengeView.stop();
+            }
+
             // Reconciled from the view that is ACTUALLY current,
             // not from `name`: show() refuses an unknown or
             // unregistered view and leaves the previous one in
             // place, and in that case the engine must follow the
             // view that is really on screen.
             syncEngineToView();
+
+            if (shown) splash.hide();
 
             if (name === VIEW.LOBBY) {
                 scheduleLazyViewPrefetch();
@@ -3193,21 +3318,34 @@ async function boot() {
 
         // FAIR PLAY (2026-12-08): the page that says how matches are
         // judged and paid. Built on first open; words only.
-        const fairPlay = new FairPlayView({
-            doc: document,
-            onReport: () => lobbyView.onNavigate("replays"),
-            onLimits: async () => {
-                viewState.show(VIEW.WALLET);
-                await walletPanel.load();
-                walletPanel.openLimits();
+        const fairPlay = createLazyView({
+            load: async () => {
+                const { default: FairPlayView } =
+                    await import("./ui/FairPlayView.js");
+                return new FairPlayView({
+                    doc: document,
+                    onReport: () =>
+                        lobbyView.onNavigate("replays"),
+                    onLimits: async () => {
+                        viewState.show(VIEW.WALLET);
+                        await walletPanel.load();
+                        walletPanel.openLimits();
+                    }
+                });
             }
         });
 
         // MUTED AND BLOCKED (Wave 27 Group C): real block list
         // via ChatClient; muted tab is an honest empty state.
-        const mutedBlocked = new MutedBlockedView({
-            doc: document,
-            client: ChatClient
+        const mutedBlocked = createLazyView({
+            load: async () => {
+                const { default: MutedBlockedView } =
+                    await import("./ui/MutedBlockedView.js");
+                return new MutedBlockedView({
+                    doc: document,
+                    client: ChatClient
+                });
+            }
         });
         // Step 213 pages are built below with the profile;
         // this slot is filled there. Settings rows and Help
@@ -3223,6 +3361,39 @@ async function boot() {
                 return;
             }
             if (openStep213Page) openStep213Page(id);
+        };
+
+        // Step 223D (13/14): first practice shows the guide
+        // only for a genuinely new player (unseen here AND
+        // no server matches yet); veterans are marked seen
+        // and go straight to the practice page (Step 247;
+        // popup only as LobbyView's unwired fallback).
+        const maybeShowFirstGame = async () => {
+            const storage = typeof localStorage !== "undefined"
+                ? localStorage : null;
+            if (firstGameSeen(storage) || !openStep213Page) {
+                return false;
+            }
+            let matchesPlayed = null;
+            try {
+                const answer = await Promise.race([
+                    ProfileClient.getMyProfile(),
+                    new Promise((resolve) =>
+                        setTimeout(() => resolve(null), 700))
+                ]);
+                const prof = answer && answer.ok
+                    ? (answer.profile || answer) : null;
+                if (prof && Number.isInteger(prof.matchesPlayed)) {
+                    matchesPlayed = prof.matchesPlayed;
+                }
+            } catch { /* unknown: guide once, Skip is one tap */ }
+            if (!shouldShowFirstGame({
+                seen: false, matchesPlayed })) {
+                markFirstGameSeen(storage);
+                return false;
+            }
+            openStep213Page("first-game", VIEW.LOBBY);
+            return true;
         };
 
         const lobbyView = new LobbyView({
@@ -3251,8 +3422,29 @@ async function boot() {
                         WATCH_REFUSAL_WORDS.UNAVAILABLE);
                 }
             },
+            onWatchFriend: (friend) => {
+                if (!requestWatch(friend)) {
+                    lobbyView.setStatus(
+                        WATCH_REFUSAL_WORDS.UNAVAILABLE);
+                }
+            },
             onWatchRefresh: () => { requestWatchList(); },
             onDeposit: (info) => { openDepositFromLobby(info); },
+            // Step 223D: Home Daily Spin tile -> full page;
+            // first practice -> first-game guide gate.
+            onOpenDailySpin: () => {
+                if (openStep213Page) {
+                    openStep213Page("daily-spin", VIEW.LOBBY);
+                }
+            },
+            onOpenFirstGame: maybeShowFirstGame,
+            // Step 247 (A7): practice picker -> full page;
+            // the popup stays LobbyView's unwired fallback.
+            onOpenPractice: () => {
+                if (openStep213Page) {
+                    openStep213Page("practice", VIEW.LOBBY);
+                }
+            },
             onFairPlay: () => { fairPlay.open(); },
             // Wave 25 COLLECT wheel: the real daily claim.
             // Server decides the reward; a failure opens the
@@ -3353,49 +3545,63 @@ async function boot() {
         // Overlays on the same running scene, exactly like the
         // lobby. Each is display-only: they read from
         // ProfileClient and hold no rating, XP or money logic.
-        const profileView = new ProfileView({
-            profileClient: ProfileClient,
-            onBack: () => viewState.show(VIEW.LOBBY),
-            // Same sign-out as before, only the button moved: the
-            // lobby's logout() clears the session and the shell
-            // takes the player to the sign-in screen.
-            onLogout: () => lobbyView.logout(),
-            // The cue shop (2026-12-08): the server sells and records;
-            // this repaints the cue and re-reads the balance.
-            cuesClient: CuesClient,
-            onCueEquipped: (skinId) => applyCueSkin(skinId),
-            onCuePurchased: () => lobbyView.refreshBalance(),
-            // Rewards (2026-12-12, plan §12/§13): Coins, daily
-            // rewards, temporary skins, board designs. The view
-            // is display-only; the server decides every reward.
-            rewardsClient: RewardsClient,
-            onAvatarChanged: (avatar) => { myAvatar = avatar; },
-            // Locked picker avatar -> honest BUY·SOON page
-            // (earned stays earned; back returns to profile).
-            onBuyAvatar: (avatarId) => {
-                if (openStep213Page) {
-                    openStep213Page("buy-avatar",
-                        VIEW.PROFILE, avatarId);
-                }
-            },
-            // Wave 26: page wallet pill + shop-badges door.
-            onNavigate: (id) => {
-                if (typeof lobbyView.onNavigate === "function") {
-                    lobbyView.onNavigate(id);
-                }
+        const profileView = createLazyView({
+            viewState, viewName: VIEW.PROFILE,
+            load: async () => {
+                const { default: ProfileView } =
+                    await import("./ui/ProfileView.js");
+                return new ProfileView({
+                    profileClient: ProfileClient,
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    // Same sign-out as before, only the button moved: the
+                    // lobby's logout() clears the session and the shell
+                    // takes the player to the sign-in screen.
+                    onLogout: () => lobbyView.logout(),
+                    // The cue shop (2026-12-08): the server sells and records;
+                    // this repaints the cue and re-reads the balance.
+                    cuesClient: CuesClient,
+                    onCueEquipped: (skinId) => applyCueSkin(skinId),
+                    onCuePurchased: () => lobbyView.refreshBalance(),
+                    // Rewards (2026-12-12, plan §12/§13): Coins, daily
+                    // rewards, temporary skins, board designs. The view
+                    // is display-only; the server decides every reward.
+                    rewardsClient: RewardsClient,
+                    onAvatarChanged: (avatar) => { myAvatar = avatar; },
+                    // Locked picker avatar -> honest BUY·SOON page
+                    // (earned stays earned; back returns to profile).
+                    onBuyAvatar: (avatarId) => {
+                        if (openStep213Page) {
+                            openStep213Page("buy-avatar",
+                                VIEW.PROFILE, avatarId);
+                        }
+                    },
+                    // Wave 26: page wallet pill + shop-badges door.
+                    onNavigate: (id) => {
+                        if (typeof lobbyView.onNavigate === "function") {
+                            lobbyView.onNavigate(id);
+                        }
+                    }
+                });
             }
         });
 
         // ---- STEP 213 TRUST PAGES ----
+        // Step 261 (backlog A11 phase 5): all five pages are
+        // lazy (one shared TrustViews chunk, loaded on first
+        // open through the entry refresh; not idle-prefetched
+        // - they sit behind Profile/Settings doors, not
+        // primary nav, like FairPlay/MutedBlocked). The
+        // synchronous shell calls queue/replay in lazyView:
+        // reportProblemView.setMatchContext (history Report
+        // door) and addToHomeView.setInstallPrompt (boot).
         // Your game / Match history read ProfileClient;
         // Report a problem writes through SupportClient
         // (a class or a singleton, whichever the client
-        // module exports - both shapes are honoured).
+        // module exports - both shapes are honoured; it
+        // loads with that page since Step 269, below).
         // Back targets follow the page that opened them:
         // profile for Your game / All matches, settings for
         // Help / Add to Home Screen, help for Report.
-        const supportClient = typeof SupportClient === "function"
-            ? new SupportClient() : SupportClient;
         const trustBack = {
             [VIEW.YOUR_GAME]: VIEW.PROFILE,
             [VIEW.MATCH_HISTORY]: VIEW.PROFILE,
@@ -3408,64 +3614,126 @@ async function boot() {
                 lobbyView.onNavigate("wallet");
             }
         };
-        const yourGameView = new YourGameView({
-            profileClient: ProfileClient,
-            onBack: () => viewState.show(trustBack[VIEW.YOUR_GAME]),
-            onWallet: trustWallet,
-            onNavigate: (id) => {
-                if (id === "practice") {
-                    viewState.show(VIEW.LOBBY);
-                    lobbyView.openPractice();
-                    return;
-                }
-                if (openStep213Page) {
-                    openStep213Page(id, VIEW.YOUR_GAME);
-                }
+        const yourGameView = createLazyView({
+            viewState, viewName: VIEW.YOUR_GAME,
+            // Its Back button was visible in the eager
+            // build (not in the menu-replaces-back
+            // loop), so the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { YourGameView } =
+                    await import("./ui/TrustViews.js");
+                return new YourGameView({
+                    profileClient: ProfileClient,
+                    onBack: () => viewState.show(trustBack[VIEW.YOUR_GAME]),
+                    onWallet: trustWallet,
+                    onNavigate: (id) => {
+                        if (id === "practice") {
+                            viewState.show(VIEW.LOBBY);
+                            lobbyView.openPractice();
+                            return;
+                        }
+                        if (openStep213Page) {
+                            openStep213Page(id, VIEW.YOUR_GAME);
+                        }
+                    }
+                });
             }
         });
-        const matchHistoryView = new MatchHistoryView({
-            profileClient: ProfileClient,
-            onBack: () =>
-                viewState.show(trustBack[VIEW.MATCH_HISTORY]),
-            onWallet: trustWallet,
-            onReplay: () => lobbyView.onNavigate("replays"),
-            onReport: (match) => {
-                reportProblemView.setMatchContext(match);
-                if (openStep213Page) {
-                    openStep213Page("report",
-                        VIEW.MATCH_HISTORY);
-                }
+        const matchHistoryView = createLazyView({
+            viewState, viewName: VIEW.MATCH_HISTORY,
+            // Its Back button was visible in the eager
+            // build (not in the menu-replaces-back
+            // loop), so the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { MatchHistoryView } =
+                    await import("./ui/TrustViews.js");
+                return new MatchHistoryView({
+                    profileClient: ProfileClient,
+                    onBack: () =>
+                        viewState.show(trustBack[VIEW.MATCH_HISTORY]),
+                    onWallet: trustWallet,
+                    onReplay: () => lobbyView.onNavigate("replays"),
+                    onReport: (match) => {
+                        reportProblemView.setMatchContext(match);
+                        if (openStep213Page) {
+                            openStep213Page("report",
+                                VIEW.MATCH_HISTORY);
+                        }
+                    }
+                });
             }
         });
-        const reportProblemView = new ReportProblemView({
-            supportClient,
-            onBack: () =>
-                viewState.show(trustBack[VIEW.REPORT_PROBLEM]),
-            onWallet: trustWallet,
-            // Design BACK TO HISTORY on the sent panel.
-            onNavigate: (id) => {
-                if (id === "match-history" && openStep213Page) {
-                    openStep213Page("match-history",
-                        VIEW.REPORT_PROBLEM);
-                }
+        const reportProblemView = createLazyView({
+            viewState, viewName: VIEW.REPORT_PROBLEM,
+            // Its Back button was visible in the eager
+            // build (not in the menu-replaces-back
+            // loop), so the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const [{ ReportProblemView },
+                    { default: SupportClient }] =
+                    await Promise.all([
+                        import("./ui/TrustViews.js"),
+                        import("../network/SupportClient.js")
+                    ]);
+                const supportClient =
+                    typeof SupportClient === "function"
+                        ? new SupportClient() : SupportClient;
+                return new ReportProblemView({
+                    supportClient,
+                    onBack: () =>
+                        viewState.show(trustBack[VIEW.REPORT_PROBLEM]),
+                    onWallet: trustWallet,
+                    // Design BACK TO HISTORY on the sent panel.
+                    onNavigate: (id) => {
+                        if (id === "match-history" && openStep213Page) {
+                            openStep213Page("match-history",
+                                VIEW.REPORT_PROBLEM);
+                        }
+                    }
+                });
             }
         });
-        const helpView = new HelpView({
-            onBack: () => viewState.show(trustBack[VIEW.HELP]),
-            onWallet: trustWallet,
-            onNavigate: (id) => {
-                if ((id === "report" || id === "add-to-home") &&
-                    openStep213Page) {
-                    openStep213Page(id, VIEW.HELP);
-                } else {
-                    openTrustPage(id);
-                }
+        const helpView = createLazyView({
+            viewState, viewName: VIEW.HELP,
+            // Its Back button was visible in the eager
+            // build (not in the menu-replaces-back
+            // loop), so the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { HelpView } =
+                    await import("./ui/TrustViews.js");
+                return new HelpView({
+                    onBack: () => viewState.show(trustBack[VIEW.HELP]),
+                    onWallet: trustWallet,
+                    onNavigate: (id) => {
+                        if ((id === "report" || id === "add-to-home") &&
+                            openStep213Page) {
+                            openStep213Page(id, VIEW.HELP);
+                        } else {
+                            openTrustPage(id);
+                        }
+                    }
+                });
             }
         });
-        const addToHomeView = new AddToHomeView({
-            onBack: () =>
-                viewState.show(trustBack[VIEW.ADD_TO_HOME]),
-            onWallet: trustWallet
+        const addToHomeView = createLazyView({
+            viewState, viewName: VIEW.ADD_TO_HOME,
+            // Its Back button was visible in the eager
+            // build (not in the menu-replaces-back
+            // loop), so the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { AddToHomeView } =
+                    await import("./ui/TrustViews.js");
+                return new AddToHomeView({
+                    onBack: () =>
+                        viewState.show(trustBack[VIEW.ADD_TO_HOME]),
+                    onWallet: trustWallet
+                });
+            }
         });
         // ---- STEP 214 MISSING BOARDS ----
         // Loss care (25/26): callbacks reuse the result
@@ -3477,9 +3745,11 @@ async function boot() {
                 viewState.show(VIEW.LOBBY);
                 lobbyView.openPractice();
             },
-            onLowerVenue: () => {
+            onLowerVenue: (tier) => {
                 viewState.show(VIEW.VENUES);
-                venuesView.refresh?.();
+                if (tier && tier.id) {
+                    venuesView.selectTier(tier.id);
+                }
             },
             onLimits: async () => {
                 viewState.show(VIEW.WALLET);
@@ -3500,33 +3770,144 @@ async function boot() {
                 viewState.show(VIEW.LOBBY);
             }
         });
-        const streakGoalsView = new StreakGoalsView({
-            leagueClient: LeagueClient,
-            profileClient: ProfileClient,
-            onBack: () => viewState.show(VIEW.SETTINGS),
-            onPractice: () => {
-                viewState.show(VIEW.LOBBY);
-                lobbyView.openPractice();
+        const streakGoalsView = createLazyView({
+            viewState, viewName: VIEW.STREAK_GOALS,
+            // Its Back button was visible in the eager
+            // build (not in the menu-replaces-back
+            // loop), so the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { StreakGoalsView } =
+                    await import("./ui/MissingScreensLazy.js");
+                return new StreakGoalsView({
+                    leagueClient: LeagueClient,
+                    profileClient: ProfileClient,
+                    onBack: () => viewState.show(VIEW.SETTINGS),
+                    onPractice: () => {
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.openPractice();
+                    }
+                });
             }
         });
-        const privateLoungeView = new PrivateLoungeView({
-            challengeClient: ChallengeClient,
+        const privateLoungeView = createLazyView({
+            viewState, viewName: VIEW.PRIVATE_LOUNGE,
+            hideBackButton: false,
+            load: async () => {
+                const { PrivateLoungeView } =
+                    await import("./ui/MissingScreensLazy.js");
+                return new PrivateLoungeView({
+                    challengeClient: ChallengeClient,
+                    onBack: () => {
+                        privateLoungeView.stop();
+                        viewState.show(VIEW.CHALLENGES);
+                        challengesBoard.refresh();
+                    },
+                    onAccepted: () => {
+                        viewState.show(VIEW.CHALLENGES);
+                        challengesBoard.refresh();
+                    }
+                });
+            }
+        });
+        const buyAvatarView = createLazyView({
+            viewState, viewName: VIEW.BUY_AVATAR,
+            hideBackButton: false,
+            load: async () => {
+                const { BuyAvatarView } =
+                    await import("./ui/MissingScreensLazy.js");
+                return new BuyAvatarView({
+                    profileClient: ProfileClient,
+                    walletClient: WalletClient,
+                    onBack: () => viewState.show(
+                        trustBack[VIEW.BUY_AVATAR] || VIEW.SHOP),
+                    onAvatarChanged: (avatar) => { myAvatar = avatar; }
+                });
+            }
+        });
+
+        // Step 223D missing pages. Incoming handlers arrive
+        // per-open from the board (its own join/decline).
+        let incomingHandlers = null;
+        const dailySpinView = createLazyView({
+            viewState, viewName: VIEW.DAILY_SPIN,
+            hideBackButton: false,
+            load: async () => {
+                const { DailySpinView } =
+                    await import("./ui/MissingPages223Lazy.js");
+                return new DailySpinView({
+                    walletClient: WalletClient,
+                    onBack: () => viewState.show(
+                        trustBack[VIEW.DAILY_SPIN] || VIEW.LOBBY),
+                    onFairPlay: () => fairPlay.open()
+                });
+            }
+        });
+        const firstGameView = new FirstGameView({
+            onBack: () => viewState.show(
+                trustBack[VIEW.FIRST_GAME] || VIEW.LOBBY),
+            onStart: () => {
+                markFirstGameSeen(
+                    typeof localStorage !== "undefined"
+                        ? localStorage : null);
+                viewState.show(VIEW.LOBBY);
+                lobbyView.openPracticePopup();
+            },
+            onSkip: () => {
+                markFirstGameSeen(
+                    typeof localStorage !== "undefined"
+                        ? localStorage : null);
+                const origin = trustBack[VIEW.FIRST_GAME];
+                if (origin === VIEW.SETTINGS) {
+                    viewState.show(VIEW.SETTINGS);
+                } else {
+                    viewState.show(VIEW.LOBBY);
+                    lobbyView.openPracticePopup();
+                }
+            }
+        });
+        // Step 247 (A7): practice full page. Start/queue
+        // return to the lobby first, exactly as closing
+        // the popup did, so a refused start's status line
+        // is visible and the queue debounce sees the
+        // lobby's armed surfaces. Coach goes through the
+        // lobby's own nav id, like the popup's navigate.
+        const practiceView = createLazyView({
+            viewState, viewName: VIEW.PRACTICE,
+            hideBackButton: false,
+            load: async () => {
+                const { PracticeView } =
+                    await import("./ui/MissingPages223Lazy.js");
+                return new PracticeView({
+                    onBack: () => viewState.show(
+                        trustBack[VIEW.PRACTICE] || VIEW.LOBBY),
+                    onStart: (levelId) => {
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.startPractice(levelId);
+                    },
+                    onPracticeQueue: () => {
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.startPracticeQueue();
+                    },
+                    onCoach: () => {
+                        if (typeof lobbyView.onNavigate ===
+                                "function") {
+                            lobbyView.onNavigate("coach");
+                        }
+                    }
+                });
+            }
+        });
+        incomingChallengeView = new IncomingChallengeView({
             onBack: () => {
-                privateLoungeView.stop();
+                incomingChallengeView.stop();
                 viewState.show(VIEW.CHALLENGES);
                 challengesBoard.refresh();
             },
-            onAccepted: () => {
-                viewState.show(VIEW.CHALLENGES);
-                challengesBoard.refresh();
-            }
-        });
-        const buyAvatarView = new BuyAvatarView({
-            profileClient: ProfileClient,
-            walletClient: WalletClient,
-            onBack: () => viewState.show(
-                trustBack[VIEW.BUY_AVATAR] || VIEW.SHOP),
-            onAvatarChanged: (avatar) => { myAvatar = avatar; }
+            onAccept: (challenge) => incomingHandlers &&
+                incomingHandlers.accept(challenge),
+            onDecline: (challenge) => incomingHandlers &&
+                incomingHandlers.decline(challenge)
         });
 
         reconnectOverlay = new ReconnectOverlay({
@@ -3569,66 +3950,91 @@ async function boot() {
             } else if (id === "buy-avatar") {
                 if (avatarId) buyAvatarView.showAvatar(avatarId);
                 open(VIEW.BUY_AVATAR);
+            } else if (id === "daily-spin") {
+                open(VIEW.DAILY_SPIN,
+                    () => dailySpinView.refresh());
+            } else if (id === "first-game") {
+                firstGameView.show(
+                    { username: AuthClient.username });
+                open(VIEW.FIRST_GAME);
+            } else if (id === "practice") {
+                practiceView.show();
+                open(VIEW.PRACTICE);
             }
         };
 
-        const leaderboardView = new LeaderboardView({
-            profileClient: ProfileClient,
+        const leaderboardView = createLazyView({
+            viewState, viewName: VIEW.LEADERBOARD,
+            load: async () => {
+                const { default: LeaderboardView } =
+                    await import("./ui/LeaderboardView.js");
+                return new LeaderboardView({
+                    profileClient: ProfileClient,
 
-            // THIS WEEK (2026-12-08): the league table.
-            leagueClient: LeagueClient,
-            authClient: AuthClient,
-            onBack: () => viewState.show(VIEW.LOBBY),
-            onNavigate: (id) => {
-                if (typeof lobbyView.onNavigate === "function") {
-                    lobbyView.onNavigate(id);
-                }
+                    // THIS WEEK (2026-12-08): the league table.
+                    leagueClient: LeagueClient,
+                    authClient: AuthClient,
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onNavigate: (id) => {
+                        if (typeof lobbyView.onNavigate ===
+                                "function") {
+                            lobbyView.onNavigate(id);
+                        }
+                    }
+                });
             }
         });
 
         // Friends (2026-12-07): requests, the list and who is
         // online. No match or money path behind it.
-        const friendsView = new FriendsView({
-            friendsClient: FriendsClient,
-            // FinalFriends: invite opens the real invite
-            // page; your-games reads server history.
-            profileClient: ProfileClient,
-            onInvite: () => {
-                if (typeof lobbyView.onNavigate === "function") {
-                    lobbyView.onNavigate("affiliate");
-                }
-            },
-            onBack: () => viewState.show(VIEW.LOBBY),
-            onChange: () => lobbyView.refreshFriends(),
+        const friendsView = createLazyView({
+            viewState, viewName: VIEW.FRIENDS,
+            load: async () => {
+                const { default: FriendsView } =
+                    await import("./ui/FriendsView.js");
+                return new FriendsView({
+                    friendsClient: FriendsClient,
+                    // FinalFriends: invite opens the real invite
+                    // page; your-games reads server history.
+                    profileClient: ProfileClient,
+                    onInvite: () => {
+                        if (typeof lobbyView.onNavigate === "function") {
+                            lobbyView.onNavigate("affiliate");
+                        }
+                    },
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onChange: () => lobbyView.refreshFriends(),
 
-            // CHALLENGE (2026-12-14; private since Wave 6):
-            // opens the board compose for a private duel with
-            // this friend; posts nothing by itself.
-            onChallenge: (friend) => {
-                viewState.show(VIEW.CHALLENGES);
-                challengesBoard.openForFriend(
-                    friend && friend.username,
-                    friend && friend.id);
-                challengesBoard.refresh();
-            },
+                    // CHALLENGE (2026-12-14; private since Wave 6):
+                    // opens the board compose for a private duel with
+                    // this friend; posts nothing by itself.
+                    onChallenge: (friend) => {
+                        viewState.show(VIEW.CHALLENGES);
+                        challengesBoard.openForFriend(
+                            friend && friend.username,
+                            friend && friend.id);
+                        challengesBoard.refresh();
+                    },
 
-            // MESSAGE (Wave 26): the chat drawer's Friends
-            // tab owns DM threads; open it over the lobby
-            // straight onto this friend's thread.
-            onMessage: (friend) => {
-                if (!friend || !friend.username) return;
-                viewState.show(VIEW.LOBBY);
-                chatDrawer.setLobbyVisible(true);
-                chatDrawer.open("friends");
-                chatDrawer.openDm(friend.username);
-            },
+                    // MESSAGE (Wave 26): the chat drawer's Friends
+                    // tab owns DM threads; open it over the lobby
+                    // straight onto this friend's thread.
+                    onMessage: (friend) => {
+                        if (!friend || !friend.username) return;
+                        viewState.show(VIEW.LOBBY);
+                        chatDrawer.setLobbyVisible(true);
+                        chatDrawer.open("friends");
+                        chatDrawer.openDm(friend.username);
+                    },
 
-            // WATCH (2026-12-08): asks the server; it decides.
-            onWatch: (friend) => {
-                if (!requestWatch(friend)) {
-                    friendsView._status(
-                        WATCH_REFUSAL_WORDS.UNAVAILABLE, "bad");
-                }
+                    // WATCH (2026-12-08): asks the server; it decides.
+                    onWatch: (friend) => {
+                        if (!requestWatch(friend)) {
+                            friendsView._status(
+                                WATCH_REFUSAL_WORDS.UNAVAILABLE, "bad");
+                        }
+                    }
+                });
             }
         });
 
@@ -3658,6 +4064,10 @@ async function boot() {
         };
         const chatDrawer = new ChatDrawer({
             chatClient: ChatClient,
+            onWallet: () => {
+                chatDrawer.close();
+                trustWallet();
+            },
             getSocket: () => network.socket,
             // Step 184: live identity for own-message
             // Report/Block hiding. AuthClient persists the
@@ -3704,50 +4114,83 @@ async function boot() {
         // missed. The board never posts a card of its own: a
         // client-posted card could name a challenge that does
         // not exist.
-        const challengesBoard = new ChallengesBoard({
-            challengeClient: ChallengeClient,
-            // Step 214 (36/37): waiting card -> private lounge.
-            onOpenLounge: (challenge, inviteeName) => {
-                privateLoungeView.showChallenge(
-                    challenge, inviteeName);
-                viewState.show(VIEW.PRIVATE_LOUNGE);
-            },
-            onBack: () => viewState.show(VIEW.LOBBY),
-            onChallengePosted: () => {
-                chatDrawer.worldView?.refresh();
-            },
-            onMatchReady: (challenge) => {
-                // A filled challenge already owns its table
-                // (ChallengeService created the match row).
-                // Entry is the player's ENTER TABLE tap in MY
-                // CHALLENGES (never auto-seated at a paid
-                // table), exactly like the tournament PLAY
-                // button.
-                challengesBoard.setStatus(
-                    "Your challenge filled — tap ENTER TABLE " +
-                    "in MY CHALLENGES.");
-                challengesBoard.refresh();
-            },
-            // P0-1 ENTER: the SAME readyPaidMatch the 1v1 lobby
-            // and tournament PLAY button use; the table opens
-            // on the server's paidGame:started and settlement
-            // runs through the one engine funnel.
-            onEnterMatch: (challenge, matchId, matchStatus) => {
-                if (!matchId) {
-                    return;
-                }
-                network.matchId = matchId;
-                ensureEngine();
-                if (matchStatus === "PLAYING") {
-                    // Already live (both readied): rejoin the
-                    // table view; socket sync restores state.
-                    viewState.show(VIEW.MATCH);
-                    return;
-                }
-                network.readyPaidMatch(matchId);
-                challengesBoard.setStatus(
-                    "At your table — waiting for your opponent " +
-                    "to enter.");
+        const challengesBoard = createLazyView({
+            viewState, viewName: VIEW.CHALLENGES,
+            load: async () => {
+                const { default: ChallengesBoard } =
+                    await import("./ui/ChallengesBoard.js");
+                return new ChallengesBoard({
+                    challengeClient: ChallengeClient,
+                    onWallet: trustWallet,
+                    // Step 214 (36/37): waiting card -> private lounge.
+                    onOpenLounge: (challenge, inviteeName) => {
+                        privateLoungeView.showChallenge(
+                            challenge, inviteeName);
+                        viewState.show(VIEW.PRIVATE_LOUNGE);
+                    },
+                    // Step 223D (66/67): dedicated incoming page;
+                    // accept/decline are the board's own paths.
+                    onOpenIncoming: (challenge, handlers) => {
+                        incomingHandlers = handlers;
+                        incomingChallengeView.show(challenge);
+                        viewState.show(VIEW.INCOMING_CHALLENGE);
+                        Promise.all([
+                            WalletClient.getMyWallet().catch(() => null),
+                            ProfileClient.getMyProfile().catch(() => null)
+                        ]).then(([wallet, profile]) => {
+                            if (viewState.getCurrentView() !==
+                                VIEW.INCOMING_CHALLENGE) return;
+                            const prof = profile && profile.ok
+                                ? (profile.profile || profile) : null;
+                            incomingChallengeView.show(challenge, {
+                                balanceUnits: wallet && wallet.ok &&
+                                    Number.isSafeInteger(
+                                        wallet.availableBalance)
+                                    ? wallet.availableBalance : null,
+                                myRating: prof &&
+                                    Number.isInteger(prof.rating)
+                                    ? prof.rating : null
+                            });
+                        }).catch(() => {});
+                    },
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onChallengePosted: () => {
+                        chatDrawer.refreshWorld();
+                    },
+                    onMatchReady: (challenge) => {
+                        // A filled challenge already owns its table
+                        // (ChallengeService created the match row).
+                        // Entry is the player's ENTER TABLE tap in MY
+                        // CHALLENGES (never auto-seated at a paid
+                        // table), exactly like the tournament PLAY
+                        // button.
+                        challengesBoard.setStatus(
+                            "Your challenge filled — tap ENTER TABLE " +
+                            "in MY CHALLENGES.");
+                        challengesBoard.refresh();
+                    },
+                    // P0-1 ENTER: the SAME readyPaidMatch the 1v1 lobby
+                    // and tournament PLAY button use; the table opens
+                    // on the server's paidGame:started and settlement
+                    // runs through the one engine funnel.
+                    onEnterMatch: (challenge, matchId, matchStatus) => {
+                        if (!matchId) {
+                            return;
+                        }
+                        network.matchId = matchId;
+                        ensureEngine();
+                        if (matchStatus === "PLAYING") {
+                            // Already live (both readied): rejoin the
+                            // table view; socket sync restores state.
+                            viewState.show(VIEW.MATCH);
+                            return;
+                        }
+                        network.readyPaidMatch(matchId);
+                        challengesBoard.setStatus(
+                            "At your table — waiting for your opponent " +
+                            "to enter.");
+                    }
+                });
             }
         });
 
@@ -3797,6 +4240,29 @@ async function boot() {
                     // chat drawer and notifications ride.
                     getSocket: () => network.socket,
                     myUserId: AuthClient.userId,
+                    // Step 249 (223a #2): member-row actions
+                    // on the Clubs landing, same contracts as
+                    // FriendsView - CHALLENGE opens the
+                    // private-duel compose (sends nothing),
+                    // WATCH asks the server, which decides.
+                    onChallengeMember: (member) => {
+                        viewState.show(VIEW.CHALLENGES);
+                        challengesBoard.openForFriend(
+                            member && member.username,
+                            member && member.userId);
+                        challengesBoard.refresh();
+                    },
+                    onWatchMember: (member) => {
+                        const target = member && {
+                            id: member.userId,
+                            username: member.username
+                        };
+                        if (!requestWatch(target) &&
+                            typeof watchNotice === "function") {
+                            watchNotice(
+                                WATCH_REFUSAL_WORDS.UNAVAILABLE);
+                        }
+                    },
                     onBack: () => viewState.show(VIEW.LOBBY)
                 });
             }
@@ -3842,8 +4308,14 @@ async function boot() {
         // refetches on entry from the lobby. Live arrivals come
         // on the socket (notification:new), bound inside the
         // view; opening the list marks it read.
-        const notificationsView = new NotificationsView({
+        const notificationsView = createLazyView({
+            viewState, viewName: VIEW.NOTIFICATIONS,
+            load: async () => {
+                const { default: NotificationsView } =
+                    await import("./ui/NotificationsView.js");
+                const view = new NotificationsView({
             notificationClient: NotificationClient,
+            onWallet: trustWallet,
             getSocket: () => network.socket,
             onBack: () => viewState.show(VIEW.LOBBY),
             // Deep links (Wave 13): a tapped row opens the
@@ -3864,23 +4336,40 @@ async function boot() {
                     lobbyView.onNavigate(link.view);
                 }
             }
+                });
+                // The list and the lobby badge share one
+                // count: when the list loads or clears, the
+                // badge follows at once instead of waiting
+                // for the next lobby poll. Assigned here,
+                // before the view can open/refresh, so no
+                // badge update is lost to the lazy load;
+                // before first open the lobby poll owns it.
+                view.onUnreadCount = (count) => {
+                    lobbyView.setNotificationUnread(count);
+                };
+                return view;
+            }
         });
-
-        // The list and the lobby badge share one count: when
-        // the list loads or clears, the badge follows at once
-        // instead of waiting for the next lobby poll.
-        notificationsView.onUnreadCount = (count) => {
-            lobbyView.setNotificationUnread(count);
-        };
 
         // Admin reported-messages review (Step 203):
         // read-only queue over GET /api/chat/admin/reports.
         // The drawer entry stays hidden until the probe in
         // refreshHud succeeds - the server decides who is a
         // platform admin, never a client flag.
-        const adminReportsView = new AdminReportsView({
-            chatClient: ChatClient,
-            onBack: () => viewState.show(VIEW.LOBBY)
+        const adminReportsView = createLazyView({
+            viewState, viewName: VIEW.ADMIN_REPORTS,
+            // Its Back button was visible in the eager build
+            // (it is not in the menu-replaces-back loop), so
+            // the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { default: AdminReportsView } =
+                    await import("./ui/AdminReportsView.js");
+                return new AdminReportsView({
+                    chatClient: ChatClient,
+                    onBack: () => viewState.show(VIEW.LOBBY)
+                });
+            }
         });
 
         // Affiliate / invite (2026-12-15, §7). AffiliateView is a
@@ -3905,8 +4394,33 @@ async function boot() {
             }
         });
 
+        // Step 255: leaderboard (bottom tab) + friends are
+        // primary nav destinations, so they idle-prefetch
+        // from the lobby like the WS5 pages; sign-in never
+        // pays for them and first tap stays instant.
         lazyViewsToPrefetch.push(seasonsView, clubsView,
-            replaysView, coachDrillsView, affiliateView);
+            replaysView, coachDrillsView, affiliateView,
+            notificationsView,
+            leaderboardView, friendsView);
+
+        // Step 275: ProtoPopups bodies are lazy behind the
+        // eager shell in LobbyView; idle-prefetch them from
+        // the lobby like the door pages so a home popup tap
+        // stays instant and the sign-in form never pays.
+        lazyViewsToPrefetch.push({
+            preload: () => lobbyView.protoPopups
+                ? lobbyView.protoPopups.preload() : null
+        });
+
+        // Step 277/311: ChatDrawer Club/Friends/Challenges
+        // tab bodies and the World view are lazy behind
+        // the eager shell (bar/preview/unread stay eager;
+        // first lobby entry also starts the World chunk
+        // for preview warming); idle-prefetch from the
+        // lobby so a first tab tap stays instant.
+        lazyViewsToPrefetch.push({
+            preload: () => chatDrawer.preload()
+        });
 
         const affiliatePage = document.createElement("div");
         affiliatePage.className = "p3d-over p3d-over--show p3d-affiliate-page";
@@ -3922,19 +4436,38 @@ async function boot() {
         // and card, behind the SETTINGS menu entry. The view
         // reports patches; changePreference persists and
         // applies them. Resolved preferences render on entry.
-        settingsView = new SettingsView({
+        // No viewState/viewName: the registered element is
+        // the settingsPage wrapper below, which never
+        // changes; the lazy placeholder swaps inside its
+        // card (same shape as Affiliate). Entry has no
+        // refresh() call, so viewState.onChange preloads on
+        // VIEW.SETTINGS and the lobby idle-prefetches it.
+        settingsView = createLazyView({
+            // Its Back button was visible in the eager build
+            // (not in the menu-replaces-back loop), so the
+            // lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { default: SettingsView } =
+                    await import("./ui/SettingsView.js");
+                return new SettingsView({
             onChange: (patch) => changePreference(patch),
+            onWallet: trustWallet,
             onBack: () => viewState.show(VIEW.LOBBY),
             onNavigateTrust: (id) => {
                 if ((id === "help" || id === "add-to-home" ||
-                    id === "streak-goals") &&
+                    id === "streak-goals" ||
+                    id === "first-game") &&
                     openStep213Page) {
                     openStep213Page(id, VIEW.SETTINGS);
                 } else {
                     openTrustPage(id);
                 }
             }
+                });
+            }
         });
+        lazyViewsToPrefetch.push(settingsView);
 
         const settingsPage = document.createElement("div");
         settingsPage.className = "p3d-over p3d-over--show p3d-settings-page";
@@ -3985,19 +4518,34 @@ async function boot() {
         // taking no user parameter. Deposit and withdrawal are
         // rendered as unavailable because they ARE unavailable -
         // there is no payment rail and payout sending is disabled.
-        const walletPanel = new WalletPanel({
-            client: WalletClient,
+        const walletPanel = createLazyView({
+            viewState, viewName: VIEW.WALLET,
+            load: async () => {
+                const { default: WalletPanel } =
+                    await import("./ui/WalletPanel.js");
+                const panel = new WalletPanel({
+                    client: WalletClient,
 
-            // The player's own deposit limit, under LIMITS & TIME
-            // CHECK. The server enforces it; this only shows it.
-            limitsClient: ResponsibleClient,
-            onBack: () => viewState.show(VIEW.LOBBY),
-            // Wave 26: coins pill + shop door on the page.
-            rewardsClient: RewardsClient,
-            onNavigate: (id) => {
-                if (typeof lobbyView.onNavigate === "function") {
-                    lobbyView.onNavigate(id);
-                }
+                    // The player's own deposit limit, under
+                    // LIMITS & TIME CHECK. The server
+                    // enforces it; this only shows it.
+                    limitsClient: ResponsibleClient,
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    // Wave 26: coins pill + shop door.
+                    rewardsClient: RewardsClient,
+                    onNavigate: (id) => {
+                        if (typeof lobbyView.onNavigate ===
+                                "function") {
+                            lobbyView.onNavigate(id);
+                        }
+                    }
+                });
+                // The panel's element exists only after
+                // mount builds its page shell; mount with
+                // no parent so lazyView can swap the real
+                // element in for the placeholder.
+                panel.mount(null);
+                return panel;
             }
         });
 
@@ -4008,58 +4556,99 @@ async function boot() {
         // them SOON - never bright on a guess.
         // SHOP (Wave 24-B): icon stays while deposits are OFF,
         // honestly DEPOSIT SOON; gathers cues/rewards/wallet.
-        const shopView = new ShopView({
-            onBack: () => viewState.show(VIEW.LOBBY),
-            // Wave 26 B7: real inventory clients (cues /
-            // skins+boards / badges+avatars). Same callbacks
-            // the profile sections use, so an equip or avatar
-            // change here repaints the table/home at once.
-            cuesClient: CuesClient,
-            rewardsClient: RewardsClient,
-            profileClient: ProfileClient,
-            onCueEquipped: (skinId) => applyCueSkin(skinId),
-            onCuePurchased: () => lobbyView.refreshBalance(),
-            onAvatarChanged: (avatar) => { myAvatar = avatar; },
-            // Step 214 (86/87): locked avatar -> SOON buy page.
-            onBuyAvatar: (avatarId) => {
-                trustBack[VIEW.BUY_AVATAR] = VIEW.SHOP;
-                buyAvatarView.showAvatar(avatarId);
-                viewState.show(VIEW.BUY_AVATAR);
-            },
-            onNavigate: (id) => {
-                if (typeof lobbyView.onNavigate === "function") {
-                    lobbyView.onNavigate(id);
-                }
+        const shopView = createLazyView({
+            viewState, viewName: VIEW.SHOP,
+            // Its Back button was visible in the eager
+            // build (not in the menu-replaces-back loop),
+            // so the lazy swap must not hide it.
+            hideBackButton: false,
+            load: async () => {
+                const { default: ShopView } =
+                    await import("./ui/ShopView.js");
+                return new ShopView({
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    // Wave 26 B7: real inventory clients (cues /
+                    // skins+boards / badges+avatars). Same callbacks
+                    // the profile sections use, so an equip or avatar
+                    // change here repaints the table/home at once.
+                    cuesClient: CuesClient,
+                    rewardsClient: RewardsClient,
+                    profileClient: ProfileClient,
+                    onCueEquipped: (skinId) => applyCueSkin(skinId),
+                    onCuePurchased: () => lobbyView.refreshBalance(),
+                    onAvatarChanged: (avatar) => { myAvatar = avatar; },
+                    // Step 214 (86/87): locked avatar -> SOON buy page.
+                    onBuyAvatar: (avatarId) => {
+                        trustBack[VIEW.BUY_AVATAR] = VIEW.SHOP;
+                        buyAvatarView.showAvatar(avatarId);
+                        viewState.show(VIEW.BUY_AVATAR);
+                    },
+                    onNavigate: (id) => {
+                        if (typeof lobbyView.onNavigate === "function") {
+                            lobbyView.onNavigate(id);
+                        }
+                    }
+                });
             }
         });
+
+        // Step 259: profile + challenges + shop are primary
+        // nav destinations, so they idle-prefetch from the
+        // lobby like leaderboard/friends; sign-in never pays
+        // for them and first tap stays instant. Step 309:
+        // the wallet joins them - it is the lobby money
+        // door and the PLAY-shortfall landing, so its first
+        // tap stays instant too; prefetching only downloads
+        // the chunk, the rails word is still the server's.
+        lazyViewsToPrefetch.push(profileView,
+            challengesBoard, shopView, walletPanel);
 
         // VENUES (Wave 26 B2): the prototype all-16 page.
         // Play goes through the lobby's guarded room path
         // (_protoPlayVenue: same debounce/shortfall rules as
         // every venue tap); a shortfall lands on the wallet,
         // whose deposit state is the server's word.
-        const venuesView = new ProtoVenues({
-            onBack: () => viewState.show(VIEW.LOBBY),
-            onNavigate: (id) => {
-                if (typeof lobbyView.onNavigate === "function") {
-                    lobbyView.onNavigate(id);
-                }
-            },
-            onPlay: (entryFeeUnits, tier, modeSize) => {
-                const index = STAKE_TIERS.findIndex(
-                    (t) => t.id === (tier && tier.id));
-                if (index < 0) return;
-                if (lobbyView._protoPlayVenue(index, modeSize)) {
-                    // The search screen replaces this page;
-                    // AppShell shows SEARCHING on join.
-                }
-            },
-            onShortfall: () => {
-                if (typeof lobbyView.onNavigate === "function") {
-                    lobbyView.onNavigate("wallet");
-                }
+        const venuesView = createLazyView({
+            viewState, viewName: VIEW.VENUES,
+            load: async () => {
+                const { ProtoVenues } =
+                    await import("./ui/ProtoVenuesLazy.js");
+                return new ProtoVenues({
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onNavigate: (id) => {
+                        if (typeof lobbyView.onNavigate ===
+                                "function") {
+                            lobbyView.onNavigate(id);
+                        }
+                    },
+                    onPlay: (entryFeeUnits, tier, modeSize) => {
+                        const index = STAKE_TIERS.findIndex(
+                            (t) => t.id === (tier && tier.id));
+                        if (index < 0) return;
+                        if (lobbyView._protoPlayVenue(
+                                index, modeSize)) {
+                            // The search screen replaces this
+                            // page; AppShell shows SEARCHING
+                            // on join.
+                        }
+                    },
+                    onShortfall: () => {
+                        if (typeof lobbyView.onNavigate ===
+                                "function") {
+                            lobbyView.onNavigate("wallet");
+                        }
+                    }
+                });
             }
         });
+
+        // Step 265: venues is a primary play destination
+        // (home venues door + drawer), so it idle-prefetches
+        // from the lobby like profile/challenges/shop;
+        // sign-in never pays for it and first tap stays
+        // instant. If a tap beats the idle load, setMode /
+        // selectTier trigger it and queue exact state.
+        lazyViewsToPrefetch.push(venuesView);
 
         LobbyClient.getMoneyRails()
             .then((result) => {
@@ -4081,6 +4670,7 @@ async function boot() {
         tournamentDetailView = new TournamentDetailView({
             tournamentClient: TournamentClient,
             authClient: AuthClient,
+            onWallet: trustWallet,
 
             onBack: () => viewState.show(VIEW.TOURNAMENT),
 
@@ -4233,78 +4823,116 @@ async function boot() {
 
         });
 
-        const tournamentLobbyView = new TournamentLobbyView({
-            tournamentClient: TournamentClient,
-            onBack: () => viewState.show(VIEW.LOBBY),
+        // Step 267: the tournament list is lazy (see the
+        // import note); options/callbacks identical, entry
+        // refresh() is the delegate that loads it, and the
+        // swap hides its Back button like the eager build
+        // (menu-replaces-back loop, hideBackButton default).
+        const tournamentLobbyView = createLazyView({
+            viewState, viewName: VIEW.TOURNAMENT,
+            load: async () => {
+                const { default: TournamentLobbyView } =
+                    await import(
+                        "./ui/TournamentLobbyView.js");
+                return new TournamentLobbyView({
+                tournamentClient: TournamentClient,
+                onWallet: trustWallet,
+                onBack: () => viewState.show(VIEW.LOBBY),
 
-            onOpen: (id) => {
-                viewState.show(VIEW.TOURNAMENT_DETAIL);
-                tournamentDetailView.open(id);
-                tournamentSession.follow(id).refresh();
-            },
+                onOpen: (id) => {
+                    viewState.show(VIEW.TOURNAMENT_DETAIL);
+                    tournamentDetailView.open(id);
+                    tournamentSession.follow(id).refresh();
+                },
 
-            // Joining from the LIST subscribes too. Otherwise a
-            // player who never opened the detail screen would
-            // miss their own tournament starting.
-            onRegistered: (id) => {
-                tournamentSession.follow(id);
-                tournamentSession.markSubscribePending(id);
-                network.subscribeTournament(id);
-                tournamentSession.refresh();
-            },
+                // Joining from the LIST subscribes too. Otherwise a
+                // player who never opened the detail screen would
+                // miss their own tournament starting.
+                onRegistered: (id) => {
+                    tournamentSession.follow(id);
+                    tournamentSession.markSubscribePending(id);
+                    network.subscribeTournament(id);
+                    tournamentSession.refresh();
+                },
 
-            // ---- CONFIRM BEFORE SPENDING ----
-            //
-            // The entry fee is escrowed on registration, so a
-            // mis-tap on a phone used to cost real money with no
-            // warning. The dialog shows the SERVER's fee, pool and
-            // balance and then calls the SAME register endpoint.
-            onConfirmJoin: (tournament) => {
+                // ---- CONFIRM BEFORE SPENDING ----
+                //
+                // The entry fee is escrowed on registration, so a
+                // mis-tap on a phone used to cost real money with no
+                // warning. The dialog shows the SERVER's fee, pool and
+                // balance and then calls the SAME register endpoint.
+                onConfirmJoin: (tournament) => {
 
-                if (tournamentJoinDialog) {
-                    tournamentJoinDialog.show(tournament);
+                    if (tournamentJoinDialog) {
+                        tournamentJoinDialog.show(tournament);
+                    }
+
                 }
-
+                });
             }
         });
 
         // Built after the lobby so it can hand a successful join
         // straight back into the lobby's existing follow-and-
         // subscribe path - no second registration route exists.
-        tournamentJoinDialog = new TournamentJoinDialog({
-            tournamentClient: TournamentClient,
-            walletClient: WalletClient,
+        // Step 267: the join-confirm dialog is lazy too -
+        // a layer, not a ViewState entry, so no viewName;
+        // show(tournament) is the entry delegate (exact
+        // server row, balance read fresh on arrival, no
+        // escrow before Confirm) and handleKeydown is a
+        // no-download no-op until it exists.
+        tournamentJoinDialog = createLazyView({
+            hideBackButton: false,
+            load: async () => {
+                const { default: TournamentJoinDialog } =
+                    await import(
+                        "./ui/TournamentJoinDialog.js");
+                return new TournamentJoinDialog({
+                tournamentClient: TournamentClient,
+                walletClient: WalletClient,
 
-            onJoined: (id) => {
+                onJoined: (id) => {
 
-                // Exactly what a list-page join already did.
-                tournamentSession.follow(id);
-                tournamentSession.markSubscribePending(id);
-                network.subscribeTournament(id);
-                tournamentSession.refresh();
+                    // Exactly what a list-page join already did.
+                    tournamentSession.follow(id);
+                    tournamentSession.markSubscribePending(id);
+                    network.subscribeTournament(id);
+                    tournamentSession.refresh();
 
-                // Both screens are re-read from the server rather
-                // than incremented locally: the count after a join
-                // is the server's to state, and whichever screen
-                // the player joined from must show it.
-                tournamentLobbyView.refresh();
+                    // Both screens are re-read from the server rather
+                    // than incremented locally: the count after a join
+                    // is the server's to state, and whichever screen
+                    // the player joined from must show it.
+                    tournamentLobbyView.refresh();
 
-                // Harmless when the detail screen was never
-                // opened - refresh() returns early without a
-                // tournament id.
-                tournamentDetailView.refresh();
+                    // Harmless when the detail screen was never
+                    // opened - refresh() returns early without a
+                    // tournament id.
+                    tournamentDetailView.refresh();
 
-            },
+                },
 
-            onViewTournament: (id) => {
-                viewState.show(VIEW.TOURNAMENT_DETAIL);
-                tournamentDetailView.open(id);
-                tournamentSession.follow(id).refresh();
-            },
+                onViewTournament: (id) => {
+                    viewState.show(VIEW.TOURNAMENT_DETAIL);
+                    tournamentDetailView.open(id);
+                    tournamentSession.follow(id).refresh();
+                },
 
-            // The existing deposit affordance lives on the lobby.
-            onDeposit: () => viewState.show(VIEW.LOBBY)
+                // The existing deposit affordance lives on the lobby.
+                onDeposit: () => viewState.show(VIEW.LOBBY)
+                });
+            }
         });
+
+        // Step 267: the knockouts door is a primary play
+        // destination (home EVENT card + drawer), so the
+        // list and its confirm dialog idle-prefetch from
+        // the lobby like venues/profile/challenges/shop;
+        // sign-in never pays and the first tap stays
+        // instant. A tap that beats the idle load triggers
+        // it through refresh()/show() instead.
+        lazyViewsToPrefetch.push(tournamentLobbyView,
+            tournamentJoinDialog);
 
         tournamentJoinDialog.mount(container);
 
@@ -4658,6 +5286,10 @@ async function boot() {
         streakGoalsView.mount(container);
         privateLoungeView.mount(container);
         buyAvatarView.mount(container);
+        dailySpinView.mount(container);
+        firstGameView.mount(container);
+        practiceView.mount(container);
+        incomingChallengeView.mount(container);
         reconnectOverlay.mount(container);
         leaderboardView.mount(container);
         friendsView.mount(container);
@@ -4823,6 +5455,14 @@ async function boot() {
             VIEW.PRIVATE_LOUNGE, privateLoungeView.element);
         viewState.register(
             VIEW.BUY_AVATAR, buyAvatarView.element);
+        viewState.register(
+            VIEW.DAILY_SPIN, dailySpinView.element);
+        viewState.register(
+            VIEW.FIRST_GAME, firstGameView.element);
+        viewState.register(
+            VIEW.PRACTICE, practiceView.element);
+        viewState.register(VIEW.INCOMING_CHALLENGE,
+            incomingChallengeView.element);
         viewState.register(VIEW.WALLET, walletPanel.mount(container));
         viewState.register(VIEW.SHOP, shopView.element);
         viewState.register(VIEW.VENUES, venuesView.element);
@@ -5010,6 +5650,14 @@ async function boot() {
             if (id === "help" || id === "add-to-home" ||
                 id === "report" || id === "report-problem") {
                 if (openStep213Page) openStep213Page(id);
+                return;
+            }
+
+            if (id === "daily-spin" || id === "first-game" ||
+                id === "practice") {
+                if (openStep213Page) {
+                    openStep213Page(id, VIEW.LOBBY);
+                }
                 return;
             }
 
@@ -5210,6 +5858,10 @@ async function boot() {
             [VIEW.STREAK_GOALS]: "none",
             [VIEW.PRIVATE_LOUNGE]: "none",
             [VIEW.BUY_AVATAR]: "none",
+            [VIEW.DAILY_SPIN]: "none",
+            [VIEW.FIRST_GAME]: "none",
+            [VIEW.PRACTICE]: "none",
+            [VIEW.INCOMING_CHALLENGE]: "none",
             [VIEW.VENUES]: "play"
         };
 
@@ -5235,6 +5887,13 @@ async function boot() {
             }
 
             const page = PAGE_OF_VIEW[name] || null;
+
+            // Settings entry (menu or a trust page's Back)
+            // has no refresh() call to start the lazy load,
+            // so showing the view is the trigger (Step 257).
+            if (name === VIEW.SETTINGS && settingsView) {
+                settingsView.preload();
+            }
 
             pageNav.show(page);
             // Wave24-A integration point: chat bar lives on
@@ -5265,7 +5924,11 @@ async function boot() {
                 name !== VIEW.LOSS_CARE &&
                 name !== VIEW.STREAK_GOALS &&
                 name !== VIEW.PRIVATE_LOUNGE &&
-                name !== VIEW.BUY_AVATAR);
+                name !== VIEW.BUY_AVATAR &&
+                name !== VIEW.DAILY_SPIN &&
+                name !== VIEW.FIRST_GAME &&
+                name !== VIEW.PRACTICE &&
+                name !== VIEW.INCOMING_CHALLENGE);
             if (name !== VIEW.LOGIN && name !== VIEW.MATCH) {
                 refreshHud();
             }
@@ -5688,6 +6351,7 @@ async function boot() {
 
     } catch (error) {
 
+        splash.hide();
         // Without the shell there is no way to sign in, so this
         // is fatal to the session and must be loud.
         console.error(
@@ -5709,10 +6373,17 @@ function installDebugKeys(gameplay) {
 
     window.addEventListener("keydown", (event) => {
 
-        // Ignore while typing in a field, if one ever exists.
+        // Ignore while typing in a field, and never hijack a
+        // modified shortcut (Ctrl/Cmd/Alt+R is reload, not
+        // reset - Step 223E).
+        if (event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
         if (
             event.target &&
-            /^(INPUT|TEXTAREA)$/.test(event.target.tagName)
+            (/^(INPUT|TEXTAREA|SELECT)$/.test(
+                event.target.tagName) ||
+             event.target.isContentEditable)
         ) {
             return;
         }

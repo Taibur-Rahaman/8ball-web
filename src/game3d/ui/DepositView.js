@@ -24,7 +24,11 @@
 // caller to the existing demo gateway, and the design-preview
 // step between the two screens.
 
-import QRCode from "qrcode";
+// qrcode is NOT imported statically (Step 273 bundle audit):
+// its only use is drawing the QR for an opened deposit
+// address in renderAddress(), so it loads on first address
+// render via _qrCode() instead of riding the entry chunk.
+// The address text and copy button never wait on it.
 import { formatUsdt, UNITS_PER_USDT } from "../../shared/money.js";
 
 export const DEPOSIT_MIN_USDT = 10;
@@ -45,6 +49,7 @@ export const DESIGN_NETWORKS = Object.freeze([]);
 export const DESIGN_ADDRESS = "TDEMO\u2022\u2022\u2022NOT\u2022A\u2022REAL\u2022ADDRESS\u2022\u2022\u20228BX";
 
 const CSS = `
+/* Step 293 (2026-12-22): dead deposit nets/net-on removed (step states kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-deposit { display:flex; flex-direction:column; gap:14px; padding:16px;
   padding-bottom:calc(16px + env(safe-area-inset-bottom,0px)); color:var(--p3d-text,#e8e6e3); }
 .p3d-deposit__title { font-size:13px; letter-spacing:.14em; text-transform:uppercase; opacity:.66; margin:0; }
@@ -105,11 +110,9 @@ const CSS = `
   opacity:.55; filter:saturate(.6); pointer-events:none; }
 .p3d-deposit__sec { font:800 13px/1 var(--arena-font-display,system-ui,sans-serif);
   letter-spacing:.14em; text-transform:uppercase; color:rgba(237,239,232,.66); margin:0; }
-.p3d-deposit__nets { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; }
 .p3d-deposit .p3d-deposit__net { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left;
   padding:12px 14px; box-sizing:border-box; width:100%; min-width:0; overflow:visible; border:1px solid rgba(255,255,255,.14); background:linear-gradient(180deg,#11160F,#0B0E0A);
   color:inherit; font:inherit; clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
-.p3d-deposit__net--on { border-color:var(--arena-lime,#C6FF5A); background:linear-gradient(180deg,#1b2812,#0B0E0A 75%); }
 .p3d-deposit__net-name { font-weight:800; padding-left:2px; }
 .p3d-deposit .p3d-deposit__chip { padding:0 14px; }
 .p3d-deposit__row > span { min-width:0; overflow-wrap:anywhere; }
@@ -250,6 +253,11 @@ export default class DepositView {
         // top-up is the caller's existing demo gateway, or absent.
         this.designOnly = options.designOnly === true;
         this.onDemoTopup = options.onDemoTopup || null;
+        // Test seam for the QR chunk loader (Step 273); the
+        // default is the dynamic import in _qrCode().
+        this.qrLoader = options.qrLoader || null;
+        this._qrPromise = null;
+        this._qrPaint = null;
         this._designStep = 1;
         this._designAmt = 20;
     }
@@ -404,6 +412,36 @@ export default class DepositView {
         }
     }
 
+    // Step 273: the QR renderer, loaded on first address
+    // render (see the import note at the top). A failed chunk
+    // load is not cached, so the next address render retries.
+    _qrCode() {
+        if (!this._qrPromise) {
+            const load = this.qrLoader
+                ? this.qrLoader()
+                : import("qrcode").then((m) => m.default || m);
+            this._qrPromise = Promise.resolve(load)
+                .catch((error) => {
+                    this._qrPromise = null;
+                    throw error;
+                });
+        }
+        return this._qrPromise;
+    }
+
+    // Paints the QR into its box, or says honestly that it is
+    // unavailable. Never throws and never gates the address:
+    // renderAddress() has already shown the address text and
+    // the copy button before this starts.
+    async _paintQr(qrBox, canvas, address) {
+        try {
+            const QRCode = await this._qrCode();
+            await QRCode.toCanvas(canvas, address, { width: 200, margin: 1 });
+        } catch {
+            qrBox.replaceChildren(this._el("span", "", "QR unavailable"));
+        }
+    }
+
     // ---- step 2: address + status ----
     async renderAddress() {
         const root = this.element;
@@ -420,11 +458,6 @@ export default class DepositView {
         const canvas = this._el("canvas");
         qrBox.appendChild(canvas);
         root.appendChild(qrBox);
-        try {
-            await QRCode.toCanvas(canvas, d.payAddress, { width: 200, margin: 1 });
-        } catch {
-            qrBox.replaceChildren(this._el("span", "", "QR unavailable"));
-        }
 
         const addr = this._el("div", "cut pad t sm p3d-deposit__addr", d.payAddress);
         addr.setAttribute("aria-label", "Deposit address");
@@ -474,6 +507,12 @@ export default class DepositView {
         back.type = "button";
         back.addEventListener("click", () => this._back());
         root.appendChild(back);
+
+        // Step 273: the QR chunk loads last and detached - the
+        // address, copy button, status and polling are already
+        // live above, so a slow or failed QR load can never
+        // block or hide the address itself.
+        this._qrPaint = this._paintQr(qrBox, canvas, d.payAddress);
     }
 
     _paintStage() {

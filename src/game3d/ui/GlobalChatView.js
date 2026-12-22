@@ -39,6 +39,7 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 const STYLE_ID = "pool3d-globalchat-style";
 
 const CSS = `
+/* Step 291 (2026-12-22): dead eyebrow removed (status--bad/good kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-chat {
     --ch-lime: var(--arena-lime, #C6FF5A);
     --ch-gold: var(--arena-gold, #F7D250);
@@ -74,12 +75,7 @@ const CSS = `
     gap: 12px;
     margin-bottom: 12px;
 }
-.p3d-chat__eyebrow {
-    font-family: var(--ch-body);
-    font-size: 11px;
-    letter-spacing: 0.18em;
-    color: var(--ch-dim);
-}
+
 .p3d-chat__title {
     font-family: var(--ch-display);
     font-size: 32px;
@@ -270,7 +266,7 @@ button.p3d-chat__name {
 .px .p3d-chat__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-chat__input { height:4em; min-height:4em; border-radius:2px; border:1px solid var(--ln); background:#070907; font:600 1.4em var(--fb); padding:0 1.1em; }
 .px .p3d-chat__empty { font:600 1.3em/1.35 var(--fb); color:var(--mu); }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
 /* Footer stacking: the message list is the ONLY shrinkable
    row. protoTheme .px .msgs{min-height:14em} (0,2,0) beat
    .p3d-chat__list{min-height:0} (0,1,0), so the list could

@@ -330,12 +330,8 @@ export function drillResultText(result) {
         return "Drill scored.";
     }
     const verdict = result.passed ? "Passed" : "Not passed yet";
-    const reward = Number.isFinite(result.rewardCoins) &&
-        result.rewardCoins > 0
-        ? ` · +${result.rewardCoins} Coins`
-        : "";
     return `${drillTitle(result.drill)} · score ` +
-        `${result.score}/100 · ${verdict}${reward}`;
+        `${result.score}/100 · ${verdict}`;
 }
 
 /** One line for an own drill-history record. Pure. */
@@ -967,10 +963,7 @@ export default class CoachDrillsView {
             node.appendChild(
                 el("div", "p3d-coach__line p3d-coach__dim",
                     `${minutes} minutes · pass at ` +
-                    `${drill.passScore ?? 60}/100` +
-                    (Number.isFinite(drill.passRewardCoins)
-                        ? ` · +${drill.passRewardCoins} Coins on a pass`
-                        : "")));
+                    `${drill.passScore ?? 60}/100`));
             const row = el("div", "p3d-coach__row");
             const start = el("button", "p3d-btn", "START DRILL");
             start.type = "button";

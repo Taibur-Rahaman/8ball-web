@@ -83,10 +83,11 @@ check("M10 practice isolation: no server/money/network import",
         read("../practice/practiceLevels.js")));
 // RE-BASELINED 2026-12-20 (batch A FinalPractice):
 // VS THE MODEL + Free/Unranked + no-USDT copy.
+// Step 275: practice body moved to ProtoPopupScreens.js.
 check("M11 UI practice popup labelled MODEL, free/no prize copy kept",
-    /VS THE MODEL/.test(read("../ui/ProtoPopups.js")) &&
-    /Free · Unranked/.test(read("../ui/ProtoPopups.js")) &&
-    /No USDT in, none out/.test(read("../ui/ProtoPopups.js")));
+    /VS THE MODEL/.test(read("../ui/ProtoPopupScreens.js")) &&
+    /Free · Unranked/.test(read("../ui/ProtoPopupScreens.js")) &&
+    /No USDT in, none out/.test(read("../ui/ProtoPopupScreens.js")));
 
 {
     const banks = bankCandidates(table, table.cue.x, table.cue.z,

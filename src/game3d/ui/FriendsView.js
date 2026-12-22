@@ -6,6 +6,7 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { initialsFor } from "./initials.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
 
 // ============================================================
 // FRIENDS VIEW (2026-12-07)
@@ -35,6 +36,7 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 const STYLE_ID = "pool3d-friends-style";
 
 const CSS = `
+/* Step 291 (2026-12-22): dead head/eyebrow removed (status--bad/good kept: dynamic); provably selector-only in production, no dynamic construction. */
 .p3d-friends {
     --fr-lime: var(--arena-lime, #C6FF5A);
     --fr-gold: var(--arena-gold, #F7D250);
@@ -57,19 +59,7 @@ const CSS = `
     background: rgba(20, 15, 12, 0.94);
     color: var(--fr-text);
 }
-.p3d-friends__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-}
-.p3d-friends__eyebrow {
-    font: 700 11px/1 var(--fr-body);
-    letter-spacing: 0.22em;
-    color: var(--fr-lime);
-    margin-bottom: 6px;
-}
+
 .p3d-friends__title {
     font: italic 800 clamp(30px, 5vw, 44px)/0.95 var(--fr-display);
     color: #fff;
@@ -283,8 +273,8 @@ const CSS = `
 .px .p3d-friends__status { font:600 1.2em/1.4 var(--fb); color:var(--mu); margin:0; min-height:0; }
 .px .p3d-friends__empty { border:0; border-radius:0; font:600 1.3em/1.35 var(--fb); color:var(--mu); }
 .px .p3d-friends__fb { border-radius:0; }
-.px .p3d-btn { min-height:3.2em; padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
-.px .p3d-friends__act { min-height:3.2em; padding:0 1em; font-size:1.35em; }
+.px .p3d-btn { min-height:max(41px,3.2em); padding:0 1em; font:800 1.35em/1 var(--fc); letter-spacing:.05em; text-transform:uppercase; border-radius:0; clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em); }
+.px .p3d-friends__act { min-height:max(41px,3.2em); padding:0 1em; font-size:1.35em; }
 
 /* Wave 26 round 3 Group B (2026-12-17 live QA): Friends is
    a full page, not a scrim card. Three stacked causes hid
@@ -486,6 +476,11 @@ export default class FriendsView {
         const tabs = el("div", "tb");
         tabs.setAttribute?.("role", "tablist");
         const incoming = this.data?.incoming?.length || 0;
+        // Step 241 (A9): roving tabindex + arrow keys +
+        // tabpanel wiring (panes wired in _build).
+        this._tabUid ||= tabUid("p3d-friends");
+        const ids = ["friends", "requests", "find", "recent"];
+        const buttons = [];
         for (const [id, label] of [["friends", "Friends"],
                 ["requests", "Requests"], ["find", "Find"],
                 ["recent", "Recent"]]) {
@@ -493,7 +488,12 @@ export default class FriendsView {
                 "p3d-friends__tab" +
                 (this.tab === id ? " on" : ""));
             b.type = "button";
+            b.id = `${this._tabUid}-tab-` +
+                `${(this._tabButtonSets?.[id] || []).length}-${id}`;
             b.setAttribute?.("role", "tab");
+            b.setAttribute?.("aria-controls",
+                `${this._tabUid}-panel-${id}`);
+            paintTab(b, this.tab === id);
             b.appendChild(el("span", null, label));
             if (id === "requests" && incoming > 0) {
                 b.appendChild(el("span", "bdg",
@@ -507,8 +507,13 @@ export default class FriendsView {
             this._tabButtonSets[id].push(b);
             (this.tabButtons ||= {})[id] =
                 this.tabButtons[id] || b;
+            buttons.push(b);
             tabs.appendChild(b);
         }
+        wireTabKeys(buttons, (i) => {
+            this.tab = ids[i];
+            this._paintTabs();
+        });
         return tabs;
     }
 
@@ -518,6 +523,7 @@ export default class FriendsView {
             for (const b of this._tabButtonSets?.[id] || []) {
                 b.className = "p3d-friends__tab" +
                     (this.tab === id ? " on" : "");
+                paintTab(b, this.tab === id);
             }
             if (this.panes?.[id]) {
                 this.panes[id].className = "pn" +
@@ -586,6 +592,11 @@ export default class FriendsView {
             find: el("div", "pn"),
             recent: el("div", "pn")
         };
+        for (const id of ["friends", "requests", "find",
+                "recent"]) {
+            wireTabPanel(this.panes[id], this.tabButtons?.[id],
+                `${this._tabUid}-panel-${id}`);
+        }
         this.paneEls = {
             friends: el("div", "c p3d-friends__body"),
             requests: el("div", "c"),
