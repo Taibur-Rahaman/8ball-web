@@ -425,11 +425,6 @@ async function surfaces() {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Connections currently open against the scratch database. */
-const openConnections = async () => await count(
-    `SELECT count(*)::int AS n FROM pg_stat_activity
-     WHERE datname = current_database()`);
-
 /**
  * A pool of a chosen size, with an error listener.
  *

@@ -2076,7 +2076,8 @@ export default class LobbyView {
                 resetText: lg && lg.weekEnd
                     ? `Resets in ${countdownLabel(
                         `${String(lg.weekEnd).slice(0, 10)}` +
-                        "T00:00:00Z")}`
+                        "T00:00:00Z")
+                        .replace(/\s+left$/, "")}`
                     : "Resets in —",
                 rows,
                 position: me &&

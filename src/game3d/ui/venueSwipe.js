@@ -260,7 +260,7 @@ export const VENUE_SWIPE_CSS = `
    keeps the sheet exactly as before. Peek/arrows/dots/pill
    (Sir order) unchanged. */
 @media (orientation:landscape) and (min-width:700px){
-  .px .dlg:has(.vs-wrap){width:min(1280px,calc(100% - 24px));
+  .px .dlg:has(.vs-wrap){width:min(1400px,calc(100% - 24px));
     height:calc(100% - 24px);max-height:calc(100% - 24px);
     clip-path:none;border-radius:20px;overflow:hidden;
     border:1px solid rgba(198,255,90,.35);
@@ -269,7 +269,7 @@ export const VENUE_SWIPE_CSS = `
   .px .dlg:has(.vs-wrap) .df{padding:8px 18px 14px}
   .px .dlg:has(.vs-wrap) .db{padding:4px 18px 10px}
   .px .dlg:has(.vs-wrap) .db>.c{display:grid;gap:12px 18px;
-    grid-template-columns:minmax(0,1.3fr) minmax(300px,.85fr);
+    grid-template-columns:minmax(0,1.1fr) minmax(460px,1fr);
     grid-template-areas:"venue players" "venue label"
       "venue stats" "venue note";align-content:start}
   .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(1){grid-area:players}
@@ -285,6 +285,22 @@ export const VENUE_SWIPE_CSS = `
   .px .dlg:has(.vs-wrap) .cut{clip-path:none;border-radius:16px}
   .px .dlg:has(.vs-wrap) .sg button{min-height:46px;
     font-size:max(15px,1.45em);border-radius:14px}
+
+  /* Step 333 live-recheck: detail column was squeezed -
+     label note wraps under its row, stat boxes share the
+     row equally, values never wrap ("30 S"), cue line
+     clears the footer. */
+  .px .dlg:has(.vs-wrap) .db{padding-bottom:18px;
+    scroll-padding-bottom:18px}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(2){flex-wrap:wrap}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(2)>.f1{
+    flex:1 1 100%}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(4)>.r:nth-child(2){
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(4) .h{
+    white-space:nowrap}
+  .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(4)>.t{
+    padding-bottom:2px}
   .px .dlg:has(.vs-wrap) .b.xl{min-height:56px;
     font-size:max(20px,2.2em);border-radius:16px;clip-path:none}
 }
@@ -297,7 +313,7 @@ export const VENUE_SWIPE_CSS = `
   .px .dlg:has(.vs-wrap) .df{padding:6px 14px 10px}
   .px .dlg:has(.vs-wrap) .db{padding:2px 14px 6px}
   .px .dlg:has(.vs-wrap) .db>.c{gap:6px 14px;
-    grid-template-columns:minmax(0,1.25fr) minmax(280px,.9fr)}
+    grid-template-columns:minmax(0,1fr) minmax(340px,1fr)}
   .px .dlg:has(.vs-wrap) .vs-wrap{gap:4px}
   .px .dlg:has(.vs-wrap) .vs-hint{padding:4px 12px;font-size:12px}
   .px .dlg:has(.vs-wrap) .vs-img{height:min(168px,44vh)}

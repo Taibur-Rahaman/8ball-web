@@ -920,7 +920,7 @@ const FH_CSS = `
 .fh .fh-gear{display:none}
 /* main portrait */
 .fh .fh-main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;
- display:flex;flex-direction:column;gap:calc(var(--u)*1);padding:calc(var(--u)*.2) calc(var(--u)*1.4) calc(var(--u)*1.2)}
+ display:flex;flex-direction:column;gap:calc(var(--u)*1);padding:calc(var(--u)*.2) calc(var(--u)*1.4) calc(var(--u)*3.2);scroll-padding-bottom:calc(var(--u)*3.2)}
 .fh .fh-main::-webkit-scrollbar{display:none}
 .fh .fh-hero{position:relative;flex:none;height:calc(var(--u)*23.4);border-radius:calc(var(--u)*2);
  overflow:hidden;border:1px solid #4C6A1E;background:#06090A;
@@ -988,11 +988,11 @@ const FH_CSS = `
 .fh .fh-bar.gold{height:calc(var(--u)*.4);border-radius:calc(var(--u)*.4)}
 .fh .fh-bar.gold i{background:#F7D250;border-radius:calc(var(--u)*.4)}
 .fh .fh-caption{font-size:calc(var(--u)*1.15);color:#A9B2A2}
-.fh .fh-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*.6)}
+.fh .fh-goals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr);gap:calc(var(--u)*.6)}
 .fh .fh-goal{min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.4);
  padding:calc(var(--u)*.7) calc(var(--u)*.8);border-radius:calc(var(--u)*1);background:#0F150F;border:1px solid #222E22}
-.fh .fh-goal-n{font-size:calc(var(--u)*1.15);font-weight:700;white-space:nowrap;
- overflow:hidden;text-overflow:ellipsis}
+.fh .fh-goal-n{font-size:calc(var(--u)*1.08);font-weight:700;line-height:1.15;
+ overflow-wrap:break-word}
 .fh .fh-goal-v{font-size:calc(var(--u)*1.1);color:#A9B2A2;font-variant-numeric:tabular-nums}
 /* promo */
 .fh .fh-promo{position:relative;flex:none;display:flex;align-items:center;
@@ -1151,7 +1151,7 @@ const FH_CSS = `
 .fh .fh-dot{top:calc(var(--u)*.7);right:calc(var(--u)*.8);width:calc(var(--u)*.8);height:calc(var(--u)*.8)}
 .fh .fh-gear{display:flex}
 .fh .fh-main{display:grid;grid-template-columns:calc(var(--u)*21) minmax(0,1fr) calc(var(--u)*16.6);
- grid-template-rows:calc(var(--u)*20.2) calc(var(--u)*6.2) auto;gap:calc(var(--u)*.8);padding:calc(var(--u)*.4) calc(var(--u)*1.2) calc(var(--u)*1)}
+ grid-template-rows:calc(var(--u)*20.2) calc(var(--u)*6.2) auto;gap:calc(var(--u)*.8);padding:calc(var(--u)*.4) calc(var(--u)*1.2) calc(var(--u)*2.8);scroll-padding-bottom:calc(var(--u)*2.8)}
 .fh .fh-friends{grid-column:1;grid-row:1/3;min-height:0;border-radius:calc(var(--u)*1.6);
  padding:calc(var(--u)*.6) calc(var(--u)*1) calc(var(--u)*.8);display:flex;flex-direction:column}
 .fh .fh-ftabs{gap:calc(var(--u)*1.2)}
@@ -2080,11 +2080,13 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 lg.division || "—";
             refs.leagueResetEl.textContent =
                 lg.resetText || "Resets in —";
-            refs.leagueEndsEl.textContent = lg.endsText ||
+            refs.leagueEndsEl.textContent =
+                (lg.endsText ||
                 (lg.resetText
                     ? lg.resetText.replace(
                         /^Resets in/, "Ends in")
-                    : "Ends in —");
+                    : "Ends in —"))
+                    .replace(/\s+left$/, "");
             const prize = leaguePrizeLabel(lg.reward);
             refs.leaguePrizeEl.textContent = prize || "";
             refs.leaguePrizeRowEl.style.display =
