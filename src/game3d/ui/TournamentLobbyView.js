@@ -335,6 +335,43 @@ const CSS = `
     .px.b328-ko .p3d-tour__actions { padding:0; }
     .px.b328-ko .p3d-tour__actions .b { min-height:46px; }
 }
+
+/* Step 340 Knockouts (FinalKnockoutsP/L): task page, no tab
+   bar in design (chrome escalation to parent); P carousel
+   card 274px/r24 centred with peek, arrows+progress row,
+   ENTRY/PRIZE POOL/SEATED card r20, JOIN 52px pinned above
+   fold; L art left, entry/join right, JOIN in 390 frame.
+   Prize stays server pool - no invented winner-gets/3.6x. */
+.px.b328-ko .b328-ko__art{height:274px;border-radius:24px;
+  overflow:hidden}
+.px.b328-ko .p3d-tour__card--featured{border-radius:24px}
+.px.b328-ko .b328-ko__tab{min-height:40px;border-radius:10px}
+.px.b328-ko .b328-ko__mine{border-radius:10px;min-height:38px}
+.px.b328-ko .p3d-tour__actions{position:sticky;bottom:0;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(180deg,transparent,#0d120d 35%)}
+.px.b328-ko .p3d-tour__actions .b{min-height:52px;
+  border-radius:14px}
+.px.b328-ko .p3d-tour__grid .p3d-tour__card{border-radius:16px}
+.px.b328-ko .b328-ko__carousel,.px.b328-ko .p3d-tour__card{
+  animation:s340rise .35s ease both}
+.px.b328-ko button:active{transform:scale(.97)}
+@keyframes s340rise{from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}}
+@media (max-width:620px){
+  .px.b328-ko .pbd{padding:10px 16px 18px;gap:9px}
+  .px.b328-ko .b328-ko__art{height:min(274px,70vw)}
+}
+@media (min-width:700px) and (max-height:560px){
+  .px.b328-ko .b328-ko__art{height:100%;min-height:252px;
+    border-radius:24px}
+  .px.b328-ko .p3d-tour__actions .b{min-height:46px}
+  .px.b328-ko .pbd{padding-bottom:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  .px.b328-ko *{animation:none!important;
+    transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

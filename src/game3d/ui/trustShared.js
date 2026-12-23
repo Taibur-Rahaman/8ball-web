@@ -240,6 +240,37 @@ const CSS = `
 .px .p3d-trust__progress-fill { display:block; height:100%;
   width:100%; background:#f7d250; border-radius:2px; }
 
+/* Step341 trust/results batch: chrome.json task pages (no tab
+   bar, main3d), design geometry r16 cards, 56px rows, 11px
+   section labels, entrance + press motion. 120s kept. */
+@keyframes p3d341-in { from { opacity:0; transform:translateY(8px); } }
+.px.ly.pg.p3d-trust-page > .pbd > * { animation:p3d341-in .22s ease both; }
+.px.ly.pg.p3d-trust-page > .pbd > *:nth-child(2) { animation-delay:.03s; }
+.px.ly.pg.p3d-trust-page > .pbd > *:nth-child(3) { animation-delay:.06s; }
+.px.ly.pg.p3d-trust-page > .pbd > *:nth-child(n+4) { animation-delay:.09s; }
+.px .p3d-trust-page .li, .px .p3d-trust__stat,
+.px .p3d-trust-page .st { border-radius:16px; }
+.px .p3d-trust__row, .px .p3d-trust-page .li { min-height:56px; }
+.px .p3d-trust-page .lb { font-size:11px; letter-spacing:.14em; }
+.px .p3d-trust-page button { transition:transform .12s ease, filter .12s ease; }
+.px .p3d-trust-page button:active { transform:scale(.985); }
+.px .p3d-trust__send { position:sticky; bottom:14px; min-height:52px;
+  border-radius:14px; z-index:3; }
+.px .p3d-trust__textarea { border-radius:14px; }
+.px .p3d-trust__detail { border-radius:16px; }
+@media (prefers-reduced-motion: reduce) {
+  .px.ly.pg.p3d-trust-page > .pbd > * { animation:none !important; }
+  .px .p3d-trust-page button { transition:none !important; } }
+
+/* Step341 GroupA: OppAway landscape pill top-centre (design),
+   Reconnect landscape wider card. */
+@media (min-width:700px) and (orientation:landscape) {
+  .px.ly.ov.p3d-trust-reconnect--opponent {
+    align-items:flex-start; padding-top:max(10px, env(safe-area-inset-top));
+    padding-bottom:0; }
+  .px.p3d-trust-reconnect:not(.p3d-trust-reconnect--opponent) .dlg {
+    width:min(680px,100%); } }
+
 `;
 
 export function ensureTrustStyle(doc) {

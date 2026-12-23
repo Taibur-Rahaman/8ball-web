@@ -126,7 +126,7 @@ section("B. forgot password");
     const text = allText(view.statusEl);
     check("B4 it sends the trimmed address and says IF an account uses it",
         JSON.stringify(sent) === JSON.stringify(["Patrick@X.io"]) &&
-        /Sent\. If that email has an account, the link is on its way\. It works once, for 30 minutes\./.test(text), text);
+        /Sent\. \|\s+If that email has an account, the link is on its way\. It works once, for 30 minutes\./.test(text), text);
     check("B5 and never whether one does",
         !/no account|not found|doesn't exist|does not exist|we found|registered/i.test(allText(view.element)));
     check("B6 the button waits the minute the server waits",
@@ -267,11 +267,13 @@ section("D. verify email");
         onDone: () => { done += 1; }, onLater: () => { later += 1; } });
 
     view.open({ email: "patrick@x.io", afterSignUp: true });
-    check("D1 after sign-up it is STEP 2 OF 2 and asks for a code at once",
-        /STEP 2 OF 2/.test(allText(view.element)) && JSON.stringify(calls) === JSON.stringify([["send"]]));
+    check("D1 after sign-up it is CONFIRM EMAIL and asks for a code at once",
+        /CONFIRM EMAIL/.test(allText(view.element)) && !/STEP 2 OF 2/.test(allText(view.element)) &&
+        JSON.stringify(calls) === JSON.stringify([["send"]]));
     await settle();
-    check("D2 then says where the code went, and counts down to resend",
-        /We sent a 6-digit code to\s+\|\s+pat•••@x\.io/.test(allText(view.leadEl)) &&
+    check("D2 then says where the code went, the server's 10 minutes, and counts down to resend",
+        /We sent a 6-digit code to\s+\|\s+pat•••@x\.io\s+\|\s+\. It works for 10 minutes\./.test(allText(view.leadEl)) &&
+        !/15 minutes/.test(allText(view.element)) &&
         /Send a new code in\s+\|\s+1:00/.test(allText(view.waitEl)) && view.resendButton.style.display === "none",
         allText(view.leadEl) + " / " + allText(view.waitEl));
     check("D3 six numeric boxes, VERIFY off until all six are in",
@@ -306,7 +308,8 @@ section("D. verify email");
     view.open({ email: "patrick@x.io" });
     await settle();
     check("D10 a code sent a moment ago: the page waits the server's 37 seconds",
-        /Send a new code in\s+\|\s+0:37/.test(allText(view.waitEl)) && /CONFIRM YOUR EMAIL/.test(allText(view.element)));
+        /Send a new code in\s+\|\s+0:37/.test(allText(view.waitEl)) && /CONFIRM EMAIL/.test(allText(view.element)) &&
+        !/CONFIRM YOUR EMAIL/.test(allText(view.element)));
     clock.t += 38_000;
     view._tick();
     client.send = { ok: true, emailMasked: "pat•••@x.io", expiresInSeconds: 600, resendAfterSeconds: 60 };
@@ -358,6 +361,33 @@ section("D. verify email");
     view.close();
     check("D20 the words for each refusal", codeProblem("CODE_WRONG", 1) === "That code isn't right. 1 try left." &&
         /Too many wrong tries/.test(codeProblem("CODE_LOCKED")) && /no code waiting/.test(codeProblem("NO_CODE")));
+
+    // Step 337 design structure: icon-only back, shield card with
+    // the short text, spam hint in the footer beside Do this later.
+    client.send = { ok: true, emailMasked: "pat•••@x.io", expiresInSeconds: 600, resendAfterSeconds: 42 };
+    view.open({ email: "patrick@x.io" });
+    await settle();
+    const back = one(view.element, "p3d-acct__back");
+    check("D21 the back button is icon-only, still named for assistive tech",
+        !!back && !/Back/.test(allText(back)) &&
+        back.getAttribute("aria-label") === "Do this later");
+    const why = one(view.element, "p3d-verify__why");
+    check("D22 the why-we-ask card: shield, short text, no expiry or spam buried in it",
+        !!why && !!one(why, "p3d-verify__shield") &&
+        /Why we ask\. Withdrawals go only to accounts with a confirmed email, so a code we send there is how you prove the account is yours\./.test(allText(why).replace(/\s*\|\s*/g, " ")) &&
+        !/minutes|spam|Promotions/.test(allText(why)), allText(why));
+    const footline = one(view.element, "p3d-verify__footline");
+    check("D23 the footer carries the spam hint and Do this later beside it",
+        !!footline && /No email\? Check spam, or the Promotions tab in Gmail\./.test(allText(footline)) &&
+        !!one(footline, "p3d-verify__later"));
+    const sheet = doc.getElementById("p3d-verify-email");
+    check("D24 its own sheet: non-italic header/CONFIRM, press and entrance, reduced-motion safe",
+        !!sheet && /p3d-acct__step \{[^}]*font: normal 800 28px/.test(sheet.textContent) &&
+        /p3d-acct__primary \{[^}]*font: normal 800 18px/.test(sheet.textContent) &&
+        /button:active:not\(:disabled\) \{[^}]*scale\(0\.96\)/.test(sheet.textContent) &&
+        /@keyframes p3d-verify-up/.test(sheet.textContent) &&
+        /prefers-reduced-motion: reduce/.test(sheet.textContent));
+    view.close();
 }
 
 // ============================================================

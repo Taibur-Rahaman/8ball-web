@@ -131,6 +131,32 @@ const CSS = `
     grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 
+
+/* Step 340 Seasons: NO Final artboard in claude-139 (checked
+   ZIP+geometry; nearest FinalGoals/FinalRanks) - matched
+   tokens/chrome: back+title row, r16 cards, tier track
+   2-col P / 4-col L-W, capped 1060, dock clearance.
+   Season Pass honest SOON (see pass row), rewards free. */
+.px .p3d-seasons .cut{border-radius:16px;clip-path:none}
+.px .p3d-seasons .rw{border-radius:16px;clip-path:none}
+.px .p3d-seasons .tier .no{border-radius:10px 10px 0 0}
+.px .p3d-seasons__body{padding-bottom:
+  calc(84px + env(safe-area-inset-bottom,0px))}
+.px .p3d-seasons .cut,.px .p3d-seasons .rw{
+  animation:s340rise .35s ease both}
+.px .p3d-seasons button:active{transform:scale(.97)}
+@keyframes s340rise{from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}}
+@media (max-width:620px){
+  .px .p3d-seasons .trk2{grid-template-columns:
+    repeat(2,minmax(0,1fr))}}
+@media (min-width:700px) and (max-height:560px){
+  .px .p3d-seasons__body{padding-bottom:
+    calc(62px + env(safe-area-inset-bottom,0px))}}
+@media (prefers-reduced-motion:reduce){
+  .px .p3d-seasons *{animation:none!important;
+    transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {
@@ -500,7 +526,8 @@ export default class SeasonsView {
         const passRow = el("div", "r sb wr");
         setVar(passRow, "--g", ".6em");
         passRow.appendChild(el("span", "lb",
-            "Tier rewards are free. Finish in a tier to earn it."));
+            "Season Pass · SOON — no pass to buy. " +
+            "Tier rewards are free; finish in a tier to earn it."));
         if (me && !this.meError) {
             passRow.appendChild(protoTag(this.doc,
                 `Your tier: ${tierName(myTier)}`, "g"));

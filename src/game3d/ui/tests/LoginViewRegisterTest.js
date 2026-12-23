@@ -375,10 +375,16 @@ section("I. labels, SHOW/HIDE and the 18+ box");
         labelOf("email").textContent === "Email" &&
         labelOf("password").textContent === "Password" &&
         labelOf("confirm").textContent === "Repeat password");
+    // Step 337: the 18+ line carries the design's Terms and
+    // Privacy Policy link, so its text is nested spans.
+    const ageText = (n) => (n.textContent || "") +
+        (n.children || []).map(ageText).join("");
     check("I3 the 18+ box is a checkbox, unticked to begin with, and says so",
         view.regAgeInput.type === "checkbox" && view.regAgeInput.checked !== true &&
-        view.regFields.age.wrap.children[0].children
-            .some((c) => c.textContent.startsWith("I\u2019m 18 or older")));
+        ageText(view.regFields.age.wrap.children[0])
+            .includes("I\u2019m 18 or older, playing for real money " +
+                "is legal where I live, and I accept the " +
+                "Terms and Privacy Policy."));
 
     const eye = view.showPasswordButton;
     check("I4 SHOW is a plain button (never submits) inside the password box",
@@ -421,7 +427,7 @@ section("H. Google and Facebook buttons: pending, then settled");
     // provider. Neutral/loading: name only, disabled, aria-busy.
     check("H2 initially neutral/loading: no SOON, no not-available",
         label(google) === "G Continue with Google" &&
-        label(facebook) === "Continue with Facebook" &&
+        label(facebook) === "f Continue with Facebook" &&
         !/SOON|not available yet/.test(label(google) + label(facebook)) &&
         google.attributes["aria-label"] === "Continue with Google" &&
         facebook.attributes["aria-label"] === "Continue with Facebook" &&
@@ -429,8 +435,11 @@ section("H. Google and Facebook buttons: pending, then settled");
         google.attributes["aria-busy"] === "true" &&
         facebook.attributes["aria-busy"] === "true",
         label(google) + " / " + label(facebook));
-    check("H3 no logo, image or script is drawn or loaded",
-        !created.some((t) => t === "img" || t === "svg" || t === "script" ||
+    // Step 337: the one image is the design's hero lamp art;
+    // still no provider logo, script or frame.
+    check("H3 only the hero lamp image; no logo or script is loaded",
+        created.filter((t) => t === "img").length === 1 &&
+        !created.some((t) => t === "svg" || t === "script" ||
             t === "iframe" || t === "link"));
 
     view.identifierInput.value = "kept_name";
@@ -446,7 +455,7 @@ section("H. Google and Facebook buttons: pending, then settled");
     view.setProviderEnabled("facebook", false);
     check("H3c settled off: SOON + not-available, tappable again",
         label(google) === "G Continue with Google Soon" &&
-        label(facebook) === "Continue with Facebook Soon" &&
+        label(facebook) === "f Continue with Facebook Soon" &&
         /not available yet/.test(google.attributes["aria-label"]) &&
         google.disabled === false && facebook.disabled === false &&
         google.attributes["aria-busy"] === "false");
@@ -474,12 +483,14 @@ section("H. Google and Facebook buttons: pending, then settled");
     const socials = [];
     view.onSocial = (id) => socials.push(id);
     view.setProviderEnabled("google", true);
-    check("H7b settled on: name only, no SOON, no not-available",
-        label(google) === "G Continue with Google" &&
+    // Step 337: create-account draws the short Google/Facebook
+    // pair (FinalCreateAccount); aria-label keeps the full name.
+    check("H7b settled on: short register label, no SOON on Google",
+        label(google) === "G Google" &&
         google.attributes["aria-label"] === "Continue with Google" &&
         google.disabled === false &&
         google.attributes["aria-busy"] === "false" &&
-        label(facebook) === "Continue with Facebook Soon");
+        label(facebook) === "f Facebook Soon");
     google.fire("click");
     check("H7c ...and a tap hands 'google' to the shell",
         socials.length === 1 && socials[0] === "google");

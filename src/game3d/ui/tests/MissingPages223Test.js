@@ -245,9 +245,9 @@ console.log("E. wiring: entry points as design dictates");
         board.includes("onOpenIncoming") &&
         main.includes("VIEW.INCOMING_CHALLENGE") &&
         main.includes("incomingHandlers = handlers"));
-    check("E6 Profile INVITE FRIENDS -> real invite page",
+    check("E6 Profile INVITE -> real invite page",
         profile.includes(
-            '["affiliate", "INVITE FRIENDS"'));
+            '["affiliate", "INVITE"'));
     check("E7 splash mounted at boot, hidden on first view + catch",
         main.includes("new SplashOverlay") &&
         main.includes("if (shown) splash.hide()") &&
@@ -395,7 +395,7 @@ console.log("H. Step 247 practice full page (A7 dedupe: spin already a page)");
     check("H1 spin already full page, practice now registered",
         isView(VIEW.DAILY_SPIN) && isView(VIEW.PRACTICE) &&
         main.includes('[VIEW.DAILY_SPIN]: "none"') &&
-        main.includes('[VIEW.PRACTICE]: "none"'));
+        main.includes('[VIEW.PRACTICE]: null'));
     const model = practiceModel();
     check("H2 default MODEL MEDIUM, unknown id falls back",
         model.selected === "MODEL_MEDIUM" &&

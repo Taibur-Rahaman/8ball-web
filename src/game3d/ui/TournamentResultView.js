@@ -300,6 +300,30 @@ const CSS = `
     .p3d-tres__card { width:min(460px, 94vw); border-radius:18px;
         padding:16px 14px calc(16px + env(safe-area-inset-bottom)); }
 }
+
+/* Step 340 KoResult (FinalKoResultP/L): no chrome in design;
+   centred sheet r20, kv card, primary 50px + secondary 44px
+   stacked pinned in sheet foot, clear of fold/dock. Labels
+   kept (VIEW BRACKET / RETURN TO LOBBY product). */
+.p3d-tres__card{width:min(358px,calc(100vw - 32px));
+  border-radius:20px;padding:19px;
+  max-height:calc(100dvh - 32px);overflow-y:auto;
+  animation:s340rise .3s ease both}
+.p3d-tres__buttons{display:flex;flex-direction:column;gap:12px;
+  position:sticky;bottom:0;padding-top:10px;
+  background:linear-gradient(180deg,transparent,#0d120d 35%)}
+.p3d-tres__btn{min-height:44px;border-radius:14px;width:100%}
+.p3d-tres__btn--primary{min-height:50px}
+.p3d-tres__btn:active{transform:scale(.97)}
+@keyframes s340rise{from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:none}}
+@media (min-width:700px){
+  .p3d-tres__card{width:min(620px,calc(100vw - 48px))}
+}
+@media (prefers-reduced-motion:reduce){
+  .p3d-tres__card{animation:none!important}
+  .p3d-tres__btn{transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

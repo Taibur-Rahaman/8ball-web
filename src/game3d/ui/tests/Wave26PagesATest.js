@@ -54,9 +54,12 @@ section("B1 login");
         document: makeDocument()
     });
     const text = allText(view.element);
-    check("raw two-column hero + sign-in column",
-        has(view.element, "two") && has(view.element, "lon") &&
-        text.includes("Call your pocket. Take the pot."));
+    // RE-BASELINED Step337: design hero is the lounge lamp art
+    // (background-lounge-hall.webp), subtitle design-exact; the old
+    // skyline hero + "Call your pocket" line are gone.
+    check("lamp hero + sign-in column",
+        has(view.element, "two") && has(view.element, "p3d-login__hero") &&
+        text.includes("Sign in to play 8-ball for USDT"));
     // RE-BASELINED 2026-12-20 (Step214 batch B):
     // FinalSignIn divider reads "or use email" and the
     // footer "18 and over only".

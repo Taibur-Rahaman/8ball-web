@@ -172,9 +172,44 @@ section("D. where it is seen");
 
     check("D1 the leaderboard draws each player's avatar, initials otherwise",
         /protoAvatar\(this\.doc, entry\.avatar,/.test(board));
-    check("D2 the match cards draw each seat's avatar, P1 / P2 otherwise",
+    // RE-BASELINED 2026-12-23 (Step336): Step334 applied the
+    // Claude handoff spec - "the default is a lettered disc" -
+    // so a seat with no chosen avatar shows its name's first
+    // letter, and P1 / P2 only when there is no name yet. The
+    // old pin demanded the literal P1 / P2 fallback and failed
+    // run135 (28/1) on a deliberate, spec-backed change, not a
+    // regression. Proven behaviourally below, not just pinned:
+    // chosen avatar drawn, letter otherwise, P1 / P2 nameless.
+    globalThis.document = makeDocument();
+    const { default: GameplayHUD } =
+        await import("../GameplayHUD.js");
+    const cards = Object.create(GameplayHUD.prototype);
+    cards.root = document.createElement("div");
+    cards._buildPlayers();
+    cards.panels[0].name.textContent = "You";
+    cards.panels[1].name.textContent = "rafi_88";
+    cards.setSeatAvatars([
+        { seatNumber: 1, avatar: "crown" },
+        { seatNumber: 2, avatar: null }
+    ]);
+    const drawnAndLettered =
+        cards.panels[0].avatar.innerHTML === AVATARS.crown.svg &&
+        cards.panels[1].avatar.textContent === "R" &&
+        !cards.panels[1].avatar.innerHTML;
+    cards.setSeatAvatars([]);
+    const resetToLetters =
+        cards.panels[0].avatar.textContent === "Y" &&
+        cards.panels[1].avatar.textContent === "R";
+    cards.panels[0].name.textContent = "";
+    cards.panels[1].name.textContent = "  ";
+    cards.setSeatAvatars([]);
+    const namelessSeats =
+        cards.panels[0].avatar.textContent === "P1" &&
+        cards.panels[1].avatar.textContent === "P2";
+    delete globalThis.document;
+    check("D2 the match cards draw each seat's avatar, lettered disc otherwise, P1 / P2 nameless",
         /setSeatAvatars\(players = \[\]\)/.test(hud) &&
-        /paintAvatar\(panel\.avatar, bySeat\.get\(index \+ 1\), `P\$\{index \+ 1\}`\)/.test(hud));
+        drawnAndLettered && resetToLetters && namelessSeats);
     check("D3 an online match's cards come from the roster the server sent",
         /paintSeatAvatars\(network\.matchPlayers\)/.test(main));
     check("D4 the roster carries the avatar id, pattern-checked, or none",

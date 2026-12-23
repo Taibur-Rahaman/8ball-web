@@ -436,10 +436,11 @@ section("D. wiring: views, menus, main3d");
         /viewState\.register\(\s*VIEW\.NOTIFICATIONS, notificationsView\.element\);/.test(main));
     check("D9 the lobby routes to it, opening the list",
         /if \(id === "notifications"\) \{\s*viewState\.show\(VIEW\.NOTIFICATIONS\);\s*notificationsView\.open\(\);/.test(main));
-    check("D10 the bottom menu shows on its page, and its " +
+    // Step341: chrome.json Notifications is a task page, no tab bar.
+    check("D10 no bottom menu on its page (task page), and its " +
         "BACK TO LOBBY button is hidden like the other pages",
-        /\[VIEW\.NOTIFICATIONS\]: "none"/.test(main) &&
-        /seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView, venuesView\]\)/.test(main));
+        /\[VIEW\.NOTIFICATIONS\]: null/.test(main) &&
+        /seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView\]\)/.test(main));
     // 2026-12-15: registration without mounting shipped this
     // page unreachable. Pin the mount itself.
     check("D11 main3d mounts the view into the container",

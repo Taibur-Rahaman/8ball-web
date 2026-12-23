@@ -308,6 +308,26 @@ const CSS = `
     .px.p3d-tdet__rounds .p3d-tdet__slot + .p3d-tdet__slot {
         border-top:0; border-left:1px solid rgba(237,239,232,.1); }
 }
+
+/* Step 340 Bracket board (FinalBracketP/L): grouped round
+   cards r16, 47px match rows, round-name labels, cup card;
+   P rounds stacked full width, L rounds side by side. */
+.px.p3d-tdet__rounds .p3d-tdet__node{border-radius:16px}
+.px.p3d-tdet__rounds .p3d-tdet__slot{min-height:47px}
+.px.p3d-tdet__rounds .p3d-tdet__round-name{
+  letter-spacing:.1em;color:#a9b2a2}
+.px.p3d-tdet__rounds .p3d-tdet__cup{border-radius:16px}
+.px.p3d-tdet__rounds .p3d-tdet__node{
+  animation:s340rise .35s ease both}
+@keyframes s340rise{from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}}
+@media (max-width:620px){
+  .px.p3d-tdet__rounds .p3d-tdet__slot{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  .px.p3d-tdet__rounds *{animation:none!important;
+    transition:none!important}}
+
 `;
 
 /** Injects the board's rules once per document. */

@@ -113,6 +113,31 @@ const CSS = `
   border-radius:14px; background:#0d120d; }
 .px .p3d-withdraw__title { font-size:20px; opacity:1; }
 .px .p3d-withdraw__step-n { clip-path:none; border-radius:9px; }
+/* Step340 batch5A (FinalWithdrawP/L): section labels
+   11px, amount box ~64px, preset chips one equal row,
+   main button pinned 14px above the bottom (design
+   REVIEW WITHDRAWAL y778-830 P / y328-380 L). */
+.px .p3d-withdraw__locked .p3d-withdraw__title {
+  font-size:11px; letter-spacing:.12em; opacity:.66; }
+.px .p3d-withdraw__field--amount { min-height:64px; }
+.px .p3d-withdraw__chips { display:grid; gap:8px;
+  grid-template-columns:repeat(4,minmax(0,1fr)); }
+.px .p3d-withdraw .p3d-withdraw__chip { min-height:44px;
+  padding:0 4px; text-align:center; }
+.px .p3d-withdraw__pinned { position:sticky; z-index:5;
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  min-height:52px; width:100%; border-radius:14px;
+  font-size:18px; text-transform:uppercase;
+  box-shadow:0 -12px 24px rgba(0,0,0,.45); }
+.px .p3d-withdraw { animation:p3d-withdraw-in .28s ease-out; }
+@keyframes p3d-withdraw-in { from { opacity:0;
+  transform:translateY(8px); } }
+.px .p3d-withdraw__secondary:active { transform:scale(.97); }
+.px .p3d-withdraw__secondary {
+  transition:transform .14s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .px .p3d-withdraw { animation:none; }
+  .px .p3d-withdraw__secondary { transition:none; } }
 @media (min-width:700px) {
   .px .p3d-withdraw__locked { display:grid; align-items:start;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -500,10 +525,6 @@ export default class WithdrawView {
             row.append(el("span", "", k), el("span", "", v));
             add(row);
         }
-        const submit = off(el("button",
-            "b l w p3d-withdraw__primary", "Request withdrawal"));
-        submit.type = "button";
-        add(submit);
 
         add(el("h3", "h p3d-withdraw__title", "Status"));
         const steps = el("ol", "p3d-withdraw__steps");
@@ -526,6 +547,17 @@ export default class WithdrawView {
             "You can cancel while it is under review. The money " +
             "goes straight back."));
         root.appendChild(locked);
+
+        // Step340: design REVIEW WITHDRAWAL pinned 14px
+        // above the bottom; while payouts are OFF it reads
+        // SOON and stays disabled.
+        const submit = off(el("button",
+            "b l w p3d-withdraw__primary p3d-withdraw__pinned",
+            "Review withdrawal \u00b7 SOON"));
+        submit.type = "button";
+        submit.setAttribute("data-surface",
+            "withdraw-review-soon");
+        root.appendChild(submit);
 
         const back = el("button", "b q p3d-withdraw__secondary",
             "Back to wallet");

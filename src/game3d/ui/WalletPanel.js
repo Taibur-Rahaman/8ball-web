@@ -297,6 +297,55 @@ const CSS = `
   background:linear-gradient(180deg,#161f16,#0d120d); }
 .px .p3d-wallet__limits { width:auto; min-height:44px;
   border-radius:12px; padding:0 18px; flex:none; }
+/* Step340 batch5A (claude-139 FinalWalletP/L): Available /
+   Held in matches on ONE row under the balance (design
+   y245 P), DEPOSIT SOON / WITHDRAW SOON equal 48px
+   uppercase actions, activity rows ~51px, limits row
+   title at design 14.5px. Task page: no tab bar in
+   design (chrome.json) - PAGE_OF_VIEW escalation to
+   parent; nothing here can hide the shared bar. */
+.px .p3d-wallet__balance-card { display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  column-gap:14px; row-gap:10px; align-items:start; }
+.px .p3d-wallet__balance-card > .r.sb,
+.px .p3d-wallet__balance-card > .p3d-wallet__actions,
+.px .p3d-wallet__balance-card > .p3d-wallet__reason,
+.px .p3d-wallet__balance-card > .p3d-wallet__empty {
+  grid-column:1 / -1; }
+.px .p3d-wallet__balance-card .kv { min-width:0;
+  display:flex; align-items:baseline; gap:8px;
+  justify-content:flex-start; }
+.px .p3d-wallet__balance-card .kv .t { font-size:13px;
+  white-space:nowrap; }
+.px .p3d-wallet__balance-card .kv .h { font-size:13px; }
+.px .p3d-wallet__actions { display:flex; gap:10px; }
+.px .p3d-wallet__actions .b { min-height:48px; flex:1 1 0;
+  min-width:0; padding:0 8px;
+  text-transform:uppercase; letter-spacing:.02em; }
+.px .p3d-wallet__action-label { font-size:clamp(13px,4.2vw,17px);
+  font-weight:800; white-space:nowrap; }
+.px .p3d-wallet__history .li { min-height:51px; }
+.px .p3d-wallet__filter .sg button { min-height:36px; }
+.px .p3d-wallet__limitrow .lb { font-size:14.5px;
+  font-weight:700; letter-spacing:0; text-transform:none; }
+.px .p3d-wallet { animation:p3d-wallet-in .28s ease-out; }
+@keyframes p3d-wallet-in { from { opacity:0;
+  transform:translateY(8px); } }
+.px .p3d-wallet__actions .b:active,
+.px .p3d-wallet__limits:active { transform:scale(.97); }
+.px .p3d-wallet__actions .b, .px .p3d-wallet__limits {
+  transition:transform .14s ease-out; }
+/* Sub-view open: page title already says Deposit /
+   Withdraw / Limits (design back-row), so the sub-view's
+   own duplicate heading is hidden, not removed. */
+.p3d-wallet--sub .p3d-deposit > .p3d-deposit__title,
+.p3d-wallet--sub .p3d-withdraw > .p3d-withdraw__title:first-child,
+.p3d-wallet--sub .p3d-limits > .p3d-limits__title {
+  display:none; }
+@media (prefers-reduced-motion: reduce) {
+  .px .p3d-wallet { animation:none; }
+  .px .p3d-wallet__actions .b,
+  .px .p3d-wallet__limits { transition:none; } }
 @media (min-width:700px) {
   .px .p3d-wallet { display:grid; align-items:start;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -529,6 +578,7 @@ export default class WalletPanel {
         });
         this._body.replaceChildren();
         this._deposit.mount(this._body);
+        this._setPageTitle("Deposit");
         this._syncBack();
         return this._deposit;
     }
@@ -540,6 +590,25 @@ export default class WalletPanel {
      * out, to a different place, in brighter colours - is hidden.
      * It comes back with the wallet.
      */
+    /** Step340: design back-row title follows the task
+     *  page (Wallet / Deposit / Withdraw / Limits).
+     *  protoPage returns no title handle, so query the
+     *  head's h1 guarded - fake DOMs without querySelector
+     *  simply keep the sub-view heading. */
+    _setPageTitle(text) {
+        try {
+            const head = this._page && this._page.head;
+            const h = head && typeof head.querySelector === "function"
+                ? head.querySelector("h1") : null;
+            if (h) h.textContent = text;
+            if (this.element && this.element.classList &&
+                    typeof this.element.classList.toggle === "function") {
+                this.element.classList.toggle(
+                    "p3d-wallet--sub", text !== "Wallet");
+            }
+        } catch { /* title is cosmetic; never break money UI */ }
+    }
+
     _syncBack() {
         if (!this.backButton || !this.backButton.style) {
             return;
@@ -575,6 +644,7 @@ export default class WalletPanel {
         });
         this._body.replaceChildren();
         this._limits.mount(this._body);
+        this._setPageTitle("Limits");
         this._syncBack();
         this._limits.load();
         return this._limits;
@@ -624,6 +694,7 @@ export default class WalletPanel {
         });
         this._body.replaceChildren();
         this._withdraw.mount(this._body);
+        this._setPageTitle("Withdraw");
         this._syncBack();
         return this._withdraw;
     }
@@ -879,6 +950,7 @@ export default class WalletPanel {
         this.root = root;
 
         this._ensureShell();
+        this._setPageTitle("Wallet");
         this._body.replaceChildren(root);
         if (this._page) {
             this._page.setBalances({

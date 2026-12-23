@@ -28,13 +28,15 @@ const CSS = `
 .mp-wrap{max-width:560px;margin:0 auto;padding:18px 16px 96px;
  display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .mp-head{display:flex;align-items:center;gap:12px}
-.mp-back{min-height:44px;padding:0 16px;border-radius:10px;
+.mp-back{width:46px;height:46px;min-height:46px;padding:0;border-radius:14px;
  border:1px solid #283528;background:#0E140E;color:#EEF1E8;
- font:800 14px "Barlow Condensed",sans-serif;letter-spacing:.06em;
- cursor:pointer;flex:none}
+ font:800 26px/1 "Barlow Condensed",sans-serif;
+ cursor:pointer;flex:none;display:grid;place-items:center}
+.mp-back__sr{position:absolute;width:1px;height:1px;overflow:hidden;
+ clip:rect(0 0 0 0);white-space:nowrap}
 .mp-kicker{font:800 12px "Barlow Condensed",sans-serif;
  letter-spacing:.14em;color:#A6E23A;text-transform:uppercase}
-.mp-title{font:900 30px/1.05 "Barlow Condensed",sans-serif;
+.mp-title{font:italic 900 34px/1.05 "Barlow Condensed",sans-serif;
  letter-spacing:.02em;text-transform:uppercase;margin:2px 0 0}
 .mp-sub{color:#A9B2A2;font-size:15px;line-height:1.45;margin:0}
 .mp-card{background:linear-gradient(180deg,#121A12,#0C110C);
@@ -280,10 +282,64 @@ const CSS = `
  .mp-robot{width:min(280px,52vh)}
  .mp-level{min-height:58px}
 }
+
+/* Step338 Home/play: entrance/press motion, design head,
+   spin wheel uncarded, practice hero/levels/start. */
+.mp-wrap>*{animation:mp-rise .45s cubic-bezier(.2,.8,.2,1) backwards}
+.mp-wrap>*:nth-child(2){animation-delay:.05s}
+.mp-wrap>*:nth-child(3){animation-delay:.1s}
+@keyframes mp-rise{from{opacity:0;transform:translateY(10px)}}
+.mp-btn,.mp-level,.mp-back{transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.mp-btn:active,.mp-level:active,.mp-back:active{transform:scale(.96);transition-duration:.06s}
+.mp-card.mp-spin-hero{background:none;border:0;padding:0;align-items:center;text-align:center}
+.mp-spin-hero .mp-wheel{width:min(248px,64vw)}
+.mp-spin-headline{font:italic 900 28px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.mp-spin-hero .mp-btn{width:100%;min-height:54px;border-radius:14px;font-size:22px}
+.mp-odds-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mp-odds-link{background:none;border:0;color:#C6FF5A;cursor:pointer;
+ font:800 13px "Barlow",sans-serif;padding:6px 0}
+.mp-practice-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;gap:8px;border-radius:18px}
+.mp-practice-hero .mp-robot{width:min(168px,42vw);margin:0}
+.mp-practice-words{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mp-practice-vs{font:italic 900 40px/.95 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.mp-tag--lime{background:#C6FF5A;color:#0A1205;border-color:#C6FF5A;border-radius:3px;transform:skewX(-8deg)}
+.mp-level-bars{display:flex;align-items:flex-end;gap:3px;flex:none;width:26px}
+.mp-level-bars i{display:block;width:6px;border-radius:2px;background:#3A4A3A}
+.mp-level-bars i:nth-child(1){height:8px}.mp-level-bars i:nth-child(2){height:14px}.mp-level-bars i:nth-child(3){height:20px}
+.mp-level-bars i.on{background:#C6FF5A}
+.mp-level-dot{width:22px;height:22px;border:2px solid #F7D250;border-radius:50%;
+ display:grid;place-items:center;font-size:11px;color:#C6FF5A;box-sizing:border-box}
+.mp-level--on .mp-level-dot{border-color:#C6FF5A}
+.mp-practice-levels{background:none;border:0;padding:0}
+.mp-practice-levels>.mp-kicker{text-align:center;color:#EEF1E8;font-size:20px;font-style:italic}
+.mp-practice-start{position:sticky;bottom:14px;z-index:3;min-height:56px;
+ border-radius:14px;font-size:22px;box-shadow:0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14)}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-back{width:42px;height:42px;min-height:42px}
+ .mp-title{font-size:28px}
+ .mp-spin-hero .mp-wheel{width:min(190px,48vh)}
+ .mp-practice-hero .mp-robot{width:min(150px,38vh)}
+ .mp-practice-vs{font-size:32px}
+ .mp-practice-start{position:static}
+}
 @media (prefers-reduced-motion:reduce){
  .mp-splash{transition:none}
  .mp-splash__spin{animation:none}
+ .mp-wrap>*,.mp-btn,.mp-level,.mp-back{animation:none!important;transition:none!important}
 }
+
+/* Step 339 Social (FinalIncomingP/L): DECLINE left /
+   ACCEPT wide right on one row (was stacked, decline
+   under the dock); big gold countdown; round seats. */
+.mp-incoming-actions{flex-direction:row}
+.mp-incoming-actions .mp-btn{flex:1 1 0}
+.mp-incoming-actions .mp-btn--lime{flex:1.8 1 0;order:2}
+.mp-incoming-actions .mp-btn--danger{order:1}
+.mp-count{font-size:52px;text-align:center}
+.mp-seat-ava{border-radius:50%}
+@media (prefers-reduced-motion:reduce){.mp-page *{animation:none!important;transition:none!important}}
+
 `;
 
 export function ensureStyle(doc) {
@@ -343,7 +399,10 @@ export class BasePage {
 
     _head(kicker, title, sub) {
         const head = this._el("div", "mp-head");
-        const back = this._el("button", "mp-back", "‹ Back");
+        const back = this._el("button", "mp-back");
+        back.append(this._el("span", null, "‹"),
+            this._el("span", "mp-back__sr", "Back"));
+        back.setAttribute?.("aria-label", "Back");
         back.type = "button";
         back.setAttribute?.("data-focus-key", "__back");
         back.addEventListener("click", () => {
@@ -351,9 +410,11 @@ export class BasePage {
         });
         this.backButton = back;
         const words = this._el("div");
-        words.append(
-            this._el("div", "mp-kicker", kicker),
-            this._el("h1", "mp-title", title));
+        if (kicker) {
+            words.appendChild(
+                this._el("div", "mp-kicker", kicker));
+        }
+        words.appendChild(this._el("h1", "mp-title", title));
         head.append(back, words);
         this.wrap.appendChild(head);
         if (sub) {

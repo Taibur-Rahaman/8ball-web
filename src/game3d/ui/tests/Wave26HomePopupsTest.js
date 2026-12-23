@@ -485,12 +485,12 @@ lobby.drawer.close();
     pop.open("play-setup");
     await tick();
     check("F1 play-setup lists venues + pay rows",
-        allText(pop.element).includes("Pick your table") &&
+        allText(pop.element).includes("Choose a table") &&
         allText(pop.element).includes("Winner gets") &&
         // Step 240 (A8): winner two decimals, not "1.8".
         allText(pop.element).includes("1.80 USDT") &&
         !allText(pop.element).includes("1.8 USDT"));
-    button(pop.element, "Find opponent").click();
+    button(pop.element, "Play").click();
     await tick();
     check("F2 play-setup confirm plays 1v1 room",
         played.length === 1 && played[0][0] === 1_000_000,

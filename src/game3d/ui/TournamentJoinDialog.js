@@ -251,6 +251,30 @@ const CSS = `
     .p3d-tjoin__card { width:min(440px, 94vw); border-radius:18px;
         padding:16px 14px calc(16px + env(safe-area-inset-bottom)); }
 }
+
+/* Step 340 Join sheet (FinalKnockoutJoinP/L): centred sheet
+   r20 capped 358px P / two-col feel L, kv rows in inset card,
+   JOIN 50px lime + NOT NOW/CANCEL 46px stacked, both above
+   fold; figures stay server fee/pool/seats. */
+.p3d-tjoin__card{width:min(358px,calc(100vw - 32px));
+  border-radius:20px;padding:19px;
+  max-height:calc(100dvh - 32px);overflow-y:auto;
+  animation:s340rise .3s ease both}
+.p3d-tjoin__rows{border-radius:14px;background:rgba(0,0,0,.35);
+  border:1px solid rgba(237,239,232,.09);padding:4px 13px}
+.p3d-tjoin__buttons{display:flex;flex-direction:column;gap:12px}
+.p3d-tjoin__btn{min-height:46px;border-radius:14px;width:100%}
+.p3d-tjoin__btn--confirm{min-height:50px}
+.p3d-tjoin__btn:active{transform:scale(.97)}
+@keyframes s340rise{from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:none}}
+@media (min-width:700px){
+  .p3d-tjoin__card{width:min(620px,calc(100vw - 48px))}
+}
+@media (prefers-reduced-motion:reduce){
+  .p3d-tjoin__card{animation:none!important}
+  .p3d-tjoin__btn{transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

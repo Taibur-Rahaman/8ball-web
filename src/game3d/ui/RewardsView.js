@@ -117,6 +117,35 @@ const CSS = `
     grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 
+
+/* Step 340 Rewards: NO Final artboard in claude-139 (checked
+   ZIP+geometry; nearest FinalSpin/FinalGoals) - matched to
+   their tokens/chrome: r16 green-black cards, lime CTA 50px,
+   segmented-quiet labels, capped 1060 W, 2-col L grid.
+   Spin/hourly honest SOON cards, no amounts. */
+.p3d-rewards__daily,.p3d-rewards__prize,.p3d-rewards__card,
+.p3d-rewards__soon{border-radius:16px}
+.p3d-rewards__soon{display:flex;flex-wrap:wrap;gap:8px 14px;
+  align-items:center;padding:14px 16px;margin-bottom:12px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px dashed rgba(198,255,90,.35)}
+.p3d-rewards__soon .p3d-btn{min-height:44px;border-radius:12px;
+  margin-left:auto}
+.p3d-rewards__action.p3d-btn{min-height:50px;border-radius:14px}
+.p3d-rewards__grid{grid-template-columns:minmax(0,1fr)}
+.p3d-rewards__daily,.p3d-rewards__card,.p3d-rewards__soon{
+  animation:s340rise .35s ease both}
+.p3d-rewards button:active{transform:scale(.97)}
+@keyframes s340rise{from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}}
+@media (min-width:560px){
+  .p3d-rewards__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1000px){
+  .p3d-rewards__grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){
+  .p3d-rewards *{animation:none!important;
+    transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {
@@ -217,8 +246,7 @@ export function mysteryBoxOddsText(odds) {
         .map((row) => `${labels[row.kind]} ${row.percent}%`);
 
     return parts.length > 0
-        ? `Mystery & weekly box odds: ${parts.join(" · ")}. ` +
-            "A duplicate badge or avatar becomes Coins."
+        ? `Mystery & weekly box odds: ${parts.join(" · ")}.`
         : "";
 
 }
@@ -434,6 +462,24 @@ export default class RewardsView {
         }
 
         this.element.appendChild(daily);
+
+        // Step 340: spin + hourly are not live - honest SOON,
+        // disabled, no invented amount or timer.
+        for (const [name, sub] of [
+            ["Daily spin", "The spin wheel is not open yet."],
+            ["Hourly reward", "Hourly rewards are not open yet."]
+        ]) {
+            const soon = this._el("div", "p3d-rewards__soon");
+            soon.appendChild(this._el(
+                "div", "p3d-rewards__name", name));
+            soon.appendChild(this._el(
+                "div", "p3d-rewards__sub", sub));
+            const btn = this._el(
+                "button", "p3d-btn p3d-rewards__action", "SOON");
+            btn.disabled = true;
+            soon.appendChild(btn);
+            this.element.appendChild(soon);
+        }
 
         // ---- best-shot prize ----
         if (me.bestShotPrize) {

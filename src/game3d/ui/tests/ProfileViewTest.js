@@ -545,7 +545,7 @@ section("I. Step 245 design order (backlog A5, 2026-12-21)");
 
     check("I1 sections render in design order",
         order.join(",") ===
-            "identity,season-pass,stats,tiles,last-matches",
+            "identity,season-pass,stats,tiles,last-matches,extra-stats",
         order.join(","));
 
     const text = allText(view.element);
@@ -556,10 +556,10 @@ section("I. Step 245 design order (backlog A5, 2026-12-21)");
         at("SEASON PASS") < at("STATISTICS"));
 
     check("I3 stats come before the 6 tiles",
-        at("STATISTICS") < at("INVITE FRIENDS"));
+        at("STATISTICS") < at("INVITE"));
 
     check("I4 tiles come before last matches",
-        at("SETTINGS") < at("Match history"));
+        at("SETTINGS") < at("LAST MATCHES"));
 
     check("I5 exactly the 6 design tiles, in design order",
         Object.keys(view.actionButtons).join(",") ===
@@ -568,7 +568,7 @@ section("I. Step 245 design order (backlog A5, 2026-12-21)");
 
     check("I6 featured badges + avatar picker are preserved, " +
         "below last matches",
-        at("Match history") < at("Featured badges") &&
+        at("LAST MATCHES") < at("Featured badges") &&
         at("Featured badges") < at("CHANGE AVATAR"));
 
     // Handlers survive the reorder: Season Pass card and a
@@ -606,7 +606,7 @@ section("I. Step 245 design order (backlog A5, 2026-12-21)");
     check("I9 without navigation: identity, Season Pass, " +
         "stats, last matches - and no tiles",
         order.join(",") ===
-            "identity,season-pass,stats,last-matches",
+            "identity,season-pass,stats,last-matches,extra-stats",
         order.join(","));
 }
 

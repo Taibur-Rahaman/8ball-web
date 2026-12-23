@@ -324,7 +324,18 @@ export const VENUE_SWIPE_CSS = `
   .px .dlg:has(.vs-wrap) .b.xl{min-height:48px;font-size:20px}
   .px .dlg:has(.vs-wrap) .pad{padding:10px 12px}
 }
+
+/* Step338 Choose a table: taller venue card, quieter swipe
+   pill (Sir swipe affordance kept), press motion. */
+.px .vs-card{min-height:15em;border-radius:1.8em}
+.px .vs-hint{background:rgba(7,10,7,.72);color:#C6FF5A;
+ box-shadow:none;padding:.45em 1em}
+.px .vs-arrow,.px .vs-dot{transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px .vs-arrow:active,.px .vs-dot:active{transform:scale(.94);transition-duration:.06s}
+@media (orientation:landscape) and (max-height:560px){
+ .px .vs-card{min-height:11em}}
 @media (prefers-reduced-motion:reduce){
+ .px .vs-arrow,.px .vs-dot{transition:none}
   .px .vs-track{transition:none}
   .px .vs-track.vs-nudge{animation:none}
   .px .vs-hint--anim .vs-hint-chev{animation:none}

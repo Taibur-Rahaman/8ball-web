@@ -1,11 +1,14 @@
 // ============================================================
-// VERIFY EMAIL (design 1.5) - a 6-digit code to the address
+// VERIFY EMAIL (FinalVerifyEmail P/L) - a 6-digit code
 // ============================================================
 //
-// Opens straight after sign-up ("STEP 2 OF 2") and from the
-// wallet's CONFIRM EMAIL row. Opening asks the server to send a
-// code; the server decides whether one may go yet (one a minute)
-// and the page counts down to when "Resend code" works.
+// Opens straight after sign-up and from the wallet's CONFIRM
+// EMAIL row, under the design's CONFIRM EMAIL header either way.
+// Opening asks the server to send a code; the server decides
+// whether one may go yet (one a minute) and the page counts down
+// to when "Send a new code" works. The sent line carries the
+// expiry the server enforces: 10 minutes (the board says 15;
+// server truth wins, in the board's place and words).
 //
 // Six boxes, numeric keyboard, paste of the whole code fills them
 // all, and the code is checked as soon as the sixth digit lands.
@@ -23,6 +26,226 @@ import AccountScreen, { EMAIL_RULE, maskEmail, clockText, commonProblem }
     from "./AccountScreen.js";
 
 export const DIGITS = 6;
+
+// Step 337: this page's own sheet, scoped to the verify variant
+// so the shared account frame (Login/Reset neighbours) is not
+// touched. Geometry is FinalVerifyEmailP (390x844) and
+// FinalVerifyEmailL (844x390); desktop keeps the two columns on
+// the centred card. Header and CONFIRM are non-italic in both
+// orientations, as the portrait board and the brief require.
+const VERIFY_STYLE_ID = "p3d-verify-email";
+const V = ".px.ly.pg.p3d-acct--verify";
+const VERIFY_CSS = `
+${V} {
+    background:
+        radial-gradient(90% 34% at 50% -4%,
+            rgba(255, 214, 140, 0.11), rgba(255, 214, 140, 0) 70%),
+        radial-gradient(140% 60% at 50% 112%,
+            rgba(18, 70, 46, 0.38), rgba(18, 70, 46, 0) 70%),
+        #070a07;
+    color: #eef1e8;
+}
+${V} .p3d-acct__glow { display: none; }
+${V} .p3d-acct__col {
+    max-width: 440px;
+    padding: 14px 16px 16px;
+}
+${V} .p3d-acct__head { min-height: 46px; gap: 12px; }
+${V} .p3d-acct__back {
+    width: 46px; min-width: 46px; height: 46px; min-height: 46px;
+    padding: 0; border-radius: 12px;
+    border: 1px solid #283528; background: rgba(13, 18, 13, 0.55);
+    color: #eef1e8;
+}
+${V} .p3d-acct__back svg { width: 20px; height: 20px; }
+${V} .p3d-acct__step {
+    font: normal 800 28px/34px var(--fc, 'Barlow Condensed', sans-serif);
+    letter-spacing: 0.02em; color: #eef1e8; text-transform: uppercase;
+}
+${V} .p3d-acct__hero { padding-top: 18px; gap: 6px; }
+${V} .p3d-acct__title {
+    margin: 0; align-self: stretch;
+    font: normal 800 30px/36px var(--fc, 'Barlow Condensed', sans-serif);
+    letter-spacing: 0.02em; color: #eef1e8;
+}
+${V} .p3d-acct__lead {
+    margin: 0; font-size: 14.5px; font-weight: 400;
+    line-height: 21px; color: #a9b2a2;
+}
+${V} .p3d-acct__lead b { color: #eef1e8; font-weight: 700; }
+${V} .p3d-acct__form {
+    flex: 1 0 auto; gap: 14px; padding-top: 14px;
+}
+${V} .p3d-acct__form > * { flex: none; }
+${V} .p3d-acct__otp { gap: 8px; }
+${V} .p3d-acct__digit {
+    height: 58px; border-radius: 14px;
+    border: 1px solid #283528; background: #0f150f;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+    color: #eef1e8; caret-color: #c6ff5a;
+    font: normal 800 26px/1 var(--fc, 'Barlow Condensed', sans-serif);
+    transition: border-color 0.16s ease;
+}
+${V} .p3d-acct__digit:focus {
+    outline: none; border: 1px solid #c6ff5a; background: #0f150f;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(198, 255, 90, 0.35);
+}
+${V} .p3d-acct__primary {
+    height: 52px; min-height: 52px; border-radius: 14px;
+    background: linear-gradient(180deg, #d9ff8c 0%, #c6ff5a 45%, #a6e23a 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
+        0 4px 0 #5e8a1c, 0 12px 20px rgba(198, 255, 90, 0.14);
+    color: #0a1205;
+    font: normal 800 18px/1 var(--fc, 'Barlow Condensed', sans-serif);
+    letter-spacing: 0.06em;
+}
+${V} .p3d-acct__primary:disabled {
+    filter: none; opacity: 0.55;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 0 #5e8a1c;
+}
+${V} .p3d-acct__row { height: 44px; min-height: 44px; }
+${V} .p3d-acct__wait { color: #a9b2a2; font-size: 14px; }
+${V} .p3d-acct__wait b { color: inherit; font-weight: 400; }
+${V} .p3d-acct__row .p3d-acct__link,
+${V} .p3d-verify__later {
+    min-height: 44px; padding: 0; border-radius: 0; background: none;
+    font-size: 14px; font-weight: 600; color: #c6ff5a;
+}
+${V} .p3d-acct__row > .p3d-acct__link { padding: 0 6px; }
+${V} .p3d-acct__note {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 14px 16px; border-radius: 18px;
+    border: 1px solid #283528;
+    background: linear-gradient(180deg, #161f16 0%, #0d120d 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 10px 22px rgba(0, 0, 0, 0.42);
+    font-size: 13px; line-height: 18.85px; color: #a9b2a2;
+    text-align: left;
+}
+${V} .p3d-verify__shield {
+    flex: none; width: 18px; height: 18px; margin-top: 1px;
+    display: flex; color: #8ccbff;
+}
+${V} .p3d-verify__shield svg { width: 18px; height: 18px; }
+${V} .p3d-verify__why-text { flex: 1; min-width: 0; }
+${V} .p3d-verify__why-text b { color: #eef1e8; font-weight: 700; }
+${V} .p3d-verify__footline {
+    order: 6; margin-top: auto; padding-top: 14px;
+    display: flex; flex-direction: column; align-items: stretch;
+    gap: 2px;
+}
+${V} .p3d-verify__footline .p3d-verify__later {
+    order: -1; align-self: flex-end; min-height: 36px;
+}
+${V} .p3d-verify__spam {
+    margin: 0; font-size: 12.5px; line-height: 17.5px; color: #a9b2a2;
+}
+${V} .p3d-verify__later {
+    flex: none; min-height: 40px; padding-left: 8px;
+    font-size: 13px; font-weight: 500; color: #a9b2a2;
+    white-space: nowrap;
+}
+${V} button {
+    transition: transform 0.16s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+${V} button:active:not(:disabled) {
+    transform: scale(0.96); transition-duration: 0.06s;
+}
+@keyframes p3d-verify-up {
+    from { opacity: 0; transform: translateY(14px); }
+}
+${V} .p3d-acct__head, ${V} .p3d-acct__title, ${V} .p3d-acct__lead,
+${V} .p3d-acct__otp, ${V} .p3d-acct__primary, ${V} .p3d-acct__row,
+${V} .p3d-acct__note, ${V} .p3d-verify__footline {
+    animation: p3d-verify-up 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+${V} .p3d-acct__title { animation-delay: 0.06s; }
+${V} .p3d-acct__lead { animation-delay: 0.12s; }
+${V} .p3d-acct__otp { animation-delay: 0.18s; }
+${V} .p3d-acct__primary { animation-delay: 0.24s; }
+${V} .p3d-acct__row { animation-delay: 0.3s; }
+${V} .p3d-acct__note { animation-delay: 0.36s; }
+${V} .p3d-verify__footline { animation-delay: 0.42s; }
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+    ${V} {
+        background:
+            radial-gradient(60% 50% at 50% -10%,
+                rgba(255, 214, 140, 0.11), rgba(255, 214, 140, 0) 70%),
+            radial-gradient(140% 60% at 50% 112%,
+                rgba(18, 70, 46, 0.38), rgba(18, 70, 46, 0) 70%),
+            #070a07;
+        padding: 10px 14px;
+    }
+    ${V} .p3d-acct__col {
+        width: min(816px, 100%); max-width: 816px;
+        height: 100%; min-height: 0; padding: 0;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        column-gap: 14px;
+    }
+    ${V} .p3d-acct__head { min-height: 38px; gap: 10px; }
+    ${V} .p3d-acct__back {
+        width: 38px; min-width: 38px; height: 38px; min-height: 38px;
+    }
+    ${V} .p3d-acct__step { font-size: 24px; line-height: 24px; }
+    ${V} .p3d-acct__title { margin-top: 18px; }
+    ${V} .p3d-acct__lead { margin-top: 6px; max-width: none; }
+    ${V} .p3d-acct__otp, ${V} .p3d-acct__label { margin-top: 10px; }
+    ${V} .p3d-acct__primary { margin-top: 10px; }
+    ${V} .p3d-acct__slot { margin-top: 10px; }
+    ${V} .p3d-acct__row {
+        grid-column: 2; grid-row: 2; align-self: start; margin-top: 10px;
+    }
+    ${V} .p3d-acct__note {
+        grid-column: 2; grid-row: 3 / span 2; align-self: start;
+        margin-top: 10px;
+    }
+    ${V} .p3d-verify__footline {
+        grid-column: 2; grid-row: 4 / span 2; align-self: start;
+        margin-top: 58px; padding-top: 0;
+        flex-direction: row; align-items: flex-start;
+        justify-content: space-between; gap: 12px;
+    }
+    ${V} .p3d-verify__footline .p3d-verify__later {
+        order: 0; align-self: auto; min-height: 40px; margin-top: -11px;
+    }
+    ${V} .p3d-acct__form > .p3d-acct__link {
+        grid-column: 2; grid-row: 5; justify-self: start; margin-top: 10px;
+    }
+}
+@media (min-width: 700px) and (min-aspect-ratio: 1/1)
+    and (min-height: 600px) {
+    ${V} { padding: clamp(16px, 3vh, 28px) clamp(20px, 3vw, 40px); }
+    ${V} .p3d-acct__col {
+        width: min(980px, 100%); max-width: 980px;
+        height: auto; max-height: 100%; column-gap: 48px;
+    }
+    ${V} .p3d-acct__head { min-height: 46px; }
+    ${V} .p3d-acct__back {
+        width: 46px; min-width: 46px; height: 46px; min-height: 46px;
+    }
+    ${V} .p3d-acct__step { font-size: 28px; line-height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    ${V} *, ${V} *::before, ${V} *::after {
+        animation: none !important; transition: none !important;
+    }
+}
+`;
+
+function ensureVerifyStyle(doc) {
+    if (!doc || (doc.getElementById && doc.getElementById(VERIFY_STYLE_ID))) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = VERIFY_STYLE_ID;
+    style.textContent = VERIFY_CSS;
+    (doc.head || doc.documentElement || doc.body).appendChild(style);
+}
+
+const SHIELD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+    + ' stroke-width="1.8" stroke-linejoin="round">'
+    + '<path d="M12 3l7 2.5V11c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V5.5z"/></svg>';
 
 export function codeProblem(reason, attemptsLeft) {
     switch (reason) {
@@ -69,24 +292,40 @@ export default class VerifyEmailView extends AccountScreen {
      * @param {object} [o]
      * @param {string} [o.email] - the account's address, if known
      *   (masked before it is shown)
-     * @param {boolean} [o.afterSignUp] - "STEP 2 OF 2" in the header
+     * @param {boolean} [o.afterSignUp] - opened straight after
+     *   sign-up; the header reads CONFIRM EMAIL either way, as
+     *   the design board has it
      */
     open({ email = null, afterSignUp = false } = {}) {
 
         this.close();
         this.busy = false;
         this.resendAt = 0;
+        this.afterSignUp = afterSignUp;
         this.emailMasked = email ? maskEmail(email) : null;
 
         const col = this._frame({
-            label: afterSignUp ? "STEP 2 OF 2" : "CONFIRM YOUR EMAIL",
+            label: "CONFIRM EMAIL",
             back: () => this.later(),
             backLabel: "Do this later",
             variant: "verify"
         });
+        ensureVerifyStyle(this.doc);
         this.colEl = col;
 
-        const hero = this._hero("mail", "CHECK YOUR EMAIL");
+        // The design's back is a square icon-only button; the
+        // shared frame adds a "Back" word beside the arrow.
+        const backButton = col.children[0] && col.children[0].children[0];
+        if (backButton) {
+            for (const child of [...backButton.children]) {
+                if (child.tagName === "SPAN" &&
+                    String(child.textContent || "").trim() === "Back") {
+                    backButton.removeChild(child);
+                }
+            }
+        }
+
+        const hero = this._hero(null, "CHECK YOUR EMAIL");
         this.leadEl = this._lead("Sending a 6-digit code to ",
             this.emailMasked || "your email", "…");
         hero.appendChild(this.leadEl);
@@ -95,12 +334,6 @@ export default class VerifyEmailView extends AccountScreen {
         this.formEl = this._el("div",
             "p3d-acct__form p3d-acct__form--verify");
         col.appendChild(this.formEl);
-
-        const foot = this._el("div", "p3d-acct__foot");
-        this.laterButton = this._button("p3d-acct__link p3d-acct__link--quiet",
-            "Do this later", () => this.later());
-        foot.appendChild(this.laterButton);
-        col.appendChild(foot);
 
         this._buildCodeForm();
         this._mount();
@@ -157,8 +390,29 @@ export default class VerifyEmailView extends AccountScreen {
         this.statusEl.style.display = "none";
         form.appendChild(this.statusEl);
 
-        form.appendChild(this._el("p", "p3d-acct__note",
-            "Why we ask. Withdrawals go only to accounts with a confirmed email, so a code we send there is how you prove the account is yours. No email? Check spam, or the Promotions tab in Gmail. The code expires after 10 minutes."));
+        const why = this._el("div", "p3d-acct__note p3d-verify__why");
+        const shield = this._el("span", "p3d-verify__shield");
+        shield.setAttribute("aria-hidden", "true");
+        shield.innerHTML = SHIELD_SVG;
+        const whyText = this._el("span", "p3d-verify__why-text");
+        whyText.append(this._el("b", null, "Why we ask."),
+            this.doc.createTextNode
+                ? this.doc.createTextNode(" Withdrawals go only to accounts with a confirmed email, so a code we send there is how you prove the account is yours.")
+                : this._el("span", null, " Withdrawals go only to accounts with a confirmed email, so a code we send there is how you prove the account is yours."));
+        why.append(shield, whyText);
+        form.appendChild(why);
+
+        // Footer: the spam hint on the design's bottom line, and
+        // "Do this later" kept as the quiet secondary beside it -
+        // confirming is only needed before a withdrawal.
+        const footline = this._el("div", "p3d-verify__footline");
+        footline.appendChild(this._el("p", "p3d-verify__spam",
+            "No email? Check spam, or the Promotions tab in Gmail."));
+        this.laterButton = this._button(
+            "p3d-acct__link p3d-acct__link--quiet p3d-verify__later",
+            "Do this later", () => this.later());
+        footline.appendChild(this.laterButton);
+        form.appendChild(footline);
 
         this.mode = "code";
         this._refreshButtons();
@@ -269,7 +523,10 @@ export default class VerifyEmailView extends AccountScreen {
 
     _sentTo(masked) {
         if (masked) this.emailMasked = masked;
-        this._setLead(this.leadEl, "We sent a 6-digit code to ", this.emailMasked || "your email");
+        // The expiry rides in the sent line, where the design
+        // puts it - at the server's 10 minutes, not the board's 15.
+        this._setLead(this.leadEl, "We sent a 6-digit code to ",
+            this.emailMasked || "your email", ". It works for 10 minutes.");
     }
 
     async requestCode() {
@@ -430,10 +687,13 @@ export default class VerifyEmailView extends AccountScreen {
 
         if (r && r.ok) {
             this._buildCodeForm();
-            this._sentTo(r.emailMasked);
             if (r.codeSent) {
+                this._sentTo(r.emailMasked);
                 this._status(this.statusEl, "ok", `Code sent to ${r.emailMasked}.`);
             } else if (r.mailUnavailable) {
+                this.emailMasked = r.emailMasked || this.emailMasked;
+                this._setLead(this.leadEl, "Your email is now ",
+                    this.emailMasked, ".");
                 this._status(this.statusEl, "bad", codeProblem("MAIL_UNAVAILABLE"));
             } else {
                 this._setLead(this.leadEl, "Your email is now ", r.emailMasked, ".");
@@ -465,7 +725,7 @@ export default class VerifyEmailView extends AccountScreen {
         const col = this.colEl;
         col.replaceChildren();
 
-        const hero = this._hero("check", "EMAIL CONFIRMED");
+        const hero = this._hero(null, "EMAIL CONFIRMED");
         hero.appendChild(this._lead("Thanks. ",
             this.emailMasked || "Your email", " is confirmed on your account."));
         col.appendChild(hero);

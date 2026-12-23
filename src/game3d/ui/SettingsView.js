@@ -215,6 +215,13 @@ const CSS = `
     grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
 }
 
+/* Step341 Settings: r16 grouped cards, 56px rows, entrance. */
+@keyframes p3d341-set-in { from { opacity:0; transform:translateY(8px); } }
+.p3d-settings__row { min-height:56px; animation:p3d341-set-in .22s ease both; }
+.p3d-settings__segment { border-radius:14px; }
+.p3d-settings__segment button[aria-pressed="true"] { background:#c6ff5a; color:#0b0f05; opacity:1; }
+@media (prefers-reduced-motion: reduce) { .p3d-settings__row { animation:none !important; } }
+
 `;
 
 function ensureStyle(doc) {

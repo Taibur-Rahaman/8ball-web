@@ -439,6 +439,40 @@ const CSS = `
     .px.p3d-tdet .p3d-tdet__list-row { min-height:38px;
         padding:5px 10px; }
 }
+
+/* Step 340 Bracket (FinalBracketP/L): task page, no tab bar
+   in design (chrome escalation); ready card r16 with PLAY
+   right, round labels quiet/lime, grouped match rows 47px
+   with DONE/READY/PLAYING/WAITING pills, footer note clear
+   of fold; L two columns (hero+quarters | semis+final). */
+.px.p3d-tdet .p3d-tdet__you{border-radius:16px}
+.px.p3d-tdet .p3d-tdet__you .b{min-height:44px;
+  border-radius:14px}
+.px.p3d-tdet .p3d-tdet__list-row{min-height:47px;
+  border-radius:0;border:0;
+  border-bottom:1px solid rgba(237,239,232,.07);
+  background:transparent;padding:8px 13px}
+.px.p3d-tdet .p3d-tdet__list .lst{border-radius:16px;
+  background:#10160f;border:1px solid rgba(237,239,232,.1);
+  overflow:hidden;gap:0}
+.px.p3d-tdet .p3d-tdet__list-row:last-child{border-bottom:0}
+.px.p3d-tdet .p3d-tdet__list-row .tg{height:22px;
+  border-radius:8px}
+.px.p3d-tdet .pbd{padding-bottom:
+  calc(24px + env(safe-area-inset-bottom,0px))}
+.px.p3d-tdet .p3d-tdet__you,.px.p3d-tdet .p3d-tdet__list-row{
+  animation:s340rise .35s ease both}
+.px.p3d-tdet button:active{transform:scale(.97)}
+@keyframes s340rise{from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}}
+@media (min-width:700px) and (max-height:560px){
+  .px.p3d-tdet .p3d-tdet__list-row{min-height:42px}
+  .px.p3d-tdet .pbd{padding-bottom:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .px.p3d-tdet *{animation:none!important;
+    transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

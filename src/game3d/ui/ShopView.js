@@ -85,6 +85,27 @@ const CSS = `
     font-size:12px; border-radius:9px; clip-path:none; }
 .px.b328-shop .lst .li { min-height:48px; padding:7px 10px;
     border-radius:12px; background:#141b11; font-size:13px; }
+/* Step340 batch5A (FinalCues/FinalAvatars P/L): section
+   labels 11px, avatar tile name 11.5px / state 11px
+   (design), hero row taller, BUY-SOON 44px, entrance /
+   press motion. Task pages in design (no tab bar) -
+   PAGE_OF_VIEW escalation to parent. */
+.px.b328-shop .sec .h { font-size:11px; letter-spacing:.12em; }
+.px.b328-shop .pn > .gd2 .t { font-size:11.5px; font-weight:700; }
+.px.b328-shop .pn > .gd2 .tg { font-size:11px; }
+.px.b328-shop .pn > .cut.on { min-height:96px; }
+.px.b328-shop .pn > .cut.pad.r .b.s { min-height:44px; }
+.px.b328-shop .pbd { animation:p3d-shop-in .28s ease-out; }
+@keyframes p3d-shop-in { from { opacity:0;
+    transform:translateY(8px); } }
+.px.b328-shop .pn > .gd2 > .cut:active,
+.px.b328-shop .pn .b.s:active { transform:scale(.96); }
+.px.b328-shop .pn > .gd2 > .cut, .px.b328-shop .pn .b.s {
+    transition:transform .14s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    .px.b328-shop .pbd { animation:none; }
+    .px.b328-shop .pn > .gd2 > .cut,
+    .px.b328-shop .pn .b.s { transition:none; } }
 @media (min-width:700px) {
     .px.b328-shop .pbd { width:100%; max-width:980px;
         margin-inline:auto; padding:14px 18px 32px; }
@@ -226,6 +247,7 @@ export default class ShopView {
         });
 
         this.rows = {};
+        this.setTab(0);
         this._renderCues();
         this._renderSkins();
         this._renderBadges();
@@ -240,6 +262,20 @@ export default class ShopView {
         if (index < 0 || index >= TABS.length) return;
         this.tab = index;
         this._page.setTab(index);
+        // Step340: design titles are Cues / Avatars (task
+        // pages), not a generic Shop; Skins/Badges have no
+        // design screen and keep Shop. Guarded query -
+        // protoPage returns no title handle.
+        try {
+            const head = this._page && this._page.head;
+            const h = head &&
+                typeof head.querySelector === "function"
+                ? head.querySelector("h1") : null;
+            if (h) {
+                h.textContent = index === 0 ? "Cues"
+                    : index === 3 ? "Avatars" : "Shop";
+            }
+        } catch { /* cosmetic only */ }
         this.panes.forEach((pane, i) => {
             pane.className = `pn c${i === index ? " on" : ""}`;
         });
