@@ -65,6 +65,11 @@ import {
     userRoom,
     announceNotification
 } from "./net/notificationNotifier.js";
+import {
+    VOID_DETAIL_EVENT,
+    readVoidDetail,
+    sendVoidDetails
+} from "./net/voidDetail.js";
 import ChatService, { PostgresChatStore } from "./services/ChatService.js";
 import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck } from "./net/chatNotifier.js";
 import { registerChatSocket } from "./socket/chatSocket.js";
@@ -1610,6 +1615,38 @@ function emitToMatch(matchId, event, payload) {
     if (SNAPSHOT_AFTER.has(event)) {
         captureWatcherSnapshot(matchId);
     }
+
+}
+
+/**
+ * Step 349: a voided match's PRIVATE figures. The room event
+ * above never carries money (watchers hear it); instead each
+ * seated player is sent only their own entryReturnedUnits /
+ * balanceUnits on their own user:<id> room - the
+ * notificationNotifier pattern - read from the committed
+ * refund rows (net/voidDetail.js). Best-effort and
+ * fire-and-forget: the refund is already durable, a failed
+ * detail only leaves the card's figure rows empty, and no
+ * figure is ever logged.
+ */
+function sendPrivateVoidDetails(matchId) {
+
+    sendVoidDetails({
+        db: pgPool,
+        matchId,
+        emitToUser: (userId, payload) =>
+            io.to(userRoom(userId))
+                .emit(VOID_DETAIL_EVENT, payload),
+        onError: (userId, error) => console.error(
+            "[void] private detail failed for " +
+            `match=${matchId} user=${userId}: ${error.message}`)
+    }).catch((error) => {
+
+        console.error(
+            "[void] private details failed for " +
+            `match=${matchId}: ${error.message}`);
+
+    });
 
 }
 
@@ -3449,6 +3486,14 @@ const matchAbandonment = new MatchAbandonmentService({
         paidGameSessions.delete(matchId);
         forgetMatchTurnStamps(matchId);
 
+        // Step 349: each seated player privately gets their
+        // OWN returned entry / balance (user:<id> room only,
+        // never this room, never watchers). Both-abandoned
+        // players are usually offline and miss it - the
+        // reconnect path in reportTerminalOutcome re-sends
+        // the same detail to that player's own socket.
+        sendPrivateVoidDetails(matchId);
+
     },
 
     // ---- TOURNAMENT CANCELLATION (P1F-81 + Wave 19) ----
@@ -3672,6 +3717,29 @@ async function reportTerminalOutcome(socket, matchId) {
                 matchId,
                 reason: "BOTH_PLAYERS_ABANDONED"
             });
+
+            // Step 349: this socket's player is a verified
+            // participant (the JOIN above), so their OWN
+            // returned entry / balance may follow on this
+            // socket only - never the room, never a watcher.
+            // Best-effort: a failed read leaves the card
+            // without figure rows, exactly as before.
+            try {
+
+                const detail = await readVoidDetail(
+                    pgPool, matchId, socket.data.userId);
+
+                if (detail) {
+                    socket.emit(VOID_DETAIL_EVENT, detail);
+                }
+
+            } catch (error) {
+
+                console.error(
+                    "[void] private detail failed for " +
+                    `match=${matchId}: ${error.message}`);
+
+            }
 
             return;
 

@@ -250,6 +250,38 @@ check("accepts() still refuses void payloads",
         view.showVoid({}) === false);
     check("main wires seated void to card",
         main.includes("matchResultView.showVoid(payload)"));
+    // Step 349: private detail fills rows, either order.
+    check("detail after void fills entry/balance rows",
+        view.showVoid({ matchId: "m2",
+            reason: "BOTH_PLAYERS_ABANDONED" }) === true &&
+        !allText(view.element).includes("USDT") &&
+        view.applyVoidDetail({ matchId: "m2",
+            entryReturnedUnits: 1000000,
+            balanceUnits: 12400000 }) === true &&
+        allText(view.element).includes("Returned, 1 USDT") &&
+        allText(view.element).includes("12.4 USDT"));
+    check("detail before void merges into the card",
+        view.applyVoidDetail({ matchId: "m3",
+            entryReturnedUnits: 2000000,
+            balanceUnits: 3000000 }) === false &&
+        view.showVoid({ matchId: "m3",
+            reason: "BOTH_PLAYERS_ABANDONED" }) === true &&
+        allText(view.element).includes("Returned, 2 USDT") &&
+        allText(view.element).includes("3 USDT"));
+    check("foreign-match detail never paints this card",
+        view.applyVoidDetail({ matchId: "other",
+            entryReturnedUnits: 9000000,
+            balanceUnits: 9000000 }) === false &&
+        !allText(view.element).includes("9 USDT"));
+    check("detail with no honest figure is refused",
+        view.applyVoidDetail({ matchId: "m3" }) === false &&
+        view.applyVoidDetail({ matchId: "m3",
+            entryReturnedUnits: -1,
+            balanceUnits: 1.5 }) === false);
+    check("main wires private detail, spectator-guarded",
+        main.includes(
+            'network.socket.on("pool:matchVoidedDetail"') &&
+        main.includes("applyVoidDetail(payload)"));
 }
 
 // ---- Replay restyle + auth finding ----

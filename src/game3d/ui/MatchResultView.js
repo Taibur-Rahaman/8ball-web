@@ -632,6 +632,15 @@ export default class MatchResultView {
         this.payload = null;
         this.won = false;
 
+        // Step 349: the private void detail
+        // (pool:matchVoidedDetail - own figures only) may
+        // arrive before or after the room void event.
+        // _voidMatchId names the void card currently shown;
+        // _pendingVoidDetail holds a detail that arrived
+        // first, merged by showVoid() for the same match.
+        this._voidMatchId = null;
+        this._pendingVoidDetail = null;
+
         /** Called when the coin shower starts; the app plays its sound. */
         this.onCoins = typeof options.onCoins === "function"
             ? options.onCoins : null;
@@ -816,6 +825,7 @@ export default class MatchResultView {
         }
 
         this.payload = payload;
+        this._voidMatchId = null;
 
         // What PLAY AGAIN replays, asked fresh for every card.
         if (typeof this.playAgainInfoSource === "function") {
@@ -849,14 +859,24 @@ export default class MatchResultView {
      * Step345 FinalVoid: MATCH CANCELLED card for a seated
      * player. Separate from show()/accepts() - a void has
      * no winner and no settlement, and the money gate must
-     * keep refusing it. Server values only: the void emit
-     * carries { matchId, reason }; entry/fee/balance rows
-     * render only when a future payload actually sends
-     * those figures, never derived here.
+     * keep refusing it. Server values only: the room void
+     * emit carries { matchId, reason } and never figures
+     * (watchers hear it); entry/balance rows render only
+     * from the private pool:matchVoidedDetail (Step 349,
+     * own figures only), merged here when it arrived first
+     * or by applyVoidDetail() when it arrives after.
      */
     showVoid(payload) {
         if (!payload || !payload.matchId) return false;
+        if (this._pendingVoidDetail &&
+            this._pendingVoidDetail.matchId ===
+                payload.matchId) {
+            payload = { ...payload,
+                ...this._pendingVoidDetail };
+            this._pendingVoidDetail = null;
+        }
         this.payload = payload;
+        this._voidMatchId = payload.matchId;
         this.won = false;
         this.pending = false;
         this._clearBody();
@@ -939,6 +959,45 @@ export default class MatchResultView {
         wrap.appendChild(row);
         this.bodyEl.appendChild(wrap);
         return true;
+    }
+
+    /**
+     * Step 349: the private void detail - this player's own
+     * entryReturnedUnits / balanceUnits, sent only to them.
+     * Only those two figures are read; anything else in the
+     * payload is ignored. If the void card for this match
+     * is showing, it re-renders with the rows; if the room
+     * event has not arrived yet, the detail is held for
+     * showVoid() to merge. It never shows the card by
+     * itself and never touches a settled result.
+     *
+     * @returns {boolean} true when the showing card was
+     *   updated; false when held for showVoid() or refused.
+     */
+    applyVoidDetail(detail) {
+        if (!detail || !detail.matchId) return false;
+        const clean = { matchId: detail.matchId };
+        if (Number.isSafeInteger(detail.entryReturnedUnits) &&
+            detail.entryReturnedUnits > 0) {
+            clean.entryReturnedUnits =
+                detail.entryReturnedUnits;
+        }
+        if (Number.isSafeInteger(detail.balanceUnits) &&
+            detail.balanceUnits >= 0) {
+            clean.balanceUnits = detail.balanceUnits;
+        }
+        if (!("entryReturnedUnits" in clean) &&
+            !("balanceUnits" in clean)) {
+            return false;
+        }
+        if (this._voidMatchId === detail.matchId &&
+            this.payload &&
+            this.payload.matchId === detail.matchId) {
+            return this.showVoid(
+                { ...this.payload, ...clean });
+        }
+        this._pendingVoidDetail = clean;
+        return false;
     }
 
     /** Where result content lands (the Win/Lose pane). */

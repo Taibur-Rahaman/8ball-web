@@ -2409,6 +2409,21 @@ function bindTerminalReturn() {
 
     });
 
+    // Step 349: the private void detail - this player's own
+    // returned entry / balance, sent only to them (never
+    // the match room, never watchers). It only fills the
+    // card's figure rows, before or after the room event;
+    // it never shows the card by itself.
+    network.socket.on("pool:matchVoidedDetail", (payload) => {
+
+        if (watching || !matchResultView) {
+            return;
+        }
+
+        matchResultView.applyVoidDetail(payload);
+
+    });
+
     // WATCHING: the server's two answers to spectate:join.
     network.socket.on("spectate:joined", (payload) => {
         beginWatching(payload);

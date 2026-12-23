@@ -232,7 +232,11 @@ const STRIPPED_KEYS = new Set([
     "platformFee", "entryFee", "entryFeeUnits", "potAmount",
     "pot", "balance", "payout", "progression",
     "bestShotImageUrl", "username", "socketId", "email",
-    "tournamentId"
+    "tournamentId",
+    // Step 349 void figures: private per-player detail only
+    // (pool:matchVoidedDetail, never a watcher event); stripped
+    // here too so no future room payload can leak them.
+    "entryReturnedUnits", "balanceUnits"
 ]);
 
 function stripDeep(value) {
