@@ -93,7 +93,9 @@ check("C3 it cannot reach the wallet or the network", !/fetch\(|WalletClient|soc
 console.log("D. the fee is said where the prize is");
 check("D1 every mode card says the fee", /`of your entry · after \$\{platformFeePercentText\(\)\} fee`/.test(lobby));
 check("D2 every venue card's prize label says the fee", /`WINNER GETS · AFTER \$\{platformFeePercentText\(\)\} FEE`/.test(lobby));
-check("D3 the searching card names the prize after the fee", /"Winner gets"/.test(venues) && /modePrizeUnits\(tier\.entryFeeUnits, n\)/.test(venues) && /after the \$\{platformFeePercentText\(\)\} fee/.test(venues));
+// RE-BASELINED Step357b: strip labels are ENTRY/POT/
+// WINNER GETS, prize still modePrizeUnits after the fee.
+check("D3 the searching card names the prize after the fee", /col\("WINNER GETS"/.test(venues) && /col\("ENTRY"/.test(venues) && /col\("POT"/.test(venues) && /modePrizeUnits\(tier\.entryFeeUnits, n\)/.test(venues) && /after the \$\{platformFeePercentText\(\)\} fee/.test(venues));
 check("D4 1.8x is still what a 2-player pot leaves", modeWinnerMultiple(2) === "1.8×");
 check("D5 the lobby has the FAIR PLAY link and main3d opens the page", /"p3d-lobby__fair", "FAIR PLAY ›"/.test(lobby) && /onFairPlay: \(\) => \{ fairPlay\.open\(\); \}/.test(main));
 

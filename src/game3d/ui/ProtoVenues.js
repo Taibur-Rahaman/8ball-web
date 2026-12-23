@@ -320,6 +320,28 @@ const MM_CSS = `
  .p3d-mm[data-found="1"] .p3d-mm-breaking{grid-column:2;grid-row:6}
 }
 
+/* Step357 pixel round3 (FinalVsP/L): player/money cards
+   full width (were centred narrow), money left-aligned
+   design columns, hello chips pill+left, fairline with
+   shield tick, stage status sr-only on Vs (design has
+   no status line; aria-live kept). */
+.px.p3d-mm[data-found="1"] .pbd{align-items:stretch}
+.px.p3d-mm .p3d-mm-player{width:100%;box-sizing:border-box}
+.px.p3d-mm .p3d-mm-strip{width:100%;box-sizing:border-box;text-align:left}
+.px.p3d-mm .p3d-mm-col{align-items:flex-start;text-align:left}
+.px.p3d-mm .p3d-mm-amt{color:var(--tx)}
+.px.p3d-mm .p3d-mm-col:last-child .p3d-mm-amt{color:#f7d250}
+.px.p3d-mm[data-found="1"] .p3d-mm-status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.px.p3d-mm .p3d-mm-fairline{text-align:left;padding-left:26px;position:relative}
+.px.p3d-mm .p3d-mm-fairline::before{content:"✓";position:absolute;left:2px;color:#c6ff5a;font-weight:900}
+.px.p3d-mm .p3d-mm-hello{align-items:flex-start;text-align:left}
+.px.p3d-mm .p3d-mm-hellochips{justify-content:flex-start}
+.px.p3d-mm .p3d-mm-hellochip{border:1px solid rgba(237,239,232,.3);background:#141b11;flex:none}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm[data-found="1"] .p3d-mm-hello{align-items:center}
+ .px.p3d-mm[data-found="1"] .p3d-mm-hellochips{justify-content:center}
+}
+
 `;
 function ensureMmStyle(doc) {
     if (!doc || !doc.head ||

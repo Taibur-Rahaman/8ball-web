@@ -599,6 +599,24 @@ const CSS = `
  .ms-screen-lounge .ms-wrap{max-width:980px}
 }
 
+/* Step357 pixel round3 (FinalLoungeP/L): chevron-only
+   back, seats lower with 8-ball centre, waiting card,
+   hello label sr-only, Back dark left / Cancel right. */
+.ms-screen-lounge .ms-back{font-size:0!important}
+.ms-screen-lounge .ms-back::before{content:"\u2039";font-size:28px;line-height:1}
+.ms-screen-lounge .ms-grid>.ms-card--lime{margin-top:26px}
+.ms-screen-lounge .ms-vs{width:54px;height:54px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3f3a,#050605 72%);border:1px solid #3a4a33;display:grid;place-items:center;color:#eef1e8;font-size:20px}
+.ms-screen-lounge .ms-lounge-waiting{order:3;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid #283528;border-radius:16px;padding:13px 15px;text-align:left}
+.ms-screen-lounge .ms-lounge-waiting .ms-row{padding:0}
+.ms-screen-lounge .ms-lounge-waiting .ms-note{margin:4px 0 0}
+.ms-screen-lounge .ms-lounge-waiting:empty{display:none}
+.ms-screen-lounge .ms-lounge-hello .ms-kicker{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ms-screen-lounge .ms-actions .ms-btn--lime{order:-1;background:#141b11;border:1px solid #283528;color:#eef1e8}
+.ms-screen-lounge .ms-actions .ms-btn--danger{background:rgba(255,122,122,.08);border:1px solid rgba(255,122,122,.5);color:#ff9a9a}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-lounge .ms-grid>.ms-card--lime{margin-top:0}
+}
+
 `;
 
 export function ensureStyle(doc) {

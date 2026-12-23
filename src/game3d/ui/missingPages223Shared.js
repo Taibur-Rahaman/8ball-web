@@ -701,6 +701,20 @@ const CSS = `
  .mp-wrap:has(>.mp-topbar){max-width:880px}
 }
 
+/* Step357 pixel round3 (FinalWaiting/FinalIncoming):
+   uppercase title, filled gold/lime discs, circled
+   checks, sentence-case ratings, dark DECLINE left. */
+.mp-wrap:has(>.mp-topbar) .mp-title{text-transform:uppercase;font-family:"Barlow Condensed",sans-serif;letter-spacing:.02em}
+.mp-waiting-ava{background:radial-gradient(circle at 35% 30%,#ffe98a,#f7d250 70%);color:#0b0f05;border:2px solid rgba(255,255,255,.7)}
+.mp-waiting-row .mp-check{width:26px;height:26px;flex:none;border:1.5px solid #c6ff5a;border-radius:50%;display:grid;place-items:center;font-size:13px;margin-top:2px}
+.mp-waiting-sub{text-transform:none}
+.mp-incoming-seats .mp-seat-ava{background:radial-gradient(circle at 35% 30%,#e4ff9a,#c6ff5a 72%);color:#0b0f05;border:2px solid rgba(255,255,255,.7)}
+.mp-incoming-seats .mp-seat:last-child .mp-seat-ava{background:radial-gradient(circle at 35% 30%,#ffe98a,#f7d250 70%)}
+.mp-incoming-seats .mp-seat-sub{text-transform:none;letter-spacing:0;font-size:12.5px}
+.mp-incoming-actions .mp-btn--danger{order:-1;background:#141b11;border:1px solid #283528;color:#eef1e8}
+.mp-bal{padding:0 8px 0 15px}
+.mp-bal::after{content:"+";width:30px;height:30px;margin-left:8px;border:1.5px solid #8a7428;border-radius:50%;display:grid;place-items:center;color:#f7d250;font-size:18px}
+
 `;
 
 export function ensureStyle(doc) {

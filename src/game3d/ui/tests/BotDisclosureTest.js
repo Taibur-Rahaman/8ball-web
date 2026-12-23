@@ -203,9 +203,13 @@ console.log("\n  -- B. the searching screen: no disclosure, no level --");
     check("B4 no disclosure constant exists in shared/constants",
         !fs.existsSync(path.join(HERE, "../../../../shared/constants/BotDisclosure.js")));
 
-    check("B5 a practice search shows no stake and no prize, not an entry/winner line",
-        /Free practice · no stake, no prize/.test(venues) &&
-        /tier\.entryFeeUnits === 0/.test(venues));
+    // RE-BASELINED Step357b: copy is "no entry, no prize"
+    // and the money strip is gated on paid (entry > 0), so
+    // a free search renders no ENTRY/POT/WINNER strip.
+    check("B5 a practice search shows no entry and no prize, not an entry/winner line",
+        /Free practice — no entry, no prize/.test(venues) &&
+        /const paid = tier && tier\.entryFeeUnits > 0/.test(venues) &&
+        /if \(tier && paid\)/.test(venues));
 
     check("B6 AppShell shows NO server disclosure on matchmaking:joined",
         !/payload\.disclosure|setDisclosure/.test(shell));
@@ -273,7 +277,7 @@ console.log("\n  -- D. no player-visible string is ever labelled BOT --");
 
     const visible = [
         ["the queue button", "PLAY PRACTICE ONLINE"],
-        ["the searching fee line", "Free practice · no stake, no prize"],
+        ["the searching fee line", "Free practice — no entry, no prize"],
         ["the table tag", botMatchTag("MEDIUM")],
         ["the bot's username", identity.username],
         ["the bot's bio", identity.profile.bio],

@@ -422,6 +422,27 @@ const CSS = `
  .px.b328-ko .pt{padding-inline:clamp(16px,3vw,48px)}
 }
 
+/* Step357 pixel round3 (FinalKnockoutsP/L): art card and
+   entry panel separate (was one tall card), title centred
+   on back row (y91), tabs sentence case, MY BRACKET in
+   head row when entered, seated line, L meta no overlap. */
+.px.b328-ko .pt{align-items:center}
+.px.b328-ko .b328-ko__mine{margin-left:auto}
+.px.b328-ko .p3d-tour__card--featured{background:none;border:0;padding:0;box-shadow:none;clip-path:none}
+.px.b328-ko .p3d-tour__card--featured::before{display:none}
+.px.b328-ko .b328-ko__art{border:1px solid #3a4a33}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__meta{margin-top:14px;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid #283528;border-bottom:0;border-radius:20px 20px 0 0;padding:14px 15px 4px;grid-template-columns:1fr 1fr;row-gap:8px}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(4){display:none}
+.px.b328-ko .b328-ko__seated{height:6px;border-radius:3px;background:rgba(237,239,232,.14);overflow:hidden;margin:0 15px;background:#0d120d;border:1px solid #283528;border-top:0;border-bottom:0;padding:8px 15px 0}
+.px.b328-ko .b328-ko__seatedline{background:#0d120d;border:1px solid #283528;border-top:0;border-radius:0 0 20px 20px;padding:6px 15px 13px;font:600 12.5px var(--fb);color:var(--mu)}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{padding:12px 0 0;background:none}
+.px.b328-ko .p3d-tour__join{flex:1 1 auto}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta{grid-template-columns:1fr 1fr}
+ .px.b328-ko .p3d-tour__value{font-size:17px;white-space:nowrap}
+ .px.b328-ko .b328-ko__layout{gap:14px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -634,9 +655,10 @@ export default class TournamentLobbyView {
                 this.onBack();
             }
         });
+        this.koMineEl = el("span", "b328-ko__mineslot");
         head.append(this.backButton,
             el("h1", "h p3d-tour__title", "Knockouts"),
-            el("span", "f1"), this._walletPill());
+            this.koMineEl, this._walletPill());
 
         this.status = el("div", "p3d-tour__status", "");
         this.status.setAttribute?.("aria-live", "polite");
@@ -654,9 +676,9 @@ export default class TournamentLobbyView {
         const body = el("div", "pbd");
         body.append(
             el("div", "t sm m b328-ko__intro",
-                "Win every round to take the prize pool. " +
-                "Seats show only paid players; an unfilled " +
-                "knockout refunds every entry in full."),
+                "Win every round and take the prize pool. " +
+                "An unfilled knockout refunds every entry " +
+                "in full."),
             this.status, this.koTabsEl, this.koLayoutEl);
         this.card.append(head, body);
         this.element.appendChild(this.card);
@@ -927,7 +949,7 @@ export default class TournamentLobbyView {
             const tab = el("button",
                 "b328-ko__tab" +
                 (this._koSize === size ? " on" : ""),
-                `${size} PLAYERS`);
+                `${size} players`);
             tab.type = "button";
             tab.setAttribute?.("aria-pressed",
                 this._koSize === size ? "true" : "false");
@@ -940,6 +962,7 @@ export default class TournamentLobbyView {
         }
         const mine = this.tournaments.find(
             (t) => t.you && t.you.registered);
+        if (this.koMineEl) this.koMineEl.replaceChildren();
         if (mine) {
             const pill = el("button", "b328-ko__mine",
                 "MY BRACKET");
@@ -949,7 +972,7 @@ export default class TournamentLobbyView {
                     this.onOpen(mine.id);
                 }
             });
-            this.koTabsEl.appendChild(pill);
+            (this.koMineEl || this.koTabsEl).appendChild(pill);
         }
     }
 
@@ -1088,13 +1111,13 @@ export default class TournamentLobbyView {
         meta.appendChild(cell(
             "ENTRY",
             tournament.entryFeeUnits
-                ? formatUsdt(tournament.entryFeeUnits, { fixed2: true })
+                ? formatUsdt(tournament.entryFeeUnits)
                 : "FREE"
         ));
 
         meta.appendChild(cell(
             "PRIZE POOL",
-            formatUsdt(tournament.prizePoolUnits || 0, { fixed2: true }),
+            formatUsdt(tournament.prizePoolUnits || 0),
             true
         ));
 
@@ -1125,6 +1148,12 @@ export default class TournamentLobbyView {
                 ? `${Math.round(seated / max * 100)}%` : "0%";
             bar.appendChild(fill);
             card.appendChild(bar);
+            const left = max - seated;
+            card.appendChild(el("div", "b328-ko__seatedline",
+                left <= 0 ? "Full — the bracket is set."
+                : left === 1
+                    ? "One more player and it starts."
+                    : `${left} more players and it starts.`));
         }
 
         const actions = el("div", "r wr p3d-tour__actions");

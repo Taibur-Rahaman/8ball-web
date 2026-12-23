@@ -341,6 +341,30 @@ const CSS = `
  .px.b328-chal .pt{padding-inline:clamp(16px,3vw,48px)}
 }
 
+/* Step357 pixel round3 (FinalChallengesP/L): no back
+   (tab page), filled discs, flow cards disc+name/meta+
+   timer, open rows entry/win right + dark PLAY, slim
+   compose form. */
+.px.b328-chal .pt button.bk{display:none!important}
+.px.b328-chal .pt{padding-left:16px}
+.px.b328-chal .p3d-chal__disc{background:radial-gradient(circle at 35% 30%,#ffe98a,#f7d250 72%);color:#0b0f05;border:1px solid rgba(255,255,255,.6);width:40px;height:40px;font-size:17px}
+.px.b328-chal .p3d-chal__flowcard .r.sb{flex-wrap:nowrap;align-items:flex-start}
+.px.b328-chal .p3d-chal__flowcard .p3d-chal__disc{margin-right:12px}
+.px.b328-chal .p3d-chal__countdown{color:#f7d250;font-weight:800;white-space:nowrap}
+.px.b328-chal .p3d-chal__countdown::before{content:"\u23F1 "}
+.px.b328-chal .p3d-chal__flowcard .r .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.px.b328-chal .p3d-chal__flowcard .r.wr .b{flex:1 1 0;min-height:44px;border-radius:12px;clip-path:none}
+.px.b328-chal .p3d-chal__flowcard .r.wr .b.d{flex:0 1 auto;background:none;border:1px solid rgba(255,122,122,.5);color:#ff9a9a}
+.px.b328-chal .p3d-chal__card{grid-template-columns:40px minmax(0,1fr) auto auto;grid-template-areas:"d t money b" "d m money b";align-items:center;column-gap:10px}
+.px.b328-chal .p3d-chal__money{grid-area:money;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.px.b328-chal .p3d-chal__money b{font:800 14px var(--fb);color:#f7d250;white-space:nowrap}
+.px.b328-chal .p3d-chal__money span{font:600 11.5px var(--fb);color:#a9b2a2;white-space:nowrap}
+.px.b328-chal .p3d-chal__card .p3d-chal__row{grid-area:b}
+.px.b328-chal .p3d-chal__card .p3d-chal__row .b.l{background:#141b11;border:1px solid #3a4a33;color:#eef1e8;clip-path:none;border-radius:12px;min-width:58px;min-height:44px}
+.px.b328-chal .p3d-chal__card .p3d-chal__row .b.l::before{display:none}
+.px.b328-chal .p3d-chal__form{padding:10px 12px}
+.px.b328-chal .p3d-chal__card>.r.sb:not(.p3d-chal__row){display:none}
+
 `;
 
 function ensureStyle(doc) {
@@ -1382,13 +1406,23 @@ export default class ChallengesBoard {
             titles.append(
                 el("span", "lb lm", "Incoming challenge"),
                 el("span", "h", who
-                    ? `${who} challenges you`
+                    ? who + (Number.isInteger(
+                        challenge.creatorRating)
+                        ? ` ${challenge.creatorRating
+                            .toLocaleString("en-US")}` : "")
                     : "A friend challenges you"),
-                el("span", "t sm m", format +
-                    (Number.isInteger(challenge.creatorRating)
-                        ? ` · rating ${challenge.creatorRating}`
-                        : "")));
-            head.append(titles,
+                el("span", "t sm m",
+                    `${challenge.tier} · ` +
+                    (challenge.entryFeeUnits > 0
+                        ? `${formatUsdt(challenge.entryFeeUnits)}` +
+                          ` entry · win ${formatUsdt(
+                              modePrizeUnits(
+                                  challenge.entryFeeUnits,
+                                  challenge.size || 2))
+                              .replace(/ USDT$/, "")}`
+                        : "free practice")));
+            head.append(el("span", "p3d-chal__disc",
+                (who || "?").slice(0, 1).toUpperCase()), titles,
                 this._flowCountdown(challenge, "Answer in"));
             card.append(head, this._flowMoney(challenge),
                 el("p", "t sm m",
@@ -1432,8 +1466,14 @@ export default class ChallengesBoard {
                 el("span", "h", who
                     ? `Waiting for ${who}`
                     : "Waiting for a player"),
-                el("span", "t sm m", format));
-            head.append(titles,
+                el("span", "t sm m",
+                    `${challenge.tier}` +
+                    (challenge.entryFeeUnits > 0
+                        ? ` · your ${formatUsdt(
+                            challenge.entryFeeUnits)} is held`
+                        : " · free practice")));
+            head.append(el("span", "p3d-chal__disc",
+                (who || "?").slice(0, 1).toUpperCase()), titles,
                 this._flowCountdown(challenge, "Expires in"));
             card.append(head,
                 this._flowSteps(
@@ -1463,7 +1503,7 @@ export default class ChallengesBoard {
             }
             if (challenge.canCancel !== false) {
                 row.appendChild(this._flowButton(
-                    "Cancel challenge", "d", challenge,
+                    "Cancel", "d", challenge,
                     (c) => this._cancel(c)));
             }
             card.appendChild(row);
@@ -1609,13 +1649,7 @@ export default class ChallengesBoard {
                 : ""));
 
         const meta = el("div", "t sm m p3d-chal__meta",
-            `${challenge.tier} · ${formatUsdt(challenge.entryFeeUnits, { fixed2: true })}` +
-            (challenge.entryFeeUnits > 0
-                ? ` · win ${formatUsdt(modePrizeUnits(
-                    challenge.entryFeeUnits,
-                    challenge.size || 2), { fixed2: true })
-                    .replace(/ USDT$/, "")}`
-                : "") +
+            `${challenge.tier}` +
             ` · ${challenge.slotsFilled}/${challenge.size} players` +
             (challenge.status === "OPEN"
                 ? ` · ${timeLeftText(challenge.expiresAt)}`
@@ -1629,9 +1663,18 @@ export default class ChallengesBoard {
             (challenge.winnerId
                 ? ` · Winner ${challenge.winnerId.slice(0, 8)}…` : ""));
 
+        const moneyCol = el("span", "p3d-chal__money");
+        moneyCol.append(
+            el("b", null, challenge.entryFeeUnits > 0
+                ? formatUsdt(challenge.entryFeeUnits) : "Free"),
+            el("span", null, challenge.entryFeeUnits > 0
+                ? `win ${formatUsdt(modePrizeUnits(
+                    challenge.entryFeeUnits,
+                    challenge.size || 2))
+                    .replace(/ USDT$/, "")}` : "practice"));
         card.append(el("span", "p3d-chal__disc",
             (creator || "?").slice(0, 1).toUpperCase()),
-            title, meta);
+            title, meta, moneyCol);
         // Plan P4 per-row result: the server marks MY rows
         // WON / LOST once completed (null otherwise). Only
         // those two literals render - any other value, and

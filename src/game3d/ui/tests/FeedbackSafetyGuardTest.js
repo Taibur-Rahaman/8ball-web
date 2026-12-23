@@ -139,12 +139,28 @@ function makeDocument() {
     doc.createElement = (tag) => {
 
         const node = create(tag);
-        const classes = new Set();
-
+        // Step357b: real DOMTokenList semantics - toggle
+        // (HomeView paintZero uses it; a real browser has
+        // it, this fake lacked it and crashed LobbyView
+        // construction) backed by className so contains()
+        // agrees with classes set as a string.
+        const read = () => new Set(
+            String(node.className || "").split(/\s+/)
+                .filter(Boolean));
+        const write = (set) => {
+            node.className = [...set].join(" ");
+        };
         node.classList = {
-            add: (...c) => c.forEach((x) => classes.add(x)),
-            remove: (...c) => c.forEach((x) => classes.delete(x)),
-            contains: (c) => classes.has(c)
+            add: (...c) => { const s = read();
+                c.forEach((x) => s.add(x)); write(s); },
+            remove: (...c) => { const s = read();
+                c.forEach((x) => s.delete(x)); write(s); },
+            contains: (c) => read().has(c),
+            toggle: (c, force) => { const s = read();
+                const on = force === undefined
+                    ? !s.has(c) : Boolean(force);
+                if (on) s.add(c); else s.delete(c);
+                write(s); return on; }
         };
 
         node.attrs = {};

@@ -574,6 +574,14 @@ const CSS = `
   calc(58px + env(safe-area-inset-bottom,0px))}
 }
 
+/* Step357 pixel round3 (FinalRanksP/L): blue active tab,
+   upright title, plain rank numbers, filled discs,
+   pinned You not duplicated in list. */
+.px.p3d-board .ptitle .h{font-style:normal}
+.px.p3d-board .pbd .sg button.on,.px.p3d-board .sg button.on{background:#9fd8f2;color:#0b0f05;border-color:#9fd8f2}
+.px.p3d-board .p3d-board__pos{color:#f7d250;font-size:16px}
+.px.p3d-board .p3d-board__ava .px-av{background:radial-gradient(circle at 35% 30%,#d9c8f2,#b79ae0 72%);color:#0b0f05}
+
 `;
 
 function ensureStyle(doc) {
@@ -1177,6 +1185,10 @@ export default class LeaderboardView {
             : this._buildExplainer());
         const list = el("div", "lst p3d-board__list");
         for (const entry of this.entries) {
+            // Step357: pinned You bar carries my row; the
+            // design list skips it instead of duplicating.
+            if (myId && entry.id === myId &&
+                    (this.me || entry)) continue;
             list.appendChild(this._buildRow(entry, myId));
         }
         this.bodyEl.appendChild(list);
@@ -1304,7 +1316,7 @@ export default class LeaderboardView {
 
         const block = el("div", "c ce p3d-board__block");
         block.appendChild(el("span", "rk p3d-board__place",
-            `#${entry.position}`));
+            `${entry.position}`));
         if (this.mode === "rating") {
             block.appendChild(el("span",
                 "t sm m p3d-board__step-won",
@@ -1324,7 +1336,7 @@ export default class LeaderboardView {
 
         const rk = el("span",
             `rk p3d-board__pos${entry.position === 1 ? " t1" : ""}`,
-            `#${entry.position}`);
+            `${entry.position}`);
         node.appendChild(rk);
         const whoWrap = el("span", "r p3d-board__whowrap");
         setVar(whoWrap, "--g", ".7em");
@@ -1416,7 +1428,7 @@ export default class LeaderboardView {
         bar.style.zIndex = "2";
         bar.style.background =
             "linear-gradient(90deg,#2b3d1a,#111a0d)";
-        this._fillCells(bar, me, `You · ${me.username || "—"}`);
+        this._fillCells(bar, me, "You");
 
         this.youEl = bar;
         this.youSlot.appendChild(bar);

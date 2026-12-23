@@ -368,8 +368,13 @@ console.log("H. wiring (read as text)");
     check("H5 count and emote ride the buffer; watcher emote is anonymous",
         /spectateBroadcast\.publish\(\s*matchId, "spectate:watchers"/.test(server) &&
         /userId: seated \? userId : null/.test(server));
-    check("H6 HUD says DELAYED, never LIVE, under a delay",
-        /DELAYED \$\{delay\}s · WATCHING/.test(hud) &&
+    // RE-BASELINED Step357b (Step353 batch7 pill copy):
+    // "Watching \u00b7 delayed Ns" - delay still stated with
+    // its seconds, and the delayed branch never says LIVE.
+    check("H6 HUD says delayed Ns, never LIVE, under a delay",
+        /Watching \\u00b7 delayed \$\{delay\}s/.test(hud) &&
+        /delay > 0/.test(hud) &&
+        !/delayed[^\n]*LIVE|LIVE[^\n]*delayed/.test(hud) &&
         /setBroadcastDelay/.test(hud) &&
         /setBroadcastDelay\(\s*payload\.broadcastDelaySeconds\)/.test(main));
 }

@@ -241,6 +241,30 @@ function ensureBatchHCss(doc) {
 @media (min-width:1100px){
  .px-popups .px-layer[data-go="challenge-create"] .dlg{width:min(1100px,100%)}
 }
+/* Step357 pixel round3 (FinalNewChallengeP/L): top bar
+   at design slot (was pulled -16px up, pill off-frame),
+   back chevron + uppercase title, bell span, compact
+   search/type, entry chips 48px, footer SEND only. */
+.px-popups .p3d-nc-top{margin:0 -16px;padding:14px 16px 11px}
+.px-popups .p3d-nc-bal{padding:0 8px 0 15px}
+.px-popups .p3d-nc-bal::after{content:"+";width:30px;height:30px;margin-left:8px;border:1.5px solid #8a7428;border-radius:50%;display:grid;place-items:center;font-size:18px}
+.px-popups .p3d-nc-bell{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;color:#eef1e8;font-size:20px}
+.px-popups .px-layer[data-go="challenge-create"] .dh{display:none}
+.px-popups .p3d-nc-titlerow{display:flex;align-items:center;gap:12px}
+.px-popups .p3d-nc-back{width:46px;height:46px;flex:none;border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);color:#eef1e8;font-size:28px;line-height:1;cursor:pointer}
+.px-popups .p3d-nc-title{text-transform:uppercase;font-family:var(--fc);letter-spacing:.02em;padding-top:0}
+.px-popups .p3d-nc{gap:10px!important}
+.px-popups .p3d-nc-search{min-height:40px;height:40px}
+.px-popups .p3d-nc-entry button{min-height:48px;height:48px;padding:2px}
+.px-popups .p3d-nc-entry .t{font-size:9.5px}
+.px-popups .px-layer[data-go="challenge-create"] .df .b.q{display:none}
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .p3d-nc-top{margin:0 -16px;padding:4px 14px}
+ .px-popups .p3d-nc-back{width:38px;height:38px}
+ .px-popups .p3d-nc-bell{width:44px;height:44px}
+ .px-popups .p3d-nc-titlerow{grid-column:1/-1}
+}
+
 `;
     (doc.head || doc.body).appendChild(style);
 }

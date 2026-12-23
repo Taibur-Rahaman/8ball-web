@@ -159,9 +159,16 @@ console.log("C. Global Chat featured chip");
         "p3d-chat__featured-badge");
     check("C1 one chip on player speech with a badge",
         chips.length === 1 && /<svg/.test(chips[0].innerHTML || ""));
-    check("C2 message text and names unchanged",
-        allText(view.listEl).includes("RahimRocks42:") &&
-        allText(view.listEl).includes("hello"));
+    // RE-BASELINED Step357b: name is its own node now
+    // (no trailing colon); both names + bodies, in order,
+    // and the system line carries no player name.
+    check("C2 message text and names unchanged, in order",
+        (() => { const t = allText(view.listEl);
+            return t.indexOf("RahimRocks42") > -1 &&
+                t.indexOf("RahimRocks42") < t.indexOf("hello") &&
+                t.indexOf("hello") < t.indexOf("Nadia_K99") &&
+                t.indexOf("Nadia_K99") < t.indexOf("| hi") &&
+                t.includes("WINNER: x"); })());
 }
 
 console.log("D. HUD seat partner chips");

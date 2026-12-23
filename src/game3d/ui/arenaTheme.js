@@ -2082,6 +2082,17 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 #app .px.p3d-hud .p3d-banner--level4 .p3d-banner__title{font-size:46px}
 /* Big ball numbers surface (pref not backed yet). */
 #app .px.p3d-hud--big-balls .p3d-chip{width:26px;height:26px;flex-basis:26px;font-size:13px}
+/* Step357 pixel round3: back chevron was clipped at the
+   button's left edge (.cut clip-path + ::before layering
+   beat the batch1 rule). Stronger selector, centred glyph. */
+.px .pt button.bk.cut{clip-path:none!important;display:grid;
+ place-items:center;padding:0}
+.px .pt button.bk.cut::before{content:"\u2039";position:static;
+ inset:auto;z-index:auto;clip-path:none;background:none;
+ font:800 28px/1 var(--arena-font-display,sans-serif);
+ color:#EEF1E8;transform:translateY(-1px);justify-self:center;text-align:center;width:100%}
+.px .pt button.bk.cut:has(svg)::before{content:none}
+
 `;
 
 let observed = null;

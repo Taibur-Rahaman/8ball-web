@@ -527,6 +527,23 @@ const CSS = `
  .px.p3d-tdet .pt{padding-inline:clamp(16px,3vw,48px)}
 }
 
+/* Step357 pixel round3 (FinalBracketP/L): ready card =
+   opponent disc + "Your <round> is ready" + You v opp,
+   PLAY right; status text sr-only in that state. Final
+   rows name the feeding semis; lose-a-round footer. */
+.px.p3d-tdet .p3d-tdet__you-status--sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.px.p3d-tdet .p3d-tdet__prematch--ready{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;width:100%}
+.px.p3d-tdet .p3d-tdet__ready-disc{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;background:#9fd8f2;color:#0b0f05;font:800 20px var(--fc);border:2px solid rgba(255,255,255,.65)}
+.px.p3d-tdet .p3d-tdet__ready-words{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.px.p3d-tdet .p3d-tdet__ready-title{font:700 16px/1.2 var(--fb);color:var(--tx);text-transform:none}
+.px.p3d-tdet .p3d-tdet__ready-line{font:600 13px/1.3 var(--fb);color:var(--mu);text-transform:none}
+.px.p3d-tdet .p3d-tdet__prematch--ready .p3d-tdet__play{width:auto;margin:0 0 0 auto;min-width:72px;min-height:48px;border-radius:12px}
+.px.p3d-tdet .p3d-tdet__you:has(.p3d-tdet__prematch--ready){display:block!important}
+.px.p3d-tdet .p3d-tdet__prematch--ready .p3d-tdet__play{grid-column:auto;grid-row:auto;flex:none}
+.px.p3d-tdet .p3d-tdet__foot{font:600 13px/1.45 var(--fb);color:var(--mu);padding:2px 2px 0}
+.px.p3d-tdet .p3d-tdet__list-row .tg{border-radius:999px}
+.px.p3d-tdet .p3d-tdet__list-row .nm{white-space:normal;font-size:13.5px}
+
 `;
 
 function ensureStyle(doc) {
@@ -807,7 +824,10 @@ export default class TournamentDetailView {
         const body = el("div", "pbd");
         body.append(this.heroEl, this.statusEl, this.championEl,
             this.youEl, bracketSec, this.roundsEl,
-            prizeSec, this.prizeEl);
+            prizeSec, this.prizeEl,
+            el("div", "p3d-tdet__foot",
+                "Lose a round and you're out. The winner of " +
+                "the final is paid from the prize pool."));
         this.card.append(head, body);
         this.element.appendChild(this.card);
         this._render();
@@ -1570,7 +1590,8 @@ export default class TournamentDetailView {
             PLAYER_STATUS_TEXT[this.you.status] ||
             "You are entered.";
 
-        this.youEl.appendChild(el("div", null, text));
+        this.youStatusEl = el("div", "p3d-tdet__you-status", text);
+        this.youEl.appendChild(this.youStatusEl);
 
         if (this.you.seed) {
 
@@ -1845,24 +1866,32 @@ export default class TournamentDetailView {
 
             const round = this._roundNameFor(this.myMatch.round);
 
-            const block = el("div", "p3d-tdet__prematch");
-
-            block.appendChild(el(
-                "div", "p3d-tdet__prematch-title",
-                "NEXT MATCH READY"));
-
-            if (round) {
-                block.appendChild(el(
-                    "div", "p3d-tdet__prematch-round", round));
+            // Step357: design ready card. Round/opponent are
+            // server-bracket facts; no rating is invented
+            // (payload carries none here).
+            if (this.youStatusEl) {
+                this.youStatusEl.className =
+                    "p3d-tdet__you-status p3d-tdet__you-status--sr";
             }
-
-            // Only when the server's bracket names one. An
-            // unresolved seat stays unnamed.
+            const block = el("div",
+                "p3d-tdet__prematch p3d-tdet__prematch--ready");
+            this.youEl.style.display = "block";
+            block.style.width = "100%";
+            const disc = el("span", "p3d-tdet__ready-disc",
+                opponent ? opponent.slice(0, 1).toUpperCase() : "?");
+            disc.setAttribute?.("aria-hidden", "true");
+            const words = el("div", "p3d-tdet__ready-words");
+            const roundWords = round
+                ? round.toLowerCase().replace(/s$/, "") : "match";
+            words.appendChild(el(
+                "div", "p3d-tdet__ready-title",
+                `Your ${roundWords} is ready`));
             if (opponent) {
-                block.appendChild(el(
-                    "div", "p3d-tdet__prematch-line",
-                    `vs ${opponent}`));
+                words.appendChild(el(
+                    "div", "p3d-tdet__ready-line",
+                    `You v ${opponent}`));
             }
+            block.append(disc, words);
 
             const play = el(
                 "button", "b s l p3d-btn p3d-tdet__play",
@@ -2014,7 +2043,11 @@ export default class TournamentDetailView {
         const total = Number(bracket.rounds) ||
             Math.max(...bracket.matches.map((m) => m.round || 1));
         const me = this._myUserId();
-        const name = (id) => !id ? "Winner to come"
+        const name = (id, round, slot) => !id
+            ? (round > 1
+                ? `Winner of ${roundLabel(round - 1, total)
+                    .toLowerCase().replace(/s$/, "")} ${slot}`
+                : "Winner to come")
             : id === me ? "You"
             : (this.players.find((pl) => pl.userId === id) || {})
                 .username || "Player";
@@ -2046,7 +2079,7 @@ export default class TournamentDetailView {
                     (mine ? " me" : ""));
                 row.style.minWidth = "0";
                 const who = el("span", "f1 nm",
-                    `${name(node.playerA)} v ${name(node.playerB)}`);
+                    `${name(node.playerA, round, 1)} v ${name(node.playerB, round, 2)}`);
                 who.style.overflowWrap = "anywhere";
                 row.append(who,
                     el("span", "tg k", status));

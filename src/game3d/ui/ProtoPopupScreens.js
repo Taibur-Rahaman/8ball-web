@@ -2931,7 +2931,7 @@ export const protoPopupScreens = {
         const stakeUsdt = tiers[local.tier][2];
         const entryUnits = stakeUsdt * 1_000_000;
         const short = this._shortfall(entryUnits);
-        const f2 = (u) => formatUsdt(u, { fixed2: true });
+        const f2 = (u) => formatUsdt(u);
         const venues = this.state().venues || [];
         const venueName = venues[local.tier]?.name ||
             `${tiers[local.tier][0]} tier`;
@@ -3038,11 +3038,19 @@ export const protoPopupScreens = {
                 this.el("span", null, "8BALL"),
                 this.el("span", "p3d-nc-brand-x", "X")]),
             this.el("span", "p3d-nc-bal",
-                balText ? `${balText} USDT` : "— USDT")
+                balText ? `${balText} USDT` : "— USDT"),
+            this.el("span", "p3d-nc-bell", "\u{1F514}")
         ]);
         const body = this.el("div", "c p3d-nc", [
             topbar,
-            this.el("h2", "p3d-nc-title", "New challenge"),
+            this.el("div", "p3d-nc-titlerow", [
+                this.el("button", "p3d-nc-back", "\u2039", {
+                    type: "button",
+                    attrs: { "aria-label": "Back" },
+                    on: { click: () => this.back() }
+                }),
+                this.el("h2", "p3d-nc-title", "New challenge")
+            ]),
             whoSection,
             this.el("div", "c", [
                 this.el("span", "lb", "2 · Entry"),

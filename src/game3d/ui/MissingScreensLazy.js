@@ -596,10 +596,14 @@ export class PrivateLoungeView extends BaseView {
                         ? "FRIENDLY · FREE · UNRANKED"
                         : "PRIVATE CHALLENGE · STAKE HELD");
         this.wrap.appendChild(ribbon);
-        this.wrap.appendChild(this._el("div",
-            "ms-lounge-waiting",
-            model.state === "waiting"
-                ? `Waiting for ${whoText}` : ""));
+        const waitingCard = this._el("div",
+            "ms-lounge-waiting");
+        if (model.state === "waiting") {
+            waitingCard.appendChild(this._el("b", null,
+                `Waiting for ${whoText}`));
+        }
+        this.wrap.appendChild(waitingCard);
+        this._waitingCard = waitingCard;
 
         if (!this.challenge) {
 
@@ -631,7 +635,7 @@ export class PrivateLoungeView extends BaseView {
         };
         seatRow.append(
             seat("You", "READY", true),
-            this._el("span", "ms-vs", "VS"),
+            this._el("span", "ms-vs", "8"),
             seat(whoText,
                 model.state === "accepted" ? "JOINED"
                     : "INVITE SENT",
@@ -645,8 +649,8 @@ export class PrivateLoungeView extends BaseView {
             row.append(
                 this._el("span", "ms-label", "Invite open"),
                 this.countEl);
-            seats.appendChild(row);
-            seats.appendChild(this._el("p", "ms-note",
+            this._waitingCard.appendChild(row);
+            this._waitingCard.appendChild(this._el("p", "ms-note",
                 "They got a notification. The game starts as " +
                 "soon as they join."));
         } else if (model.state === "expired") {

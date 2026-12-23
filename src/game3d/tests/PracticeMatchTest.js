@@ -400,8 +400,12 @@ globalThis.document = {
 
     hud.setPracticeMode({ computerSeat: 2, onLeave: () => { leaveCalls += 1; } });
 
-    check("D2 practice: PLAY AGAIN and LOBBY on the result",
-        hud.rematchBtn.textContent === "PLAY AGAIN" && hud.resetBtn.textContent === "LOBBY");
+    // RE-BASELINED Step357b: design result actions are
+    // PLAY AGAIN / HOME (was LOBBY); MODEL tag stays shown.
+    check("D2 practice: PLAY AGAIN and HOME on the result, MODEL tagged",
+        hud.rematchBtn.textContent === "PLAY AGAIN" &&
+        hud.resetBtn.textContent === "HOME" &&
+        hud.practiceTagEl.textContent.includes("MODEL"));
 
     check("D3 practice: leaving costs nothing and says so, in no danger red",
         hud.exitTitleEl.textContent === "LEAVE PRACTICE?" &&
@@ -423,8 +427,8 @@ globalThis.document = {
         foul: false, foulLabel: null });
     const youWin = hud.overWinner.textContent;
 
-    check("D5 the result reads COMPUTER WINS or YOU WIN",
-        computerWins === "COMPUTER WINS" && youWin === "YOU WIN",
+    check("D5 the result reads COMPUTER WINS or YOU WON",
+        computerWins === "COMPUTER WINS" && youWin === "YOU WON",
         `${computerWins} / ${youWin}`);
 
     hud._stripState = { text: "", hint: "", bad: false };

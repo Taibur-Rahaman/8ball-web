@@ -377,7 +377,7 @@ export class IncomingChallengeView extends BasePage {
             this._el("span", null, "You"),
             this._el("span", "mp-seat-sub",
                 this.myRating !== null
-                    ? `RATING ${this.myRating}` : "RATING —"));
+                    ? `Rating ${this.myRating}` : "Rating —"));
         const them = this._el("div", "mp-seat");
         them.append(
             this._el("span", "mp-seat-ava",
@@ -385,8 +385,8 @@ export class IncomingChallengeView extends BasePage {
             this._el("span", null, model.who || "Challenger"),
             this._el("span", "mp-seat-sub",
                 model.creatorRating !== null
-                    ? `RATING ${model.creatorRating}`
-                    : "RATING —"));
+                    ? `Rating ${model.creatorRating}`
+                    : "Rating —"));
         seats.append(you, this._el("span", "mp-vs", "VS"), them);
         seatsCard.appendChild(seats);
         this.countEl = this._el("div", "mp-count",
@@ -399,7 +399,7 @@ export class IncomingChallengeView extends BasePage {
 
         const money = this._card("mp-incoming-money");
         if (model.entryUnits > 0) {
-            const f2 = (u) => formatUsdt(u, { fixed2: true });
+            const f2 = (u) => formatUsdt(u);
             money.append(
                 this._row("Entry, held when you accept",
                     f2(model.entryUnits)),
@@ -618,10 +618,13 @@ export class ChallengeSentView extends BasePage {
             model.state === "expired"
                 ? "Expired" : model.countdown || "");
         hero.appendChild(this.countEl);
-        const sub = [model.venueName,
+        const venueWords = model.venueName
+            ? model.venueName.toLowerCase()
+                .replace(/\b\w/g, (c) => c.toUpperCase())
+            : model.venueName;
+        const sub = [venueWords,
             model.entryUnits > 0
-                ? `win ${formatUsdt(model.winnerUnits,
-                    { fixed2: true })}`
+                ? `win ${formatUsdt(model.winnerUnits)}`
                 : "free practice"].filter(Boolean).join(" · ");
         if (sub) {
             hero.appendChild(

@@ -112,6 +112,24 @@ const CSS = `
  .p3d-chud .ib{width:44px;height:44px}
 }
 
+/* Step357 pixel round3: identity/settings really hidden in
+   portrait (proto .px .prof out-specified the old rule, so
+   avatar+empty square overflowed 390 and pushed bell off);
+   pill/bell at design slots, balance two decimals. */
+@media (max-width:620px){
+ .px.p3d-chud .p3d-chud__identity,
+ .px.p3d-chud .p3d-chud__icon-btn:last-child{display:none!important}
+ .px.p3d-chud .pill{margin-left:auto}
+ .px.p3d-chud .ib{flex:none;color:#eef1e8}
+ .px.p3d-chud .pill>svg,.px.p3d-chud .pill .i,.px.p3d-chud .pill .px-ic{display:none!important}
+ .px.p3d-chud .ib{color:#eef1e8!important}
+ .px.p3d-chud .ib svg{width:22px;height:22px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-chud .p3d-chud__identity{display:none!important}
+ .px.p3d-chud .pill{margin-left:auto}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -255,7 +273,7 @@ export default class CurrencyHud {
     setUsdtUnits(units) {
         if (!this.usdtEl) return;
         this.usdtEl.textContent = Number.isSafeInteger(units)
-            ? formatUsdt(units, { group: true })
+            ? formatUsdt(units, { group: true, fixed2: true })
             : "— USDT";
     }
 
