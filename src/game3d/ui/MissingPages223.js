@@ -362,6 +362,9 @@ export class IncomingChallengeView extends BasePage {
         // Step353 batch3 (FinalIncomingP/L): kicker + seats
         // carry the who; the old title+sub stack pushed the
         // money/CTA down (L CTA was below the fold).
+        this._topbar(Number.isSafeInteger(this.balanceUnits)
+            ? formatUsdt(this.balanceUnits, { fixed2: true })
+            : null);
         this._head(`Challenge · ${venue}`, "Incoming challenge",
             null);
 
@@ -433,8 +436,8 @@ export class IncomingChallengeView extends BasePage {
                 this._el("span", null, line));
             trust.appendChild(row);
         }
-        money.appendChild(trust);
         this.wrap.appendChild(money);
+        this.wrap.appendChild(trust);
 
         // Step 230 L2: accept/decline failure and the
         // transition to Expired are announced once via a
@@ -531,11 +534,13 @@ export class ChallengeSentView extends BasePage {
         if (this.doc) this._render();
     }
 
-    show(challenge, inviteeName = null) {
+    show(challenge, inviteeName = null, extra = {}) {
         this._pendingFocusKey = null;
         this._statusText = "";
         this.challenge = challenge || null;
         this.inviteeName = inviteeName || null;
+        this.balanceUnits = Number.isSafeInteger(
+            extra.balanceUnits) ? extra.balanceUnits : null;
         this._acting = false;
         this._render();
         this._syncTimer();
@@ -596,6 +601,9 @@ export class ChallengeSentView extends BasePage {
         this._clear();
         const model = waitingModel(
             this.challenge, this.inviteeName);
+        this._topbar(Number.isSafeInteger(this.balanceUnits)
+            ? formatUsdt(this.balanceUnits, { fixed2: true })
+            : null);
         this._head(null, "Challenge sent", null);
 
         const hero = this._card("mp-card--lime mp-waiting-hero");
@@ -655,8 +663,7 @@ export class ChallengeSentView extends BasePage {
                 "Hear back when the app is closed"),
             this._el("span", "mp-note",
                 "Notifications are not available in this " +
-                "build yet, so there is nothing to turn on. " +
-                "Check Challenges to see the answer."));
+                "build yet — check Challenges for the answer."));
         this.wrap.appendChild(note);
 
         this.statusEl = this._el("p",
@@ -679,9 +686,8 @@ export class ChallengeSentView extends BasePage {
         }
         this.wrap.appendChild(actions);
         this.wrap.appendChild(this._el("p", "mp-note mp-waiting-leave",
-            "You can leave this screen. Your challenge " +
-            "stays open on Challenges until it is answered, " +
-            "cancelled or expires."));
+            "You can leave this screen. " +
+            "The challenge stays open."));
         this._restoreFocus();
     }
 

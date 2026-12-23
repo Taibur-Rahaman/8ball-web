@@ -877,7 +877,10 @@ export class BuyAvatarView extends BaseView {
         }
 
         const grid = this._el("div", "ms-grid");
-        const hero = this._card("ms-card--lime");
+        // Step355C FinalAvatarBuy: sheet hero row - disc
+        // left, name + looks-only sub + state tag right
+        // (design Flame row), not a tall centred hero.
+        const hero = this._card("ms-card--lime ms-avatarbuy-hero");
         const art = this._el("div", "ms-avatar-hero");
         try {
             art.appendChild(protoAvatar(
@@ -885,11 +888,16 @@ export class BuyAvatarView extends BaseView {
         } catch {
             art.appendChild(this._el("span", "ms-big", "8"));
         }
-        hero.append(art,
+        const heroWords = this._el("div", "ms-avatarbuy-words");
+        heroWords.append(
+            this._el("span", "ms-avatarbuy-name", model.name),
+            this._el("span", "ms-avatarbuy-sub",
+                "Avatar · looks only"),
             this._el("span",
                 `ms-tag${model.owned ? "" : " ms-tag--gold"}`,
                 model.inUse ? "In use"
                     : model.owned ? "Owned" : "Locked"));
+        hero.append(art, heroWords);
         grid.appendChild(hero);
 
         const facts = this._card();
@@ -923,7 +931,7 @@ export class BuyAvatarView extends BaseView {
             actions.appendChild(this.useButton);
         } else if (!model.inUse) {
             this.buyButton = this._button(
-                model.buyLabel, "ms-btn--lime", null);
+                model.buyLabel, "ms-btn--gold", null);
             this.buyButton.setAttribute("aria-label",
                 "Buy soon. Avatar buying opens later. " +
                 "Nothing is charged.");

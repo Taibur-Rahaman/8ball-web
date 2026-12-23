@@ -277,6 +277,69 @@ const CSS = `
 .px.b328-chal .p3d-chal__flowcard>p{display:none}
 .px.b328-chal .p3d-chal__flowcard .h{font-size:16px}
 .px.b328-chal .p3d-chal__new{box-shadow:0 -8px 24px rgba(0,0,0,.55)}
+/* Step355A round2b: NEW CHALLENGE fixed above tab bar -
+   sticky in-flow painted it over the first open row. */
+.px.b328-chal .p3d-chal__new{position:fixed;left:16px;right:16px;
+/* Step355A round2c: L/W grid placement flow left, open right. */
+@media (min-width:700px){
+ .px.b328-chal .pbd>.p3d-tour__status{grid-column:1/-1;grid-row:1}
+ .px.b328-chal .p3d-chal__flow{grid-column:1;grid-row:2}
+ .px.b328-chal .pn.on{grid-column:2;grid-row:2}
+}
+
+ bottom:82px;width:auto;z-index:6}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__new{bottom:58px;left:auto;width:min(401px,46vw)}
+}
+@media (min-width:1100px){
+ .px.b328-chal .p3d-chal__new{left:clamp(16px,3vw,48px);
+  right:clamp(16px,3vw,48px);bottom:82px;width:auto}
+}
+
+
+/* Step355A playflow round2 (FinalChallengesP/L): reserve
+   the live CurrencyHud top-bar slot (71 P / 54 L - it was
+   painting over back/title), title at design y85, tabs
+   compact in the title row, FOR YOU card without the
+   money grid (entry/win ride the meta line, full figures
+   on the Incoming page), SENT row, open rows 60px pitch,
+   NEW CHALLENGE clear of the rows it used to cover. */
+.px.b328-chal .pt{padding:85px 16px 0;align-items:flex-start;gap:12px}
+.px.b328-chal .pt .h{font-size:28px;line-height:1.21}
+.px.b328-chal .pt .wm{display:none}
+.px.b328-chal .pst{display:none}
+.px.b328-chal .pt .tb{margin-left:auto;display:flex;gap:6px}
+.px.b328-chal .p3d-chal__tab{min-height:36px;padding:0 14px;
+ border-radius:999px;font-size:13px}
+.px.b328-chal .pbd{padding:2px 16px 170px;gap:8px}
+.px.b328-chal .p3d-chal__flowcard{padding:14px;gap:10px}
+.px.b328-chal .p3d-chal__flowcard .lb.lm{display:none}
+.px.b328-chal .p3d-chal__flowcard>.cut.pad.c{display:none}
+.px.b328-chal .p3d-chal__flowcard .h{font-size:15px;
+ text-transform:none;font-family:var(--fb);font-weight:700}
+.px.b328-chal .p3d-chal__countdown{font-size:14px}
+.px.b328-chal .p3d-chal__flowcard .r .lb{font-size:10px}
+.px.b328-chal [data-flow-state="waiting"]>.r.sb{min-height:0}
+.px.b328-chal [data-flow-state="waiting"]> .r.wr{margin-top:0}
+.px.b328-chal .p3d-chal__card{min-height:60px;padding:8px 12px}
+.px.b328-chal .p3d-chal__meta{white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+.px.b328-chal .p3d-chal__grid{gap:8px}
+.px.b328-chal .pn.on{gap:8px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .pt{padding:54px 14px 0}
+ .px.b328-chal .pt .h{font-size:24px;line-height:1}
+ .px.b328-chal .bk{width:38px;height:38px;min-height:38px}
+ .px.b328-chal .pbd{grid-template-columns:1fr 1fr;gap:8px 14px;
+  padding:8px 14px 90px;max-width:none}
+ .px.b328-chal .p3d-chal__flow{grid-column:1}
+ .px.b328-chal .pn.on{grid-column:2;grid-row:2}
+ .px.b328-chal .p3d-chal__new{grid-column:2}
+}
+@media (min-width:1100px){
+ .px.b328-chal .pbd{max-width:none;padding-inline:clamp(16px,3vw,48px)}
+ .px.b328-chal .pt{padding-inline:clamp(16px,3vw,48px)}
+}
 
 `;
 

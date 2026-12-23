@@ -616,6 +616,38 @@ const CSS = `
 .px.p3d-hud .p3d-over--free .p3d-over__buttons .p3d-btn {
   width:100%; min-height:52px; border-radius:14px;
   clip-path:none; }
+/* Step355C (FinalFreeResultP/L): design free card -
+   skewed eyebrow pill, gold italic verdict, subline,
+   lime PLAY AGAIN over ghost TRY/HOME. Weekly-goal row
+   stays absent: no goal data reaches this card. */
+.px.p3d-hud .p3d-over--free .p3d-over__eyebrow {
+  display:inline-block; background:#283528; color:#d7ddd0;
+  transform:skewX(-12deg); padding:3px 12px; margin:0 auto 10px;
+  font:800 13px/1.25 "Barlow Condensed",sans-serif;
+  letter-spacing:.03em; }
+.px.p3d-hud .p3d-over--free .p3d-over__card {
+  display:flex; flex-direction:column; align-items:stretch; }
+.px.p3d-hud .p3d-over--free .p3d-over__winner {
+  text-align:center; font:italic 900 44px/1
+  "Barlow Condensed",sans-serif; color:#f7d250;
+  text-shadow:0 2px 0 rgba(0,0,0,.45),
+  0 14px 28px rgba(247,210,80,.22); }
+.px.p3d-hud .p3d-over--free .p3d-over__reason {
+  text-align:center; font-size:14px; color:#d8dcd2;
+  margin-top:6px; }
+.px.p3d-hud .p3d-over--free .p3d-over__row {
+  min-height:40px; font-size:13.5px; }
+.px.p3d-hud .p3d-over--free .p3d-over__buttons {
+  gap:10px; margin-top:14px; }
+.px.p3d-hud .p3d-over--free .p3d-over__buttons .p3d-btn {
+  font:800 18px/1 "Barlow Condensed",sans-serif;
+  letter-spacing:.04em; text-transform:uppercase;
+  background:#141b11; color:#eef1e8;
+  border:1px solid #283528; box-shadow:none; }
+.px.p3d-hud .p3d-over--free .p3d-over__buttons
+  .p3d-over__again { background:linear-gradient(180deg,
+  #d8ff8a,#c6ff5a 45%,#9be22d); color:#0b0f05;
+  border-color:#c6ff5a; min-height:52px; }
 @media (prefers-reduced-motion: reduce) {
   .px.p3d-hud .p3d-exit .p3d-btn,
   .px.p3d-hud .p3d-over--free .p3d-btn { transition:none; } }
@@ -2525,7 +2557,17 @@ export default class GameplayHUD {
 
         const buttons = el("div", "p3d-over__buttons");
 
-        this.rematchBtn = el("button", "p3d-btn", "REMATCH");
+        this.rematchBtn = el("button",
+            "p3d-btn p3d-over__again", "REMATCH");
+        this.tryNextBtn = el("button", "p3d-btn", "");
+        this.tryNextBtn.style.display = "none";
+        this.tryNextBtn.addEventListener("click", () => {
+            if (this._practice &&
+                    typeof this._practice.onTryNext ===
+                        "function") {
+                this._practice.onTryNext();
+            }
+        });
         this.resetBtn = el("button", "p3d-btn", "RESET");
 
         this.rematchBtn.addEventListener("click", () => {
@@ -2541,7 +2583,8 @@ export default class GameplayHUD {
             if (this.onReset) this.onReset();
         });
 
-        buttons.append(this.rematchBtn, this.resetBtn);
+        buttons.append(this.rematchBtn, this.tryNextBtn,
+            this.resetBtn);
 
         card.append(this.overEyebrow, this.overWinner,
             this.overReason, this.overRows, buttons);
@@ -2756,7 +2799,7 @@ export default class GameplayHUD {
         if (this.exitBtn) this.exitBtn.style.display = on ? "inline-flex" : "";
 
         this.rematchBtn.textContent = on ? "PLAY AGAIN" : "REMATCH";
-        this.resetBtn.textContent = on ? "LOBBY" : "RESET";
+        this.resetBtn.textContent = on ? "HOME" : "RESET";
 
         if (this.exitTitleEl) this.exitTitleEl.textContent = copy.title;
         if (this.exitBodyEl) this.exitBodyEl.textContent = copy.body;
@@ -3528,7 +3571,7 @@ export default class GameplayHUD {
                         ? `${model.winnerName.toUpperCase()} WINS`
                         : "OPPONENT WINS")
                     : "COMPUTER WINS")
-                : "YOU WIN")
+                : "YOU WON")
             : (model.winnerName ? `${model.winnerName.toUpperCase()} WINS` : "GAME OVER");
 
         this._set("winner", winnerLine, (v) => {
@@ -3567,13 +3610,39 @@ export default class GameplayHUD {
             }
         }
 
-        this._set("overReason", model.foulLabel, () => {
-
-            this.overReason.textContent = model.foul
-                ? `8-ball lost: ${model.foulLabel}`
+        // Step355C: practice subline names the level the
+        // MODEL label already carries (Medium/Hard/Easy);
+        // a foul still says so. TRY THE NEXT LEVEL shows
+        // only on a win when PracticeMatch wired a next
+        // tier - never a dead button.
+        const levelWord = practice
+            ? String(practice.label || "")
+                .replace(/^PRACTICE · /, "")
+                .replace(/^MODEL /, "")
+                .toLowerCase()
+                .replace(/^./, (c) => c.toUpperCase())
+            : "";
+        const youWon = practice &&
+            Number.isInteger(model.winner) &&
+            model.winner !== practice.computerSeat;
+        this.overReason.textContent = model.foul
+            ? `8-ball lost: ${model.foulLabel}`
+            : practice && practice.discloseComputer !== false
+                ? (youWon
+                    ? `You beat the computer on ${levelWord}.`
+                    : `The computer beat you on ${levelWord}.`)
                 : "8-BALL POCKETED";
-
-        });
+        if (this.tryNextBtn) {
+            const showTry = Boolean(free && youWon &&
+                practice.nextLevelLabel &&
+                typeof practice.onTryNext === "function");
+            this.tryNextBtn.style.display = showTry
+                ? "" : "none";
+            if (showTry) {
+                this.tryNextBtn.textContent =
+                    `TRY THE ${practice.nextLevelLabel} LEVEL`;
+            }
+        }
 
     }
 

@@ -332,7 +332,72 @@ const CSS = `
     .px .p3d-cues .p3d-cues__grid { display:grid;
         grid-template-columns:1fr 1fr; gap:8px; }
 }
-
+/* Step355C (live BUY.SOON clip, root-caused): the edition
+   BUY.SOON / CONFIRM pill carried --confirm (width:auto,
+   min-width:86px) but the plainer action rule above has
+   HIGHER specificity (.p3d-cue__action.p3d-btn) and pinned
+   width AND min-width to the 62.5px price pill, so the
+   63.3px italic label spilled over both pill edges (range
+   leftGap -0.4px at P/L/W). Step354 padded the Avatars
+   hero button instead - that one was never clipped. This
+   rule out-specifies the price pill; 92px + 12px padding
+   leaves the italic overhang room inside the pill. */
+.px .p3d-cues .p3d-cue__action.p3d-btn.p3d-cue__action--confirm {
+    width:auto; min-width:92px; padding:0 12px;
+    white-space:nowrap; overflow:visible; }
+/* Step355C (FinalCueBuyP/L): first tap opens the design
+   BUY THIS CUE? sheet over the shop; its BUY button is
+   the second tap (same press()), CANCEL lapses the
+   confirm. Balance/after rows render only when a balance
+   was supplied - this view never invents one. */
+.px .p3d-cues .b355c-cuebuy-scrim { position:fixed;
+    inset:0; z-index:70; display:grid; place-items:center;
+    padding:16px; background:rgba(2,3,2,.72); }
+.px .p3d-cues .b355c-cuebuy { width:min(358px,100%);
+    border-radius:20px; padding:19px;
+    background:linear-gradient(180deg,#161f16,#0d120d);
+    border:1px solid #283528; display:flex;
+    flex-direction:column; gap:10px;
+    box-shadow:0 18px 50px rgba(0,0,0,.65); }
+.px .p3d-cues .b355c-cuebuy-title { font:italic 800 28px/1.05
+    "Barlow Condensed",sans-serif; letter-spacing:.02em;
+    text-transform:uppercase; }
+.px .p3d-cues .b355c-cuebuy-sub { font-size:13.5px;
+    color:#d8dcd2; }
+.px .p3d-cues .b355c-cuebuy-rows { border:1px solid #283528;
+    border-radius:14px; padding:4px 13px;
+    background:rgba(0,0,0,.35); }
+.px .p3d-cues .b355c-cuebuy-row { display:flex;
+    justify-content:space-between; align-items:center;
+    gap:12px; min-height:40px; font-size:13.5px;
+    color:#a9b2a2; }
+.px .p3d-cues .b355c-cuebuy-row + .b355c-cuebuy-row {
+    border-top:1px solid #222e22; }
+.px .p3d-cues .b355c-cuebuy-row b { color:#eef1e8;
+    font-weight:700; }
+.px .p3d-cues .b355c-cuebuy-row b.gold { color:#f7d250; }
+.px .p3d-cues .b355c-cuebuy-note { display:flex; gap:8px;
+    font-size:13px; line-height:1.4; color:#d8dcd2; }
+.px .p3d-cues .b355c-cuebuy-note i { color:#c6ff5a;
+    font-style:normal; font-weight:900; flex:none; }
+.px .p3d-cues .b355c-cuebuy-buy { min-height:50px;
+    border-radius:14px; border:1px solid #f7d250;
+    background:linear-gradient(180deg,#ffe27a,#f7d250);
+    color:#141005; font:800 18px/1 "Barlow Condensed",
+    sans-serif; letter-spacing:.04em; cursor:pointer;
+    display:grid; place-items:center; text-align:center;
+    padding:0 16px; }
+.px .p3d-cues .b355c-cuebuy-cancel { min-height:46px;
+    border-radius:14px; border:1px solid #283528;
+    background:#141b11; color:#eef1e8;
+    font:800 16px/1 "Barlow Condensed",sans-serif;
+    letter-spacing:.04em; cursor:pointer; padding:0 16px;
+    display:grid; place-items:center; text-align:center; }
+@media (min-width:700px) {
+    .px .p3d-cues .b355c-cuebuy { width:min(620px,100%); }
+}
+@media (prefers-reduced-motion:reduce) {
+    .px .p3d-cues .b355c-cuebuy { animation:none; } }
 `;
 
 function ensureStyle(doc) {
@@ -421,6 +486,7 @@ export default class CueShop {
             onEquipped = null,
             onPurchased = null,
             onSeeAvatar = null,
+            balanceUnits = null,
             document: doc = (typeof document !== "undefined" ? document : null),
             // wrapped: a browser's timers refuse to be called as
             // another object's methods ("Illegal invocation")
@@ -434,6 +500,10 @@ export default class CueShop {
         this.onEquipped = onEquipped;
         this.onPurchased = onPurchased;
         this.onSeeAvatar = onSeeAvatar;
+        // Display only, for the CueBuy sheet rows. Null =
+        // unknown: the rows are omitted, never guessed.
+        this.balanceUnits = Number.isSafeInteger(balanceUnits)
+            ? balanceUnits : null;
         this.doc = doc;
         this._setTimer = setTimer;
         this._clearTimer = clearTimer;
@@ -1016,6 +1086,90 @@ export default class CueShop {
         this.messageEl.setAttribute("role", "status");
 
         rightCol.appendChild(this.messageEl);
+
+        // Step355C FinalCueBuy sheet: shown while a confirm
+        // is armed. BUY here is the same second tap as the
+        // CONFIRM pill (press() buys once); CANCEL lapses.
+        const confirmingSkin = this.confirming
+            ? this.skins.find((s) => s.id === this.confirming)
+            : null;
+        this.cueBuySheet = null;
+        this.cueBuyButton = null;
+        this.cueBuyCancel = null;
+        if (confirmingSkin &&
+                confirmingSkin.priceUnits !== null) {
+            const scrim = el("div", "b355c-cuebuy-scrim");
+            const sheet = el("div", "b355c-cuebuy");
+            sheet.setAttribute("role", "dialog");
+            sheet.setAttribute("aria-label",
+                `Buy ${confirmingSkin.name}?`);
+            sheet.append(
+                el("div", "b355c-cuebuy-title",
+                    "BUY THIS CUE?"),
+                el("div", "b355c-cuebuy-sub",
+                    `${confirmingSkin.name} · looks only.`));
+            const rows = el("div", "b355c-cuebuy-rows");
+            const kv = (label, value, gold = false) => {
+                const row = el("div", "b355c-cuebuy-row");
+                row.append(el("span", null, label),
+                    el("b", gold ? "gold" : null, value));
+                rows.appendChild(row);
+            };
+            kv(`${confirmingSkin.name} cue`,
+                formatUsdt(confirmingSkin.priceUnits,
+                    { fixed2: true }));
+            if (Number.isSafeInteger(this.balanceUnits)) {
+                kv("Your balance now",
+                    formatUsdt(this.balanceUnits,
+                        { fixed2: true }));
+                kv("After buying",
+                    formatUsdt(Math.max(0,
+                        this.balanceUnits -
+                        confirmingSkin.priceUnits),
+                        { fixed2: true }), true);
+            }
+            sheet.appendChild(rows);
+            for (const note of [
+                "Looks only. Every cue hits with the same " +
+                    "power, aim and spin.",
+                "It's yours once the server confirms the " +
+                    "purchase, and it stays yours."]) {
+                const line = el("div", "b355c-cuebuy-note");
+                line.append(el("i", null, "✓"),
+                    el("span", null, note));
+                sheet.appendChild(line);
+            }
+            const buy = el("button", "b355c-cuebuy-buy",
+                `BUY · ${formatUsdt(confirmingSkin.priceUnits)}`);
+            buy.type = "button";
+            buy.disabled = this.busy;
+            buy.setAttribute("aria-label",
+                `Confirm buying ${confirmingSkin.name} for ` +
+                formatUsdt(confirmingSkin.priceUnits));
+            buy.addEventListener("click", () =>
+                this.press(confirmingSkin.id));
+            const cancel = el("button",
+                "b355c-cuebuy-cancel", "CANCEL");
+            cancel.type = "button";
+            cancel.addEventListener("click", () => {
+                this._clearConfirm();
+                this._say("");
+                this._render();
+            });
+            sheet.append(buy, cancel);
+            scrim.appendChild(sheet);
+            scrim.addEventListener("click", (event) => {
+                if (event && event.target === scrim) {
+                    this._clearConfirm();
+                    this._say("");
+                    this._render();
+                }
+            });
+            this.cueBuySheet = sheet;
+            this.cueBuyButton = buy;
+            this.cueBuyCancel = cancel;
+            this.element.appendChild(scrim);
+        }
 
     }
 

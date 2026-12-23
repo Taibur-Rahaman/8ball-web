@@ -1,6 +1,7 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel } from "./tablist.js";
+import { protoTopBar } from "./protoPage.js";
 
 // ============================================================
 // NOTIFICATIONS VIEW (2026-12-13, plan P5)
@@ -231,10 +232,65 @@ const CSS = `
  width:9px;height:9px;border-radius:50%;background:#c6ff5a;
  box-shadow:0 0 0 2px #141b11}
 .px.p3d-notifications .tb button{flex:1 1 0;min-width:0}
+/* Step355B (FinalNotificationsP/L): segmented bar in .pst
+   (P) / title row (L), Mark all read beside the title,
+   rows = 40px icon disc + title/time + body + action pill
+   below-left, unread dot on the disc. */
+.px.p3d-notifications .p3d-notifications__markall{
+  margin-left:auto;flex:none;min-height:44px;padding:0 4px;
+  background:none;border:0;cursor:pointer;color:var(--mu);
+  font:700 13px/1 var(--fb);white-space:nowrap}
+.px.p3d-notifications .ptitle .tb{margin-left:12px}
+.p3d-notifications__badge--sr{position:absolute;width:1px;
+  height:1px;overflow:hidden;clip:rect(0 0 0 0);
+  white-space:nowrap}
+.px.p3d-notifications .pbd{padding:4px 16px 28px;gap:8px}
+.px.p3d-notifications .sec{margin:8px 0 2px}
+.px.p3d-notifications .sec .h{font-size:11px;
+  letter-spacing:.14em;color:var(--mu)}
+.px.p3d-notifications .p3d-notifications__item{
+  align-items:flex-start;min-height:0;padding:14px;
+  border-radius:16px;gap:12px}
+.px.p3d-notifications .p3d-notifications__item > .h.go{
+  width:40px;height:40px;font-size:17px;margin-top:2px}
+.px.p3d-notifications .p3d-notifications__titlerow{
+  display:flex;align-items:baseline;gap:10px;min-width:0;
+  width:100%;justify-content:flex-start;align-self:stretch}
+.px.p3d-notifications .p3d-notifications__item .f1.c{
+  align-items:stretch;gap:2px}
+.px.p3d-notifications .p3d-notifications__titlerow .nm{
+  flex:1 1 auto;min-width:0;font-size:15px;font-weight:700}
+.px.p3d-notifications .p3d-notifications__time{
+  flex:none;font-size:12px;color:var(--mu)}
+.px.p3d-notifications .p3d-notifications__item{text-align:left}
+.px.p3d-notifications .p3d-notifications__item .f1.c{
+  flex:1 1 auto;min-width:0}
+.px.p3d-notifications .p3d-notifications__titlerow .nm{
+  text-align:left}
+.px.p3d-notifications .p3d-notifications__body{
+  font-size:13px;line-height:1.4;color:var(--mu);
+  white-space:normal;overflow-wrap:anywhere}
+.px.p3d-notifications .p3d-notifications__action{
+  align-self:flex-start;height:38px;padding:0 16px;
+  display:inline-grid;place-items:center;border-radius:999px;
+  background:var(--li);color:#0A1205;font:800 12.5px/1 var(--fc);
+  letter-spacing:.05em;margin-top:8px}
+@media (min-width:700px){
+ .px.p3d-notifications .pbd{max-width:none;
+  padding:6px clamp(16px,3vw,48px) 28px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-notifications .p3d-notifications__markall{
+  margin-left:8px}
+ .px.p3d-notifications .pbd{padding:2px 14px 20px}
+}
 @media (prefers-reduced-motion: reduce) {
   .px .p3d-notifications__item { animation:none !important; }
   .px button { transition:none !important; } }
 
+
+.px.p3d-notifications .ptitle .bk::before{content:"\u2039";
+  font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;
 
 function ensureStyle(doc) {
@@ -593,7 +649,19 @@ export default class NotificationsView {
 
         // Prototype layer('pg'): back / Mail / tabs / wallet,
         // tabs repeated in .pst for portrait.
-        const head = el("header", "pt");
+        const head = el("header", "pt pt--social");
+        // No bell here: this IS the notifications page, so
+        // a bell would be a dead/self control. Brand + the
+        // real wallet pill only.
+        this.topBar = protoTopBar(this.doc, {
+            onWallet: this.onWallet
+        });
+        if (this.wallet && this.wallet.usdt !== undefined) {
+            this.topBar.setBalances(
+                { usdt: String(this.wallet.usdt) });
+        }
+        this.walletPill = this.topBar.walletButton;
+        const titleRow = el("div", "ptitle");
         this.backButton = el("button", "bk cut");
         this.backButton.setAttribute("aria-label", "Back");
         this.backButton.appendChild(
@@ -606,23 +674,28 @@ export default class NotificationsView {
         });
         this.tabButtons = {};
         this._tabButtonSets = {};
-        head.append(this.backButton,
-            el("h1", "h p3d-notifications__title", "Notifications"),
-            this._tabs(), el("span", "f1"), this._walletPill());
-        const pst = el("div", "pst");
-        pst.appendChild(this._tabs());
-
-        const body = el("div", "pbd");
-        const actions = el("div", "r sb");
-        this.badgeEl = el("span",
-            "lb p3d-notifications__badge", "");
-        this.markAllButton = el("button", "b q s p3d-btn",
-            "Mark all read");
+        this.markAllButton = el("button",
+            "p3d-notifications__markall", "Mark all read");
         this.markAllButton.type = "button";
         this.markAllButton.addEventListener("click", () => {
             this.markAllRead();
         });
-        actions.append(this.badgeEl, this.markAllButton);
+        titleRow.append(this.backButton,
+            el("h1", "h p3d-notifications__title", "Notifications"),
+            this.markAllButton, this._tabs());
+        head.append(this.topBar.element, titleRow);
+        const pst = el("div", "pst");
+        pst.appendChild(this._tabs());
+
+        const body = el("div", "pbd");
+        // Unread count stays for assistive tech + the lobby
+        // badge feed; design shows the per-row dot instead
+        // of a count row.
+        this.badgeEl = el("span",
+            "lb p3d-notifications__badge p3d-notifications__badge--sr", "");
+        this.badgeEl.setAttribute?.("aria-live", "polite");
+        const actions = el("div", "r sb");
+        actions.append(this.badgeEl);
 
         const two = el("div", "two");
         two.style = two.style || {};
@@ -645,6 +718,12 @@ export default class NotificationsView {
         this.card.append(head, pst, body);
         this.element.appendChild(this.card);
         this._renderDetail(null);
+    }
+
+
+    /** Step355B topbar balance: server figure text only. */
+    setBalances(balances = {}) {
+        this.topBar?.setBalances(balances);
     }
 
     mount(parent) {
@@ -874,18 +953,19 @@ export default class NotificationsView {
             notification.title || "");
         titleEl.style.whiteSpace = "normal";
         titleEl.style.overflowWrap = "anywhere";
+        const titleRow = this._el("span",
+            "p3d-notifications__titlerow");
+        titleRow.append(titleEl, this._el("span",
+            "t sm m p3d-notifications__time",
+            clockLabel(notification.createdAt)));
         mid.append(
-            titleEl,
+            titleRow,
             this._el("span",
                 "t sm m p3d-notifications__body",
                 notificationBody(notification)));
-        const side = this._el("span", "c");
-        side.appendChild(this._el("span",
-            "t sm m p3d-notifications__time",
-            clockLabel(notification.createdAt)));
         const action = actionLabel(notification);
         if (action) {
-            side.appendChild(this._el("span",
+            mid.appendChild(this._el("span",
                 "tg l p3d-notifications__action", action));
         }
         const icon = this._el("span", "h go", "\u2709");
@@ -895,7 +975,7 @@ export default class NotificationsView {
             dot.setAttribute?.("aria-label", "Unread");
             icon.appendChild(dot);
         }
-        node.append(icon, mid, side);
+        node.append(icon, mid);
         // Tapping a row selects it, marks it read and
         // follows its deep link (the established behaviour;
         // the detail pane's Open button does the same).

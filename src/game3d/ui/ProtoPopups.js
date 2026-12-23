@@ -184,6 +184,63 @@ function ensureBatchHCss(doc) {
 @media (orientation:landscape) and (max-height:560px){
  .px-popups .px-layer[data-go="challenge-create"] .db{overflow-y:auto}
 }
+
+/* Step355A playflow round2 (FinalNewChallengeP/L): design
+   top bar painted in the body, title row at y85, who rows
+   51px pitch, entry chips 48px, money rows pitch 31,
+   SEND footer pinned. Tiers stay server 1/5/25/100. */
+.px-popups .px-layer[data-go="challenge-create"] .dh{
+ padding:0 16px;min-height:60px;align-items:flex-start}
+.px-popups .px-layer[data-go="challenge-create"] .dh .h{
+ font-size:28px;line-height:1.21;padding-top:14px}
+.px-popups .p3d-nc-top{display:flex;align-items:center;gap:10px;
+ min-height:71px;margin:-16px -16px 0;padding:14px 16px 11px;
+ box-sizing:border-box}
+.px-popups .p3d-nc-brand{font:italic 800 24px/1.2 var(--fc);flex:none}
+.px-popups .p3d-nc-brand-x{color:#c6ff5a}
+.px-popups .p3d-nc-bal{margin-left:auto;display:flex;align-items:center;
+ min-height:46px;padding:0 15px;border:1px solid #5a4c16;
+ border-radius:22px;background:#1a1608;color:#f7d250;
+ font:700 15px/1 var(--fb)}
+.px-popups .px-layer[data-go="challenge-create"] .db{
+ padding:0 16px 16px;gap:10px;overflow-y:auto}
+.px-popups .p3d-nc{gap:14px!important}
+/* Step355A round2b: top bar first, title row under it;
+   dialog header keeps only Close (absolute). */
+.px-popups .px-layer[data-go="challenge-create"] .dlg{position:relative}
+.px-popups .px-layer[data-go="challenge-create"] .dh{
+ position:absolute;top:78px;right:8px;z-index:3;min-height:0;padding:0}
+.px-popups .px-layer[data-go="challenge-create"] .dh .h,
+.px-popups .px-layer[data-go="challenge-create"] .dh .tg{display:none}
+.px-popups .p3d-nc-title{font:800 28px/1.21 var(--fb);margin:0;
+ padding-top:14px}
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .px-layer[data-go="challenge-create"] .dh{top:58px}
+ .px-popups .p3d-nc-title{font-size:24px;line-height:1;padding-top:7px;
+  grid-column:1/-1}
+}
+
+.px-popups .p3d-nc .sg button{min-height:48px}
+.px-popups .p3d-nc-search{min-height:44px;height:44px}
+.px-popups .p3d-nc-friend{min-height:46px;padding:6px 12px}
+.px-popups .p3d-nc-entry button{min-height:48px;padding:4px}
+.px-popups .p3d-nc-entry .t{font-size:11px}
+.px-popups .px-layer[data-go="challenge-create"] .kv{padding:7px 0}
+.px-popups .px-layer[data-go="challenge-create"] .df{
+ padding:10px 16px 14px}
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .p3d-nc-top{min-height:54px;padding:4px 14px;margin:-12px -16px 0}
+ .px-popups .px-layer[data-go="challenge-create"] .dh{min-height:44px}
+ .px-popups .px-layer[data-go="challenge-create"] .dh .h{
+  font-size:24px;line-height:1;padding-top:7px}
+ .px-popups .p3d-nc{display:grid!important;
+  grid-template-columns:1fr 1fr;gap:8px 16px!important;
+  align-items:start}
+ .px-popups .p3d-nc-top{grid-column:1/-1}
+}
+@media (min-width:1100px){
+ .px-popups .px-layer[data-go="challenge-create"] .dlg{width:min(1100px,100%)}
+}
 `;
     (doc.head || doc.body).appendChild(style);
 }

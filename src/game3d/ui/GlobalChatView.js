@@ -376,6 +376,16 @@ button.p3d-chat__name {
  border-radius:14px;clip-path:none;font-size:14px}
 @media (prefers-reduced-motion:reduce){.px.p3d-chat *{animation:none!important;transition:none!important}}
 
+/* Step355B: design round send + gate line. */
+.px.p3d-chat .p3d-chat__send{flex:none;width:48px;height:48px;
+  min-height:48px;border-radius:50%;padding:0;font-size:19px;
+  display:grid;place-items:center}
+.p3d-chat__send-sr{position:absolute;width:1px;height:1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.px.p3d-chat .p3d-chat__gate{padding:2px 2px 0}
+.px.p3d-chat .p3d-chat__compose{align-items:center;gap:10px}
+.px.p3d-chat .p3d-chat__input{border-radius:14px}
+
 `;
 
 function ensureStyle(doc) {
@@ -697,7 +707,10 @@ export default class GlobalChatView {
                 this.send(this.input.value);
             }
         });
-        this.sendButton = el("button", "b l p3d-btn", "SEND");
+        this.sendButton = el("button",
+            "b l p3d-btn p3d-chat__send");
+        this.sendButton.append(el("span", null, "\u27A4"),
+            el("span", "p3d-chat__send-sr", "SEND"));
         this.sendButton.type = "button";
         this.sendButton.setAttribute?.("aria-label", "Send");
         this.sendButton.addEventListener("click",

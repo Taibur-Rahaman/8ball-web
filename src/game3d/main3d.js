@@ -3462,7 +3462,12 @@ async function boot() {
                     await import("./ui/MutedBlockedView.js");
                 return new MutedBlockedView({
                     doc: document,
-                    client: ChatClient
+                    client: ChatClient,
+                    // Step355B design topbar: real wallet /
+                    // notifications destinations.
+                    onWallet: () => trustWallet(),
+                    onNotifications: () =>
+                        trustNotifications()
                 });
             }
         });
@@ -4266,6 +4271,10 @@ async function boot() {
                         }
                     },
                     onBack: () => viewState.show(VIEW.LOBBY),
+                    // Step355B design topbar (balance fed by
+                    // refreshHud setBalances).
+                    onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onChange: () => lobbyView.refreshFriends(),
 
                     // CHALLENGE (2026-12-14; private since Wave 6):
@@ -4410,6 +4419,23 @@ async function boot() {
                         challengeSentView.show(
                             challenge, inviteeName);
                         viewState.show(VIEW.CHALLENGE_SENT);
+                        // Step355A: design top-bar balance pill
+                        // gets the real wallet figure, dash
+                        // until it lands (never invented).
+                        WalletClient.getMyWallet()
+                            .then((wallet) => {
+                                if (viewState.getCurrentView() !==
+                                    VIEW.CHALLENGE_SENT) return;
+                                challengeSentView.show(
+                                    challenge, inviteeName, {
+                                        balanceUnits: wallet &&
+                                            wallet.ok &&
+                                            Number.isSafeInteger(
+                                                wallet.availableBalance)
+                                            ? wallet.availableBalance
+                                            : null
+                                    });
+                            }).catch(() => {});
                     },
                     onOpenIncoming: (challenge, handlers) => {
                         incomingHandlers = handlers;
@@ -4544,6 +4570,9 @@ async function boot() {
                                 WATCH_REFUSAL_WORDS.UNAVAILABLE);
                         }
                     },
+                    // Step355B design topbar.
+                    onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onBack: () => viewState.show(VIEW.LOBBY)
                 });
             }
@@ -6042,6 +6071,18 @@ async function boot() {
                             { usdt: usdtText });
                         venuesView.setBalance(
                             r.availableBalance);
+                        // Step355B: social-page topbar pills
+                        // (lazy shells queue setBalances).
+                        friendsView.setBalances(
+                            { usdt: usdtText });
+                        clubsView.setBalances(
+                            { usdt: usdtText });
+                        notificationsView.setBalances(
+                            { usdt: usdtText });
+                        mutedBlocked.setBalances(
+                            { usdt: usdtText });
+                        chatDrawer.setBalances(
+                            { usdt: usdtText });
                     }
                 }).catch(() => {});
             RewardsClient.me()
@@ -6233,6 +6274,7 @@ async function boot() {
             // no pill of their own (friends/clubs/...).
             currencyHud.show(
                 name !== VIEW.LOGIN && name !== VIEW.MATCH &&
+                name !== VIEW.SEARCHING &&
                 name !== VIEW.LOBBY && name !== VIEW.PROFILE &&
                 name !== VIEW.LEADERBOARD &&
                 name !== VIEW.WALLET && name !== VIEW.SHOP &&
@@ -6256,6 +6298,12 @@ async function boot() {
                 name !== VIEW.CHALLENGE_SENT &&
                 name !== VIEW.REPLAYS &&
                 name !== VIEW.NOTIFICATIONS &&
+                // Step355B: Friends/Clubs carry the design
+                // topbar themselves; the fixed HUD would
+                // double it. Profile stays on the tab bar,
+                // Settings in the drawer/profile.
+                name !== VIEW.FRIENDS &&
+                name !== VIEW.CLUBS &&
                 name !== VIEW.ACCOUNT && name !== VIEW.SUPPORT &&
                 name !== VIEW.BLOCKED &&
                 name !== VIEW.TERMS_PRIVACY);

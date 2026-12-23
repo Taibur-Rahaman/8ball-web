@@ -254,6 +254,72 @@ const MM_CSS = `
  .p3d-mm-breaking{padding:10px}
 }
 
+/* Step355A playflow round2 (FinalSearch/FinalVs): venue
+   pill title on Vs, cards at design pitch, money strip
+   columns 95/84/137, SAY HELLO + BREAKING IN pinned to
+   the foot full-width, Search cancel pinned at y780.
+   Matched-within/head-to-head/rating-range stay absent
+   (FIFO honesty, no such data). */
+.px.p3d-mm .pt{padding:14px 16px 0;align-items:center;gap:10px}
+.px.p3d-mm .pt .h{flex:1;text-align:center}
+.p3d-mm[data-found="1"] .pt{justify-content:center;padding-top:16px}
+.p3d-mm[data-found="1"] .pt .h{flex:none;background:#C6FF5A;color:#0B0F05;
+ font:italic 800 14px/1.2 var(--fc);letter-spacing:.04em;
+ padding:3px 14px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.p3d-mm[data-found="1"] .tg,.p3d-mm[data-found="1"] .pt .r{display:none}
+.px.p3d-mm .pbd{gap:10px;padding:10px 16px 16px;min-height:0;flex:1}
+.p3d-mm-sub{margin-top:2px}
+.p3d-mm-hero{gap:2px}
+.p3d-mm-name{font-size:20px;line-height:1.15}
+.p3d-mm-rating,.p3d-mm-searching{line-height:1.2}
+.p3d-mm-pill{margin-top:2px}
+.p3d-mm-fair{padding:13px;gap:6px}
+.p3d-mm-check{line-height:1.35}
+.p3d-mm-strip{grid-template-columns:95px 84px 1fr;gap:8px;padding:13px}
+.p3d-mm-player{padding:14px 16px;min-height:118px;box-sizing:border-box}
+.p3d-mm-vs{margin:0}
+.p3d-mm-hello{margin-top:auto}
+.p3d-mm-hellochips{justify-content:flex-start}
+.p3d-mm-breaking{width:100%;box-sizing:border-box;min-height:50px;
+ display:grid;place-items:center;padding:10px;position:static}
+.p3d-mm-wait{margin-top:auto}
+.p3d-mm-cancel{position:static;margin-top:2px}
+/* Step355A round2b */
+.p3d-mm-hellochip{padding:0 16px;font-size:13px;white-space:nowrap}
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm .pt{padding:10px 16px 0}
+ .px.p3d-mm .pbd{display:grid;gap:8px 14px;padding:8px 16px 12px;
+  align-content:start}
+ /* Search L: radar left, fairness centre, money right. */
+ .p3d-mm[data-found="0"] .pbd{grid-template-columns:200px 1fr 270px}
+ .p3d-mm[data-found="0"] .p3d-mm-sub{grid-column:1/-1}
+ .p3d-mm[data-found="0"] .p3d-mm-hero{grid-column:1;grid-row:2/5}
+ .p3d-mm[data-found="0"] .p3d-mm-radar{width:150px;height:150px}
+ .p3d-mm[data-found="0"] .p3d-mm-pill{grid-column:1;grid-row:5}
+ .p3d-mm[data-found="0"] .p3d-mm-fair{grid-column:2;grid-row:2/5}
+ .p3d-mm[data-found="0"] .p3d-mm-strip{grid-column:3;grid-row:2;
+  grid-template-columns:1fr 1fr 1.2fr;padding:11px}
+ .p3d-mm[data-found="0"] .p3d-mm-status{grid-column:3;grid-row:3}
+ .p3d-mm[data-found="0"] .p3d-mm-wait{grid-column:3;grid-row:4;margin-top:0}
+ .p3d-mm[data-found="0"] .p3d-mm-cancel{grid-column:3;grid-row:5}
+ /* Vs L: side player cards, centre column (FinalVsL). */
+ .p3d-mm[data-found="1"] .pbd{grid-template-columns:220px 1fr 220px}
+ .p3d-mm[data-found="1"] .p3d-mm-player{flex-direction:column;
+  justify-content:center;text-align:center;min-height:300px}
+ .p3d-mm[data-found="1"] .p3d-mm-pwords{align-items:center}
+ .p3d-mm[data-found="1"] .p3d-mm-chips{justify-content:center}
+ .p3d-mm[data-found="1"] .p3d-mm-player:first-child{grid-column:3;grid-row:1/7}
+ .p3d-mm[data-found="1"] .p3d-mm-player:nth-child(3){grid-column:1;grid-row:1/7}
+ .p3d-mm[data-found="1"] .p3d-mm-vs{grid-column:2;grid-row:1;font-size:54px}
+ .p3d-mm[data-found="1"] .p3d-mm-strip{grid-column:2;grid-row:2;
+  grid-template-columns:1fr 1fr 1.2fr;padding:11px}
+ .p3d-mm[data-found="1"] .p3d-mm-status{grid-column:2;grid-row:3}
+ .p3d-mm[data-found="1"] .p3d-mm-fairline{grid-column:2;grid-row:4;text-align:center;margin:0}
+ .p3d-mm[data-found="1"] .p3d-mm-hello{grid-column:2;grid-row:5;margin-top:0;align-items:center}
+ .p3d-mm[data-found="1"] .p3d-mm-breaking{grid-column:2;grid-row:6}
+}
+
 `;
 function ensureMmStyle(doc) {
     if (!doc || !doc.head ||
@@ -594,6 +660,8 @@ export class ProtoMatchmaking {
         if (this.element) {
             this.element.setAttribute?.(
                 "data-stage", String(this.stage));
+            this.element.setAttribute?.(
+                "data-found", this.found ? "1" : "0");
         }
 
         if (!this.found) {
@@ -779,7 +847,7 @@ export class ProtoMatchmaking {
             });
             this.bodyEl.appendChild(cancel);
         } else {
-            this.bodyEl.appendChild(el("p", "t sm m",
+            this.bodyEl.appendChild(el("p", "t sm m p3d-mm-fairline",
                 "Same table, same clock and the same cue " +
                 "physics for both. Cues only change the look."));
             const hello = el("div", "c p3d-mm-hello");

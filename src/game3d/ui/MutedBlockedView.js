@@ -22,10 +22,8 @@
 // A failed block-list load shows an error and a retry, never
 // an empty list: "nobody blocked" must mean the server said so.
 
-import {
-    tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel
-} from "./tablist.js";
 import { mutedPlayers } from "./mutedPlayers.js";
+import { protoTopBar } from "./protoPage.js";
 
 export const STYLE_ID = "p3d-muted-blocked";
 
@@ -45,13 +43,6 @@ const CSS = `
 .p3d-mb__close { flex:0 0 auto; width:44px; height:44px; border:1px solid rgba(237,239,232,.18);
   background:transparent; color:inherit; font:700 20px/1 system-ui,sans-serif; cursor:pointer;
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
-.p3d-mb__tabs { display:flex; gap:8px; padding:12px 18px 0; }
-.p3d-mb__tab { min-height:44px; padding:0 18px; border:1px solid rgba(198,255,90,.25);
-  background:#0B0E0A; color:rgba(237,239,232,.72); cursor:pointer;
-  font:800 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.06em; text-transform:uppercase;
-  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
-.p3d-mb__tab[aria-selected="true"] { background:rgba(198,255,90,.14);
-  border-color:var(--arena-lime,#C6FF5A); color:var(--arena-lime,#C6FF5A); }
 .p3d-mb__body { overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 18px 18px;
   display:flex; flex-direction:column; gap:12px; }
 .p3d-mb__note { padding:10px 12px; border-left:2px solid var(--arena-lime,#C6FF5A);
@@ -92,13 +83,7 @@ const CSS = `
 .p3d-mb__card { width:min(760px,100%); border-radius:20px;
   clip-path:none; background:linear-gradient(180deg,#161f16,#0d120d);
   border:1px solid #283528; }
-.p3d-mb__head, .p3d-mb__tabs { flex:none; }
-.p3d-mb__close { clip-path:none; border-radius:12px; }
-.p3d-mb__tabs { gap:8px; }
-.p3d-mb__tab { flex:1 1 0; clip-path:none; border-radius:12px;
-  min-height:44px; }
-.p3d-mb__tab[aria-selected="true"] { background:#c6ff5a;
-  border-color:#c6ff5a; color:#0a1205; }
+.p3d-mb__head, .p3d-mb__close { clip-path:none; border-radius:12px; }
 .p3d-mb__row { clip-path:none; border-radius:14px;
   background:linear-gradient(180deg,#161f16,#0d120d); }
 .p3d-mb__avatar { clip-path:none; border-radius:50%; }
@@ -119,6 +104,79 @@ const CSS = `
   .p3d-mb__body > .p3d-mb__count,
   .p3d-mb__body > .p3d-mb__empty,
   .p3d-mb__body > .p3d-mb__message { grid-column:1 / -1; }
+}
+
+/* Step355B (FinalMutedPlayersP/L): full page, one scroll,
+   both sections (no tabs), topbar + back/title rows,
+   explainer top, honest footer. L/W: muted | blocked. */
+.p3d-mb{padding:0;background:#070A07;place-items:stretch}
+.p3d-mb--open{display:block}
+.p3d-mb__card{width:100%;height:100%;max-height:none;
+  border:0;border-radius:0;background:
+  radial-gradient(70% 90% at 50% -30%,rgba(198,255,90,.13),rgba(5,6,5,0) 62%),#070A07}
+.p3d-mb__head{flex-direction:column;align-items:stretch;
+  gap:0;padding:0;border-bottom:0}
+.p3d-mb__titlerow{display:flex;align-items:center;gap:12px;
+  padding:14px 16px 10px;min-height:70px;box-sizing:border-box}
+.p3d-mb__back{flex:none;width:46px;height:46px;border-radius:12px;
+  border:1px solid #283528;background:rgba(237,239,232,.04);
+  color:#EEF1E8;font:800 28px/1 system-ui,sans-serif;cursor:pointer}
+.p3d-mb__title{font:italic 800 28px/1.1 var(--arena-font-display,system-ui,sans-serif);
+  text-transform:none;letter-spacing:0}
+.p3d-mb__body{padding:6px 16px 32px;gap:14px;display:block}
+.p3d-mb__explainer{font-size:13.5px;line-height:1.45;
+  color:rgba(237,239,232,.72);max-width:62ch;margin:0 0 16px}
+.p3d-mb__cols{display:flex;flex-direction:column;gap:22px}
+.p3d-mb__section{display:flex;flex-direction:column;gap:8px;
+  min-width:0}
+.p3d-mb__section-h{display:flex;align-items:baseline;gap:10px}
+.p3d-mb__section-label{font:800 11px/1 system-ui,sans-serif;
+  letter-spacing:.16em;text-transform:uppercase;
+  color:rgba(237,239,232,.55)}
+.p3d-mb__row{min-height:64px;padding:10px 12px;border-radius:14px}
+.p3d-mb__footer{font-size:12.5px;line-height:1.5;
+  color:rgba(237,239,232,.6);max-width:62ch;margin:22px 0 0}
+.p3d-mb__empty{padding:16px}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-mb__titlerow{min-height:48px;padding:0 14px 6px}
+ .p3d-mb__back{width:38px;height:38px}
+ .p3d-mb__title{font-size:24px}
+ .p3d-mb__body{padding:2px 14px 20px}
+ .p3d-mb__cols{display:grid;grid-template-columns:1fr 1fr;
+  gap:16px;align-items:start}
+}
+@media (min-width:1000px){
+ .p3d-mb__body{padding:8px clamp(16px,3vw,48px) 36px}
+ .p3d-mb__cols{display:grid;grid-template-columns:1fr 1fr;
+  gap:22px;align-items:start;max-width:1240px}
+}
+
+.p3d-mb .ptop{display:flex;align-items:center;gap:10px;
+  padding:14px 16px 11px;min-height:71px;box-sizing:border-box}
+.p3d-mb .pbrand{display:flex;flex:none;
+  font:italic 800 24px/1.2 var(--arena-font-display,system-ui,sans-serif);
+  color:#EEF1E8}
+.p3d-mb .pbrand-x{color:#C6FF5A}
+.p3d-mb .ptop .f1{flex:1 1 auto;min-width:0}
+.p3d-mb .ptop .wm{display:flex;align-items:center;gap:6px;
+  height:46px;padding:0 8px 0 12px;border:1px solid #5A4C16;
+  border-radius:22px;background:#1A1608;flex:none;cursor:pointer}
+.p3d-mb .ptop .wm .am{display:flex;align-items:center;gap:6px;
+  font:700 15px/1 system-ui,sans-serif;color:#F7D250;
+  white-space:nowrap}
+.p3d-mb .ptop .wm .am .i{width:20px;height:20px;flex:none}
+.p3d-mb .ptop .wm .am .i svg{width:100%;height:100%;display:block}
+.p3d-mb .pplus{width:28px;height:28px;border-radius:50%;
+  border:1.5px solid #8A7428;color:#F7D250;display:grid;
+  place-items:center;font-size:18px}
+.p3d-mb .pbell{width:46px;height:46px;flex:none;display:grid;
+  place-items:center;border:1px solid #283528;border-radius:12px;
+  background:rgba(237,239,232,.04);color:#EEF1E8;cursor:pointer}
+.p3d-mb .pbell svg{width:22px;height:22px}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-mb .ptop{min-height:54px;padding:4px 14px}
+ .p3d-mb .ptop .wm{height:44px}
+ .p3d-mb .pbell{width:44px;height:44px}
 }
 
 `;
@@ -158,7 +216,10 @@ export default class MutedBlockedView {
      */
     constructor({ doc = typeof document !== "undefined" ? document : null,
         host = null, client = null, now = null,
-        muteStore = null } = {}) {
+        muteStore = null, onWallet = null,
+        onNotifications = null } = {}) {
+        this.onWallet = onWallet;
+        this.onNotifications = onNotifications;
         this.doc = doc;
         this.host = host;
         this.client = client;
@@ -189,57 +250,38 @@ export default class MutedBlockedView {
         const doc = this.doc;
         ensureStyle(doc);
 
-        const root = this._el("div", "p3d-mb");
+        const root = this._el("div", "px p3d-mb");
         root.setAttribute("role", "dialog");
         root.setAttribute("aria-modal", "true");
         root.setAttribute("aria-label", "Muted and blocked");
 
         const card = this._el("div", "p3d-mb__card");
-        const head = this._el("div", "p3d-mb__head");
-        head.appendChild(this._el("h2", "p3d-mb__title", "Muted and blocked"));
-        const close = this._el("button", "p3d-mb__close", "×");
-        close.type = "button";
-        close.setAttribute("aria-label", "Close");
-        close.addEventListener("click", () => this.close());
-        this.closeButton = close;
-        head.appendChild(close);
+        const head = this._el("div", "pt pt--social p3d-mb__head");
+        this.topBar = protoTopBar(doc, {
+            onWallet: this.onWallet,
+            onNotifications: this.onNotifications
+        });
+        const titleRow = this._el("div", "p3d-mb__titlerow");
+        const back = this._el("button", "p3d-mb__back", "\u2039");
+        back.type = "button";
+        back.setAttribute("aria-label", "Close");
+        back.addEventListener("click", () => this.close());
+        this.closeButton = back;
+        titleRow.append(back,
+            this._el("h2", "p3d-mb__title", "Muted & blocked"));
+        head.append(this.topBar.element, titleRow);
         card.appendChild(head);
 
-        const tabs = this._el("div", "p3d-mb__tabs");
-        tabs.setAttribute("role", "tablist");
-        // Step 241 (A9): roving tabindex + arrow keys; one
-        // shared panel (the body, re-rendered per tab).
-        const uid = tabUid("p3d-mb");
-        this.tabButtons = {};
-        const ids = ["muted", "blocked"];
-        const buttons = [];
-        for (const [id, label] of [["muted", "Muted"], ["blocked", "Blocked"]]) {
-            const b = this._el("button", "p3d-mb__tab", label);
-            b.type = "button";
-            b.id = `${uid}-tab-${id}`;
-            b.setAttribute("role", "tab");
-            b.setAttribute("aria-controls", `${uid}-panel`);
-            paintTab(b, id === this.tab);
-            b.setAttribute("data-tab", id);
-            b.addEventListener("click", () => this.setTab(id));
-            this.tabButtons[id] = b;
-            buttons.push(b);
-            tabs.appendChild(b);
-        }
-        wireTabKeys(buttons, (i) => this.setTab(ids[i]));
-        card.appendChild(tabs);
-
         this.body = this._el("div", "p3d-mb__body");
-        wireTabPanel(this.body, this.tabButtons[this.tab],
-            `${uid}-panel`);
         card.appendChild(this.body);
         root.appendChild(card);
-        root.addEventListener("click", (event) => {
-            if (event && event.target === root) this.close();
-        });
-
         this.element = root;
         (this.host || doc.body).appendChild(root);
+    }
+
+    /** Step355B topbar balance: server figure text only. */
+    setBalances(balances = {}) {
+        this.topBar?.setBalances(balances);
     }
 
     open(tab = null) {
@@ -257,6 +299,7 @@ export default class MutedBlockedView {
         if (this.closeButton && typeof this.closeButton.focus === "function") {
             this.closeButton.focus();
         }
+        this._scrollToTab();
         return true;
     }
 
@@ -279,7 +322,20 @@ export default class MutedBlockedView {
         this.tab = tab;
         this.message = null;
         this.render();
-        if (tab === "blocked" && this.blocks === null) this.loadBlocks();
+        if (tab === "blocked" && this.blocks === null) {
+            this.loadBlocks();
+        }
+        this._scrollToTab();
+    }
+
+    _scrollToTab() {
+        const target = this.tab === "blocked"
+            ? this.blockedSection : null;
+        if (target && typeof target.scrollIntoView === "function") {
+            target.scrollIntoView({ block: "start" });
+        } else if (this.body) {
+            this.body.scrollTop = 0;
+        }
     }
 
     async loadBlocks() {
@@ -324,30 +380,44 @@ export default class MutedBlockedView {
 
     render() {
         if (!this.body) return;
-        for (const [id, b] of Object.entries(this.tabButtons || {})) {
-            paintTab(b, id === this.tab);
-        }
-        labelTabPanel(this.body, this.tabButtons?.[this.tab]);
         const body = this.body;
         body.replaceChildren();
-        if (this.tab === "muted") this._renderMuted(body);
-        else this._renderBlocked(body);
+        body.appendChild(this._el("p", "p3d-mb__explainer",
+            "You don\u2019t see messages from muted players, " +
+            "in global or club chat on this device. " +
+            "They aren\u2019t told."));
         if (this.message) {
             body.appendChild(this._el("p",
                 `p3d-mb__message p3d-mb__message--${this.message.tone}`,
                 this.message.text));
         }
+        const cols = this._el("div", "p3d-mb__cols");
+        const muted = this._el("section",
+            "p3d-mb__section p3d-mb__section--muted");
+        const blocked = this._el("section",
+            "p3d-mb__section p3d-mb__section--blocked");
+        this.mutedSection = muted;
+        this.blockedSection = blocked;
+        this._renderMuted(muted);
+        this._renderBlocked(blocked);
+        cols.append(muted, blocked);
+        body.appendChild(cols);
+        body.appendChild(this._el("p", "p3d-mb__footer",
+            "Muting hides messages on this device only. " +
+            "Blocking hides their chat everywhere on the " +
+            "server; it does not stop matchmaking or " +
+            "challenges. To report someone, tap their " +
+            "name in chat."));
     }
 
     _renderMuted(body) {
-        body.appendChild(this._el("div", "p3d-mb__note",
-            "Muted players can still play you. You just don't " +
-            "see their chat messages on this device. They " +
-            "are not told. Muting is kept on this device " +
-            "only - blocking hides chat everywhere."));
         const mutes = this.muteStore.list();
-        body.appendChild(this._el("div", "p3d-mb__count",
-            `${mutes.length} muted on this device`));
+        const head = this._el("div", "p3d-mb__section-h");
+        head.append(
+            this._el("span", "p3d-mb__section-label", "Muted"),
+            this._el("span", "p3d-mb__count",
+                `${mutes.length} muted on this device`));
+        body.appendChild(head);
         if (!mutes.length) {
             const empty = this._el("div", "p3d-mb__empty");
             empty.appendChild(this._el("div",
@@ -396,9 +466,14 @@ export default class MutedBlockedView {
     }
 
     _renderBlocked(body) {
-        body.appendChild(this._el("div", "p3d-mb__note p3d-mb__note--gold",
-            "Blocked players' chat messages are hidden from you, in global " +
-            "and club chat. Blocking does not stop matchmaking or challenges."));
+        const head = this._el("div", "p3d-mb__section-h");
+        head.appendChild(this._el("span",
+            "p3d-mb__section-label", "Blocked"));
+        if (Array.isArray(this.blocks)) {
+            head.appendChild(this._el("span", "p3d-mb__count",
+                `${this.blocks.length} blocked`));
+        }
+        body.appendChild(head);
 
         if (this.blocksError) {
             const empty = this._el("div", "p3d-mb__empty");
@@ -424,9 +499,6 @@ export default class MutedBlockedView {
                 "Loading your block list…"));
             return;
         }
-
-        body.appendChild(this._el("div", "p3d-mb__count",
-            `${this.blocks.length} blocked`));
 
         if (!this.blocks.length) {
             const empty = this._el("div", "p3d-mb__empty");

@@ -1,6 +1,6 @@
 import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
-import { protoIcon } from "./protoPage.js";
+import { protoIcon, protoTopBar } from "./protoPage.js";
 import { paintAvatar } from "./avatars.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel } from "./tablist.js";
 import {
@@ -393,10 +393,53 @@ const CSS = `
 .px.p3d-clubs .p3d-clubs__find-start{width:100%;min-height:46px}
 .px.p3d-clubs .p3d-clubs__full{flex:none;font:800 12px/1 var(--fc);letter-spacing:.08em;color:var(--mu);padding:10px 14px}
 @media (prefers-reduced-motion:reduce){.px.p3d-clubs *{animation:none!important;transition:none!important}}
+/* Step355B (FinalClubsP/L): topbar+title rows, club/clash/
+   members cards design pitch, member actions never squeeze
+   the name (wrap to their own line in the narrow L column). */
+.px.p3d-clubs .pt{flex-wrap:nowrap;row-gap:0}
+.px.p3d-clubs .pt::before{content:none}
+.px.p3d-clubs .pst .tb button{font-size:11.5px;padding:0 2px}
+.px.p3d-clubs .p3d-clubs__body{padding:2px 16px 28px}
+.px.p3d-clubs .p3d-clubs__home-grid{gap:12px}
+.px.p3d-clubs .p3d-clubs__home-card,
+.px.p3d-clubs .p3d-clubs__clash,
+.px.p3d-clubs .p3d-clubs__members-card{
+  padding:14px;border-radius:16px;
+  background:linear-gradient(180deg,#161F16,#0D120D);
+  border:1px solid var(--ln);gap:10px}
+.px.p3d-clubs .p3d-clubs__home-card .h{font-size:23px!important;
+  line-height:1.05}
+.px.p3d-clubs .p3d-clubs__clash .h{font-size:20px!important}
+.px.p3d-clubs .p3d-clubs__members-card .lb{
+  font-size:11px;letter-spacing:.14em;color:var(--mu);
+  text-transform:uppercase}
+.px.p3d-clubs .p3d-clubs__member-row{flex-wrap:wrap;
+  min-height:52px;padding:6px 0;gap:10px}
+.px.p3d-clubs .p3d-clubs__member-row .c{min-width:90px}
+.px.p3d-clubs .p3d-clubs__member-row .nm{font-size:14.5px;
+  font-weight:700;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.px.p3d-clubs .p3d-clubs__member-act{min-height:40px;
+  border-radius:999px;padding:0 14px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__body{padding:4px 14px 20px}
+ .px.p3d-clubs .p3d-clubs__home-grid{
+  grid-template-columns:236px minmax(0,1.15fr) minmax(0,1fr);
+  gap:12px}
+ .px.p3d-clubs .p3d-clubs__home-card .r{flex-wrap:wrap}
+ .px.p3d-clubs .p3d-clubs__home-card .b{flex:1 1 100%}
+}
+@media (min-width:1000px){
+ .px.p3d-clubs .p3d-clubs__home-grid{
+  grid-template-columns:minmax(260px,1fr) minmax(0,1.2fr) minmax(0,1fr)}
+}
 /* Step353 batch7: five tabs fit portrait width (proto
    .tb scroll row clipped FIND CLUB). */
 .px .tb.p3d-clubs__tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;overflow:visible}
 .px .tb.p3d-clubs__tabs button{min-width:0;padding:0 2px;font-size:13px;justify-content:center;letter-spacing:.02em}
+
+.px.p3d-clubs .ptitle .bk::before{content:"\u2039";
+  font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;
 
 function ensureStyle(doc) {
@@ -544,6 +587,9 @@ export default class ClubsView {
             getSocket = null,
             onChallengeMember = null,
             onWatchMember = null,
+            onMessageMember = null,
+            onWallet = null,
+            onNotifications = null,
             onBack = null,
             myUserId = null,
             document: doc =
@@ -580,6 +626,9 @@ export default class ClubsView {
         this.searchQuery = "";
         this.onChallengeMember = onChallengeMember;
         this.onWatchMember = onWatchMember;
+        this.onMessageMember = onMessageMember;
+        this.onWallet = onWallet;
+        this.onNotifications = onNotifications;
         this.onBack = onBack;
         this.doc = doc;
 
@@ -719,7 +768,12 @@ export default class ClubsView {
         }
         this.card = el("div", "p3d-panel p3d-clubs__card");
 
-        const head = el("header", "pt");
+        const head = el("header", "pt pt--social");
+        this.topBar = protoTopBar(this.doc, {
+            onWallet: this.onWallet,
+            onNotifications: this.onNotifications
+        });
+        const titleRow = el("div", "ptitle");
         this.backButton = el("button", "bk cut");
         this.backButton.setAttribute("aria-label", "Back");
         this.backButton.appendChild(
@@ -736,9 +790,10 @@ export default class ClubsView {
         });
         this.tabButtons = {};
         this._tabButtonSets = {};
-        head.append(this.backButton,
+        titleRow.append(this.backButton,
             el("h1", "h p3d-clubs__title", "Clubs"),
-            this._tabs(), el("span", "f1"));
+            this._tabs());
+        head.append(this.topBar.element, titleRow);
         const pst = el("div", "pst");
         pst.appendChild(this._tabs());
 
@@ -826,6 +881,12 @@ export default class ClubsView {
                     : "Joining is instant. One club per player."));
         this.applyJoinButton.disabled = Boolean(this.myClub);
         this._showPopup(this.applyPop);
+    }
+
+
+    /** Step355B topbar balance: server figure text only. */
+    setBalances(balances = {}) {
+        this.topBar?.setBalances(balances);
     }
 
     mount(parent) {
@@ -1797,7 +1858,7 @@ export default class ClubsView {
                 el("span", "t",
                     `${row.wins ?? 0} wins`));
             const bar = el("div", null);
-            bar.style.height = ".55em";
+            bar.style.height = "6px";
             bar.style.background = "#283528";
             bar.style.borderRadius = "999px";
             bar.style.overflow = "hidden";

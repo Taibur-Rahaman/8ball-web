@@ -61,9 +61,57 @@ const CSS = `
     width: 4.4em; height: 4.4em; }
 .p3d-chud .ib::before { display: none; }
 .p3d-chud__badge { right: .9em; top: .8em; min-width: .9em;
+/* Step355A round2b: portrait HUD = design top bar
+   (brand + gold balance pill + bell, 390x71). Identity/
+   settings overflowed the 390 frame (avatar off-screen);
+   Profile is in the tab bar, settings stays in landscape. */
+.p3d-chud__brand{display:none}
+@media (max-width:620px){
+ .p3d-chud{padding:14px 16px 11px;gap:10px;min-height:71px;
+  box-sizing:border-box}
+ .p3d-chud__brand{display:flex;font:italic 800 24px/1.2 var(--fc);
+  color:var(--tx)}
+ .p3d-chud__brand-x{color:#c6ff5a}
+ .p3d-chud__identity,.p3d-chud__icon-btn:last-child{display:none}
+ .p3d-chud .pill{min-height:46px;height:46px;padding:0 8px 0 15px;
+  border-radius:22px}
+ .p3d-chud .pill .lb,.p3d-chud .pill .i{display:none}
+ .p3d-chud__amount{font-size:15px!important}
+ .p3d-chud .ib{width:46px;height:46px;border-radius:12px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-chud{padding:4px 14px;min-height:54px;box-sizing:border-box}
+ .p3d-chud__brand{display:flex;font:italic 800 23px/1.2 var(--fc);
+  color:var(--tx)}
+ .p3d-chud__brand-x{color:#c6ff5a}
+ .p3d-chud__identity{display:none}
+ .p3d-chud .pill{min-height:44px;height:44px;padding:0 8px 0 15px}
+ .p3d-chud .pill .lb,.p3d-chud .pill .i{display:none}
+ .p3d-chud__amount{font-size:15px!important}
+ .p3d-chud .ib{width:44px;height:44px}
+}
+
     width: .9em; height: .9em; padding: 0; border-radius: 50%;
     background: #F7D250; color: transparent; overflow: hidden;
     box-shadow: none; font-size: 1em; line-height: .9em; }
+/* Step355A round2c: HUD compact top bar wins cascade. */
+@media (max-width:620px),(orientation:landscape) and (max-height:560px),(min-width:1000px){
+ .p3d-chud{padding:14px 16px 11px;gap:10px;min-height:71px;box-sizing:border-box}
+ .p3d-chud__brand{display:flex;font:italic 800 24px/1.2 var(--fc);color:var(--tx)}
+ .p3d-chud__brand-x{color:#c6ff5a}
+ .p3d-chud__identity{display:none}
+ .p3d-chud .pill{min-height:46px;height:46px;padding:0 8px 0 15px;border-radius:22px}
+ .p3d-chud .pill .lb,.p3d-chud .pill .i{display:none}
+ .p3d-chud__amount{font-size:15px!important;white-space:nowrap}
+ .p3d-chud .ib{width:46px;height:46px;border-radius:12px}
+}
+@media (max-width:620px){.p3d-chud__icon-btn:last-child{display:none}}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-chud{padding:4px 14px;min-height:54px}
+ .p3d-chud .pill{min-height:44px;height:44px}
+ .p3d-chud .ib{width:44px;height:44px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -182,7 +230,11 @@ export default class CurrencyHud {
                 on: { click: go("settings") }
             });
 
-        this.element.append(this.identityButton,
+        const brand = el("span", "p3d-chud__brand", [
+            el("span", null, "8BALL"),
+            el("span", "p3d-chud__brand-x", "X")]);
+        brand.setAttribute?.("aria-hidden", "true");
+        this.element.append(brand, this.identityButton,
             el("span", "f1 sp p3d-chud__spacer"),
             this.usdtButton, this.coinsButton,
             this.mailButton, this.settingsButton);

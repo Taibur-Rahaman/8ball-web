@@ -8,6 +8,7 @@ import { paintAvatar } from "./avatars.js";
 import { formatUsdt } from "../../shared/money.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import { tabUid, paintTab, wireTabKeys, wireTabPanel } from "./tablist.js";
+import { protoTopBar } from "./protoPage.js";
 
 // ============================================================
 // FRIENDS VIEW (2026-12-07)
@@ -415,8 +416,55 @@ const CSS = `
  .px.p3d-friends .p3d-friends__split{margin-left:0}
  .px.p3d-friends .p3d-friends__quiet{margin-left:0}
 }
+/* Step355B (FinalFriendsP/L): topbar+title rows (protoPage),
+   invite card design pitch, copy-link button, rows flat
+   with 38px disc, L columns invite|live+friends|games. */
+.px.p3d-friends .pbd{padding:2px 16px 28px}
+.px.p3d-friends .p3d-friends__status:empty{display:none}
+.px.p3d-friends .p3d-friends__invite{padding:14px;gap:10px;
+  border-radius:16px;background:linear-gradient(180deg,#161F16,#0D120D);
+  border:1px solid var(--ln)}
+.px.p3d-friends .p3d-friends__invite-words .lb{
+  font:italic 800 17px/1.1 var(--fc);letter-spacing:.04em;
+  text-transform:uppercase;color:var(--tx)}
+.px.p3d-friends .p3d-friends__invite-words .t{
+  font-size:12.5px;line-height:1.4;color:var(--mu)}
+.px.p3d-friends .p3d-friends__copy{flex:none;width:42px;
+  height:42px;border-radius:11px;border:1px solid var(--ln);
+  background:rgba(237,239,232,.05);color:var(--tx);
+  font-size:16px;cursor:pointer}
+.px.p3d-friends .p3d-friends__invite-linkrow .p3d-btn{
+  min-height:42px;border-radius:11px}
+.px.p3d-friends .p3d-friends__section{font-size:11px;
+  letter-spacing:.14em}
+.px.p3d-friends .p3d-friends__row{min-height:56px;
+  padding:8px 12px;border-radius:14px}
+.px.p3d-friends .p3d-friends__act{min-height:38px;
+  border-radius:999px;padding:0 14px}
+.px.p3d-friends .p3d-friends__split{margin-left:50px}
+.px.p3d-friends .p3d-friends__quiet{margin-left:50px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-friends .pbd{width:100%;padding:4px 14px 20px}
+ .px.p3d-friends .p3d-friends__cols{
+  grid-template-columns:236px minmax(0,1fr) minmax(0,1fr);
+  gap:14px}
+ .px.p3d-friends .p3d-friends__split{margin-left:0}
+ .px.p3d-friends .p3d-friends__quiet{margin-left:0}
+ .px.p3d-friends .p3d-friends__row{min-height:52px;
+  padding:6px 10px}
+}
+@media (min-width:1000px){
+ .px.p3d-friends .pbd{width:100%;
+  padding:8px clamp(16px,3vw,48px) 32px}
+ .px.p3d-friends .p3d-friends__cols{display:grid;
+  grid-template-columns:minmax(260px,1fr) minmax(0,1.2fr) minmax(0,1fr);
+  align-items:start;gap:18px}
+}
 @media (prefers-reduced-motion:reduce){.px.p3d-friends *{animation:none!important;transition:none!important}}
 
+
+.px.p3d-friends .ptitle .bk::before{content:"\u2039";
+  font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;
 
 function ensureStyle(doc) {
@@ -478,6 +526,8 @@ export default class FriendsView {
             onChallenge = null,
             onMessage = null,
             onInvite = null,
+            onWallet = null,
+            onNotifications = null,
             profileClient = null,
             inviteClient = null,
             inviteOrigin = null,
@@ -512,6 +562,8 @@ export default class FriendsView {
         // page (affiliate link); without it the button opens
         // the Find tab instead of pretending to share.
         this.onInvite = onInvite;
+        this.onWallet = onWallet;
+        this.onNotifications = onNotifications;
         // YOUR GAMES WITH FRIENDS reads the server history;
         // rows the server left unmasked are friend games.
         this.profileClient = profileClient;
@@ -645,7 +697,12 @@ export default class FriendsView {
         }
         this.card = el("div", "p3d-panel p3d-friends__card");
 
-        const head = el("header", "pt");
+        const head = el("header", "pt pt--social");
+        this.topBar = protoTopBar(this.doc, {
+            onWallet: this.onWallet,
+            onNotifications: this.onNotifications
+        });
+        const titleRow = el("div", "ptitle");
         this.backButton = el("button", "bk cut");
         this.backButton.setAttribute("aria-label", "Back");
         this.backButton.appendChild(
@@ -658,9 +715,10 @@ export default class FriendsView {
         });
         this.tabButtons = {};
         this._tabButtonSets = {};
-        head.append(this.backButton,
+        titleRow.append(this.backButton,
             el("h1", "h p3d-friends__title", "Friends"),
-            this._tabs(), el("span", "f1"));
+            this._tabs());
+        head.append(this.topBar.element, titleRow);
         const pst = el("div", "pst");
         pst.appendChild(this._tabs());
 
@@ -720,6 +778,12 @@ export default class FriendsView {
         this._paintTabs();
         this._renderBody();
 
+    }
+
+
+    /** Step355B topbar balance: server figure text only. */
+    setBalances(balances = {}) {
+        this.topBar?.setBalances(balances);
     }
 
     mount(parent) {
@@ -1178,8 +1242,7 @@ export default class FriendsView {
         inviteWords.append(
             el("span", "lb", "Invite a friend"),
             el("span", "t sm m",
-                "Share your invite link. Friends who join " +
-                "with it are counted for you."));
+                "Share your invite link \u2014 joins count for you."));
         invite.appendChild(inviteWords);
         const linkRow = el("div",
             "p3d-friends__invite-linkrow");
@@ -1198,6 +1261,25 @@ export default class FriendsView {
                 }
             });
             linkRow.appendChild(field);
+            const copy = el("button",
+                "p3d-friends__copy", "\u29C9");
+            copy.type = "button";
+            copy.setAttribute?.("aria-label", "Copy link");
+            copy.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(
+                        this.inviteLink);
+                    this._status("Invite link copied.",
+                        "good");
+                } catch {
+                    if (typeof field.select === "function") {
+                        field.select();
+                    }
+                    this._status(
+                        "Copy the link from the field.");
+                }
+            });
+            linkRow.appendChild(copy);
         }
         linkRow.appendChild(this._button(
             typeof this.onInvite === "function"

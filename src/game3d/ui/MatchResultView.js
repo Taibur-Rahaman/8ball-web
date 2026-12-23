@@ -659,7 +659,54 @@ const CSS = `
  .p3d-result__today{padding:5px 12px}
  .p3d-result__consent{font-size:10.5px}
 }
-
+/* Step355C (FinalVoidP/L): void-only design geometry -
+   venue pill, 34px one-line verdict, inset kv card
+   13.5px rows, shield note, centred stacked actions
+   pinned after the card. Win/Loss untouched (scoped
+   under .p3d-result__body--void). 120s kept. */
+.px.p3d-result .p3d-result__body--void{display:flex;
+ flex-direction:column;gap:10px;max-width:560px;
+ margin:0 auto;width:100%}
+.px.p3d-result .p3d-result__body--void
+ .p3d-result__eyebrow{align-self:center;background:#283528;
+ color:#d7ddd0;transform:skewX(-12deg);padding:3px 12px;
+ font:800 13px/1.25 "Barlow Condensed",sans-serif;
+ letter-spacing:.03em;margin-top:18px}
+.px.p3d-result .p3d-result__body--void
+ .p3d-result__verdict{font-size:34px;line-height:1.05;
+ margin-top:6px;color:#eef1e8}
+.px.p3d-result .p3d-result__body--void .p3d-result__vs{
+ font-size:13.5px;margin-top:0}
+.px.p3d-result .p3d-result__body--void
+ .p3d-result__settle{border:1px solid #283528;
+ border-radius:14px;padding:4px 14px;
+ background:linear-gradient(180deg,#161f16,#0d120d)}
+.px.p3d-result .p3d-result__body--void .kv{
+ min-height:40px;padding:4px 0;font-size:13.5px}
+.px.p3d-result .p3d-result__body--void .kv .t{
+ font-size:13.5px}
+.px.p3d-result .p3d-result__body--void .kv .h{
+ font:700 13.5px "Barlow",sans-serif;letter-spacing:0;
+ text-transform:none;color:#eef1e8}
+.px.p3d-result .p3d-result__body--void .kv .h.lime{
+ color:#c6ff5a}
+.px.p3d-result .p3d-result__body--void
+ .p3d-result__pendingnote{display:flex;gap:8px;
+ font-size:13px;line-height:1.4;color:#d8dcd2}
+.px.p3d-result .p3d-result__body--void
+ .p3d-result__pendingnote i{color:#c6ff5a;
+ font-style:normal;flex:none}
+.px.p3d-result .p3d-result__body--void
+ .p3d-result__buttons{display:flex;flex-direction:column;
+ gap:10px}
+.px.p3d-result .p3d-result__body--void .p3d-btn{
+ width:100%;min-height:50px;display:grid;
+ place-items:center;text-align:center;font-size:18px}
+.px.p3d-result .p3d-result__body--void
+ .p3d-btn--ghost{min-height:46px;font-size:16px}
+@media (min-width:700px){
+ .px.p3d-result .p3d-result__body--void{max-width:620px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -946,6 +993,10 @@ export default class MatchResultView {
         if (this.element?.removeAttribute) {
             this.element.removeAttribute("data-sequence-stage");
         }
+        if (this.bodyEl?.classList?.remove) {
+            this.bodyEl.classList.remove(
+                "p3d-result__body--void");
+        }
 
         // The two renderers own different element handles. A
         // stale handle from the card that was just replaced
@@ -1046,6 +1097,10 @@ export default class MatchResultView {
         this.won = false;
         this.pending = false;
         this._clearBody();
+        if (this.bodyEl && this.bodyEl.classList) {
+            this.bodyEl.classList.add(
+                "p3d-result__body--void");
+        }
         const el = (t, c, x) => this._el(t, c, x);
         const venue = typeof payload.venue === "string" &&
                 payload.venue.trim()
@@ -1071,17 +1126,18 @@ export default class MatchResultView {
             el("div", "p3d-result__vs", reason));
         const settle = el("div", "p3d-result__settle");
         let rows = 0;
-        const kv = (label, value) => {
+        const kv = (label, value, lime = false) => {
             const row = el("div", "kv");
             row.append(el("span", "t m", label),
-                el("span", "h", value));
+                el("span", "h" + (lime ? " lime" : ""),
+                    value));
             settle.appendChild(row);
             rows += 1;
         };
         if (Number.isFinite(payload.entryReturnedUnits)) {
             kv("Your entry", "Returned, " +
                 formatUsdt(payload.entryReturnedUnits,
-                    { group: true }));
+                    { group: true, fixed2: true }), true);
         }
         if (Number.isFinite(payload.platformFee)) {
             kv("Fee", payload.platformFee > 0
@@ -1091,13 +1147,16 @@ export default class MatchResultView {
         kv("Rating", "No change");
         if (Number.isFinite(payload.balanceUnits)) {
             kv("Balance", formatUsdt(payload.balanceUnits,
-                { group: true }));
+                { group: true, fixed2: true }));
         }
         if (rows) this.bodyEl.appendChild(settle);
-        this.bodyEl.appendChild(el("div",
-            "p3d-result__pendingnote",
-            "Nobody won, so nobody was paid. It shows as " +
-            "Void in Match history."));
+        const voidNote = el("div",
+            "p3d-result__pendingnote");
+        voidNote.append(el("i", null, "⛨"),
+            el("span", null,
+                "Nobody won, so nobody was paid. It shows " +
+                "as Void in Match history."));
+        this.bodyEl.appendChild(voidNote);
         const wrap = el("div", "p3d-result__actions");
         const row = el("div", "p3d-result__buttons");
         const find = el("button",

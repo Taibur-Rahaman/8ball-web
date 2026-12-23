@@ -343,6 +343,104 @@ const CSS = `
 }
 @media (prefers-reduced-motion:reduce){.px.p3d-drawer *{animation:none!important;transition:none!important}}
 
+/* Step355B (FinalChatP/L + FinalPlayerCardP/L): design
+   drawer head (Chat 26 + online right), segmented tabs
+   (selected light blue as drawn), round send, quiet
+   OPEN FULL CHAT, DM conversation rows, PlayerCard as
+   bottom sheet P / right panel L. Drawer over lobby is
+   deliberate (Wave24-A); full mode gains the topbar. */
+.px.p3d-drawer .dh{padding:12px 16px 8px;gap:10px}
+.px.p3d-drawer .p3d-drawer__title{font:italic 800 26px/1.1 var(--fc);
+  text-transform:none;color:var(--tx)}
+.px.p3d-drawer .p3d-drawer__online{margin-left:auto}
+.px.p3d-drawer .p3d-drawer__close{width:40px;height:40px;
+  border-radius:12px;border:1px solid var(--ln);
+  background:rgba(237,239,232,.04);color:var(--tx);cursor:pointer}
+.px.p3d-drawer .tb{margin:2px 16px 8px;padding:4px;gap:4px;
+  border:1px solid var(--ln);border-radius:14px;
+  background:rgba(237,239,232,.04)}
+.px.p3d-drawer .tb button{min-height:40px;height:40px;
+  border:0;border-radius:10px;background:none;color:var(--mu);
+  font:700 13.5px/1 var(--fb);text-transform:none;cursor:pointer}
+.px.p3d-drawer .tb button.on,.px.p3d-drawer .tb button[aria-selected="true"]{
+  background:#BFE3F2;color:#0A1418}
+.px.p3d-drawer .df{padding:6px 16px calc(10px + env(safe-area-inset-bottom))}
+.px.p3d-drawer .df .b{width:100%;min-height:40px;border-radius:12px;
+  background:none;border:1px solid var(--ln);color:var(--mu);
+  font:700 12.5px/1 var(--fb);letter-spacing:.08em;
+  text-transform:uppercase;cursor:pointer}
+.p3d-drawer__send{flex:none;width:48px;height:48px;border-radius:50%;
+  border:0;background:#C6FF5A;color:#0A1205;font-size:19px;
+  cursor:pointer;display:grid;place-items:center}
+.p3d-drawer__send:disabled{opacity:.45;cursor:default}
+.p3d-drawer__send-sr{position:absolute;width:1px;height:1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.px.p3d-drawer .p3d-drawer__compose{gap:10px;align-items:center}
+.px.p3d-drawer .p3d-drawer__input{height:48px;min-height:48px;
+  border-radius:14px;padding:0 14px}
+.px.p3d-drawer .p3d-drawer__dm-section{font:800 11px/1 var(--fb);
+  letter-spacing:.14em;text-transform:uppercase;color:var(--mu);
+  margin:4px 2px 10px}
+.px.p3d-drawer .p3d-drawer__row{gap:12px;min-height:64px;
+  padding:10px 12px;margin-bottom:8px;border:1px solid var(--ln);
+  border-radius:14px;background:linear-gradient(180deg,#161F16,#0D120D);
+  cursor:pointer}
+.px.p3d-drawer .p3d-drawer__row .avw{width:44px;height:44px;
+  flex:none;border-radius:50%;display:grid;place-items:center;
+  font-weight:800}
+.px.p3d-drawer .p3d-drawer__name{font-size:15px;color:var(--tx);
+  text-decoration:none;text-align:left}
+.px.p3d-drawer .p3d-drawer__row-name{flex:1 1 auto;min-width:0;
+  gap:2px;align-items:flex-start}
+.px.p3d-drawer .p3d-drawer__preview{width:100%;max-width:100%}
+.px.p3d-drawer .p3d-drawer__preview{font-size:12.5px;color:var(--mu)}
+.px.p3d-drawer .p3d-drawer__dm-act{min-height:38px;padding:0 14px;
+  border-radius:999px;font-size:12px}
+.px.p3d-drawer .p3d-drawer__dm-time{flex:none;font-size:12px;
+  color:var(--mu);white-space:nowrap}
+/* Full-mode topbar (same rects as protoPage .ptop) */
+.px.p3d-drawer .p3d-drawer__topbar{display:none;align-items:center;
+  gap:10px;padding:14px 16px 11px;min-height:71px;box-sizing:border-box}
+.px.p3d-drawer--full .p3d-drawer__topbar{display:flex}
+.px.p3d-drawer .pbrand{display:flex;flex:none;
+  font:italic 800 24px/1.2 var(--fc);color:var(--tx)}
+.px.p3d-drawer .pbrand-x{color:var(--li)}
+.px.p3d-drawer .p3d-drawer__topbar .f1{flex:1 1 auto}
+.px.p3d-drawer .p3d-drawer__topbar .wm{display:flex;align-items:center;
+  gap:6px;height:46px;padding:0 8px 0 12px;border:1px solid #5A4C16;
+  border-radius:22px;background:#1A1608;color:var(--go);
+  font:700 15px/1 var(--fb);cursor:pointer;white-space:nowrap}
+.px.p3d-drawer .pplus{width:28px;height:28px;border-radius:50%;
+  border:1.5px solid #8A7428;display:grid;place-items:center;
+  font-size:18px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-drawer .p3d-drawer__topbar{min-height:54px;padding:4px 14px}
+ .px.p3d-drawer .dh{padding:8px 14px 6px}
+ .px.p3d-drawer .tb{margin:0 14px 6px}
+}
+/* PlayerCard sheet/panel */
+.px.p3d-drawer .p3d-profilecard{padding:16px 16px 0}
+.px.p3d-drawer .p3d-profilecard--open{justify-content:flex-end}
+.p3d-profilecard__card{border-radius:20px 20px 0 0;
+  max-height:calc(100dvh - 120px);overflow-y:auto}
+.px.p3d-drawer .p3d-profilecard__name{font-size:26px;
+  text-transform:none;font-style:italic}
+.p3d-profilecard__close{width:46px;height:46px}
+.p3d-profilecard__action{min-height:60px;padding:10px 12px}
+.p3d-profilecard__action-label{font-size:15.5px}
+.p3d-profilecard__chips{grid-template-columns:1fr 1fr}
+.p3d-profilecard__chip{width:auto}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-drawer .p3d-profilecard{padding:0}
+ .px.p3d-drawer .p3d-profilecard--open{flex-direction:row;
+  align-items:stretch;justify-content:flex-end;gap:0}
+ .p3d-profilecard__tapped{align-self:flex-end;
+  margin:0 auto 18px 16px;width:min(380px,42vw)}
+ .p3d-profilecard__card{width:min(388px,52vw);max-height:none;
+  border-radius:0;overflow-y:auto}
+ .p3d-profilecard__action{min-height:54px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -465,6 +563,15 @@ export default class ChatDrawer {
         return pill;
     }
 
+    /** Step355B full-mode topbar balance (server text). */
+    setBalances({ usdt = null } = {}) {
+        if (typeof usdt === "string" && usdt &&
+                this.topBarBalance) {
+            this.topBarBalance.textContent =
+                /USDT\s*$/i.test(usdt) ? usdt : `${usdt} USDT`;
+        }
+    }
+
     /** B13: the same four tabs as a full page (prototype
      *  chat-page). Back returns to the A20 drawer. */
     setFullMode(on) {
@@ -522,7 +629,29 @@ export default class ChatDrawer {
         this.onlineEl.style.cssText =
             "font-size:12.5px;color:var(--mu);white-space:nowrap";
         head.append(this.backButton, this.titleEl,
-            el("span", "f1"), this.onlineEl, this.walletPill);
+            this.onlineEl, this.walletPill);
+        // Full-mode topbar: brand + real wallet pill. The
+        // drawer itself sits over the lobby header, so the
+        // bar only paints in full mode (CSS).
+        this.topBarEl = el("div", "p3d-drawer__topbar");
+        const brand = el("span", "pbrand");
+        brand.setAttribute?.("aria-hidden", "true");
+        brand.append(el("span", null, "8BALL"),
+            el("span", "pbrand-x", "X"));
+        this.topBarBalance = el("span", null, "\u2014 USDT");
+        const topPill = el(
+            typeof this.onWallet === "function"
+                ? "button" : "span", "wm");
+        topPill.type = "button";
+        topPill.setAttribute?.("aria-label", "Wallet");
+        const plus = el("span", "pplus", "+");
+        plus.setAttribute?.("aria-hidden", "true");
+        topPill.append(this.topBarBalance, plus);
+        if (typeof this.onWallet === "function") {
+            topPill.addEventListener("click",
+                () => this.onWallet());
+        }
+        this.topBarEl.append(brand, el("span", "f1"), topPill);
         const tabs = el("nav", "tb p3d-drawer__tabs");
         this.tabButtons = {};
         for (const tab of CHAT_TABS) {
@@ -567,7 +696,10 @@ export default class ChatDrawer {
         this.clubInput.addEventListener("keydown", (e) => {
             if (e && e.key === "Enter") this.sendClub(this.clubInput.value);
         });
-        this.clubSend = el("button", "b l p3d-btn", "SEND");
+        this.clubSend = el("button", "p3d-drawer__send");
+        this.clubSend.append(el("span", null, "\u27A4"),
+            el("span", "p3d-drawer__send-sr", "SEND"));
+        this.clubSend.setAttribute?.("aria-label", "Send");
         this.clubSend.type = "button";
         this.clubSend.addEventListener("click",
             () => this.sendClub(this.clubInput.value));
@@ -578,6 +710,7 @@ export default class ChatDrawer {
         this.friendsScroll = el("div", "c p3d-drawer__scroll");
         this.friendsStatus = el("div", "p3d-drawer__status");
         const dmCompose = el("div", "cin p3d-drawer__compose");
+        this.dmCompose = dmCompose;
         this.dmInput = el("input", "in p3d-drawer__input");
         this.dmInput.type = "text";
         this.dmInput.placeholder = "Open a friend to message…";
@@ -586,7 +719,10 @@ export default class ChatDrawer {
         this.dmInput.addEventListener("keydown", (e) => {
             if (e && e.key === "Enter") this.sendDm(this.dmInput.value);
         });
-        this.dmSend = el("button", "b l p3d-btn", "SEND");
+        this.dmSend = el("button", "p3d-drawer__send");
+        this.dmSend.append(el("span", null, "\u27A4"),
+            el("span", "p3d-drawer__send-sr", "SEND"));
+        this.dmSend.setAttribute?.("aria-label", "Send");
         this.dmSend.type = "button";
         this.dmSend.disabled = true;
         this.dmSend.addEventListener("click",
@@ -719,7 +855,7 @@ export default class ChatDrawer {
         });
         foot.appendChild(this.fullChatButton);
         this.footEl = foot;
-        this.element.append(head, tabs,
+        this.element.append(this.topBarEl, head, tabs,
             this.panes.world, this.panes.club,
             this.panes.friends, this.panes.challenges,
             foot, this.profileCard);

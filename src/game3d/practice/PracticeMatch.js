@@ -5,7 +5,9 @@ import {
     planShot,
     tuningFor
 } from "./PracticeAI.js";
-import { computerName, practiceLevel, practiceTag } from "./practiceLevels.js";
+import {
+    computerName, practiceLevel, practiceTag, MODEL_LEVELS
+} from "./practiceLevels.js";
 
 // ============================================================
 // A PRACTICE GAME AGAINST THE COMPUTER (2026-12-07)
@@ -237,10 +239,25 @@ export default class PracticeMatch {
                 hud.setTournamentAvailable(false);
             }
             if (typeof hud.setPracticeMode === "function") {
+                // Step355C FinalFreeResult TRY THE NEXT
+                // LEVEL: only inside the MODEL ladder and
+                // only when a harder MODEL tier exists.
+                const tierIndex = MODEL_LEVELS.findIndex(
+                    (entry) => entry.id === level);
+                const nextTier = tierIndex >= 0
+                    ? MODEL_LEVELS[tierIndex + 1] || null
+                    : null;
                 hud.setPracticeMode({
                     computerSeat: COMPUTER_SEAT,
                     label: practiceTag(level),
-                    onLeave: () => this.leave()
+                    onLeave: () => this.leave(),
+                    nextLevelLabel: nextTier
+                        ? nextTier.label.replace(/^MODEL /, "")
+                        : null,
+                    onTryNext: nextTier
+                        ? () => this.start(nextTier.id,
+                            { playerName })
+                        : null
                 });
             }
         }

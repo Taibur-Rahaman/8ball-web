@@ -3032,7 +3032,17 @@ export const protoPopupScreens = {
                                       "for a player above.")])
             ], { style: { "--g": ".5em" } }) : null
         ], { style: { "--g": ".5em" } });
+        const balText = this.state().balanceText;
+        const topbar = this.el("div", "p3d-nc-top", [
+            this.el("span", "p3d-nc-brand", [
+                this.el("span", null, "8BALL"),
+                this.el("span", "p3d-nc-brand-x", "X")]),
+            this.el("span", "p3d-nc-bal",
+                balText ? `${balText} USDT` : "— USDT")
+        ]);
         const body = this.el("div", "c p3d-nc", [
+            topbar,
+            this.el("h2", "p3d-nc-title", "New challenge"),
             whoSection,
             this.el("div", "c", [
                 this.el("span", "lb", "2 · Entry"),

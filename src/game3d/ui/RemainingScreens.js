@@ -117,6 +117,41 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .px.ly.pg.p3d345-page > .pbd > * { animation:none !important; }
   .px .p3d345-page button { transition:none !important; } }
+/* Step355C (FinalTerms/FinalBlocked P/L): tab labels
+   centred in their halves (were flush-left: button
+   text-align inherits left), DONE/PLAY primary is the
+   filled lime design CTA (proto "p" was translucent
+   over scrolling legal text), Blocked rows compact
+   40px design pitch with plain state text, actions
+   stacked full-width, verdict icon disc. */
+.px .p3d345-tabs { padding:5px; border-radius:14px; }
+.px .p3d345-tab { min-height:40px; border-radius:10px;
+  display:grid; place-items:center; text-align:center;
+  font-size:14px; }
+.px .p3d345-send { background:linear-gradient(180deg,
+  #d8ff8a,#c6ff5a 45%,#9be22d); color:#0b0f05;
+  border:1px solid #c6ff5a; box-shadow:0 -8px 24px
+  rgba(0,0,0,.55); }
+.px .p3d345-verdict .p3d345-disc { width:56px; height:56px;
+  border-radius:50%; display:grid; place-items:center;
+  background:#1e2e12; border:1px solid #283528;
+  color:#c6ff5a; font-size:24px; }
+.px .p3d345-blocked-card { padding:6px 16px; gap:0; }
+.px .p3d345-blocked-card .p3d345-row { min-height:40px; }
+.px .p3d345-blocked-card .nm { font-size:13.5px;
+  font-weight:600; color:#a9b2a2; }
+.px .p3d345-state { flex:none; font-size:13.5px;
+  font-weight:700; color:#eef1e8; }
+.px .p3d345-state--ok { color:#c6ff5a; }
+.px .p3d345-actions--stack { flex-direction:column;
+  flex-wrap:nowrap; }
+.px .p3d345-actions--stack > * { width:100%;
+  min-height:50px; }
+.px .p3d345-actions--stack .p3d345-practice {
+  background:linear-gradient(180deg,#d8ff8a,#c6ff5a 45%,
+  #9be22d); color:#0b0f05; border:1px solid #c6ff5a; }
+.px .p3d345-legal h4 { font-size:14.5px; }
+.px .p3d345-legal p { font-size:13.5px; line-height:1.45; }
 `;
 
 function ensureStyle(doc) {
@@ -585,6 +620,9 @@ export class BlockedView extends RemainingPage {
         this._clear();
 
         const verdict = this._el("div", "p3d345-verdict");
+        const disc = this._el("div", "p3d345-disc", "▤");
+        disc.setAttribute("aria-hidden", "true");
+        verdict.appendChild(disc);
         verdict.appendChild(this._el("div", "h",
             "PAID PLAY IS PAUSED"));
         verdict.appendChild(this._el("p", "t m",
@@ -593,17 +631,22 @@ export class BlockedView extends RemainingPage {
             "your account is blocked."));
         this.bodyEl.appendChild(verdict);
 
-        const card = this._el("div", "p3d345-card");
+        const card = this._el("div",
+            "p3d345-card p3d345-blocked-card");
         for (const entry of BLOCKED_ROWS) {
             card.appendChild(this._row(entry.label, null,
-                this._chip(entry.state, entry.tone)));
+                this._el("span", "p3d345-state" +
+                    (entry.tone === "ok"
+                        ? " p3d345-state--ok" : ""),
+                    entry.state)));
         }
         this.bodyEl.appendChild(card);
 
-        const actions = this._el("div", "p3d345-actions");
+        const actions = this._el("div",
+            "p3d345-actions p3d345-actions--stack");
         if (typeof this.onPractice === "function") {
             actions.appendChild(protoButton(this.doc,
-                "PLAY FREE PRACTICE", "p p3d345-practice",
+                "PLAY FREE PRACTICE", "l p3d345-practice",
                 () => this.onPractice()));
         }
         if (typeof this.onTerms === "function") {
@@ -878,7 +921,7 @@ export class TermsPrivacyView extends RemainingPage {
                     "Effective 12 December 2026. Full text " +
                     "at /privacy.html."));
         const done = protoButton(this.doc, "DONE",
-            "p p3d345-send", () => {
+            "l p3d345-send", () => {
                 if (typeof this.onBack === "function") {
                     this.onBack();
                 }

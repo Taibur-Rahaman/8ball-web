@@ -532,6 +532,12 @@ export const chatDrawerTabs = {
         }
         if (this.dmInput) this.dmInput.disabled = true;
         if (this.dmSend) this.dmSend.disabled = true;
+        // No disabled composer under the conversation list:
+        // it only exists inside a thread (design Friends
+        // segment is the list itself).
+        if (this.dmCompose) {
+            this.dmCompose.style.display = "none";
+        }
         if (!this.friends.length) {
             this.friendsScroll.appendChild(this._el(
                 "div", "emp p3d-drawer__empty",
@@ -548,6 +554,8 @@ export const chatDrawerTabs = {
             return (unread(b) > 0) - (unread(a) > 0) ||
                 Number(isOnline(b)) - Number(isOnline(a));
         });
+        this.friendsScroll.appendChild(this._el(
+            "div", "p3d-drawer__dm-section", "Conversations"));
         for (const friend of sorted) {
             const convo = this._conversationFor(friend.username);
             const row = this._el("div", "li p3d-drawer__row");
@@ -578,12 +586,14 @@ export const chatDrawerTabs = {
                     ? { message: convo.lastMessage.body } : {})
             }));
             nameBox.appendChild(name);
-            if (convo?.lastMessage?.body) {
-                nameBox.appendChild(this._el(
-                    "div", "t sm m p3d-drawer__preview",
-                    `${convo.lastMessage.mine ? "You: " : ""}` +
-                    convo.lastMessage.body));
-            }
+            nameBox.appendChild(this._el(
+                "div", "t sm m p3d-drawer__preview",
+                convo?.lastMessage?.body
+                    ? `${convo.lastMessage.mine ? "You: " : ""}` +
+                        convo.lastMessage.body
+                    : (isOnline(friend)
+                        ? "In the app now"
+                        : "Tap to message")));
             row.append(av, dot, nameBox);
             const lastAt = convo?.lastAt ||
                 convo?.lastMessage?.createdAt;
@@ -591,7 +601,7 @@ export const chatDrawerTabs = {
                 const when = new Date(lastAt);
                 if (!Number.isNaN(when.getTime())) {
                     row.appendChild(this._el("span",
-                        "p3d-drawer__preview",
+                        "p3d-drawer__dm-time",
                         when.toLocaleTimeString("en-GB", {
                             hour: "2-digit", minute: "2-digit",
                             hour12: false })));
@@ -610,6 +620,10 @@ export const chatDrawerTabs = {
             message.addEventListener("click",
                 () => this.openDm(friend.username));
             row.appendChild(message);
+            row.addEventListener("click", (event) => {
+                if (event?.target === name) return;
+                this.openDm(friend.username);
+            });
             this.friendsScroll.appendChild(row);
         }
     },
@@ -697,6 +711,9 @@ export const chatDrawerTabs = {
                 row.appendChild(report);
             }
             this.friendsScroll.appendChild(row);
+        }
+        if (this.dmCompose) {
+            this.dmCompose.style.display = "";
         }
         if (this.dmInput) {
             this.dmInput.disabled = false;

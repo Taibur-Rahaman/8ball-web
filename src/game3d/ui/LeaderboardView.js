@@ -542,6 +542,38 @@ const CSS = `
 .px.p3d-board .p3d-board__league{padding:12px 16px}
 .px.p3d-board .p3d-board__league .lb{font-size:10.5px}
 
+/* Step355A playflow round2 (FinalRanksP/L): tabs at
+   design y134, week card design height (title 14.5px,
+   one note block), rows exactly 49px pitch, pinned You
+   sticky clear of the list + dock. Total won tab kept
+   (no Friends endpoint). */
+.px.p3d-board .ptitle{padding-bottom:2px;min-height:60px}
+.px.p3d-board .pbd{gap:10px;padding-top:4px}
+.px.p3d-board .p3d-board__league{padding:12px 16px;gap:4px}
+.px.p3d-board .p3d-board__league .h.go{font-size:14.5px;
+ text-transform:none;font-family:var(--fb);font-weight:700;
+ color:var(--tx)}
+.px.p3d-board .p3d-board__league .t{font-size:12.5px;line-height:1.3}
+.px.p3d-board .p3d-board__list .p3d-board__row{height:49px;
+ min-height:49px;box-sizing:border-box;padding:6px 14px}
+.px.p3d-board .p3d-board__youslot{position:sticky;bottom:0;
+ padding:8px 0 calc(82px + env(safe-area-inset-bottom,0px));
+ background:linear-gradient(180deg,transparent,#070a07 30%)}
+.px.p3d-board .p3d-board__you{height:52px;box-sizing:border-box}
+/* Step355A round2b */
+.px.p3d-board .pbd{gap:8px}
+.px.p3d-board .p3d-board__league{padding:10px 16px}
+.px.p3d-board .p3d-board__league-line{margin-top:2px}
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .ptitle{min-height:40px;padding-bottom:0}
+ .px.p3d-board .p3d-board__body{display:grid;
+  grid-template-columns:minmax(300px,410px) minmax(0,1fr);
+  column-gap:14px;align-items:start}
+ .px.p3d-board .p3d-board__youslot{padding-bottom:
+  calc(58px + env(safe-area-inset-bottom,0px))}
+}
+
 `;
 
 function ensureStyle(doc) {
