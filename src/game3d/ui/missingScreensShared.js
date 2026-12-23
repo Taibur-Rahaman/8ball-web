@@ -617,6 +617,36 @@ const CSS = `
  .ms-screen-lounge .ms-grid>.ms-card--lime{margin-top:0}
 }
 
+
+/* Step358 pixel round4 (FinalLoungeP/L): rules card to
+   design three check lines (format/entry one compact
+   row each kept, tighter); L ribbon pill auto-width
+   centred (was stretched full column), title centred,
+   seats left / waiting+actions right, rules under seats. */
+.ms-screen-lounge .ms-grid>.ms-card:not(.ms-card--lime){padding:12px 15px;gap:5px}
+.ms-screen-lounge .ms-grid>.ms-card:not(.ms-card--lime) .ms-row{padding:2px 0;min-height:0}
+.ms-screen-lounge .ms-lounge-rule{font-size:12.5px;line-height:1.35}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-lounge .ms-wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:6px 16px;padding:10px 16px 12px;min-height:100dvh;box-sizing:border-box}
+ .ms-screen-lounge .ms-head{grid-column:1/-1;grid-row:1;margin-top:34px}
+ .ms-screen-lounge .ms-head .ms-back{top:-34px}
+ .ms-screen-lounge .ms-lounge-ribbon{grid-column:1/-1;grid-row:2;justify-self:center;width:auto}
+ .ms-screen-lounge .ms-grid{display:contents}
+ .ms-screen-lounge .ms-grid>.ms-card--lime{grid-column:1;grid-row:3;align-self:end;margin-top:0}
+ .ms-screen-lounge .ms-lounge-waiting{grid-column:2;grid-row:3;align-self:end}
+ .ms-screen-lounge .ms-grid>.ms-card:not(.ms-card--lime){grid-column:1;grid-row:4}
+ .ms-screen-lounge .ms-lounge-hello{grid-column:1;grid-row:5;align-self:center}
+ .ms-screen-lounge .ms-actions{grid-column:2;grid-row:4/6;align-self:center;flex-direction:row}
+ .ms-screen-lounge .ms-actions .ms-btn{min-height:46px}
+ .ms-screen-lounge .ms-status{grid-column:2;grid-row:5}
+}
+
+
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-lounge .ms-lounge-hello{grid-row:4}
+ .ms-screen-lounge .ms-grid>.ms-card:not(.ms-card--lime){grid-row:5}
+}
+
 `;
 
 export function ensureStyle(doc) {

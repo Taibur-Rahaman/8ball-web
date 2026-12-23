@@ -82,8 +82,9 @@ const row = (overrides = {}) => ({
     });
     await view.refresh();
     const text = allText(view.element);
+    // Step358: tabs are sentence case ("4 players").
     check("B1 size tabs render 4/8/16",
-        ["4 PLAYERS", "8 PLAYERS", "16 PLAYERS"]
+        ["4 players", "8 players", "16 players"]
             .every((t) => text.includes(t)));
     check("B2 every tournament still listed (filter is display)",
         ["Tokyo Lantern Hall", "Sydney Harbour", "Sunday Open",
@@ -101,7 +102,7 @@ const row = (overrides = {}) => ({
     // Switch to 4 players: featured becomes Sunday Open, the
     // rest stay listed, and JOIN still asks for confirmation.
     const tab4 = findByClass(view.element, "b328-ko__tab")
-        .find((b) => b.textContent === "4 PLAYERS");
+        .find((b) => b.textContent === "4 players");
     tab4.click();
     const joins = findByClass(view.element, "p3d-tour__join");
     check("B7 size tab re-features that size",
@@ -112,7 +113,7 @@ const row = (overrides = {}) => ({
         asked.length === 1 && asked[0].id === "t-4");
 
     const tab16 = findByClass(view.element, "b328-ko__tab")
-        .find((b) => b.textContent === "16 PLAYERS");
+        .find((b) => b.textContent === "16 players");
     tab16.click();
     check("B9 entered featured reads YOU'RE IN, never JOIN",
         findByClass(view.element, "p3d-tour__join")[0]
@@ -130,7 +131,7 @@ const row = (overrides = {}) => ({
     });
     await view.refresh();
     const tab4 = findByClass(view.element, "b328-ko__tab")
-        .find((b) => b.textContent === "4 PLAYERS");
+        .find((b) => b.textContent === "4 players");
     tab4.click();
     check("C1 empty size says so honestly, list stays",
         allText(view.element)

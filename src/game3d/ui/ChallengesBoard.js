@@ -365,6 +365,24 @@ const CSS = `
 .px.b328-chal .p3d-chal__form{padding:10px 12px}
 .px.b328-chal .p3d-chal__card>.r.sb:not(.p3d-chal__row){display:none}
 
+
+/* Step358 pixel round4 (FinalChallengesP/L): L grid
+   columns minmax(0,1fr) + children min-width:0 - open
+   board overflowed to x1083, PLAY off-screen, flow
+   column crushed to 202px. P flow meta one line. */
+.px.b328-chal .p3d-chal__flowcard .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:700px){
+ .px.b328-chal .pbd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .px.b328-chal .pbd>*{min-width:0}
+ .px.b328-chal .pn.on,.px.b328-chal .p3d-chal__flow{min-width:0}
+ .px.b328-chal .p3d-chal__card{min-width:0}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .pbd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .px.b328-chal .p3d-chal__flowcard{padding:11px 13px;gap:8px}
+ .px.b328-chal .p3d-chal__card{min-height:56px;padding:7px 11px}
+}
+
 `;
 
 function ensureStyle(doc) {

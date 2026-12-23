@@ -443,6 +443,47 @@ const CSS = `
  .px.b328-ko .b328-ko__layout{gap:14px}
 }
 
+
+/* Step358 pixel round4 (FinalKnockoutsP/L): segmented tab
+   tray, centred 274 art (was full-width), one-line intro,
+   ENTRY/PRIZE panel with SEATED label+count row, JOIN in
+   panel; L head/tabs/intro in right column, art left at
+   design slot, panel right, JOIN in frame. Server prize
+   pool kept, no winner-gets invented. */
+.px.b328-ko .b328-ko__tabs{background:#10160f;border:1px solid rgba(237,239,232,.1);border-radius:14px;padding:5px}
+.px.b328-ko .b328-ko__tab{border:0;background:transparent}
+.px.b328-ko .b328-ko__tab.on{background:#c6ff5a}
+.px.b328-ko .b328-ko__intro{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.px.b328-ko .b328-ko__art{width:min(274px,100%);margin-inline:auto}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__name{left:max(17px,calc(50% - 120px))}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__value{font-size:24px}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(3){grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__meta .p3d-tour__cell:nth-child(3) .p3d-tour__value{font-size:15px;color:#a9b2a2}
+.px.b328-ko .b328-ko__seatedline{border-radius:0;border-bottom:0;padding-bottom:4px}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{background:#0d120d;border:1px solid #283528;border-top:0;border-radius:0 0 20px 20px;padding:10px 15px 15px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .pt{padding-left:61%}
+ .px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{width:min(318px,100%);margin-left:auto}
+ .px.b328-ko .b328-ko__intro{white-space:normal}
+ .px.b328-ko .b328-ko__layout{display:block;margin-top:-108px}
+ .px.b328-ko .p3d-tour__card--featured{display:grid;grid-template-columns:252px 318px;justify-content:space-between;align-items:start}
+ .px.b328-ko .b328-ko__art{width:252px;height:252px;min-height:252px;margin:0}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__name{left:17px;top:196px;font-size:26px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta{margin-top:108px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__value{font-size:20px}
+ .px.b328-ko .b328-ko__seated,.px.b328-ko .b328-ko__seatedline,.px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{grid-column:2}
+ .px.b328-ko .p3d-tour__actions .b{min-height:46px}
+}
+
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .b328-ko__tabs,.px.b328-ko .b328-ko__intro{align-self:flex-end}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__meta{margin-top:92px;padding-top:10px}
+ .px.b328-ko .b328-ko__seatedline{padding:4px 15px 2px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__actions{padding:8px 15px 12px}
+ .px.b328-ko .p3d-tour__actions .b{min-height:44px}
+}
+
 `;
 
 function ensureStyle(doc) {

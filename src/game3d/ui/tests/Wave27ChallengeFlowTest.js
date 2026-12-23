@@ -412,7 +412,7 @@ section("F. matchmaking stages");
     check("F6 into the table stage with the full pot shown",
         mm.stage === 3 &&
         text.includes("Into the table") &&
-        mm.potEl.textContent.includes("2.00 USDT"));
+        mm.potEl.textContent.includes("2 USDT"));
 
     // FOUND_STALL: main3d re-enables cancel + sets status.
     mm.cancelButton.disabled = false;

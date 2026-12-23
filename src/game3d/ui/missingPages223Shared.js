@@ -715,6 +715,25 @@ const CSS = `
 .mp-bal{padding:0 8px 0 15px}
 .mp-bal::after{content:"+";width:30px;height:30px;margin-left:8px;border:1.5px solid #8a7428;border-radius:50%;display:grid;place-items:center;color:#f7d250;font-size:18px}
 
+
+/* Step358 pixel round4 (FinalWaiting/FinalIncoming):
+   hear-back note compact (no TURN ON - no push backing),
+   L right column fits fold: cancel + leave note under it
+   in right column (was below fold / wrong column). */
+.mp-waiting-note{padding:11px 16px}
+.mp-waiting-note .mp-note{font-size:12.5px;line-height:1.35}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-waiting-card{padding:8px 14px}
+ .mp-waiting-row{padding:2px 0}
+ .mp-waiting-words{font-size:13.5px;gap:1px}
+ .mp-waiting-words span{font-size:11.5px}
+ .mp-waiting-note{padding:8px 14px;gap:2px}
+ .mp-waiting-status{display:none}
+ .mp-waiting-actions .mp-btn{min-height:46px}
+ .mp-waiting-leave{grid-column:2;grid-row:7;text-align:center;margin-top:2px}
+ .mp-waiting-hero{padding:6px 12px}
+}
+
 `;
 
 export function ensureStyle(doc) {

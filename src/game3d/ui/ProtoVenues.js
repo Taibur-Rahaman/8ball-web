@@ -342,6 +342,55 @@ const MM_CSS = `
  .px.p3d-mm[data-found="1"] .p3d-mm-hellochips{justify-content:center}
 }
 
+
+/* Step358 pixel round4 (FinalSearch/FinalVs): radar rings
+   around Search disc, status+cancel pinned to foot,
+   fairness pitch; Vs cards compact to design pitch,
+   money trimmed in JS (1/2/1.80). FIFO honesty kept:
+   no rating range / matched-within claim. */
+.px.p3d-mm[data-found="0"] .p3d-mm-hero .avw{box-shadow:0 0 0 18px rgba(198,255,90,.05),0 0 0 19px rgba(198,255,90,.22),0 0 0 42px rgba(198,255,90,.04),0 0 0 43px rgba(198,255,90,.16),0 0 0 68px rgba(198,255,90,.03),0 0 0 69px rgba(198,255,90,.1)}
+.px.p3d-mm[data-found="0"] .p3d-mm-hero{margin-top:34px}
+.px.p3d-mm[data-found="0"] .p3d-mm-pill{margin-top:44px}
+.px.p3d-mm[data-found="0"] .p3d-mm-status{margin-top:auto;text-align:left}
+.px.p3d-mm[data-found="0"] .p3d-mm-wait{margin-top:0}
+.px.p3d-mm .p3d-mm-player{min-height:104px;padding:12px 16px}
+.px.p3d-mm .p3d-mm-vs{font-size:50px}
+.px.p3d-mm[data-found="1"] .p3d-mm-strip{margin-top:16px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm[data-found="0"] .p3d-mm-hero{margin-top:0}
+ .px.p3d-mm[data-found="0"] .p3d-mm-pill{margin-top:8px}
+ .px.p3d-mm[data-found="0"] .p3d-mm-cancel{min-height:44px}
+ .px.p3d-mm[data-found="0"] .p3d-mm-fair{gap:5px;padding:11px 13px}
+ .px.p3d-mm[data-found="1"] .p3d-mm-player{justify-content:flex-start;padding-top:34px;min-height:0}
+ .px.p3d-mm[data-found="1"] .p3d-mm-strip{margin-top:26px}
+ .px.p3d-mm[data-found="1"] .p3d-mm-vs{font-size:48px}
+}
+
+
+.px.p3d-mm[data-found="0"] .p3d-mm-hero .avw{box-shadow:0 0 0 18px rgba(198,255,90,.03),0 0 0 19px rgba(198,255,90,.2),0 0 0 42px rgba(198,255,90,.02),0 0 0 43px rgba(198,255,90,.13),0 0 0 68px rgba(198,255,90,.015),0 0 0 69px rgba(198,255,90,.08)}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm[data-found="1"] .p3d-mm-strip{margin-top:8px}
+ .px.p3d-mm[data-found="1"] .p3d-mm-hello .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .px.p3d-mm[data-found="1"] .p3d-mm-hellochip{min-height:32px;padding:0 12px}
+ .px.p3d-mm[data-found="1"] .p3d-mm-breaking{min-height:44px}
+ .px.p3d-mm[data-found="0"] .pbd{gap:6px}
+ .px.p3d-mm[data-found="0"] .p3d-mm-strip{padding:9px 11px}
+ .px.p3d-mm[data-found="0"] .p3d-mm-status{font-size:12px;line-height:1.35}
+ .px.p3d-mm[data-found="0"] .p3d-mm-check{line-height:1.25}
+ .px.p3d-mm[data-found="0"] .p3d-mm-cancel{min-height:42px}
+}
+
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm[data-found="0"] .p3d-mm-wait{display:none}
+}
+
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm[data-found="0"] .p3d-mm-wait{display:flex;grid-column:2;grid-row:3;justify-self:end;align-self:end}
+ .px.p3d-mm[data-found="0"] .p3d-mm-cancel{grid-row:4}
+}
+
 `;
 function ensureMmStyle(doc) {
     if (!doc || !doc.head ||
@@ -542,7 +591,7 @@ export class ProtoMatchmaking {
     _countPot() {
         const pot = this._potUnits();
         if (!this.potEl || pot === null) return;
-        const final = formatUsdt(pot, { group: true });
+        const final = formatUsdt(pot, pot % 1000000 ? { group: true, fixed2: true } : { group: true });
         const raf = typeof requestAnimationFrame === "function"
             ? requestAnimationFrame : null;
         if (!raf || this._reducedMotion()) {
@@ -663,7 +712,7 @@ export class ProtoMatchmaking {
         const me = this.me || {};
         const opp = this.opponent;
         const paid = tier && tier.entryFeeUnits > 0;
-        const f2 = (u) => formatUsdt(u, { fixed2: true });
+        const f2 = (u) => formatUsdt(u, u % 1000000 ? { fixed2: true } : {});
         if (this.titleEl) {
             this.titleEl.textContent = this.found
                 ? (tier ? `${String(tier.name || "").toUpperCase()} · ${n === 2 ? "1 ON 1" : `${n} PLAYERS`}` : "Opponent found")

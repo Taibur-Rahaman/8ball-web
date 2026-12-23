@@ -265,6 +265,31 @@ function ensureBatchHCss(doc) {
  .px-popups .p3d-nc-titlerow{grid-column:1/-1}
 }
 
+
+/* Step358 pixel round4 (FinalNewChallengeP/L): friend
+   rows design pitch, type chips compact, summary pitch,
+   note clear of footer (was overlapped by SEND button).
+   Tiers stay server 1/5/25/100; TYPE+search kept. */
+.px-popups .p3d-nc{gap:8px!important}
+.px-popups .p3d-nc-friend{min-height:44px;padding:5px 12px}
+.px-popups .p3d-nc .sg button{min-height:44px}
+.px-popups .p3d-nc-search{min-height:38px;height:38px}
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .p3d-nc-friend{min-height:40px;padding:4px 10px}
+ .px-popups .p3d-nc .sg button{min-height:40px}
+ .px-popups .p3d-nc-search{min-height:36px;height:36px}
+}
+
+
+.px-popups .p3d-nc .kv{padding:5px 0}
+.px-popups .p3d-nc .sg button{height:44px}
+
+
+.px-popups .p3d-nc{gap:6px!important}
+.px-popups .p3d-nc-friend{min-height:42px}
+.px-popups .p3d-nc-entry button{height:44px;min-height:44px}
+.px-popups .p3d-nc .kv{padding:4px 0}
+
 `;
     (doc.head || doc.body).appendChild(style);
 }

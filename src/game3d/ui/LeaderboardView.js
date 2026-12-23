@@ -582,6 +582,35 @@ const CSS = `
 .px.p3d-board .p3d-board__pos{color:#f7d250;font-size:16px}
 .px.p3d-board .p3d-board__ava .px-av{background:radial-gradient(circle at 35% 30%,#d9c8f2,#b79ae0 72%);color:#0b0f05}
 
+
+/* Step358 pixel round4 (FinalRanksP/L): back really
+   hidden (tab page, .ptitle not .pt), blue active tab
+   really paints (.tb not .sg), row pitch 49 (list gap
+   was adding 4), discs 30, points to right edge, pinned
+   You below list clear of last row (was overlapping it),
+   L tabs under title in left column. Total won kept. */
+.px.p3d-board .pt button.bk.cut{display:none}
+.px.p3d-board .pst{--li:#8ccbff}
+.px.p3d-board .pst .sg button.on{--k:#8ccbff;--f:#8ccbff;background:#8ccbff;color:#06131c;border-color:#8ccbff}
+.px.p3d-board .ptitle{padding-left:16px}
+.px.p3d-board .ptitle .tb button.on.p3d-board__tab--current{background:#8ccbff;color:#06131c;border-color:#8ccbff}
+.px.p3d-board .p3d-board__list{gap:0}
+.px.p3d-board .p3d-board__ava,.px.p3d-board .p3d-board__ava .avw{width:30px;height:30px}
+.px.p3d-board .p3d-board__rating{text-align:right}
+.px.p3d-board .p3d-board__youslot{margin-top:10px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .ptitle{flex-wrap:wrap;padding-left:14px}
+ .px.p3d-board .ptitle .tb{order:3;flex-basis:min(410px,100%);margin:6px 0 0}
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:49px;min-height:49px}
+ .px.p3d-board .p3d-board__youslot{margin-left:calc(min(410px,48%) + 14px)}
+}
+
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .p3d-board__list .p3d-board__row{height:44px;min-height:44px}
+ .px.p3d-board .p3d-board__youslot{position:static}
+}
+
 `;
 
 function ensureStyle(doc) {

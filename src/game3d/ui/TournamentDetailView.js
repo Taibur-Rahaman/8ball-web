@@ -544,6 +544,34 @@ const CSS = `
 .px.p3d-tdet .p3d-tdet__list-row .tg{border-radius:999px}
 .px.p3d-tdet .p3d-tdet__list-row .nm{white-space:normal;font-size:13.5px}
 
+
+/* Step358 pixel round4 (FinalBracketP/L): prize block one
+   compact row (figures already in subtitle; server pool
+   kept), footer in P fold; L design two columns
+   (ready+quarters | semis+final+footer) instead of three
+   cramped columns, ready title one line. */
+.px.p3d-tdet .b328-prize-sec{display:none}
+.px.p3d-tdet .pbd>.cut.pad.c{display:flex;flex-direction:row;gap:18px;padding:8px 13px}
+.px.p3d-tdet .pbd>.cut.pad.c .kv{flex:1;padding:2px 0;border:0;gap:8px}
+.px.p3d-tdet .pbd>.cut.pad.c .kv .t{font-size:12px;color:#a9b2a2}
+.px.p3d-tdet .pbd>.cut.pad.c .kv .am{font-size:13.5px}
+.px.p3d-tdet .p3d-tdet__ready-title{white-space:nowrap}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-tdet .pbd{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hero hero" "you you" "list list" "prize foot";gap:6px 14px}
+ .px.p3d-tdet .p3d-tdet__you{max-width:401px}
+ .px.p3d-tdet .p3d-tdet__list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"q s" "q f";gap:8px 14px;align-items:start}
+ .px.p3d-tdet .p3d-tdet__foot{grid-area:foot;align-self:center}
+ .px.p3d-tdet .p3d-tdet__list-row{min-height:40px;padding:6px 12px}
+ .px.p3d-tdet .pbd>.cut.pad.c{flex-wrap:wrap;gap:4px 14px}
+}
+
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-tdet .p3d-tdet__list{margin-top:-88px}
+ .px.p3d-tdet .p3d-tdet__list-round:nth-child(1){margin-top:88px}
+ .px.p3d-tdet .p3d-tdet__list-row{min-height:38px;padding:5px 12px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -1394,9 +1422,9 @@ export default class TournamentDetailView {
             this.subtitleEl.textContent =
                 `${t.name || "Knockout"} · ${t.maxPlayers ?? 0} players · ` +
                 (t.entryFeeUnits
-                    ? `entry ${formatUsdt(t.entryFeeUnits, { fixed2: true })} · `
+                    ? `entry ${formatUsdt(t.entryFeeUnits)} · `
                     : "free · ") +
-                `prize pool ${formatUsdt(t.prizePoolUnits || 0, { fixed2: true })}`;
+                `prize pool ${formatUsdt(t.prizePoolUnits || 0)}`;
         }
         this.statsEl.style.display = "none";
 
@@ -1411,7 +1439,7 @@ export default class TournamentDetailView {
             // Server figures only; no fee split is computed.
             this.prizeEl.append(
                 kv("Prize pool",
-                    formatUsdt(this.tournament.prizePoolUnits || 0, { fixed2: true })),
+                    formatUsdt(this.tournament.prizePoolUnits || 0)),
                 kv("Entry",
                     this.tournament.entryFeeUnits
                         ? formatUsdt(this.tournament.entryFeeUnits)
