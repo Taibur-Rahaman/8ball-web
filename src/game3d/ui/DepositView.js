@@ -150,6 +150,35 @@ const CSS = `
   .px .p3d-deposit__soon { padding:8px 12px; }
   .px .p3d-deposit__title { font-size:18px; }
 }
+/* Step340 batch5A (FinalDepositP/L): AMOUNT label 11px,
+   amount box ~64px, preset chips one equal row of four
+   44px (design 83.5x44 P), PAY WITH row 58px, main
+   button pinned 14px above the bottom (chrome rule:
+   task page, no tab bar, content scrolls under it). */
+.px .p3d-deposit__sec { font-size:11px; letter-spacing:.12em; }
+.px .p3d-deposit__amount { min-height:64px; border-radius:14px; }
+.px .p3d-deposit__chips { display:grid; gap:8px;
+  grid-template-columns:repeat(4,minmax(0,1fr)); }
+.px .p3d-deposit__chip { min-height:44px; padding:0 4px;
+  text-align:center; }
+.px .p3d-deposit .p3d-deposit__net { min-height:58px;
+  justify-content:center; border-radius:14px; }
+.px .p3d-deposit__pinned { position:sticky; z-index:5;
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  min-height:52px; width:100%; border-radius:14px;
+  font-size:18px; text-transform:uppercase;
+  box-shadow:0 -12px 24px rgba(0,0,0,.45); }
+.px .p3d-deposit { animation:p3d-deposit-in .28s ease-out; }
+@keyframes p3d-deposit-in { from { opacity:0;
+  transform:translateY(8px); } }
+.px .p3d-deposit__demo:active,
+.px .p3d-deposit__ghost:active { transform:scale(.97); }
+.px .p3d-deposit__demo, .px .p3d-deposit__ghost {
+  transition:transform .14s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .px .p3d-deposit { animation:none; }
+  .px .p3d-deposit__demo, .px .p3d-deposit__ghost {
+    transition:none; } }
 @media (min-width:700px) {
   .px .p3d-deposit__locked { display:grid; align-items:start;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -701,12 +730,18 @@ export default class DepositView {
             row.append(this._el("span", "", k), this._el("span", "", v));
             locked.push(row);
         }
-        locked.push(this._designButton(
-            "b l w p3d-deposit__primary", "Continue"));
         locked.push(this._el("p", "t sm m p3d-deposit__note",
             "Credited only after our server sees the confirmations " +
             "on chain. Never sooner."));
         root.appendChild(this._locked(locked));
+        // Step340: design CONTINUE pinned 14px above the
+        // bottom; while deposits are OFF it reads SOON and
+        // stays disabled - never a working-looking flow.
+        const pinned = this._designButton(
+            "b l w p3d-deposit__primary p3d-deposit__pinned",
+            "Continue \u00b7 SOON");
+        pinned.setAttribute("data-surface", "deposit-continue-soon");
+        root.appendChild(pinned);
 
         // Design preview only: stepping between the two locked
         // screens is not a payment action.

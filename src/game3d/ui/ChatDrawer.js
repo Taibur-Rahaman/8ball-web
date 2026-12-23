@@ -273,6 +273,16 @@ const CSS = `
  .px.p3d-drawer .p3d-btn{border-radius:12px;clip-path:none;
   min-height:42px}
 }
+
+/* Step 339 Social: drawer tabs/compose rounded like
+   FinalChat; four tabs kept (Club/Challenges product,
+   design shows Global/Friends only - escalated). */
+.px.p3d-drawer .p3d-drawer__input{border-radius:14px!important}
+.px.p3d-drawer .b,.px.p3d-drawer button{clip-path:none}
+.px.p3d-drawer .p3d-drawer__pane{animation:s339fade2 .25s ease both}
+@keyframes s339fade2{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.px.p3d-drawer *{animation:none!important;transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

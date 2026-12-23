@@ -220,6 +220,16 @@ const CSS = `
     .px.p3d-notifications .p3d-notifications__list .sec {
         grid-column:1 / -1; }
 }
+/* Step341 Notifications: task page (no tab bar in main3d),
+   r16 rows, entrance + press, reduced-motion off. */
+@keyframes p3d341-not-in { from { opacity:0; transform:translateY(8px); } }
+.px .p3d-notifications__item { border-radius:16px; min-height:64px;
+  animation:p3d341-not-in .22s ease both; }
+.px button:active { transform:scale(.985); }
+@media (prefers-reduced-motion: reduce) {
+  .px .p3d-notifications__item { animation:none !important; }
+  .px button { transition:none !important; } }
+
 `;
 
 function ensureStyle(doc) {

@@ -180,7 +180,7 @@ const CSS = `
 .px .p3d-cues .p3d-cue__row { gap:10px; flex-wrap:nowrap; }
 .px .p3d-cues .p3d-cue__price { margin:0; font-size:13px; white-space:nowrap; }
 .px .p3d-cues .p3d-cue__price .am { font-size:15px; color:#f7d250; }
-.px .p3d-cues .p3d-cue__action.p3d-btn { min-height:38px; min-width:72px;
+.px .p3d-cues .p3d-cue__action.p3d-btn { min-height:44px; min-width:72px;
     padding:0 14px; font-size:13px; border-radius:10px;
     clip-path:none; }
 .px .p3d-cues .p3d-cue__inuse { min-width:72px; padding:9px 10px; font-size:11px;
@@ -205,6 +205,23 @@ const CSS = `
     .px .p3d-cues__message { grid-column:2; }
     .px .p3d-cues .p3d-cues__grid { display:flex; }
 }
+/* Step340 batch5A (FinalCuesP/L): price/USE button 44px
+   (design 62x44), name 14.5px, preview hero taller
+   (design preview card ~140px P), entrance/press. */
+.px .p3d-cues .p3d-cue__name { font-size:14.5px; }
+.px .p3d-cues > .cut.on { min-height:112px; }
+.px .p3d-cues > .cut.on .cq { height:52px; }
+.px .p3d-cues { animation:p3d-cues-in .28s ease-out; }
+@keyframes p3d-cues-in { from { opacity:0;
+    transform:translateY(8px); } }
+.px .p3d-cues .p3d-cue__action.p3d-btn:active {
+    transform:scale(.96); }
+.px .p3d-cues .p3d-cue__action.p3d-btn {
+    transition:transform .14s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    .px .p3d-cues { animation:none; }
+    .px .p3d-cues .p3d-cue__action.p3d-btn {
+        transition:none; } }
 @media (min-width:900px) {
     /* Desktop = phone-landscape design, two row columns. */
     .px .p3d-cues .p3d-cues__grid { display:grid;

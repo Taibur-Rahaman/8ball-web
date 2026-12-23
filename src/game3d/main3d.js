@@ -5884,35 +5884,35 @@ async function boot() {
         const PAGE_OF_VIEW = {
             [VIEW.PROFILE]: "profile",
             [VIEW.LEADERBOARD]: "leaderboard",
-            [VIEW.WALLET]: "shop",
-            [VIEW.SHOP]: "shop",
-            [VIEW.TOURNAMENT]: "none",
-            [VIEW.TOURNAMENT_DETAIL]: "none",
+            [VIEW.WALLET]: null, // Step340 chrome.json task page, no tab bar
+            [VIEW.SHOP]: null, // Step340 Cues/Avatars task pages, no tab bar
+            [VIEW.TOURNAMENT]: null, // Step340 Knockouts task page
+            [VIEW.TOURNAMENT_DETAIL]: null, // Step340 Bracket task page
             [VIEW.CHALLENGES]: "none",
             [VIEW.FRIENDS]: "none",
             [VIEW.SEASONS]: "none",
             [VIEW.CLUBS]: "clubs",
-            [VIEW.REPLAYS]: "none",
+            [VIEW.REPLAYS]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.COACH]: "none",
-            [VIEW.NOTIFICATIONS]: "none",
+            [VIEW.NOTIFICATIONS]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.ADMIN_REPORTS]: "none",
             [VIEW.AFFILIATE]: "none",
             [VIEW.SETTINGS]: "none",
-            [VIEW.YOUR_GAME]: "none",
-            [VIEW.MATCH_HISTORY]: "none",
-            [VIEW.REPORT_PROBLEM]: "none",
-            [VIEW.HELP]: "none",
-            [VIEW.ADD_TO_HOME]: "none",
+            [VIEW.YOUR_GAME]: null, // Step341 chrome.json task/no-chrome page, no tab bar
+            [VIEW.MATCH_HISTORY]: null, // Step341 chrome.json task/no-chrome page, no tab bar
+            [VIEW.REPORT_PROBLEM]: null, // Step341 chrome.json task/no-chrome page, no tab bar
+            [VIEW.HELP]: null, // Step341 chrome.json task/no-chrome page, no tab bar
+            [VIEW.ADD_TO_HOME]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.CHAT]: "none",
-            [VIEW.LOSS_CARE]: "none",
+            [VIEW.LOSS_CARE]: null, // Step341 Loss no chrome, no tab bar
             [VIEW.STREAK_GOALS]: "none",
-            [VIEW.PRIVATE_LOUNGE]: "none",
-            [VIEW.BUY_AVATAR]: "none",
+            [VIEW.PRIVATE_LOUNGE]: null, // Step341 chrome.json task/no-chrome page, no tab bar
+            [VIEW.BUY_AVATAR]: null, // Step340 overlay, no chrome
             [VIEW.DAILY_SPIN]: "none",
             [VIEW.FIRST_GAME]: "none",
-            [VIEW.PRACTICE]: "none",
-            [VIEW.INCOMING_CHALLENGE]: "none",
-            [VIEW.VENUES]: "play"
+            [VIEW.PRACTICE]: null,
+            [VIEW.INCOMING_CHALLENGE]: null, // Step339: chrome.json overlay, no tab bar (DECLINE was under dock)
+            [VIEW.VENUES]: null
         };
 
 
@@ -5920,9 +5920,9 @@ async function boot() {
         // stay in the page (their handlers and tests are untouched)
         // and are simply not shown.
         for (const page of [profileView, leaderboardView, friendsView,
-            walletPanel, tournamentLobbyView, challengesBoard,
+            challengesBoard,
             seasonsView, clubsView, replaysView, coachDrillsView,
-            notificationsView, venuesView]) {
+            notificationsView]) {
             if (page && page.backButton && page.backButton.style) {
                 page.backButton.style.display = "none";
             }

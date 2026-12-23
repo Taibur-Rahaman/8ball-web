@@ -353,6 +353,30 @@ const CSS = `
  .px.p3d-friends .bk{font-size:max(13px,1.4em);height:42px}
 }
 
+
+/* Step 339 Social (FinalFriendsP/L): portrait was still the
+   square clip-path proto (Step328 rounded only L/W). Design:
+   round letter discs, rounded rows/cards/buttons, quiet
+   section labels. Tabs + MESSAGE/REMOVE kept (product);
+   FRIENDLY/FOR-USDT split needs a friendly-challenge path
+   the board compose does not carry yet - escalated. */
+.px.p3d-friends .p3d-friends__row{border-radius:16px;clip-path:none;
+ background:linear-gradient(180deg,#1a2314,#0d120d);
+ border:1px solid rgba(237,239,232,.09);margin-bottom:8px}
+.px.p3d-friends .p3d-friends__invite{border-radius:16px}
+.px.p3d-friends .p3d-friends__ava{border-radius:50%;clip-path:none;
+ width:46px;height:46px;font-size:16px;overflow:visible;display:grid;place-items:center;text-align:center;
+ background:radial-gradient(circle at 35% 30%,#3a4a2c,#10160d 75%);
+ border:2px solid rgba(198,255,90,.45)}
+.px.p3d-friends .p3d-btn{border-radius:12px;clip-path:none}
+.px.p3d-friends .p3d-friends__ava::before{display:none}
+.px.p3d-friends .p3d-friends__count{background:rgba(198,255,90,.14);
+ color:var(--li);font-size:12px;line-height:1.6}
+.px.p3d-friends .p3d-friends__input{border-radius:12px}
+.px.p3d-friends .p3d-friends__row{animation:s339rise .35s ease both}
+@keyframes s339rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.px.p3d-friends *{animation:none!important;transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

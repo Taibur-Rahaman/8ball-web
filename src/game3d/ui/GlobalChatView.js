@@ -317,6 +317,24 @@ button.p3d-chat__name {
   font-size:max(14px,1.4em)}
  .px.p3d-chat .p3d-chat__msg{font-size:max(13px,1.3em)}
 }
+
+/* Step 339 Social (FinalChatP/L): design rows are flat -
+   round disc, name+rating, time right, plain text (no
+   bubble box); Report/Block stay (product) as quiet text.
+   Typed outside-match chat kept; in-match preset-only is
+   server-side and untouched. */
+.px.p3d-chat .bub{border-radius:0;clip-path:none;background:none;
+ padding:0}
+.px.p3d-chat .p3d-chat__msg .avw,.px.p3d-chat .p3d-chat__ava{
+ border-radius:50%!important;clip-path:none!important}
+.px.p3d-chat .p3d-chat__input{border-radius:14px}
+.px.p3d-chat .p3d-btn{border-radius:14px;clip-path:none}
+.px.p3d-chat .p3d-chat__mini{min-height:28px;text-decoration:none;
+ opacity:.75}
+.px.p3d-chat .p3d-chat__msg{animation:s339fade .3s ease both}
+@keyframes s339fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.px.p3d-chat *{animation:none!important;transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

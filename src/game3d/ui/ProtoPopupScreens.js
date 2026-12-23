@@ -1555,9 +1555,7 @@ export const protoPopupScreens = {
                     : "Locked · deposit soon",
                 () => this.open("wallet-pop"), "y w")
             : this.btn(
-                `${size > 2 ? "Join knockout"
-                    : "Find opponent"}, entry ` +
-                `${venue.entryText || "—"} USDT`,
+                size > 2 ? "Join knockout" : "Play",
                 () => {
                     const started = this.ctx.playVenue &&
                         this.ctx.playVenue(

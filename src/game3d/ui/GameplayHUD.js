@@ -1720,7 +1720,8 @@ export default class GameplayHUD {
      * Puts each seat's chosen avatar on its card (2026-12-08).
      * Display only. `players` is the match roster ({seatNumber,
      * avatar}); a seat with no avatar, or one this build cannot
-     * draw, keeps its P1 / P2 mark. An empty list resets both.
+     * draw, shows the lettered disc (its name's first letter,
+     * P1 / P2 only while nameless). An empty list resets both.
      *
      * @param {Array<{seatNumber: number, avatar?: string|null}>} [players]
      */

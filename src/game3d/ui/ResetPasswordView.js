@@ -1,10 +1,14 @@
 // ============================================================
-// RESET PASSWORD (design 1.7) - opened from the emailed link
+// RESET PASSWORD - after-link section of FinalResetPassword
+// (139), opened from the emailed link
 // ============================================================
 //
-// The link is https://<game>/#reset=<token>. main3d reads the
-// token from the fragment, clears it from the address bar, and
-// opens this page with it.
+// The design board shows the whole reset journey on one screen;
+// this page is its AFTER YOU TAP THE LINK section (the request
+// section is ForgotPasswordView). The link is
+// https://<game>/#reset=<token>. main3d reads the token from the
+// fragment, clears it from the address bar, and opens this page
+// with it.
 //
 // The page first asks the server whether the link is still good
 // (and for which masked address), then offers the form. The rules
@@ -91,6 +95,142 @@ export function untilText(iso) {
     }
 }
 
+// Step 337: FinalResetPassword geometry (390x844 / 844x390),
+// scoped to this variant only. Non-italic title/CTA, icon-only
+// square back, divider + AFTER YOU TAP THE LINK, dark
+// SET NEW PASSWORD (the board's lime is spent on SEND RESET
+// LINK in the request section), footer signs-out line plus the
+// 24-hour withdrawal pause truth. Landscape keeps the board's
+// right column for the fields; lead + rules sit left.
+export const RESET_STYLE_ID = "p3d-acct-reset-337";
+const DISPLAY = "var(--arena-font-display,'Barlow Condensed',system-ui,sans-serif)";
+const BODY = "var(--arena-font-body,'Barlow',system-ui,sans-serif)";
+const S = ".px.ly.pg.p3d-acct.p3d-acct--reset";
+const CSS = `
+${S} { background:
+    radial-gradient(90% 34% at 50% -4%, rgba(255,214,140,.11), rgba(255,214,140,0) 70%),
+    radial-gradient(140% 60% at 50% 112%, rgba(18,70,46,.38), rgba(18,70,46,0) 70%),
+    #050705; color:#EEF1E8; font-family:${BODY}; }
+${S} .p3d-acct__glow { display:none; }
+${S} .p3d-acct__col { max-width:480px; padding:14px 16px 20px;
+    animation:p3d-reset-in .28s ease-out both; }
+@keyframes p3d-reset-in { from { opacity:0; transform:translateY(8px); }
+    to { opacity:1; transform:none; } }
+${S} .p3d-acct__head { min-height:46px; gap:12px; align-items:center; }
+${S} .p3d-acct__back { width:46px; min-width:46px; height:46px; min-height:46px;
+    padding:0; border-radius:12px; border:1px solid #283528; background:#0d120d;
+    color:#EEF1E8; justify-content:center; transition:border-color .15s, background .15s; }
+${S} .p3d-acct__back:hover { border-color:#3d5238; background:#121a10; }
+${S} .p3d-acct__back svg { width:20px !important; height:20px !important; }
+${S} .p3d-acct__title { margin:0; font:800 28px/1.15 ${DISPLAY};
+    font-style:normal; letter-spacing:.02em; color:#EEF1E8; }
+${S} .p3d-acct__lead { margin:10px 0 0; font-size:14.5px; font-weight:400; line-height:23px; color:#A9B2A2; }
+${S} .p3d-acct__lead b { color:#EEF1E8; }
+${S} .p3d-acct__col > .p3d-acct__form { flex:1; display:flex; flex-direction:column;
+    gap:12px; padding-top:0; min-height:0; }
+${S} .p3d-acct__form--reset { flex:1; display:flex; flex-direction:column;
+    gap:12px; padding-top:0; }
+${S} .p3d-acct__after { margin-top:18px; }
+${S} .p3d-acct__after::before { content:""; display:block; height:1px;
+    background:#283528; margin-bottom:18px; }
+${S} .p3d-acct__after-text { font:700 11px/1.2 ${BODY}; letter-spacing:.16em; color:#A9B2A2; }
+${S} .p3d-acct__label { gap:6px; flex:none; }
+${S} .p3d-acct__field { margin:0; }
+${S} .p3d-acct__label-text { font:600 13px/1.25 ${BODY}; letter-spacing:0; color:#A9B2A2; }
+${S} .p3d-acct__field { height:50px; padding:0 8px 0 16px; border-radius:14px;
+    border:1px solid #283528; background:#0F150F;
+    box-shadow:inset 0 2px 6px rgba(0,0,0,.55); transition:border-color .15s, box-shadow .15s; }
+${S} .p3d-acct__field:focus-within { border-color:#C6FF5A;
+    box-shadow:inset 0 2px 6px rgba(0,0,0,.55), 0 0 0 1px rgba(198,255,90,.55); }
+${S} .p3d-acct__input { font:400 15px/1.2 ${BODY}; color:#EEF1E8; }
+${S} .p3d-acct__input::placeholder { color:#7F887A; letter-spacing:0; }
+${S} .p3d-acct__eye { width:40px; height:40px; color:#A9B2A2; }
+${S} .p3d-acct__meter { margin-top:-4px; }
+${S} .p3d-acct__rules { gap:5px; font-size:13px; margin-top:-2px; }
+${S} .p3d-acct__primary { border:0; flex:none; height:52px; min-height:52px; border-radius:14px;
+    font:800 18px/1 ${DISPLAY}; font-style:normal; letter-spacing:.06em; color:#0A1205;
+    background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 4px 0 #5E8A1C,
+        0 12px 20px rgba(198,255,90,.14);
+    transition:filter .15s, transform .1s, border-color .15s; }
+${S} .p3d-acct__primary:hover:not(:disabled) { filter:brightness(1.05); }
+${S} .p3d-acct__primary:active:not(:disabled) { transform:translateY(2px); }
+${S} .p3d-acct__primary:disabled { filter:saturate(.45) brightness(.72); box-shadow:none; }
+${S} .p3d-acct__dark { color:#EEF1E8; border:1px solid #2F3F2F; flex:none;
+    background:linear-gradient(180deg,#182118 0%,#0E140E 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 3px 0 #040604; }
+${S} .p3d-acct__dark:hover:not(:disabled) { filter:none; border-color:#4C6A1E; }
+${S} .p3d-acct__dark:disabled { filter:none; color:#8A9285; box-shadow:none; }
+${S} .p3d-acct__status { padding:13px 16px; border-radius:14px; gap:10px;
+    font-size:13.5px; font-weight:400; line-height:1.45; }
+${S} .p3d-acct__status--ok { background:#101A0C; border:1px solid #4C6A1E; color:#EEF1E8; }
+${S} .p3d-acct__status--ok .p3d-acct__status-icon { color:#C6FF5A; }
+${S} .p3d-acct__note { margin-top:auto; padding:14px 0 0; border:0; border-radius:0; background:none; flex:none;
+    font-size:12.5px; line-height:1.45; color:#A9B2A2; text-align:left; }
+${S} .p3d-acct__hero { padding-top:36px; gap:12px; }
+${S} .p3d-acct__ring { display:flex; width:76px; height:76px; }
+${S} .p3d-acct__hero .p3d-acct__title { font-size:30px; }
+${S} .p3d-acct__hero .p3d-acct__lead { margin:0; }
+@media (min-width:700px) and (min-aspect-ratio:1/1) {
+    ${S} { padding:0; }
+    ${S} .p3d-acct__col { display:grid; width:100%; max-width:none; height:100%;
+        min-height:0; margin:0; padding:10px 14px 14px;
+        grid-template-columns:1fr 1fr;
+        grid-template-rows:auto auto auto auto auto auto auto 1fr;
+        column-gap:14px; row-gap:0; justify-content:stretch; }
+    ${S} .p3d-acct__col::before { content:none; }
+    ${S} .p3d-acct__head { grid-column:1 / -1; grid-row:1; min-height:38px; gap:10px; }
+    ${S} .p3d-acct__back { width:38px; min-width:38px; height:38px; min-height:38px; }
+    ${S} .p3d-acct__title { font-size:24px; }
+    ${S} .p3d-acct__lead { grid-column:1; grid-row:2 / span 2; align-self:start; margin-top:10px; max-width:none; }
+    ${S} .p3d-acct__col > .p3d-acct__form,
+    ${S} .p3d-acct__form--reset { display:contents; }
+    ${S} .p3d-acct__after { grid-column:2; grid-row:2; margin-top:10px; }
+    ${S} .p3d-acct__after::before { content:none; }
+    ${S} .p3d-acct__label:first-of-type { grid-column:2; grid-row:3; margin-top:0; }
+    ${S} .p3d-acct__meter { grid-column:2; grid-row:4; margin-top:8px; }
+    ${S} .p3d-acct__rules { grid-column:1; grid-row:3; margin-top:16px; }
+    ${S} .p3d-acct__label:last-of-type { grid-column:2; grid-row:5; margin-top:10px !important; }
+    ${S} .p3d-acct__dark { grid-column:2; grid-row:6; margin-top:10px !important; }
+    ${S} .p3d-acct__form--reset > .p3d-acct__slot { grid-column:2; grid-row:7;
+        align-self:start; margin-top:10px; }
+    ${S} .p3d-acct__note { grid-column:2; grid-row:8; align-self:start;
+        margin-top:0; padding-top:10px; }
+    /* Problem / saved states sit under the lead, left column. */
+    ${S} .p3d-acct__col > .p3d-acct__form > .p3d-acct__slot {
+        grid-column:1; grid-row:3; align-self:start; margin-top:14px; }
+    ${S} .p3d-acct__col > .p3d-acct__form > .p3d-acct__primary {
+        grid-column:1; grid-row:4; justify-self:start; width:auto;
+        min-width:200px; padding:0 20px; margin-top:12px; }
+    ${S} .p3d-acct__hero { grid-column:1 / -1; grid-row:2; }
+}
+@media (min-width:1000px) and (min-height:600px) {
+    ${S} .p3d-acct__col { width:min(980px,100%); max-width:980px; height:100%;
+        margin:0 auto; padding:44px 24px 32px; column-gap:40px; }
+    ${S} .p3d-acct__head { min-height:46px; }
+    ${S} .p3d-acct__back { width:46px; min-width:46px; height:46px; min-height:46px; }
+    ${S} .p3d-acct__title { font-size:32px; }
+    ${S} .p3d-acct__lead { font-size:15.5px; margin-top:16px; }
+    ${S} .p3d-acct__field { height:54px; }
+    ${S} .p3d-acct__primary { height:56px; min-height:56px; font-size:19px; }
+    ${S} .p3d-acct__after { margin-top:16px; }
+}
+@media (prefers-reduced-motion:reduce) {
+    ${S} .p3d-acct__col { animation:none; }
+    ${S} * { transition:none !important; }
+}
+`;
+
+function ensureStyle(doc) {
+    if (!doc || (doc.getElementById && doc.getElementById(RESET_STYLE_ID))) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = RESET_STYLE_ID;
+    style.textContent = CSS;
+    (doc.head || doc.documentElement || doc.body).appendChild(style);
+}
+
 export default class ResetPasswordView extends AccountScreen {
 
     /**
@@ -121,12 +261,26 @@ export default class ResetPasswordView extends AccountScreen {
 
         const col = this._frame({ back: () => this.back(),
             backLabel: "Back to log in", variant: "reset" });
+        ensureStyle(this.doc);
+        this.element.setAttribute("aria-label", "reset password");
         this.colEl = col;
 
-        const hero = this._hero(null, "SET A NEW\nPASSWORD", { left: true });
+        // Board header: icon-only square back + title on one row.
+        const head = col.children[0];
+        const backButton = head && head.children[0];
+        if (backButton) {
+            for (const child of [...backButton.children]) {
+                if (child.tagName === "SPAN" && child.textContent === "Back") {
+                    backButton.removeChild(child);
+                }
+            }
+        }
+        if (head) {
+            head.appendChild(this._el("h1", "p3d-acct__title", "RESET PASSWORD"));
+        }
+
         this.leadEl = this._lead("Checking your link…");
-        hero.appendChild(this.leadEl);
-        col.appendChild(hero);
+        col.appendChild(this.leadEl);
 
         this.bodyEl = this._el("div", "p3d-acct__form");
         col.appendChild(this.bodyEl);
@@ -189,13 +343,15 @@ export default class ResetPasswordView extends AccountScreen {
 
     }
 
-    _passwordField(labelText, autocomplete, withEye) {
+    _passwordField(labelText, placeholder, autocomplete, withEye) {
         const label = this._el("label", "p3d-acct__label");
         label.appendChild(this._el("span", "p3d-acct__label-text", labelText));
         const field = this._el("span", "p3d-acct__field");
         const input = this._el("input", "p3d-acct__input");
         input.type = "password";
         input.autocomplete = autocomplete;
+        input.placeholder = placeholder;
+        input.setAttribute("aria-label", labelText);
         input.value = "";
         field.appendChild(input);
         let extra = null;
@@ -226,7 +382,12 @@ export default class ResetPasswordView extends AccountScreen {
             this.save();
         });
 
-        const pw = this._passwordField("NEW PASSWORD", "new-password", true);
+        const after = this._el("div", "p3d-acct__after");
+        after.appendChild(this._el("div", "p3d-acct__after-text",
+            "AFTER YOU TAP THE LINK"));
+
+        const pw = this._passwordField("New password", "At least 8 characters",
+            "new-password", true);
         const meter = this._el("div", "p3d-acct__meter");
         const bars = this._el("span", "p3d-acct__bars");
         this.barEls = [0, 1, 2, 3].map(() => {
@@ -249,21 +410,21 @@ export default class ResetPasswordView extends AccountScreen {
             this.ruleEls[rule.id] = { li, mark };
         }
 
-        const confirm = this._passwordField("TYPE IT AGAIN", "new-password", false);
-        confirm.label.style.marginTop = "6px";
+        const confirm = this._passwordField("Type it again", "The same password",
+            "new-password", false);
 
-        const save = this._el("button", "b l w xl p3d-acct__primary", "SET NEW PASSWORD");
+        const save = this._el("button",
+            "b l w xl p3d-acct__primary p3d-acct__dark", "SET NEW PASSWORD");
         save.type = "submit";
-        save.style.marginTop = "8px";
 
         const status = this._el("div", "p3d-acct__slot");
         status.style.display = "none";
 
         const note = this._el("p", "p3d-acct__note",
-            "Setting a new password signs you out on every other device. Withdrawals pause " +
-            "for 24 hours after a password change.");
+            "Setting a new password signs you out on every other device. " +
+            "Withdrawals pause for 24 hours after a password change.");
 
-        form.append(pw.label, meter, rules, confirm.label, save, status, note);
+        form.append(after, pw.label, meter, rules, confirm.label, save, status, note);
         body.appendChild(form);
 
         this.passwordInput = pw.input;
@@ -374,7 +535,7 @@ export default class ResetPasswordView extends AccountScreen {
             return r;
         }
 
-        this.saveButton.textContent = "SAVE PASSWORD";
+        this.saveButton.textContent = "SET NEW PASSWORD";
 
         if (linkProblem(r && r.reason)) {
             this._showProblem(r.reason);
@@ -443,4 +604,3 @@ export default class ResetPasswordView extends AccountScreen {
     }
 
 }
-

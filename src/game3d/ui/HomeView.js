@@ -873,6 +873,10 @@ const FH_CSS = `
 .fh .fh-rock{animation:fh-rock .9s ease-out 1.1s}
 .fh .fh-ring{animation:fh-ring 1s ease-in-out .9s;transform-origin:50% 12%}
 .fh .fh-tilt{animation:fh-tilt 1s ease-in-out .7s;transform-origin:50% 90%}
+.fh .fh-hero,.fh .fh-tile,.fh .fh-week,.fh .fh-promo,.fh .fh-live{animation:fh-rise .45s cubic-bezier(.2,.8,.2,1) backwards}
+.fh .fh-tile{animation-delay:.05s}.fh .fh-week{animation-delay:.1s}
+.fh .fh-promo{animation-delay:.15s}.fh .fh-live{animation-delay:.2s}
+@keyframes fh-rise{from{opacity:0;transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){.fh *{animation:none!important;transition:none!important}}
 .fh .fh-card{background:linear-gradient(180deg,#161F16,#0D120D);
  border:1px solid #283528;border-radius:calc(var(--u)*1.8);

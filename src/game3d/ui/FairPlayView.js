@@ -136,6 +136,13 @@ const CSS = `
   .p3d-fair__grid { grid-template-columns:1fr 1fr 1fr; }
 }
 
+/* Step341 FairPlay: r16 section cards, entrance, 120s kept. */
+@keyframes p3d341-fair-in { from { opacity:0; transform:translateY(8px); } }
+.p3d-fair__card { border-radius:20px; animation:p3d341-fair-in .22s ease both; }
+.p3d-fair__sec, .p3d-fair__section { border-radius:16px; }
+@media (prefers-reduced-motion: reduce) {
+  .p3d-fair__card { animation:none !important; } }
+
 `;
 
 function ensureStyle(doc) {

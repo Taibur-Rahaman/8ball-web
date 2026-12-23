@@ -94,6 +94,17 @@ const VENUE_CSS = `
 @media (min-width:1000px){
  .p3d-vcard{min-height:230px}
 }
+/* Step338 All venues: design card height/radius, filter row,
+   entrance/press motion (mode row = Sir flow, kept). */
+.p3d-vcard{display:flex;flex-direction:column;justify-content:flex-end;min-height:162px;border-radius:18px;
+ transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.p3d-vcard:active{transform:scale(.985);transition-duration:.06s}
+.px .pbd:has(.p3d-vcard) .vcardw{animation:p3d-vcard-rise .45s cubic-bezier(.2,.8,.2,1) backwards}
+.px .pbd:has(.p3d-vcard) .vcardw:nth-child(2){animation-delay:.05s}
+.px .pbd:has(.p3d-vcard) .vcardw:nth-child(3){animation-delay:.1s}
+@keyframes p3d-vcard-rise{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){
+ .p3d-vcard,.px .pbd:has(.p3d-vcard) .vcardw{animation:none!important;transition:none!important}}
 `;
 function ensureVenueStyle(doc) {
     if (!doc || !doc.head ||

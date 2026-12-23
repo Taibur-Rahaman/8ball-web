@@ -110,13 +110,13 @@ export class DailySpinView extends BasePage {
         this._clear();
         const model = spinModel();
 
-        this._head("Free rewards", "Daily spin",
+        this._head(null, "Daily spin",
             "Season XP and cosmetics. Never USDT, " +
             "never a purchase.");
 
         const grid = this._el("div", "mp-grid mp-grid--spin");
 
-        const wheelCard = this._card("mp-card--lime");
+        const wheelCard = this._card("mp-spin-hero");
         const wheel = this._el("div", "mp-wheel");
         wheel.setAttribute?.("aria-hidden", "true");
         const face = this._img("spin-wheel-face", "mp-wheel-face");
@@ -125,6 +125,8 @@ export class DailySpinView extends BasePage {
         if (frame) wheel.appendChild(frame);
         wheelCard.append(
             wheel,
+            this._el("span", "mp-spin-headline",
+                "Spin coming soon"),
             this._el("span", "mp-tag mp-tag--gold", "NOT LIVE YET"),
             this._el("p", "mp-sub mp-spin-sub",
                 "The daily spin is not live yet and nothing " +
@@ -169,8 +171,22 @@ export class DailySpinView extends BasePage {
         side.appendChild(winBox);
 
         const slices = this._card();
+        const oddsHead = this._el("div", "mp-odds-head");
+        oddsHead.appendChild(
+            this._el("span", "mp-kicker",
+                "What each slice gives"));
+        if (typeof this.options.onFairPlay === "function") {
+            const oddsLink = this._el("button",
+                "mp-odds-link", "Odds on Fair play");
+            oddsLink.type = "button";
+            oddsLink.setAttribute?.("data-focus-key",
+                "Fair play");
+            oddsLink.addEventListener("click",
+                () => this.options.onFairPlay());
+            oddsHead.appendChild(oddsLink);
+        }
         slices.append(
-            this._el("span", "mp-kicker", "What each slice gives"),
+            oddsHead,
             this._el("p", "mp-note",
                 "Prizes and odds will be printed here before " +
                 "the spin opens — the printed odds will be " +
@@ -180,11 +196,6 @@ export class DailySpinView extends BasePage {
                     ? formatUsdt(this.balanceUnits) : "—"));
         side.appendChild(slices);
 
-        if (typeof this.options.onFairPlay === "function") {
-            side.appendChild(this._button("Fair play", "",
-                () => this.options.onFairPlay(),
-                "How matches are judged and paid"));
-        }
         grid.appendChild(side);
         this.wrap.appendChild(grid);
         this._restoreFocus();
@@ -254,8 +265,7 @@ export class PracticeView extends BasePage {
         const model = practiceModel(this.levelId);
         this.levelId = model.selected;
 
-        this._head("Practice", "VS THE MODEL",
-            "Free · Unranked · 30 s per shot");
+        this._head(null, "Practice", null);
 
         const grid = this._el("div",
             "mp-grid mp-grid--practice");
@@ -263,14 +273,21 @@ export class PracticeView extends BasePage {
         const main = this._el("div", "mp-actions");
         const hero = this._card(
             "mp-card--lime mp-practice-hero");
-        const robot = this._img(
-            "robot-practice-cpu", "mp-robot");
-        if (robot) hero.appendChild(robot);
-        hero.append(
-            this._el("span", "mp-tag", "Free · Unranked"),
+        const words = this._el("div", "mp-practice-words");
+        words.append(
+            this._el("span", "mp-kicker", "Practice"),
+            this._el("span", "mp-practice-vs",
+                "VS THE MODEL"),
+            this._el("span", "mp-tag mp-tag--lime",
+                "Free · Unranked"),
+            this._el("span", "mp-note", "30 s per shot"),
             this._el("p", "mp-note",
                 "No USDT in, none out, no rating change. " +
                 "The model never plays in money matches."));
+        hero.appendChild(words);
+        const robot = this._img(
+            "robot-practice-cpu", "mp-robot");
+        if (robot) hero.appendChild(robot);
         main.appendChild(hero);
 
         const levelsCard = this._card("mp-practice-levels");
@@ -295,12 +312,19 @@ export class PracticeView extends BasePage {
             words.append(
                 this._el("span", "mp-level-name", level.label),
                 this._el("span", "mp-note", level.sub));
+            const bars = this._el("span", "mp-level-bars");
+            bars.setAttribute?.("aria-hidden", "true");
+            const lit = level.id.includes("PRO") ? 3
+                : level.id.includes("HARD") ? 3
+                : level.id.includes("MEDIUM") ? 2 : 1;
+            for (let i = 0; i < 3; i++) {
+                bars.appendChild(this._el("i",
+                    i < lit ? "on" : ""));
+            }
             const dot = this._el("span", "mp-level-dot",
-                level.selected ? "●" : "○");
+                level.selected ? "●" : "");
             dot.setAttribute?.("aria-hidden", "true");
-            dot.style.color = level.selected
-                ? "#C6FF5A" : "#F7D250";
-            row.append(words, dot);
+            row.append(bars, words, dot);
             row.addEventListener("click", () =>
                 this.select(level.id));
             group.appendChild(row);

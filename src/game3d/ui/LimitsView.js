@@ -114,6 +114,24 @@ const CSS = `
   background:#c6ff5a; color:#0a1205; border-color:#c6ff5a; }
 .px .p3d-limits__primary { border-radius:14px; }
 .px .p3d-limits__tag { border-radius:8px; }
+/* Step340 batch5A (FinalLimitsP/L): period buttons
+   44px equal thirds (design 104x44 P), card labels 11px,
+   amount box ~56px, entrance/press motion. */
+.px .p3d-limits__label { font-size:11px; letter-spacing:.12em; }
+.px .p3d-limits__period { min-height:44px; }
+.px .p3d-limits__amount { min-height:56px; }
+.px .p3d-limits { animation:p3d-limits-in .28s ease-out; }
+@keyframes p3d-limits-in { from { opacity:0;
+  transform:translateY(8px); } }
+.px .p3d-limits__period:active,
+.px .p3d-limits__primary:active,
+.px .p3d-limits__ghost:active { transform:scale(.97); }
+.px .p3d-limits__period, .px .p3d-limits__primary,
+.px .p3d-limits__ghost { transition:transform .14s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .px .p3d-limits { animation:none; }
+  .px .p3d-limits__period, .px .p3d-limits__primary,
+  .px .p3d-limits__ghost { transition:none; } }
 @media (min-width:700px) {
   .px .p3d-limits { display:grid; align-items:start;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);

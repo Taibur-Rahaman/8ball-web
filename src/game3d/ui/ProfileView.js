@@ -381,6 +381,44 @@ const CSS = `
   height:38px!important}
  .p3d-profile__tier-chip{padding:4px 9px;font-size:11px}
 }
+/* Step338 Profile/Season Pass: root chrome (no back/title),
+   3-stat strip, 3-col tiles, entrance/press motion. */
+.px.p3d-profile .pt .bk,.px.p3d-profile .pt>.h{display:none}
+.px.p3d-profile .pbd>*{animation:p3d-profile-rise .45s cubic-bezier(.2,.8,.2,1) backwards}
+.px.p3d-profile .pbd>*:nth-child(2){animation-delay:.05s}
+.px.p3d-profile .pbd>*:nth-child(3){animation-delay:.1s}
+@keyframes p3d-profile-rise{from{opacity:0;transform:translateY(10px)}}
+.px .p3d-profile__action{transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px .p3d-profile__action:active{transform:scale(.96);transition-duration:.06s}
+.px [data-profile-section="stats"] .sec{display:none}
+.px [data-profile-section="stats"] .p3d-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;
+ border:1px solid var(--ln);border-radius:18px;overflow:hidden;
+ background:linear-gradient(180deg,#161F16,#0D120D)}
+.px [data-profile-section="stats"] .st{border:0;border-radius:0;background:none;
+ align-items:center;text-align:center;flex-direction:column-reverse;padding:14px 6px}
+.px [data-profile-section="stats"] .st+.st{border-left:1px solid var(--ln)}
+.px [data-profile-section="stats"] .st b{color:#C6FF5A;font-size:32px}
+.px .p3d-profile__actions{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.px .p3d-profile__action{border-radius:18px;min-height:72px;padding:12px;gap:4px}
+.px .p3d-profile__action img{width:24px!important;height:24px!important;margin:0!important}
+.px .p3d-profile__season{border-radius:18px}
+.px .p3d-profile__tier-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.px .p3d-profile__tier-chips .p3d-profile__tier-chip--now{background:#C6FF5A;color:#0B0F05}
+.px .p3d-profile__tier-chip{border-radius:12px;justify-content:center;text-align:center;
+ background:#070A07;padding:8px 4px;white-space:normal}
+@media (orientation:portrait){
+ .px .p3d-profile__identity{margin:0;padding:12px}
+ .px .p3d-profile__identity .avw{width:84px;height:84px}
+ .px .p3d-profile__season{padding:14px;gap:.35em!important}
+ .px .p3d-profile__season-art{width:52px!important;height:40px!important}}
+@media (orientation:landscape) and (max-height:560px){
+ .px .p3d-profile__identity{margin:0;padding:12px}
+ .px .p3d-profile__identity .avw{width:72px;height:72px}
+ .px .p3d-profile__season{padding:12px}
+ .px .p3d-profile__foot{margin-top:6px;padding-top:6px}
+ .px .p3d-profile__logout{min-height:38px}}
+@media (prefers-reduced-motion:reduce){
+ .px.p3d-profile .pbd>*,.px .p3d-profile__action{animation:none!important;transition:none!important}}
 `;
 
 function ensureStyle(doc) {
@@ -823,7 +861,7 @@ export default class ProfileView {
         seasonPass.setAttribute?.(
             "data-profile-section", "season-pass");
         left.appendChild(seasonPass);
-        const stats = this._buildStats(p);
+        const stats = this._buildStats(p, true);
         stats.setAttribute?.("data-profile-section", "stats");
         right.appendChild(stats);
         two.append(left, right);
@@ -843,6 +881,10 @@ export default class ProfileView {
         history.setAttribute?.(
             "data-profile-section", "last-matches");
         this.bodyEl.appendChild(history);
+        const extraStats = this._buildStats(p, false);
+        extraStats.setAttribute?.(
+            "data-profile-section", "extra-stats");
+        this.bodyEl.appendChild(extraStats);
 
         // Everything else the profile already carried stays
         // below the design sequence: featured badges + avatar
@@ -1594,7 +1636,7 @@ export default class ProfileView {
                 `Rating ${p.rating ?? "—"}`));
         card.appendChild(tierRow);
         card.appendChild(el("span", "t m",
-            "Earn XP from matches."));
+            "Earn XP from matches and the daily spin."));
         // Step 328: FinalProfile tier chips, restored from
         // the real rank ladder (RANKS): the
         // band below is GOT (rating passed it), the current
@@ -1606,20 +1648,21 @@ export default class ProfileView {
         if (bandIndex >= 0 && ladder.length > 1) {
             const chips = el("span",
                 "p3d-profile__tier-chips");
-            const chip = (band, state) => {
+            const chip = (band, state, index) => {
                 const node = el("span",
                     "p3d-profile__tier-chip" +
                     ` p3d-profile__tier-chip--${state}`,
-                    `${String(band.name).toUpperCase()} · ` +
-                    state.toUpperCase());
+                    `${String(index + 1).padStart(2, "0")} · ` +
+                    `${state.toUpperCase()} ` +
+                    String(band.name).toUpperCase());
                 chips.appendChild(node);
             };
             if (bandIndex > 0) {
-                chip(ladder[bandIndex - 1], "got");
+                chip(ladder[bandIndex - 1], "got", bandIndex - 1);
             }
-            chip(ladder[bandIndex], "now");
+            chip(ladder[bandIndex], "now", bandIndex);
             if (bandIndex < ladder.length - 1) {
-                chip(ladder[bandIndex + 1], "next");
+                chip(ladder[bandIndex + 1], "next", bandIndex + 1);
             }
             card.appendChild(chips);
         }
@@ -1658,7 +1701,7 @@ export default class ProfileView {
             settings: "robot-practice-cpu"
         };
         for (const [id, label, sub] of [
-            ["affiliate", "INVITE FRIENDS", "Share your invite link"],
+            ["affiliate", "INVITE", "Share your invite link"],
             ["shop", "CUES", "Your cue collection"],
             ["wallet", "WALLET", null],
             ["fair-play", "FAIR PLAY", "How it is judged"],
@@ -1707,12 +1750,13 @@ export default class ProfileView {
         return grid;
     }
 
-    _buildStats(p) {
+    _buildStats(p, primary = true) {
 
         const el = (t, c, x) => this._el(t, c, x);
 
         const section = el("div", "c p3d-section");
-        section.appendChild(protoSec(this.doc, "STATISTICS"));
+        section.appendChild(protoSec(this.doc,
+            primary ? "STATISTICS" : "MORE STATISTICS"));
 
         const grid = el("div", "gd2 p3d-stats");
         setVar(grid, "--m", "10em");
@@ -1736,9 +1780,10 @@ export default class ProfileView {
                 "HIGHEST STAKE", "Highest stake"]
         ];
 
-        this.statEls = {};
-
-        for (const [value, label, display] of cells) {
+        if (primary) this.statEls = {};
+        const shown = primary ? cells.slice(0, 3)
+            : cells.slice(3);
+        for (const [value, label, display] of shown) {
 
             const cell = el("div", "st p3d-stat");
             cell.appendChild(el("span", "lb p3d-stat__label",
@@ -1799,7 +1844,7 @@ export default class ProfileView {
         const el = (t, c, x) => this._el(t, c, x);
 
         const section = el("div", "c p3d-section");
-        section.appendChild(protoSec(this.doc, "Match history"));
+        section.appendChild(protoSec(this.doc, "LAST MATCHES"));
 
         this.historyEl = el("div", "lst p3d-history");
 

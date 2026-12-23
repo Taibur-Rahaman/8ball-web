@@ -342,6 +342,22 @@ const CSS = `
  .px .p3d-clubs__home-grid{gap:16px}
 }
 
+
+/* Step 339 Social (FinalClubsP/L): portrait rounded cards,
+   round member discs, CLUB CHAT/MEMBERS equal halves,
+   tab row scrolls instead of clipping (FI cut at 390). */
+.px.p3d-clubs .tb{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+.px.p3d-clubs .tb::-webkit-scrollbar{display:none}
+.px.p3d-clubs .tb button{flex:1 1 0;min-width:0;padding:0 4px;font-size:13px;white-space:nowrap}
+.px.p3d-clubs .p3d-clubs__home-grid .f1{flex:1 1 0}
+.px.p3d-clubs .cut{border-radius:16px;clip-path:none}
+.px.p3d-clubs .avw{border-radius:50%;clip-path:none;overflow:visible}
+.px.p3d-clubs .p3d-btn{border-radius:12px;clip-path:none}
+.px.p3d-clubs .p3d-clubs__actions{display:flex;gap:10px}
+.px.p3d-clubs .p3d-clubs__actions .p3d-btn{flex:1 1 0}
+.px.p3d-clubs .p3d-clubs__input{border-radius:14px}
+@media (prefers-reduced-motion:reduce){.px.p3d-clubs *{animation:none!important;transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {

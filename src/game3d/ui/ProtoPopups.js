@@ -72,7 +72,7 @@ const TITLES = Object.freeze({
     "mail-drawer": "Notifications",
     "settings-pop": "Settings", "menu": "Menu",
     "league-pop": "Weekly league",
-    "play-setup": "Pick your table", "special": "Play special",
+    "play-setup": "Choose a table", "special": "Play special",
     "practice": "Practice", "season-pop": "Season pass",
     "event": "Event", "promo": "Club clash",
     "friends-pop": "Friends", "collect": "Daily spin",

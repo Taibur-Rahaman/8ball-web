@@ -194,6 +194,17 @@ const MM_CSS = `
     to { transform:translate(-3.4em,-.6em) scale(.45); opacity:0; } }
 @media (prefers-reduced-motion:reduce) {
     .p3d-mm-fly { display:none; } }
+
+/* Step 339 Social (FinalSearchP/L, FinalVsP/L): round
+   player discs + rounded money strip; rating-range copy
+   deliberately NOT adopted (server seats FIFO, HANDOFF
+   delta) - honest seated-in-order line kept. */
+.px.p3d-mm .avw{border-radius:50%!important;clip-path:none!important;overflow:visible}
+.px.p3d-mm .avw::before{display:none}
+.px.p3d-mm .cut{border-radius:16px;clip-path:none}
+.px.p3d-mm .b{border-radius:14px;clip-path:none}
+@media (prefers-reduced-motion:reduce){.px.p3d-mm *{animation:none!important;transition:none!important}}
+
 `;
 function ensureMmStyle(doc) {
     if (!doc || !doc.head ||

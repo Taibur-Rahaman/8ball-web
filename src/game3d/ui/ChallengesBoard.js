@@ -161,6 +161,21 @@ const CSS = `
     .px.b328-chal [data-flow-state="waiting"] > .r.wr {
         grid-row:1 / span 2; }
 }
+/* Step341 Waiting (FinalWaiting): title/countdown never overlap
+   at 390px; entrance motion, reduced-motion off below. */
+.px.b328-chal [data-flow-state="waiting"] > .r.sb { flex-wrap:wrap;
+    row-gap:2px; }
+.px.b328-chal [data-flow-state="waiting"] .h { min-width:0;
+    white-space:normal; overflow-wrap:anywhere; }
+.px.b328-chal [data-flow-state="waiting"] .c.f1 { min-width:0; flex:1 1 auto; }
+.px.b328-chal [data-flow-state="waiting"] > .r.sb { gap:10px; }
+.px.b328-chal [data-flow-state="waiting"] { grid-template-columns:minmax(0,1fr); }
+.px.b328-chal [data-flow-state="waiting"] > .r.wr { grid-column:1; grid-row:2; margin-top:8px; }
+.px.b328-chal [data-flow-state="waiting"] > .r.sb { grid-row:1; min-height:56px; align-items:flex-start; }
+.px.b328-chal .p3d-chal__flowcard { animation:p3d341-chal-in .22s ease both; }
+@keyframes p3d341-chal-in { from { opacity:0; transform:translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .px.b328-chal .p3d-chal__flowcard { animation:none !important; } }
 .px.b328-chal [data-flow-state="waiting"] > .r.wr .b {
     flex:none; padding:0 16px; }
 .px.b328-chal .pn.on { gap:9px; }
@@ -237,6 +252,15 @@ const CSS = `
     .px.b328-chal .p3d-chal__grid {
         grid-template-columns:none; }
 }
+
+/* Step 339 Social (FinalChallengesP/L): open-board rows
+   carry the creator name when the payload has one (design
+   row = name+rating, venue/entry/win, time, PLAY); JOIN
+   label kept (board contract/tests). Entrance rise. */
+.px.b328-chal .p3d-chal__card{animation:s339rise3 .35s ease both}
+@keyframes s339rise3{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.px.b328-chal *{animation:none!important;transition:none!important}}
+
 `;
 
 function ensureStyle(doc) {
@@ -1367,7 +1391,13 @@ export default class ChallengesBoard {
 
         const card = el("div", "cut pad c p3d-chal__card");
 
+        // Step339: design row leads with the creator; the
+        // server payload carries no creatorUsername yet
+        // (escalated - masking call), so name only if present.
+        const creator = challenge.creatorUsername ||
+            challenge.creator?.username || null;
         const title = el("div", "h p3d-chal__title",
+            (creator ? `${creator} · ` : "") +
             `${CATEGORY_LABELS[challenge.category] || challenge.category}` +
             ` · ${challenge.tier}`);
 

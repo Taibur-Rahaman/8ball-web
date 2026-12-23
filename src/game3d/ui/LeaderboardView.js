@@ -463,6 +463,63 @@ const CSS = `
   .px .p3d-board__list { min-width:0; }
 }
 
+
+/* Step 340 Ranks (FinalRanksP/L): root page - no back row
+   (chrome.json back:false, tabBar:true); segmented tabs with
+   sky selected pill (#8ccbff), week note card, ONE grouped
+   list card (49px rows, dividers, 30px round discs, gold
+   1-3, lime points), pinned You clear of the 70/50px dock.
+   Third tab stays Total won (real server order; design
+   Friends has no endpoint - escalated, not faked). */
+.px.p3d-board .pt .bk{display:none}
+.px.p3d-board .tb{display:flex;gap:5px;padding:5px;
+  background:#10160f;border:1px solid rgba(237,239,232,.1);
+  border-radius:14px;overflow:visible}
+.px.p3d-board .tb button{flex:1 1 0;min-height:44px;
+  border-radius:10px;border-bottom:0;color:#a9b2a2;
+  font:700 14px/1 var(--fb);text-transform:none;
+  letter-spacing:0}
+.px.p3d-board .tb button.on{background:#8ccbff;color:#06131c}
+.px.p3d-board .p3d-board__body{gap:12px}
+.px.p3d-board .p3d-board__league{border-radius:16px;
+  clip-path:none;background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528;padding:14px 16px}
+.px.p3d-board .p3d-board__list{border-radius:16px;
+  background:linear-gradient(180deg,#141c13,#0d120d);
+  border:1px solid #283528;overflow:hidden}
+.px.p3d-board .p3d-board__list .p3d-board__row{
+  min-height:49px;margin:0;padding:7px 14px;border:0;
+  border-radius:0;background:transparent;
+  border-bottom:1px solid rgba(237,239,232,.07)}
+.px.p3d-board .p3d-board__list .p3d-board__row:last-child{
+  border-bottom:0}
+.px.p3d-board .p3d-board__ava{width:30px;height:30px;
+  border-radius:50%;clip-path:none;font-size:12px}
+.px.p3d-board .p3d-board__pos{font-size:15px;text-align:left}
+.px.p3d-board .p3d-board__rating{color:#c6ff5a;font-size:15px}
+.px.p3d-board .p3d-board__body--week .p3d-board__sub,
+.px.p3d-board .p3d-board__body--week .p3d-board__wl,
+.px.p3d-board .p3d-board__youslot--week .p3d-board__sub,
+.px.p3d-board .p3d-board__youslot--week .p3d-board__wl{
+  display:none}
+.px.p3d-board .p3d-board__youslot{padding:8px 0
+  calc(82px + env(safe-area-inset-bottom,0px))}
+.px.p3d-board .p3d-board__you{min-height:52px;margin:0;
+  border-radius:16px}
+.px.p3d-board .p3d-board__row{animation:s340rise .35s ease both}
+.px.p3d-board .b:active,.px.p3d-board .tb button:active{
+  transform:scale(.97)}
+@keyframes s340rise{from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}}
+@media (min-width:700px) and (max-height:560px){
+  .px.p3d-board .p3d-board__youslot{padding-bottom:
+    calc(60px + env(safe-area-inset-bottom,0px))}
+  .px.p3d-board .p3d-board__body{
+    grid-template-columns:minmax(300px,410px) minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  .px.p3d-board *{animation:none;transition:none}}
+
 `;
 
 function ensureStyle(doc) {

@@ -26,7 +26,6 @@ import {
     captureRefFromLocation, clearStoredRef
 } from "../../network/affiliateRef.js";
 import { protoRoot, svgIcon, soonTag } from "./protoPage.js";
-import { venueArt } from "./venueArt.js";
 
 const STYLE_ID = "pool3d-login-style";
 
@@ -319,17 +318,18 @@ const CSS = `
     outline-offset: 2px;
 }
 
-/* ---- Step 328: auth layout in px, Final landscape design ----
-   The proto fit() root font scaled every em on this screen
-   with the window (9px at 844x390, 17px at 1366x768), so the
-   stacked social+form column ran past the fold in landscape
-   and on desktop (SIGN IN y501/390, y840/768). Sizes here are
-   px and screen-scoped: portrait is one centred column,
-   landscape/desktop is the Final L two-column board - hero
-   panel left carrying wordmark, subtitle, social buttons and
-   terms; email form right; CTA always above the fold. DOM
-   order and auth logic are unchanged (card is display:contents
-   in landscape so its children join the two-column grid). */
+/* ---- Step 337: FinalSignIn / FinalCreateAccount same-to-same ----
+   Design 139 geometry, no chrome. Portrait: lamp hero strip
+   (lounge.webp, shipped as background-lounge-hall.webp - byte
+   identical) behind wordmark, one column, footer pinned low.
+   Landscape/wide: lamp panel left carrying wordmark, subtitle
+   or title, social buttons and footer; email form right.
+   Forms are display:contents so their children join the card
+   grid (that is what puts Create an account | Forgot password
+   on one row under the CTA while Forgot stays in the form).
+   Deliberate extras the board does not draw: repeat-password
+   and invite fields stacked under the design fields, and the
+   Facebook SOON badge. Type is never italic here. */
 .px.ly.pg.p3d-login {
     box-sizing: border-box;
     font-size: 10px !important;
@@ -337,52 +337,141 @@ const CSS = `
     max-height: 100%;
     min-height: 0;
     overflow: hidden;
+    color: #eef1e8;
+    font-family: var(--fb, system-ui, sans-serif);
     background:
-        radial-gradient(70% 60% at 50% -10%,
-            rgba(198, 255, 90, 0.13), rgba(7, 10, 7, 0) 62%),
+        radial-gradient(90% 34% at 50% -4%,
+            rgba(255, 214, 140, 0.11), rgba(255, 214, 140, 0) 70%),
+        radial-gradient(140% 60% at 50% 112%,
+            rgba(18, 70, 46, 0.38), rgba(18, 70, 46, 0) 70%),
         #070a07;
 }
 .px.p3d-login .p3d-login__two {
     display: block;
+    position: relative;
     width: 100%;
     height: 100%;
     min-height: 0;
 }
-.px.p3d-login .p3d-login__hero { display: none; }
+/* No chrome on auth (HANDOFF): the back chip never paints.
+   The button stays in the DOM for the shell's onBack hook and
+   register's back-to-sign-in is the switch link, as designed. */
+.px.p3d-login .bk { display: none !important; }
+.px.p3d-login .p3d-login__hero {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 360px;
+    overflow: hidden;
+    pointer-events: none;
+}
+.px.p3d-login .p3d-login__hero-img {
+    position: absolute;
+    left: 50%;
+    top: -8px;
+    width: 640px;
+    max-width: none;
+    margin-left: -320px;
+}
+.px.p3d-login .p3d-login__hero-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg,
+        rgba(7, 10, 7, 0.15) 0%, rgba(7, 10, 7, 0.45) 38%,
+        rgba(7, 10, 7, 0.88) 70%, #070a07 96%);
+}
 .px.p3d-login .p3d-login__card {
+    position: relative;
+    z-index: 1;
+    display: grid;
     height: 100%;
     max-width: 460px;
     margin: 0 auto;
-    padding: 18px 20px 22px;
-    gap: 10px;
-    justify-content: safe center;
+    padding: 150px 20px 18px;
+    column-gap: 12px;
+    row-gap: 14px;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(9, auto) minmax(0, 1fr) auto;
+    grid-template-areas:
+        "word word" "sub sub" "social social" "or or"
+        "idf idf" "pwf pwf" "cta cta" "create forgot"
+        "msg msg" ". ." "foot foot";
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-width: none;
 }
-.px.p3d-login .p3d-login__card > * { flex: none; }
-.px.p3d-login .bk {
-    height: 36px;
-    min-height: 36px;
-    padding: 0 14px 0 8px;
-    border-radius: 12px;
-    border: 1px solid #283528;
-    background: #10160f;
-    font-size: 14px;
+.px.p3d-login .p3d-login__card::-webkit-scrollbar { display: none; }
+.px.p3d-login.p3d-login--register .p3d-login__card {
+    padding-top: 132px;
+    row-gap: 13px;
+    grid-template-rows: repeat(13, auto) minmax(0, 1fr) auto;
+    grid-template-areas:
+        "word word" "title title" "social social" "or or"
+        "user user" "email email" "pass pass" "confirm confirm"
+        "invite invite" "age age" "cta cta" "msg msg"
+        "switch switch" ". ." "foot foot";
 }
-.px.p3d-login .p3d-login__wordmark { font-size: 44px; }
-.px.p3d-login .p3d-login__title { font-size: 30px; }
-.px.p3d-login .p3d-login__subtitle {
+.px.p3d-login .p3d-login__form { display: contents; }
+.px.p3d-login .p3d-login__wordmark {
+    grid-area: word;
+    display: block !important;
+    font: 800 44px/1 var(--fc, sans-serif);
+    font-style: normal;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-shadow: none;
+    color: #eef1e8;
+}
+.px.p3d-login .p3d-login__wordmark-x { color: #c6ff5a; }
+.px.p3d-login.p3d-login--register .p3d-login__wordmark {
+    font-size: 36px;
+}
+.px.p3d-login .p3d-login__titlerow {
+    grid-area: title;
+    display: none;
+}
+.px.p3d-login.p3d-login--register .p3d-login__titlerow {
+    display: block;
+}
+.px.p3d-login .p3d-login__title {
     margin: 0;
-    font-size: 14.5px;
-    line-height: 1.4;
+    font: 800 30px/1.2 var(--fc, sans-serif);
+    font-style: normal;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #eef1e8;
+}
+.px.p3d-login .p3d-login__subtitle {
+    grid-area: sub;
+    margin: 0;
+    font: 500 17px/1.4 var(--fb, system-ui, sans-serif);
+    font-style: normal;
     color: #a9b2a2;
 }
-.px.p3d-login .p3d-login__social { gap: 10px; margin: 0; }
+.px.p3d-login.p3d-login--register .p3d-login__subtitle {
+    grid-area: foot;
+    font-size: 12.5px;
+    line-height: 1.4;
+    font-weight: 400;
+}
+.px.p3d-login .p3d-login__social {
+    grid-area: social;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+}
+.px.p3d-login.p3d-login--register .p3d-login__social {
+    flex-direction: row;
+    margin-top: 0;
+}
 .px.p3d-login .p3d-login__social-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
     height: 52px;
     min-height: 52px;
-    padding: 0 18px;
-    gap: 10px;
+    padding: 0 12px;
     border-radius: 14px;
     border: 1px solid #283528;
     background: #0f150f;
@@ -391,7 +480,21 @@ const CSS = `
     font-style: normal;
     letter-spacing: 0;
     text-transform: none;
-    white-space: normal;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.px.p3d-login.p3d-login--register
+    .p3d-login__social > .p3d-login__social-btn {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 50px;
+    min-height: 50px;
+    /* Tighter than the board so the deliberate SOON badge
+       fits beside "Facebook" in the half-width button. */
+    gap: 6px;
+    padding: 0 6px;
+    font-size: 14px;
 }
 .px.p3d-login .p3d-login__g {
     flex: none;
@@ -399,328 +502,348 @@ const CSS = `
     height: 24px;
     display: grid;
     place-items: center;
-    border-radius: 50%;
-    background: #eef1e8;
-    color: #0b0f05;
-    font: 800 14px/1 var(--fb, system-ui, sans-serif);
+    border-radius: 6px;
+    background: #161f16;
+    color: #a9b2a2;
+    font: 600 12px/1 var(--fb, system-ui, sans-serif);
 }
-/* SOON sits in flow after the label: the old absolute badge
-   overlapped "FACEBOOK" at every width. */
+.px.p3d-login.p3d-login--register .p3d-login__g {
+    width: 22px;
+    height: 22px;
+}
+.px.p3d-login.p3d-login--register .p3d-login__soon {
+    font-size: 8px;
+    padding: 2px 4px;
+}
 .px.p3d-login .p3d-login__soon {
     position: static;
     transform: none;
     flex: none;
 }
-.px.p3d-login .p3d-login__or { gap: 12px; }
-.px.p3d-login .p3d-login__or::before {
+.px.p3d-login .p3d-login__or {
+    grid-area: or;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #a9b2a2;
+    font: 400 13px/1.25 var(--fb, system-ui, sans-serif);
+}
+.px.p3d-login .p3d-login__or::before,
+.px.p3d-login .p3d-login__or::after {
     content: "";
     flex: 1;
     height: 1px;
-    background: #3a4a38;
-    order: 0;
+    background: #283528;
 }
 .px.p3d-login .p3d-login__or .lb {
-    order: 1;
-    font: 600 13px/1 var(--fb, system-ui, sans-serif);
+    font: inherit;
     letter-spacing: 0;
     text-transform: none;
+    color: inherit;
+}
+.px.p3d-login .p3d-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    text-align: left;
+}
+.px.p3d-login .p3d-field--identifier { grid-area: idf; }
+.px.p3d-login .p3d-field--signin-password { grid-area: pwf; }
+.px.p3d-login .p3d-field--username { grid-area: user; }
+.px.p3d-login .p3d-field--email { grid-area: email; }
+.px.p3d-login .p3d-field--password { grid-area: pass; }
+.px.p3d-login .p3d-field--confirm { grid-area: confirm; }
+.px.p3d-login .p3d-field--referral { grid-area: invite; }
+.px.p3d-login .p3d-field--check { grid-area: age; }
+.px.p3d-login .p3d-field__label {
+    font: 600 13px/1.25 var(--fb, system-ui, sans-serif);
+    letter-spacing: 0;
     color: #a9b2a2;
 }
-.px.p3d-login .p3d-login__or::after { order: 2; background: #3a4a38; }
-.px.p3d-login .p3d-login__form { gap: 8px; margin: 0; }
-.px.p3d-login .p3d-field__label {
-    font-size: 13px;
-    color: #dfe5d8;
-}
+.px.p3d-login .p3d-field__control { position: relative; display: flex; }
 .px.p3d-login .p3d-login__input {
+    width: 100%;
     height: 50px;
     min-height: 50px;
-    padding: 0 16px;
+    padding: 0 14px;
     border-radius: 14px;
     border: 1px solid #283528;
     background: #0f150f;
     color: #eef1e8;
-    font: 500 15px/1.2 var(--fb, system-ui, sans-serif);
+    font: 400 15px/1.2 var(--fb, system-ui, sans-serif);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
     -webkit-user-select: text;
     user-select: text;
     -webkit-touch-callout: default;
 }
 .px.p3d-login .p3d-login__input::placeholder { color: #7f887a; }
 .px.p3d-login .p3d-login__input:focus {
+    outline: none;
     border-color: #c6ff5a;
-    box-shadow: 0 0 0 1px rgba(198, 255, 90, 0.55);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(198, 255, 90, 0.55);
 }
 .px.p3d-login .p3d-field__control--eye .p3d-login__input {
     padding-right: 62px;
 }
-.px.p3d-login .p3d-login__forgot {
-    border: 0;
-    background: none;
-    align-self: flex-end;
-    height: 32px;
-    min-height: 32px;
-    padding: 0 2px;
-    font-size: 13.5px;
-    color: #a9b2a2;
+.px.p3d-login .p3d-field__error { font-size: 12px; }
+.px.p3d-login .p3d-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 0;
+    cursor: pointer;
+    font: 400 13.5px/1.4 var(--fb, system-ui, sans-serif);
+    color: #eef1e8;
 }
+.px.p3d-login .p3d-check__box {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    margin: 2px 0 0;
+    accent-color: #c6ff5a;
+    cursor: pointer;
+}
+.px.p3d-login .p3d-check__terms {
+    color: #c6ff5a;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.px.p3d-login .p3d-check__terms:hover { text-decoration: underline; }
 .px.p3d-login .p3d-login__form > .b {
+    grid-area: cta;
     width: 100%;
     height: 52px;
     min-height: 52px;
+    padding: 0 16px;
+    border: 0;
     border-radius: 14px;
-    font-size: 20px;
+    background: linear-gradient(180deg,
+        #d9ff8c 0%, #c6ff5a 45%, #a6e23a 100%);
+    color: #0a1205;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
+        0 4px 0 #5e8a1c, 0 12px 20px rgba(198, 255, 90, 0.14);
+    font: 800 18px/1 var(--fc, sans-serif);
+    font-style: normal;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
 }
-.px.p3d-login .p3d-login__msg { margin: 0; font-size: 13px; }
-.px.p3d-login .p3d-login__msg:empty { display: none; }
+.px.p3d-login .p3d-login__forgot {
+    grid-area: forgot;
+    justify-self: end;
+    align-self: center;
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: 600 14px/1.2 var(--fb, system-ui, sans-serif);
+    color: #a9b2a2;
+}
+.px.p3d-login .p3d-login__forgot:hover { color: #c6ff5a; }
 .px.p3d-login .p3d-login__switch {
+    grid-area: create;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
     margin: 0;
     font-size: 14px;
-    color: #a9b2a2;
     opacity: 1;
 }
+.px.p3d-login.p3d-login--register .p3d-login__switch {
+    grid-area: switch;
+    justify-content: center;
+}
+.px.p3d-login .p3d-login__switch > span { display: none; }
+.px.p3d-login .p3d-login__switch .p3d-login__link {
+    margin-left: 0;
+}
 .px.p3d-login .p3d-login__link {
-    min-height: 36px;
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: 600 14px/1.2 var(--fb, system-ui, sans-serif);
     color: #c6ff5a;
     text-decoration: none;
 }
-.px.p3d-login .p3d-login__terms {
+.px.p3d-login .p3d-login__msg {
+    grid-area: msg;
+    align-self: start;
     margin: 0;
+    min-height: 0;
+    font-size: 13px;
+}
+.px.p3d-login .p3d-login__msg:empty { display: none; }
+.px.p3d-login .p3d-login__terms {
+    grid-area: foot;
+    margin: 0;
+    font-weight: 400;
     font-size: 12.5px;
     line-height: 1.45;
-    color: #8a9285;
+    color: #a9b2a2;
 }
-/* Create account: five fields the design board does not have
-   (repeat password, invite code) - two columns keep CREATE
-   ACCOUNT above the fold in portrait and landscape alike. */
-.px.p3d-login .p3d-login__form--register {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px 12px;
+.px.p3d-login.p3d-login--register .p3d-login__terms {
+    display: none;
 }
-.px.p3d-login .p3d-login__form--register > .b { grid-column: 1 / -1; }
-.px.p3d-login .p3d-field { min-width: 0; gap: 5px; }
-.px.p3d-login .p3d-field__hint { font-size: 12px; }
-.px.p3d-login .p3d-check {
-    min-height: 40px;
-    font-size: 13.5px;
-    line-height: 1.3;
+/* Entrance + press feedback; reduced motion turns both off. */
+@keyframes p3d-login-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
 }
-.px.p3d-login.p3d-login--register .p3d-login__social {
-    flex-direction: row;
-    flex-wrap: wrap;
+.px.p3d-login .p3d-login__card > *,
+.px.p3d-login .p3d-login__form > * {
+    animation: p3d-login-in 0.45s ease-out both;
 }
-.px.p3d-login.p3d-login--register .p3d-login__social-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 0 8px;
-    gap: 6px;
-    font-size: 13px;
-    line-height: 1.1;
+.px.p3d-login .p3d-login__social { animation-delay: 0.06s; }
+.px.p3d-login .p3d-login__form > * { animation-delay: 0.12s; }
+.px.p3d-login .p3d-login__social-btn,
+.px.p3d-login .p3d-login__form > .b,
+.px.p3d-login .p3d-login__link,
+.px.p3d-login .p3d-login__forgot {
+    transition: transform 0.08s ease, filter 0.12s ease,
+        border-color 0.12s ease, color 0.12s ease;
 }
-.px.p3d-login.p3d-login--register .p3d-login__or { flex-basis: 100%; }
+.px.p3d-login .p3d-login__social-btn:active {
+    transform: translateY(1px) scale(0.99);
+    border-color: rgba(198, 255, 90, 0.5);
+}
+.px.p3d-login .p3d-login__form > .b:active {
+    transform: translateY(3px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
+        0 1px 0 #5e8a1c, 0 6px 14px rgba(198, 255, 90, 0.14);
+    filter: brightness(0.97);
+}
+.px.p3d-login .p3d-login__link:active,
+.px.p3d-login .p3d-login__forgot:active {
+    transform: translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+    .px.p3d-login .p3d-login__card > *,
+    .px.p3d-login .p3d-login__form > * {
+        animation: none;
+    }
+    .px.p3d-login .p3d-login__social-btn,
+    .px.p3d-login .p3d-login__form > .b,
+    .px.p3d-login .p3d-login__link,
+    .px.p3d-login .p3d-login__forgot {
+        transition: none;
+    }
+    .px.p3d-login .p3d-login__social-btn:active,
+    .px.p3d-login .p3d-login__form > .b:active,
+    .px.p3d-login .p3d-login__link:active,
+    .px.p3d-login .p3d-login__forgot:active {
+        transform: none;
+    }
+}
 
+/* Landscape / wide: lamp panel left, form right (Final L). */
 @media (min-width: 700px) and (min-aspect-ratio: 1/1) {
     .px.ly.pg.p3d-login {
-        padding: clamp(12px, 3vh, 28px) clamp(16px, 3vw, 40px);
-    }
-    .px.p3d-login .p3d-login__two {
-        display: grid;
-        width: min(1080px, 100%);
-        height: min(500px, 100%);
-        margin: auto;
-        grid-template-columns:
-            minmax(280px, 440px) minmax(330px, 460px);
-        grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-        justify-content: center;
-        column-gap: clamp(20px, 4vw, 56px);
-        row-gap: 0;
-        position: relative;
-        flex: none;
-        min-height: 0;
-    }
-    .px.p3d-login .p3d-login__card { display: contents; }
-    .px.p3d-login .p3d-login__hero {
-        display: block;
-        position: relative;
-        overflow: hidden;
-        grid-column: 1;
-        grid-row: 1 / -1;
-        min-height: 0;
-        border-radius: 20px;
-        border: 1px solid #283528;
-        background: #0d120d;
-    }
-    .px.p3d-login .p3d-login__hero-bg {
-        position: absolute;
-        inset: 0;
-    }
-    /* The only hero art is the blue London skyline; turning it
-       toward the design's green lamps keeps the palette in
-       family until real lamp art exists. */
-    .px.p3d-login .p3d-login__hero-bg svg {
-        filter: grayscale(0.85) brightness(0.72) contrast(1.08);
-        transform: scale(1.18);
-        transform-origin: 62% 38%;
-    }
-    .px.p3d-login .p3d-login__hero-shade {
-        position: absolute;
-        inset: 0;
         background:
-            radial-gradient(80% 55% at 50% 0%,
-                rgba(198, 255, 90, 0.20), rgba(7, 10, 7, 0) 60%),
-            linear-gradient(180deg, rgba(10, 18, 10, 0.66),
-                rgba(10, 18, 10, 0.42) 42%, rgba(7, 10, 7, 0.92));
+            radial-gradient(60% 50% at 50% -10%,
+                rgba(255, 214, 140, 0.11),
+                rgba(255, 214, 140, 0) 70%),
+            radial-gradient(140% 60% at 50% 112%,
+                rgba(18, 70, 46, 0.38), rgba(18, 70, 46, 0) 70%),
+            #070a07;
     }
-    .px.p3d-login .p3d-login__hero-text {
-        position: absolute;
-        left: 24px;
-        right: 24px;
-        top: 20px;
-        gap: 4px;
+    .px.p3d-login .p3d-login__hero {
+        display: block !important;
+        left: 14px;
+        right: auto;
+        top: 2px;
+        bottom: 10px;
+        width: calc((100% - 50px) / 2.1);
+        height: auto;
+        border: 1px solid #283528;
+        border-radius: 18px;
     }
-    .px.p3d-login .p3d-login__hero-big { font-size: 46px; }
-    .px.p3d-login .p3d-login__hero-sub { display: none; }
-    .px.p3d-login .p3d-login__wordmark { display: none; }
-    .px.p3d-login .bk {
-        grid-column: 2;
-        grid-row: 1;
-        justify-self: start;
-        align-self: start;
-        z-index: 2;
+    .px.p3d-login .p3d-login__hero-img { top: 0; }
+    .px.p3d-login .p3d-login__hero-shade {
+        background: linear-gradient(180deg,
+            rgba(7, 10, 7, 0.1) 0%, rgba(7, 10, 7, 0.55) 40%,
+            rgba(7, 10, 7, 0.92) 72%);
     }
-    .px.p3d-login .p3d-login__titlerow { display: none; }
-    .px.p3d-login.p3d-login--register .p3d-login__titlerow {
-        display: flex;
-        grid-column: 1;
-        grid-row: 1;
-        z-index: 2;
-        margin: 72px 24px 0;
+    /* Right column; left-panel copy is positioned over the
+       lamp panel from the same card (bottom-anchored stack,
+       Final L offsets at 844x390). */
+    .px.p3d-login .p3d-login__card {
+        max-width: none;
+        margin: 0 14px 0 calc(14px + (100% - 50px) / 2.1 + 22px);
+        padding: 0;
+        row-gap: 10px;
+        align-content: safe center;
+        grid-template-rows: none;
+        grid-template-areas:
+            "or or" "idf idf" "pwf pwf" "cta cta"
+            "create forgot" "msg msg";
     }
-    .px.p3d-login.p3d-login--register .p3d-login__title {
-        font-size: 34px;
-        line-height: 0.98;
-        max-width: 330px;
+    .px.p3d-login.p3d-login--register .p3d-login__card {
+        /* Taller than the panel (extra fields): start at the
+           top and scroll, never centre-clip the first field. */
+        align-content: start;
+        padding-top: 10px;
+        grid-template-areas:
+            "or or" "user user" "email email" "pass pass"
+            "confirm confirm" "invite invite" "age age"
+            "cta cta" "msg msg" "switch switch";
     }
-    .px.p3d-login .p3d-login__subtitle {
-        grid-column: 1;
-        grid-row: 1;
-        z-index: 2;
-        margin: 76px 24px 0;
-        max-width: 340px;
-        font-size: 16px;
-        color: #dfe5d8;
-    }
-    .px.p3d-login.p3d-login--register .p3d-login__subtitle {
-        grid-row: 5;
-        margin: 0 24px 8px;
-        font-size: 13.5px;
-        color: #a9b2a2;
-    }
-    .px.p3d-login .p3d-login__social {
-        grid-column: 1;
-        grid-row: 2;
-        z-index: 2;
-        margin: 16px 24px 0;
-    }
-    .px.p3d-login .p3d-login__form {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-        align-self: start;
-        margin-top: 48px;
-        /* The form is taller than rows 1-2; without this its
-           min-content inflates those rows and pushes the
-           switch row below the fold. It overflows into the
-           1fr spacer row instead, which is empty. */
-        margin-bottom: -220px;
-        min-width: 0;
-    }
-    .px.p3d-login .p3d-login__msg {
-        grid-column: 2;
-        grid-row: 4;
-    }
-    .px.p3d-login .p3d-login__switch {
-        grid-column: 2;
-        grid-row: 6;
-        justify-content: flex-start;
-        align-self: end;
-        padding-bottom: 4px;
-    }
+    .px.p3d-login .p3d-login__wordmark,
+    .px.p3d-login .p3d-login__titlerow,
+    .px.p3d-login .p3d-login__subtitle,
+    .px.p3d-login .p3d-login__social,
     .px.p3d-login .p3d-login__terms {
-        grid-column: 1;
-        grid-row: 6;
+        position: fixed;
+        left: 32px;
+        width: calc((100vw - 50px) / 2.1 - 36px);
         z-index: 2;
-        margin: 0 24px 20px;
-        align-self: end;
     }
-    .px.p3d-login .p3d-login__input { height: 48px; min-height: 48px; }
-    .px.p3d-login .p3d-login__form > .b {
-        height: 50px;
-        min-height: 50px;
+    .px.p3d-login .p3d-login__terms { bottom: 27px; }
+    .px.p3d-login .p3d-login__social {
+        bottom: 93px;
+        margin-top: 0;
     }
-}
-@media (min-width: 700px) and (min-aspect-ratio: 1/1)
-    and (min-height: 600px) {
-    .px.p3d-login .p3d-login__hero-big { font-size: 54px; }
-    .px.p3d-login .p3d-login__subtitle { margin-top: 88px; }
-    .px.p3d-login.p3d-login--register .p3d-login__titlerow { margin-top: 84px; }
-    .px.p3d-login.p3d-login--register .p3d-login__title { font-size: 38px; }
-    .px.p3d-login .p3d-login__social-btn {
-        height: 54px;
-        min-height: 54px;
+    .px.p3d-login .p3d-login__subtitle { bottom: 229px; }
+    .px.p3d-login .p3d-login__wordmark { bottom: 288px; }
+    .px.p3d-login.p3d-login--register .p3d-login__subtitle {
+        bottom: 27px;
     }
-    .px.p3d-login .p3d-login__input { height: 52px; min-height: 52px; }
-    .px.p3d-login .p3d-login__form { margin-top: 56px; }
-    .px.p3d-login .p3d-login__form > .b {
-        height: 54px;
-        min-height: 54px;
+    .px.p3d-login.p3d-login--register .p3d-login__social {
+        bottom: 74px;
     }
-}
-
-/* Label and hint share a row (hint right) so the five-field
-   register form fits a 390px-tall landscape viewport. */
-.px.p3d-login .p3d-field:not(.p3d-field--check) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-    grid-template-areas: "label hint" "control control" "error error";
-    column-gap: 8px;
-    align-items: end;
-}
-.px.p3d-login .p3d-field__label { grid-area: label; }
-.px.p3d-login .p3d-field__control { grid-area: control; }
-.px.p3d-login .p3d-field__hint {
-    grid-area: hint;
-    text-align: right;
-    font-size: 11.5px;
-}
-.px.p3d-login .p3d-field__error { grid-area: error; }
-@media (min-width: 700px) and (min-aspect-ratio: 1/1)
-    and (max-height: 540px) {
-    .px.p3d-login .p3d-login__form { margin-top: 30px; }
-    .px.p3d-login .p3d-login__form--register { gap: 7px 12px; }
-    .px.p3d-login .p3d-login__input { height: 42px; min-height: 42px; }
+    .px.p3d-login.p3d-login--register .p3d-login__titlerow {
+        bottom: 136px;
+    }
+    .px.p3d-login.p3d-login--register .p3d-login__wordmark {
+        bottom: 184px;
+    }
+    .px.p3d-login .p3d-login__input {
+        height: 44px;
+        min-height: 44px;
+    }
     .px.p3d-login .p3d-login__form > .b {
         height: 46px;
         min-height: 46px;
     }
-    .px.p3d-login .p3d-check { font-size: 12.5px; }
-    /* Hints are visually hidden only here: at 390px tall they
-       cost three wrapped rows and push CREATE ACCOUNT under
-       the switch row. They stay in the accessibility tree
-       (aria-describedby) and the rules repeat as field errors
-       on submit. */
-    .px.p3d-login .p3d-field__hint {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
-    .px.p3d-login .p3d-field:not(.p3d-field--check) {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "label" "control" "error";
-    }
 }
+@media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
+    /* Wide desktop: same L board, roomier right column. */
+    .px.p3d-login .p3d-login__input {
+        height: 50px;
+        min-height: 50px;
+    }
+    .px.p3d-login .p3d-login__form > .b {
+        height: 52px;
+        min-height: 52px;
+    }
+    .px.p3d-login .p3d-login__card { row-gap: 13px; }
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -765,6 +888,10 @@ export default class LoginView {
         // "Forgot password?" link, and what follows a new account
         // (the verify-email page). The view only reports.
         this.onForgot = options.onForgot || null;
+        // The Terms and Privacy Policy link in the 18+ line.
+        // No terms page is wired into the shell yet; without
+        // this hook the tap says so instead of faking a page.
+        this.onTerms = options.onTerms || null;
         this.onRegistered = options.onRegistered || null;
         // Wave 26 B1: the prototype's Back button. The shell may
         // wire it (e.g. back to a guest lobby); without it the
@@ -823,18 +950,17 @@ export default class LoginView {
 
         const two = el("div", "two fill p3d-login__two");
 
-        const hero = el("div", "lon p3d-login__hero");
-        const heroBg = el("div", "hero-bg p3d-login__hero-bg");
-        const art = venueArt("london");
-        if (art) heroBg.innerHTML = art.svg;
+        // Hero lamp art (design assets/img/lounge.webp, shipped
+        // byte-identical as background-lounge-hall.webp through
+        // the design-b64 decode step).
+        const hero = el("div", "p3d-login__hero");
+        hero.setAttribute("aria-hidden", "true");
+        const heroImg = el("img", "p3d-login__hero-img");
+        heroImg.setAttribute("src",
+            "/assets/design/background-lounge-hall.webp");
+        heroImg.setAttribute("alt", "");
         const shade = el("div", "p3d-login__hero-shade");
-        const heroText = el("div", "c p3d-login__hero-text");
-        const heroBig = el("span", "big p3d-login__hero-big",
-            "8BallX");
-        const heroSub = el("span", "h p3d-login__hero-sub",
-            "Call your pocket. Take the pot.");
-        heroText.append(heroBig, heroSub);
-        hero.append(heroBg, shade, heroText);
+        hero.append(heroImg, shade);
 
         const card = el("div", "c scy p3d-login__card");
 
@@ -858,7 +984,9 @@ export default class LoginView {
             typeof this.onBack === "function" ? "" : "none";
         card.appendChild(this.backButton);
 
-        const pon = el("span", "big pon p3d-login__wordmark", "8BallX");
+        const pon = el("div", "p3d-login__wordmark");
+        pon.append(el("span", null, "8BALL"),
+            el("span", "p3d-login__wordmark-x", "X"));
         card.appendChild(pon);
 
         const titleRow = el("div", "r p3d-login__titlerow");
@@ -879,7 +1007,7 @@ export default class LoginView {
         this.identifierInput = el("input", "in p3d-login__input");
         this.identifierInput.type = "text";
         this.identifierInput.name = "identifier";
-        this.identifierInput.placeholder = "you@mail.com";
+        this.identifierInput.placeholder = "you@example.com";
         this.identifierInput.setAttribute("aria-label",
             "Username or email");
         this.identifierInput.autocomplete = "username";
@@ -887,7 +1015,7 @@ export default class LoginView {
         this.passwordInput = el("input", "in p3d-login__input");
         this.passwordInput.type = "password";
         this.passwordInput.name = "password";
-        this.passwordInput.placeholder = "Password";
+        this.passwordInput.placeholder = "Your password";
         this.passwordInput.autocomplete = "current-password";
 
         // ---- FORGOT PASSWORD (design 1.3) ----
@@ -910,15 +1038,27 @@ export default class LoginView {
 
         const idLabel = el("label", "p3d-field__label",
             "Username or email");
+        idLabel.setAttribute("for", "p3d-login-identifier");
+        this.identifierInput.setAttribute("id",
+            "p3d-login-identifier");
         const pwLabel = el("label", "p3d-field__label",
             "Password");
+        pwLabel.setAttribute("for", "p3d-login-password");
+        this.passwordInput.setAttribute("id", "p3d-login-password");
+        const idField = el("div",
+            "p3d-field p3d-field--identifier");
+        idField.append(idLabel, this.identifierInput);
+        const pwField = el("div",
+            "p3d-field p3d-field--signin-password");
+        pwField.append(pwLabel, this.passwordInput);
+        // Design row under the CTA: Create an account (the
+        // switch, in the card grid) | Forgot password (here,
+        // still inside the form).
         this.form.append(
-            idLabel,
-            this.identifierInput,
-            pwLabel,
-            this.passwordInput,
-            this.forgotButton,
-            this.submitButton
+            idField,
+            pwField,
+            this.submitButton,
+            this.forgotButton
         );
 
         this.form.addEventListener("submit", (event) => {
@@ -950,7 +1090,7 @@ export default class LoginView {
         const field = (key, labelText, input, hintText = "") => {
 
             const id = `p3d-reg-${key}`;
-            const wrap = el("div", "p3d-field");
+            const wrap = el("div", `p3d-field p3d-field--${key}`);
             const label = el("label", "p3d-field__label", labelText);
             const control = el("div", "p3d-field__control");
             const error = el("div", "p3d-field__error", "");
@@ -988,7 +1128,10 @@ export default class LoginView {
         this.regUsernameInput = el("input", "in p3d-login__input");
         this.regUsernameInput.type = "text";
         this.regUsernameInput.name = "username";
-        this.regUsernameInput.placeholder = "e.g. cue_master";
+        // Design placeholder says 3 to 20; the server rule is
+        // 3-30, and the server truth wins.
+        this.regUsernameInput.placeholder =
+            "3 to 30 letters, numbers or _";
         this.regUsernameInput.autocomplete = "username";
 
         this.regEmailInput = el("input", "in p3d-login__input");
@@ -1000,19 +1143,22 @@ export default class LoginView {
         this.regPasswordInput = el("input", "in p3d-login__input");
         this.regPasswordInput.type = "password";
         this.regPasswordInput.name = "new-password";
+        this.regPasswordInput.placeholder =
+            `At least ${PASSWORD_MIN} characters`;
         this.regPasswordInput.autocomplete = "new-password";
 
         this.regConfirmInput = el("input", "in p3d-login__input");
         this.regConfirmInput.type = "password";
         this.regConfirmInput.name = "confirm-password";
+        this.regConfirmInput.placeholder = "Repeat your password";
         this.regConfirmInput.autocomplete = "new-password";
 
         const usernameField = field("username",
             "Username \u00b7 shown to other players",
-            this.regUsernameInput, "3-30 letters, numbers or _");
+            this.regUsernameInput);
         const emailField = field("email", "Email", this.regEmailInput);
         const passwordField = field("password", "Password",
-            this.regPasswordInput, `At least ${PASSWORD_MIN} characters`);
+            this.regPasswordInput);
         const confirmField = field("confirm", "Repeat password",
             this.regConfirmInput);
 
@@ -1031,8 +1177,7 @@ export default class LoginView {
             captureRefFromLocation() || "";
 
         const referralField = field("referral",
-            "Invite code (optional)", this.regReferralInput,
-            "From a friend's invite link or code");
+            "Invite code (optional)", this.regReferralInput);
 
         // One SHOW/HIDE for both password boxes, inside the first.
         // Words rather than an eye icon: nothing is drawn or loaded
@@ -1061,10 +1206,30 @@ export default class LoginView {
 
         const ageLabel = el("label", "p3d-check");
         ageLabel.setAttribute("for", "p3d-reg-age");
-        ageLabel.append(this.regAgeInput,
-            el("span", "p3d-check__text",
-                "I\u2019m 18 or older, and playing for real " +
-                "money is legal where I live."));
+        const ageText = el("span", "p3d-check__text");
+        const termsLink = el("a", "p3d-check__terms",
+            "Terms and Privacy Policy");
+        termsLink.setAttribute("href", "#terms");
+        termsLink.addEventListener("click", (event) => {
+            if (event && event.preventDefault) {
+                event.preventDefault();
+            }
+            if (typeof this.onTerms === "function") {
+                this.onTerms();
+            } else {
+                this._setMessage(
+                    "The Terms and Privacy Policy page " +
+                    "isn't available yet.", "info");
+            }
+        });
+        this.termsLink = termsLink;
+        ageText.append(
+            el("span", null,
+                "I\u2019m 18 or older, playing for real money " +
+                "is legal where I live, and I accept the "),
+            termsLink,
+            el("span", null, "."));
+        ageLabel.append(this.regAgeInput, ageText);
 
         const ageError = el("div", "p3d-field__error", "");
         ageError.setAttribute("id", "p3d-reg-age-error");
@@ -1121,9 +1286,8 @@ export default class LoginView {
             button.setAttribute("aria-busy", "true");
             button.setAttribute("aria-label",
                 `Continue with ${provider.name}`);
-            if (provider.id === "google") {
-                button.appendChild(el("span", "p3d-login__g", "G"));
-            }
+            button.appendChild(el("span", "p3d-login__g",
+                provider.id === "google" ? "G" : "f"));
             button.append(
                 el("span", "p3d-login__social-label",
                     `Continue with ${provider.name}`)
@@ -1146,14 +1310,14 @@ export default class LoginView {
 
         }
 
-        const sec = el("div", "sec p3d-login__or");
+        const sec = el("div", "p3d-login__or");
         this.orLabel = el("span", "lb", "or use email");
         sec.appendChild(this.orLabel);
-        this.socialEl.appendChild(sec);
+        this.orEl = sec;
 
         // ---- the switch between the two ----
         this.switchEl = el("div", "p3d-login__switch");
-        this.switchText = el("span", null, "New here? ");
+        this.switchText = el("span", null, "");
         this.switchButton = el("button", "p3d-login__link", "Create an account");
         this.switchButton.type = "button";
         this.switchButton.addEventListener("click", () => {
@@ -1176,6 +1340,7 @@ export default class LoginView {
 
         card.append(
             this.socialEl,
+            this.orEl,
             this.form,
             this.registerForm,
             this.messageEl,
@@ -1250,10 +1415,10 @@ export default class LoginView {
             button.children = [];
         }
 
-        if (provider.id === "google") {
-            button.appendChild(span("p3d-login__g", "G"));
-        }
-        button.append(span("p3d-login__social-label", `Continue with ${provider.name}`));
+        button.appendChild(span("p3d-login__g",
+            provider.id === "google" ? "G" : "f"));
+        button.append(span("p3d-login__social-label",
+            this._socialLabel(provider)));
 
         if (enabled) {
             button.setAttribute("aria-label", `Continue with ${provider.name}`);
@@ -1267,6 +1432,29 @@ export default class LoginView {
 
         return true;
 
+    }
+
+    // Sign in draws "Continue with Google/Facebook"; create
+    // account draws the short "Google"/"Facebook" pair. The
+    // aria-label always keeps the full name.
+    _socialLabel(provider) {
+        return this.mode === "register"
+            ? provider.name
+            : `Continue with ${provider.name}`;
+    }
+
+    _refreshSocialLabels() {
+        for (const provider of SOCIAL_PROVIDERS) {
+            const button = this.socialButtons &&
+                this.socialButtons[provider.id];
+            if (!button || !button.children) continue;
+            for (const child of button.children) {
+                if ((child.className || "")
+                    .includes("p3d-login__social-label")) {
+                    child.textContent = this._socialLabel(provider);
+                }
+            }
+        }
     }
 
     /** A line for the player, e.g. how a Facebook sign-in ended. */
@@ -1483,7 +1671,9 @@ export default class LoginView {
         f.error.textContent = text || "";
 
         f.wrap.className = "p3d-field" +
-            (key === "age" ? " p3d-field--check" : "") +
+            (key === "age"
+                ? " p3d-field--check"
+                : ` p3d-field--${key}`) +
             (text ? " p3d-field--invalid" : "");
 
         f.input.setAttribute("aria-invalid", text ? "true" : "false");
@@ -1540,9 +1730,7 @@ export default class LoginView {
             "We\u2019ll email a code to confirm your address. " +
             "Withdrawals need a confirmed email.";
         if (this.orLabel) this.orLabel.textContent = "or with email";
-        if (this.termsEl) this.termsEl.textContent =
-            "18 and over only. By continuing you accept " +
-            "the terms and the fair play rules.";
+        this._refreshSocialLabels();
         this._swapForms(this.form, this.registerForm);
         this.switchText.textContent = "";
         this.switchButton.textContent = "I already have an account";
@@ -1591,7 +1779,8 @@ export default class LoginView {
             "18 and over only. Matches are played for " +
             "real USDT. Google and Facebook only tell us " +
             "your name and email; we never post for you.";
-        this.switchText.textContent = "New here?";
+        this.switchText.textContent = "";
+        this._refreshSocialLabels();
         this.switchButton.textContent = "Create an account";
         this._setMessage("", "");
     }
