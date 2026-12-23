@@ -968,6 +968,10 @@ const FH_CSS = `
 .fh .fh-tile-mid{min-width:0;max-width:100%;text-align:center}
 .fh .fh-tile-t,.fh .fh-tile-s{display:block;max-width:100%;
  overflow:hidden;text-overflow:ellipsis}
+/* Step354: italic title overhang was clipped by the
+   ellipsis box (CHALLENGE/WORLD CHAT last letter). */
+.fh .fh-tile-t{overflow:visible;text-overflow:clip;
+ padding-right:.18em}
 .fh .fh-tile-chat{display:none}
 /* week */
 .fh .fh-week{flex:none;padding:calc(var(--u)*1) calc(var(--u)*1.2) calc(var(--u)*1.2);display:flex;

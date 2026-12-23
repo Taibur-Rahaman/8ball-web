@@ -1682,7 +1682,7 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
     place-items: center; border: 1px solid #283528;
     border-radius: 12px; background: rgba(237,239,232,.04);
     color: #EEF1E8; flex: none; position: relative; }
-.px .pt .bk::before { content: "\\2039";
+.px .pt .bk::before { content: "‹";
     font: 800 28px/1 var(--arena-font-display, sans-serif); }
 .px .pt .bk:has(svg)::before { content: none; }
 .px .pt .bk svg { width: 22px; height: 22px; }

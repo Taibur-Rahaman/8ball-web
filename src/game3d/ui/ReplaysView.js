@@ -338,7 +338,7 @@ const CSS = `
   border:1px solid #283528; border-radius:12px;
   background:rgba(237,239,232,.04); color:#EEF1E8; }
 .px.p3d-replays .p3d-replays__backbtn::before {
-  content:"\\2039"; font:800 28px/1 "Barlow Condensed",
+  content:"‹"; font:800 28px/1 "Barlow Condensed",
   sans-serif; }
 @media (min-width:1100px) {
   .px.p3d-replays .p3d-replays__card {

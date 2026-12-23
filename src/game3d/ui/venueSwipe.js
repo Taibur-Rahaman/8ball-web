@@ -490,8 +490,8 @@ export const VENUE_SWIPE_CSS = `
   width:40px;min-width:40px;height:40px;min-height:40px}
  .px .px-layer[data-go="play-setup"] .vs-arrow:active{
   transform:translateY(-50%) scale(.94)}
- .px .px-layer[data-go="play-setup"] .vs-arrow--prev{left:-67px}
- .px .px-layer[data-go="play-setup"] .vs-arrow--next{right:-67px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--prev{left:8px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--next{right:8px}
  .px .px-layer[data-go="play-setup"] .vs-dots{margin-top:8px}
  .px .px-layer[data-go="play-setup"] .vs-dot{height:24px}
  .px .p3d-table-selected{padding:12px 13px;min-height:176px}
@@ -504,6 +504,22 @@ export const VENUE_SWIPE_CSS = `
   min-height:46px;font-size:21px}
 }
 
+/* Step354: batch2 overflow:visible (portrait peek bleed)
+   let wide peek cards paint over the right-hand panels.
+   Wide landscape clips the carousel to its column;
+   phone-landscape keeps visible (arrows sit outside). */
+@media (orientation:landscape) and (min-width:700px){
+ .px .px-layer[data-go="play-setup"] .vs-viewport{
+  overflow:hidden}
+ .px .px-layer[data-go="play-setup"] .vs-wrap{
+  min-width:0;overflow:hidden}
+ /* Arrows rode below the viewport; clipping hid them.
+    Wide: inside the viewport bottom corners. */
+ .px .px-layer[data-go="play-setup"] .vs-arrow{
+  top:auto;bottom:12px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--prev{left:12px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--next{right:12px}
+}
 @media (prefers-reduced-motion:reduce){
  .px .vs-arrow,.px .vs-dot{transition:none}
   .px .vs-track{transition:none}

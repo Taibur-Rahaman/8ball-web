@@ -165,6 +165,7 @@ const CSS = `
 .px.b328-shop .b353-doom-copy { font-size:12.5px;
     line-height:1.35; opacity:.82; }
 .px.b328-shop .b353-doom-buy { min-height:40px;
+    padding:0 16px; text-align:center;
     margin-top:3px; border-radius:11px; clip-path:none;
     font-size:14px; font-weight:800; letter-spacing:.04em;
     color:#141005; background:linear-gradient(180deg,
