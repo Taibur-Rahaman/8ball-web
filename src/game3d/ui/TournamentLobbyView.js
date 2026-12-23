@@ -484,6 +484,16 @@ const CSS = `
  .px.b328-ko .p3d-tour__actions .b{min-height:44px}
 }
 
+/* Step359 round5: wide heading clear of fixed topbar
+   (was clipped under it), tab labels centred (left edge
+   clipped), featured name fits art width. */
+.px.b328-ko .b328-ko__tab{text-align:center}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__name{max-width:246px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:1100px){
+ .px.b328-ko .pt{padding-top:108px}
+ .px.b328-ko .b328-ko__tabs{max-width:980px}
+}
+
 `;
 
 function ensureStyle(doc) {

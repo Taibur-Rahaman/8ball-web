@@ -647,6 +647,11 @@ const CSS = `
  .ms-screen-lounge .ms-grid>.ms-card:not(.ms-card--lime){grid-row:5}
 }
 
+/* Step359 round5: L logo/back clipped at left edge. */
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-lounge .ms-wrap{padding-left:22px}
+}
+
 `;
 
 export function ensureStyle(doc) {

@@ -383,6 +383,12 @@ const CSS = `
  .px.b328-chal .p3d-chal__card{min-height:56px;padding:7px 11px}
 }
 
+/* Step359 round5: L NEW CHALLENGE fixed button overlapped
+   open-board row + nav; reserve foot space in scroll. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .pbd{padding-bottom:128px}
+}
+
 `;
 
 function ensureStyle(doc) {

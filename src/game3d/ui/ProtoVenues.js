@@ -391,6 +391,11 @@ const MM_CSS = `
  .px.p3d-mm[data-found="0"] .p3d-mm-cancel{grid-row:4}
 }
 
+/* Step359 round5: Search L radar rings clipped left. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm[data-found="0"] .p3d-mm-hero{margin-left:72px}
+}
+
 `;
 function ensureMmStyle(doc) {
     if (!doc || !doc.head ||

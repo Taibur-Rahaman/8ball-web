@@ -611,6 +611,11 @@ const CSS = `
  .px.p3d-board .p3d-board__youslot{position:static}
 }
 
+/* Step359 round5: L last row clipped by bottom nav. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .pbd{padding-bottom:96px}
+}
+
 `;
 
 function ensureStyle(doc) {
