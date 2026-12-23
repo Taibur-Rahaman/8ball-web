@@ -147,12 +147,25 @@ function makeElement(rect) {
 
     const listeners = new Map();
     const classes = new Set();
+    const attributes = new Map();
+    const styleProps = new Map();
 
     const el = {
         _listeners: listeners,
         className: "",
         textContent: "",
-        style: {},
+        // Step363: GameplayHUD sets role/aria-label on the chips
+        // row and --clock on the avatar (Step360); the stub must
+        // carry real attribute/style stores, not crash.
+        style: {
+            setProperty: (n, v) => styleProps.set(n, String(v)),
+            getPropertyValue: (n) => styleProps.get(n) ?? "",
+            removeProperty: (n) => styleProps.delete(n)
+        },
+        setAttribute: (n, v) => attributes.set(n, String(v)),
+        getAttribute: (n) => attributes.get(n) ?? null,
+        hasAttribute: (n) => attributes.has(n),
+        removeAttribute: (n) => attributes.delete(n),
         children: [],
         classList: {
             toggle(name, on) {
