@@ -1035,6 +1035,10 @@ export default class LoginView {
         this.submitButton.type = "submit";
 
         this.messageEl = el("div", "p3d-login__msg", "");
+        // Step345 item9: the form message is a live region from
+        // the start (status until _setMessage marks an error).
+        this.messageEl.setAttribute?.("role", "status");
+        this.messageEl.setAttribute?.("aria-live", "polite");
 
         const idLabel = el("label", "p3d-field__label",
             "Username or email");
@@ -1485,6 +1489,14 @@ export default class LoginView {
         }
 
         this.messageEl.textContent = text;
+
+        // Step345 item9: errors announce as alerts, every other
+        // kind (ok/busy/info/empty) as a polite status.
+        const isError = kind === "error";
+        this.messageEl.setAttribute?.("role",
+            isError ? "alert" : "status");
+        this.messageEl.setAttribute?.("aria-live",
+            isError ? "assertive" : "polite");
 
         this.messageEl.className =
             "p3d-login__msg" +

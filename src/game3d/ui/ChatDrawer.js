@@ -562,6 +562,14 @@ export default class ChatDrawer {
             this.profileName, this.profileMeta, actions,
             this.profileStatus, dismiss);
 
+        // Step345 item9: every status line announces its text.
+        for (const statusEl of [this.worldStatus,
+            this.clubStatus, this.friendsStatus,
+            this.challengeStatus, this.profileStatus]) {
+            statusEl.setAttribute?.("role", "status");
+            statusEl.setAttribute?.("aria-live", "polite");
+        }
+
         const foot = el("div", "df");
         this.fullChatButton = el("button", "b q w p3d-btn",
             "Open full chat");

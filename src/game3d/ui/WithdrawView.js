@@ -348,7 +348,15 @@ export default class WithdrawView {
             "until then, and returned if the request is rejected or you cancel it."));
 
         if (message) {
-            root.appendChild(el("p", message.ok ? "p3d-withdraw__ok" : "p3d-withdraw__error", message.text));
+            // Step345 item9: ok = status, refused = alert.
+            const messageEl = el("p",
+                message.ok ? "p3d-withdraw__ok"
+                    : "p3d-withdraw__error", message.text);
+            messageEl.setAttribute?.("role",
+                message.ok ? "status" : "alert");
+            messageEl.setAttribute?.("aria-live",
+                message.ok ? "polite" : "assertive");
+            root.appendChild(messageEl);
         }
 
         const submit = el("button", "b l w p3d-withdraw__primary", "Request withdrawal");

@@ -2399,6 +2399,13 @@ function bindTerminalReturn() {
         }
 
         backToLobby();
+        // Step345 FinalVoid: a seated player sees the
+        // MATCH CANCELLED card (server values only) instead
+        // of silently landing in the lobby.
+        if (matchResultView &&
+            matchResultView.showVoid(payload)) {
+            viewState.show(VIEW.RESULT);
+        }
 
     });
 
@@ -3657,7 +3664,13 @@ async function boot() {
             [VIEW.MATCH_HISTORY]: VIEW.PROFILE,
             [VIEW.REPORT_PROBLEM]: VIEW.HELP,
             [VIEW.HELP]: VIEW.SETTINGS,
-            [VIEW.ADD_TO_HOME]: VIEW.SETTINGS
+            [VIEW.ADD_TO_HOME]: VIEW.SETTINGS,
+            // Step 345 remaining screens: task pages, back to
+            // the door that opened them (origin overrides).
+            [VIEW.ACCOUNT]: VIEW.SETTINGS,
+            [VIEW.SUPPORT]: VIEW.HELP,
+            [VIEW.BLOCKED]: VIEW.SETTINGS,
+            [VIEW.TERMS_PRIVACY]: VIEW.SETTINGS
         };
         const trustWallet = () => {
             if (typeof lobbyView.onNavigate === "function") {
@@ -3759,7 +3772,9 @@ async function boot() {
                     onBack: () => viewState.show(trustBack[VIEW.HELP]),
                     onWallet: trustWallet,
                     onNavigate: (id) => {
-                        if ((id === "report" || id === "add-to-home") &&
+                        if ((id === "report" || id === "support" ||
+                            id === "terms" ||
+                            id === "add-to-home") &&
                             openStep213Page) {
                             openStep213Page(id, VIEW.HELP);
                         } else {
@@ -3781,6 +3796,106 @@ async function boot() {
                 return new AddToHomeView({
                     onBack: () =>
                         viewState.show(trustBack[VIEW.ADD_TO_HOME]),
+                    onWallet: trustWallet
+                });
+            }
+        });
+        // ---- STEP 345 REMAINING SCREENS ----
+        // Account / Message support / Blocked / Terms and
+        // privacy: one lazy chunk (RemainingScreens.js).
+        // Delete-account and terms-acceptance have no server
+        // route and stay honest SOON/read-only in the views.
+        const accountView = createLazyView({
+            viewState, viewName: VIEW.ACCOUNT,
+            hideBackButton: false,
+            load: async () => {
+                const { AccountView } =
+                    await import("./ui/RemainingScreens.js");
+                return new AccountView({
+                    doc: document,
+                    getAccount: () => ({
+                        username: AuthClient.username,
+                        email: knownEmail,
+                        emailVerified: knownEmailVerified
+                    }),
+                    onBack: () =>
+                        viewState.show(trustBack[VIEW.ACCOUNT]),
+                    onWallet: trustWallet,
+                    onChangeEmail: () =>
+                        verifyView.open({ email: knownEmail }),
+                    onChangePassword: () =>
+                        forgotView.open({ email: knownEmail }),
+                    onSignOut: () => lobbyView.logout(),
+                    onTerms: () => {
+                        if (openStep213Page) {
+                            openStep213Page("terms", VIEW.ACCOUNT);
+                        }
+                    }
+                });
+            }
+        });
+        const supportView = createLazyView({
+            viewState, viewName: VIEW.SUPPORT,
+            hideBackButton: false,
+            load: async () => {
+                const [{ SupportView },
+                    { default: SupportClient }] =
+                    await Promise.all([
+                        import("./ui/RemainingScreens.js"),
+                        import("../network/SupportClient.js")
+                    ]);
+                return new SupportView({
+                    doc: document,
+                    supportClient:
+                        typeof SupportClient === "function"
+                            ? new SupportClient() : SupportClient,
+                    onBack: () =>
+                        viewState.show(trustBack[VIEW.SUPPORT]),
+                    onWallet: trustWallet,
+                    onReportMatch: () => {
+                        if (openStep213Page) {
+                            openStep213Page("match-history",
+                                VIEW.SUPPORT);
+                        }
+                    }
+                });
+            }
+        });
+        const blockedView = createLazyView({
+            viewState, viewName: VIEW.BLOCKED,
+            hideBackButton: false,
+            load: async () => {
+                const { BlockedView } =
+                    await import("./ui/RemainingScreens.js");
+                return new BlockedView({
+                    doc: document,
+                    chatClient: ChatClient,
+                    onBack: () =>
+                        viewState.show(trustBack[VIEW.BLOCKED]),
+                    onWallet: trustWallet,
+                    onPractice: () => {
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.openPractice();
+                    },
+                    onTerms: () => {
+                        if (openStep213Page) {
+                            openStep213Page("terms", VIEW.BLOCKED);
+                        }
+                    },
+                    onLobby: () => viewState.show(VIEW.LOBBY)
+                });
+            }
+        });
+        const termsPrivacyView = createLazyView({
+            viewState, viewName: VIEW.TERMS_PRIVACY,
+            hideBackButton: false,
+            load: async () => {
+                const { TermsPrivacyView } =
+                    await import("./ui/RemainingScreens.js");
+                return new TermsPrivacyView({
+                    doc: document,
+                    onBack: () => viewState.show(
+                        trustBack[VIEW.TERMS_PRIVACY]),
                     onWallet: trustWallet
                 });
             }
@@ -4010,6 +4125,15 @@ async function boot() {
             } else if (id === "practice") {
                 practiceView.show();
                 open(VIEW.PRACTICE);
+            } else if (id === "account") {
+                open(VIEW.ACCOUNT, () => accountView.refresh());
+            } else if (id === "support") {
+                open(VIEW.SUPPORT, () => supportView.refresh());
+            } else if (id === "blocked") {
+                open(VIEW.BLOCKED, () => blockedView.refresh());
+            } else if (id === "terms" || id === "privacy") {
+                open(VIEW.TERMS_PRIVACY,
+                    () => termsPrivacyView.refresh());
             }
         };
 
@@ -4507,6 +4631,8 @@ async function boot() {
             onNavigateTrust: (id) => {
                 if ((id === "help" || id === "add-to-home" ||
                     id === "streak-goals" ||
+                    id === "account" || id === "blocked" ||
+                    id === "terms" || id === "support" ||
                     id === "first-game") &&
                     openStep213Page) {
                     openStep213Page(id, VIEW.SETTINGS);
@@ -5302,6 +5428,12 @@ async function boot() {
                 }
             },
 
+            onHistory: () => {
+                if (openStep213Page) {
+                    openStep213Page("match-history", VIEW.RESULT);
+                }
+            },
+
             onReturnToLobby: () => {
                 lobbyView.refreshBalance();
                 viewState.show(VIEW.LOBBY);
@@ -5332,6 +5464,10 @@ async function boot() {
         reportProblemView.mount(container);
         helpView.mount(container);
         addToHomeView.mount(container);
+        accountView.mount(container);
+        supportView.mount(container);
+        blockedView.mount(container);
+        termsPrivacyView.mount(container);
         lossCareView.mount(container);
         streakGoalsView.mount(container);
         privateLoungeView.mount(container);
@@ -5498,6 +5634,11 @@ async function boot() {
         viewState.register(VIEW.HELP, helpView.element);
         viewState.register(
             VIEW.ADD_TO_HOME, addToHomeView.element);
+        viewState.register(VIEW.ACCOUNT, accountView.element);
+        viewState.register(VIEW.SUPPORT, supportView.element);
+        viewState.register(VIEW.BLOCKED, blockedView.element);
+        viewState.register(
+            VIEW.TERMS_PRIVACY, termsPrivacyView.element);
         viewState.register(VIEW.LOSS_CARE, lossCareView.element);
         viewState.register(
             VIEW.STREAK_GOALS, streakGoalsView.element);
@@ -5912,7 +6053,11 @@ async function boot() {
             [VIEW.FIRST_GAME]: "none",
             [VIEW.PRACTICE]: null,
             [VIEW.INCOMING_CHALLENGE]: null, // Step339: chrome.json overlay, no tab bar (DECLINE was under dock)
-            [VIEW.VENUES]: null
+            [VIEW.VENUES]: null,
+            [VIEW.ACCOUNT]: null, // Step345 chrome.json task page
+            [VIEW.SUPPORT]: null, // Step345 chrome.json task page
+            [VIEW.BLOCKED]: null, // Step345 chrome.json task page
+            [VIEW.TERMS_PRIVACY]: null // Step345, back only
         };
 
 
@@ -5982,7 +6127,10 @@ async function boot() {
                 name !== VIEW.DAILY_SPIN &&
                 name !== VIEW.FIRST_GAME &&
                 name !== VIEW.PRACTICE &&
-                name !== VIEW.INCOMING_CHALLENGE);
+                name !== VIEW.INCOMING_CHALLENGE &&
+                name !== VIEW.ACCOUNT && name !== VIEW.SUPPORT &&
+                name !== VIEW.BLOCKED &&
+                name !== VIEW.TERMS_PRIVACY);
             if (name !== VIEW.LOGIN && name !== VIEW.MATCH) {
                 refreshHud();
             }
@@ -6202,6 +6350,7 @@ async function boot() {
         // the link good, is the code right, may another be sent - is
         // the server's (AccountRecoveryService).
         let knownEmail = null;
+        let knownEmailVerified = null;
 
         const forgotView = new ForgotPasswordView({
             doc: document,
@@ -6230,6 +6379,13 @@ async function boot() {
         });
 
         loginView.onForgot = (typed) => forgotView.open({ email: typed });
+        // Step 345: the 18+ line's Terms link opens the
+        // in-app Terms and privacy page (was unwired).
+        loginView.onTerms = () => {
+            if (openStep213Page) {
+                openStep213Page("terms", VIEW.LOGIN);
+            }
+        };
 
         // A new account goes straight to "check your email".
         loginView.onRegistered = (result) => {
@@ -6253,6 +6409,7 @@ async function boot() {
             if (user && typeof user.emailVerified === "boolean") {
                 knownEmail = typeof user.email === "string"
                     ? user.email : null;
+                knownEmailVerified = user.emailVerified;
                 walletPanel.setEmailVerified(user.emailVerified);
             }
         });

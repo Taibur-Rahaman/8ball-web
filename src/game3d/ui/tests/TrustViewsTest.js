@@ -344,8 +344,10 @@ check("C5 validation: a real report passes",
         }
     });
     await view.refresh();
+    // Step345 EmptyStates: heading + next-step sub.
     check("C6 own reports start honestly empty",
-        allText(view.element).includes("No reports yet."));
+        allText(view.element).includes("No reports yet") &&
+        allText(view.element).includes("listed here with"));
     check("C7 match context is shown",
         allText(view.element).includes("ABOUT THIS MATCH") &&
         allText(view.element).includes("WHAT HAPPENED") &&
@@ -414,9 +416,12 @@ check("C5 validation: a real report passes",
     view.chooseCategory("other");
     view.message = "Something happened.";
     await view.submit();
+    // Step345 FormErrors: mapped plain sentence, never the
+    // raw server message verbatim.
     check("C17 server refusal words are shown",
         allText(view.element)
-            .includes("Hourly limit reached."));
+            .includes("Too many reports just now") &&
+        !allText(view.element).includes("Hourly limit"));
 }
 
 {
@@ -450,8 +455,11 @@ section("D. help");
     for (const { id } of HELP_LINKS) {
         view.linkButtons[id].click();
     }
+    // Step345: Support categories vs Report are distinct
+    // doors now, plus Terms and privacy.
     check("D2 links report their ids in order",
-        nav.join(",") === "report,match-history,fair-play");
+        nav.join(",") ===
+            "support,report,terms,match-history,fair-play");
     check("D3 design headings, 120s window open by default",
         text.includes("COMMON QUESTIONS") &&
         text.includes("STILL STUCK?") &&

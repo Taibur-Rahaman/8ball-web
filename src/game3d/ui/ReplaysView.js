@@ -307,6 +307,30 @@ const CSS = `
     .p3d-replays__title { font-size: 28px; }
     .p3d-replays .p3d-btn { min-height: 44px; }
 }
+/* Step345 FinalReplay: rounded cards/stage/controls (design
+   player chrome), entrance + press, reduced motion off.
+   The table itself is the recorded match - never restyled
+   into a fake. */
+@keyframes p3d345-replay-in { from { opacity:0;
+  transform:translateY(8px); } }
+.px.p3d-replays .p3d-replays__card { border-radius:20px;
+  clip-path:none; animation:p3d345-replay-in .22s ease both; }
+.px.p3d-replays .p3d-replays__shot,
+.px.p3d-replays .p3d-replays__coach { border-radius:16px;
+  clip-path:none; min-height:56px; }
+.px.p3d-replays .p3d-replays__stage,
+.px.p3d-replays .p3d-replays__table { border-radius:18px; }
+.px.p3d-replays .p3d-btn { border-radius:14px; clip-path:none;
+  min-height:48px; transition:transform .12s ease,
+  filter .12s ease; }
+.px.p3d-replays .p3d-btn:active { transform:scale(.985); }
+.px.p3d-replays .p3d-replays__input { border-radius:14px;
+  min-height:48px; }
+.px.p3d-replays .p3d-replays__section { font-size:11px;
+  letter-spacing:.14em; }
+@media (prefers-reduced-motion: reduce) {
+  .px.p3d-replays .p3d-replays__card { animation:none; }
+  .px.p3d-replays .p3d-btn { transition:none; } }
 `;
 
 function ensureStyle(doc) {
@@ -622,6 +646,8 @@ export default class ReplaysView {
         this.statusEl.textContent = text || "";
         this.statusEl.className = "p3d-replays__status" +
             (tone ? ` p3d-replays__status--${tone}` : "");
+        this.statusEl.setAttribute?.("role",
+            tone === "bad" ? "alert" : "status");
     }
 
     _nameOf(userId) {
@@ -831,7 +857,8 @@ export default class ReplaysView {
                 this.state = "error";
                 this.error = (result && result.reason) || "REQUEST_FAILED";
                 this._status(
-                    `Could not load that replay: ${this.error}`, "bad");
+                    "Could not load that replay. Check the match id, " +
+                        "or that you played in that match.", "bad");
                 this._render();
                 return { ok: false, reason: this.error };
             }
@@ -977,7 +1004,7 @@ export default class ReplaysView {
                 : this.ws5Client.getSlowMoLastShot(this.matchId));
         if (!result || !result.ok) {
             this._status(
-                `Slow-mo could not be loaded: ${result && result.reason}`, "bad");
+                "Slow-mo could not be loaded. Try again in a moment.", "bad");
             return { ok: false, reason: result && result.reason };
         }
         this.slowMo = result;
@@ -1061,7 +1088,7 @@ export default class ReplaysView {
                 : this.ws5Client.getShotClip(this.matchId, shot.n));
         if (!result || !result.ok || !result.clip) {
             this._status(
-                `Clip could not be loaded: ${result && result.reason}`, "bad");
+                "That clip could not be loaded. Try again in a moment.", "bad");
             return;
         }
         this._stopClip();
@@ -1486,11 +1513,12 @@ export default class ReplaysView {
             () => this.ws5Client.shareReplay(this.matchId));
         if (!result || !result.ok) {
             this._status(
-                `Sharing failed: ${result && result.reason}`, "bad");
+                "Sharing failed. Try again in a moment.", "bad");
             return;
         }
         this.share = result;
-        this._status("Share link ready — anyone with it can watch the replay.", "good");
+        this._status("Share link ready — a signed-in player with it can " +
+            "watch the replay.", "good");
         this._render();
     }
 
@@ -1505,7 +1533,7 @@ export default class ReplaysView {
             () => this.ws5Client.revokeReplayShares(this.matchId));
         if (!result || !result.ok) {
             this._status(
-                `Could not stop sharing: ${result && result.reason}`,
+                "Could not stop sharing. Try again in a moment.",
                 "bad");
             return;
         }
@@ -1525,7 +1553,7 @@ export default class ReplaysView {
             () => this.ws5Client.getCoach(this.matchId));
         if (!result || !result.ok) {
             this._status(
-                `Coach lines could not be loaded: ${result && result.reason}`, "bad");
+                "Coach lines could not be loaded. Try again in a moment.", "bad");
             return;
         }
         this.coach = result;

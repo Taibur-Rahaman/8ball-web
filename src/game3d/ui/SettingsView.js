@@ -617,7 +617,11 @@ export default class SettingsView {
                 ["limits", "Limits and time check",
                     "Deposit limit, breaks, time check"],
                 ["muted", "Muted and blocked",
-                    "People you muted or blocked"]
+                    "People you muted or blocked"],
+                ["blocked", "Play for USDT",
+                    "Why paid play is paused"],
+                ["account", "Account",
+                    "Email, password and sign out"]
             ], "p3d-settings__safety"));
             body.appendChild(trustCard("Your progress", [
                 ["streak-goals", "Streak and goals",
@@ -628,6 +632,10 @@ export default class SettingsView {
                     "Free practice, how a shot works"],
                 ["help", "Help",
                     "Fair play, limits and reporting"],
+                ["support", "Message support",
+                    "Deposits, account, shop or other"],
+                ["terms", "Terms and privacy",
+                    "The staging terms and privacy policy"],
                 ["add-to-home", "Add to Home Screen",
                     "Play full screen from your home screen"]
             ], "p3d-settings__help-app"));

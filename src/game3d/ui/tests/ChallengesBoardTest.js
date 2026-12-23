@@ -319,10 +319,14 @@ section("H. loading clears (2026-12-15 live sweep)");
         document: makeDocument()
     });
     const r1 = await refused.refresh();
+    // Step345 item9 (2026-12-23): pin updated - the status
+    // line now maps the reason code to a plain sentence and
+    // never shows the raw code.
     check("H5 loading clears into the error on refusal",
         r1.ok === false &&
         refused.status.textContent ===
-            "Could not load challenges: NETWORK");
+            "Could not reach the server. Check your " +
+            "connection and try again.");
 
     const thrown = new ChallengesBoard({
         challengeClient: {

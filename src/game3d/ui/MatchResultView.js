@@ -609,7 +609,7 @@ export default class MatchResultView {
         this.playAgainInfoSource = playAgainInfo;
         this.onReturnToLobby = onReturnToLobby;
         this.onChallengeFriend = onChallengeFriend;
-        this.onChallengeFriend = onChallengeFriend;
+        this.onHistory = options.onHistory || null;
         this.doc = doc;
 
         // REPORT THIS MATCH (2026-12-08). { reportMatch(matchId,
@@ -843,6 +843,102 @@ export default class MatchResultView {
 
         return true;
 
+    }
+
+    /**
+     * Step345 FinalVoid: MATCH CANCELLED card for a seated
+     * player. Separate from show()/accepts() - a void has
+     * no winner and no settlement, and the money gate must
+     * keep refusing it. Server values only: the void emit
+     * carries { matchId, reason }; entry/fee/balance rows
+     * render only when a future payload actually sends
+     * those figures, never derived here.
+     */
+    showVoid(payload) {
+        if (!payload || !payload.matchId) return false;
+        this.payload = payload;
+        this.won = false;
+        this.pending = false;
+        this._clearBody();
+        const el = (t, c, x) => this._el(t, c, x);
+        this.bodyEl.appendChild(
+            el("div", "p3d-result__eyebrow", "NO RESULT"));
+        this.verdictEl = el("div",
+            "p3d-result__verdict p3d-result__verdict--loss",
+            "MATCH CANCELLED");
+        this.bodyEl.appendChild(this.verdictEl);
+        const reason = payload.reason ===
+            "BOTH_PLAYERS_ABANDONED"
+            ? "Both players lost connection for " +
+                "120 seconds."
+            : "The server cancelled this match. " +
+                "Nobody won it.";
+        this.bodyEl.appendChild(
+            el("div", "p3d-result__vs", reason));
+        const settle = el("div", "p3d-result__settle");
+        let rows = 0;
+        const kv = (label, value) => {
+            const row = el("div", "kv");
+            row.append(el("span", "t m", label),
+                el("span", "h", value));
+            settle.appendChild(row);
+            rows += 1;
+        };
+        if (Number.isFinite(payload.entryReturnedUnits)) {
+            kv("Your entry", "Returned, " +
+                formatUsdt(payload.entryReturnedUnits,
+                    { group: true }));
+        }
+        if (Number.isFinite(payload.platformFee)) {
+            kv("Fee", payload.platformFee > 0
+                ? formatUsdt(payload.platformFee,
+                    { group: true }) : "None");
+        }
+        kv("Rating", "No change");
+        if (Number.isFinite(payload.balanceUnits)) {
+            kv("Balance", formatUsdt(payload.balanceUnits,
+                { group: true }));
+        }
+        if (rows) this.bodyEl.appendChild(settle);
+        this.bodyEl.appendChild(el("div",
+            "p3d-result__pendingnote",
+            "Nobody won, so nobody was paid. It shows as " +
+            "Void in Match history."));
+        const wrap = el("div", "p3d-result__actions");
+        const row = el("div", "p3d-result__buttons");
+        const find = el("button",
+            "p3d-btn p3d-result__again", "FIND ANOTHER TABLE");
+        find.type = "button";
+        find.addEventListener("click", () => {
+            if (typeof this.onPlayAgain === "function") {
+                this.onPlayAgain(this.payload);
+            } else if (typeof this.onReturnToLobby ===
+                "function") {
+                this.onReturnToLobby();
+            }
+        });
+        row.appendChild(find);
+        if (typeof this.onHistory === "function") {
+            const history = el("button",
+                "p3d-btn p3d-btn--ghost p3d-result__history",
+                "MATCH HISTORY");
+            history.type = "button";
+            history.addEventListener("click",
+                () => this.onHistory());
+            row.appendChild(history);
+        }
+        const home = el("button",
+            "p3d-btn p3d-btn--ghost p3d-result__lobby", "HOME");
+        home.type = "button";
+        home.addEventListener("click", () => {
+            if (typeof this.onReturnToLobby === "function") {
+                this.onReturnToLobby();
+            }
+        });
+        row.appendChild(home);
+        wrap.appendChild(row);
+        this.bodyEl.appendChild(wrap);
+        return true;
     }
 
     /** Where result content lands (the Win/Lose pane). */

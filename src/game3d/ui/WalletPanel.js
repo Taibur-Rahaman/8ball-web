@@ -255,6 +255,12 @@ const CSS = `
     .p3d-wallet__total { font-size: 26px; }
 }
 
+/* Step345 item9: unavailable balance/activity is an error. */
+.px .p3d-wallet__error, .p3d-wallet__error {
+    color: #ff8a85;
+    opacity: 1;
+}
+
 /* Wave 26 round 2 Group A: "BUY COINS SOON" clipped in
    its grid cell (nowrap .b type at 1.6em, measured
    scrollWidth 197 > clientWidth 179 at 1280x720).
@@ -786,9 +792,14 @@ export default class WalletPanel {
         usdtCard.appendChild(usdtHead);
 
         if (!ready) {
-            usdtCard.appendChild(el(
-                "p", "t sm m p3d-wallet__empty",
-                "Balance unavailable."));
+            // Step345 item9: unavailable is an error, not an
+            // empty state (__empty kept for its layout rules).
+            const balanceError = el(
+                "p",
+                "t sm m p3d-wallet__empty p3d-wallet__error",
+                "Balance unavailable.");
+            balanceError.setAttribute?.("role", "alert");
+            usdtCard.appendChild(balanceError);
         } else {
             for (const [label, value] of [
                 ["Available",
@@ -974,9 +985,14 @@ export default class WalletPanel {
         const history = this._historyModel;
 
         if (!history || history.ok !== true) {
-            list.appendChild(el(
-                "p", "t sm m p3d-wallet__empty",
-                "Activity unavailable."));
+            // Step345 item9: unavailable is an error, not an
+            // empty state (__empty kept for its layout rules).
+            const activityError = el(
+                "p",
+                "t sm m p3d-wallet__empty p3d-wallet__error",
+                "Activity unavailable.");
+            activityError.setAttribute?.("role", "alert");
+            list.appendChild(activityError);
             return;
         }
 

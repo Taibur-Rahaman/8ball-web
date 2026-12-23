@@ -1189,9 +1189,9 @@ export class ReportProblemView extends TrustPage {
         }
 
         this.submitState = "error";
+        // Step345 FormErrors: mapped plain sentences only,
+        // never a raw server message or reason code.
         this.statusText =
-            (result && typeof result.message === "string" &&
-                result.message) ||
             REPORT_REASON_WORDS[result && result.reason] ||
             "Couldn't send your report. Try again.";
         this._render();
@@ -1281,7 +1281,10 @@ export class ReportProblemView extends TrustPage {
             if (this.statusText) {
                 const status = el("p",
                     "note p3d-trust__status", this.statusText);
-                status.setAttribute("role", "status");
+                status.setAttribute("role",
+                    this.submitState === "error"
+                        ? "alert" : "status");
+                status.setAttribute("aria-live", "polite");
                 card.appendChild(status);
             }
 
@@ -1408,6 +1411,7 @@ export class ReportProblemView extends TrustPage {
         }
         if (this.reportsState === "error") {
             const box = el("div", "c p3d-trust__reports-error");
+            box.setAttribute("role", "alert");
             box.appendChild(el("p", "t m",
                 "Couldn't load your reports."));
             box.appendChild(this._retryButton("Retry",
@@ -1415,8 +1419,11 @@ export class ReportProblemView extends TrustPage {
             return box;
         }
         if (!this.reports.length) {
-            return el("p", "t m p3d-trust__reports-empty",
-                "No reports yet.");
+            const empty = this._empty("crest", "No reports yet",
+                "Reports you send are listed here with " +
+                "their status.");
+            empty.className += " p3d-trust__reports-empty";
+            return empty;
         }
 
         const list = el("div", "lst p3d-trust__reports");
@@ -1464,10 +1471,21 @@ export class ReportProblemView extends TrustPage {
  */
 export const HELP_LINKS = Object.freeze([
     Object.freeze({
-        id: "report",
+        id: "support",
         label: "Message support",
-        hint: "Tell us what went wrong. You can see its " +
-            "status under Report a problem."
+        hint: "A deposit, your account, a shop purchase " +
+            "or something else."
+    }),
+    Object.freeze({
+        id: "report",
+        label: "Report a problem",
+        hint: "A match problem, with the match attached. " +
+            "You can see its status there."
+    }),
+    Object.freeze({
+        id: "terms",
+        label: "Terms and privacy",
+        hint: "The staging terms and privacy policy."
     }),
     Object.freeze({
         id: "match-history",

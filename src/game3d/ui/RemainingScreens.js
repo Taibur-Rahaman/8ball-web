@@ -1,0 +1,868 @@
+// ============================================================
+// REMAINING SCREENS (Step 345, design FinalAccount /
+// FinalSupport / FinalBlocked / FinalTerms, claude-139)
+// ============================================================
+//
+// The four dedicated pages the Step341 escalation left:
+// Account (unified), Message support (categories), Blocked
+// (paid-play refused + real block list) and Terms and
+// privacy in-app. Lazy chunk, loaded by main3d on first
+// open like TrustViews; chrome is protoPage (back + title,
+// no tab bar - chrome.json tabBar:false for all four).
+//
+// ---- HONESTY RULES ----
+// Delete-account has NO server route: the button is a
+// disabled SOON and the page names the real route (email
+// request, as public/privacy.html states). Terms has no
+// acceptance backend: the page is read-only, no ACCEPT
+// button is faked. Support writes only through the existing
+// problem-report backend (migration 079, POST
+// /api/support/report-problem); the shop row maps to the
+// backend's "other" because no shop category exists.
+// Blocked states the real reason paid play is refused in
+// staging (deposits and payouts OFF) - it does not claim
+// the player failed a terms/verify/region check. The block
+// list is the real chat block list (GET /api/chat/blocks);
+// blocking hides chat, it does not stop matchmaking, and
+// the page says so. User text reaches the page only via
+// textContent. Reconnect stays 120 seconds (Sir locked,
+// design 90 rejected); opponent masking first3+###.
+
+import {
+    pel, protoPage, protoSec, protoEmpty, protoButton,
+    clearNode
+} from "./protoPage.js";
+import { ensureTrustStyle } from "./trustShared.js";
+
+const STYLE_ID = "p3d-remaining345-style";
+
+const CSS = `
+.px .p3d345-card { border-radius:16px; padding:14px 16px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  border:1px solid #283528; display:flex;
+  flex-direction:column; gap:10px; }
+.px .p3d345-card--danger { border-color:rgba(255,120,110,.4);
+  background:linear-gradient(180deg,#1d1210,#0d0a09); }
+.px .p3d345-row { display:flex; align-items:center; gap:12px;
+  min-height:56px; width:100%; text-align:left; }
+.px button.p3d345-row { cursor:pointer; background:none;
+  border:0; color:inherit; font:inherit; padding:0; }
+.px .p3d345-row + .p3d345-row { border-top:1px solid #222e22; }
+.px .p3d345-grow { flex:1; min-width:0; display:flex;
+  flex-direction:column; gap:2px; }
+.px .p3d345-chip { flex:none; font-size:11px; font-weight:800;
+  letter-spacing:.08em; padding:4px 8px; border-radius:8px;
+  border:1px solid #3a4a3a; color:#a9b2a2; }
+.px .p3d345-chip--ok { color:#c6ff5a; border-color:#4a6a2a; }
+.px .p3d345-chip--paused { color:#f7d250;
+  border-color:rgba(247,210,80,.5); }
+.px .p3d345-actions { display:flex; gap:10px; flex-wrap:wrap; }
+.px .p3d345-actions > * { flex:1; min-height:52px;
+  border-radius:14px; }
+.px .p3d345-send { position:sticky; bottom:14px;
+  min-height:52px; border-radius:14px; z-index:3; width:100%; }
+.px .p3d345-radio { flex:none; width:22px; height:22px;
+  border-radius:50%; border:2px solid #4a5a4a;
+  display:grid; place-items:center; }
+.px .p3d345-radio.on { border-color:#c6ff5a; }
+.px .p3d345-radio.on::after { content:""; width:10px;
+  height:10px; border-radius:50%; background:#c6ff5a; }
+.px .p3d345-textarea { min-height:110px; border-radius:14px;
+  width:100%; box-sizing:border-box; }
+.px .p3d345-error { color:#ffb3ab; font-size:13px; }
+.px .p3d345-status { font-size:13px; color:#a9b2a2; }
+.px .p3d345-status--bad { color:#ffb3ab; }
+.px .p3d345-status--ok { color:#c6ff5a; }
+.px .p3d345-tabs { display:flex; gap:6px; padding:6px;
+  border-radius:16px; background:#0d120d;
+  border:1px solid #283528; }
+.px .p3d345-tab { flex:1; min-height:48px; border-radius:12px;
+  border:0; background:transparent; color:#eef1e8;
+  font:inherit; font-weight:700; cursor:pointer; }
+.px .p3d345-tab.on { background:#c6ff5a; color:#10160c; }
+.px .p3d345-legal h4 { margin:0; font-size:15px; }
+.px .p3d345-legal p { margin:4px 0 0; color:#a9b2a2;
+  font-size:14px; line-height:1.5; }
+.px .p3d345-legal section + section { border-top:1px solid
+  #222e22; padding-top:12px; margin-top:12px; }
+.px .p3d345-verdict { text-align:center; display:flex;
+  flex-direction:column; gap:8px; align-items:center;
+  padding:18px 8px 4px; }
+.px .p3d345-verdict .h { font-size:26px; line-height:1.15; }
+@keyframes p3d345-in { from { opacity:0;
+  transform:translateY(8px); } }
+.px.ly.pg.p3d345-page > .pbd > * {
+  animation:p3d345-in .22s ease both; }
+.px .p3d345-page button { transition:transform .12s ease,
+  filter .12s ease; }
+.px .p3d345-page button:active { transform:scale(.985); }
+.px .p3d345-page button[disabled] { opacity:.45;
+  cursor:not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .px.ly.pg.p3d345-page > .pbd > * { animation:none !important; }
+  .px .p3d345-page button { transition:none !important; } }
+`;
+
+function ensureStyle(doc) {
+    if (!doc || typeof doc.getElementById !== "function" ||
+        doc.getElementById(STYLE_ID)) {
+        return;
+    }
+    const style = doc.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (doc.head || doc.body).appendChild(style);
+}
+
+/** Shared page plumbing, same shape as TrustViews.TrustPage. */
+class RemainingPage {
+
+    constructor({ doc, title, onBack, onWallet }) {
+        this.doc = doc;
+        this.onBack = onBack;
+        this.element = null;
+        this.bodyEl = null;
+        this.backButton = null;
+        if (!doc) return;
+        ensureTrustStyle(doc);
+        ensureStyle(doc);
+        this._page = protoPage(doc, {
+            title,
+            onBack: () => {
+                if (typeof this.onBack === "function") {
+                    this.onBack();
+                }
+            },
+            onWallet: typeof onWallet === "function"
+                ? onWallet : null
+        });
+        this.element = this._page.root;
+        this.element.className += " p3d-trust-page p3d345-page";
+        this.backButton = this._page.backButton;
+        this.bodyEl = this._page.body;
+    }
+
+    mount(parent) {
+        if (parent && this.element) {
+            parent.appendChild(this.element);
+        }
+        return this.element;
+    }
+
+    setBalances(balances = {}) {
+        if (this._page) this._page.setBalances(balances);
+    }
+
+    _el(tag, className, text) {
+        return pel(this.doc, tag, className, text);
+    }
+
+    _clear() {
+        clearNode(this.bodyEl);
+    }
+
+    _status(text, tone = "") {
+        const node = this._el("p",
+            "p3d345-status" + (tone ? ` p3d345-status--${tone}` : ""),
+            text);
+        node.setAttribute("role",
+            tone === "bad" ? "alert" : "status");
+        node.setAttribute("aria-live", "polite");
+        return node;
+    }
+
+    _row(title, sub, right = null, onClick = null) {
+        const row = this._el(onClick ? "button" : "div",
+            "p3d345-row");
+        if (onClick) {
+            row.type = "button";
+            row.addEventListener("click", onClick);
+        }
+        const words = this._el("span", "p3d345-grow");
+        words.appendChild(this._el("span", "nm", title));
+        if (sub) {
+            words.appendChild(this._el("span", "t sm m", sub));
+        }
+        row.appendChild(words);
+        if (right) row.appendChild(right);
+        else if (onClick) {
+            row.appendChild(this._el("span", null, "›"));
+        }
+        return row;
+    }
+
+    _chip(text, tone = "") {
+        return this._el("span",
+            "p3d345-chip" + (tone ? ` p3d345-chip--${tone}` : ""),
+            text);
+    }
+
+}
+
+// ============================================================
+// ACCOUNT (FinalAccountP/L)
+// ============================================================
+
+export class AccountView extends RemainingPage {
+
+    /**
+     * @param {object} options
+     * @param {Function} [options.getAccount] - () =>
+     *   { username, email, emailVerified } server/session
+     *   values; any field may be null and is then not shown
+     *   as a fact.
+     * @param {Function} [options.onChangeEmail] - existing
+     *   verify/change-email flow.
+     * @param {Function} [options.onChangePassword] - existing
+     *   forgot/reset flow (emailed link).
+     * @param {Function} [options.onSignOut]
+     * @param {Function} [options.onTerms]
+     */
+    constructor(options = {}) {
+        super({ doc: options.doc, title: "Account",
+            onBack: options.onBack, onWallet: options.onWallet });
+        this.getAccount = options.getAccount || null;
+        this.onChangeEmail = options.onChangeEmail || null;
+        this.onChangePassword = options.onChangePassword || null;
+        this.onSignOut = options.onSignOut || null;
+        this.onTerms = options.onTerms || null;
+        if (this.doc) this.refresh();
+    }
+
+    refresh() {
+        if (!this.bodyEl) return;
+        this._clear();
+        let account = {};
+        try {
+            account = (typeof this.getAccount === "function"
+                ? this.getAccount() : null) || {};
+        } catch { account = {}; }
+        const username = typeof account.username === "string" &&
+            account.username.trim()
+            ? account.username.trim() : null;
+        const email = typeof account.email === "string" &&
+            account.email.includes("@") ? account.email : null;
+
+        const emailCard = this._el("div", "p3d345-card");
+        emailCard.appendChild(protoSec(this.doc, "Email"));
+        if (email) {
+            const row = this._el("div", "p3d345-row");
+            const words = this._el("span", "p3d345-grow");
+            words.appendChild(this._el("span", "nm",
+                maskEmailLine(email)));
+            words.appendChild(this._el("span", "t sm m",
+                "Withdrawals only go to an account with a " +
+                "confirmed email."));
+            row.appendChild(words);
+            if (account.emailVerified === true) {
+                row.appendChild(this._chip("CONFIRMED", "ok"));
+            } else if (account.emailVerified === false) {
+                row.appendChild(this._chip("NOT CONFIRMED",
+                    "paused"));
+            }
+            emailCard.appendChild(row);
+        } else {
+            emailCard.appendChild(this._el("p", "t sm m",
+                "Your email is not shown on this device. " +
+                "Sign in again to see it here."));
+        }
+        if (typeof this.onChangeEmail === "function") {
+            emailCard.appendChild(this._row("Change email",
+                "We send a code to the new address",
+                null, () => this.onChangeEmail()));
+        }
+        if (typeof this.onChangePassword === "function") {
+            emailCard.appendChild(this._row("Change password",
+                "We email you a link that works once",
+                null, () => this.onChangePassword()));
+        }
+        this.bodyEl.appendChild(emailCard);
+
+        const device = this._el("div", "p3d345-card");
+        device.appendChild(protoSec(this.doc, "This device"));
+        const signOut = protoButton(this.doc, "SIGN OUT",
+            "s p3d345-signout", () => {
+                if (typeof this.onSignOut === "function") {
+                    this.onSignOut();
+                }
+            });
+        signOut.disabled =
+            typeof this.onSignOut !== "function";
+        device.appendChild(this._row(
+            username ? `Signed in as ${username}` : "Signed in",
+            "Your balance and matches stay on the server",
+            signOut));
+        this.bodyEl.appendChild(device);
+
+        const danger = this._el("div",
+            "p3d345-card p3d345-card--danger");
+        danger.appendChild(protoSec(this.doc, "Delete account"));
+        danger.appendChild(this._el("p", "t sm m",
+            "Closing your account for good is not available " +
+            "in the app yet. To ask for your account and " +
+            "its data to be deleted, email " +
+            "arifmjaved5@gmail.com from the email address " +
+            "linked to your account (see Privacy)."));
+        const actions = this._el("div", "p3d345-actions");
+        const del = protoButton(this.doc,
+            "DELETE ACCOUNT · SOON", "s d p3d345-delete", null);
+        del.disabled = true;
+        del.setAttribute("aria-disabled", "true");
+        actions.appendChild(del);
+        if (typeof this.onTerms === "function") {
+            actions.appendChild(protoButton(this.doc,
+                "TERMS AND PRIVACY", "s p3d345-terms",
+                () => this.onTerms()));
+        }
+        danger.appendChild(actions);
+        this.bodyEl.appendChild(danger);
+    }
+
+}
+
+/** "j••••@gmail.com" - first letter only, never the address. */
+export function maskEmailLine(email) {
+    const at = String(email || "").indexOf("@");
+    if (at < 1) return "••••";
+    return `${String(email)[0]}••••${String(email).slice(at)}`;
+}
+
+// ============================================================
+// MESSAGE SUPPORT (FinalSupportP/L)
+// ============================================================
+
+/**
+ * Design rows mapped to the problem-report backend's five
+ * categories (079). There is no shop category, so a shop
+ * purchase files as "other" - the words still reach staff.
+ * A match problem belongs on Report (match attached), so
+ * that row is a door, not a category.
+ */
+export const SUPPORT_CATEGORIES = Object.freeze([
+    Object.freeze({ id: "payment",
+        label: "A deposit or a withdrawal" }),
+    Object.freeze({ id: "account",
+        label: "My account or signing in" }),
+    Object.freeze({ id: "other",
+        label: "A purchase from the shop" }),
+    Object.freeze({ id: "other",
+        label: "Something else" })
+]);
+
+export const SUPPORT_MESSAGE_MAX = 1000;
+
+export function validateSupport({ category, message } = {}) {
+    if (!SUPPORT_CATEGORIES.some((c) => c.id === category)) {
+        return "Choose what it is about.";
+    }
+    const text = typeof message === "string" ? message.trim() : "";
+    if (!text) return "Tell us what happened.";
+    if (text.length > SUPPORT_MESSAGE_MAX) {
+        return `Keep it under ${SUPPORT_MESSAGE_MAX} characters.`;
+    }
+    return null;
+}
+
+export class SupportView extends RemainingPage {
+
+    constructor(options = {}) {
+        super({ doc: options.doc, title: "Message support",
+            onBack: options.onBack, onWallet: options.onWallet });
+        this.supportClient = options.supportClient || null;
+        this.onReportMatch = options.onReportMatch || null;
+        this.category = null;
+        this._busy = false;
+        if (this.doc) this.refresh();
+    }
+
+    refresh() {
+        if (!this.bodyEl) return;
+        this._clear();
+        this._sent = false;
+
+        const card = this._el("div", "p3d345-card");
+        card.appendChild(protoSec(this.doc, "What is it about"));
+        this._categoryRows = SUPPORT_CATEGORIES.map((entry) => {
+            const radio = this._el("span", "p3d345-radio");
+            radio.setAttribute("aria-hidden", "true");
+            const row = this._el("button", "p3d345-row");
+            row.type = "button";
+            row.setAttribute("role", "radio");
+            row.setAttribute("aria-checked", "false");
+            row.setAttribute("data-category", entry.id);
+            row.append(radio, this._el("span", "nm", entry.label));
+            row.addEventListener("click", () => {
+                this.category = entry.id;
+                this._paintCategories(entry);
+                this._paintSend();
+            });
+            card.appendChild(row);
+            return { entry, row, radio };
+        });
+        this.bodyEl.appendChild(card);
+
+        if (typeof this.onReportMatch === "function") {
+            const matchCard = this._el("div", "p3d345-card");
+            matchCard.appendChild(this._row("About a match?",
+                "Report it from Match history, so the match " +
+                "is attached", null,
+                () => this.onReportMatch()));
+            this.bodyEl.appendChild(matchCard);
+        }
+
+        this._message = this._el("textarea",
+            "p3d345-textarea p3d-trust__textarea");
+        this._message.setAttribute("placeholder",
+            "Tell us what happened");
+        this._message.setAttribute("aria-label",
+            "Tell us what happened");
+        this._message.setAttribute("maxlength",
+            String(SUPPORT_MESSAGE_MAX));
+        this._message.addEventListener("input",
+            () => this._paintSend());
+        this.bodyEl.appendChild(this._message);
+
+        this._errorEl = this._el("p", "p3d345-error", "");
+        this._errorEl.setAttribute("role", "alert");
+        this._errorEl.setAttribute("aria-live", "polite");
+        this.bodyEl.appendChild(this._errorEl);
+
+        this.bodyEl.appendChild(this._el("p", "t sm m",
+            "Never send a password or a wallet key. " +
+            "We won't ask for one."));
+
+        this._statusEl = this._status("");
+        this.bodyEl.appendChild(this._statusEl);
+
+        this._send = protoButton(this.doc, "SEND MESSAGE",
+            "p p3d345-send", () => this.submit());
+        this.bodyEl.appendChild(this._send);
+        this._paintSend();
+    }
+
+    _paintCategories(chosen) {
+        for (const { entry, row, radio } of this._categoryRows) {
+            const on = entry === chosen;
+            radio.className = "p3d345-radio" + (on ? " on" : "");
+            row.setAttribute("aria-checked", String(on));
+        }
+    }
+
+    _paintSend() {
+        if (!this._send) return;
+        const problem = validateSupport({
+            category: this.category,
+            message: this._message ? this._message.value : ""
+        });
+        this._send.disabled = this._busy || Boolean(problem);
+    }
+
+    async submit() {
+        if (this._busy) return false;
+        const message = this._message
+            ? String(this._message.value || "").trim() : "";
+        const problem = validateSupport(
+            { category: this.category, message });
+        if (problem) {
+            this._errorEl.textContent = problem;
+            if (this._message) {
+                this._message.setAttribute("aria-invalid",
+                    "true");
+            }
+            return false;
+        }
+        this._errorEl.textContent = "";
+        if (this._message) {
+            this._message.removeAttribute?.("aria-invalid");
+        }
+        if (!this.supportClient ||
+            typeof this.supportClient.reportProblem !==
+                "function") {
+            this._setStatus(
+                "Support is not available just now. " +
+                "Try again in a moment.", "bad");
+            return false;
+        }
+        this._busy = true;
+        this._paintSend();
+        try {
+            const result = await this.supportClient
+                .reportProblem({ category: this.category,
+                    message });
+            if (result && result.ok) {
+                this._sent = true;
+                this._setStatus(
+                    "Message sent. Staff can see it under " +
+                    "your reports.", "ok");
+                if (this._message) this._message.value = "";
+                return true;
+            }
+            this._setStatus(result && result.reason ===
+                "RATE_LIMITED"
+                ? "Too many messages just now. Wait a bit " +
+                    "and try again."
+                : "Your message could not be sent just now. " +
+                    "Please try again in a moment.", "bad");
+            return false;
+        } catch {
+            this._setStatus(
+                "Couldn't reach the server. Check your " +
+                "connection and try again.", "bad");
+            return false;
+        } finally {
+            this._busy = false;
+            this._paintSend();
+        }
+    }
+
+    _setStatus(text, tone) {
+        if (!this._statusEl) return;
+        this._statusEl.textContent = text;
+        this._statusEl.className = "p3d345-status" +
+            (tone ? ` p3d345-status--${tone}` : "");
+        this._statusEl.setAttribute("role",
+            tone === "bad" ? "alert" : "status");
+    }
+
+}
+
+// ============================================================
+// BLOCKED - PAID PLAY REFUSED (FinalBlockedP/L)
+// ============================================================
+
+/** The honest staging state, row for row. */
+export const BLOCKED_ROWS = Object.freeze([
+    Object.freeze({ label: "Paid matches and knockouts",
+        state: "Paused", tone: "paused" }),
+    Object.freeze({ label: "Deposits · SOON",
+        state: "Paused", tone: "paused" }),
+    Object.freeze({ label: "Withdrawals · SOON",
+        state: "Paused", tone: "paused" }),
+    Object.freeze({ label: "Free practice",
+        state: "Open", tone: "ok" }),
+    Object.freeze({ label: "Friendly games and watching",
+        state: "Open", tone: "ok" })
+]);
+
+export class BlockedView extends RemainingPage {
+
+    constructor(options = {}) {
+        super({ doc: options.doc, title: "Play for USDT",
+            onBack: options.onBack, onWallet: options.onWallet });
+        this.chatClient = options.chatClient || null;
+        this.onPractice = options.onPractice || null;
+        this.onTerms = options.onTerms || null;
+        this.onLobby = options.onLobby || null;
+        if (this.doc) this.refresh();
+    }
+
+    async refresh() {
+        if (!this.bodyEl) return;
+        this._clear();
+
+        const verdict = this._el("div", "p3d345-verdict");
+        verdict.appendChild(this._el("div", "h",
+            "PAID PLAY IS PAUSED"));
+        verdict.appendChild(this._el("p", "t m",
+            "This is the staging game: deposits and payouts " +
+            "are off, so paid matches wait. Nothing about " +
+            "your account is blocked."));
+        this.bodyEl.appendChild(verdict);
+
+        const card = this._el("div", "p3d345-card");
+        for (const entry of BLOCKED_ROWS) {
+            card.appendChild(this._row(entry.label, null,
+                this._chip(entry.state, entry.tone)));
+        }
+        this.bodyEl.appendChild(card);
+
+        const actions = this._el("div", "p3d345-actions");
+        if (typeof this.onPractice === "function") {
+            actions.appendChild(protoButton(this.doc,
+                "PLAY FREE PRACTICE", "p p3d345-practice",
+                () => this.onPractice()));
+        }
+        if (typeof this.onTerms === "function") {
+            actions.appendChild(protoButton(this.doc,
+                "READ TERMS AND PRIVACY", "s p3d345-terms",
+                () => this.onTerms()));
+        }
+        if (typeof this.onLobby === "function") {
+            actions.appendChild(protoButton(this.doc,
+                "BACK TO THE LOBBY", "s p3d345-lobby",
+                () => this.onLobby()));
+        }
+        if (actions.children.length) {
+            this.bodyEl.appendChild(actions);
+        }
+        this.bodyEl.appendChild(this._el("p", "t sm m",
+            "The server decides this. It covers deposits, " +
+            "withdrawals, match entries and knockout " +
+            "entries alike."));
+
+        // The real block list (chat blocks). Blocking hides
+        // chat; it does not stop matchmaking or challenges.
+        const blocksCard = this._el("div", "p3d345-card");
+        blocksCard.appendChild(protoSec(this.doc,
+            "People you blocked"));
+        blocksCard.appendChild(this._el("p", "t sm m",
+            "Blocking hides a player's chat. It does not " +
+            "stop matchmaking or challenges."));
+        this._blocksEl = this._el("div", "p3d345-blocks");
+        blocksCard.appendChild(this._blocksEl);
+        this.bodyEl.appendChild(blocksCard);
+        await this._loadBlocks();
+    }
+
+    async _loadBlocks() {
+        if (!this._blocksEl) return;
+        clearNode(this._blocksEl);
+        if (!this.chatClient ||
+            typeof this.chatClient.listBlocks !== "function") {
+            this._blocksEl.appendChild(this._status(
+                "Your block list is not available just now.",
+                "bad"));
+            return;
+        }
+        let result = null;
+        try {
+            result = await this.chatClient.listBlocks();
+        } catch { result = null; }
+        const blocks = result && result.ok &&
+            Array.isArray(result.blocks)
+            ? result.blocks.filter((b) => b &&
+                typeof b.username === "string" && b.username)
+            : null;
+        if (!blocks) {
+            this._blocksEl.appendChild(this._status(
+                "Couldn't load your block list. " +
+                "Check your connection and try again.", "bad"));
+            this._blocksEl.appendChild(protoButton(this.doc,
+                "TRY AGAIN", "s p3d345-retry",
+                () => this._loadBlocks()));
+            return;
+        }
+        if (!blocks.length) {
+            this._blocksEl.appendChild(protoEmpty(this.doc,
+                "crest", "Nobody blocked",
+                "Players you block in chat are listed here."));
+            return;
+        }
+        for (const block of blocks) {
+            const unblock = protoButton(this.doc, "UNBLOCK",
+                "s p3d345-unblock", async () => {
+                    unblock.disabled = true;
+                    try {
+                        await this.chatClient
+                            .unblockUser(block.username);
+                    } catch { /* reload shows the truth */ }
+                    await this._loadBlocks();
+                });
+            this._blocksEl.appendChild(this._row(
+                block.username, "Chat hidden", unblock));
+        }
+    }
+
+}
+
+// ============================================================
+// TERMS AND PRIVACY (FinalTermsP/L)
+// ============================================================
+
+/** Verbatim sections of public/terms.html (18 Dec 2026). */
+export const TERMS_SECTIONS = Object.freeze([
+    ["1. A staging / demo service — no real money",
+        "This is a staging and demonstration service, " +
+        "provided for testing. Deposits are OFF and payouts " +
+        "are OFF. No real-money play is offered, and you " +
+        "cannot deposit money into, or withdraw money from, " +
+        "this staging service. Any in-game or demo balance, " +
+        "coin, credit, or similar figure shown in the game " +
+        "is for demonstration only. It has no cash value, " +
+        "is not money, and cannot be withdrawn or exchanged " +
+        "for money or anything of value."],
+    ["2. Your account",
+        "You are responsible for your account and for " +
+        "keeping your sign-in details safe. Activity that " +
+        "happens under your account is your responsibility. " +
+        "This staging game is not directed at children " +
+        "under 13."],
+    ["3. Fair play",
+        "Play fairly. You must not cheat, use exploits or " +
+        "bugs to gain an advantage, use automated tools or " +
+        "bots to play for you except where the game itself " +
+        "provides them, interfere with other players' " +
+        "games, or try to disrupt, overload, or gain " +
+        "unauthorised access to the service or other " +
+        "players' accounts. We may suspend or remove " +
+        "accounts that break these rules."],
+    ["4. Chat and conduct",
+        "Where chat or other player communication is " +
+        "available, be respectful. Do not harass, threaten, " +
+        "or abuse other players, and do not post spam, " +
+        "scams, or unlawful content."],
+    ["5. Availability and staging data",
+        "Because this is a staging service, it may change, " +
+        "be interrupted, or be unavailable at any time, " +
+        "without notice. Data in this staging service — " +
+        "including accounts, progress, ratings, and demo " +
+        "balances — may be reset or deleted as part of " +
+        "testing."],
+    ["6. Intellectual property",
+        "The game, its name, artwork, sounds, and other " +
+        "content in this staging service belong to their " +
+        "respective owners. Using the staging service does " +
+        "not give you any ownership of, or licence to copy " +
+        "or redistribute, that content."],
+    ["7. Provided as-is",
+        "This staging service is provided “as is”, for " +
+        "testing and demonstration. We do not promise that " +
+        "it will always be available, error-free, or fit " +
+        "for any particular purpose. Nothing in these terms " +
+        "promises any prize, payment, or payout."],
+    ["8. Changes to these terms",
+        "We may update these terms when the game changes. " +
+        "The effective date will be updated, and the " +
+        "current version will always be published at " +
+        "/terms.html."],
+    ["9. Contact",
+        "Questions about these terms: " +
+        "arifmjaved5@gmail.com."]
+].map(([title, body]) => Object.freeze({ title, body })));
+
+/** Verbatim sections of public/privacy.html (12 Dec 2026). */
+export const PRIVACY_SECTIONS = Object.freeze([
+    ["1. Information we collect",
+        "Google Sign-In (optional): Google shares only the " +
+        "basic profile information covered by the OpenID " +
+        "Connect, email and profile scopes: your name, " +
+        "email address, and profile picture, plus the " +
+        "Google account identifier needed to recognise your " +
+        "account. We do not receive your Google password. " +
+        "Account and gameplay information: your chosen " +
+        "username, game progress, match results, ratings, " +
+        "leaderboard entries, friends list, and in-game " +
+        "wallet balance. Technical information: basic " +
+        "server logs. We do not knowingly collect payment " +
+        "card numbers."],
+    ["2. How we use your information",
+        "To let you sign in and manage your player " +
+        "account; to run matches, leaderboards, " +
+        "tournaments, and your profile; to respond to " +
+        "support requests; and to keep the service secure " +
+        "and fix faults. We do not sell your personal " +
+        "information, and we do not use it for advertising " +
+        "to third parties."],
+    ["3. Sharing",
+        "We share information only as needed to run the " +
+        "service: with Google, when you choose Google " +
+        "Sign-In (under Google's own privacy policy); with " +
+        "our hosting provider, which stores the game and " +
+        "its database; and if required by law."],
+    ["4. Data retention and deletion",
+        "We keep your account and gameplay data while your " +
+        "account is active. You can ask for your account " +
+        "and its data to be deleted by emailing " +
+        "arifmjaved5@gmail.com from the email address " +
+        "linked to your account. We will confirm once " +
+        "deletion is done."],
+    ["5. Children",
+        "This staging game is not directed at children " +
+        "under 13, and we do not knowingly collect " +
+        "personal information from children under 13."],
+    ["6. Security",
+        "We use HTTPS and access controls to protect your " +
+        "information. Please keep your Google account and " +
+        "your game password safe."],
+    ["7. Changes to this policy",
+        "We may update this policy when the game changes. " +
+        "The effective date will be updated, and the " +
+        "current version will always be published at " +
+        "/privacy.html."],
+    ["8. Contact",
+        "Questions about this policy or your data: " +
+        "arifmjaved5@gmail.com."]
+].map(([title, body]) => Object.freeze({ title, body })));
+
+export class TermsPrivacyView extends RemainingPage {
+
+    constructor(options = {}) {
+        super({ doc: options.doc, title: "Terms and privacy",
+            onBack: options.onBack, onWallet: options.onWallet });
+        this._tab = "terms";
+        if (this.doc) this.refresh();
+    }
+
+    refresh() {
+        if (!this.bodyEl) return;
+        this._clear();
+
+        const tabs = this._el("div", "p3d345-tabs");
+        tabs.setAttribute("role", "tablist");
+        this._tabButtons = {};
+        for (const [id, label] of [["terms", "Terms"],
+            ["privacy", "Privacy"]]) {
+            const tab = this._el("button",
+                "p3d345-tab" + (this._tab === id ? " on" : ""),
+                label);
+            tab.type = "button";
+            tab.setAttribute("role", "tab");
+            tab.setAttribute("aria-selected",
+                String(this._tab === id));
+            tab.addEventListener("click", () => {
+                this._tab = id;
+                this.refresh();
+            });
+            this._tabButtons[id] = tab;
+            tabs.appendChild(tab);
+        }
+        this.bodyEl.appendChild(tabs);
+
+        const facts = this._el("div", "p3d345-card");
+        facts.appendChild(protoSec(this.doc, "At the table"));
+        facts.appendChild(this._row("Lost connection",
+            "The table is held for 120 seconds while you " +
+            "come back", this._chip("120s", "ok")));
+        facts.appendChild(this._row("Opponent names",
+            "Shown masked in match contexts: first 3 " +
+            "characters plus ###", this._chip("abc###")));
+        facts.appendChild(this._row("Money in staging",
+            "Deposits and payouts are off; demo balances " +
+            "have no cash value", this._chip("SOON",
+                "paused")));
+        this.bodyEl.appendChild(facts);
+
+        const legal = this._el("div",
+            "p3d345-card p3d345-legal");
+        const sections = this._tab === "terms"
+            ? TERMS_SECTIONS : PRIVACY_SECTIONS;
+        for (const section of sections) {
+            const node = this._el("section");
+            node.appendChild(this._el("h4", null, section.title));
+            node.appendChild(this._el("p", null, section.body));
+            legal.appendChild(node);
+        }
+        this.bodyEl.appendChild(legal);
+
+        this.bodyEl.appendChild(this._el("p", "t sm m",
+            this._tab === "terms"
+                ? "Terms of Use — 8Ball Pool Staging. " +
+                    "Effective 18 December 2026. Full text " +
+                    "at /terms.html."
+                : "Privacy Policy — 8Ball Pool Staging. " +
+                    "Effective 12 December 2026. Full text " +
+                    "at /privacy.html."));
+        const done = protoButton(this.doc, "DONE",
+            "p p3d345-send", () => {
+                if (typeof this.onBack === "function") {
+                    this.onBack();
+                }
+            });
+        this.bodyEl.appendChild(done);
+    }
+
+}
+
+export default {
+    AccountView, SupportView, BlockedView, TermsPrivacyView
+};

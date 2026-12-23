@@ -269,10 +269,14 @@ export default class LimitsView {
         const retry = this._el("button", "p3d-limits__ghost", "TRY AGAIN");
         retry.type = "button";
         retry.addEventListener("click", () => { this.renderLoading(); this.load(); });
+        // Step345 item9: a failed load is an alert, not a note.
+        const unavailable = this._el("p",
+            "p3d-limits__message p3d-limits__message--bad",
+            "Your limits couldn't be loaded just now.");
+        unavailable.setAttribute?.("role", "alert");
         this.element.replaceChildren(
             this._el("h2", "p3d-limits__title", "LIMITS AND TIME CHECK"),
-            this._el("p", "p3d-limits__message p3d-limits__message--bad",
-                "Your limits couldn't be loaded just now."),
+            unavailable,
             retry,
             this._backButton());
     }
@@ -439,9 +443,16 @@ export default class LimitsView {
         }
 
         if (this.message) {
-            card.appendChild(this._el("p",
+            // Step345 item9: ok = status, bad = alert.
+            const messageEl = this._el("p",
                 `p3d-limits__message p3d-limits__message--${this.message.tone}`,
-                this.message.text));
+                this.message.text);
+            const isBad = this.message.tone === "bad";
+            messageEl.setAttribute?.("role",
+                isBad ? "alert" : "status");
+            messageEl.setAttribute?.("aria-live",
+                isBad ? "assertive" : "polite");
+            card.appendChild(messageEl);
         }
 
         root.appendChild(card);

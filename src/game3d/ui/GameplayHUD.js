@@ -570,6 +570,55 @@ const CSS = `
 .p3d-exit__title { font-size: clamp(16px, 1.6vw, 22px); font-weight: 800; letter-spacing: 0.06em; }
 .p3d-exit__body { margin-top: 8px; opacity: 0.8; font-size: clamp(11px, 1vw, 13px); line-height: 1.4; }
 .p3d-exit__stake { margin-top: 10px; font-weight: 700; }
+/* Step345 FinalLeave: rounded sheet, design rows, stacked
+   full-width KEEP PLAYING (lime) over leave (danger). */
+.px.p3d-hud .p3d-exit .p3d-over__card { border-radius:20px;
+  clip-path:none; }
+.px.p3d-hud .p3d-exit__title { font-style:italic; }
+.px.p3d-hud .p3d-exit__rows { margin-top:12px;
+  border:1px solid rgba(237,239,232,.16); border-radius:14px;
+  padding:4px 14px; }
+.px.p3d-hud .p3d-exit__row { display:flex; gap:12px;
+  justify-content:space-between; align-items:center;
+  min-height:44px; font:600 14px/1.3 "Barlow",system-ui,sans-serif;
+  color:#A3AC9C; }
+.px.p3d-hud .p3d-exit__row + .p3d-exit__row {
+  border-top:1px solid rgba(237,239,232,.12); }
+.px.p3d-hud .p3d-exit__row b { color:#EDEFE8; text-align:right;
+  overflow-wrap:anywhere; }
+.px.p3d-hud .p3d-exit__note { margin-top:10px;
+  font:600 13px/1.45 "Barlow",system-ui,sans-serif;
+  color:#A3AC9C; }
+.px.p3d-hud .p3d-exit .p3d-over__buttons {
+  flex-direction:column; }
+.px.p3d-hud .p3d-exit .p3d-over__buttons .p3d-btn {
+  width:100%; min-height:52px; border-radius:14px;
+  clip-path:none; }
+/* Step345 FinalFreeResult: eyebrow + honest rows over the
+   practice game-over card; no money, no rating move. */
+.px.p3d-hud .p3d-over__eyebrow { text-align:center;
+  font:800 12px/1 "Barlow Condensed",sans-serif;
+  letter-spacing:.14em; color:#A3AC9C; margin-bottom:8px; }
+.px.p3d-hud .p3d-over__rows { margin-top:14px;
+  border:1px solid rgba(237,239,232,.16); border-radius:14px;
+  padding:4px 14px; }
+.px.p3d-hud .p3d-over__row { display:flex; gap:12px;
+  justify-content:space-between; align-items:center;
+  min-height:44px; font:600 14px/1.3 "Barlow",system-ui,sans-serif;
+  color:#A3AC9C; }
+.px.p3d-hud .p3d-over__row + .p3d-over__row {
+  border-top:1px solid rgba(237,239,232,.12); }
+.px.p3d-hud .p3d-over__row b { color:#EDEFE8; }
+.px.p3d-hud .p3d-over--free .p3d-over__card {
+  border-radius:20px; clip-path:none; text-align:center; }
+.px.p3d-hud .p3d-over--free .p3d-over__buttons {
+  flex-direction:column; }
+.px.p3d-hud .p3d-over--free .p3d-over__buttons .p3d-btn {
+  width:100%; min-height:52px; border-radius:14px;
+  clip-path:none; }
+@media (prefers-reduced-motion: reduce) {
+  .px.p3d-hud .p3d-exit .p3d-btn,
+  .px.p3d-hud .p3d-over--free .p3d-btn { transition:none; } }
 
 @media (max-width: 720px) {
     /* Same 44px floor, kept explicit: this sits over a live
@@ -2452,8 +2501,12 @@ export default class GameplayHUD {
 
         const card = el("div", "p3d-over__card");
 
+        this.overEyebrow = el("div", "p3d-over__eyebrow", "");
+        this.overEyebrow.style.display = "none";
         this.overWinner = el("div", "p3d-over__winner", "");
         this.overReason = el("div", "p3d-over__reason", "");
+        this.overRows = el("div", "p3d-over__rows", "");
+        this.overRows.style.display = "none";
 
         const buttons = el("div", "p3d-over__buttons");
 
@@ -2475,7 +2528,8 @@ export default class GameplayHUD {
 
         buttons.append(this.rematchBtn, this.resetBtn);
 
-        card.append(this.overWinner, this.overReason, buttons);
+        card.append(this.overEyebrow, this.overWinner,
+            this.overReason, this.overRows, buttons);
 
         this.overEl.appendChild(card);
 
@@ -2557,6 +2611,14 @@ export default class GameplayHUD {
         card.appendChild(this.exitBodyEl);
         this.exitStakeEl = el("div", "p3d-exit__stake", "");
         card.appendChild(this.exitStakeEl);
+        // Step345 FinalLeave rows: server stake text only
+        // (never an invented amount) + rating consequence.
+        this.exitRowsEl = el("div", "p3d-exit__rows", "");
+        card.appendChild(this.exitRowsEl);
+        this.exitNoteEl = el("div", "p3d-exit__note",
+            "Lost your connection instead? The table is " +
+            "held for 120 seconds while you come back.");
+        card.appendChild(this.exitNoteEl);
 
         // Prototype match-pause: the clock keeps running, the
         // three switches, and the rules rows. A switch with no
@@ -2792,10 +2854,38 @@ export default class GameplayHUD {
         }
     }
 
+    /** Step345: design rows for the leave sheet. */
+    _paintExitRows() {
+        if (!this.exitRowsEl) return;
+        const real = !this._practice && !this._watching;
+        this.exitRowsEl.style.display = real ? "" : "none";
+        if (this.exitNoteEl) {
+            this.exitNoteEl.style.display = real ? "" : "none";
+        }
+        if (!real) return;
+        const rows = [];
+        const stake = this.exitStakeEl
+            ? this.exitStakeEl.textContent.trim() : "";
+        if (stake) rows.push(["Your entry", stake]);
+        rows.push(["Your rating", "Drops, as for a loss"]);
+        this.exitRowsEl.replaceChildren(...rows.map(
+            ([label, value]) => {
+                const row = el("div", "p3d-exit__row");
+                row.append(el("span", null, label),
+                    el("b", null, value));
+                return row;
+            }));
+        // The stake now reads as a row, not a loose line.
+        if (stake && this.exitStakeEl) {
+            this.exitStakeEl.style.display = "none";
+        }
+    }
+
     openExitSheet(stakeText = null) {
         if (!this.exitEl) return;
         // A watcher has no stake to be reminded of.
         if (stakeText !== null && !this._watching) this.exitStakeEl.textContent = stakeText;
+        this._paintExitRows();
         this.exitEl.classList?.add("p3d-over--show");
     }
 
@@ -2806,6 +2896,7 @@ export default class GameplayHUD {
     /** Names the stake on the confirm sheet, e.g. "Stake at risk: 5 USDT". */
     setExitStake(text) {
         if (this.exitStakeEl) this.exitStakeEl.textContent = text || "";
+        this._paintExitRows();
     }
 
     _buildKeys() {
@@ -3416,6 +3507,36 @@ export default class GameplayHUD {
             this.overWinner.textContent = v;
 
         });
+
+        // Step345 FinalFreeResult: practice/bot free card.
+        // MODEL is named only where practice discloses it;
+        // a bot match never names the model (decision 9).
+        const free = Boolean(practice);
+        this.overEl.classList.toggle("p3d-over--free", free);
+        if (this.overEyebrow) {
+            this.overEyebrow.style.display = free ? "" : "none";
+            this.overEyebrow.textContent = free
+                ? (practice.discloseComputer === false
+                    ? "FREE GAME"
+                    : `FREE PRACTICE · ${(practice.label ||
+                        "MODEL").replace(/^PRACTICE · /, "")}`)
+                : "";
+        }
+        if (this.overRows) {
+            this.overRows.style.display = free ? "" : "none";
+            if (free) {
+                this.overRows.replaceChildren(
+                    ...[["USDT", "None in, none out"],
+                        ["Rating", "No change"]].map(
+                        ([label, value]) => {
+                            const row = el("div",
+                                "p3d-over__row");
+                            row.append(el("span", null, label),
+                                el("b", null, value));
+                            return row;
+                        }));
+            }
+        }
 
         this._set("overReason", model.foulLabel, () => {
 

@@ -301,9 +301,13 @@ section("E. fair play footer + entry points (T1)");
     // the Step 213 pages, everything else still reaches
     // openTrustPage(id); fair-play/limits/muted routing in
     // the lobby handler is unchanged.
+    // Step345: settings trust routing also carries
+    // account/blocked/terms/support (window widened).
     check("E6 main3d routes fair-play/limits/muted + settings",
         /id === "fair-play" \|\| id === "limits"/.test(main) &&
-        /onNavigateTrust: \(id\) => \{[\s\S]{0,300}?openTrustPage\(id\);/.test(main) &&
+        /onNavigateTrust: \(id\) => \{[\s\S]{0,500}?openTrustPage\(id\);/.test(main) &&
+        main.includes('id === "account"') &&
+        main.includes('id === "blocked"') &&
         /new MutedBlockedView/.test(main));
     const drawer = read("../NavDrawer.js");
     check("E7 menu carries the three trust entries",

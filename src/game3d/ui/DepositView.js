@@ -360,6 +360,13 @@ export default class DepositView {
         input.inputMode = "decimal";
         input.value = Number.isFinite(this._amountUsdt) ? String(this._amountUsdt) : "";
         input.setAttribute("aria-label", "Amount in USDT");
+        // Step345 item9: tie the amount box to the form error.
+        input.setAttribute("aria-invalid",
+            error ? "true" : "false");
+        if (error) {
+            input.setAttribute("aria-describedby",
+                "p3d-deposit-error");
+        }
         input.addEventListener("input", () => {
             const v = Number(input.value);
             // Something that is not a number clears the amount
@@ -398,7 +405,13 @@ export default class DepositView {
             + "coins sent on another network cannot be recovered. "
             + "Your balance updates after the network confirms the transfer."));
 
-        if (error) root.appendChild(this._el("p", "t sm p3d-deposit__error", error));
+        if (error) {
+            const errorEl = this._el("p",
+                "t sm p3d-deposit__error", error);
+            errorEl.setAttribute("id", "p3d-deposit-error");
+            errorEl.setAttribute("role", "alert");
+            root.appendChild(errorEl);
+        }
 
         root.appendChild(go);
 
@@ -468,7 +481,9 @@ export default class DepositView {
             case "PROVIDER_REFUSED": return "The payment provider refused to open a deposit. Try again shortly.";
             case "PROVIDER_INDETERMINATE": return "We couldn't confirm the deposit was opened. Please try again.";
             case "NETWORK": return "Can't reach the server. Check your connection.";
-            default: return "Couldn't open a deposit (" + String(reason) + ").";
+            // Step345 FormErrors: no raw reason code in copy.
+            default: return "Couldn't open a deposit. " +
+                "Try again in a moment.";
         }
     }
 

@@ -1151,8 +1151,8 @@ export default class FriendsView {
             const emp = el("div", "emp");
             emp.append(el("div", "h", "No friends yet"),
                 el("div", "t m p3d-friends__empty",
-                    "No friends yet. Find a player by name " +
-                    "in Find and send a request."));
+                    "Find a player by name in Find and " +
+                    "send a request."));
             friendsEl.appendChild(emp);
         }
         const ordered = [...friends].sort((a, b) =>
@@ -1202,10 +1202,15 @@ export default class FriendsView {
             "YOUR GAMES WITH FRIENDS",
             this.games ? this.games.length : undefined));
         if (!this.games || !this.games.length) {
-            friendsEl.appendChild(el("div",
-                "t sm m p3d-friends__empty",
-                "No games with friends yet. Play a friend " +
-                "and the result will show here."));
+            // Step345 item9: same .emp heading + next-step
+            // sub as the other friends empty states.
+            const emp = el("div", "emp");
+            emp.append(el("div", "h",
+                    "No games with friends yet"),
+                el("div", "t m p3d-friends__empty",
+                    "Play a friend and the result will " +
+                    "show here."));
+            friendsEl.appendChild(emp);
         }
         for (const g of (this.games || []).slice(0, 5)) {
             const when = g.playedAt

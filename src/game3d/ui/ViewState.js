@@ -156,7 +156,15 @@ export const VIEW = Object.freeze({
     // pattern as DAILY_SPIN: own Back head, tab bar
     // mapped "none", CurrencyHud excluded. The popup
     // remains only as the unwired fallback in LobbyView.
-    PRACTICE: "PRACTICE"
+    PRACTICE: "PRACTICE",
+
+    // Step 345 remaining screens (FinalAccount / FinalSupport
+    // / FinalBlocked / FinalTerms): dedicated task pages
+    // behind Settings/Help/Login, no tab bar (chrome.json).
+    ACCOUNT: "ACCOUNT",
+    SUPPORT: "SUPPORT",
+    BLOCKED: "BLOCKED",
+    TERMS_PRIVACY: "TERMS_PRIVACY"
 });
 
 /** True for a name that is one of the known views. */

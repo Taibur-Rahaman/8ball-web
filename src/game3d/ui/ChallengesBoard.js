@@ -415,6 +415,84 @@ export function challengeStatsText(stats) {
 
 }
 
+// Step345 item9 (2026-12-23): server reason codes never reach
+// the status line. Known codes map to one plain sentence with
+// the next step; anything else falls back to the action's own
+// plain sentence - the code itself is not shown either way.
+const CHALLENGE_REASON_TEXT = Object.freeze({
+    FULL: "That challenge is full. Pick another open challenge.",
+    ALREADY_JOINED: "You have already joined that challenge.",
+    INSUFFICIENT_FUNDS: "Your balance does not cover the " +
+        "entry fee. Pick a lower entry.",
+    TOO_MANY_OPEN: "You already have too many open " +
+        "challenges. Finish or cancel one first.",
+    NOT_FOUND: "That challenge is no longer there. " +
+        "Refresh the board.",
+    NOT_OPEN: "That challenge is no longer open. " +
+        "Pick another one.",
+    ALREADY_STARTED: "That challenge has already started.",
+    NOT_READY: "Your table is not ready yet. " +
+        "Refresh in a moment.",
+    NOT_STARTED: "Your table is not ready yet. " +
+        "Refresh in a moment.",
+    NOT_ENOUGH_PLAYERS: "Your table is not ready yet - " +
+        "it still needs another player.",
+    TIER_LOCK: "That challenge is outside your tier.",
+    TIER_BLOCKED: "That challenge is outside your tier.",
+    LEVEL_WINDOW: "That challenge is outside your tier.",
+    NOT_INVITED: "That challenge is private and you are " +
+        "not invited.",
+    NOT_FRIENDS: "You can only challenge a friend that " +
+        "way. Add them first.",
+    BAD_INVITEE: "That player could not be invited.",
+    BAD_FEE: "That entry fee is not allowed. " +
+        "Pick a whole-USDT amount.",
+    BAD_CATEGORY: "Those challenge settings are not " +
+        "allowed. Change them and try again.",
+    BAD_SIZE: "Those challenge settings are not " +
+        "allowed. Change them and try again.",
+    PRIVATE_CATEGORY: "Those challenge settings are not " +
+        "allowed. Change them and try again.",
+    NOT_CREATOR: "Only the player who threw that " +
+        "challenge can do that.",
+    NOT_PARTICIPANT: "Only a player in that challenge " +
+        "can do that.",
+    SAME_DEVICE: "This account cannot enter that challenge.",
+    PARTNER_ACCOUNT: "This account cannot enter that challenge.",
+    UNAUTHENTICATED: "Sign in again, then try again.",
+    NETWORK: "Could not reach the server. Check your " +
+        "connection and try again.",
+    TIMEOUT: "Could not reach the server. Check your " +
+        "connection and try again.",
+    REQUEST_FAILED: "Could not reach the server. Check " +
+        "your connection and try again.",
+    NO_CLIENT: "Challenges are not available right now. " +
+        "Try again in a moment."
+});
+
+const CHALLENGE_ACTION_TEXT = Object.freeze({
+    throw: "Could not throw that challenge. " +
+        "Check the entry and try again.",
+    join: "Could not join that challenge. " +
+        "Refresh the board and try again.",
+    enter: "Could not enter your table. " +
+        "Refresh in a moment and try again.",
+    rematch: "Could not start a rematch. " +
+        "Refresh the board and try again.",
+    cancel: "Could not cancel that challenge. " +
+        "Refresh the board and try again.",
+    decline: "Could not decline that challenge. " +
+        "Refresh the board and try again.",
+    load: "Could not load challenges. " +
+        "Refresh the board and try again."
+});
+
+function challengeFailureText(action, reason) {
+    return CHALLENGE_REASON_TEXT[reason] ||
+        CHALLENGE_ACTION_TEXT[action] ||
+        CHALLENGE_ACTION_TEXT.load;
+}
+
 export default class ChallengesBoard {
 
     /**
@@ -483,7 +561,7 @@ export default class ChallengesBoard {
         // above the loaded lists forever. The flag lets the
         // next render replace exactly that placeholder - and
         // only that placeholder, never an action message
-        // ("Could not join: …") set through _setStatus.
+        // (a plain failure sentence) set through _setStatus.
         this._loadingStatus = false;
 
         // Joins in flight, by challenge id. A second click on
@@ -897,7 +975,7 @@ export default class ChallengesBoard {
         });
 
         if (!result.ok) {
-            this._setStatus(`Could not throw that challenge: ${result.reason}`);
+            this._setStatus(challengeFailureText("throw", result.reason));
             return;
         }
 
@@ -946,7 +1024,7 @@ export default class ChallengesBoard {
         this._joining.delete(challenge.id);
 
         if (!result.ok) {
-            this._setStatus(`Could not join: ${result.reason}`);
+            this._setStatus(challengeFailureText("join", result.reason));
             this._render();
             return result;
         }
@@ -987,7 +1065,7 @@ export default class ChallengesBoard {
         this._acting.delete(challenge.id);
 
         if (!result.ok) {
-            this._setStatus(`Could not enter your table: ${result.reason}`);
+            this._setStatus(challengeFailureText("enter", result.reason));
             await this.refresh();
             return;
         }
@@ -1030,7 +1108,7 @@ export default class ChallengesBoard {
         this._acting.delete(challenge.id);
 
         if (!result.ok) {
-            this._setStatus(`Could not start a rematch: ${result.reason}`);
+            this._setStatus(challengeFailureText("rematch", result.reason));
             this._render();
             return;
         }
@@ -1059,7 +1137,7 @@ export default class ChallengesBoard {
         this._acting.delete(challenge.id);
 
         if (!result.ok) {
-            this._setStatus(`Could not cancel: ${result.reason}`);
+            this._setStatus(challengeFailureText("cancel", result.reason));
             this._render();
             return;
         }
@@ -1084,7 +1162,7 @@ export default class ChallengesBoard {
         this._acting.delete(challenge.id);
 
         if (!result.ok) {
-            this._setStatus(`Could not decline: ${result.reason}`);
+            this._setStatus(challengeFailureText("decline", result.reason));
             this._render();
             return result;
         }
@@ -1637,7 +1715,7 @@ export default class ChallengesBoard {
         } else if (this.state === "error") {
             this._loadingStatus = false;
             this.status.textContent =
-                `Could not load challenges: ${this.error}`;
+                challengeFailureText("load", this.error);
         } else if (this._loadingStatus) {
             // Loaded (empty lists included): the placeholder
             // has done its job. An action message set since
@@ -1688,10 +1766,14 @@ export default class ChallengesBoard {
 
         renderList(this.openGrid, filtered, false,
             this.challenges.length
-                ? "No open challenges match those filters."
-                : "No open challenges \u2014 throw the first one.");
+                ? "Try different filters, or throw a " +
+                    "challenge of your own below."
+                : "Throw the first one below and wait " +
+                    "for a player to join.");
         renderList(this.mineGrid, this.mine, true,
-            "You have no challenges yet.");
+            "Challenges you throw or join will show " +
+            "here. Throw one from the open board to " +
+            "get started.");
 
     }
 
