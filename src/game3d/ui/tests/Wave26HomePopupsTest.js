@@ -564,7 +564,7 @@ lobby.drawer.close();
     pop.closeAll();
     pop.open("challenge-create",
         { id: "f1", username: "ana" });
-    button(pop.element, "Throw challenge").click();
+    button(pop.element, "SEND · HOLD 1 USDT").click();
     await tick();
     check("G7 challenge create maps DUEL + invitee",
         calls.some((c) =>

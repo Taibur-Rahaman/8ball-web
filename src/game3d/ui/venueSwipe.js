@@ -260,7 +260,7 @@ export const VENUE_SWIPE_CSS = `
    keeps the sheet exactly as before. Peek/arrows/dots/pill
    (Sir order) unchanged. */
 @media (orientation:landscape) and (min-width:700px){
-  .px .dlg:has(.vs-wrap){width:min(1400px,calc(100% - 24px));
+  .px .dlg:has(.vs-wrap){width:min(1600px,calc(100% - 48px));
     height:calc(100% - 24px);max-height:calc(100% - 24px);
     clip-path:none;border-radius:20px;overflow:hidden;
     border:1px solid rgba(198,255,90,.35);
@@ -278,7 +278,18 @@ export const VENUE_SWIPE_CSS = `
     min-width:0}
   .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(4){grid-area:stats}
   .px .dlg:has(.vs-wrap) .db>.c>*:nth-child(n+5){grid-area:note}
-  .px .dlg:has(.vs-wrap) .vs-viewport{border-radius:18px}
+  /* Step 353 batch 1: carousel gutter - peek cards sit
+     fully inside the viewport instead of being sliced
+     by the dialog edge; arrows ride the gutter. Card
+     basis/transform unchanged (centred current card). */
+  .px .dlg:has(.vs-wrap) .vs-viewport{border-radius:18px;
+    padding:0 64px}
+  .px .dlg:has(.vs-wrap) .vs-arrow--prev{left:8px}
+  .px .dlg:has(.vs-wrap) .vs-arrow--next{right:8px}
+  /* Peek art only on wide: sliced peek names
+     ("...AN"/"SY...") read as crop defects. */
+  .px .dlg:has(.vs-wrap) .vs-card--peek .vs-info{
+    display:none}
   .px .dlg:has(.vs-wrap) .vs-card{border-radius:18px}
   .px .dlg:has(.vs-wrap) .vs-img{height:clamp(260px,46vh,400px)}
   .px .dlg:has(.vs-wrap) .vs-name{font-size:clamp(30px,4.2vw,52px)}
@@ -331,9 +342,168 @@ export const VENUE_SWIPE_CSS = `
 .px .vs-hint{background:rgba(7,10,7,.72);color:#C6FF5A;
  box-shadow:none;padding:.45em 1em}
 .px .vs-arrow,.px .vs-dot{transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
-.px .vs-arrow:active,.px .vs-dot:active{transform:scale(.94);transition-duration:.06s}
+/* Step353: the arrow is centred by top:50% +
+   translateY(-50%); a bare scale() here replaced that
+   transform, dropping the arrow half its height on
+   mousedown so mouseup/click landed on .vs-viewport and
+   Next never advanced by mouse. Keep the centring. */
+.px .vs-arrow:active{transform:translateY(-50%) scale(.94);transition-duration:.06s}
+.px .vs-dot:active{transform:scale(.94);transition-duration:.06s}
 @media (orientation:landscape) and (max-height:560px){
  .px .vs-card{min-height:11em}}
+
+/* Step 353 batch 2 (FinalTableP/L): play-setup as a full
+   page under the home top bar. Sir flow kept (mode ->
+   player count -> venue): the count row is one compact
+   line, so the card sits ~16px under the design slot in
+   portrait. Swipe pill rides over the card top instead
+   of taking a row; arrows + dots share the design
+   progress row under the card. */
+.px .px-layer[data-go="play-setup"]{align-items:stretch;
+ justify-content:stretch;background:transparent}
+.px .px-layer[data-go="play-setup"] .dlg{width:100%;
+ height:calc(100dvh - 71px);max-height:calc(100dvh - 71px);
+ margin-top:71px;border:0;border-radius:0;clip-path:none;
+ background:radial-gradient(90% 34% at 50% -4%,
+  rgba(255,214,140,.11),rgba(255,214,140,0) 70%),
+  radial-gradient(140% 60% at 50% 112%,
+  rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07}
+.px .p3d-table-head{align-items:center;gap:12px;
+ padding:11px 16px 4px}
+.px .p3d-table-back{width:46px;height:46px;min-width:46px;
+ min-height:46px;border-radius:14px;color:#EEF1E8;
+ background:rgba(237,239,232,.05)}
+.px .p3d-table-head .h{font-size:28px;flex:1;min-width:0;
+ text-transform:none;letter-spacing:0;white-space:nowrap}
+.px .p3d-table-head .tg{display:none}
+.px .p3d-table-all{flex:none;height:38px;padding:0 10px;
+ font:700 12.5px var(--fb);letter-spacing:.08em;
+ color:#C6FF5A;white-space:nowrap}
+.px .px-layer[data-go="play-setup"] .db{padding:2px 16px 8px;
+ overflow-x:hidden}
+.px .p3d-table-body{gap:8px!important}
+.px .p3d-table-players{flex-direction:row;align-items:center;
+ gap:10px!important}
+.px .p3d-table-players .lb{font-size:11px;white-space:nowrap}
+.px .p3d-table-players .sg{flex:1;min-width:0}
+.px .p3d-table-players .sg button{min-height:40px;
+ font-size:15px;border-radius:12px}
+.px .p3d-table-format{display:none}
+.px .p3d-table-mode{gap:9px!important;min-height:26px}
+.px .p3d-table-mode .tg{height:26px;font-size:15px;
+ font-family:var(--fc);font-weight:800;padding:0 9px}
+.px .p3d-table-mode .lb{font-size:11px;white-space:nowrap}
+.px .p3d-table-mode-note{font-size:11.5px;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.px .px-layer[data-go="play-setup"] .vs-wrap{position:relative;
+ gap:0}
+.px .px-layer[data-go="play-setup"] .vs-hint{position:absolute;
+ top:10px;left:50%;transform:translateX(-50%);z-index:4;
+ padding:5px 12px;font-size:11.5px;pointer-events:none}
+.px .px-layer[data-go="play-setup"] .vs-viewport{
+ overflow:visible;background:none;border-radius:18px}
+.px .px-layer[data-go="play-setup"] .vs-card{border-radius:18px}
+.px .px-layer[data-go="play-setup"] .vs-img{height:100%}
+.px .px-layer[data-go="play-setup"] .vs-meta{display:none}
+.px .px-layer[data-go="play-setup"] .vs-card--peek .vs-info{
+ display:none}
+.px .px-layer[data-go="play-setup"] .vs-arrow{top:auto;
+ width:44px;min-width:44px;height:44px;min-height:44px;
+ border-radius:50%;background:rgba(237,239,232,.06);
+ border-color:#2A362A;box-shadow:none}
+.px .px-layer[data-go="play-setup"] .vs-arrow-word{display:none}
+.px .px-layer[data-go="play-setup"] .vs-arrow-chev{
+ font-size:28px;color:#EEF1E8}
+.px .px-layer[data-go="play-setup"] .vs-arrow:active{
+ transform:scale(.94)}
+.px .px-layer[data-go="play-setup"] .vs-dots{width:220px;
+ margin-left:auto;margin-right:auto;padding:0}
+.px .p3d-table-selected{padding:12px 15px;gap:8px!important;
+ border-radius:18px}
+.px .p3d-table-money{display:grid;grid-template-columns:1fr 1fr}
+.px .p3d-table-money .lb{font-size:11px}
+.px .p3d-table-money .h{font-size:28px!important}
+.px .p3d-table-money .t{font-size:11px}
+.px .p3d-table-stats{gap:7px!important}
+.px .p3d-table-stat{padding:8px 10px;gap:2px!important;
+ border-radius:14px;min-height:52px}
+.px .p3d-table-stat .lb{font-size:10.5px}
+.px .p3d-table-stat .h{font-size:20px!important}
+.px .p3d-table-cue{font-size:11.5px}
+.px .px-layer[data-go="play-setup"] .df{padding:8px 16px 12px;
+ border-top:0}
+.px .px-layer[data-go="play-setup"] .df .b.xl{
+ min-height:52px;font-size:25px;border-radius:16px}
+@media (orientation:portrait){
+ .px .px-layer[data-go="play-setup"] .vs-viewport{
+  width:calc(100% + 64px);margin:0 -32px}
+ .px .px-layer[data-go="play-setup"] .vs-card{
+  height:304px;min-height:304px}
+ .px .px-layer[data-go="play-setup"] .vs-info{
+  padding:60px 17px 14px;gap:2px}
+ .px .px-layer[data-go="play-setup"] .vs-name{font-size:36px}
+ .px .px-layer[data-go="play-setup"] .vs-sub{font-size:13px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow{bottom:-70px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--prev{left:32px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--next{right:32px}
+ .px .px-layer[data-go="play-setup"] .vs-dot{height:30px}
+ .px .px-layer[data-go="play-setup"] .vs-dots{margin-top:28px}
+ .px .px-layer[data-go="play-setup"] .df{padding:4px 16px 31px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .px .px-layer[data-go="play-setup"] .dlg{
+  height:calc(100dvh - 54px);
+  max-height:calc(100dvh - 54px);margin-top:54px;
+  width:100%;border-radius:0;position:relative}
+ .px .px-layer[data-go="play-setup"] .p3d-table-head{
+  position:absolute;left:514px;top:2px;width:318px;
+  padding:0;z-index:5}
+ .px .p3d-table-back{width:42px;height:42px;min-width:42px;
+  min-height:42px}
+ .px .px-layer[data-go="play-setup"] .p3d-table-head .h{font-size:24px}
+ .px .px-layer[data-go="play-setup"] .db{padding:2px 12px 6px}
+ .px .px-layer[data-go="play-setup"] .db>.c{
+  grid-template-columns:492px 318px;gap:8px 10px;
+  grid-template-areas:"venue players" "venue label"
+   "venue stats" "venue note";
+  grid-template-rows:92px 0px auto 1fr}
+ .px .px-layer[data-go="play-setup"] .db>.c>*:nth-child(3){
+  grid-row:1/5}
+ .px .p3d-table-players{margin-top:56px}
+ .px .p3d-table-players .lb{display:none}
+ .px .p3d-table-players .sg button{min-height:36px;
+  font-size:14px}
+ .px .p3d-table-mode{display:none}
+ .px .px-layer[data-go="play-setup"] .vs-wrap{width:350px;
+  margin:30px auto 0}
+ .px .px-layer[data-go="play-setup"] .vs-viewport{
+  width:100%;margin:0;padding:0}
+ .px .px-layer[data-go="play-setup"] .vs-card{
+  height:252px;min-height:252px}
+ .px .px-layer[data-go="play-setup"] .vs-info{
+  padding:44px 17px 12px;gap:2px}
+ .px .px-layer[data-go="play-setup"] .vs-name{font-size:31px}
+ .px .px-layer[data-go="play-setup"] .vs-sub{
+  display:block;font-size:13px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow{bottom:auto;
+  top:50%;transform:translateY(-50%);
+  width:40px;min-width:40px;height:40px;min-height:40px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow:active{
+  transform:translateY(-50%) scale(.94)}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--prev{left:-67px}
+ .px .px-layer[data-go="play-setup"] .vs-arrow--next{right:-67px}
+ .px .px-layer[data-go="play-setup"] .vs-dots{margin-top:8px}
+ .px .px-layer[data-go="play-setup"] .vs-dot{height:24px}
+ .px .p3d-table-selected{padding:12px 13px;min-height:176px}
+ .px .p3d-table-money .lb{font-size:10.5px}
+ .px .p3d-table-money .h{font-size:24px!important}
+ .px .p3d-table-stat{min-height:48px}
+ .px .px-layer[data-go="play-setup"] .df{position:absolute;
+  left:514px;bottom:8px;width:318px;padding:0;z-index:5}
+ .px .px-layer[data-go="play-setup"] .df .b.xl{
+  min-height:46px;font-size:21px}
+}
+
 @media (prefers-reduced-motion:reduce){
  .px .vs-arrow,.px .vs-dot{transition:none}
   .px .vs-track{transition:none}

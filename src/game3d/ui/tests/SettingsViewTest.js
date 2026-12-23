@@ -68,7 +68,7 @@ view.setPreferences({
 const text = allText(view.element);
 
 check("A1 title and orientation words render",
-    text.includes("Settings") && text.includes("Screen orientation") &&
+    text.includes("Settings") && text.includes("Table orientation") /* Step353 batch6 design label */ &&
     text.includes("Portrait") && text.includes("Landscape"));
 check("A2 sound, vibration and watch rows render",
     text.includes("Sound") && text.includes("Vibration") &&

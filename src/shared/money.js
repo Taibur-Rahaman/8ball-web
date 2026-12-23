@@ -53,7 +53,14 @@ export function formatUsdt(units, options = {}) {
         ? String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
         : String(whole);
 
-    if (fraction > 0) {
+    if (options.fixed2) {
+        // Step353 batch3: design money rows read two decimals
+        // (1.80 / 12.40 USDT). Opt-in only - the default trim
+        // above is load-bearing for read-back callers. Integer
+        // maths: hundredths truncate, never round money up.
+        text += "." + String(Math.floor(fraction / 10_000))
+            .padStart(2, "0");
+    } else if (fraction > 0) {
 
         // Pad to the full precision, then drop trailing zeros -
         // 2500000 reads as "2.5", not "2.500000".

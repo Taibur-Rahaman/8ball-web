@@ -151,7 +151,7 @@ section("A. the lobby renders what the server sent");
         text.includes("80"), text.slice(0, 200));
 
     check("A5 the player count and capacity are shown",
-        text.includes("2 / 4") && text.includes("8 / 8"),
+        text.includes("2 of 4") && text.includes("8 of 8"),
         text.slice(0, 300));
 
     check("A6 an open tournament reads OPEN",
@@ -519,10 +519,10 @@ section("E. the player's turn is the server's answer");
         client.calls.some((c) => c[0] === "myMatch"));
 
     check("E2 a play button appears",
-        allText(view.element).includes("PLAY YOUR MATCH"));
+        allText(view.element).includes("PLAY"));
 
     const button = findByClass(view.element, "p3d-btn")
-        .find((b) => b.textContent === "PLAY YOUR MATCH");
+        .find((b) => b.textContent === "PLAY");
 
     button.click();
 
@@ -553,7 +553,7 @@ section("E. the player's turn is the server's answer");
     await view.open(tournament().id);
 
     check("E4 no server match means no play button",
-        !allText(view.element).includes("PLAY YOUR MATCH"),
+        !allText(view.element).includes("PLAY"),
         "even though u1 sits in an unresolved node");
 }
 
@@ -1469,7 +1469,7 @@ section("P. the detail PLAY action");
     await view.open(TID);
 
     check("P1 a playable match shows PLAY",
-        allText(view.element).includes("PLAY YOUR MATCH"));
+        allText(view.element).includes("PLAY"));
 
     check("P2 and no waiting line",
         !allText(view.element).includes("Waiting for your next"));
@@ -1500,7 +1500,7 @@ section("P. the detail PLAY action");
     await view.open(TID);
 
     check("P4 no server match means no PLAY button",
-        !allText(view.element).includes("PLAY YOUR MATCH"),
+        !allText(view.element).includes("PLAY"),
         "readiness is the server's my-match, nothing else");
 
     check("P5 the waiting state is shown instead",
@@ -1528,7 +1528,7 @@ section("P. the detail PLAY action");
     await view.open(TID);
 
     check("P6 an eliminated player gets no PLAY",
-        !allText(view.element).includes("PLAY YOUR MATCH"));
+        !allText(view.element).includes("PLAY"));
 
     check("P7 and no waiting line they will never leave",
         !allText(view.element).includes("Waiting for your next"),
@@ -1718,7 +1718,7 @@ section("R. the pre-match lobby");
 
     check("R3 and NO play button",
         view.playButton === null &&
-        !text.includes("PLAY YOUR MATCH"));
+        !text.includes("PLAY"));
 
     check("R4 no opponent is invented",
         !text.includes("vs "), text.slice(0, 280));
@@ -1834,7 +1834,7 @@ section("R. the pre-match lobby");
 
     check("R13 the PLAY button appears",
         view.playButton !== null &&
-        text.includes("PLAY YOUR MATCH"));
+        text.includes("PLAY"));
 
     check("R14 nothing started merely by rendering",
         played.length === 0);

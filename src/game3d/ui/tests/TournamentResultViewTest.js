@@ -244,9 +244,11 @@ section("B. victory, defeat, and the round it happened in");
 
     view.show(advancePayload(), snapshot());
 
-    check("B2 a win reads VICTORY",
-        allText(view.element).includes("VICTORY") &&
-        !allText(view.element).includes("DEFEAT"));
+    // Step353 batch7 design: an advancing win reads
+    // YOU'RE THROUGH (FinalKoResult), not generic VICTORY.
+    check("B2 an advancing win reads YOU'RE THROUGH",
+        allText(view.element).includes("YOU\u2019RE THROUGH") &&
+        !allText(view.element).includes("KNOCKED OUT"));
 
     check("B3 it names the round from the server's bracket",
         allText(view.element).includes("SEMI-FINALS"),
@@ -279,9 +281,9 @@ section("B. victory, defeat, and the round it happened in");
         state: "ELIMINATED"
     }));
 
-    check("B6 the loser reads DEFEAT",
-        allText(view.element).includes("DEFEAT") &&
-        !allText(view.element).includes("VICTORY"));
+    check("B6 the loser reads KNOCKED OUT",
+        allText(view.element).includes("KNOCKED OUT") &&
+        !allText(view.element).includes("YOU\u2019RE THROUGH"));
 
     check("B7 and is told they are out",
         allText(view.element).includes(
@@ -293,9 +295,9 @@ section("B. victory, defeat, and the round it happened in");
         allText(view.element).slice(0, 200));
 
     check("B9 and their OWN rating movement",
-        allText(view.element).includes("1210") &&
-        allText(view.element).includes("1194") &&
-        allText(view.element).includes("-16 RATING"),
+        allText(view.element).includes("1,210") &&
+        allText(view.element).includes("1,194") &&
+        allText(view.element).includes("(-16)"),
         "the loser's half of the payload, picked by id");
 }
 
@@ -320,8 +322,8 @@ section("B. victory, defeat, and the round it happened in");
 
     check("B11 a missing bracket falls back safely",
         view.isOpen() === true &&
-        allText(view.element).includes("KNOCKOUT MATCH") &&
-        allText(view.element).includes("VICTORY"),
+        allText(view.element).includes("KNOCKOUT") &&
+        allText(view.element).includes("YOU\u2019RE THROUGH"),
         allText(view.element).slice(0, 160));
 
     check("B12 and no round is guessed",
@@ -354,8 +356,12 @@ section("C. NO FAKE MONEY POT - the whole point");
     check("C2 no stake is shown",
         !text.includes("STAKE"));
 
-    check("C3 no zero USDT figure is rendered",
-        !text.includes("0.00") && !/\b0 USDT\b/.test(text),
+    // Design row: paid this round is honestly 0.00 with
+    // the pot-after-final note; no other zero figure.
+    check("C3 zero only as paid-this-round with its note",
+        text.includes(
+            "0.00, the pot is paid after the final") &&
+        !/\b0 USDT\b/.test(text),
         text.slice(0, 240));
 
     check("C4 no PRIZE block without a paid prize",
@@ -372,9 +378,12 @@ section("C. NO FAKE MONEY POT - the whole point");
     check("C6 it computes no prize split",
         !/PRIZE_SHARES|\bBPS\b|splitPool|payablePlacings/.test(src));
 
-    check("C7 the only money it formats is a server payout",
-        (src.match(/formatUsdt\(/g) || []).length === 1 &&
-        /formatUsdt\(prize\.amount\)/.test(src));
+    // Server figures only: own prize + snapshot prize
+    // pool (winner-gets row); nothing derived.
+    check("C7 money formatted is server prize/pool only",
+        /formatUsdt\(prize\.amount/.test(src) &&
+        /formatUsdt\(pool/.test(src) &&
+        !/formatUsdt\(payload/.test(src));
 }
 
 // ============================================================
@@ -489,10 +498,10 @@ section("E. rating and XP that used to be thrown away");
         text.includes("+40"));
 
     check("E2 the rating movement is shown",
-        text.includes("1200") && text.includes("1216"));
+        text.includes("1,200") && text.includes("1,216"));
 
     check("E3 with its signed delta",
-        text.includes("+16 RATING"));
+        text.includes("(+16)"));
 
     check("E4 level, wins and streak are shown",
         text.includes("LEVEL") && text.includes("WINS") &&
@@ -526,7 +535,7 @@ section("E. rating and XP that used to be thrown away");
 
     check("E8 a missing progression is survivable",
         view.isOpen() === true &&
-        allText(view.element).includes("VICTORY"));
+        allText(view.element).includes("YOU\u2019RE THROUGH"));
 
     check("E9 and renders no rating block",
         !allText(view.element).includes("RATING"));
@@ -645,7 +654,8 @@ section("F. CHAMPION, in either event order");
     const text = allText(view.element);
 
     check("F10 the runner-up does not read CHAMPION",
-        !text.includes("CHAMPION") && text.includes("DEFEAT"),
+        !text.includes("CHAMPION") &&
+        text.includes("KNOCKED OUT"),
         text.slice(0, 200));
 
     check("F11 but is shown their own 2nd-place prize",
@@ -774,8 +784,8 @@ section("H. dismissing, and mobile");
     const text = allText(view.element);
 
     check("H7 and one verdict, not five",
-        (text.split("VICTORY").length - 1) === 1,
-        `found ${text.split("VICTORY").length - 1}`);
+        (text.split("YOU\u2019RE THROUGH").length - 1) === 1,
+        `found ${text.split("YOU\u2019RE THROUGH").length - 1}`);
 
     check("H8 buttons are rebuilt, never accumulated",
         view.bracketButton.listenerCount("click") === 1,
@@ -946,7 +956,7 @@ section("J. progression - where the player now stands");
         text.slice(0, 220));
 
     check("J2 and is told the opponent is not yet known",
-        text.includes("Waiting for your next opponent"));
+        text.includes("opponent not decided yet"));
 
     check("J3 NO opponent name is invented",
         !text.includes("Opponent:") && !text.includes("vs Thi###") &&
@@ -961,8 +971,8 @@ section("J. progression - where the player now stands");
     check("J5 the next round is still named",
         text.includes("FINAL"));
 
-    check("J6 VIEW BRACKET is offered while waiting",
-        text.includes("VIEW BRACKET"));
+    check("J6 OPEN THE BRACKET is offered while waiting",
+        text.includes("OPEN THE BRACKET"));
 }
 
 {
@@ -981,7 +991,8 @@ section("J. progression - where the player now stands");
     const text = allText(view.element);
 
     check("J7 a known opponent is named masked",
-        text.includes("Opponent: Thi###") && !text.includes("Third"));
+        text.includes("against Thi###") &&
+        !text.includes("Third"));
 
     check("J8 but a known opponent is NOT readiness",
         view.progression === PROGRESSION.ADVANCED &&
@@ -1125,8 +1136,8 @@ section("J. progression - where the player now stands");
         !text.includes("PLAY NEXT MATCH"));
 
     check("J21 both exits are offered",
-        text.includes("VIEW BRACKET") &&
-        text.includes("RETURN TO LOBBY"));
+        text.includes("OPEN THE BRACKET") &&
+        text.includes("HOME"));
 }
 
 {
@@ -1212,7 +1223,7 @@ section("K. live updates converge on one card");
     }));
 
     check("K2 the opponent becomes known, still not ready",
-        allText(view.element).includes("Opponent: Thi###") &&
+        allText(view.element).includes("against Thi###") &&
         view.playButton === null);
 
     // The server creates the match.
@@ -1245,7 +1256,7 @@ section("K. live updates converge on one card");
         played.length === 0);
 
     check("K8 the verdict survived every update",
-        text.includes("VICTORY"));
+        text.includes("YOU\u2019RE THROUGH"));
 }
 
 {

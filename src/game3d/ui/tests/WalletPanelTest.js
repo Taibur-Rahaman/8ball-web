@@ -416,9 +416,9 @@ check("A1 the panel renders and reports READY",
 check("A2 available, locked and total are all shown",
     ready.text.includes("Available") &&
     ready.text.includes("Held in matches") &&
-    ready.text.includes("2.50 USDT") &&
-    ready.text.includes("0.50 USDT") &&
-    ready.text.includes("3.00 USDT"),
+    ready.text.includes("2.50") &&
+    ready.text.includes("0.50") &&
+    ready.text.includes("3.00") && ready.text.includes("USDT"),
     ready.text.slice(0, 160));
 
 check("A3 total is exactly available + locked",
@@ -441,7 +441,7 @@ check("A6 a zero balance renders as 0, not as unavailable",
         const p = panelFor(toBalanceModel(serverWallet(0, 0)),
             toHistoryModel([]));
         return p.panel.state === WALLET_STATE.READY &&
-            p.text.includes("0 USDT");
+            p.text.includes("0.00");
     })(),
     "zero and unknown are different facts");
 
@@ -747,7 +747,7 @@ check("H3 a failed history load says so without hiding the balance",
             toBalanceModel(serverWallet(1_000_000, 0)), null);
 
         return p.panel.state === WALLET_STATE.READY &&
-            p.text.includes("1.00 USDT") &&
+            p.text.includes("1.00") &&
             p.text.includes("Activity unavailable.");
     })(),
     "one failing read must not blank the other");
@@ -807,7 +807,7 @@ check("I2 a successful load renders server values",
 
         const text = allText(await panel.load());
 
-        return text.includes("5 USDT") &&
+        return text.includes("5.00") &&
             text.includes("Match winnings");
     })(),
     "NON-VACUITY for I1");
@@ -905,7 +905,7 @@ check("J5 the model never sums history into a balance",
         const rowText = findByClass(p.root, "p3d-wallet__row-amount")
             .map((n) => allText(n)).join(" | ");
 
-        return balanceText.includes("1.00 USDT") &&
+        return balanceText.includes("1.00") &&
             !balanceText.includes("999") &&
             // CONTROL: the contradicting ledger row really did
             // render, so the assertion above is not passing

@@ -60,7 +60,7 @@ check("no innerHTML in RemainingScreens",
     });
     const text = allText(view.element);
     check("account masked email + CONFIRMED + username",
-        text.includes("p••••@example.com") &&
+        text.includes("p•••••@example.com") &&
         !text.includes("pat@example.com") &&
         text.includes("CONFIRMED") &&
         text.includes("Signed in as Pat_1"));
@@ -69,7 +69,7 @@ check("no innerHTML in RemainingScreens",
         text.includes("DELETE ACCOUNT · SOON") &&
         text.includes("arifmjaved5@gmail.com"));
     check("maskEmailLine first letter only",
-        maskEmailLine("javed@x.io") === "j••••@x.io");
+        maskEmailLine("javed@x.io") === "j•••••@x.io");
     const bare = new AccountView({ doc: makeDocument() });
     check("account without session facts invents none",
         allText(bare.element).includes(

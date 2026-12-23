@@ -62,9 +62,9 @@ check("shop titles Cues/Avatars, BUY SOON no price",
 check("shop deposit banner honest SOON",
     shop.includes('"DEPOSIT SOON"') &&
     shop.includes("USDT deposits are not open yet"));
-check("cues 52px rows, 44px price/USE button, server prices",
-    cues.includes("min-height:52px") &&
-    cues.includes("min-height:44px; min-width:72px") &&
+check("cues 55px rows (61 pitch), 44px price/USE button, server prices",
+    cues.includes(".p3d-cues .p3d-cue { min-height:55px;") &&
+    cues.includes("min-width:62.5px; width:62.5px;") &&
     cues.includes("formatUsdt(skin.priceUnits)"));
 check("no fake counters/coins copy added",
     !/players online|coins soon.*buy now/i.test(

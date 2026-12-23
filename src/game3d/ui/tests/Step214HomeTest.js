@@ -58,7 +58,7 @@ check("A5 tab bar order Ranks/Shop/PLAY/Clubs/Profile",
     allText(home.refs.dockEl).indexOf("PLAY") <
         allText(home.refs.dockEl).indexOf("Clubs"));
 check("A6 portrait+landscape geometry in CSS",
-    src.includes("height:calc(var(--u)*23.4)") &&
+    src.includes("height:calc(var(--u)*23.6)") &&
     src.includes("grid-template-columns:calc(var(--u)*21)") &&
     src.includes("@media (orientation:landscape)") &&
     src.includes("#C6FF5A") && src.includes("#070A07"));

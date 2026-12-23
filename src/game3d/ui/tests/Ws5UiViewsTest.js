@@ -196,17 +196,17 @@ section("A. SeasonsView pure helpers");
         formatSeasonEnd("not-a-date") === "" &&
         formatSeasonEnd(null) === "");
 
-    check("A6 a reward reads as Coins + cue skin + frame, human labels",
+    check("A6 a reward reads as cue skin + frame, coin denomination hidden (Step353 batch5),",
         rewardText({ coins: 2500, cueSkin: "royal-gold", frame: "frame-gold" }) ===
-            "2500 Coins · Royal Gold cue skin · Gold profile frame");
+            "Royal Gold cue skin · Gold profile frame");
 
     check("A7 a reward with no skin names only what it has",
         rewardText({ coins: 500, cueSkin: null, frame: "frame-bronze" }) ===
-            "500 Coins · Bronze profile frame" &&
+            "Bronze profile frame" &&
         rewardText({ coins: 1000, cueSkin: "midnight", frame: "frame-silver" }) ===
-            "1000 Coins · Midnight cue skin · Silver profile frame" &&
+            "Midnight cue skin · Silver profile frame" &&
         rewardText({ coins: 5000, cueSkin: "neon", frame: "frame-diamond" }) ===
-            "5000 Coins · Neon Pulse cue skin · Diamond profile frame" &&
+            "Neon Pulse cue skin · Diamond profile frame" &&
         rewardText(null) === "No reward for this tier.");
 
     check("A7b an unknown cosmetic id is humanised, never raw",
@@ -230,7 +230,7 @@ section("B. SeasonsView render + failure + no hidden data");
         text.includes("Ends 1 Jan 2027") &&
         text.includes("Bronze") && text.includes("Silver") &&
         text.includes("Gold") && text.includes("Diamond") &&
-        text.includes("500 Coins") && text.includes("2500 Coins"));
+        !text.includes("Coins") && text.includes("Bronze profile frame"));
 
     check("B2 my rating, my tier and my tier reward render",
         text.includes("Gold · 1372 rating") &&

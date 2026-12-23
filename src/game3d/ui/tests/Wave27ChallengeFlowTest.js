@@ -148,10 +148,10 @@ section("A. flow state derivation + countdown");
             null);
     check("A6 countdown reads m:ss from the real expiry",
         countdownText(new Date(NOW + 118_000).toISOString(), NOW) ===
-            "1:58");
+            "01:58");
     check("A7 countdown never goes negative",
         countdownText(new Date(NOW - 5_000).toISOString(), NOW) ===
-            "0:00");
+            "00:00");
 }
 
 // ============================================================
@@ -186,15 +186,15 @@ section("B. incoming challenge: accept / decline, honest name");
     check("B2 no invented creator name or rating",
         !text.includes("alice-id") && !/rating \d/.test(text));
     check("B3 stake/pot/fee/winner from the server challenge",
-        text.includes("Entry, held when you accept") && text.includes("2 USDT") &&
-        text.includes("4 USDT") && text.includes("3.6 USDT"));
+        text.includes("Entry, held when you accept") && text.includes("2.00 USDT") &&
+        text.includes("4.00 USDT") && text.includes("3.60 USDT"));
     check("B4 answer countdown from expiresAt",
         findByClass(flow, "p3d-chal__countdown").length === 1 &&
         /^\d+:\d\d$/.test(
             findByClass(flow, "p3d-chal__countdown")[0]
                 .textContent));
-    const accept = buttonsIn(flow, "Accept challenge");
-    const decline = buttonsIn(flow, "Decline challenge");
+    const accept = buttonsIn(flow, "ACCEPT");
+    const decline = buttonsIn(flow, "DECLINE");
     check("B5 accept and decline both offered",
         accept.length === 1 && decline.length === 1);
     accept[0].click();
@@ -218,7 +218,7 @@ section("B. incoming challenge: accept / decline, honest name");
     };
     const { board } = boardWith(client);
     await board.refresh();
-    buttonsIn(board.flowEl, "Decline challenge")[0].click();
+    buttonsIn(board.flowEl, "DECLINE")[0].click();
     await tick(); await tick(); await tick();
     check("B7 decline calls the real decline API once",
         calls.length === 1 && calls[0] === "ch-1");
@@ -379,8 +379,8 @@ section("F. matchmaking stages");
     }, 2);
     let text = allText(mm.element);
     check("F1 searching stage, honest held-entry copy",
-        mm.stage === 0 && mm.titleEl.textContent === "Finding a player" &&
-        text.includes("Your entry is held while you search") &&
+        mm.stage === 0 && mm.titleEl.textContent === "FINDING A PLAYER" &&
+        text.includes("is held while you wait") &&
         !text.includes("Nothing is charged"));
     check("F2 cancel live while searching",
         mm.cancelButton.disabled === false);
@@ -390,7 +390,7 @@ section("F. matchmaking stages");
     text = allText(mm.element);
     check("F3 opponent found stage, entry held tag, cancel off",
         mm.stage === 1 &&
-        mm.titleEl.textContent === "Opponent found" &&
+        mm.titleEl.textContent.includes("1 ON 1") &&
         text.includes("Entry held") &&
         mm.cancelButton.disabled === true);
     mm.setFound(true);
@@ -400,15 +400,14 @@ section("F. matchmaking stages");
     delays.runNext();
     text = allText(mm.element);
     check("F5 into the pot: real pot, winner gets, coins fly",
-        mm.stage === 2 && mm.titleEl.textContent === "Into the pot" &&
-        text.includes("The pot") &&
-        findByClass(mm.element, "p3d-mm-fly").length === 6);
+        mm.stage === 2 && text.includes("POT") &&
+        findByClass(mm.element, "p3d-mm-fly").length === 2);
     delays.runNext();
     text = allText(mm.element);
     check("F6 into the table stage with the full pot shown",
         mm.stage === 3 &&
-        mm.titleEl.textContent === "Into the table" &&
-        mm.potEl.textContent.includes("2 USDT"));
+        text.includes("Into the table") &&
+        mm.potEl.textContent.includes("2.00 USDT"));
 
     // FOUND_STALL: main3d re-enables cancel + sets status.
     mm.cancelButton.disabled = false;

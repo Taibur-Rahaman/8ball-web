@@ -459,7 +459,7 @@ section("D. help");
     // doors now, plus Terms and privacy.
     check("D2 links report their ids in order",
         nav.join(",") ===
-            "support,report,terms,match-history,fair-play");
+            "support,match-history,fair-play,report,terms" /* Step353 batch6 design order */);
     check("D3 design headings, 120s window open by default",
         text.includes("COMMON QUESTIONS") &&
         text.includes("STILL STUCK?") &&
@@ -680,7 +680,7 @@ section("G. doors, registration, wiring");
     });
     const text = allText(settings.element);
     check("G4 settings carries Help + Add to Home Screen",
-        text.includes("Help and app") &&
+        text.includes("Help and support") /* Step353 batch6 design label */ &&
         Boolean(settings._controls["trust-help"]) &&
         Boolean(settings._controls["trust-add-to-home"]));
     settings._controls["trust-help"].click();

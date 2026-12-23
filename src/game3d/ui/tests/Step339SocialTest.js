@@ -39,7 +39,7 @@ check("clubs tab row scrolls, equal actions",
     clubs.includes("p3d-clubs__actions .p3d-btn{flex:1 1 0}"));
 check("challenge creator only if payload carries it",
     chal.includes("challenge.creatorUsername") &&
-    chal.includes("creator ? `${creator} · ` : \"\""));
+    chal.includes("creator || CATEGORY_LABELS"));
 check("no fake rating range on search/vs",
     !venues.includes("Rated 1,") &&
     venues.includes("Rating plays no"));
