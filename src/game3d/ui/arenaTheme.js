@@ -2132,6 +2132,37 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-player__avatar,#app .px.p3d-english .p3d-english__ring{animation:none!important}
 }
 
+/* ---- Step361 board pixel round7 (landscape cards) ----
+   Root cause of the L card deltas: the 3-column grid sized
+   its middle column by the 117px chips row and its last
+   column by the wider of status/group, so the self card
+   grew to 263px (spec 234.1), sat at x16 (spec x10) and
+   pushed status into a right column (x187; spec: beside
+   the name). The spec card is two flex rows beside an
+   absolute avatar: name+status, then chips+group, giving
+   exactly 234.1 / 246.4 with the spec group labels.
+   Bubble/strip slot centres between the cards (x352.5),
+   not on the screen centre. Callout centre to tableNorm
+   y .4601 (206 at 844x390). Portrait untouched. */
+@media (orientation:landscape) and (max-height:520px){
+ #app .px.p3d-hud .p3d-hud__players{padding:0!important;gap:0}
+ #app .px.p3d-hud .p3d-player:first-child{margin-left:0!important;animation:none}
+ #app .px.p3d-hud .p3d-player:last-child{margin-right:0!important;animation:none}
+ #app .p3d-emote__bubble--on{animation-name:fm-bubble-p}
+ #app .px.p3d-hud .p3d-player{left:auto;right:auto;display:flex;flex-wrap:wrap;align-items:center;align-content:center;column-gap:6px;row-gap:2px;margin:0 auto 0 0!important;width:235px;max-width:235px;padding:4px 10px 5px 46px}
+ #app .px.p3d-hud .p3d-player:last-child{flex-direction:row-reverse;width:247px;max-width:247px;margin:0 0 0 auto!important;padding:4px 46px 5px 10px}
+ #app .px.p3d-hud .p3d-player__avatar{position:absolute;left:3px;top:3px}
+ #app .px.p3d-hud .p3d-player:last-child .p3d-player__avatar{left:auto;right:3px}
+ #app .px.p3d-hud .p3d-player__name{order:1;flex:0 1 auto;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app .px.p3d-hud .p3d-player__status{order:2;white-space:nowrap}
+ #app .px.p3d-hud .p3d-player__chips{order:3;flex:0 0 117px}
+ #app .px.p3d-hud .p3d-player__row{order:4}
+ #app .px.p3d-hud .p3d-player__partner-badge{position:absolute;top:2px;right:8px}
+ #app .p3d-emote__bubble{left:calc(50% - 69px);transform:none}
+ #app .px.p3d-hud .p3d-strip{left:calc(50% - 69px);transform:none;width:auto;max-width:240px}
+ #app .px.p3d-hud .p3d-banner{top:calc(46% - 9px)}
+}
+
 `;
 
 let observed = null;
