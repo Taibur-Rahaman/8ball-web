@@ -1323,6 +1323,13 @@ export const protoPopupScreens = {
             let drag = null;
             viewport.addEventListener("pointerdown", (e) => {
                 if (e && e.button > 0) return;
+                // Step352: arrows/peek cards are buttons inside
+                // the viewport; capturing the pointer here
+                // retargeted their click to the viewport, so
+                // Next never advanced (dots sit outside and
+                // worked). Buttons keep their own click; drag
+                // still starts from the current card/track.
+                if (e?.target?.closest?.("button")) return;
                 hydrateFarArt();
                 drag = { id: e?.pointerId,
                     x: e?.clientX || 0, dx: 0, moved: false };

@@ -606,11 +606,19 @@ export default class ReplaysView {
 
         this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
         this.backButton.type = "button";
-        this.backButton.addEventListener("click", () => {
-            this.stop3D();
-            if (typeof this.onBack === "function") {
-                this.onBack();
-            }
+        this.backButton.addEventListener("click", () =>
+            this._goBack());
+        // Step352: Escape returns too, only while this page
+        // is the shown view (ViewState sets display:none on
+        // hidden views) and not from a text field.
+        this.doc.addEventListener?.("keydown", (event) => {
+            if (!event || event.key !== "Escape") return;
+            if (!this.element ||
+                this.element.style.display === "none") return;
+            const tag = event.target?.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" ||
+                tag === "SELECT") return;
+            this._goBack();
         });
 
         head.append(titles, this.backButton);
@@ -630,6 +638,13 @@ export default class ReplaysView {
         this.element.appendChild(this.card);
 
         this._render();
+    }
+
+    _goBack() {
+        this.stop3D();
+        if (typeof this.onBack === "function") {
+            this.onBack();
+        }
     }
 
     mount(parent) {

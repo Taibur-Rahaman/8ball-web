@@ -4459,6 +4459,9 @@ async function boot() {
 
         const replaysView = createLazyView({
             viewState, viewName: VIEW.REPLAYS,
+            // Step352: task page, no tab bar - Back must stay
+            // (lazy default hid it, trapping My Matches).
+            hideBackButton: false,
             load: async () => {
                 const [{ default: ReplaysView },
                     { default: Ws5Client }] = await Promise.all([
@@ -4499,6 +4502,7 @@ async function boot() {
         // view; opening the list marks it read.
         const notificationsView = createLazyView({
             viewState, viewName: VIEW.NOTIFICATIONS,
+            hideBackButton: false, // Step352: same trap as Replays
             load: async () => {
                 const { default: NotificationsView } =
                     await import("./ui/NotificationsView.js");
@@ -6143,6 +6147,8 @@ async function boot() {
                 name !== VIEW.FIRST_GAME &&
                 name !== VIEW.PRACTICE &&
                 name !== VIEW.INCOMING_CHALLENGE &&
+                name !== VIEW.REPLAYS &&
+                name !== VIEW.NOTIFICATIONS &&
                 name !== VIEW.ACCOUNT && name !== VIEW.SUPPORT &&
                 name !== VIEW.BLOCKED &&
                 name !== VIEW.TERMS_PRIVACY);
