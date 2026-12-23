@@ -38,11 +38,15 @@ check("two-column at >=700px",
 check("short-landscape display:contents grid",
     /display:contents/.test(shared) &&
     /max-height:560px/.test(shared));
+// RE-BASELINED Step357b: care is a card in its own grid
+// area at short-landscape, next actions span both columns
+// as a 1fr/1fr grid; wide keeps two-column actions.
 check("loss two action columns at L/W",
-    /ms-actions--care\{grid-column:1\}/.test(shared) &&
-    /ms-actions--next\{grid-column:2\}/.test(shared) &&
-    /ms-actions--care/.test(eager) &&
-    /ms-actions--next/.test(eager));
+    /\.ms-loss-care\{grid-area:care\}/.test(shared) &&
+    /grid-template-areas:"head care" "facts care" "next next"/.test(shared) &&
+    /\.ms-loss-next\{grid-area:next;/.test(shared) &&
+    /ms-card--lime ms-loss-care/.test(eager) &&
+    /ms-actions ms-actions--next ms-loss-next/.test(eager));
 check("avatar hero art capped (148/96/168)",
     /width:148px;height:148px/.test(shared) &&
     /width:96px;height:96px/.test(shared) &&

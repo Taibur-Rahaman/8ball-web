@@ -114,12 +114,17 @@ section("A. deposit design-only (W1/W2)");
 
     bySurface(view.element, "design-next").click();
     const sendText = allText(view.element);
+    // RE-BASELINED Step357b: send screen copy - masked
+    // demo address, do-not-send, track steps, server credit.
     check("A7 send-and-track screen with masked demo address",
-        sendText.includes("Send and track") &&
+        sendText.includes("Send USDT · SOON") &&
         sendText.includes(DESIGN_ADDRESS) &&
         sendText.includes("DEMO - DO NOT SEND") &&
-        sendText.includes("Waiting for your transfer") &&
-        sendText.includes("Credited by the server"));
+        sendText.includes("do not send anything") &&
+        sendText.includes("Track it") &&
+        sendText.includes("Waiting for your payment") &&
+        sendText.includes("Added to your balance") &&
+        sendText.includes("server has confirmed"));
     let canvases = 0;
     walk(view.element, (n) => { if (n.tagName === "CANVAS") canvases += 1; });
     check("A8 no QR canvas is drawn", canvases === 0);
@@ -160,10 +165,34 @@ section("B. withdraw design-only (W3)");
     check("B3 status steps, prototype order",
         text.includes("Requested") && text.includes("Under review") &&
         text.includes("Sent on chain") && text.includes("Done"));
+    // RE-BASELINED Step357b (mandatory money-OFF triage):
+    // every payment control is disabled EXCEPT the Review
+    // preview opener + Back. Clicking Review opens only a
+    // SOON sheet whose Confirm stays disabled, no address/
+    // rail/fee promised, and (B6) no client call is made.
     const lockedBtns = buttons(view.element).filter((b) =>
-        !allText(b).includes("Back to wallet"));
-    check("B4 every payment control disabled",
-        lockedBtns.length > 4 && lockedBtns.every((b) => b.disabled === true));
+        !allText(b).includes("Back to wallet") &&
+        b.getAttribute("data-surface") !== "withdraw-review-soon");
+    const reviewBtn = bySurface(view.element, "withdraw-review-soon");
+    check("B4 every payment control disabled, Review is preview-only",
+        lockedBtns.length > 4 &&
+        lockedBtns.every((b) => b.disabled === true) &&
+        reviewBtn !== null && reviewBtn.disabled === false &&
+        allText(reviewBtn).includes("SOON"));
+    reviewBtn.click();
+    const sheetText = allText(view.element);
+    const confirmBtn = bySurface(view.element, "withdraw-confirm-soon");
+    check("B4b confirm sheet: confirm disabled, payouts off, no rail promised",
+        confirmBtn !== null && confirmBtn.disabled === true &&
+        sheetText.includes("Payouts are off") &&
+        sheetText.includes("No address saved") &&
+        sheetText.includes("Not open yet") &&
+        sheetText.includes("Shown before you confirm") &&
+        calls.length === 0);
+    buttons(view.element)
+        .find((b) => allText(b).includes("Go back and edit")).click();
+    check("B4c sheet closes back to the locked screen",
+        bySurface(view.element, "withdraw-confirm-soon") === null);
     let addrDisabled = false;
     walk(view.element, (n) => {
         if (n.tagName === "INPUT") addrDisabled = n.disabled === true;
@@ -209,9 +238,13 @@ section("C. muted and blocked (T4)");
 
     view.setTab("muted");
     text = allText(view.element);
+    // RE-BASELINED Step357b: muted is device-local now,
+    // honest empty state with how to mute, scope stated.
     check("C4 muted tab is an honest empty state",
         text.includes("Nobody muted") &&
-        text.includes("no muted-player list yet"));
+        text.includes("0 muted on this device") &&
+        text.includes("choose Mute") &&
+        text.includes("on this device only"));
 
     const broken = new MutedBlockedView({
         doc: doc(),
@@ -253,13 +286,27 @@ section("D. limits and time check (T2)");
         text.includes("wins and losses together"));
     check("D2 deposits-off note on the real deposit limit",
         text.includes("Deposits are off now"));
-    check("D3 unbacked limits are SOON and disabled",
+    // RE-BASELINED Step357b: LOSS/HIGHEST/SELF-EXCLUSION
+    // SOON buttons disabled; TAKE A BREAK start opens only
+    // a SOON preview sheet (confirm disabled, no API).
+    const soonBtns = buttons(view.element)
+        .filter((b) => b.getAttribute("data-soon"));
+    const breakBtn = soonBtns.find((b) =>
+        b.getAttribute("data-soon") === "TAKE A BREAK");
+    check("D3 unbacked limits are SOON and disabled / preview-only",
         ["LOSS LIMIT", "HIGHEST TABLE", "TAKE A BREAK", "SELF-EXCLUSION"]
             .every((label) => text.includes(label)) &&
-        buttons(view.element).filter((b) => b.getAttribute("data-soon"))
+        soonBtns.filter((b) => b !== breakBtn)
             .every((b) => b.disabled === true) &&
-        buttons(view.element).filter((b) => b.getAttribute("data-soon"))
-            .length === 4);
+        breakBtn !== undefined &&
+        allText(breakBtn).includes("SOON"));
+    breakBtn.click();
+    const breakText = allText(view.element);
+    check("D3b break sheet is a SOON preview, confirm disabled",
+        /not available yet|Not available yet|SOON/.test(breakText) &&
+        buttons(view.element).some((b) =>
+            /SOON/.test(allText(b)) && b.disabled === true &&
+            b !== breakBtn));
     bySurface(view.element, "preview-time-check").click();
     check("D4 preview the time check is wired", previewed === 1);
 }
@@ -288,9 +335,12 @@ section("E. fair play footer + entry points (T1)");
         onNavigateTrust: (id) => trust.push(id)
     });
     const sText = allText(settings.element);
+    // RE-BASELINED Step357b: safety rows live under Play/
+    // Account - Fair play, Limits, Muted and blocked.
     check("E4 settings safety section, prototype rows",
-        sText.includes("Safety and fair play") &&
-        sText.includes("How a match is decided") &&
+        sText.includes("Fair play") &&
+        sText.includes("Limits and time check") &&
+        sText.includes("Muted and blocked") &&
         sText.includes("People you muted or blocked"));
     settings._controls["trust-muted"].click();
     check("E5 settings row reports its id", trust.join() === "muted");

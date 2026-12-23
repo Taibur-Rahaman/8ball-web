@@ -294,7 +294,12 @@ section("C. sent/waiting: countdown, cancel, poll to accepted");
     };
     const { board } = boardWith(client);
     await board.refresh();
-    buttonsIn(board.flowEl, "Cancel challenge")[0].click();
+    // RE-BASELINED Step357b: flow button label is "Cancel".
+    const cancelBtns = buttonsIn(board.flowEl, "Cancel")
+        .filter((b) => b.textContent === "Cancel");
+    check("C8a exactly one Cancel button on the waiting card",
+        cancelBtns.length === 1);
+    cancelBtns[0].click();
     await tick(); await tick(); await tick();
     check("C8 cancel calls the real cancel API once",
         calls.length === 1 && calls[0] === "ch-1");
@@ -488,10 +493,14 @@ function settled(winnerId, over = {}) {
     check("G1 stage 0: verdict + real prize figures present",
         view.sequenceStage === 0 && text.includes("YOU WON") &&
         text.includes("18 USDT"));
+    // RE-BASELINED Step357b: YOU GET 18.00, up +8.00 on
+    // the match, prize credited - no invented balance total.
     check("G2 balance pill credits the payout, no invented total",
         text.includes("Prize credited to your balance") &&
-        text.includes("+18 USDT") &&
-        !/balance[^|]*\d{3,}/i.test(text.replace("+18 USDT", "")));
+        text.includes("YOU GET") &&
+        text.includes("18.00 USDT") &&
+        text.includes("+8.00 USDT") &&
+        !text.includes("Balance now"));
     check("G3 next step from real progression, no fake league",
         text.includes("NEXT STEP") && text.includes("+16") &&
         text.includes("+132") && !text.includes("WEEKLY LEAGUE") &&
@@ -542,7 +551,7 @@ function settled(winnerId, over = {}) {
     check("G8 defeat is calm: final stage, honest loss, no coins",
         view.sequenceStage === 2 && text.includes("LOSS") &&
         text.includes("Your entry went to the winner") &&
-        text.includes("-10 USDT") &&
+        text.includes("-10.00 USDT") &&
         !text.includes("Prize credited") &&
         delays.queue.length === 0);
 }

@@ -43,7 +43,7 @@ const read = (rel) => readFileSync(
         src.indexOf("let fhCssDone"));
     check("1b fh lengths root-relative --u, not em",
         fh.includes("--u:min(2.564vw,1.185dvh)") &&
-        fh.includes("height:calc(var(--u)*23.4)") &&
+        fh.includes(".fh-hero{position:relative;flex:none;height:calc(var(--u)*23.6)") &&
         !/height:[\d.]+em/.test(fh) &&
         fh.includes(".px .home.fh{padding:0;gap:0}"));
     home.update({ hero: { entryFromText: "1 USDT",

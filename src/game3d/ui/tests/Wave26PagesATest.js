@@ -99,9 +99,13 @@ section("B2 venues");
     // Step 240 (A8): winner prints two decimals (design
     // "1.80"), entry stays "1 USDT"; PLAY sits inline on
     // the money row, no separate card foot row.
+    // RE-BASELINED Step357b: amount and unit are separate
+    // nodes on the money row; exact card arithmetic.
     check("winner gets is pot minus the fee (1 USDT 2X -> 1.80)",
-        text.includes("1.80 USDT") &&
-        !text.includes("1.8 USDT"));
+        allText(venues.cards.london).includes("Winner gets") &&
+        allText(venues.cards.london).includes("1.80") &&
+        allText(venues.cards.london).includes("USDT") &&
+        !allText(venues.cards.london).includes("1.8 |"));
     const londonMoney = findByClass(
         venues.cards.london, "p3d-vcard__money");
     const tokyoMoney = findByClass(
@@ -125,7 +129,8 @@ section("B2 venues");
         played.length === 1);
     venues.setMode(4);
     check("4X prize is the 4-player pot minus fee (3.60)",
-        allText(venues.element).includes("3.60 USDT"));
+        allText(venues.cards.london).includes("3.60") &&
+        allText(venues.cards.london).includes("Winner gets"));
     check("fkUnits compacts big fees like the prototype",
         fkUnits(32_768_000_000) === "32.8K" &&
         fkUnits(1_000_000) === "1");
@@ -159,12 +164,18 @@ section("B3 matchmaking");
         entryFeeUnits: 1_000_000, environment: "london"
     }, 2);
     let text = allText(mm.element);
+    // RE-BASELINED Step357b: held-entry copy + money strip
+    // (ENTRY/POT/WINNER GETS after fee) on the search card.
     check("searching: radar, me, ghost opponent, venue card",
         has(mm.element, "radar") && text.includes("Me") &&
         text.includes("Rating 1,400") &&
         text.includes("LONDON") &&
         text.includes("Rating plays no part") &&
-        text.includes("Your entry is held while you search") &&
+        text.includes("Your 1 USDT is held while you wait") &&
+        text.includes("comes back in full") &&
+        text.includes("WINNER GETS") &&
+        text.includes("1.80 USDT") &&
+        text.includes("after the 10% fee") &&
         !text.includes("Nothing is charged"));
     mm.setOpponent("Opp***1", 1420, 1400);
     mm.setFound(true);
@@ -221,10 +232,12 @@ section("B6 wallet");
         dep && dep.disabled !== true &&
         dep.attributes["data-design-only"] === "true" &&
         (dep.listeners.click || []).length === 1);
+    // RE-BASELINED Step357b: limits row sub-line copy.
     check("limits row + history filter segments",
         text.includes("Limits and time check") &&
-        text.includes("Set a limit") &&
-        text.includes("Matches") && text.includes("Top-ups"));
+        text.includes("Deposit limit, reminders, take a break") &&
+        text.includes("Matches") && text.includes("Top-ups") &&
+        text.includes("Shop"));
     panel._txButtons.Shop.click();
     const filtered = allText(panel.element);
     check("Shop filter keeps purchases, drops match rows",
@@ -279,10 +292,14 @@ section("B7 shop");
     check("tabs Cues/Skins/Badges/Avatars + deposit soon banner",
         ["Cues", "Skins", "Badges", "Avatars", "DEPOSIT SOON"]
             .every((t) => text.includes(t)));
+    // RE-BASELINED Step357b: equipped cue reads IN USE
+    // under YOURS; buyable cue carries its price.
     check("cues pane: equipped hero + real cue cards",
-        text.includes("Equipped") &&
+        text.includes("YOURS") &&
+        text.includes("IN USE") &&
         text.includes("Arena Classic") &&
-        text.includes("Midnight"));
+        text.includes("Midnight") &&
+        text.includes("1 USDT"));
     check("skins pane: real board design with price",
         text.includes("Neon Board") && text.includes("2 USDT"));
     check("badges pane: earned copy, owned + locked badges",
@@ -374,9 +391,14 @@ section("B9 leaderboard");
         text.includes("This week") &&
         text.includes("Points are the rating you gained this week.") &&
         has(view.element, "p3d-board__list"));
-    check("my-rank pinned bar",
+    // RE-BASELINED Step357b (Step357 dedupe): pinned bar
+    // labelled You at position 4, list does not repeat me.
+    check("my-rank pinned bar, not duplicated in list",
         Boolean(view.youEl) &&
-        allText(view.youEl).includes("You · Player4"));
+        allText(view.youEl).includes("You") &&
+        allText(view.youEl).includes("4") &&
+        !findByClass(view.element, "p3d-board__list")
+            .some((l) => allText(l).includes("Player4")));
     await view.setMode("winnings");
     text = allText(view.element);
     check("total won tab: explainer + whole-USDT totals",

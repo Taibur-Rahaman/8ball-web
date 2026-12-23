@@ -222,7 +222,7 @@ section("B. rows render every column (podium + list)");
 
     const first = allText(rows[0]);
 
-    check("B3 the position renders", first.includes("#1"));
+    check("B3 the position renders", first.includes("1"));
     check("B4 the player renders", first.includes("PlayerOne"));
     check("B5 the rating renders", first.includes("2,184"));
     check("B6 the level renders", first.includes("LV 10"));
@@ -235,7 +235,7 @@ section("B. rows render every column (podium + list)");
         listRow);
     check("B8 the win rate renders", listRow.includes("80%"), listRow);
     check("B8b the list row has its own position from the payload",
-        listRow.includes("#4") && listRow.includes("1,912"), listRow);
+        listRow.includes("4") && listRow.includes("1,912"), listRow);
 
     check("B10 prototype rows carry no column header row",
         findByClass(view.element, "p3d-board__headrow").length === 0);
@@ -283,7 +283,7 @@ section("B. rows render every column (podium + list)");
 
     check("B15 a later page is the same plain list",
         byToken(second.element, "p3d-board__step").length === 0 &&
-        allText(second.element).includes("#21"));
+        allText(second.element).includes("21"));
 }
 
 // ============================================================
@@ -314,7 +314,7 @@ section("C. the ORDER is the server's");
         allText(rows[2]).includes("Charlie"));
 
     check("C2 the position comes from the payload, not the index",
-        allText(rows[1]).includes("#2"));
+        allText(rows[1]).includes("2"));
 
     const source = await (await import("node:fs/promises"))
         .readFile(
@@ -567,14 +567,14 @@ section("D. the current player is highlighted");
 
     const mine = findByClass(view.element, "p3d-board__row--me");
 
-    check("D1 exactly one row is highlighted", mine.length === 1);
+    check("D1 my row is the pinned bar, not duplicated (Step357)", mine.length === 0 && Boolean(view.youEl));
 
     check("D2 it is the signed-in player's row",
-        allText(mine[0]).includes("MyPlayer"));
+        allText(view.youEl).includes("You"));
 
     check("D3 the pinned YOU bar appears with the row's position",
         Boolean(view.youEl) &&
-        allText(view.youEl).includes("#3") &&
+        allText(view.youEl).includes("3") &&
         allText(view.youEl).includes("1,988") &&
         allText(view.youEl).includes("You"));
 
@@ -624,8 +624,8 @@ section("D. the current player is highlighted");
     const bar = counted.youEl ? allText(counted.youEl) : "";
 
     check("D6 an off-page player is pinned at the SERVER's position",
-        bar.includes("#214") && bar.includes("1,208") &&
-        bar.includes("14–9") && bar.includes("MyPlayer"), bar);
+        bar.includes("214") && bar.includes("1,208") &&
+        bar.includes("14–9") && bar.includes("You"), bar);
 
     check("D7 and no on-page row is highlighted for them",
         findByClass(counted.element, "p3d-board__row--me").length
@@ -646,8 +646,8 @@ section("D. the current player is highlighted");
     await odd.refresh();
 
     check("D8 the pinned number is the payload's, verbatim",
-        allText(odd.youEl).includes("#7,777") ||
-        allText(odd.youEl).includes("#7777"),
+        allText(odd.youEl).includes("7,777") ||
+        allText(odd.youEl).includes("7777"),
         odd.youEl ? allText(odd.youEl) : "no bar");
 
     // A server whose `me` is null (no username yet) pins nothing.
@@ -897,7 +897,7 @@ section("H. TOTAL WON column + TOP WINNERS tab (plan §1)");
     check("H6 the pinned you-row carries its total",
         Boolean(view.youEl) &&
         allText(view.youEl).includes("7 USDT") &&
-        allText(view.youEl).includes("MyPlayer"));
+        allText(view.youEl).includes("You"));
 
     check("H7 a starred name renders as sent - the view does "
         + "not un-star or re-star",

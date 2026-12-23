@@ -110,9 +110,13 @@ console.log("D. earned cues in the shop");
     const shop = new CueShop({ document: makeDocument(), cuesClient: client, client });
     await shop.refresh();
     const text = allText(shop.element);
-    check("D4 an earned cue the player has says Earned, never Free", text.includes("Earned") && shop.skins.find((s) => s.id === "streak-7").earned.needs === 7);
+    // RE-BASELINED Step357b: owned earned cue reads Owned
+    // under EARNED, NEVER SOLD - never Free, no price.
+    check("D4 an earned cue the player has says Owned, never Free", text.includes("EARNED, NEVER SOLD") && text.includes("Seven Day") && text.includes("Owned") && !/\bFree\b/.test(text) && shop.skins.find((s) => s.id === "streak-7").earned.needs === 7);
     check("D5 one they have not says how it is earned, and shows no price", text.includes("30-day streak") && text.includes("League top 3") && !/0 USDT/.test(text));
-    check("D6 its button is HOW, not BUY", shop.buttons["streak-30"] && shop.buttons["streak-30"].textContent === "HOW" && shop.buttons.neon.textContent === "BUY");
+    // RE-BASELINED Step357b: buyable cue button carries
+    // its price (3 USDT), earned cues carry HOW only.
+    check("D6 its button is HOW, not a price", shop.buttons["streak-30"] && shop.buttons["streak-30"].textContent === "HOW" && shop.buttons["league-medal"].textContent === "HOW" && shop.buttons.neon.textContent === "3 USDT");
     await shop.press("streak-30");
     await shop.press("streak-30");
     check("D7 tapping HOW, even twice, buys nothing and says how", calls.length === 0 && /Come in 30 days in a row/.test(shop.message));

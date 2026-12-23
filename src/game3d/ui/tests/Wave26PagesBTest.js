@@ -47,8 +47,9 @@ console.log("\nWAVE 26 PAGES B\n");
     });
     check("B17 root is px ly pg",
         view.element.className.includes("px ly pg"));
-    check("B17 Game/Sound/Privacy cards",
-        ["Game", "Sound", "Privacy"].every(
+    // RE-BASELINED Step357b: first card is "At the table".
+    check("B17 At-the-table/Sound/Privacy cards",
+        ["At the table", "Sound", "Device", "Privacy"].every(
             (t) => allText(view.element).includes(t)));
     check("B17 wallet pill shows supplied values",
         allText(view.element).includes("12.50 USDT"));
@@ -60,10 +61,12 @@ console.log("\nWAVE 26 PAGES B\n");
 
 // B16 Mail: categories + tab filter + detail/open.
 {
+    // RE-BASELINED Step357b: tabs are All/Matches/Wallet/
+    // Friends; unknown kinds still fall back to all.
     check("B16 mailCategory mapping",
-        mailCategory("SEASON_REWARD") === "rewards" &&
-        mailCategory("FRIEND_REQUEST") === "social" &&
-        mailCategory("YOUR_TURN") === "events" &&
+        mailCategory("SEASON_REWARD") === "wallet" &&
+        mailCategory("FRIEND_REQUEST") === "friends" &&
+        mailCategory("YOUR_TURN") === "matches" &&
         mailCategory("OTHER") === "all");
     const nav = [];
     const items = [
@@ -84,13 +87,20 @@ console.log("\nWAVE 26 PAGES B\n");
         document: makeDocument()
     });
     await view.refresh();
-    check("B16 tabs All/Rewards/Social/Events",
-        ["All", "Rewards", "Social", "Events"].every(
-            (t) => buttons(view.element, t).length > 0));
-    view.tabButtons.rewards.click();
-    check("B16 rewards filter hides social row",
+    check("B16 tabs All/Matches/Wallet/Friends",
+        ["All", "Matches", "Wallet", "Friends"].every(
+            (t) => buttons(view.element, t).length > 0) &&
+        Object.keys(view.tabButtons).sort().join() ===
+            "all,friends,matches,wallet");
+    view.tabButtons.wallet.click();
+    check("B16 wallet filter hides friends row",
+        view.tab === "wallet" &&
         allText(view.element).includes("Reward") &&
         !allText(view.element).includes("Mina added you"));
+    view.tabButtons.friends.click();
+    check("B16 friends filter hides wallet row",
+        view.tab === "friends" &&
+        allText(view.element).includes("Mina added you"));
 }
 
 // B14 Challenges: Open/Mine, king empty honest, filters.

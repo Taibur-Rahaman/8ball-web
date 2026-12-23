@@ -893,8 +893,12 @@ section("F. ReplaysView render + flows + no money data");
         text.includes("Shot 2 · PlayerTwo · no pot") &&
         text.includes("Shot 3 · PlayerOne · potted 8 · match over"));
 
+    // RE-BASELINED Step357b: counter is SHOT n OF m in the
+    // player bar; scrub aria-label keeps Shot n of m.
     check("F4 the first shot is current, with a step counter",
-        text.includes("Shot 1 of 3") &&
+        text.includes("SHOT 1 OF 3") &&
+        findByClass(view.element, "p3d-replays__shotcount")
+            .some((n) => n.textContent === "SHOT 1 OF 3") &&
         findByClass(view.element, "p3d-replays__shot--current").length === 1);
 
     check("F5 no stake, payout or hidden-point figure is rendered",
@@ -906,11 +910,13 @@ section("F. ReplaysView render + flows + no money data");
     buttonNamed(view.element, "NEXT SHOT").click();
     check("F6 stepping forward moves the current shot",
         view.currentShot === 1 &&
-        allText(view.element).includes("Shot 2 of 3"));
+        allText(view.element).includes("SHOT 2 OF 3") &&
+        findByClass(view.element, "p3d-replays__shot--current").length === 1);
     buttonNamed(view.element, "PREV SHOT").click();
     check("F7 stepping back moves it back",
         view.currentShot === 0 &&
-        allText(view.element).includes("Shot 1 of 3"));
+        allText(view.element).includes("SHOT 1 OF 3") &&
+        findByClass(view.element, "p3d-replays__shot--current").length === 1);
 
     // Slow-mo.
     await view.slowMoLastShot();

@@ -53,12 +53,21 @@ console.log("B. WEEKLY LEAGUE first, switching both ways");
     check("B2 the tab and the eyebrow say which table this is", v.tabEls.week.className.includes("--current") && !v.tabEls.rating.className.includes("--current") && text.includes("Points are the rating you gained this week."));
     check("B3 rows show rating and the week's gain (FinalRanks)", text.includes("+48") && text.includes("1,248"));
     check("B4 the list shows signed points and the week's W-L", text.includes("-22") && text.includes("0–2"));
-    check("B5 when it ends, in the server's week", text.includes("Week ends in 4d 12h") && text.includes("Monday 00:00 UTC"));
+    // RE-BASELINED Step357b (Step353 batch3 compaction):
+    // the reset moment is printed once, as the countdown
+    // from the server weekEnd - no Monday/RESETS repeats.
+    check("B5 when it ends, in the server's week, said once", text.includes("Week ends in 4d 12h") && text.split("Week ends").length === 2 && !text.includes("RESETS"));
     check("B6 what the top places earn, as a look only", text.includes("The top 3 with 3 or more matches earn the League Medal cue."));
     check("B7 last week's leaders, by name and points", text.includes("Last week: 1. Zed +60 · 2. Yan +44"));
-    check("B8 my own line is pinned", v.youEl !== null && allText(v.youEl).includes("You · Me") && allText(v.youEl).includes("-16"));
+    // RE-BASELINED Step357b (Step357 pinned-You dedupe):
+    // pinned bar labelled "You" with my position/points,
+    // and my row is not duplicated in the list.
+    check("B8 my own line is pinned, not duplicated in list", v.youEl !== null && allText(v.youEl).includes("You") && allText(v.youEl).includes("-16") && allText(v.youEl).includes("4") && !findByClass(v.element, "p3d-board__list").some((l) => allText(l).includes("Me")));
     check("B9 no pager: the league is one page", findByClass(v.element, "p3d-board__pager").length === 0);
-    check("B10 no USDT anywhere on the league tab", !/USDT|\$/.test(text));
+    // RE-BASELINED Step357b: the page top bar carries the
+    // balance pill (USDT); the league body itself - rows,
+    // note, pinned bar - still carries no money figure.
+    check("B10 no USDT in the league body (top-bar pill only)", !/USDT|\$/.test(allText(v.bodyEl) + allText(v.youEl)) && (text.match(/USDT/g) || []).length === 1);
     await v.tabEls.rating.listeners.click[0]();
     await v._pending; await Promise.resolve();
     check("B11 one tap asks the server for the ladder", calls.ladder === 1 && v.mode === "rating" && allText(v.element).includes("1,900") && !allText(v.element).includes("Week ends in") && findByClass(v.element, "p3d-board__pager").length === 1);

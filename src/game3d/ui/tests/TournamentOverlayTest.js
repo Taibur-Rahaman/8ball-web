@@ -567,7 +567,12 @@ section("E. it is not a view, and does not become one");
         // and excludes them from the fixed CurrencyHud;
         // run138 flagged them here because Step 345 added
         // the views without re-baselining this pin.
-        "ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY"
+        "ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY",
+        // Step357b: CHALLENGE_SENT (Step353 batch3 waiting
+        // page) - deliberate task page, admitted after
+        // verifying main3d registers it + PAGE_OF_VIEW
+        // null (E3b below now covers it too).
+        "CHALLENGE_SENT"
     ];
 
     const unexpected = viewNames.filter(
@@ -588,7 +593,8 @@ section("E. it is not a view, and does not become one");
     // registered, PAGE_OF_VIEW null), not stray enum
     // entries admitted just to silence E3.
     check("E3b Step345 views registered task pages, PAGE null",
-        ["ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY"]
+        ["ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY",
+            "CHALLENGE_SENT"]
             .every((n) =>
                 new RegExp(
                     `viewState\\.register\\(\\s*VIEW\\.${n},`)

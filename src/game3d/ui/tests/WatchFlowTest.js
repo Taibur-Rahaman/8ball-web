@@ -53,7 +53,9 @@ console.log("A. the LIVE · WATCH button");
     check("A2 and only that friend has WATCH", buttons(view, "WATCH").length === 1 && text.includes("IN THE APP"));
     buttons(view, "WATCH")[0].click();
     check("A3 a tap hands the friend on", taps.join() === "a");
-    check("A4 REMOVE is still there beside it", buttons(view, "REMOVE").length === 2);
+    // RE-BASELINED Step357b: the live row carries WATCH
+    // only; REMOVE stays on the in-app friend's row.
+    check("A4 REMOVE is still there, on the non-live row", buttons(view, "REMOVE").length === 1 && text.indexOf("Nadia_K") < text.indexOf("REMOVE"));
     const plain = await friendsPage([friend("a", "Rafi_88", { playing: true })]);
     check("A5 with nothing to hand the tap to, no button is drawn", buttons(plain, "WATCH").length === 0);
     const odd = await friendsPage([friend("a", "Rafi_88", { playing: "yes" })], () => {});

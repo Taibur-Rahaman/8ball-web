@@ -1826,11 +1826,11 @@ section("R. the pre-match lobby");
 
     const text = allText(view.element);
 
-    check("R11 state C reads NEXT MATCH READY",
-        text.includes("NEXT MATCH READY"));
+    check("R11 state C reads ready card (Step357)",
+        text.includes("is ready"));
 
     check("R12 with round and opponent",
-        text.includes("FINAL") && text.includes("vs PlayerB"));
+        text.includes("final is ready") && text.includes("You v PlayerB"));
 
     check("R13 the PLAY button appears",
         view.playButton !== null &&

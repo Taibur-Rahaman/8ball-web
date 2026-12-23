@@ -106,12 +106,18 @@ section("A. result B5 tabs + amount show/hide");
         text.includes("Win card") &&
         text.includes("Share card") &&
         !text.includes("Lose card"));
-    // RE-BASELINED 2026-12-20 (batch C FinalWin settle
-    // labels: Your entry / Fee, 10% / You get).
+    // RE-BASELINED Step357b: YOU GET card with exact
+    // server arithmetic - pot 20.00 (2x10.00), fee -2.00,
+    // entry -10.00, payout 18.00, up +8.00.
     check("A3 settlement rows carry server figures",
+        text.includes("YOU GET") &&
+        text.includes("18.00 USDT") &&
+        text.includes("Pot, two entries of 10.00") &&
+        text.includes("20.00") &&
+        text.includes("Fee, 10%") && text.includes("-2.00") &&
         text.includes("Your entry") &&
-        text.includes("Fee, 10%") &&
-        text.includes("You get"));
+        text.includes("-10.00") &&
+        text.includes("+8.00 USDT"));
     check("A4 share preview shows the won amount",
         view.shareAmountEl.textContent.includes("18"));
     view.showAmountSwitch.click();

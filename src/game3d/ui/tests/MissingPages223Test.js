@@ -80,8 +80,13 @@ console.log("A. daily spin is honest SOON, hourly/win-box inside");
         allText(b).includes("SOON"));
     check("A4 every SOON action disabled",
         soon.length === 3 && soon.every((b) => b.disabled));
+    // RE-BASELINED Step357b: balance row uses formatUsdt
+    // default trim (12.4 USDT; fixed2 is opt-in design
+    // rows only) - still the server figure, labelled.
     check("A5 real balance shown",
-        text.includes("12.40 USDT"), text.slice(0, 300));
+        text.includes("Your balance") &&
+        text.includes("12.4 USDT") &&
+        view.balanceUnits === 12_400_000, text.slice(0, 300));
     check("A6 branding slotUrl images",
         slots(view.element).includes("spin-wheel-face") &&
         slots(view.element).includes("spin-wheel-frame") &&
@@ -168,7 +173,7 @@ console.log("C. incoming challenge: real money maths, real actions");
     const text = allText(view.element);
     check("C4 page shows venue/ratings/money/balance/countdown",
         text.includes("Rafi_88") && text.includes("1187") &&
-        text.includes("1234") && text.includes("1.80 USDT") &&
+        text.includes("1234") && text.includes("1.8 USDT") &&
         text.includes("12.40 USDT") &&
         text.includes("left to answer"), text.slice(0, 400));
     const accept = buttons(view.element).find((b) =>
