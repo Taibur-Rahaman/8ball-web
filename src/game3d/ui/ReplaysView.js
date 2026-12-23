@@ -354,6 +354,40 @@ const CSS = `
 .px.p3d-replays .p3d-replays__rebuilt{font-size:12.5px;color:#A9B2A2;margin-top:8px}
 .px.p3d-replays .p3d-replays__empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:28px 18px;border:1px solid #283528;border-radius:16px;background:#0d120d}
 .px.p3d-replays .p3d-replays__empty-disc{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#141b11;border:1px solid #283528;color:#C6FF5A;font:italic 800 22px/1 "Barlow Condensed",sans-serif}
+/* Step355C (FinalReplayP/L + list): back left, eyebrow
+   one line, arena generic __row paint overridden (it
+   drew a wide dark bar around WATCH/PREV/NEXT), list
+   summary + WATCH on one row, player shot rows 44px,
+   transport buttons equal width. No fake player cards/
+   clock/speed/sound: payload does not carry them. */
+.px.p3d-replays .p3d-replays__head{justify-content:flex-start}
+.px.p3d-replays .p3d-replays__eyebrow{white-space:nowrap;
+ font-size:10px;letter-spacing:.12em}
+.px.p3d-replays .p3d-replays__title{font-size:30px}
+.px.p3d-replays .p3d-replays__row{background:none;
+ background-image:none;border:0;border-radius:0;
+ box-shadow:none}
+.px.p3d-replays .p3d-replays__match{display:flex;
+ align-items:center;gap:10px;min-height:56px}
+.px.p3d-replays .p3d-replays__match
+ .p3d-replays__line{flex:1;min-width:0}
+.px.p3d-replays .p3d-replays__match .p3d-replays__row{
+ margin-top:0;flex:none;flex-wrap:nowrap}
+.px.p3d-replays .p3d-replays__match .p3d-btn{
+ min-height:44px;padding:0 14px}
+.px.p3d-replays .p3d-replays__shotline{min-height:44px;
+ display:flex;align-items:center;padding:6px 14px;
+ margin-top:6px}
+.px.p3d-replays .p3d-replays__transport{flex-wrap:nowrap}
+.px.p3d-replays .p3d-replays__transport .p3d-btn{
+ flex:1;min-height:50px}
+.px.p3d-replays .p3d-replays__row .p3d-replays__input{
+ min-height:48px}
+@media (max-width:560px){
+ .px.p3d-replays .p3d-replays__match{flex-wrap:nowrap}
+ .px.p3d-replays .p3d-replays__match
+  .p3d-replays__line{font-size:13px;line-height:1.35}
+}
 `;
 
 function ensureStyle(doc) {
@@ -657,7 +691,7 @@ export default class ReplaysView {
             this._goBack();
         });
 
-        head.append(titles, this.backButton);
+        head.append(this.backButton, titles);
 
         this.bodyEl = el("div", "p3d-replays__body");
         this.statusEl = el("div", "p3d-replays__status");
@@ -1669,7 +1703,7 @@ export default class ReplaysView {
             }
         }
 
-        if (!this.sharedMode) {
+        if (!this.sharedMode && !this.replay) {
             // ---- your matches (the list is the entry point) ----
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__section", "YOUR MATCHES"));
@@ -1692,7 +1726,8 @@ export default class ReplaysView {
                 this.bodyEl.appendChild(empty);
             } else {
                 for (const summary of this.matches) {
-                    const node = el("div", "p3d-replays__shot");
+                    const node = el("div",
+                        "p3d-replays__shot p3d-replays__match");
                     node.appendChild(
                         el("div", "p3d-replays__line",
                             matchSummaryLine(summary)));
@@ -1846,7 +1881,8 @@ export default class ReplaysView {
                 el("div", "p3d-replays__line p3d-replays__dim",
                     "This match has no recorded shots."));
         } else {
-            const stepRow = el("div", "p3d-replays__row");
+            const stepRow = el("div",
+                "p3d-replays__row p3d-replays__transport");
             const prev = el("button", "p3d-btn", "◀ PREV SHOT");
             prev.type = "button";
             prev.disabled = this.currentShot <= 0 ||
@@ -1940,7 +1976,7 @@ export default class ReplaysView {
             for (let i = 0; i < shots.length; i += 1) {
                 const shot = shots[i];
                 const node = el("div",
-                    "p3d-replays__shot" +
+                    "p3d-replays__shot p3d-replays__shotline" +
                     (i === this.currentShot
                         ? " p3d-replays__shot--current" : ""),
                     shotLine(shot, (id) => this._nameOf(id)));

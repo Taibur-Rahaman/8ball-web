@@ -136,26 +136,26 @@ section("A. the confirmation shows the SERVER's figures");
         dialog.isOpen() === true);
 
     check("A3 it names the tournament",
-        text.includes("GOLD CUP"));
+        text.includes("Gold Cup") && text.includes("JOIN THIS KNOCKOUT?"));
 
     check("A4 it shows the entry fee",
-        text.includes("ENTRY FEE") && text.includes("10"));
+        text.includes("Entry, held now") && text.includes("10.00 USDT"));
 
     check("A5 it shows the prize pool the server stated",
-        text.includes("PRIZE POOL") && text.includes("160"));
+        text.includes("Winner of the knockout gets") && text.includes("160.00 USDT"));
 
     check("A6 it shows the player count",
-        text.includes("12 / 16"));
+        text.includes("12 of 16 taken"));
 
     check("A7 it shows the wallet balance",
-        text.includes("YOUR BALANCE") && text.includes("25"));
+        text.includes("Your balance") && text.includes("25"));
 
     check("A8 and what remains after entry",
-        text.includes("AFTER ENTRY") && text.includes("15"),
+        text.includes("After entry") && text.includes("15.00 USDT"),
         text.slice(0, 400));
 
     check("A9 both actions are offered",
-        text.includes("CANCEL") && text.includes("CONFIRM JOIN"));
+        text.includes("NOT NOW") && text.includes("JOIN · HOLD 10 USDT"));
 }
 
 {
@@ -633,7 +633,7 @@ section("H. dismissing");
         dialog.element.className);
 
     check("H5 and one confirm button",
-        (allText(dialog.element).split("CONFIRM JOIN").length - 1)
+        (allText(dialog.element).split("JOIN · HOLD").length - 1)
         === 1);
 
     check("H6 reopening clears a previous error",

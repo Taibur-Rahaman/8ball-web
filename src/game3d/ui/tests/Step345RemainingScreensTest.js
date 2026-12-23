@@ -244,8 +244,8 @@ check("accepts() still refuses void payloads",
             reason: "BOTH_PLAYERS_ABANDONED",
             entryReturnedUnits: 1000000, platformFee: 0,
             balanceUnits: 12400000 }) === true &&
-        allText(view.element).includes("Returned, 1 USDT") &&
-        allText(view.element).includes("12.4 USDT"));
+        allText(view.element).includes("Returned, 1.00 USDT") &&
+        allText(view.element).includes("12.40 USDT"));
     check("showVoid refuses no-match payload",
         view.showVoid({}) === false);
     check("main wires seated void to card",
@@ -258,16 +258,16 @@ check("accepts() still refuses void payloads",
         view.applyVoidDetail({ matchId: "m2",
             entryReturnedUnits: 1000000,
             balanceUnits: 12400000 }) === true &&
-        allText(view.element).includes("Returned, 1 USDT") &&
-        allText(view.element).includes("12.4 USDT"));
+        allText(view.element).includes("Returned, 1.00 USDT") &&
+        allText(view.element).includes("12.40 USDT"));
     check("detail before void merges into the card",
         view.applyVoidDetail({ matchId: "m3",
             entryReturnedUnits: 2000000,
             balanceUnits: 3000000 }) === false &&
         view.showVoid({ matchId: "m3",
             reason: "BOTH_PLAYERS_ABANDONED" }) === true &&
-        allText(view.element).includes("Returned, 2 USDT") &&
-        allText(view.element).includes("3 USDT"));
+        allText(view.element).includes("Returned, 2.00 USDT") &&
+        allText(view.element).includes("3.00 USDT"));
     check("foreign-match detail never paints this card",
         view.applyVoidDetail({ matchId: "other",
             entryReturnedUnits: 9000000,

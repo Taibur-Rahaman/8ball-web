@@ -397,6 +397,80 @@ const CSS = `
  .ms-screen-avatarbuy .ms-actions .ms-btn{height:52px;
   min-height:52px}
 }
+/* Step355C (FinalAvatarBuyP/L): sheet-over-shop look on
+   the full page (routing unchanged, escalation stands):
+   dim page, wrap is the sheet anchored to the bottom in
+   portrait with a grab handle, centred card in L/W;
+   compact hero row; facts 13.5px rows; BUY.SOON gold
+   like design BUY (disabled, no price invented). */
+.ms-screen-avatarbuy{background:rgba(2,3,2,.72);
+ display:flex;flex-direction:column;justify-content:flex-end}
+.ms-screen-avatarbuy .ms-wrap{width:100%;max-width:640px;
+ margin:0 auto;background:linear-gradient(180deg,#161f16,#0d120d);
+ border:1px solid #283528;border-bottom:0;
+ border-radius:20px 20px 0 0;padding:10px 16px 18px;
+ position:relative}
+.ms-screen-avatarbuy .ms-wrap::before{content:"";
+ width:44px;height:5px;border-radius:3px;background:#3a4a3a;
+ margin:2px auto 4px}
+.ms-screen-avatarbuy .ms-head .ms-kicker{display:none}
+.ms-screen-avatarbuy .ms-title{font-size:22px}
+.ms-screen-avatarbuy .ms-wrap>.ms-sub{display:none}
+.ms-screen-avatarbuy .ms-back{min-height:40px;
+ padding:0 12px}
+.ms-screen-avatarbuy .ms-grid{display:flex;
+ flex-direction:column;gap:10px}
+.ms-avatarbuy-hero{flex-direction:row;align-items:center;
+ gap:14px;padding:12px 14px}
+.ms-screen-avatarbuy .ms-avatar-hero{padding:0;flex:none}
+.ms-page.ms-screen-avatarbuy .ms-avatar-hero .avw{
+ width:72px;height:72px;border:2px solid rgba(247,210,80,.65);
+ border-radius:50%}
+.ms-avatarbuy-words{display:flex;flex-direction:column;
+ gap:3px;align-items:flex-start;min-width:0}
+.ms-avatarbuy-name{font:800 24px/1.05 "Barlow",sans-serif;
+ color:#eef1e8}
+.ms-avatarbuy-sub{font-size:13px;color:#a9b2a2}
+.ms-screen-avatarbuy .ms-row{min-height:38px;
+ align-items:center}
+.ms-screen-avatarbuy .ms-label{font-size:13.5px}
+.ms-screen-avatarbuy .ms-value{font:700 13.5px "Barlow",
+ sans-serif;letter-spacing:0}
+.ms-btn--gold{background:linear-gradient(180deg,#ffe27a,#f7d250);
+ color:#141005;border-color:#f7d250}
+.ms-screen-avatarbuy .ms-btn[disabled]{opacity:.75}
+@media (min-width:700px){
+ .ms-screen-avatarbuy{justify-content:center;padding:16px;
+  box-sizing:border-box}
+ .ms-screen-avatarbuy .ms-wrap{border-bottom:1px solid #283528;
+  border-radius:20px;max-height:calc(100dvh - 32px);
+  overflow-y:auto}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-avatarbuy .ms-wrap{display:flex;
+  flex-direction:column;max-width:760px}
+ .ms-screen-avatarbuy .ms-grid{display:grid;
+  grid-template-columns:1fr 1fr;align-items:start}
+ .ms-screen-avatarbuy .ms-actions{grid-column:auto}
+ .ms-page.ms-screen-avatarbuy .ms-avatar-hero .avw{
+  width:60px;height:60px}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-avatarbuy .ms-wrap{display:grid;
+  grid-template-columns:1fr 1.25fr;gap:8px 12px;
+  align-items:start;padding:8px 14px 12px}
+ .ms-screen-avatarbuy .ms-wrap::before{grid-column:1/-1}
+ .ms-screen-avatarbuy .ms-head{grid-column:1/-1;
+  margin:0}
+ .ms-screen-avatarbuy .ms-grid{display:contents}
+ .ms-screen-avatarbuy .ms-avatarbuy-hero{grid-column:1}
+ .ms-screen-avatarbuy .ms-grid>.ms-card:not(.ms-avatarbuy-hero){
+  grid-column:2;grid-row:3/span 2}
+ .ms-screen-avatarbuy .ms-actions{grid-column:1;
+  grid-template-columns:1fr 1.4fr}
+ .ms-screen-avatarbuy .ms-row{min-height:32px}
+ .ms-screen-avatarbuy .ms-title{font-size:20px}
+}
 
 /* Step353 batch6 (FinalLossP/L): centred pill/title, dark
    option cards, footer card with inline SET A LIMIT. */
@@ -482,6 +556,47 @@ const CSS = `
  .ms-screen-loss .ms-loss-option{min-height:76px}
  .ms-loss-foot{grid-area:foot}
  .ms-screen-loss .ms-loss-option{min-height:76px}
+}
+
+/* Step355A playflow round2 (FinalLoungeP/L): title at
+   design y66, seats as hero (no card chrome, 88px discs),
+   waiting line under seats, rules card, preset chips +
+   CTAs pinned to the foot (was ~180px empty below).
+   Masking kept, no SEND AGAIN invented. */
+.ms-screen-lounge .ms-wrap{min-height:100dvh;padding:14px 16px 16px;gap:10px}
+.ms-screen-lounge .ms-head{margin-top:52px}
+.ms-screen-lounge .ms-head .ms-back{top:-52px;width:46px;height:46px;
+ min-height:46px;padding:0}
+.ms-screen-lounge .ms-lounge-waiting{order:3}
+.ms-screen-lounge .ms-grid{order:2;display:flex;flex-direction:column;gap:12px}
+.ms-screen-lounge .ms-card--lime{background:none;border:0;padding:6px 0 0}
+.ms-screen-lounge .ms-seat .avw{width:88px!important;height:88px!important}
+.ms-screen-lounge .ms-seats{gap:28px;padding:0}
+.ms-screen-lounge .ms-count{font-size:20px}
+.ms-screen-lounge .ms-lounge-hello{order:4;margin-top:auto;align-items:center}
+.ms-screen-lounge .ms-lounge-chips{justify-content:center}
+.ms-screen-lounge .ms-actions{order:5;flex-direction:row;gap:8px;
+ position:static}
+.ms-screen-lounge .ms-actions .ms-btn{flex:1 1 0;min-height:48px}
+.ms-screen-lounge .ms-status{order:6}
+/* Step355A round2b: waiting line between seats and rules. */
+.ms-screen-lounge .ms-grid{display:contents}
+.ms-screen-lounge .ms-grid>.ms-card--lime{order:2}
+.ms-screen-lounge .ms-grid>.ms-card:not(.ms-card--lime){order:4}
+.ms-screen-lounge .ms-lounge-hello{order:5}
+.ms-screen-lounge .ms-actions{order:6}
+
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-lounge .ms-wrap{max-width:none;padding:12px 16px;gap:8px}
+ .ms-screen-lounge .ms-head{margin-top:40px}
+ .ms-screen-lounge .ms-head .ms-back{top:-40px;width:42px;height:42px;min-height:42px}
+ .ms-screen-lounge .ms-title{font-size:28px}
+ .ms-screen-lounge .ms-grid{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+ .ms-screen-lounge .ms-seat .avw{width:64px!important;height:64px!important}
+ .ms-screen-lounge .ms-lounge-hello{margin-top:0}
+}
+@media (min-width:1100px){
+ .ms-screen-lounge .ms-wrap{max-width:980px}
 }
 
 `;

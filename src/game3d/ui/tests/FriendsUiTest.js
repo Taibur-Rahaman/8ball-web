@@ -142,8 +142,12 @@ section("A. the friends screen: structure and honesty");
     // design's YOUR GAMES rows show the server's entry
     // figure and the challenge note names USDT - display
     // words only. Still no wallet/stake/match-start path.
+    // Step355B: the design topbar pill navigates to the
+    // wallet (onWallet callback only); still no stake,
+    // match-start or challenge-creation path in the screen.
     check("A5 no money path and no match start anywhere in the screen",
-        !/stake|wallet|onPlay|joinMatch|createChallenge/i.test(code));
+        !/stake|onPlay|joinMatch|createChallenge/i.test(code) &&
+        code.includes("onWallet"));
 
     check("A6 never writes innerHTML", !/innerHTML/.test(src));
 }

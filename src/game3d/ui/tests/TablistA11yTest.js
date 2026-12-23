@@ -213,19 +213,19 @@ const roving = (buttons, onIndex) => buttons.every((b, i) =>
         sel(view.tabButtons[view.tab]) === "true");
 }
 {
+    // Step355B: Muted & Blocked is the design full page -
+    // both sections in one scroll, no tabs to rove. The
+    // setTab/open(tab) API remains as a scroll target.
     const view = new MutedBlockedView({ doc: makeDocument(), host: makeNode("div") });
     view.open();
-    check("F5 muted/blocked body is the shared tabpanel",
-        view.body.getAttribute("role") === "tabpanel" &&
-        view.body.getAttribute("aria-labelledby") ===
-            view.tabButtons.muted.id &&
-        roving([view.tabButtons.muted, view.tabButtons.blocked], 0));
-    key(view.tabButtons.muted, "ArrowRight");
-    check("F6 muted/blocked arrow selects Blocked",
+    check("F5 muted/blocked renders both sections, no tablist",
+        Boolean(view.mutedSection) &&
+        Boolean(view.blockedSection) &&
+        !view.tabButtons);
+    view.setTab("blocked");
+    check("F6 muted/blocked setTab selects Blocked section",
         view.tab === "blocked" &&
-        view.body.getAttribute("aria-labelledby") ===
-            view.tabButtons.blocked.id &&
-        view.tabButtons.blocked.focused === true);
+        Boolean(view.blockedSection));
     view.close();
 }
 

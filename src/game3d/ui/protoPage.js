@@ -205,6 +205,59 @@ const SUPPLEMENT_CSS = `
     min-width: 0; }
 .px .ptitle .tb { margin-left: auto; }
 .px .ptitle .tg { margin-left: auto; }
+/* Step355B social topbar unification: hand-built pages
+   (Friends/Clubs/Notifications) build the same two rows
+   via protoTopBar() + .ptitle inside header.pt.pt--social.
+   The pill carries the design circled-plus (whole pill is
+   the one wallet button; the plus is decoration, never a
+   second dead control). Portrait tabs sit in .pst as the
+   design segmented bar; landscape tabs ride the title row. */
+.px .pt .wm { padding: 0 8px 0 12px; gap: 6px; }
+.px .pt .wm .am { display: flex; align-items: center;
+    gap: 6px; white-space: nowrap; }
+.px .pt .wm .am .i { width: 20px; height: 20px; flex: none; }
+.px .pt .wm .pplus { flex: none; width: 28px; height: 28px;
+    margin-left: 4px; border-radius: 50%;
+    border: 1.5px solid #8A7428; color: var(--go);
+    display: grid; place-items: center;
+    font: 700 18px/1 var(--fb); }
+.px .pt--social { flex: none; }
+.px .pt--social .ptitle > .h { text-transform: uppercase;
+    font-style: italic; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+.px .pst { padding: 0 16px 8px; box-sizing: border-box; }
+.px .pst .tb { display: flex; gap: 4px; padding: 4px;
+    border: 1px solid var(--ln); border-radius: 14px;
+    background: rgba(237,239,232,.04); }
+.px .pst .tb button { flex: 1 1 0; min-width: 0;
+    min-height: 40px; height: 40px; padding: 0 6px;
+    border: 0; border-radius: 10px; background: none;
+    color: var(--mu); font: 700 13.5px/1 var(--fb);
+    letter-spacing: .01em; text-transform: none;
+    white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; cursor: pointer; }
+.px .pst .tb button.on { background: var(--li);
+    color: #0A1205; }
+@media (orientation: landscape) and (max-height: 560px) {
+    .px .pst { display: none; }
+    .px .ptitle .tb { display: flex; gap: 4px; padding: 4px;
+        border: 1px solid var(--ln); border-radius: 14px;
+        background: rgba(237,239,232,.04); }
+    .px .ptitle .tb button { min-height: 36px; height: 36px;
+        padding: 0 12px; border: 0; border-radius: 10px;
+        background: none; color: var(--mu);
+        font: 700 13px/1 var(--fb); text-transform: none;
+        white-space: nowrap; cursor: pointer; }
+    .px .ptitle .tb button.on { background: var(--li);
+        color: #0A1205; }
+}
+@media (orientation: portrait) {
+    .px .pt--social .ptitle .tb { display: none; }
+}
+/* Hand-built back buttons carry only the sr label; draw
+   the chevron the arena sheet draws for .pt .bk. */
+.px .ptitle .bk:not(:has(svg))::before { content: "\u2039";
+    font: 800 28px/1 var(--fc); color: var(--tx); }
 /* Icon-only back: label stays for assistive tech and
    textContent pins, never painted. */
 .px .bk { width: 46px; height: 46px; min-height: 46px;
@@ -502,6 +555,84 @@ export function fmtNum(value) {
  * @returns {{root, body, backButton, tabEls, setTab,
  *   setBalances, walletButton}}
  */
+
+/**
+ * Step355B: the design top bar (8BALLX + gold balance pill
+ * + bell) as a standalone row for hand-built pages that do
+ * not use protoPage (Friends/Clubs/Notifications, chat full
+ * mode). No dead controls: the pill is a button only with
+ * onWallet, the bell exists only with onNotifications, the
+ * brand is plain text. Balance text is the server's figure
+ * handed in via setBalances; unknown stays "— USDT".
+ */
+export function protoTopBar(doc, options = {}) {
+    const { onWallet = null, onNotifications = null } = options;
+    ensureProtoTheme();
+    ensureProtoSupplement(doc);
+    const element = pel(doc, "div", "ptop");
+    const brand = pel(doc, "span", "pbrand");
+    brand.setAttribute("aria-hidden", "true");
+    brand.append(pel(doc, "span", null, "8BALL"),
+        pel(doc, "span", "pbrand-x", "X"));
+    element.append(brand, pel(doc, "span", "f1"));
+
+    const walletButton = pel(doc,
+        onWallet ? "button" : "span", "r wm");
+    if (onWallet) walletButton.type = "button";
+    setVar(walletButton, "--g", "1em");
+    if (onWallet) {
+        walletButton.setAttribute("aria-label", "Wallet");
+    }
+    const usdtAmount = pel(doc, "span", "am u");
+    const usdtText = pel(doc, "span", null, "\u2014 USDT");
+    usdtAmount.append(protoIcon(doc, "coin"), usdtText);
+    const coinsAmount = pel(doc, "span", "am");
+    const coinsText = pel(doc, "span", null, "\u2014");
+    coinsAmount.append(protoIcon(doc, "chip"), coinsText);
+    coinsAmount.style.display = "none";
+    coinsAmount.setAttribute?.("aria-hidden", "true");
+    const plus = pel(doc, "span", "pplus", "+");
+    plus.setAttribute("aria-hidden", "true");
+    walletButton.append(usdtAmount, coinsAmount, plus);
+    if (onWallet) {
+        walletButton.addEventListener("click", onWallet);
+    }
+    element.appendChild(walletButton);
+
+    let bellButton = null;
+    if (typeof onNotifications === "function") {
+        bellButton = pel(doc, "button", "pbell");
+        bellButton.type = "button";
+        bellButton.setAttribute("aria-label", "Notifications");
+        bellButton.innerHTML =
+            '<svg aria-hidden="true" viewBox="0 0 24 24" ' +
+            'fill="none" stroke="currentColor" ' +
+            'stroke-width="1.8" stroke-linecap="round" ' +
+            'stroke-linejoin="round"><path d="M18 8.5a6 6 ' +
+            '0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 ' +
+            '18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>' +
+            "</svg>";
+        bellButton.addEventListener("click", onNotifications);
+        element.appendChild(bellButton);
+    }
+
+    return {
+        element, brand, walletButton, bellButton,
+        usdtText, coinsText,
+        setBalances({ usdt = null, coins = null } = {}) {
+            if (typeof usdt === "string" && usdt) {
+                usdtText.textContent =
+                    /USDT\s*$/i.test(usdt) ? usdt : `${usdt} USDT`;
+            }
+            if (typeof coins === "string" && coins) {
+                coinsText.textContent = coins;
+            } else if (Number.isSafeInteger(coins)) {
+                coinsText.textContent = fmtNum(coins);
+            }
+        }
+    };
+}
+
 export function protoPage(doc, options = {}) {
     const {
         title = "",
@@ -527,12 +658,10 @@ export function protoPage(doc, options = {}) {
     // portrait too. Brand is plain text, not a button:
     // no home destination is wired into protoPage, and a
     // dead tappable logo would be a lie.
-    const topRow = pel(doc, "div", "ptop");
-    const brand = pel(doc, "span", "pbrand");
-    brand.setAttribute("aria-hidden", "true");
-    brand.append(pel(doc, "span", null, "8BALL"),
-        pel(doc, "span", "pbrand-x", "X"));
-    topRow.append(brand, pel(doc, "span", "f1"));
+    const topBarParts = protoTopBar(doc,
+        { onWallet, onNotifications });
+    const topRow = topBarParts.element;
+    const brand = topBarParts.brand;
 
     const titleRow = pel(doc, "div", "ptitle");
     const backButton = pel(doc, "button", "bk cut");
@@ -594,55 +723,10 @@ export function protoPage(doc, options = {}) {
     const headTabs = makeTabs();
     if (headTabs) titleRow.appendChild(headTabs);
 
-    // Wallet pill, top-right: USDT + Coins, the server's text.
-    // No wallet destination (e.g. the wallet page itself):
-    // a plain pill, never a dead button.
-    const walletButton = pel(doc,
-        onWallet ? "button" : "span", "r wm");
-    if (onWallet) walletButton.type = "button";
-    setVar(walletButton, "--g", "1em");
-    // Step 230 L4: aria-label on the no-destination <span>
-    // is ignored (generic role); label only the button.
-    if (onWallet) {
-        walletButton.setAttribute("aria-label", "Wallet");
-    }
-    const usdtAmount = pel(doc, "span", "am u");
-    const usdtText = pel(doc, "span", null, "—");
-    usdtAmount.append(protoIcon(doc, "coin"), usdtText);
-    const coinsAmount = pel(doc, "span", "am");
-    const coinsText = pel(doc, "span", null, "—");
-    coinsAmount.append(protoIcon(doc, "chip"), coinsText);
-    // Step 213: no coins anywhere in UI. The ledger/data
-    // path stays (setBalances still records it); the pill
-    // simply never shows. Top bar is USDT + lock/deposit.
-    coinsAmount.style.display = "none";
-    coinsAmount.setAttribute?.("aria-hidden", "true");
-    walletButton.append(usdtAmount, coinsAmount);
-    if (onWallet) {
-        walletButton.addEventListener("click", onWallet);
-    }
-    topRow.appendChild(walletButton);
-
-    // Bell -> Notifications (design top bar). Only with a
-    // real destination wired by the caller.
-    let bellButton = null;
-    if (typeof onNotifications === "function") {
-        bellButton = pel(doc, "button", "pbell");
-        bellButton.type = "button";
-        bellButton.setAttribute("aria-label",
-            "Notifications");
-        bellButton.innerHTML =
-            '<svg aria-hidden="true" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" ' +
-            'stroke-width="1.8" stroke-linecap="round" ' +
-            'stroke-linejoin="round"><path d="M18 8.5a6 6 ' +
-            '0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 ' +
-            '18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>' +
-            "</svg>";
-        bellButton.addEventListener("click",
-            onNotifications);
-        topRow.appendChild(bellButton);
-    }
+    const walletButton = topBarParts.walletButton;
+    const usdtText = topBarParts.usdtText;
+    const coinsText = topBarParts.coinsText;
+    const bellButton = topBarParts.bellButton;
 
     if (topBar !== false) head.appendChild(topRow);
     head.appendChild(titleRow);
@@ -688,15 +772,8 @@ export function protoPage(doc, options = {}) {
                 paintTab(b, on);
             });
         },
-        setBalances({ usdt = null, coins = null } = {}) {
-            if (typeof usdt === "string" && usdt) {
-                usdtText.textContent = usdt;
-            }
-            if (typeof coins === "string" && coins) {
-                coinsText.textContent = coins;
-            } else if (Number.isSafeInteger(coins)) {
-                coinsText.textContent = fmtNum(coins);
-            }
+        setBalances(balances = {}) {
+            topBarParts.setBalances(balances);
         }
     };
 }

@@ -275,6 +275,39 @@ const CSS = `
   .p3d-tjoin__card{animation:none!important}
   .p3d-tjoin__btn{transition:none!important}}
 
+/* Step355C (FinalKnockoutJoinP/L): left-aligned design
+   sheet - JOIN THIS KNOCKOUT? 28px italic, venue sub,
+   13.5px kv rows in the inset card, check/flag notes,
+   JOIN.HOLD 50px lime first, NOT NOW 46px ghost. L is
+   the same sheet centred (design L two-col notes sit
+   right of the rows; kept stacked under 700px, side by
+   side above it via the notes grid). */
+.p3d-tjoin__title{font:italic 800 28px/1.05
+  "Barlow Condensed",sans-serif;letter-spacing:.02em;
+  text-transform:uppercase;color:#eef1e8}
+.p3d-tjoin__sub{margin-top:4px;font-size:13.5px;
+  color:#d8dcd2}
+.p3d-tjoin__rows{margin-top:12px}
+.p3d-tjoin__row{min-height:40px;padding:4px 0;
+  font-size:13.5px;align-items:center}
+.p3d-tjoin__key{letter-spacing:0;color:#a9b2a2;
+  font-weight:600}
+.p3d-tjoin__val{font-weight:700}
+.p3d-tjoin__notes{display:flex;flex-direction:column;
+  gap:8px;margin-top:12px}
+.p3d-tjoin__note{display:flex;gap:8px;font-size:13px;
+  line-height:1.4;color:#d8dcd2}
+.p3d-tjoin__note i{font-style:normal;font-weight:900;
+  flex:none;color:#c6ff5a}
+.p3d-tjoin__note--flag i{color:#f7d250}
+.p3d-tjoin__buttons{margin-top:14px}
+.p3d-tjoin__btn{font:800 16px/1 "Barlow Condensed",
+  sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.p3d-tjoin__btn--confirm{font-size:18px}
+@media (min-width:700px){
+  .p3d-tjoin__card{width:min(620px,calc(100vw - 48px))}
+  .p3d-tjoin__title{font-size:25px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -659,25 +692,48 @@ export default class TournamentJoinDialog {
             return this._renderJoined();
         }
 
+        // Step355C FinalKnockoutJoin: design title + sub.
+        // Rounds are derived from the bracket size only
+        // when it is a power of two (4 -> win 2 rounds);
+        // anything else omits the claim.
         this.bodyEl.appendChild(
-            el("div", "p3d-tjoin__eyebrow", "JOIN KNOCKOUT"));
+            el("div", "p3d-tjoin__title",
+                "JOIN THIS KNOCKOUT?"));
 
+        const maxPlayers = Number(t.maxPlayers);
+        const rounds = Number.isInteger(maxPlayers) &&
+                maxPlayers >= 2 &&
+                (maxPlayers & (maxPlayers - 1)) === 0
+            ? Math.log2(maxPlayers) : null;
+        const subParts = [
+            String(t.name || "Knockout"),
+            Number.isFinite(maxPlayers)
+                ? `${maxPlayers} players` : null,
+            rounds !== null
+                ? `win ${rounds} round${rounds === 1 ? "" : "s"}`
+                : null
+        ].filter(Boolean);
         this.bodyEl.appendChild(el(
-            "div", "p3d-tjoin__name",
-            String(t.name || "KNOCKOUT").toUpperCase()));
+            "div", "p3d-tjoin__sub",
+            subParts.join(" · ") + "."));
 
         const rows = el("div", "p3d-tjoin__rows");
 
         rows.appendChild(this._row(
-            "ENTRY FEE", formatUsdt(this.feeUnits), "fee"));
+            "Entry, held now",
+            formatUsdt(this.feeUnits, { fixed2: true }),
+            "fee"));
 
         // Only shown when the server actually stated a pool. A
-        // prize is never computed here.
+        // prize is never computed here. In a knockout the
+        // winner takes the pool, so the design label is the
+        // same server figure, not a new one.
         if (Number.isFinite(Number(t.prizePoolUnits))) {
 
             rows.appendChild(this._row(
-                "PRIZE POOL",
-                formatUsdt(Number(t.prizePoolUnits))));
+                "Winner of the knockout gets",
+                formatUsdt(Number(t.prizePoolUnits),
+                    { fixed2: true })));
 
         }
 
@@ -685,16 +741,23 @@ export default class TournamentJoinDialog {
             Number.isFinite(Number(t.maxPlayers))) {
 
             rows.appendChild(this._row(
-                "PLAYERS",
-                `${t.registeredPlayers} / ${t.maxPlayers}`));
+                "Seats",
+                `${t.registeredPlayers} of ${t.maxPlayers} taken`));
 
         }
 
+        if (typeof t.state === "string" &&
+                t.state.toUpperCase() === "OPEN") {
+            rows.appendChild(this._row(
+                "Starts", "When the last seat fills"));
+        }
+
         rows.appendChild(this._row(
-            "YOUR BALANCE",
+            "Your balance",
             this.availableUnits === null
                 ? "—"
-                : formatUsdt(this.availableUnits)));
+                : formatUsdt(this.availableUnits,
+                    { fixed2: true })));
 
         // "After entry" is a DISPLAY subtraction of two
         // server-supplied numbers. Nothing is deducted: the real
@@ -702,14 +765,29 @@ export default class TournamentJoinDialog {
         if (this.availableUnits !== null && this.feeUnits > 0) {
 
             rows.appendChild(this._row(
-                "AFTER ENTRY",
+                "After entry",
                 formatUsdt(
-                    Math.max(0, this.availableUnits - this.feeUnits)),
+                    Math.max(0, this.availableUnits - this.feeUnits),
+                    { fixed2: true }),
                 "after"));
 
         }
 
         this.bodyEl.appendChild(rows);
+
+        const notes = el("div", "p3d-tjoin__notes");
+        for (const [mark, text, flag] of [
+            ["✓", "Leave before it starts and your whole " +
+                "entry comes back.", false],
+            ["⚑", "Once it starts the entry stays in the " +
+                "pot. Lose a round and you're out.", true]]) {
+            const note = el("div", "p3d-tjoin__note" +
+                (flag ? " p3d-tjoin__note--flag" : ""));
+            note.append(el("i", null, mark),
+                el("span", null, text));
+            notes.appendChild(note);
+        }
+        this.bodyEl.appendChild(notes);
 
         if (this.insufficient) {
             this._renderInsufficient();
@@ -850,7 +928,7 @@ export default class TournamentJoinDialog {
         const row = el("div", "p3d-tjoin__buttons");
 
         this.cancelButton = el(
-            "button", "p3d-tjoin__btn", "CANCEL");
+            "button", "p3d-tjoin__btn", "NOT NOW");
 
         this.cancelButton.type = "button";
         this.cancelButton.disabled = this.submitting;
@@ -862,8 +940,6 @@ export default class TournamentJoinDialog {
             }
 
         });
-
-        row.appendChild(this.cancelButton);
 
         // A player who cannot afford the fee is offered the
         // EXISTING deposit path rather than a confirm button that
@@ -887,6 +963,7 @@ export default class TournamentJoinDialog {
             });
 
             row.appendChild(this.depositButton);
+            row.appendChild(this.cancelButton);
 
             this.confirmButton = null;
 
@@ -898,7 +975,8 @@ export default class TournamentJoinDialog {
             "button",
             "p3d-tjoin__btn p3d-tjoin__btn--confirm" +
                 (this.submitting ? " p3d-tjoin__btn--disabled" : ""),
-            this.submitting ? "JOINING…" : "CONFIRM JOIN"
+            this.submitting ? "JOINING…"
+                : `JOIN · HOLD ${formatUsdt(this.feeUnits)}`
         );
 
         this.confirmButton.type = "button";
@@ -913,6 +991,7 @@ export default class TournamentJoinDialog {
         });
 
         row.appendChild(this.confirmButton);
+        row.appendChild(this.cancelButton);
 
         return row;
 

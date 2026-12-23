@@ -387,6 +387,41 @@ const CSS = `
 .px.b328-ko .p3d-tour__actions{position:sticky;bottom:12px}
 .px.b328-ko .p3d-tour__join{min-height:52px;flex:1 1 auto}
 
+/* Step355A playflow round2 (FinalKnockoutsP/L): reserve
+   live CurrencyHud slot, back/title y85, tabs y141,
+   intro line under tabs, carousel art 274 with name over
+   art, ENTRY/PRIZE POOL/SEATED panel, JOIN sticky.
+   Server prize pool kept, no invented winner-gets. */
+.px.b328-ko .pt{padding:85px 16px 0;align-items:flex-start;gap:12px}
+.px.b328-ko .pt .h{font-size:28px;line-height:1.21}
+.px.b328-ko .pt .wm{display:none}
+.px.b328-ko .pbd{padding:10px 16px 24px;gap:10px}
+.px.b328-ko .b328-ko__tabs{order:1}
+.px.b328-ko .b328-ko__intro{order:2;font-size:12px}
+.px.b328-ko .p3d-tour__status{order:3}
+.px.b328-ko .b328-ko__layout{order:4}
+.px.b328-ko .b328-ko__tab{text-transform:none;font-size:13.5px}
+.px.b328-ko .p3d-tour__card--featured{position:relative}
+.px.b328-ko .b328-ko__art{height:274px}
+.px.b328-ko .p3d-tour__card--featured .p3d-tour__name{
+ position:absolute;top:238px;left:14px;z-index:2;padding:0;
+ font-size:30px;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.px.b328-ko .p3d-tour__meta{grid-template-columns:1fr 1fr 1fr;
+ padding:12px 14px 0}
+.px.b328-ko .p3d-tour__value{font-size:20px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-ko .pt{padding:54px 14px 0}
+ .px.b328-ko .pt .h{font-size:24px;line-height:1}
+ .px.b328-ko .bk{width:38px;height:38px;min-height:38px}
+ .px.b328-ko .pbd{padding:8px 14px 12px;max-width:none}
+ .px.b328-ko .b328-ko__art{height:210px;min-height:210px}
+ .px.b328-ko .p3d-tour__card--featured .p3d-tour__name{top:172px;font-size:24px}
+}
+@media (min-width:1100px){
+ .px.b328-ko .pbd{max-width:none;padding-inline:clamp(16px,3vw,48px)}
+ .px.b328-ko .pt{padding-inline:clamp(16px,3vw,48px)}
+}
+
 `;
 
 function ensureStyle(doc) {

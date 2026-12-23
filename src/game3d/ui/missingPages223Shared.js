@@ -501,6 +501,36 @@ const CSS = `
 .mp-waiting-actions{position:sticky;bottom:14px;z-index:3}
 .mp-waiting-actions .mp-btn{min-height:54px;width:100%}
 .mp-waiting-leave{text-align:center}
+/* Step355A round2b */
+.mp-card.mp-waiting-hero{background:none;border:0;box-shadow:none}
+/* Step355A round2c */
+.mp-wrap:has(>.mp-topbar) .mp-head::before{content:none!important}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-waiting-hero{grid-row:3/6}
+ .mp-waiting-ava{width:40px;height:40px;font-size:18px}
+ .mp-waiting-for{margin-top:6px}
+ .mp-waiting-who{font-size:24px}
+ .mp-waiting-count{font-size:40px;margin-top:4px}
+ .mp-waiting-sub{margin-top:4px}
+ .mp-waiting-card{padding:8px 14px}
+ .mp-waiting-note{padding:8px 14px;gap:2px}
+ .mp-waiting-note .mp-note{font-size:12px;line-height:1.35}
+}
+
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap:has(.mp-waiting-hero){height:100dvh;box-sizing:border-box;
+  grid-template-rows:auto auto minmax(0,1fr) auto auto}
+ .mp-waiting-hero{grid-row:3}
+ .mp-waiting-card{grid-row:3}
+ .mp-waiting-note{grid-row:4}
+ .mp-waiting-status{display:none}
+ .mp-waiting-actions{grid-row:5}
+ .mp-waiting-leave{grid-row:5}
+ .mp-wrap:has(.mp-incoming-seats) .mp-trust{gap:4px;margin-top:6px}
+ .mp-wrap:has(.mp-incoming-seats) .mp-trust-line{font-size:12px;line-height:1.3}
+ .mp-incoming-actions{position:sticky;bottom:8px}
+}
+
 .mp-wrap:has(.mp-waiting-hero){padding-bottom:24px}
 @media (orientation:landscape) and (max-height:560px){
  .mp-count{font-size:56px}
@@ -572,6 +602,105 @@ const CSS = `
  .mp-first-note{display:none}
 }
 
+/* Step355A playflow round2: design top bar (FinalWaiting/
+   FinalIncoming chrome 390x71 P, 844x54 L) painted by the
+   page itself - main3d hides CurrencyHud on these views,
+   so before this the whole stack sat ~60px too high.
+   Balance pill shows the real figure or an honest dash;
+   bell is a plain span (no notifications destination is
+   wired into these views, a dead button would be a lie). */
+.mp-topbar{display:flex;align-items:center;gap:10px;
+ min-height:71px;margin:0 -16px;padding:14px 16px 11px;
+ box-sizing:border-box}
+.mp-brand{font:italic 800 24px/1.2 "Barlow Condensed",sans-serif;
+ letter-spacing:.02em;flex:none}
+.mp-brand-x{color:#C6FF5A}
+.mp-topbar .mp-topsp{flex:1 1 auto}
+.mp-bal{display:flex;align-items:center;min-height:46px;height:46px;
+ padding:0 15px;border:1px solid #5A4C16;border-radius:22px;
+ background:#1A1608;color:#F7D250;font:700 15px/1 "Barlow",sans-serif;
+ flex:none}
+.mp-bell{width:46px;height:46px;flex:none;display:grid;place-items:center;
+ border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);
+ color:#EEF1E8;font-size:20px}
+.mp-wrap:has(>.mp-topbar){padding-top:0;gap:0;min-height:100dvh;
+ box-sizing:border-box}
+.mp-wrap:has(>.mp-topbar)>.mp-head{margin-top:14px}
+.mp-wrap:has(>.mp-topbar) .mp-title{font-size:28px;line-height:1.21;
+ text-transform:none;font-style:normal;font-weight:800;
+ font-family:"Barlow",sans-serif;letter-spacing:0}
+/* Waiting P to FinalWaitingP slots. */
+.mp-waiting-hero{background:none;border:0;padding:0;margin-top:18px;gap:0}
+.mp-waiting-for{margin-top:14px}
+.mp-waiting-who{line-height:1.2}
+.mp-waiting-count{margin-top:8px}
+.mp-waiting-sub{margin-top:8px;text-transform:none}
+.mp-waiting-card{margin-top:17px;padding:14px 16px;gap:0}
+.mp-waiting-row{gap:28px;padding:5px 0}
+.mp-waiting-note{margin-top:14px;padding:14px 16px;gap:6px}
+.mp-waiting-actions{margin-top:auto;padding-top:18px}
+.mp-waiting-leave{margin-top:8px;font-size:12.5px}
+.mp-wrap:has(.mp-waiting-hero){padding-bottom:16px}
+/* Incoming P to FinalIncomingP slots: kicker row, seats
+   without card chrome, money rows pitch 31, trust lines
+   plain below the card, CTA pinned at design y774. */
+.mp-wrap:has(.mp-incoming-seats) .mp-title{display:none}
+.mp-incoming-seats{background:none;border:0;padding:0;margin-top:20px;gap:0}
+.mp-incoming-seats .mp-seats{padding:0;gap:26px}
+.mp-incoming-seats .mp-seat-ava{width:64px;height:64px}
+.mp-incoming-seats .mp-vs{font-size:30px}
+.mp-wrap:has(.mp-incoming-seats) .mp-count{margin-top:14px}
+.mp-incoming-money{margin-top:22px;padding:12px 15px;gap:0}
+.mp-incoming-money .mp-row{padding:7px 0}
+.mp-incoming-money .mp-row+.mp-row{padding-top:7px}
+.mp-incoming-money .mp-label{font-size:14px}
+.mp-incoming-money .mp-value{font-size:14px;font-family:"Barlow",sans-serif}
+.mp-trust{margin-top:16px;gap:6px}
+.mp-trust-line{line-height:1.54}
+.mp-incoming-status{margin:6px 0 0}
+.mp-incoming-actions{margin-top:auto;padding-top:16px}
+.mp-wrap:has(.mp-incoming-seats){padding-bottom:16px}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-topbar{min-height:54px;padding:4px 14px;margin:0 -16px}
+ .mp-brand{font-size:23px}
+ .mp-bal{min-height:44px;height:44px}
+ .mp-bell{width:44px;height:44px}
+ .mp-wrap:has(>.mp-topbar)>.mp-head{margin-top:0}
+ .mp-wrap:has(>.mp-topbar) .mp-title{font-size:24px;line-height:1}
+ .mp-wrap:has(>.mp-topbar) .mp-back{width:38px;height:38px;min-height:38px}
+ /* Waiting L: hero left, card/note/cancel right, all
+    above the fold (cancel was y427 in a 390 viewport). */
+ .mp-wrap:has(.mp-waiting-hero){grid-template-rows:auto auto auto auto auto;
+  padding:0 16px 10px;gap:6px 16px;min-height:0}
+ .mp-wrap:has(.mp-waiting-hero)>.mp-topbar{grid-column:1/-1;grid-row:1}
+ .mp-wrap:has(.mp-waiting-hero)>.mp-head{grid-column:1/-1;grid-row:2}
+ .mp-waiting-hero{grid-row:3/7;margin-top:4px;gap:0}
+ .mp-waiting-card{grid-column:2;grid-row:3;margin-top:0;padding:10px 14px}
+ .mp-waiting-row{padding:3px 0;gap:16px}
+ .mp-waiting-note{grid-column:2;grid-row:4;margin-top:0;padding:10px 14px}
+ .mp-waiting-status{grid-column:2;grid-row:5}
+ .mp-waiting-actions{grid-column:2;grid-row:6;margin-top:0;padding-top:0}
+ .mp-waiting-actions .mp-btn{min-height:48px}
+ .mp-waiting-leave{grid-column:1;grid-row:7;text-align:left}
+ /* Incoming L: seats+count left, money+trust+CTA right
+    (FinalIncomingL), CTA visible at y~326. */
+ .mp-wrap:has(.mp-incoming-seats){display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  gap:4px 16px;padding:0 16px 10px;align-content:start;min-height:0}
+ .mp-wrap:has(.mp-incoming-seats)>.mp-topbar{grid-column:1/-1;grid-row:1}
+ .mp-wrap:has(.mp-incoming-seats)>.mp-head{grid-column:1;grid-row:2}
+ .mp-incoming-seats{grid-column:1;grid-row:3;margin-top:6px}
+ .mp-incoming-seats .mp-seat-ava{width:48px;height:48px}
+ .mp-wrap:has(.mp-incoming-seats) .mp-count{font-size:56px;margin-top:8px}
+ .mp-incoming-money{grid-column:2;grid-row:2/4;margin-top:0}
+ .mp-wrap:has(.mp-incoming-seats)>.mp-trust{grid-column:2;grid-row:4;margin-top:8px}
+ .mp-incoming-status{grid-column:2;grid-row:5}
+ .mp-incoming-actions{grid-column:2;grid-row:6;margin-top:4px;padding-top:0}
+}
+@media (min-width:1000px){
+ .mp-wrap:has(>.mp-topbar){max-width:880px}
+}
+
 `;
 
 export function ensureStyle(doc) {
@@ -627,6 +756,32 @@ export class BasePage {
             parent.appendChild(this.element);
         }
         return this.element;
+    }
+
+    _topbar(balanceText) {
+        const bar = this._el("div", "mp-topbar");
+        const brand = this._el("span", "mp-brand");
+        brand.setAttribute?.("aria-hidden", "true");
+        brand.append(this._el("span", null, "8BALL"),
+            this._el("span", "mp-brand-x", "X"));
+        const bal = this._el("span", "mp-bal",
+            balanceText || "— USDT");
+        bal.setAttribute?.("aria-label",
+            balanceText ? `Balance ${balanceText}`
+                : "Balance not loaded yet");
+        const bell = this._el("span", "mp-bell");
+        try {
+            bell.innerHTML = "<svg width=\"22\" height=\"22\" " +
+                "viewBox=\"0 0 24 24\" fill=\"none\" " +
+                "stroke=\"currentColor\" stroke-width=\"1.8\">" +
+                "<path d=\"M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6\"/>" +
+                "<path d=\"M10 20a2 2 0 0 0 4 0\"/></svg>";
+        } catch { /* text-free span in fake DOMs */ }
+        bell.setAttribute?.("aria-hidden", "true");
+        bar.append(brand, this._el("span", "mp-topsp"),
+            bal, bell);
+        this.wrap.appendChild(bar);
+        return bar;
     }
 
     _head(kicker, title, sub) {

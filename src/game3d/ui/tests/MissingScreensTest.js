@@ -227,7 +227,7 @@ console.log("E. buy avatar is honest SOON, never a fake purchase");
     });
     check("E1 locked: canBuy false, no price field, real balance",
         locked.canBuy === false && !("price" in locked) &&
-        locked.balanceText === "12.4 USDT" &&
+        locked.balanceText === "12.40 USDT" &&
         /box/i.test(locked.howToEarn));
     check("E2 default avatars are owned, unknown id is null",
         avatarBuyModel({ avatarId: "flame" }).owned === true &&

@@ -482,6 +482,51 @@ const CSS = `
 .px.p3d-tdet .p3d-tdet__label{font-size:10.5px;letter-spacing:.08em}
 .px.p3d-tdet .sec .h{font-size:11px;letter-spacing:.1em}
 
+/* Step355A playflow round2 (FinalBracketP/L): reserve
+   live CurrencyHud slot, back/title y85, subtitle line
+   only (hero card/title/badge duplicate removed from
+   paint), ready card compact with PLAY right, round
+   rows 47px pitch, prize footer compact. Server prize
+   pool kept - no invented winner-gets. */
+.px.p3d-tdet .pt{padding:85px 16px 0;align-items:flex-start;gap:12px}
+.px.p3d-tdet .pt .h{font-size:28px;line-height:1.21}
+.px.p3d-tdet .pt .wm{display:none}
+.px.p3d-tdet .pbd{padding:10px 16px 24px;gap:10px}
+.px.p3d-tdet .pbd>.cut.gd{background:none;border:0;padding:0;
+ display:block}
+.px.p3d-tdet .pbd>.cut.gd>.h.go{display:none}
+.px.p3d-tdet .p3d-tdet__title{display:none}
+.px.p3d-tdet .p3d-tdet__badge{display:none}
+.px.p3d-tdet .p3d-tdet__stats{display:none}
+.px.p3d-tdet .p3d-tdet__subtitle{display:block;font-size:13px;
+ line-height:1.4;white-space:normal}
+.px.p3d-tdet .b328-bracket-sec{display:none}
+.px.p3d-tdet .p3d-tdet__you{padding:12px 14px;gap:4px}
+.px.p3d-tdet .p3d-tdet__list{gap:14px}
+.px.p3d-tdet .p3d-tdet__list-round{gap:6px}
+.px.p3d-tdet .p3d-tdet__list-row{min-height:47px;padding:8px 13px}
+.px.p3d-tdet .b328-prize-sec .h{font-size:11px}
+/* Step355A round2b: ready card PLAY right (FinalBracketP). */
+.px.p3d-tdet .p3d-tdet__payout{display:none}
+.px.p3d-tdet .p3d-tdet__prematch-title{display:none}
+.px.p3d-tdet .p3d-tdet__you{display:grid!important;
+ grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ column-gap:12px}
+.px.p3d-tdet .p3d-tdet__you .b{grid-column:2;grid-row:1/4;
+ min-width:58px;margin:0}
+
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-tdet .pt{padding:54px 14px 0}
+ .px.p3d-tdet .pt .h{font-size:24px;line-height:1}
+ .px.p3d-tdet .bk{width:38px;height:38px;min-height:38px}
+ .px.p3d-tdet .pbd{padding:8px 14px 12px;max-width:none}
+ .px.p3d-tdet .p3d-tdet__list-row{min-height:42px}
+}
+@media (min-width:1100px){
+ .px.p3d-tdet .pbd{max-width:none;padding-inline:clamp(16px,3vw,48px)}
+ .px.p3d-tdet .pt{padding-inline:clamp(16px,3vw,48px)}
+}
+
 `;
 
 function ensureStyle(doc) {

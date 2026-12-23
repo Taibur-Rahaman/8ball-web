@@ -170,7 +170,7 @@ console.log("\nSTEP 353 BATCH 4 SOCIAL/CHAT\n");
         m.includes("muted on this device") &&
         m.includes('"Unmute"') &&
         m.includes('"Nobody muted"') &&
-        m.includes("kept on this device"));
+        m.includes("on this device only"));
     check("G2 row geometry 34px disc / 44px action",
         m.includes(".p3d-mb__avatar{width:34px;height:34px") &&
         m.includes("min-height:44px"));
