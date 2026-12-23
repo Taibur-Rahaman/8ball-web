@@ -500,6 +500,166 @@ const CSS = `
   .px.p3d-result .p3d-result__rating { font-size:13px; }
 }
 
+/* Step353 batch6 (FinalWinP/L): design structure - venue
+   pill, YOU GET breakdown card, rating/XP tiles, share row,
+   REMATCH + BACK/HOME + today footer above the fold. No
+   confetti, no best-shot (no data), masking kept. */
+.px.p3d-result { background:
+  radial-gradient(90% 34% at 50% -4%, rgba(255,214,140,.11),
+    rgba(255,214,140,0) 70%),
+  radial-gradient(140% 60% at 50% 112%, rgba(18,70,46,.38),
+    rgba(18,70,46,0) 70%), #050605; }
+.px.p3d-result .p3d-over__card { width:min(560px,100vw);
+  max-height:100dvh; height:100dvh; border:0; border-radius:0;
+  background:transparent; box-shadow:none; padding:14px 16px 20px;
+  overflow-y:auto; }
+.px.p3d-result .p3d-result__body { display:flex;
+  flex-direction:column; }
+.px.p3d-result .tb { order:99; margin-top:18px; }
+.px.p3d-result .pn { order:1; }
+.px.p3d-result .pn.on { display:flex; flex-direction:column;
+  gap:10px; }
+.p3d-result__sr { position:absolute; width:1px; height:1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.px.p3d-result .p3d-result__venue { align-self:center;
+  background:#c6ff5a; color:#0a1205; transform:skewX(-12deg);
+  padding:3px 12px; font:800 13px/1.25 "Barlow Condensed",sans-serif;
+  letter-spacing:.03em; text-transform:uppercase; }
+.px.p3d-result .p3d-result__venue--loss { background:#283528;
+  color:#d7ddd0; }
+.px.p3d-result .p3d-result__verdict { font-size:58px;
+  line-height:.95; margin-top:18px; }
+.px.p3d-result .p3d-result__vs { margin-top:0; font-size:14px; }
+.px.p3d-result .p3d-result__youget { border:1px solid #283528;
+  border-radius:16px; padding:14px 15px 12px;
+  background:linear-gradient(180deg,#161f16,#0d120d);
+  display:flex; flex-direction:column; gap:7px; margin-top:8px; }
+.p3d-result__youget-head { display:flex; align-items:center;
+  justify-content:space-between; gap:12px; }
+.px.p3d-result .p3d-result__amount { margin:0; text-align:right;
+  font-size:36px; }
+.p3d-result__kv { display:flex; justify-content:space-between;
+  gap:14px; font-size:13px; color:#a9b2a2; }
+.p3d-result__kv b { color:#eef1e8; font-weight:700;
+  font-variant-numeric:tabular-nums; }
+.px.p3d-result .p3d-result__balance { margin:4px 0 0;
+  padding:10px 0 0; border-top:1px solid #283528;
+  background:transparent; box-shadow:none; border-radius:0;
+  display:flex; flex-direction:column; align-items:stretch;
+  gap:3px; }
+.p3d-result__up { display:flex; justify-content:space-between;
+  align-items:center; gap:12px; font-size:13.5px; font-weight:700; }
+.px.p3d-result .p3d-result__balance-amt { font-size:22px;
+  color:#c6ff5a; }
+.px.p3d-result .p3d-result__balance--loss
+  .p3d-result__balance-amt { color:#ff7a7a; }
+.p3d-result__balancenow { font-size:11.5px; color:#a9b2a2; }
+.px.p3d-result .p3d-result__next { margin:0; }
+.px.p3d-result .p3d-result__next-cards {
+  grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; }
+.px.p3d-result .p3d-result__cell { padding:9px 10px; }
+.px.p3d-result .p3d-result__value { font-size:22px; }
+.p3d-result__cell-sub { font-size:11px; color:#c6ff5a;
+  font-weight:700; }
+.p3d-result__cell-sub--muted { color:#a9b2a2; }
+.px.p3d-result .p3d-result__actions { display:flex;
+  flex-direction:column; gap:10px; }
+.p3d-result__share-row2 { display:grid;
+  grid-template-columns:1fr 1fr; gap:10px; }
+.px.p3d-result .p3d-result__share-row2 .p3d-btn {
+  min-height:44px; font-size:15px; }
+.px.p3d-result .p3d-result__buttons { display:grid;
+  grid-template-columns:1fr; gap:10px; margin:0; }
+.px.p3d-result .p3d-result__again { min-height:50px;
+  font-size:20px; width:100%; }
+.p3d-result__consent { text-align:center; font-size:11.5px;
+  color:#a9b2a2; margin:-4px 0 0; }
+.p3d-result__backhome { display:grid;
+  grid-template-columns:1.4fr 1fr; gap:10px; }
+.px.p3d-result .p3d-result__backhome .p3d-btn {
+  min-height:44px; font-size:15px; }
+.p3d-result__today { display:flex; align-items:center;
+  gap:10px; border:1px solid #283528; border-radius:14px;
+  padding:8px 12px; background:linear-gradient(180deg,#161f16,#0d120d);
+  font-size:12.5px; color:#d8dcd2; }
+.p3d-result__today .p3d-result__limits { margin-left:auto;
+  background:none; border:0; color:#c6ff5a; cursor:pointer;
+  font:800 12.5px "Barlow Condensed",sans-serif;
+  letter-spacing:.06em; min-height:36px; padding:0 4px; }
+.px.p3d-result .p3d-result__table { display:none; }
+.px.p3d-result .p3d-result__seqbar { display:none; }
+.p3d-result[data-sequence-stage] .p3d-result__balance,
+.p3d-result[data-sequence-stage] .p3d-result__next {
+  opacity:1; transform:none; }
+.px.p3d-result .p3d-result__grid { margin-top:6px; }
+.px.p3d-result .p3d-result__skip { align-self:center;
+  min-height:36px; font-size:13px; }
+@media (min-width:700px) {
+  .px.p3d-result .p3d-over__card { width:min(880px,100vw);
+    padding:10px 14px 16px; }
+  .px.p3d-result .pn.on { display:grid; gap:8px 14px;
+    grid-template-columns:330px minmax(0,1fr);
+    grid-template-areas:"venue youget" "verdict youget"
+      "vs youget" "tiles share" "actions actions"
+      "detail detail"; align-items:start; }
+  .px.p3d-result .p3d-result__venue { grid-area:venue;
+    justify-self:center; }
+  .px.p3d-result .p3d-result__verdict { grid-area:verdict;
+    font-size:48px; margin-top:8px; }
+  .px.p3d-result .p3d-result__vs { grid-area:vs; }
+  .px.p3d-result .p3d-result__youget { grid-area:youget;
+    margin:0; }
+  .px.p3d-result .p3d-result__next { grid-area:tiles; }
+  .px.p3d-result .p3d-result__actions { grid-area:actions;
+    display:grid; grid-template-columns:358px minmax(0,1fr);
+    gap:8px 14px; align-items:start; }
+  .p3d-result__share-row2 { grid-column:2; grid-row:1; }
+  .px.p3d-result .p3d-result__buttons { grid-column:1;
+    grid-row:1; }
+  .p3d-result__consent { grid-column:1; grid-row:2; }
+  .p3d-result__backhome { grid-column:2; grid-row:2; }
+  .p3d-result__today { grid-column:1 / -1; grid-row:3; }
+  .px.p3d-result .p3d-result__challenge-status,
+  .px.p3d-result .p3d-result__report { grid-column:1 / -1; }
+  .px.p3d-result .p3d-result__grid,
+  .px.p3d-result .p3d-result__rating,
+  .px.p3d-result .p3d-bar,
+  .px.p3d-result .p3d-result__xpline { grid-column:1 / -1;
+    float:none; width:auto; }
+  .px.p3d-result .p3d-result__amount { font-size:30px; }
+  .px.p3d-result .pn.on.p3d-result__pane--pending {
+    display:flex; flex-direction:column; }
+  .px.p3d-result .p3d-result__again { min-height:46px; }
+  .px.p3d-result .pn.on > * { width:auto; float:none;
+    clear:none; margin-bottom:0; }
+  .px.p3d-result .p3d-result__eyebrow,
+  .px.p3d-result .p3d-result__verdict,
+  .px.p3d-result .p3d-result__vs,
+  .px.p3d-result .p3d-result__amount,
+  .px.p3d-result .p3d-result__balance,
+  .px.p3d-result .p3d-result__actions { width:auto; }
+  .px.p3d-result .p3d-result__next,
+  .px.p3d-result .p3d-result__grid { float:none; width:auto; }
+}
+
+@media (min-width:700px) and (max-height:560px){
+ .px.p3d-result .p3d-over__card{padding:8px 14px 12px}
+ .px.p3d-result .pn.on{gap:4px 14px}
+ .px.p3d-result .p3d-result__verdict{font-size:38px;margin-top:2px}
+ .px.p3d-result .p3d-result__youget{padding:8px 14px;gap:2px}
+ .px.p3d-result .p3d-result__amount{font-size:24px}
+ .p3d-result__kv{font-size:12px}
+ .px.p3d-result .p3d-result__balance{padding-top:7px}
+ .px.p3d-result .p3d-result__cell{padding:7px 10px}
+ .px.p3d-result .p3d-result__value{font-size:17px}
+ .px.p3d-result .p3d-result__actions{gap:6px 14px}
+ .px.p3d-result .p3d-result__share-row2 .p3d-btn{min-height:32px}
+ .px.p3d-result .p3d-result__again{min-height:38px;font-size:18px}
+ .px.p3d-result .p3d-result__backhome .p3d-btn{min-height:32px}
+ .p3d-result__today{padding:5px 12px}
+ .p3d-result__consent{font-size:10.5px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -610,6 +770,8 @@ export default class MatchResultView {
         this.onReturnToLobby = onReturnToLobby;
         this.onChallengeFriend = onChallengeFriend;
         this.onHistory = options.onHistory || null;
+        this.onLimits = options.onLimits || null;
+        this._resultDetail = null;
         this.doc = doc;
 
         // REPORT THIS MATCH (2026-12-08). { reportMatch(matchId,
@@ -799,6 +961,10 @@ export default class MatchResultView {
         this.challengeStatusEl = null;
         this.resultPaneEl = null;
         this.sharePaneEl = null;
+        this.venueEl = null;
+        this.amountEl = null;
+        this.homeButton = null;
+        this.limitsButton = null;
         this.tabButtons = null;
         this._tab = 0;
 
@@ -881,8 +1047,16 @@ export default class MatchResultView {
         this.pending = false;
         this._clearBody();
         const el = (t, c, x) => this._el(t, c, x);
+        const venue = typeof payload.venue === "string" &&
+                payload.venue.trim()
+            ? payload.venue.trim()
+            : typeof payload.venueName === "string" &&
+                payload.venueName.trim()
+                ? payload.venueName.trim() : null;
         this.bodyEl.appendChild(
-            el("div", "p3d-result__eyebrow", "NO RESULT"));
+            el("div", "p3d-result__eyebrow",
+                venue ? `${venue} \u00b7 NO RESULT`
+                    : "NO RESULT"));
         this.verdictEl = el("div",
             "p3d-result__verdict p3d-result__verdict--loss",
             "MATCH CANCELLED");
@@ -1100,6 +1274,10 @@ export default class MatchResultView {
 
         this._clearBody();
         this._buildTabs();
+        if (this.resultPaneEl) {
+            this.resultPaneEl.className +=
+                " p3d-result__pane--pending";
+        }
 
         const el = (t, c, x) => this._el(t, c, x);
 
@@ -1169,9 +1347,35 @@ export default class MatchResultView {
 
         const el = (t, c, x) => this._el(t, c, x);
         const p = this.payload;
+        const pane = this._pane();
+        const detail = this._resultDetail &&
+            this._resultDetail.matchId === p.matchId
+            ? this._resultDetail : null;
+        const fixed2 = (units, sign) => formatUsdt(units,
+            { group: true, fixed2: true, sign: Boolean(sign) });
 
-        this._pane().appendChild(
-            el("div", "p3d-result__eyebrow", "MATCH COMPLETE"));
+        // Step353 batch6 (FinalWinP/L): venue pill first.
+        // playAgainInfo.table is "mode · venue" from the
+        // lobby; the design pill reads venue · mode. No
+        // table named, no pill - never a guessed room.
+        this.venueEl = null;
+        if (this.playAgainInfo && this.playAgainInfo.table) {
+            const parts = this.playAgainInfo.table
+                .split("·").map((x) => x.trim())
+                .filter(Boolean);
+            const pillText = parts.length === 2
+                ? `${parts[1]} · ${parts[0]}`
+                : this.playAgainInfo.table;
+            this.venueEl = el("div",
+                "p3d-result__venue" +
+                (this.won ? "" : " p3d-result__venue--loss"),
+                pillText);
+            pane.appendChild(this.venueEl);
+        }
+
+        pane.appendChild(el("div",
+            "p3d-result__eyebrow p3d-result__sr",
+            "MATCH COMPLETE"));
 
         this.verdictEl = el(
             "div",
@@ -1179,337 +1383,248 @@ export default class MatchResultView {
                 (this.won ? "win" : "loss"),
             this.won ? "YOU WON" : "LOSS"
         );
+        pane.appendChild(this.verdictEl);
 
-        this._pane().appendChild(this.verdictEl);
-
-        // ---- my side of the progression, picked by id ----
-        //
-        // One event serves the whole room and carries both
-        // players. Nothing is recomputed - the correct half is
-        // selected by matching the authenticated user id.
         const progression = p.progression || null;
-
         const mine = progression
             ? (this.won ? progression.winner : progression.loser)
             : null;
-
         const theirs = progression
             ? (this.won ? progression.loser : progression.winner)
             : null;
 
         if (theirs && theirs.username) {
-
-            // Decision 12: the result card is still the match's
-            // own surface, so the opponent stays masked here -
-            // the full name belongs to profile/history, not to
-            // the table the player just left.
+            // Masking kept (first3+###): the opponent stays
+            // masked on the match's own surface.
             this.opponentEl = el(
                 "div", "p3d-result__vs",
                 this.won
                     ? `You beat ${maskUsername(theirs.username)}`
                     : `${maskUsername(theirs.username)} won this one. ` +
                       "Good game. Here's how it went.");
-
-            this._pane().appendChild(this.opponentEl);
-
+            pane.appendChild(this.opponentEl);
         }
 
-        // ---- stake and prize ----
-        const grid = el("div", "p3d-result__grid");
-
         const stakeUnits = Number.isFinite(p.winnerStake)
-            ? p.winnerStake
-            : null;
+            ? p.winnerStake : null;
 
+        // ---- detail grid (below the fold): stake/prize/xp/
+        // level/wins/streak cells, server figures only ----
+        const grid = el("div", "p3d-result__grid");
         if (stakeUnits !== null) {
             grid.appendChild(this._cell(
                 "STAKE", formatUsdt(stakeUnits, { group: true })));
         }
-
-        // The prize is what the server reports the winner was
-        // credited: the pot less the platform fee (2026-12-07). The
-        // card used to print the pot itself, so a 1 USDT table's
-        // winner read "PRIZE 2 USDT" and was credited 1.8 - the
-        // lobby's own "WINNER GETS" says 1.8. Without that figure
-        // there is no prize cell at all; the pot is never shown in
-        // its place.
-        //
-        // Shown to the loser as a dash rather than a zero that
-        // could read as "you were paid nothing" when the real
-        // statement is "this was not yours".
         if (Number.isFinite(p.winnerPayout)) {
-
             this.prizeEl = this._cell(
                 "PRIZE",
-                // Grouped like every other amount on screen (the
-                // HUD, the lobby): 1,843.2 USDT, not 1843.2 USDT.
-                this.won ? formatUsdt(p.winnerPayout, { group: true }) : "—",
-                this.won ? "up" : null
-            );
-
+                this.won
+                    ? formatUsdt(p.winnerPayout, { group: true })
+                    : "—",
+                this.won ? "up" : null);
             grid.appendChild(this.prizeEl);
-
-            // The winner's prize counts up to the credited figure
-            // (2026-12-07) - see _countUp. This card only renders a
-            // settled payload, so the number it lands on is one the
-            // server already paid.
             if (this.won) {
-                this._countUp(this.prizeEl.valueEl, p.winnerPayout);
+                this._countUp(this.prizeEl.valueEl,
+                    p.winnerPayout);
             }
-
-            // Coins fly to the balance pill at sequence
-            // stage 1 (Wave 27 B; CoinFlow, looks only).
-            // Only the settled card, the winner, a payout
-            // above zero - never a loss, never pending.
-
         }
-
-        // The platform fee the SERVER took from this pot, as it
-        // reported it (2026-12-08), under the winner's prize: the
-        // prize is already the pot less this, and the line says
-        // where the difference went. No figure from the server, no
-        // line - it is never worked out here. The loser's card has
-        // a dash for a prize, so it has no fee line either.
         if (this.won && this.prizeEl &&
             Number.isFinite(p.platformFee) && p.platformFee > 0) {
             this.prizeEl.appendChild(this._el(
                 "div", "p3d-result__cell-note",
-                `after ${formatUsdt(p.platformFee, { group: true })} fee`));
+                `after ${formatUsdt(p.platformFee,
+                    { group: true })} fee`));
         }
-
         if (mine) {
-
             if (Number.isFinite(mine.xpAwarded)) {
                 grid.appendChild(this._cell(
                     "XP EARNED", `+${mine.xpAwarded}`, "up"));
             }
-
             if (Number.isFinite(mine.level)) {
                 grid.appendChild(this._cell(
                     "LEVEL", String(mine.level)));
             }
-
             if (Number.isFinite(mine.wins)) {
                 grid.appendChild(this._cell(
                     "WINS", String(mine.wins)));
             }
-
             if (Number.isFinite(mine.currentStreak)) {
                 grid.appendChild(this._cell(
                     "STREAK", String(mine.currentStreak)));
             }
-
         }
 
-        // Prototype amount line: the server's credited prize
-        // for the winner, the server's stake (signed) for the
-        // loser. Sign display only - no figure is worked out.
+        // ---- YOU GET breakdown card (design) ----
+        // Every figure is the server's: payout, fee, stake.
+        // Pot = payout + fee and Up = payout - stake are
+        // exact identities of those server figures (the
+        // prize IS the pot less the fee), shown only when
+        // both inputs arrived. Balance-now / today render
+        // only from applyResultDetail's server reads.
+        const youGet = el("div",
+            "p3d-result__youget p3d-result__settle");
+        const head = el("div", "p3d-result__youget-head");
+        head.appendChild(el("span", "p3d-result__label",
+            this.won ? "YOU GET" : "YOUR ENTRY"));
         if (this.won && Number.isFinite(p.winnerPayout)) {
             this.amountEl = el("div", "p3d-result__amount",
-                `+${formatUsdt(p.winnerPayout, { group: true })}`);
-            this._pane().appendChild(this.amountEl);
-            // The big figure counts up with the prize cell
-            // (stage 0); reduced motion lands it at once.
-            this._countUp(this.amountEl, p.winnerPayout, "+");
+                fixed2(p.winnerPayout));
+            head.appendChild(this.amountEl);
+            this._countUp(this.amountEl, p.winnerPayout, "",
+                { fixed2: true });
         } else if (!this.won && stakeUnits !== null) {
             this.amountEl = el("div",
                 "p3d-result__amount p3d-result__amount--loss",
-                `-${formatUsdt(stakeUnits, { group: true })}`);
-            this._pane().appendChild(this.amountEl);
+                `-${fixed2(stakeUnits)}`);
+            head.appendChild(this.amountEl);
         }
+        youGet.appendChild(head);
 
-        this._pane().appendChild(grid);
-
-        // Settlement rows (prototype Entry / Fee): every
-        // figure is the server's own; a missing one omits
-        // its row rather than being derived.
-        const settle = el("div", "p3d-result__settle");
-        let settleRows = 0;
         const kv = (label, value) => {
-            const row = el("div", "kv");
-            row.append(
-                el("span", "t m", label),
-                el("span", "h", value));
-            row.children[1].style?.setProperty?.(
-                "--z", "1.6em");
-            settle.appendChild(row);
-            settleRows += 1;
+            const row = el("div", "kv p3d-result__kv");
+            row.append(el("span", "t m", label),
+                el("b", "h", value));
+            youGet.appendChild(row);
         };
-        if (stakeUnits !== null) {
-            kv("Your entry", formatUsdt(stakeUnits, { group: true }));
+        if (this.won && Number.isFinite(p.winnerPayout) &&
+            Number.isFinite(p.platformFee)) {
+            kv(stakeUnits !== null
+                ? `Pot, two entries of ${fixed2(stakeUnits)
+                    .replace(/ USDT$/, "")}`
+                : "Pot",
+                fixed2(p.winnerPayout + p.platformFee)
+                    .replace(/ USDT$/, ""));
         }
         if (Number.isFinite(p.platformFee) &&
             p.platformFee > 0) {
-            kv("Fee, 10%", `-${formatUsdt(p.platformFee, { group: true })}`);
+            kv("Fee, 10%",
+                `-${fixed2(p.platformFee)
+                    .replace(/ USDT$/, "")}`);
         }
-        if (this.won && Number.isFinite(p.winnerPayout)) {
-            kv("You get",
-                formatUsdt(p.winnerPayout, { group: true }));
-        }
-        if (settleRows > 0) {
-            this._pane().appendChild(settle);
-        }
-
-        // ---- rating movement ----
-        if (mine && Number.isFinite(mine.ratingBefore) &&
-            Number.isFinite(mine.rating)) {
-
-            const wrap = el("div", "p3d-result__rating");
-
-            wrap.appendChild(el(
-                "div",
-                "p3d-result__label",
-                "RATING"
-            ));
-
-            this.ratingEl = el(
-                "div",
-                null,
-                `${mine.ratingBefore} → ${mine.rating}`
-            );
-
-            wrap.appendChild(this.ratingEl);
-
-            const delta = Number.isFinite(mine.ratingDelta)
-                ? mine.ratingDelta
-                : null;
-
-            if (delta !== null) {
-
-                this.deltaEl = el(
-                    "div",
-                    "p3d-result__delta p3d-result__value--" +
-                        (delta < 0 ? "down" : "up"),
-                    `${signed(delta)} RATING`
-                );
-
-                wrap.appendChild(this.deltaEl);
-
-            }
-
-            this._pane().appendChild(wrap);
-
+        if (stakeUnits !== null) {
+            kv("Your entry",
+                `-${fixed2(stakeUnits).replace(/ USDT$/, "")}`);
         }
 
-        // ---- XP bar ----
-        if (mine && mine.progression) {
-
-            const bar = el("div", "p3d-bar");
-
-            this.xpFillEl = el("div", "p3d-bar__fill");
-
-            this.xpFillEl.style.width =
-                `${Math.round(
-                    (mine.progression.progress || 0) * 100)}%`;
-
-            bar.appendChild(this.xpFillEl);
-
-            this._pane().appendChild(bar);
-
-            const line = el("div", "p3d-result__xpline");
-
-            line.appendChild(el(
-                "span", null, `LEVEL ${mine.progression.level}`));
-
-            line.appendChild(el(
-                "span",
-                null,
-                mine.progression.levelSpan
-                    ? `${mine.progression.intoLevel} / ` +
-                      `${mine.progression.levelSpan} XP`
-                    : `${mine.progression.xp} XP`
-            ));
-
-            this._pane().appendChild(line);
-
+        // Balance footer: coins fly here at sequence stage 1.
+        this.balanceEl = el("div",
+            "p3d-result__balance" +
+            (this.won ? "" : " p3d-result__balance--loss"));
+        const up = el("div", "p3d-result__up");
+        if (this.won && Number.isFinite(p.winnerPayout) &&
+            stakeUnits !== null) {
+            up.append(
+                el("span", null, "Up on this match"),
+                el("span", "p3d-result__balance-amt",
+                    fixed2(p.winnerPayout - stakeUnits, true)));
+        } else if (this.won &&
+            Number.isFinite(p.winnerPayout)) {
+            up.append(
+                el("span", null, p.winnerPayout > 0
+                    ? "Prize credited to your balance"
+                    : "No prize on this match"),
+                el("span", "p3d-result__balance-amt",
+                    fixed2(p.winnerPayout, true)));
+        } else if (!this.won && stakeUnits !== null) {
+            up.append(
+                el("span", null,
+                    "Your entry went to the winner. " +
+                    "No prize on this match."),
+                el("span", "p3d-result__balance-amt",
+                    `-${fixed2(stakeUnits)}`));
         }
+        this.balanceEl.appendChild(up);
+        const balanceUnits = detail &&
+            Number.isFinite(detail.balanceUnits)
+            ? detail.balanceUnits
+            : (Number.isFinite(p.balanceUnits)
+                ? p.balanceUnits : null);
+        if (balanceUnits !== null) {
+            this.balanceEl.appendChild(el("div",
+                "p3d-result__balancenow",
+                `Balance now ${fixed2(balanceUnits)}`));
+        } else if (this.won &&
+            Number.isFinite(p.winnerPayout) &&
+            stakeUnits !== null && p.winnerPayout > 0) {
+            this.balanceEl.appendChild(el("div",
+                "p3d-result__balancenow",
+                "Prize credited to your balance"));
+        }
+        youGet.appendChild(this.balanceEl);
+        pane.appendChild(youGet);
 
-        // ---- Wave 27 B sequence: balance + next step ----
-        //
-        // The settled payload carries winnerPayout/platformFee
-        // and progression, but NO balance-after and NO league
-        // movement (server.js pool:gameOver). So the balance
-        // pill states the credited amount - a server fact on
-        // a settled card - and never a balance total, and
-        // the next-step cards are the real progression
-        // figures. A league card renders only if a future
-        // payload actually carries league fields.
+        // ---- rating / season XP / league-or-streak tiles ----
         this.seqBarEl = el("div", "p3d-result__seqbar");
         this.seqBarEl.setAttribute?.("aria-hidden", "true");
         for (let i = 0; i < 3; i += 1) {
             this.seqBarEl.appendChild(el("span", null));
         }
-        // Sequence block sits above the stats grid so the
-        // balance pill the coins fly to is on screen, not
-        // below the fold of the scrolling card.
-        const seqNodes = [this.seqBarEl];
-
-        if (this.won && Number.isFinite(p.winnerPayout)) {
-            this.balanceEl = el("div", "p3d-result__balance");
-            const words = el("div", null);
-            words.append(
-                el("div", "p3d-result__label", "BALANCE"),
-                el("div", null, p.winnerPayout > 0
-                    ? "Prize credited to your balance"
-                    : "No prize on this match"));
-            this.balanceEl.append(words,
-                el("span", "p3d-result__balance-amt",
-                    `+${formatUsdt(p.winnerPayout,
-                        { group: true })}`));
-            seqNodes.push(this.balanceEl);
-        } else if (!this.won && stakeUnits !== null) {
-            this.balanceEl = el("div",
-                "p3d-result__balance p3d-result__balance--loss");
-            const words = el("div", null);
-            words.append(
-                el("div", "p3d-result__label", "BALANCE"),
-                el("div", null,
-                    "Your entry went to the winner. " +
-                    "No prize on this match."));
-            this.balanceEl.append(words,
-                el("span", "p3d-result__balance-amt",
-                    `-${formatUsdt(stakeUnits, { group: true })}`));
-            seqNodes.push(this.balanceEl);
-        }
+        pane.appendChild(this.seqBarEl);
 
         this.nextEl = el("div", "p3d-result__next");
-        this.nextEl.appendChild(
-            el("div", "p3d-result__label", "NEXT STEP"));
+        this.nextEl.appendChild(el("div",
+            "p3d-result__label p3d-result__sr", "NEXT STEP"));
         const nextCards = el("div", "p3d-result__next-cards");
+        const tile = (label, value, sub, tone) => {
+            const cell = this._cell(label, value, tone);
+            if (sub) {
+                cell.appendChild(el("div",
+                    "p3d-result__cell-sub" +
+                    (tone ? "" : " p3d-result__cell-sub--muted"),
+                    sub));
+            }
+            nextCards.appendChild(cell);
+        };
+        if (mine && Number.isFinite(mine.rating)) {
+            tile("RATING",
+                mine.rating.toLocaleString("en-US"),
+                Number.isFinite(mine.ratingDelta)
+                    ? signed(mine.ratingDelta) : "",
+                mine.ratingDelta < 0 ? null : "up");
+        } else if (mine &&
+            Number.isFinite(mine.ratingDelta)) {
+            tile("RATING", signed(mine.ratingDelta), "",
+                mine.ratingDelta < 0 ? "down" : "up");
+        }
+        if (mine && Number.isFinite(mine.xpAwarded)) {
+            tile("SEASON XP", `+${mine.xpAwarded}`,
+                Number.isFinite(mine.level)
+                    ? `Level ${mine.level}` : "", "up");
+        }
         const league = p.league && typeof p.league === "object"
             ? p.league : null;
         if (league && (Number.isFinite(league.rank) ||
                 Number.isFinite(league.pointsDelta))) {
-            nextCards.appendChild(this._cell("WEEKLY LEAGUE",
-                (Number.isFinite(league.rank)
-                    ? `#${league.rank}` : "") +
-                (Number.isFinite(league.pointsDelta)
-                    ? ` ${signed(league.pointsDelta)} pts` : "")));
-        }
-        if (mine && Number.isFinite(mine.ratingDelta)) {
-            nextCards.appendChild(this._cell("RATING",
-                `${signed(mine.ratingDelta)}` +
-                (Number.isFinite(mine.rating)
-                    ? ` → ${mine.rating}` : ""),
-                mine.ratingDelta < 0 ? "down" : "up"));
-        }
-        if (mine && Number.isFinite(mine.xpAwarded)) {
-            nextCards.appendChild(this._cell("XP",
-                `+${mine.xpAwarded}` +
-                (Number.isFinite(mine.level)
-                    ? ` · Level ${mine.level}` : ""), "up"));
+            // League only when the payload carries it.
+            tile("LEAGUE",
+                Number.isFinite(league.rank)
+                    ? `#${league.rank}` : "—",
+                Number.isFinite(league.pointsDelta)
+                    ? `${signed(league.pointsDelta)} pts`
+                    : "this week", null);
+        } else if (mine &&
+            Number.isFinite(mine.currentStreak)) {
+            tile("STREAK", String(mine.currentStreak),
+                mine.currentStreak === 1
+                    ? "win in a row" : "wins in a row", null);
+        } else if (mine && Number.isFinite(mine.wins)) {
+            tile("WINS", String(mine.wins), "in all", null);
         }
         if (nextCards.children.length > 0) {
             this.nextEl.appendChild(nextCards);
+            pane.appendChild(this.nextEl);
         }
         this.nextEl.appendChild(el("div",
-            "p3d-result__pendingnote",
+            "p3d-result__pendingnote p3d-result__sr",
             this.won
                 ? "Rematch the same table, challenge a " +
                   "friend, or head back to the lobby."
                 : "Rematch, challenge a friend, or take a " +
                   "break in the lobby."));
-        seqNodes.push(this.nextEl);
+
+        // ---- actions: share/challenge, rematch, back/home,
+        // today footer - all above the fold (design) ----
+        pane.appendChild(this._buildButtons(detail));
 
         if (this.won && !this._reducedMotion()) {
             this.skipButton = el("button",
@@ -1518,22 +1633,90 @@ export default class MatchResultView {
             this.skipButton.type = "button";
             this.skipButton.addEventListener("click",
                 () => this.skipSequence());
-            seqNodes.push(this.skipButton);
+            pane.appendChild(this.skipButton);
         }
 
-        const pane = this._pane();
-        for (const node of seqNodes) {
-            if (typeof pane.insertBefore === "function" &&
-                    grid.parentNode === pane) {
-                pane.insertBefore(node, grid);
-            } else {
-                pane.appendChild(node);
+        // ---- below the fold: detail grid, rating, XP bar ----
+        pane.appendChild(grid);
+
+        if (mine && Number.isFinite(mine.ratingBefore) &&
+            Number.isFinite(mine.rating)) {
+            const wrap = el("div", "p3d-result__rating");
+            wrap.appendChild(el("div",
+                "p3d-result__label", "RATING"));
+            this.ratingEl = el("div", null,
+                `${mine.ratingBefore} → ${mine.rating}`);
+            wrap.appendChild(this.ratingEl);
+            const delta = Number.isFinite(mine.ratingDelta)
+                ? mine.ratingDelta : null;
+            if (delta !== null) {
+                this.deltaEl = el("div",
+                    "p3d-result__delta p3d-result__value--" +
+                        (delta < 0 ? "down" : "up"),
+                    `${signed(delta)} RATING`);
+                wrap.appendChild(this.deltaEl);
             }
+            pane.appendChild(wrap);
         }
 
-        this._pane().appendChild(this._buildButtons());
+        if (mine && mine.progression) {
+            const bar = el("div", "p3d-bar");
+            this.xpFillEl = el("div", "p3d-bar__fill");
+            this.xpFillEl.style.width =
+                `${Math.round(
+                    (mine.progression.progress || 0) * 100)}%`;
+            bar.appendChild(this.xpFillEl);
+            pane.appendChild(bar);
+            const line = el("div", "p3d-result__xpline");
+            line.appendChild(el("span", null,
+                `LEVEL ${mine.progression.level}`));
+            line.appendChild(el("span", null,
+                mine.progression.levelSpan
+                    ? `${mine.progression.intoLevel} / ` +
+                      `${mine.progression.levelSpan} XP`
+                    : `${mine.progression.xp} XP`));
+            pane.appendChild(line);
+        }
+
         this._startSequence();
 
+    }
+
+    /**
+     * Step353 batch6: own balance/today figures for the
+     * Win footer, read by the app from the server after
+     * the settled card shows (the gameOver payload carries
+     * neither). Only those fields are read; a detail for
+     * another match is held, never shown on this card.
+     */
+    applyResultDetail(detail) {
+        if (!detail || !detail.matchId) return false;
+        const clean = { matchId: detail.matchId };
+        if (Number.isSafeInteger(detail.balanceUnits) &&
+            detail.balanceUnits >= 0) {
+            clean.balanceUnits = detail.balanceUnits;
+        }
+        const t = detail.today;
+        if (t && Number.isFinite(t.matches)) {
+            clean.today = {
+                matches: t.matches,
+                minutes: Number.isFinite(t.minutes)
+                    ? t.minutes : null,
+                netUnits: Number.isFinite(t.netUnits)
+                    ? t.netUnits : null
+            };
+        }
+        if (!("balanceUnits" in clean) && !clean.today) {
+            return false;
+        }
+        this._resultDetail = clean;
+        if (this.payload && !this.pending &&
+            this.payload.matchId === detail.matchId &&
+            this._voidMatchId !== detail.matchId) {
+            this._render();
+            return true;
+        }
+        return false;
     }
 
     _cell(label, value, tone) {
@@ -1569,13 +1752,14 @@ export default class MatchResultView {
      * or on a device that asks for reduced motion, the figure is
      * shown at once. A newer card stops an older count.
      */
-    _countUp(valueEl, units, prefix = "") {
+    _countUp(valueEl, units, prefix = "", fmt = {}) {
 
         if (!valueEl) {
             return;
         }
 
-        const final = prefix + formatUsdt(units, { group: true });
+        const final = prefix + formatUsdt(units,
+            { group: true, ...fmt });
 
         const raf = typeof requestAnimationFrame === "function"
             ? requestAnimationFrame
@@ -1602,7 +1786,7 @@ export default class MatchResultView {
 
         valueEl.className += " p3d-result__value--counting";
         valueEl.textContent =
-            prefix + formatUsdt(0, { group: true });
+            prefix + formatUsdt(0, { group: true, ...fmt });
 
         const frame = (now) => {
 
@@ -1626,7 +1810,8 @@ export default class MatchResultView {
                 STEP_UNITS;
 
             valueEl.textContent =
-                prefix + formatUsdt(shown, { group: true });
+                prefix + formatUsdt(shown,
+                { group: true, ...fmt });
 
             raf(frame);
 
@@ -2297,87 +2482,124 @@ export default class MatchResultView {
         }
     }
 
-    _buildButtons() {
+    _buildButtons(detail = null) {
 
         const el = (t, c, x) => this._el(t, c, x);
-
         const wrap = el("div", "p3d-result__actions");
 
-        // The table PLAY AGAIN replays, when the lobby named one.
+        // The table REMATCH replays (named in the venue
+        // pill; kept here for the label updater).
         this.tableEl = el("div", "p3d-result__table", "");
 
-        const row = el("div", "p3d-result__buttons");
-
-        // The main action, so it is the one that stands out.
-        this.playAgainButton = el(
-            "button", "p3d-btn p3d-result__again", "REMATCH");
-        this.playAgainButton.type = "button";
-
-        this.playAgainButton.addEventListener("click", () => {
-
-            // Hands back to the lobby, whose own PLAY AGAIN path
-            // queues the same table again - with its balance check,
-            // its Deposit hand-off and its one-join guard. No join is
-            // emitted from here.
-            if (typeof this.onPlayAgain === "function") {
-                this.onPlayAgain(this.payload);
-            }
-
-        });
-
-        this.lobbyButton = el(
-            "button", "p3d-btn p3d-btn--ghost p3d-result__lobby",
-            this.won ? "BACK TO TABLES" : "HOME");
-        this.lobbyButton.type = "button";
-
-        this.lobbyButton.addEventListener("click", () => {
-            if (typeof this.onReturnToLobby === "function") {
-                this.onReturnToLobby();
-            }
-        });
-
-        // CHALLENGE A FRIEND (Wave13-C): hands the match back
-        // to the app, which opens the friend picker. Picking a
-        // friend composes a private invitee-only challenge for
-        // them (mig 067); this tap itself posts nothing - an
-        // open board post anyone could take would make the
-        // label a lie.
+        // Design best-shot slot: no best-shot data exists,
+        // so the real SHARE + CHALLENGE doors sit there.
+        const shareRow = el("div", "p3d-result__share-row2");
+        if (this._canShareWinningCard()) {
+            this.shareTabButton = el(
+                "button", "p3d-btn p3d-btn--ghost " +
+                "p3d-result__share-tab", "SHARE");
+            this.shareTabButton.type = "button";
+            this.shareTabButton.addEventListener("click", () =>
+                this._selectTab(1));
+            shareRow.appendChild(this.shareTabButton);
+        }
         this.challengeButton = el(
             "button",
             "p3d-btn p3d-btn--ghost p3d-result__challenge",
             "CHALLENGE A FRIEND");
         this.challengeButton.type = "button";
-
         this.challengeButton.addEventListener("click", () => {
             if (typeof this.onChallengeFriend === "function") {
                 this.onChallengeFriend(this.payload);
             }
         });
+        shareRow.appendChild(this.challengeButton);
+        wrap.appendChild(shareRow);
 
-        row.append(
-            this.playAgainButton, this.challengeButton, this.lobbyButton);
+        const row = el("div", "p3d-result__buttons");
+        this.playAgainButton = el(
+            "button", "p3d-btn p3d-result__again", "REMATCH");
+        this.playAgainButton.type = "button";
+        this.playAgainButton.addEventListener("click", () => {
+            // Hands back to the lobby, whose own PLAY AGAIN
+            // path queues the same table again - with its
+            // balance check, Deposit hand-off and one-join
+            // guard. No join is emitted from here.
+            if (typeof this.onPlayAgain === "function") {
+                this.onPlayAgain(this.payload);
+            }
+        });
+        row.appendChild(this.playAgainButton);
+        wrap.appendChild(row);
 
-        if (this._canShareWinningCard()) {
-            this.shareTabButton = el(
-                "button", "p3d-btn p3d-result__share-tab",
-                "SHARE");
-            this.shareTabButton.type = "button";
-            this.shareTabButton.addEventListener("click", () =>
-                this._selectTab(1));
-            row.appendChild(this.shareTabButton);
+        // Honest rematch line: this queues the same table,
+        // it does not promise the same opponent said yes.
+        wrap.appendChild(el("p", "p3d-result__consent",
+            "Rematch queues the same table again."));
+
+        const backHome = el("div", "p3d-result__backhome");
+        this.lobbyButton = el(
+            "button", "p3d-btn p3d-btn--ghost p3d-result__lobby",
+            this.won ? "BACK TO TABLES" : "HOME");
+        this.lobbyButton.type = "button";
+        this.lobbyButton.addEventListener("click", () => {
+            if (typeof this.onReturnToLobby === "function") {
+                this.onReturnToLobby();
+            }
+        });
+        backHome.appendChild(this.lobbyButton);
+        if (this.won) {
+            this.homeButton = el(
+                "button",
+                "p3d-btn p3d-btn--ghost p3d-result__home",
+                "HOME");
+            this.homeButton.type = "button";
+            this.homeButton.addEventListener("click", () => {
+                if (typeof this.onReturnToLobby === "function") {
+                    this.onReturnToLobby();
+                }
+            });
+            backHome.appendChild(this.homeButton);
+        }
+        wrap.appendChild(backHome);
+
+        // Today footer (design): server figures only, from
+        // applyResultDetail or the payload; LIMITS only
+        // when wired - never a dead button.
+        const today = (detail && detail.today) ||
+            (this.payload && this.payload.today) || null;
+        if (today && Number.isFinite(today.matches)) {
+            const foot = el("div", "p3d-result__today");
+            const clock = el("span", null, "◷");
+            clock.setAttribute?.("aria-hidden", "true");
+            const net = Number.isFinite(today.netUnits)
+                ? ` · net ${formatUsdt(today.netUnits,
+                    { group: true, fixed2: true,
+                        sign: today.netUnits > 0 })}`
+                : "";
+            foot.append(clock, el("span", null,
+                `Today: ${today.matches} ` +
+                `${today.matches === 1 ? "match" : "matches"}` +
+                (Number.isFinite(today.minutes)
+                    ? ` · ${today.minutes} min` : "") + net));
+            if (typeof this.onLimits === "function") {
+                const limits = el("button",
+                    "p3d-result__limits", "LIMITS");
+                limits.type = "button";
+                limits.addEventListener("click",
+                    () => this.onLimits());
+                this.limitsButton = limits;
+                foot.appendChild(limits);
+            }
+            wrap.appendChild(foot);
         }
 
-        // The line setChallengeStatus() writes: what the
-        // challenge tap just did, or why it could not be done.
         this.challengeStatusEl =
             el("div", "p3d-result__challenge-status", "");
-
-        wrap.append(this.tableEl, row, this.challengeStatusEl);
+        wrap.append(this.tableEl, this.challengeStatusEl);
 
         const share = this._buildShare();
-
         if (share) {
-            // Share controls live on the Share tab (B5).
             if (this.sharePaneEl) {
                 this.sharePaneEl.appendChild(share);
             } else {
@@ -2386,7 +2608,6 @@ export default class MatchResultView {
         }
 
         const report = this._buildReport();
-
         if (report) {
             wrap.append(report);
         }
@@ -2398,3 +2619,4 @@ export default class MatchResultView {
     }
 
 }
+

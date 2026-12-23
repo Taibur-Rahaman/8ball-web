@@ -205,6 +205,55 @@ const MM_CSS = `
 .px.p3d-mm .b{border-radius:14px;clip-path:none}
 @media (prefers-reduced-motion:reduce){.px.p3d-mm *{animation:none!important;transition:none!important}}
 
+/* Step353 batch3 (FinalSearchP/L, FinalVsP/L): radar hero,
+   stacked Vs cards, money strip, preset-hello, BREAKING
+   IN, cancel pinned; labels 10-11px, money two decimals. */
+.px.p3d-mm .pbd{gap:12px;padding:14px 16px 18px;justify-content:flex-start!important;overflow-y:auto}
+.px.p3d-mm .pt .h{font-size:28px}
+.px.p3d-mm .bk{width:46px;height:46px;padding:0;justify-content:center}
+.px.p3d-mm .bk span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.p3d-mm-sub{font:800 11px var(--fc);letter-spacing:.1em;color:#a9b2a2;text-align:center}
+.p3d-mm-hero{display:flex;flex-direction:column;align-items:center;gap:4px}
+.p3d-mm-radar{width:200px;height:200px}
+.p3d-mm-name{font:900 22px var(--fc);text-transform:uppercase}
+.p3d-mm-rating,.p3d-mm-searching{font-size:13px;color:#a9b2a2}
+.p3d-mm-pill{align-self:center;border:1px solid rgba(198,255,90,.45);border-radius:999px;padding:5px 12px;font:800 11px var(--fc);letter-spacing:.08em;color:#c6ff5a}
+.p3d-mm-fair{gap:8px}
+.p3d-mm-fair .lb{font-size:10.5px}
+.p3d-mm-check{display:flex;gap:8px;margin:0;font-size:12.5px;line-height:1.4;color:#d8dcd2}
+.p3d-mm-tick{color:#c6ff5a;font-weight:900}
+.p3d-mm-strip{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:10px}
+.p3d-mm-col{gap:2px}
+.p3d-mm-col .lb{font-size:10px}
+.p3d-mm-amt{font:900 21px/1.1 var(--fc);color:#f7d250;white-space:nowrap}
+.p3d-mm-sub2{font-size:10px;color:#a9b2a2}
+.p3d-mm-status{text-align:center;margin:0}
+.p3d-mm-wait{display:flex;gap:8px;justify-content:center;align-items:baseline}
+.p3d-mm-wait .lb{font-size:10.5px}
+.p3d-mm-clock{font:900 18px var(--fc);font-variant-numeric:tabular-nums}
+.p3d-mm-cancel{position:sticky;bottom:12px;width:100%;min-height:48px;font-size:16px}
+.p3d-mm-player{display:flex;align-items:center;gap:16px;padding:16px}
+.p3d-mm-player .avw{border-radius:50%}
+.p3d-mm-pwords{gap:8px;min-width:0}
+.p3d-mm-pname{font:900 32px/1 var(--fc);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p3d-mm-chips{gap:8px;flex-wrap:wrap}
+.p3d-mm-chip{border:1px solid rgba(237,239,232,.2);border-radius:999px;padding:4px 10px;font:800 11px var(--fc);letter-spacing:.06em}
+.p3d-mm-vs{text-align:center;color:#f7d250;font-size:58px;line-height:1}
+.p3d-mm-hello{gap:8px}
+.p3d-mm-hello .lb{font-size:10px}
+.p3d-mm-hellochips{gap:8px;flex-wrap:wrap}
+.p3d-mm-hellochip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(237,239,232,.25);background:#141b11;color:#eef1e8;font-size:13px;cursor:pointer}
+.p3d-mm-hellochip.on{background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
+.p3d-mm-breaking{position:sticky;bottom:12px;text-align:center;background:linear-gradient(180deg,#d8ff8a,#9be22d);color:#0b0f05;border-radius:14px;padding:14px;font:900 21px var(--fc);letter-spacing:.05em}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm .pbd{padding:10px 16px 12px;gap:8px}
+ .p3d-mm-radar{width:130px;height:130px}
+ .p3d-mm-pname{font-size:26px}
+ .p3d-mm-vs{font-size:42px}
+ .p3d-mm-player{padding:10px 14px}
+ .p3d-mm-breaking{padding:10px}
+}
+
 `;
 function ensureMmStyle(doc) {
     if (!doc || !doc.head ||
@@ -237,6 +286,8 @@ export class ProtoMatchmaking {
         } = options;
         this.doc = doc;
         this.onCancel = options.onCancel || null;
+        this.onPresetHello = options.onPresetHello || null;
+        this._presetHello = null;
         this._setTimer = setTimer ||
             (typeof setInterval === "function"
                 ? (fn, ms) => setInterval(fn, ms) : null);
@@ -434,10 +485,12 @@ export class ProtoMatchmaking {
         raf(frame);
     }
 
-    setOpponent(name, rating = null, myRating = null) {
+    setOpponent(name, rating = null, myRating = null,
+        level = null) {
         this.opponent = {
             name: name || null,
-            rating: Number.isInteger(rating) ? rating : null
+            rating: Number.isInteger(rating) ? rating : null,
+            level: Number.isInteger(level) ? level : null
         };
         if (Number.isInteger(myRating)) {
             this.me = { ...(this.me || {}), rating: myRating };
@@ -498,7 +551,7 @@ export class ProtoMatchmaking {
 
     _clockText() {
         const s = Math.max(0, this._seconds);
-        return `${Math.floor(s / 60)}:` +
+        return `${String(Math.floor(s / 60)).padStart(2, "0")}:` +
             String(s % 60).padStart(2, "0");
     }
 
@@ -517,217 +570,178 @@ export class ProtoMatchmaking {
         const el = (t, c, x) => pel(doc, t, c, x);
         clearNode(this.bodyEl);
         this._renderCrowd();
+        const tier = this.tier;
+        const n = this.modeSize;
+        const me = this.me || {};
+        const opp = this.opponent;
+        const paid = tier && tier.entryFeeUnits > 0;
+        const f2 = (u) => formatUsdt(u, { fixed2: true });
         if (this.titleEl) {
-            this.titleEl.textContent =
-                MATCHMAKING_STAGES[this.stage] ||
-                "Finding a player";
+            this.titleEl.textContent = this.found
+                ? (tier ? `${String(tier.name || "").toUpperCase()} · ${n === 2 ? "1 ON 1" : `${n} PLAYERS`}` : "Opponent found")
+                : "FINDING A PLAYER";
         }
         if (this.heldTagEl) {
             this.heldTagEl.style.display = this.found ? "" : "none";
+        }
+        // Step353 batch3: Vs has no CANCEL in design and the
+        // match is already found - hide it (FOUND_STALL's
+        // status override brings the escape back).
+        if (this.cancelButton) {
+            this.cancelButton.style.display =
+                this.found && !this._statusOverride ? "none" : "";
         }
         if (this.element) {
             this.element.setAttribute?.(
                 "data-stage", String(this.stage));
         }
 
-        const tier = this.tier;
-        const n = this.modeSize;
-        const me = this.me || {};
-        const opp = this.opponent;
-
-        const steps = el("div", "p3d-mm-steps");
-        steps.setAttribute?.("aria-hidden", "true");
-        for (let i = 0; i < MATCHMAKING_STAGES.length; i += 1) {
-            steps.appendChild(
-                el("span", i <= this.stage ? "on" : ""));
-        }
-        this.bodyEl.appendChild(steps);
-
-        const versus = el("div", "r");
-        setVar(versus, "--g", "2.2em");
-        versus.style.justifyContent = "center";
-
-        const meCol = el("div", "c ce");
-        setVar(meCol, "--g", ".6em");
-        const meName = el("span", "h", me.username || "You");
-        setVar(meName, "--z", "1.9em");
-        meCol.append(
-            protoAvatar(doc, me.avatar, me.username, 8.6,
-                me.level ?? null),
-            meName,
-            el("span", "t sm m", Number.isInteger(me.rating)
-                ? `Rating ${fmtNum(me.rating)}` : "Rating —"));
-        versus.appendChild(meCol);
-
-        if (this.found) {
-            const mid = el("div", "p3d-mm-mid");
-            mid.appendChild(el("span", "vs", "VS"));
-            const pot = this._potUnits();
-            if (pot !== null) {
-                const potBox = el("div", "p3d-mm-pot");
-                potBox.appendChild(el("span", "lb", "The pot"));
-                this.potEl = el("span", "h",
-                    formatUsdt(this.stage >= 3 ? pot : 0,
-                        { group: true }));
-                setVar(this.potEl, "--z", "2.2em");
-                potBox.appendChild(this.potEl);
-                potBox.appendChild(el("span", "t sm m",
-                    `Winner gets ${formatUsdt(
-                        modePrizeUnits(tier.entryFeeUnits, n),
-                        { group: true })} after the ` +
-                    `${platformFeePercentText()} fee`));
-                mid.appendChild(potBox);
-                if (this.stage === 2 && !this._reducedMotion()) {
-                    for (let i = 0; i < 3; i += 1) {
-                        for (const side of ["l", "r"]) {
-                            const coin = el("span",
-                                `p3d-mm-fly ${side}`);
-                            coin.style.animationDelay =
-                                `${i * 0.18 + (side === "r" ? 0.09 : 0)}s`;
-                            coin.setAttribute?.("aria-hidden", "true");
-                            mid.appendChild(coin);
-                        }
+        if (!this.found) {
+            // ---- Search (FinalSearchP/L): centred avatar +
+            // radar rings, playing pill (real count only -
+            // no waiting figure is invented), fairness card,
+            // money strip, cancel pinned. FIFO honesty kept:
+            // no rating-range claim, rating plays no part.
+            if (tier) {
+                this.bodyEl.appendChild(el("div",
+                    "p3d-mm-sub",
+                    `${String(tier.name || "").toUpperCase()} · ` +
+                    `${n === 2 ? "1 ON 1" : `${n} PLAYERS`} · ` +
+                    (paid ? `ENTRY ${f2(tier.entryFeeUnits)}`
+                        : "FREE PRACTICE")));
+            }
+            const hero = el("div", "p3d-mm-hero");
+            const radar = el("div", "radar p3d-mm-radar");
+            radar.append(el("i", "rg"),
+                protoAvatar(doc, me.avatar, me.username, 8.6,
+                    me.level ?? null));
+            hero.appendChild(radar);
+            hero.appendChild(el("div", "p3d-mm-name",
+                me.username || "You"));
+            hero.appendChild(el("div", "p3d-mm-rating",
+                Number.isInteger(me.rating)
+                    ? `Rating ${fmtNum(me.rating)}` : "Rating —"));
+            hero.appendChild(el("div", "p3d-mm-searching dots",
+                "Searching"));
+            this.bodyEl.appendChild(hero);
+            if (this.playing !== null) {
+                const pill = el("div", "p3d-mm-pill",
+                    `${fmtNum(this.playing)} PLAYING HERE`);
+                this.bodyEl.appendChild(pill);
+            }
+            const fair = el("div", "cut pad c p3d-mm-fair");
+            fair.appendChild(el("span", "lb",
+                "SAME FOR BOTH PLAYERS"));
+            for (const line of [
+                "Every cue plays the same. Cues only change the look.",
+                "Same table and the same 30 s shot clock.",
+                "The server runs every shot.",
+                "Seated in the order players arrive at this " +
+                "venue. Rating plays no part."
+            ]) {
+                const row = el("p", "p3d-mm-check");
+                row.append(el("span", "p3d-mm-tick", "✓"),
+                    el("span", null, line));
+                fair.appendChild(row);
+            }
+            this.bodyEl.appendChild(fair);
+        } else {
+            // ---- Vs (FinalVsP/L): stacked player cards,
+            // gold VS, money strip, preset-hello chips,
+            // BREAKING IN countdown. No matched-within /
+            // head-to-head claim (FIFO, no such data).
+            const card = (who, name, rating, level) => {
+                const box = el("div", "cut pad p3d-mm-player");
+                box.appendChild(protoAvatar(doc,
+                    who && who.avatar, name, 8.6, null));
+                const words = el("div", "c p3d-mm-pwords");
+                words.appendChild(el("span", "p3d-mm-pname",
+                    name || "—"));
+                const chips = el("span", "r p3d-mm-chips");
+                chips.appendChild(el("span", "p3d-mm-chip",
+                    Number.isInteger(rating)
+                        ? `RATING ${fmtNum(rating)}` : "RATING —"));
+                if (level !== null && level !== undefined) {
+                    chips.appendChild(el("span", "p3d-mm-chip",
+                        `LEVEL ${level}`));
+                }
+                words.appendChild(chips);
+                box.appendChild(words);
+                return box;
+            };
+            this.bodyEl.appendChild(card(opp,
+                opp && opp.name, opp && opp.rating,
+                opp && opp.level !== undefined ? opp.level : null));
+            const vs = el("div", "vs p3d-mm-vs", "VS");
+            this.bodyEl.appendChild(vs);
+            this.bodyEl.appendChild(card(me,
+                me.username || "You", me.rating,
+                me.level ?? null));
+            if (paid) {
+                const pot = this._potUnits();
+                if (pot !== null && this.stage === 2 &&
+                        !this._reducedMotion()) {
+                    for (const side of ["l", "r"]) {
+                        const coin = el("span",
+                            `p3d-mm-fly ${side}`);
+                        coin.setAttribute?.("aria-hidden", "true");
+                        this.bodyEl.appendChild(coin);
                     }
                 }
-            } else {
-                this.potEl = null;
             }
-            versus.appendChild(mid);
-        } else {
-            this.potEl = null;
-            const radar = el("div", "radar");
-            radar.append(el("i", "rg"),
-                protoIcon(doc, "ball8", 6));
-            versus.appendChild(radar);
         }
 
-        const oppCol = el("div", "c ce");
-        setVar(oppCol, "--g", ".6em");
-        if (this.found || (opp && opp.name)) {
-            oppCol.appendChild(protoAvatar(doc, opp && opp.avatar,
-                opp && opp.name, 8.6,
-                opp && opp.level !== undefined ? opp.level : null));
-        } else {
-            const ghost = el("span", "avx");
-            const frame = el("span", "cut avw");
-            setVar(frame, "--s", "8.6em");
-            const face = el("i", "av");
-            face.style.filter = "grayscale(1) brightness(.75)";
-            face.textContent = "?";
-            frame.appendChild(face);
-            ghost.appendChild(frame);
-            oppCol.appendChild(ghost);
-        }
-        const oppName = el("span",
-            `h${this.found || (opp && opp.name) ? "" : " dots"}`,
-            (opp && opp.name) || "Searching");
-        setVar(oppName, "--z", "1.9em");
-        oppCol.append(oppName, el("span", "t sm m",
-            opp && Number.isInteger(opp.rating)
-                ? `Rating ${fmtNum(opp.rating)}`
-                : "Rating —"));
-        versus.appendChild(oppCol);
-        this.bodyEl.appendChild(versus);
-
-        if (n > 2) {
+        if (n > 2 && !this.found) {
             const seats = el("div", "r");
             setVar(seats, "--g", ".4em");
             seats.style.justifyContent = "center";
-            const filled = this.found ? n : 1;
             for (let i = 0; i < n; i += 1) {
                 const seat = el("span", "cut");
                 setVar(seat, "--c", ".3em");
                 seat.style.width = "2.4em";
                 seat.style.height = "2.4em";
-                if (i < filled) {
+                if (i === 0) {
                     setVar(seat, "--k", "var(--li)");
                     setVar(seat, "--f", "var(--l4)");
                 }
                 seats.appendChild(seat);
             }
-            const seatLabel = el("span", "t sm m",
-                `${filled} of ${n} seats`);
-            seatLabel.style.marginLeft = ".6em";
-            seats.appendChild(seatLabel);
+            seats.appendChild(el("span", "t sm m",
+                `1 of ${n} seats`));
             this.bodyEl.appendChild(seats);
         }
 
-        if (tier) {
-            const card = el("div", "cut pad r wr");
-            setVar(card, "--g", "1.6em");
-            card.style.justifyContent = "center";
-            card.appendChild(venueArtEl(doc, tier, 9));
-            const venueText = el("div", "c");
-            setVar(venueText, "--g", ".3em");
-            const venueName = el("span", "h",
-                String(tier.name || "").toUpperCase());
-            setVar(venueName, "--z", "1.7em");
-            const mode = LOBBY_MODES.find((m) => m.size === n);
-            venueText.append(venueName, el("span", "t sm m",
-                tier.entryFeeUnits === 0
-                    ? "Free practice · no stake, no prize"
-                    : `${mode ? mode.label : "2X"} ` +
-                      `${mode ? titleCase(mode.kind) : "Match"}, ` +
-                      "call pocket"));
-            card.appendChild(venueText);
-            if (tier.entryFeeUnits > 0) {
-                const potCol = el("div", "c");
-                setVar(potCol, "--g", ".3em");
-                potCol.append(el("span", "lb", "Pot"),
-                    amountEl(doc,
-                        tier.entryFeeUnits * n, 1.6),
-                    el("span", "t sm m", "USDT"));
-                card.appendChild(potCol);
-                const entryCol = el("div", "c");
-                setVar(entryCol, "--g", ".3em");
-                entryCol.append(el("span", "lb", "Entry"),
-                    amountEl(doc, tier.entryFeeUnits, 1.6));
-                const prizeCol = el("div", "c");
-                setVar(prizeCol, "--g", ".3em");
-                prizeCol.append(el("span", "lb", "Winner gets"),
-                    amountEl(doc,
-                        modePrizeUnits(tier.entryFeeUnits, n), 1.6),
-                    el("span", "t sm m",
-                        `after the ${platformFeePercentText()} fee`));
-                card.append(entryCol, prizeCol);
-            }
-            const waitCol = el("div", "c");
-            setVar(waitCol, "--g", ".3em");
-            this.clockEl = el("span", "h",
-                this.found ? "Now" : this._clockText());
-            setVar(this.clockEl, "--z", "1.6em");
-            waitCol.append(el("span", "lb",
-                this.found ? "Starts" : "Waiting"),
-                this.clockEl);
-            card.appendChild(waitCol);
-            this.bodyEl.appendChild(card);
-        }
-
-        const actions = el("div", "r wr");
-        actions.style.justifyContent = "center";
-        if (!this.found) {
-            const cancel = el("button", "b d",
-                tier && tier.entryFeeUnits > 0
-                    ? `Cancel and get ${formatUsdt(tier.entryFeeUnits, { group: true })} back`
-                    : "Cancel search");
-            cancel.type = "button";
-            cancel.addEventListener("click", () => {
-                cancel.disabled = true;
-                this._stopClock();
-                if (typeof this.onCancel === "function") {
-                    this.onCancel();
+        if (tier && paid) {
+            const strip = el("div", "cut pad p3d-mm-strip");
+            const col = (label, value, sub) => {
+                const box = el("div", "c p3d-mm-col");
+                box.append(el("span", "lb", label),
+                    el("span", "p3d-mm-amt", value));
+                if (sub) {
+                    box.appendChild(
+                        el("span", "p3d-mm-sub2", sub));
                 }
-            });
-            actions.appendChild(cancel);
+                return box;
+            };
+            strip.appendChild(col("ENTRY",
+                f2(tier.entryFeeUnits), "each"));
+            const potCol = col("POT",
+                f2(tier.entryFeeUnits * n), null);
+            this.potEl = potCol.children[1];
+            strip.appendChild(potCol);
+            strip.appendChild(col("WINNER GETS",
+                f2(modePrizeUnits(tier.entryFeeUnits, n)),
+                `after the ${platformFeePercentText()} fee`));
+            this.bodyEl.appendChild(strip);
+        } else {
+            this.potEl = null;
         }
-        this.bodyEl.appendChild(actions);
 
-        const paid = tier && tier.entryFeeUnits > 0;
         const stageCopy = [
             paid
-                ? "Your entry is held while you search. Cancel " +
-                  "any time before an opponent is found and it " +
-                  "comes back in full."
+                ? `Your ${formatUsdt(tier.entryFeeUnits)} is held ` +
+                  "while you wait. Cancel any time before an " +
+                  "opponent is found and it comes back in full."
                 : "Free practice — no entry, no prize. " +
                   "Cancel any time.",
             paid
@@ -741,20 +755,66 @@ export class ProtoMatchmaking {
                 : "Opening your table…",
             "Into the table — opening your match…"
         ][this.stage];
-        this.statusEl = el("p", "t sm m",
+        this.statusEl = el("p", "t sm m p3d-mm-status",
             this._statusOverride || stageCopy);
         this.statusEl.setAttribute?.("aria-live", "polite");
         this.bodyEl.appendChild(this.statusEl);
-        this.bodyEl.appendChild(el("p", "t sm m",
-            this.found
-                ? "Same table, same clock and the same cue " +
-                  "physics for both. Cues only change the look."
-                : "Same for both players: every cue plays the " +
-                  "same, same table and the same 30 s shot " +
-                  "clock. The server runs every shot."));
-        this.bodyEl.appendChild(el("p", "t sm m",
-            "Seated in the order players arrive at this " +
-            "venue. Rating plays no part."));
+        if (!this.found) {
+            this.clockEl = el("span", "p3d-mm-clock",
+                this._clockText());
+            const wait = el("div", "p3d-mm-wait");
+            wait.append(el("span", "lb", "WAITING"), this.clockEl);
+            this.bodyEl.appendChild(wait);
+            const cancel = el("button", "b d p3d-mm-cancel",
+                paid
+                    ? `CANCEL AND GET ${formatUsdt(tier.entryFeeUnits)} BACK`
+                    : "CANCEL SEARCH");
+            cancel.type = "button";
+            cancel.addEventListener("click", () => {
+                cancel.disabled = true;
+                this._stopClock();
+                if (typeof this.onCancel === "function") {
+                    this.onCancel();
+                }
+            });
+            this.bodyEl.appendChild(cancel);
+        } else {
+            this.bodyEl.appendChild(el("p", "t sm m",
+                "Same table, same clock and the same cue " +
+                "physics for both. Cues only change the look."));
+            const hello = el("div", "c p3d-mm-hello");
+            hello.appendChild(el("span", "lb",
+                "SAY HELLO · PRESET MESSAGES ONLY"));
+            const chips = el("div", "r p3d-mm-hellochips");
+            for (const text of ["Good luck", "Have fun", "Hello"]) {
+                const chip = el("button",
+                    "p3d-mm-hellochip" +
+                    (this._presetHello === text ? " on" : ""),
+                    text);
+                chip.type = "button";
+                chip.setAttribute?.("aria-pressed",
+                    this._presetHello === text ? "true" : "false");
+                chip.addEventListener("click", () => {
+                    this._presetHello = text;
+                    if (typeof this.onPresetHello === "function") {
+                        this.onPresetHello(text);
+                    }
+                    this._render();
+                });
+                chips.appendChild(chip);
+            }
+            hello.appendChild(chips);
+            if (this._presetHello) {
+                hello.appendChild(el("span", "t sm m",
+                    `"${this._presetHello}" is ready to send ` +
+                    "in the match chat."));
+            }
+            this.bodyEl.appendChild(hello);
+            const breaking = el("div", "p3d-mm-breaking",
+                `BREAKING IN ${Math.max(1, 4 - this.stage)}`);
+            breaking.setAttribute?.("role", "status");
+            this.bodyEl.appendChild(breaking);
+        }
     }
 
 }

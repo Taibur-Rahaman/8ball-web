@@ -331,9 +331,10 @@ const CSS = `
 @media (orientation:landscape) and (max-height:560px),
        (min-width:1000px){
  .px .pbd:has([data-profile-section="identity"]){
-  width:min(1280px,100%);margin:0 auto;padding:16px 18px 84px}
+  width:100%;margin:0 auto;
+  padding:16px clamp(18px,3vw,48px) 84px}
  .px:has([data-profile-section="identity"]) .pt{
-  width:min(1280px,100%);margin:0 auto}
+  width:100%;margin:0 auto}
  .px .pbd:has([data-profile-section="identity"]) .cut{
   clip-path:none;border-radius:18px;
   background:linear-gradient(180deg,#20291a,#0d120d)}
@@ -383,7 +384,7 @@ const CSS = `
 }
 /* Step338 Profile/Season Pass: root chrome (no back/title),
    3-stat strip, 3-col tiles, entrance/press motion. */
-.px.p3d-profile .pt .bk,.px.p3d-profile .pt>.h{display:none}
+.px.p3d-profile .pt .bk,.px.p3d-profile .pt .h{display:none}
 .px.p3d-profile .pbd>*{animation:p3d-profile-rise .45s cubic-bezier(.2,.8,.2,1) backwards}
 .px.p3d-profile .pbd>*:nth-child(2){animation-delay:.05s}
 .px.p3d-profile .pbd>*:nth-child(3){animation-delay:.1s}
@@ -417,6 +418,160 @@ const CSS = `
  .px .p3d-profile__season{padding:12px}
  .px .p3d-profile__foot{margin-top:6px;padding-top:6px}
  .px .p3d-profile__logout{min-height:38px}}
+/* Step 353 batch 1 wide: identity+season left rail,
+   stats/tiles/history right column filling the shell
+   (was scattered tiles + right-middle void at 1920).
+   DOM/focus order unchanged; placement only. */
+@media (min-width:1000px){
+ .px .pbd:has([data-profile-section="identity"]){
+  display:grid;align-items:start;column-gap:18px;
+  grid-template-columns:minmax(380px,460px) minmax(0,1fr)}
+ .px .pbd:has([data-profile-section="identity"])>.two,
+ .px .pbd:has([data-profile-section="identity"])>.two>.c{
+  display:contents}
+ .px [data-profile-section="identity"],
+ .px [data-profile-section="season-pass"]{grid-column:1}
+ .px [data-profile-section="stats"]{grid-area:auto;
+  grid-column:2;grid-row:1}
+ .px .pbd:has([data-profile-section="identity"])>*{
+  min-width:0}
+ .px .pbd:has([data-profile-section="identity"])>
+  :not(.two){grid-column:2}
+ .px [data-profile-section="tiles"]{grid-row:1;
+  align-self:end}
+ .px.p3d-profile .p3d-profile__foot{
+  justify-content:flex-start;
+  padding:14px clamp(18px,3vw,48px) 96px;margin-top:0}
+}
+
+/* Step 353 batch 2 (FinalProfileP/L): title row space
+   removed (root chrome), identity/season compressed to
+   design card heights, tiles 64px icon-left, trust
+   doors in the LAST MATCHES header, landscape identity
+   rail + right column (season scrolls under identity;
+   design L omits it above the fold). */
+.px.p3d-profile .ptitle{display:none}
+.px.p3d-profile .pbd{padding:2px 14px 96px;gap:9px}
+.px.p3d-profile .two{gap:9px}
+.px.p3d-profile .two>.c{gap:9px}
+.px .p3d-profile__identity{margin:0;padding:13px 15px;
+ border-radius:18px;align-items:stretch}
+.px .p3d-profile__identity .avx{width:86px;flex:none}
+.px .p3d-profile__identity .avw{width:86px!important;
+ height:86px!important;padding:0}
+.px .p3d-profile__identity>.r{gap:14px}
+.px.p3d-profile .p3d-section{margin-top:0}
+.px .p3d-profile__season{position:relative}
+.px .p3d-profile__season-art{position:absolute;top:10px;
+ right:14px}
+.px .p3d-profile__name{font-size:28px;line-height:1}
+.px .p3d-profile__meta{font-size:12.5px;margin-top:0}
+.px .p3d-profile__uid{font-size:11px;margin-top:0}
+.px .p3d-profile__xp{gap:8px;align-items:center}
+.px .p3d-profile__xp .lb{font-size:11px}
+.px .p3d-profile__xp .t{font-size:11px}
+.px .p3d-profile__xp .br{height:7px}
+.px .p3d-profile__season{padding:13px 15px;gap:6px;
+ border-radius:18px}
+.px .p3d-profile__season .h{font-size:28px;line-height:1}
+.px .p3d-profile__season-art{width:52px!important;
+ height:40px!important}
+.px.p3d-profile .t.p3d-profile__earn{font-size:11.5px;line-height:1.25}
+.px .p3d-profile__tier-chip{flex-direction:column;
+ gap:1px;padding:7px 4px;min-height:43px;
+ justify-content:center;box-sizing:border-box}
+.px .p3d-profile__chip-state{font-size:11px;
+ letter-spacing:.06em}
+.px .p3d-profile__chip-name{font-size:12.5px;
+ font-family:"Barlow",sans-serif;font-weight:600;
+ letter-spacing:0}
+.px [data-profile-section="stats"] .st{padding:8px 6px}
+.px [data-profile-section="stats"] .st b{font-size:30px;
+ line-height:1.05}
+.px [data-profile-section="stats"] .lb{font-size:12px}
+.px .p3d-profile__actions{gap:7px}
+.px .p3d-profile__action{display:grid;
+ grid-template-columns:24px minmax(0,1fr);
+ grid-template-rows:auto auto;column-gap:10px;
+ align-content:center;min-height:64px;height:64px;
+ padding:10px 12px;box-sizing:border-box}
+.px .p3d-profile__action img{grid-row:1/3;align-self:center}
+.px .p3d-profile__action .h{font-size:15.5px;
+ line-height:1.05;align-self:end;white-space:nowrap}
+.px .p3d-profile__action .t{font-size:11px;
+ line-height:1.2;align-self:start;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.px [data-profile-section="last-matches"]{
+ position:relative}
+.px [data-profile-section="last-matches"] .sec .h{
+ font-size:11px;letter-spacing:.08em}
+.px .p3d-profile__trust{position:absolute;top:-4px;
+ right:0;gap:6px}
+.px .p3d-profile__trust .b{min-height:32px;height:32px;
+ font-size:11.5px;padding:0 10px;flex:none!important;
+ background:none;border:0;box-shadow:none;
+ color:#C6FF5A}
+.px .p3d-history__row{min-height:46px;padding:8px 12px;
+ margin-bottom:0;border-radius:12px}
+.px .p3d-history{gap:0}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-profile .pbd{display:grid;align-items:start;
+  column-gap:10px;row-gap:7px;padding:0 12px 64px;
+  grid-template-columns:236px minmax(0,1fr)}
+ .px.p3d-profile .pbd>.two,
+ .px.p3d-profile .pbd>.two>.c{display:contents}
+ .px [data-profile-section="identity"]{grid-area:auto;
+  grid-column:1;grid-row:1/4}
+ .px [data-profile-section="season-pass"]{grid-area:auto;
+  grid-column:1;grid-row:4}
+ .px [data-profile-section="stats"]{grid-area:auto;
+  grid-column:2;grid-row:1}
+ .px [data-profile-section="tiles"]{grid-area:auto;
+  grid-column:2;grid-row:2}
+ .px [data-profile-section="last-matches"]{
+  grid-area:auto;grid-column:2;grid-row:3}
+ .px.p3d-profile .pbd>*{min-width:0}
+ .px.p3d-profile .pbd>:not(.two){
+  grid-column:2}
+ .px .p3d-profile__identity{padding:34px 13px 14px}
+ .px .p3d-profile__identity>.r{flex-direction:column;
+  align-items:center;text-align:center;gap:8px}
+ .px .p3d-profile__identity .avx{width:92px}
+ .px .p3d-profile__identity .avw{width:92px!important;
+  height:92px!important}
+ .px .p3d-profile__badge{display:none}
+ .px .p3d-profile__uid{width:210px;justify-content:center;
+  flex-wrap:nowrap!important}
+ .px .p3d-profile__xp{flex-wrap:nowrap}
+ .px .p3d-profile__xp .br{min-width:36px}
+ .px .p3d-profile__identity .c.f1{align-items:center;
+  gap:5px;width:100%}
+ .px.p3d-profile .h.p3d-profile__name{font-size:25px!important}
+ .px.p3d-profile .t.p3d-profile__meta{font-size:11.5px;
+  white-space:nowrap}
+ .px .p3d-profile__uid{font-size:10px;flex-wrap:nowrap}
+ .px .p3d-profile__uid-text{white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:150px}
+ .px.p3d-profile .p3d-profile__season .h{font-size:24px;
+  white-space:nowrap}
+ .px .p3d-profile__xp{width:100%}
+ .px [data-profile-section="stats"] .st{padding:6px}
+ .px [data-profile-section="stats"] .st b{
+  font-size:27px}
+ .px [data-profile-section="stats"] .lb{
+  font-size:11px}
+ .px .p3d-profile__action{min-height:52px!important;
+  height:52px}
+ .px.p3d-profile .p3d-profile__action .h{font-size:14px}
+ .px.p3d-profile .p3d-profile__action .t{font-size:10.5px}
+ .px .p3d-history__row{min-height:30px;padding:4px 10px}
+}
+@media (min-width:1000px){
+ .px.p3d-profile .pbd{padding:16px clamp(18px,3vw,48px) 96px}
+ .px [data-profile-section="tiles"]{grid-row:2;
+  align-self:start}
+ .px [data-profile-section="last-matches"]{grid-row:3}
+}
 @media (prefers-reduced-motion:reduce){
  .px.p3d-profile .pbd>*,.px .p3d-profile__action{animation:none!important;transition:none!important}}
 `;
@@ -594,7 +749,11 @@ export default class ProfileView {
                 }
             },
             onWallet: typeof this.onNavigate === "function"
-                ? () => this.onNavigate("wallet") : null
+                ? () => this.onNavigate("wallet") : null,
+            onNotifications:
+                typeof this.onNavigate === "function"
+                    ? () => this.onNavigate("notifications")
+                    : null
         });
         this.element = this._page.root;
         this.element.className += " p3d-profile";
@@ -875,9 +1034,11 @@ export default class ProfileView {
             // pages (design artboards 90-103), kept directly
             // above the history they open. Rendered only when
             // navigation is wired - never dead buttons.
-            this.bodyEl.appendChild(this._buildTrustButtons());
         }
         const history = this._buildHistory();
+        if (typeof this.onNavigate === "function") {
+            history.appendChild(this._buildTrustButtons());
+        }
         history.setAttribute?.(
             "data-profile-section", "last-matches");
         this.bodyEl.appendChild(history);
@@ -1048,7 +1209,8 @@ export default class ProfileView {
         );
         xpRow.append(el("span", "lb", `Level ${level}`),
             bar, this.xpLabelEl);
-        card.appendChild(xpRow);
+        xpRow.className += " p3d-profile__xp";
+        info.appendChild(xpRow);
         block.appendChild(card);
 
         return block;
@@ -1635,8 +1797,21 @@ export default class ProfileView {
             el("span", "t m",
                 `Rating ${p.rating ?? "—"}`));
         card.appendChild(tierRow);
-        card.appendChild(el("span", "t m",
-            "Earn XP from matches and the daily spin."));
+        if (progress !== null) {
+            const bar = el("span", "br flat p3d-bar");
+            bar.style.display = "block";
+            const fill = el("i", "p3d-bar__fill");
+            fill.style.width =
+                `${Math.round(progress * 100)}%`;
+            bar.appendChild(fill);
+            card.appendChild(bar);
+        }
+        card.appendChild(el("span", "t m p3d-profile__earn",
+            "Earn XP from matches and the daily spin." +
+            (next && Number.isFinite(p.rank?.pointsToNext)
+                ? ` ${p.rank.pointsToNext} rating to ` +
+                    `${next.name}.`
+                : "")));
         // Step 328: FinalProfile tier chips, restored from
         // the real rank ladder (RANKS): the
         // band below is GOT (rating passed it), the current
@@ -1651,10 +1826,13 @@ export default class ProfileView {
             const chip = (band, state, index) => {
                 const node = el("span",
                     "p3d-profile__tier-chip" +
-                    ` p3d-profile__tier-chip--${state}`,
-                    `${String(index + 1).padStart(2, "0")} · ` +
-                    `${state.toUpperCase()} ` +
-                    String(band.name).toUpperCase());
+                    ` p3d-profile__tier-chip--${state}`);
+                node.append(
+                    el("span", "p3d-profile__chip-state",
+                        `${String(index + 1).padStart(2, "0")} · ` +
+                        `${state.toUpperCase()} `),
+                    el("span", "p3d-profile__chip-name",
+                        String(band.name).toUpperCase()));
                 chips.appendChild(node);
             };
             if (bandIndex > 0) {
@@ -1665,21 +1843,6 @@ export default class ProfileView {
                 chip(ladder[bandIndex + 1], "next", bandIndex + 1);
             }
             card.appendChild(chips);
-        }
-        if (progress !== null) {
-            const bar = el("span", "br flat p3d-bar");
-            bar.style.display = "block";
-            const fill = el("i", "p3d-bar__fill");
-            fill.style.width =
-                `${Math.round(progress * 100)}%`;
-            bar.appendChild(fill);
-            card.appendChild(bar);
-            if (next && Number.isFinite(
-                    p.rank.pointsToNext)) {
-                card.appendChild(el("span", "t sm m",
-                    `${p.rank.pointsToNext} rating to ` +
-                    `${next.name}`));
-            }
         }
         return card;
     }
@@ -1701,11 +1864,11 @@ export default class ProfileView {
             settings: "robot-practice-cpu"
         };
         for (const [id, label, sub] of [
-            ["affiliate", "INVITE", "Share your invite link"],
-            ["shop", "CUES", "Your cue collection"],
+            ["affiliate", "INVITE", "Share link"],
+            ["shop", "CUES", "Collection"],
             ["wallet", "WALLET", null],
-            ["fair-play", "FAIR PLAY", "How it is judged"],
-            ["limits", "LIMITS", "Time and spend"],
+            ["fair-play", "FAIR PLAY", "The rules"],
+            ["limits", "LIMITS", "Set limits"],
             ["settings", "SETTINGS", "Account"]
         ]) {
             const tile = el("button",

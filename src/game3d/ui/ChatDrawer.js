@@ -105,7 +105,7 @@ export function profileCardActions(player) {
     if (!player || !player.username) {
         return [];
     }
-    return ["challenge", "add", "watch", "block"];
+    return ["challenge", "add", "mute", "watch", "block", "report"];
 }
 
 const CSS = `
@@ -281,6 +281,66 @@ const CSS = `
 .px.p3d-drawer .b,.px.p3d-drawer button{clip-path:none}
 .px.p3d-drawer .p3d-drawer__pane{animation:s339fade2 .25s ease both}
 @keyframes s339fade2{from{opacity:0}to{opacity:1}}
+/* Step353 batch4 PlayerCard (FinalPlayerCardP/L): centred
+   card over dimmed chat, tapped-message quote, action
+   list with sublines, report reason chips. L: quote left,
+   card right. Drawer L full-width (no 244px void). */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-drawer{width:100vw;border-radius:0;border-left:0}
+ .px.p3d-drawer .df{display:none}
+.px.p3d-drawer .p3d-drawer__dm-act{min-height:40px;padding:0 14px;font-size:13px}
+.px.p3d-drawer .p3d-drawer__preview{white-space:nowrap}
+}
+.px.p3d-drawer .p3d-profilecard{position:absolute;inset:0;z-index:5;
+ display:none;overflow-y:auto;padding:16px;
+ background:rgba(3,4,3,.72);backdrop-filter:blur(2px)}
+.px.p3d-drawer .p3d-profilecard--open{display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:12px}
+.p3d-profilecard__tapped{width:min(430px,100%)}
+.p3d-profilecard__tapped-label{font-size:12px;color:var(--mu);margin:0 0 8px}
+.p3d-profilecard__quote{border:1px solid var(--ln);border-radius:16px;
+ padding:10px 14px;background:rgba(237,239,232,.05)}
+.p3d-profilecard__quote-name{font-size:13px;font-weight:700;color:var(--mu)}
+.p3d-profilecard__quote-body{font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}
+.p3d-profilecard__card{width:min(430px,100%);border:1px solid rgba(198,255,90,.35);
+ border-radius:20px;padding:16px;background:linear-gradient(180deg,#1a2314,#0d120d);
+ box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.p3d-profilecard__head{display:flex;align-items:center;gap:12px}
+.p3d-profilecard__ava{flex:none;width:52px;height:52px;border-radius:50%;
+ display:grid;place-items:center;font-size:20px;font-weight:800;
+ background:radial-gradient(circle at 35% 30%,#3a4a2c,#10160d 75%);
+ border:2px solid rgba(198,255,90,.45)}
+.p3d-profilecard__who{flex:1 1 auto;min-width:0}
+.px.p3d-drawer .p3d-profilecard__name{font-size:22px;margin:0;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.p3d-profilecard__meta{font-size:13px;color:var(--mu)}
+.p3d-profilecard__close{flex:none;width:40px;height:40px;border-radius:12px;
+ border:1px solid var(--ln);color:var(--tx);font-size:16px;cursor:pointer;background:none}
+.px.p3d-drawer .p3d-profilecard__actions{display:flex;flex-direction:column;
+ gap:0;margin-top:10px}
+.p3d-profilecard__action{display:flex;flex-direction:column;align-items:flex-start;
+ gap:2px;width:100%;min-height:56px;padding:9px 12px;border-radius:14px;
+ background:none;border:0;border-top:1px solid rgba(237,239,232,.07);
+ cursor:pointer;text-align:left;color:var(--tx)}
+.p3d-profilecard__action:hover{background:rgba(198,255,90,.07)}
+.p3d-profilecard__action-label{font-size:15px;font-weight:700}
+.p3d-profilecard__action-sub{font-size:12.5px;color:var(--mu)}
+.p3d-profilecard__report{margin-top:14px}
+.p3d-profilecard__report-title{font-size:15px;font-weight:700;margin:0 0 8px}
+.p3d-profilecard__chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.p3d-profilecard__chip{min-height:44px;display:grid;place-items:center;text-align:center;border-radius:12px;cursor:pointer;
+ border:1px solid var(--ln);background:rgba(237,239,232,.05);color:var(--tx);
+ font-size:13.5px;padding:0 10px}
+.p3d-profilecard__chip:hover{border-color:rgba(198,255,90,.5)}
+.p3d-profilecard__note{font-size:12px;color:var(--mu);margin:10px 0 0}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-drawer .p3d-profilecard--open{flex-direction:row;align-items:center;
+  justify-content:center}
+ .p3d-profilecard__tapped{width:min(380px,42vw)}
+ .p3d-profilecard__card{width:min(430px,52vw);max-height:calc(100dvh - 24px);
+  overflow-y:auto}
+ .p3d-profilecard__action{min-height:48px;padding:7px 12px}
+}
 @media (prefers-reduced-motion:reduce){.px.p3d-drawer *{animation:none!important;transition:none!important}}
 
 `;
@@ -313,6 +373,7 @@ export default class ChatDrawer {
             onJoinChallenge = null,
             onComposeChallenge = null,
             onWallet = null,
+            muteStore = null,
             tabsLoader = null,
             worldLoader = null,
             document: doc =
@@ -323,7 +384,7 @@ export default class ChatDrawer {
             clubClient, friendsClient, dmClient,
             challengeClient, onChallengePlayer, onWatchPlayer,
             onAddFriend, onBlockPlayer, onJoinChallenge,
-            onComposeChallenge, onWallet, doc
+            onComposeChallenge, onWallet, muteStore, doc
         });
         // Step 277 test seam (precedent: ProtoPopups
         // ctx.screensLoader); seam loads do not populate
@@ -457,8 +518,11 @@ export default class ChatDrawer {
             () => this.setFullMode(false));
         this.titleEl = el("span", "h p3d-drawer__title", "Chat");
         this.walletPill = this._walletPill();
+        this.onlineEl = el("span", "p3d-drawer__online", "");
+        this.onlineEl.style.cssText =
+            "font-size:12.5px;color:var(--mu);white-space:nowrap";
         head.append(this.backButton, this.titleEl,
-            el("span", "f1"), this.walletPill);
+            el("span", "f1"), this.onlineEl, this.walletPill);
         const tabs = el("nav", "tb p3d-drawer__tabs");
         this.tabButtons = {};
         for (const tab of CHAT_TABS) {
@@ -536,31 +600,103 @@ export default class ChatDrawer {
         this.panes.challenges.append(
             this.challengesScroll, this.challengeStatus);
 
-        // Profile card (name tap).
-        this.profileCard = el("div", "cut pad p3d-profilecard");
-        this.profileName = el("div", "h p3d-profilecard__name", "");
+        // Profile card (name tap): centred card over the
+        // dimmed chat (FinalPlayerCardP/L).
+        this.profileCard = el("div", "p3d-profilecard");
+        this.profileCard.setAttribute?.("role", "dialog");
+        this.profileCard.setAttribute?.("aria-modal", "true");
+        this.profileCard.setAttribute?.(
+            "aria-label", "Player card");
+        const tapped = el("div", "p3d-profilecard__tapped");
+        tapped.appendChild(el("div",
+            "p3d-profilecard__tapped-label",
+            "The message you tapped"));
+        const quote = el("div", "p3d-profilecard__quote");
+        this.profileQuoteName = el("div",
+            "p3d-profilecard__quote-name", "");
+        this.profileQuoteBody = el("div",
+            "p3d-profilecard__quote-body", "");
+        quote.append(this.profileQuoteName,
+            this.profileQuoteBody);
+        tapped.appendChild(quote);
+        this.profileTapped = tapped;
+        const card = el("div", "p3d-profilecard__card");
+        const pHead = el("div", "p3d-profilecard__head");
+        this.profileAvatar = el("span",
+            "p3d-profilecard__ava", "P");
+        const who = el("div", "p3d-profilecard__who");
+        this.profileName = el("div",
+            "h p3d-profilecard__name", "");
         this.profileMeta = el("div",
             "t sm m p3d-profilecard__meta", "");
+        who.append(this.profileName, this.profileMeta);
+        const dismiss = el("button",
+            "p3d-profilecard__close", "\u2715");
+        dismiss.type = "button";
+        dismiss.setAttribute?.("aria-label", "Close player card");
+        dismiss.addEventListener("click",
+            () => this.closeProfileCard());
+        this.profileClose = dismiss;
+        pHead.append(this.profileAvatar, who, dismiss);
         const actions = el("div", "p3d-profilecard__actions");
         this.profileButtons = {};
-        for (const [id, label] of [
-            ["challenge", "Challenge to a match"],
-            ["add", "Add friend"],
-            ["watch", "WATCH"], ["block", "BLOCK"]
+        this.profileActionLabels = {};
+        for (const [id, label, sub] of [
+            ["challenge", "Challenge to a match",
+                "Pick the entry on the next screen"],
+            ["add", "Add friend", "They have to accept"],
+            ["mute", "Mute",
+                "You stop seeing their messages on this " +
+                "device. They are not told."],
+            ["watch", "Watch",
+                "See their match if one is live"],
+            ["block", "Block",
+                "Hide their chat everywhere, on the server"]
         ]) {
-            const b = el("button", "b q p3d-btn", label);
+            const b = el("button",
+                "p3d-profilecard__action");
             b.type = "button";
-            b.addEventListener("click", () => this.profileAction(id));
+            const lab = el("span",
+                "p3d-profilecard__action-label", label);
+            b.append(lab, el("span",
+                "p3d-profilecard__action-sub", sub));
+            b.addEventListener("click",
+                () => this.profileAction(id));
             this.profileButtons[id] = b;
+            this.profileActionLabels[id] = lab;
             actions.appendChild(b);
         }
-        const dismiss = el("button", "b q p3d-btn", "CLOSE");
-        dismiss.type = "button";
-        dismiss.addEventListener("click", () => this.closeProfileCard());
+        const report = el("div", "p3d-profilecard__report");
+        report.appendChild(el("div",
+            "p3d-profilecard__report-title",
+            "Report this message"));
+        const chips = el("div", "p3d-profilecard__chips");
+        this.profileReportChips = {};
+        for (const reason of ["Abuse or hate",
+                "Spam or selling", "Asking for money",
+                "Something else"]) {
+            const chip = el("button",
+                "p3d-profilecard__chip", reason);
+            chip.type = "button";
+            chip.addEventListener("click", () =>
+                this.profileAction("report", reason));
+            this.profileReportChips[reason] = chip;
+            chips.appendChild(chip);
+        }
+        report.append(chips, el("p",
+            "p3d-profilecard__note",
+            "A person reviews every report, with the " +
+            "message attached."));
+        this.profileReport = report;
         this.profileStatus = el("div", "p3d-drawer__status");
-        this.profileCard.append(
-            this.profileName, this.profileMeta, actions,
-            this.profileStatus, dismiss);
+        card.append(pHead, actions, report,
+            this.profileStatus);
+        this.profileCard.append(tapped, card);
+        this.profileCard.addEventListener("click", (e) => {
+            if (e && e.target === this.profileCard) {
+                this.closeProfileCard();
+            }
+        });
 
         // Step345 item9: every status line announces its text.
         for (const statusEl of [this.worldStatus,
@@ -756,37 +892,74 @@ export default class ChatDrawer {
     // ---- profile card ----
     openProfileCard(player) {
         if (!player?.username) return false;
-        this.profilePlayer = { username: player.username, id: player.id || null };
+        this.profilePlayer = {
+            username: player.username,
+            id: player.id || null,
+            messageId: player.messageId || null,
+            message: player.message || null
+        };
         if (this.profileName) {
             this.profileName.textContent = player.username;
         }
+        if (this.profileAvatar) {
+            this.profileAvatar.textContent =
+                player.username.slice(0, 1).toUpperCase();
+        }
         if (this.profileMeta) {
-            // FinalPlayerCardP/L meta, only from real fields
-            // the tap carried - never invented stats.
+            // Only real fields the tap carried - rating,
+            // plus weekly form only if a payload ever
+            // carries it (no endpoint sends it today, so
+            // it is omitted, never invented).
             const parts = [];
             if (Number.isFinite(player.rating)) {
-                parts.push(`Rating ${player.rating.toLocaleString()}`);
+                parts.push(
+                    `Rating ${player.rating.toLocaleString()}`);
             }
-            if (typeof player.message === "string" &&
-                    player.message.trim()) {
-                parts.push(`\u201c${player.message.trim()}\u201d`);
+            if (typeof player.weeklyForm === "string" &&
+                    player.weeklyForm.trim()) {
+                parts.push(player.weeklyForm.trim());
             }
             this.profileMeta.textContent = parts.join(" \u00b7 ");
         }
+        const hasMessage = typeof player.message === "string" &&
+            player.message.trim() !== "";
+        if (this.profileTapped) {
+            this.profileTapped.style.display =
+                hasMessage ? "" : "none";
+        }
+        if (hasMessage) {
+            this.profileQuoteName.textContent = player.username;
+            this.profileQuoteBody.textContent =
+                player.message.trim();
+        }
+        if (this.profileReport) {
+            this.profileReport.style.display =
+                player.messageId ? "" : "none";
+        }
+        this._paintMuteLabel();
         if (this.profileStatus) this.profileStatus.textContent = "";
         if (this.profileCard) {
             this.profileCard.className =
-                "cut pad p3d-profilecard " +
-                "p3d-profilecard--open";
+                "p3d-profilecard p3d-profilecard--open";
         }
         return true;
+    }
+
+    _paintMuteLabel() {
+        const lab = this.profileActionLabels?.mute;
+        if (!lab || !this.profilePlayer) return;
+        // Tabs chunk owns the store check once loaded;
+        // before that the label is the design's "Mute".
+        const muted = typeof this.isPlayerMuted === "function"
+            ? this.isPlayerMuted(this.profilePlayer.username)
+            : false;
+        lab.textContent = muted ? "Unmute" : "Mute";
     }
 
     closeProfileCard() {
         this.profilePlayer = null;
         if (this.profileCard) {
-            this.profileCard.className =
-                "cut pad p3d-profilecard";
+            this.profileCard.className = "p3d-profilecard";
         }
     }
 
@@ -828,6 +1001,14 @@ export default class ChatDrawer {
             embedded: true,
             onComposeChallenge: this.onComposeChallenge,
             onNameTap: (player) => this.openProfileCard(player),
+            onOnlineCount: (count) => {
+                if (this.onlineEl) {
+                    this.onlineEl.textContent =
+                        `${count} here now`;
+                }
+            },
+            onOpenChallenges: () => this.selectTab("challenges"),
+            muteStore: this.muteStore || undefined,
             onActivity: (message, messages) => {
                 this.previewEl.textContent = previewLine(messages);
                 if (message && !this.isOpen) {
@@ -981,9 +1162,10 @@ export default class ChatDrawer {
         return { ok: false, reason: "UNAVAILABLE" };
     }
 
-    profileAction(action) {
+    profileAction(action, reason) {
         return this._tabCall(
-            "profileAction", [action], this.profileStatus);
+            "profileAction", [action, reason],
+            this.profileStatus);
     }
 
     refreshClub() {

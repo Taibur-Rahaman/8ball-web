@@ -494,7 +494,7 @@ const CSS = `
        fits beside "Facebook" in the half-width button. */
     gap: 6px;
     padding: 0 6px;
-    font-size: 14px;
+    font-size: 15px;
 }
 .px.p3d-login .p3d-login__g {
     flex: none;
@@ -631,6 +631,10 @@ const CSS = `
     text-transform: uppercase;
     cursor: pointer;
 }
+/* Step 353 batch 2: sign-in CTA at design y609.6
+   (field error slot adds 5px over the design gap). */
+.px.p3d-login:not(.p3d-login--register)
+    .p3d-login__form > .b { margin-top: -5px; }
 .px.p3d-login .p3d-login__forgot {
     grid-area: forgot;
     justify-self: end;
@@ -967,8 +971,9 @@ export default class LoginView {
         this.backButton = el("button", "bk cut");
         this.backButton.type = "button";
         this.backButton.style.alignSelf = "flex-start";
+        this.backButton.setAttribute("aria-label", "Back");
         this.backButton.append(svgIcon(doc, "back"),
-            el("span", null, "Back"));
+            el("span", "bk-label", "Back"));
         this.backButton.addEventListener("click", () => {
             if (this.mode === "register") {
                 this.showSignIn();

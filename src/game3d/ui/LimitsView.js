@@ -141,6 +141,53 @@ const CSS = `
   .px .p3d-limits > .p3d-limits__message { grid-column:1 / -1; }
 }
 
+/* Step353 batch5 (FinalLimitsP/L): inset 16, thirds
+   104x44 font14, SAVE 53x44 beside amount (timing line
+   under), time-check + break thirds, L columns
+   deposit/time left, break right. */
+.px .p3d-limits { max-width:none; padding:2px 2px 12px;
+  display:block; }
+.px .p3d-limits__cols { display:flex;
+  flex-direction:column; gap:12px; }
+.px .p3d-limits__col { display:flex;
+  flex-direction:column; gap:12px; min-width:0; }
+.px .p3d-limits__card { padding:14px 13px; gap:10px; }
+.px .p3d-limits__period { min-height:44px; height:44px;
+  font-size:14px; padding:0 4px; }
+.px .p3d-limits__amount-row { display:flex; gap:8px;
+  align-items:stretch; }
+.px .p3d-limits__amount-row .p3d-limits__amount {
+  flex:1; min-width:0; }
+.px .p3d-limits__save { flex:none; width:53px;
+  min-height:44px; height:44px; padding:0;
+  font-size:14px; }
+.px .p3d-limits__save-note { font-size:12.5px;
+  color:rgba(237,239,232,.75); margin:0; }
+.px .p3d-limits__break-start { min-height:48px;
+  height:48px; width:100%; background:#3a1712;
+  color:#ff9a8a; border-color:rgba(255,138,133,.4); }
+.px .p3d-limits__save[disabled] { opacity:.65; }
+@media (min-width:700px) {
+  .px .p3d-limits { display:block; }
+  .px .p3d-limits__cols { display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; align-items:start; }
+}
+
+/* Step353 batch7 confirm sheet (FinalWithdrawConfirm /
+   FinalBreakConfirm): bottom sheet P, centred L. */
+.p3d-sheet{position:fixed;inset:0;z-index:220;display:flex;align-items:flex-end;justify-content:center;background:rgba(2,3,2,.72);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.p3d-sheet__card{width:min(430px,100%);max-height:calc(100dvh - 96px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:20px 18px calc(16px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0;border:1px solid #283528;background:linear-gradient(180deg,#141b11,#0d120d);color:#EEF1E8;box-sizing:border-box}
+.p3d-sheet__title{margin:0;font:italic 800 24px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.p3d-sheet__sub{margin:0;font-size:13px;color:#A9B2A2}
+.p3d-sheet__row{display:flex;justify-content:space-between;gap:14px;min-height:32px;align-items:center;font-size:14px;border-bottom:1px solid #222e22}
+.p3d-sheet__row b{text-align:right;overflow-wrap:anywhere}
+.p3d-sheet__note{margin:0;padding:10px 12px;border-left:2px solid #F7D250;background:rgba(247,210,80,.07);font-size:13px;line-height:1.45;color:#e9dfb8}
+.p3d-sheet__confirm{min-height:50px;border-radius:14px;border:0;background:#C6FF5A;color:#0B0F05;font:800 16px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.p3d-sheet__confirm[disabled]{opacity:.45;cursor:not-allowed}
+.p3d-sheet__back{min-height:46px;border-radius:14px;border:1px solid #283528;background:transparent;color:#EEF1E8;font:700 14px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+@media (orientation:landscape) and (max-height:560px){.p3d-sheet{align-items:center}.p3d-sheet__card{border-radius:20px;max-height:94dvh}}
+
 `;
 
 export function ensureStyle(doc) {
@@ -296,9 +343,17 @@ export default class LimitsView {
         root.replaceChildren();
 
         root.appendChild(this._el("h2", "p3d-limits__title", "LIMITS AND TIME CHECK"));
-        root.appendChild(this._el("p", "p3d-limits__intro",
+        // Step353 batch5 (FinalLimitsP/L): design order is
+        // deposit limit, time check, take a break. Intro +
+        // last-24-hours move below them (kept, not dropped).
+        const introEl = this._el("p", "p3d-limits__intro",
             "Lowering a limit works straight away. Raising or removing one " +
-            "takes 24 hours, so a bad session can't change it on the spot."));
+            "takes 24 hours, so a bad session can't change it on the spot.");
+        const cols = this._el("div", "p3d-limits__cols");
+        const leftCol = this._el("div", "p3d-limits__col");
+        const rightCol = this._el("div", "p3d-limits__col");
+        cols.append(leftCol, rightCol);
+        root.appendChild(cols);
 
         // Prototype T2 "Today", as the server can answer it: the
         // last 24 hours of entries, payouts and net, together.
@@ -329,7 +384,7 @@ export default class LimitsView {
             today.appendChild(this._el("p", "p3d-limits__intro",
                 "Your last 24 hours couldn't be loaded just now."));
         }
-        root.appendChild(today);
+        // today appended below the design cards.
 
         const card = this._el("section", "p3d-limits__card");
         card.setAttribute("aria-label", "Deposit limit");
@@ -346,10 +401,20 @@ export default class LimitsView {
                 "when they open."));
         }
 
-        const save = this._el("button", "p3d-limits__primary", "");
+        const save = this._el("button",
+            "p3d-limits__primary p3d-limits__save", "SAVE");
         save.type = "button";
+        const saveNote = this._el("p",
+            "p3d-limits__save-note", "");
+        this.saveNoteEl = saveNote;
         const refresh = () => {
-            save.textContent = this.saveLabel();
+            // Design SAVE is 53x44; the applies-timing the
+            // old full-width label carried stays visible
+            // in the note under the amount row.
+            save.textContent = "SAVE";
+            save.setAttribute("aria-label", this.saveLabel());
+            saveNote.textContent = this.saveLabel()
+                .replace(/^SAVE · /, "");
             const next = this.formLimit();
             save.disabled = Boolean(this.busy || !next || (limit &&
                 limit.period === next.period && limit.amountUnits === next.amountUnits));
@@ -387,14 +452,15 @@ export default class LimitsView {
             refresh();
         });
         box.append(input, this._el("span", "p3d-limits__unit", "USDT"));
-        card.appendChild(box);
+        const amountRow = this._el("div",
+            "p3d-limits__amount-row");
+        amountRow.append(box, save);
+        card.appendChild(amountRow);
+        card.appendChild(saveNote);
         this.inputEl = input;
 
         if (usage) {
             const words = PERIOD_WORDS[usage.period];
-            card.appendChild(this._el("div", "p3d-limits__used",
-                `Deposited ${words.used}: ${formatUsdt(usage.usedUnits)} of ` +
-                `${formatUsdt(usage.limitUnits)} · ${formatUsdt(usage.remainingUnits)} left`));
             const bar = this._el("div", "p3d-limits__bar");
             const share = usage.limitUnits > 0
                 ? Math.min(1, usage.usedUnits / usage.limitUnits) : 1;
@@ -406,6 +472,10 @@ export default class LimitsView {
             bar.setAttribute("aria-label",
                 `${Math.round(share * 100)} percent of your limit used`);
             card.appendChild(bar);
+            card.appendChild(this._el("div", "p3d-limits__used",
+                `${formatUsdt(usage.usedUnits).replace(/ USDT$/, "")} of ` +
+                `${formatUsdt(usage.limitUnits)} deposited ${words.used}. ` +
+                "A deposit that would pass the limit is refused."));
         }
 
         if (pending) {
@@ -430,7 +500,6 @@ export default class LimitsView {
             if (next) this.submit(next);
         });
         refresh();
-        card.appendChild(save);
         this.saveButton = save;
 
         if (limit && !(pending && pending.remove)) {
@@ -455,15 +524,40 @@ export default class LimitsView {
             card.appendChild(messageEl);
         }
 
-        root.appendChild(card);
+        leftCol.appendChild(card);
 
         const check = this._el("section", "p3d-limits__card");
         check.setAttribute("aria-label", "Time check");
         check.appendChild(this._el("span", "p3d-limits__label", "TIME CHECK"));
         check.appendChild(this._el("p", "p3d-limits__intro",
             "A reminder of how long you've been playing, " +
-            "between matches. It shows every 30 minutes " +
-            "in the lobby, with your result for the session."));
+            "between matches."));
+        // Design thirds; only Every 30 min is real today
+        // (fixed RealityCheck interval) - Off/60 are
+        // disabled SOON, never fake-saved.
+        const checkThirds = this._el("div",
+            "p3d-limits__periods");
+        checkThirds.setAttribute("role", "group");
+        checkThirds.setAttribute("aria-label", "Time check");
+        for (const [label, real] of [
+            ["Off", false], ["Every 30 min", true],
+            ["Every 60 min", false]
+        ]) {
+            const b = this._el("button",
+                "p3d-limits__period", label);
+            b.type = "button";
+            b.setAttribute("aria-pressed", String(real));
+            if (!real) {
+                b.disabled = true;
+                b.setAttribute("aria-disabled", "true");
+                b.setAttribute("title",
+                    "Not available yet");
+                b.setAttribute("data-soon",
+                    "TIME CHECK " + label);
+            }
+            checkThirds.appendChild(b);
+        }
+        check.appendChild(checkThirds);
         if (typeof this.onPreviewTimeCheck === "function") {
             const preview = this._el("button", "p3d-limits__ghost",
                 "PREVIEW THE TIME CHECK");
@@ -473,7 +567,74 @@ export default class LimitsView {
             check.appendChild(preview);
             this.previewButton = preview;
         }
-        root.appendChild(check);
+        leftCol.appendChild(check);
+
+        // TAKE A BREAK design card; no backing API yet.
+        // Step353 batch7: the duration picker is selectable
+        // (local state only) and Start opens the confirm
+        // sheet as an honest SOON preview - the confirm
+        // inside stays disabled and no API is called.
+        const breakCard = this._el("section",
+            "p3d-limits__card p3d-limits__soon");
+        breakCard.setAttribute("aria-label", "Take a break");
+        const breakHead = this._el("div", "p3d-limits__head");
+        breakHead.append(
+            this._el("span", "p3d-limits__label",
+                "TAKE A BREAK"),
+            this._el("span", "p3d-limits__tag", "Soon"));
+        breakCard.appendChild(breakHead);
+        breakCard.appendChild(this._el("p",
+            "p3d-limits__intro",
+            "Pause paid matches and deposits. Practice " +
+            "stays open, and you can always withdraw."));
+        const breakThirds = this._el("div",
+            "p3d-limits__periods");
+        breakThirds.setAttribute("role", "group");
+        breakThirds.setAttribute("aria-label",
+            "Break length");
+        this._breakHours = this._breakHours || 24;
+        const breakStart = this._el("button",
+            "p3d-limits__ghost p3d-limits__break-start", "");
+        breakStart.type = "button";
+        breakStart.setAttribute("data-soon", "TAKE A BREAK");
+        const paintBreak = () => {
+            const label = this._breakHours === 24
+                ? "24-HOUR" : `${this._breakHours / 24}-DAY`;
+            breakStart.textContent =
+                `START A ${label} BREAK \u00b7 SOON`;
+            for (const b of breakThirds.children || []) {
+                b.setAttribute("aria-pressed", String(
+                    Number(b.dataset?.hours) ===
+                        this._breakHours));
+            }
+        };
+        for (const [label, hours] of [
+            ["24 hours", 24], ["7 days", 168],
+            ["30 days", 720]
+        ]) {
+            const b = this._el("button",
+                "p3d-limits__period", label);
+            b.type = "button";
+            if (b.dataset) b.dataset.hours = String(hours);
+            b.setAttribute("aria-pressed",
+                String(hours === this._breakHours));
+            b.addEventListener("click", () => {
+                this._breakHours = hours;
+                paintBreak();
+            });
+            breakThirds.appendChild(b);
+        }
+        breakCard.appendChild(breakThirds);
+        breakStart.addEventListener("click", () =>
+            this._openBreakSheet());
+        paintBreak();
+        breakCard.appendChild(breakStart);
+        breakCard.appendChild(this._el("p",
+            "p3d-limits__intro",
+            "A break can't be ended early. Not available yet."));
+        rightCol.appendChild(breakCard);
+        rightCol.appendChild(introEl);
+        rightCol.appendChild(today);
 
         // Prototype T2 sections with no backing API yet: shown,
         // labelled SOON, and disabled - never fake-saved.
@@ -484,11 +645,6 @@ export default class LimitsView {
             ["HIGHEST TABLE",
                 "Hide venues with an entry above a cap you pick. " +
                 "Not available yet."],
-            ["TAKE A BREAK",
-                "Pause paid matches and deposits for 24 hours, " +
-                "7 days or 30 days. Practice stays open, and " +
-                "you can always withdraw. A break can't be " +
-                "ended early. Not available yet."],
             ["SELF-EXCLUSION",
                 "Close money play for 6 months or more. " +
                 "Not available yet - contact support to close your account."]
@@ -507,10 +663,10 @@ export default class LimitsView {
             off.setAttribute("aria-disabled", "true");
             off.setAttribute("data-soon", label);
             soon.appendChild(off);
-            root.appendChild(soon);
+            rightCol.appendChild(soon);
         }
 
-        root.appendChild(this._el("p", "p3d-limits__intro",
+        rightCol.appendChild(this._el("p", "p3d-limits__intro",
             "If playing stops being fun, stopping is the " +
             "right move. These tools are here so you decide " +
             "the rules before you play."));
@@ -548,6 +704,70 @@ export default class LimitsView {
                 : { tone: "ok", text: "No change - that is already your limit." };
         this.render();
         return result;
+    }
+
+    _openBreakSheet() {
+        if (!this.element || this._sheetEl) return;
+        const el = (t, c, x) => this._el(t, c, x);
+        const hours = this._breakHours || 24;
+        const label = hours === 24
+            ? "24-hour" : `${hours / 24}-day`;
+        const ends = new Date(Date.now() + hours * 3600e3);
+        let endsText = "";
+        try {
+            endsText = ends.toLocaleString(undefined, {
+                weekday: "short", day: "numeric",
+                month: "short", hour: "2-digit",
+                minute: "2-digit"
+            });
+        } catch { endsText = ends.toISOString(); }
+        const sheet = el("div", "p3d-sheet p3d-limits__sheet");
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        sheet.setAttribute("aria-label",
+            `Start a ${label} break?`);
+        const card = el("div", "p3d-sheet__card");
+        card.append(
+            el("h3", "p3d-sheet__title",
+                `Start a ${label} break?`),
+            el("p", "p3d-sheet__sub",
+                "Paid play stops now and comes back " +
+                "by itself."));
+        for (const [k, v] of [
+            ["Paid matches and knockouts", "Paused"],
+            ["Deposits", "Paused"],
+            ["Practice and friendly games", "Stay open"],
+            ["Withdrawals", "Stay open"],
+            ["Ends", endsText]
+        ]) {
+            const row = el("div", "p3d-sheet__row");
+            row.append(el("span", null, k),
+                el("b", null, v));
+            card.appendChild(row);
+        }
+        card.appendChild(el("p", "p3d-sheet__note",
+            "A break can\u2019t be ended early. Your " +
+            "balance stays yours, and withdrawals work " +
+            "during a break. Not available yet - nothing " +
+            "is paused by this preview."));
+        const confirm = el("button", "p3d-sheet__confirm",
+            "Start the break \u00b7 SOON");
+        confirm.type = "button";
+        confirm.disabled = true;
+        confirm.setAttribute("aria-disabled", "true");
+        confirm.setAttribute("data-surface",
+            "break-confirm-soon");
+        const back = el("button", "p3d-sheet__back",
+            "Not now");
+        back.type = "button";
+        back.addEventListener("click", () => {
+            sheet.remove?.();
+            this._sheetEl = null;
+        });
+        card.append(confirm, back);
+        sheet.appendChild(card);
+        this.element.appendChild(sheet);
+        this._sheetEl = sheet;
     }
 
     destroy() {

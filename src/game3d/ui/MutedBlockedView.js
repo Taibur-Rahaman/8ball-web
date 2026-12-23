@@ -13,10 +13,11 @@
 //   in MatchmakingService/ChallengeService, so this page does
 //   not claim it (the prototype's wording is not copied).
 //
-//   Muted - HONEST EMPTY. There is no per-player mute list on
-//   the server. The only mute is the in-match quick-chat
-//   switch (EmoteBar), kept on this device, naming nobody.
-//   The tab says exactly that instead of inventing rows.
+//   Muted - DEVICE-LOCAL list (Step353 batch4). There is
+//   still no per-player mute list on the server; the
+//   PlayerCard Mute hides that player's chat on this
+//   device only (mutedPlayers store), and this tab lists
+//   exactly those names with UNMUTE. Empty stays honest.
 //
 // A failed block-list load shows an error and a retry, never
 // an empty list: "nobody blocked" must mean the server said so.
@@ -24,6 +25,7 @@
 import {
     tabUid, paintTab, wireTabKeys, wireTabPanel, labelTabPanel
 } from "./tablist.js";
+import { mutedPlayers } from "./mutedPlayers.js";
 
 export const STYLE_ID = "p3d-muted-blocked";
 
@@ -103,6 +105,12 @@ const CSS = `
 .p3d-mb__action { clip-path:none; border-radius:12px; }
 .p3d-mb__empty { border-radius:16px; padding:22px 16px; }
 .p3d-mb__note { border-radius:12px; }
+/* Step353 batch4 (FinalMutedPlayersP/L): 34px disc,
+   row pitch ~65, UNMUTE/UNBLOCK 44px. */
+.p3d-mb__row{padding:10px 12px;min-height:60px}
+.p3d-mb__avatar{width:34px;height:34px;font-size:15px}
+.p3d-mb__name{font-size:15px}
+.p3d-mb__sub{font-size:12.5px}
 @media (min-width:700px) {
   .p3d-mb__body { display:grid; align-items:start;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -149,10 +157,12 @@ export default class MutedBlockedView {
      * @param {Function} [options.now]
      */
     constructor({ doc = typeof document !== "undefined" ? document : null,
-        host = null, client = null, now = null } = {}) {
+        host = null, client = null, now = null,
+        muteStore = null } = {}) {
         this.doc = doc;
         this.host = host;
         this.client = client;
+        this.muteStore = muteStore || mutedPlayers;
         this.now = typeof now === "function" ? now : () => Date.now();
         this.element = null;
         this.isOpen = false;
@@ -331,16 +341,58 @@ export default class MutedBlockedView {
 
     _renderMuted(body) {
         body.appendChild(this._el("div", "p3d-mb__note",
-            "Muted players can still play you. You just don't see their " +
-            "quick chat. They are not told."));
-        const empty = this._el("div", "p3d-mb__empty");
-        empty.appendChild(this._el("div", "p3d-mb__empty-h", "Nobody muted"));
-        empty.appendChild(this._el("p", "p3d-mb__empty-p",
-            "There is no muted-player list yet. In a match, the quick-chat " +
-            "mute hides your opponent's phrases on this device only - it " +
-            "names nobody and changes nothing on the server. To hide a " +
-            "player's chat everywhere, block them from chat instead."));
-        body.appendChild(empty);
+            "Muted players can still play you. You just don't " +
+            "see their chat messages on this device. They " +
+            "are not told. Muting is kept on this device " +
+            "only - blocking hides chat everywhere."));
+        const mutes = this.muteStore.list();
+        body.appendChild(this._el("div", "p3d-mb__count",
+            `${mutes.length} muted on this device`));
+        if (!mutes.length) {
+            const empty = this._el("div", "p3d-mb__empty");
+            empty.appendChild(this._el("div",
+                "p3d-mb__empty-h", "Nobody muted"));
+            empty.appendChild(this._el("p",
+                "p3d-mb__empty-p",
+                "Tap a name in chat and choose Mute to hide " +
+                "their messages here. In a match, the " +
+                "quick-chat mute hides your opponent's " +
+                "phrases on this device only."));
+            body.appendChild(empty);
+            return;
+        }
+        for (const entry of mutes) {
+            const row = this._el("div", "p3d-mb__row");
+            row.setAttribute("data-muted", entry.username);
+            row.appendChild(this._el("span",
+                "p3d-mb__avatar",
+                entry.username.trim().slice(0, 1) || "?"));
+            const words = this._el("span", "p3d-mb__words");
+            words.appendChild(this._el("span",
+                "p3d-mb__name", entry.username));
+            const when = blockedWhen(
+                entry.mutedAt, this.now());
+            words.appendChild(this._el("span",
+                "p3d-mb__sub",
+                "Muted on this device" +
+                (when ? ` \u00b7 ${when}` : "")));
+            row.appendChild(words);
+            const unmute = this._el("button",
+                "p3d-mb__action", "Unmute");
+            unmute.type = "button";
+            unmute.addEventListener("click", () => {
+                if (this.muteStore.unmute(entry.username)) {
+                    this.message = { tone: "ok",
+                        text: `Unmuted ${entry.username}.` };
+                } else {
+                    this.message = { tone: "bad",
+                        text: "Could not unmute on this device." };
+                }
+                this.render();
+            });
+            row.appendChild(unmute);
+            body.appendChild(row);
+        }
     }
 
     _renderBlocked(body) {

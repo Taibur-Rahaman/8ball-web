@@ -926,7 +926,7 @@ const FH_CSS = `
 .fh .fh-main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;
  display:flex;flex-direction:column;gap:calc(var(--u)*1);padding:calc(var(--u)*.2) calc(var(--u)*1.4) calc(var(--u)*3.2);scroll-padding-bottom:calc(var(--u)*3.2)}
 .fh .fh-main::-webkit-scrollbar{display:none}
-.fh .fh-hero{position:relative;flex:none;height:calc(var(--u)*23.4);border-radius:calc(var(--u)*2);
+.fh .fh-hero{position:relative;flex:none;height:calc(var(--u)*23.6);border-radius:calc(var(--u)*2);
  overflow:hidden;border:1px solid #4C6A1E;background:#06090A;
  box-shadow:0 calc(var(--u)*1.2) calc(var(--u)*2.6) rgba(0,0,0,.5);text-align:left;width:100%}
 .fh .fh-hero-bg{position:absolute;inset:0}
@@ -936,28 +936,28 @@ const FH_CSS = `
 .fh .fh-hero-in{position:absolute;inset:calc(var(--u)*1.4);display:flex;
  flex-direction:column;align-items:flex-start}
 .fh .fh-tag{display:inline-flex;align-items:center;gap:calc(var(--u)*.5);
- padding:calc(var(--u)*.4) calc(var(--u)*1.4) calc(var(--u)*.4) calc(var(--u)*.9);background:#C6FF5A;color:#0A1205;
+ padding:calc(var(--u)*.55) calc(var(--u)*1.4) calc(var(--u)*.55) calc(var(--u)*.9);background:#C6FF5A;color:#0A1205;
  font-family:'Barlow Condensed',sans-serif;font-style:italic;
  font-weight:800;font-size:calc(var(--u)*1.4);letter-spacing:calc(var(--u)*.03);line-height:1;
  clip-path:polygon(calc(var(--u)*.7) 0,100% 0,calc(100% - calc(var(--u)*.7)) 100%,0 100%)}
-.fh .fh-h1{margin:calc(var(--u)*1) 0 calc(var(--u)*.6);font-family:'Barlow Condensed',sans-serif;
+.fh .fh-h1{margin:calc(var(--u)*1.3) 0 calc(var(--u)*.9);font-family:'Barlow Condensed',sans-serif;
  font-style:italic;font-weight:800;font-size:calc(var(--u)*4.6);line-height:.92;
  letter-spacing:calc(var(--u)*.01);
  text-shadow:0 1px 0 #9BE22D,0 2px 0 #78B81C,0 3px 0 #4F7D12,0 calc(var(--u)*1) calc(var(--u)*1.8) rgba(0,0,0,.7)}
 .fh .fh-entry{display:flex;align-items:baseline;gap:calc(var(--u)*.6);
  font-size:calc(var(--u)*1.3);color:#A9B2A2}
-.fh .fh-entry .fh-elab{font-weight:700;letter-spacing:calc(var(--u)*.16);font-size:calc(var(--u)*.81)}
+.fh .fh-entry .fh-elab{font-weight:700;letter-spacing:calc(var(--u)*.16);font-size:calc(var(--u)*1.05)}
 .fh .fh-entry .fh-eamt{font-family:'Barlow Condensed',sans-serif;
- font-weight:800;font-size:calc(var(--u)*1.54);color:#F7D250;font-variant-numeric:tabular-nums}
-.fh .fh-hero-sub{margin-top:calc(var(--u)*.3);font-size:calc(var(--u)*1.25);line-height:1.35;
- color:#A9B2A2;max-width:calc(var(--u)*13.6)}
+ font-weight:800;font-size:calc(var(--u)*2);color:#F7D250;font-variant-numeric:tabular-nums}
+.fh .fh-hero-sub{margin-top:calc(var(--u)*.8);font-size:calc(var(--u)*1.25);line-height:1.35;
+ color:#A9B2A2;max-width:calc(var(--u)*17)}
 .fh .fh-playnow{position:relative;margin-top:auto;align-self:stretch;
  min-height:calc(var(--u)*5.4);border-radius:calc(var(--u)*1.4);gap:calc(var(--u)*.8);font-style:italic;font-size:calc(var(--u)*2.5)}
 .fh .fh-playnow .fh-ring2{position:absolute;inset:0;border-radius:inherit;
  border:2px solid #C6FF5A;opacity:0;pointer-events:none}
 /* mode tiles */
 .fh .fh-modes{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*.8)}
-.fh .fh-tile{padding:calc(var(--u)*.7) calc(var(--u)*.4) calc(var(--u)*.8);display:flex;flex-direction:column;
+.fh .fh-tile{padding:calc(var(--u)*.8) calc(var(--u)*.4) calc(var(--u)*1.2);display:flex;flex-direction:column;
  align-items:center;gap:calc(var(--u)*.1);color:#EEF1E8;min-width:0}
 .fh .fh-tile-art{width:calc(var(--u)*5.8);height:calc(var(--u)*5.4);display:flex;align-items:center;
  justify-content:center;color:#C6FF5A;filter:drop-shadow(0 calc(var(--u)*.4) calc(var(--u)*.6) rgba(0,0,0,.5))}
@@ -1254,6 +1254,30 @@ const FH_CSS = `
 .fh .fh-pill-bal,.fh .fh-rank,.fh .fh-tab{min-height:max(41px,calc(var(--u)*4.4))}
 .fh .fh-pill-plus,.fh .fh-iconbtn{width:max(41px,calc(var(--u)*4.4));height:max(41px,calc(var(--u)*4.4))}
 .fh .fh-ftab,.fh .fh-all,.fh .fh-allfriends{min-height:max(41px,calc(var(--u)*3.4));min-width:41px}
+/* Step 353 batch 1 wide: --u was width-led, so at
+   1366x768 the bottom row (week/promo/live) overflowed
+   under the tab bar (PLAY overlapped CUES & AVATARS).
+   Wide screens cap --u by height so head+rows+tabs fit
+   the viewport; landscape phone keeps the artboard u. */
+@media (orientation:landscape) and (min-width:1000px){
+.fh{--u:min(1.185vw,1.76dvh)}
+.fh .fh-bottom>*{min-width:0}
+.fh .fh-week,.fh .fh-promo,.fh .fh-live{min-width:0;
+ overflow:hidden}
+}
+/* Step353 batch7 (FinalHomeNewP/L): zero-balance hero
+   (gold ADD FUNDS, honest SOON while deposits are off)
+   + PLAY FREE WHILE YOU DECIDE card (portrait; the
+   landscape artboard keeps hero+modes only). */
+.fh .fh-hero--zero .fh-playnow{background:linear-gradient(180deg,#FFE59A,#F7D250 45%,#D9A91E);color:#241A02;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 calc(var(--u)*.4) 0 #8A6A10}
+.fh .fh-free{flex:none;padding:calc(var(--u)*1.1) calc(var(--u)*1.3);display:flex;flex-direction:column;gap:calc(var(--u)*.7)}
+.fh .fh-free-kick{font-size:calc(var(--u)*1.05);font-weight:800;letter-spacing:calc(var(--u)*.16);color:#A9B2A2}
+.fh .fh-free-row{display:flex;align-items:center;gap:calc(var(--u)*1);width:100%;min-height:44px;text-align:left;color:#EEF1E8}
+.fh .fh-free-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fh .fh-free-t{font-size:calc(var(--u)*1.45);font-weight:700}
+.fh .fh-free-s{font-size:calc(var(--u)*1.15);color:#A9B2A2}
+.fh .fh-free-note{font-size:calc(var(--u)*1.15);color:#A9B2A2;margin:0}
+@media (orientation:landscape){.fh .fh-free{display:none!important}}
 @media (orientation:portrait){
 .fh .fh-head .fh-sp{display:none}
 .fh .fh-rail{display:contents}
@@ -1466,7 +1490,10 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         type: "button",
         ariaLabel: "Play now, then choose your table",
         dataset: { go: "play-setup" },
-        on: { click: open("play-setup") }
+        on: { click: () => open(refs._zeroBalance
+            ? (refs._depositReady
+                ? "wallet-pop" : "deposit-soon")
+            : "play-setup")() }
     });
     refs.heroEl = hero;
 
@@ -1515,6 +1542,33 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         refs.challengeTile, refs.knockoutsTile,
         refs.practiceTile, refs.chatTile
     ]);
+
+    // ---- play free while you decide (zero balance) ----
+    const freeRow = (title, sub, onClick, goId) =>
+        el("button", "fh-free-row", [
+            el("span", "fh-free-mid", [
+                el("span", "fh-free-t", title),
+                el("span", "fh-free-s", sub)
+            ]),
+            chev(18)
+        ], {
+            type: "button", ariaLabel: title,
+            dataset: { go: goId },
+            on: { click: onClick }
+        });
+    refs.playFreeEl = el("section", "fh-card fh-free", [
+        el("span", "fh-free-kick",
+            "PLAY FREE WHILE YOU DECIDE"),
+        freeRow("Practice against the computer",
+            "Free, unranked, any time",
+            open("practice"), "practice"),
+        freeRow("Friendly game with a friend",
+            "Free, in the private lounge",
+            open("challenge-create"), "challenge-create"),
+        el("p", "fh-free-note",
+            "No USDT goes in or out of either.")
+    ], { attrs: { "aria-label": "Play free" } });
+    refs.playFreeEl.style.display = "none";
 
     // ---- this week ----
     refs.leagueEndsEl = el("span", "fh-ends", "Ends in —");
@@ -1759,7 +1813,8 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
 
     const bottom = el("div", "fh-bottom", [week, promo, live]);
     const main = el("main", "fh-main", [
-        hero, modes, bottom, friends, rail, chatSlot
+        hero, modes, refs.playFreeEl, bottom, friends,
+        rail, chatSlot
     ]);
 
     // ---- tab bar ----
@@ -1992,6 +2047,31 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         });
     }
 
+    function paintZero() {
+        const zero = refs._zeroBalance === true;
+        if (refs.playFreeEl) {
+            refs.playFreeEl.style.display = zero ? "" : "none";
+        }
+        if (refs.heroEl && refs.heroEl.classList) {
+            refs.heroEl.classList.toggle("fh-hero--zero", zero);
+        }
+        if (zero) {
+            refs.heroSubEl.textContent =
+                "Your balance is 0.00. Add funds " +
+                "to sit at a table.";
+            refs.heroCtaEl.textContent = refs._depositReady
+                ? "ADD FUNDS" : "ADD FUNDS \u00b7 SOON";
+            refs.heroEl.setAttribute?.("aria-label",
+                refs._depositReady
+                    ? "Add funds"
+                    : "Add funds, soon. Deposits are off");
+        } else if (refs.heroCtaEl.textContent !== "PLAY NOW") {
+            refs.heroCtaEl.textContent = "PLAY NOW";
+            refs.heroEl.setAttribute?.("aria-label",
+                "Play now, then choose your table");
+        }
+    }
+
     function update(state = {}) {
         if (state.identity) {
             const idn = state.identity;
@@ -2008,6 +2088,12 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
             const t = state.balanceText || "—";
             refs.usdtEl.textContent =
                 /USDT/i.test(t) ? t : `${t} USDT`;
+            const num = Number(String(t)
+                .replace(/[^0-9.\-]/g, ""));
+            refs._zeroBalance =
+                Number.isFinite(num) && num === 0 &&
+                /\d/.test(String(t));
+            paintZero();
         }
         if ("coins" in state) {
             refs.coinsEl.textContent =
@@ -2034,6 +2120,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 ready ? "wallet-pop" : "deposit-soon";
             // Click handler reads this flag.
             refs._depositReady = ready;
+            paintZero();
         }
         if ("mailUnread" in state) {
             const n = Number.isInteger(state.mailUnread) &&
@@ -2069,11 +2156,12 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
                 refs.heroTablesEl.textContent =
                     `· ${state.hero.tables} tables`;
             }
-            if (state.hero.feeText) {
+            if (state.hero.feeText && !refs._zeroBalance) {
                 refs.heroSubEl.textContent =
                     "Winner takes the pot, minus the " +
                     `${state.hero.feeText} fee.`;
             }
+            paintZero();
             // Design hero art is the imported webp;
             // venueArt SVG is only a pre-asset fallback
             // and no longer replaces it.

@@ -92,7 +92,8 @@ const STATUS = Object.freeze({
 });
 
 export function createChatRouter(
-    { chatService, clubService = null, db = pool } = {}) {
+    { chatService, clubService = null, db = pool,
+        getOnlineCount = null } = {}) {
     if (!chatService) {
         throw new Error("createChatRouter needs a chatService.");
     }
@@ -129,8 +130,16 @@ export function createChatRouter(
         const { messages, slowMode, canPost, minLevel, level } =
             await chatService.listRecent({ viewerId: req.userId });
         res.set("Cache-Control", "no-store");
+        // Step353 batch4: real live-socket count for the
+        // chat header ("38 here now"); null when unwired,
+        // never a guessed number.
+        const onlineCount = typeof getOnlineCount === "function"
+            ? getOnlineCount() : null;
         return res.json({
-            success: true, messages, slowMode, canPost, minLevel, level
+            success: true, messages, slowMode, canPost,
+            minLevel, level,
+            onlineCount: Number.isInteger(onlineCount) &&
+                    onlineCount >= 0 ? onlineCount : null
         });
     }));
 

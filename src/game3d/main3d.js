@@ -234,7 +234,7 @@ import {
 // Step 223D missing pages (5/6 spin, 13/14 first game,
 // 34/35 splash, 66/67 incoming challenge).
 import {
-    FirstGameView, IncomingChallengeView,
+    FirstGameView, IncomingChallengeView, ChallengeSentView,
     SplashOverlay, firstGameSeen, markFirstGameSeen,
     shouldShowFirstGame
 } from "./ui/MissingPages223.js";
@@ -1646,7 +1646,14 @@ function beginWatching(payload) {
 
     if (gameplay.hud && typeof gameplay.hud.setMatchInfo === "function") {
         gameplay.hud.setMatchInfo({
-            tag: "WATCHING", prizeLabel: null, prizeText: null
+            tag: "WATCHING", prizeLabel: null, prizeText: null,
+            // The watching pill names the table kind the
+            // server reported; no venue is in the payload.
+            watchLabel: ({
+                "1V1": "1 on 1", FRIENDS: "Friendly",
+                CHALLENGE: "Challenge",
+                TOURNAMENT: "Knockout"
+            })[payload.mode] || null
         });
         // After setMatchInfo, which clears the last match's count.
         // Wave 5: state the delay honestly on the pill -
@@ -2281,6 +2288,43 @@ function bindTerminalReturn() {
                     if (gameSound) {
                         gameSound.chime(
                             matchResultView.won === true);
+                    }
+                    // Step353 batch6: balance-now + today
+                    // footer figures are server reads the
+                    // gameOver payload does not carry; they
+                    // join the card when they land (same
+                    // match only, applyResultDetail guards).
+                    if (payload.settled === true) {
+                        Promise.all([
+                            WalletClient.getMyWallet()
+                                .catch(() => null),
+                            ProfileClient.getYourGame()
+                                .catch(() => null)
+                        ]).then(([wallet, yourGame]) => {
+                            const g = yourGame &&
+                                yourGame.ok
+                                ? yourGame.yourGame : null;
+                            matchResultView
+                                .applyResultDetail({
+                                    matchId: payload.matchId,
+                                    balanceUnits:
+                                        wallet?.wallet &&
+                                        Number.isFinite(
+                                            wallet.wallet
+                                                .availableBalance)
+                                            ? wallet.wallet
+                                                .availableBalance
+                                            : null,
+                                    today: g ? {
+                                        matches:
+                                            g.todayMatches,
+                                        minutes:
+                                            g.todayMinutes,
+                                        netUnits:
+                                            g.todayNetUnits
+                                    } : null
+                                });
+                        }).catch(() => {});
                     }
                 }
             };
@@ -3402,7 +3446,10 @@ async function boot() {
                         viewState.show(VIEW.WALLET);
                         await walletPanel.load();
                         walletPanel.openLimits();
-                    }
+                    },
+                    onWallet: () => trustWallet(),
+                    onNotifications: () =>
+                        trustNotifications()
                 });
             }
         });
@@ -3692,6 +3739,12 @@ async function boot() {
                 lobbyView.onNavigate("wallet");
             }
         };
+        // Step 353 batch 1: proto top-bar bell.
+        const trustNotifications = () => {
+            if (typeof lobbyView.onNavigate === "function") {
+                lobbyView.onNavigate("notifications");
+            }
+        };
         const yourGameView = createLazyView({
             viewState, viewName: VIEW.YOUR_GAME,
             // Its Back button was visible in the eager
@@ -3705,6 +3758,7 @@ async function boot() {
                     profileClient: ProfileClient,
                     onBack: () => viewState.show(trustBack[VIEW.YOUR_GAME]),
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onNavigate: (id) => {
                         if (id === "practice") {
                             viewState.show(VIEW.LOBBY);
@@ -3732,6 +3786,7 @@ async function boot() {
                     onBack: () =>
                         viewState.show(trustBack[VIEW.MATCH_HISTORY]),
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onReplay: () => lobbyView.onNavigate("replays"),
                     onReport: (match) => {
                         reportProblemView.setMatchContext(match);
@@ -3764,6 +3819,7 @@ async function boot() {
                     onBack: () =>
                         viewState.show(trustBack[VIEW.REPORT_PROBLEM]),
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     // Design BACK TO HISTORY on the sent panel.
                     onNavigate: (id) => {
                         if (id === "match-history" && openStep213Page) {
@@ -3786,6 +3842,7 @@ async function boot() {
                 return new HelpView({
                     onBack: () => viewState.show(trustBack[VIEW.HELP]),
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onNavigate: (id) => {
                         if ((id === "report" || id === "support" ||
                             id === "terms" ||
@@ -3836,6 +3893,7 @@ async function boot() {
                     onBack: () =>
                         viewState.show(trustBack[VIEW.ACCOUNT]),
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onChangeEmail: () =>
                         verifyView.open({ email: knownEmail }),
                     onChangePassword: () =>
@@ -3867,6 +3925,7 @@ async function boot() {
                     onBack: () =>
                         viewState.show(trustBack[VIEW.SUPPORT]),
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onReportMatch: () => {
                         if (openStep213Page) {
                             openStep213Page("match-history",
@@ -3888,6 +3947,7 @@ async function boot() {
                     onBack: () =>
                         viewState.show(trustBack[VIEW.BLOCKED]),
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onPractice: () => {
                         viewState.show(VIEW.LOBBY);
                         lobbyView.openPractice();
@@ -4078,6 +4138,18 @@ async function boot() {
                 });
             }
         });
+        // Step353 batch3: dedicated Challenge-sent page;
+        // cancel is the board's own path, handed per-open.
+        let waitingHandlers = null;
+        const challengeSentView = new ChallengeSentView({
+            onBack: () => {
+                challengeSentView.stop();
+                viewState.show(VIEW.CHALLENGES);
+                challengesBoard.refresh();
+            },
+            onCancel: (challenge) => waitingHandlers &&
+                waitingHandlers.cancel(challenge)
+        });
         incomingChallengeView = new IncomingChallengeView({
             onBack: () => {
                 incomingChallengeView.stop();
@@ -4146,6 +4218,8 @@ async function boot() {
                 open(VIEW.SUPPORT, () => supportView.refresh());
             } else if (id === "blocked") {
                 open(VIEW.BLOCKED, () => blockedView.refresh());
+            } else if (id === "notifications") {
+                trustNotifications();
             } else if (id === "terms" || id === "privacy") {
                 open(VIEW.TERMS_PRIVACY,
                     () => termsPrivacyView.refresh());
@@ -4197,12 +4271,21 @@ async function boot() {
                     // CHALLENGE (2026-12-14; private since Wave 6):
                     // opens the board compose for a private duel with
                     // this friend; posts nothing by itself.
-                    onChallenge: (friend) => {
+                    onChallenge: (friend, mode) => {
                         viewState.show(VIEW.CHALLENGES);
                         challengesBoard.openForFriend(
                             friend && friend.username,
-                            friend && friend.id);
+                            friend && friend.id,
+                            mode && mode.category);
                         challengesBoard.refresh();
+                    },
+                    // Step353 batch4: real invite-link
+                    // field (affiliate payload), lazy.
+                    inviteClient: {
+                        getStats: async () =>
+                            (await import(
+                                "../network/AffiliateClient.js"
+                            )).default.getStats()
                     },
 
                     // MESSAGE (Wave 26): the chat drawer's Friends
@@ -4311,6 +4394,7 @@ async function boot() {
                 return new ChallengesBoard({
                     challengeClient: ChallengeClient,
                     onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     // Step 214 (36/37): waiting card -> private lounge.
                     onOpenLounge: (challenge, inviteeName) => {
                         privateLoungeView.showChallenge(
@@ -4319,6 +4403,14 @@ async function boot() {
                     },
                     // Step 223D (66/67): dedicated incoming page;
                     // accept/decline are the board's own paths.
+                    // Step353 batch3: sent card -> dedicated
+                    // Challenge-sent page (FinalWaiting).
+                    onOpenWaiting: (challenge, inviteeName, handlers) => {
+                        waitingHandlers = handlers;
+                        challengeSentView.show(
+                            challenge, inviteeName);
+                        viewState.show(VIEW.CHALLENGE_SENT);
+                    },
                     onOpenIncoming: (challenge, handlers) => {
                         incomingHandlers = handlers;
                         incomingChallengeView.show(challenge);
@@ -4509,6 +4601,7 @@ async function boot() {
                 const view = new NotificationsView({
             notificationClient: NotificationClient,
             onWallet: trustWallet,
+            onNotifications: trustNotifications,
             getSocket: () => network.socket,
             onBack: () => viewState.show(VIEW.LOBBY),
             // Deep links (Wave 13): a tapped row opens the
@@ -4646,6 +4739,7 @@ async function boot() {
                 return new SettingsView({
             onChange: (patch) => changePreference(patch),
             onWallet: trustWallet,
+            onNotifications: trustNotifications,
             onBack: () => viewState.show(VIEW.LOBBY),
             onNavigateTrust: (id) => {
                 if ((id === "help" || id === "add-to-home" ||
@@ -4866,6 +4960,7 @@ async function boot() {
             tournamentClient: TournamentClient,
             authClient: AuthClient,
             onWallet: trustWallet,
+            onNotifications: trustNotifications,
 
             onBack: () => viewState.show(VIEW.TOURNAMENT),
 
@@ -5032,6 +5127,7 @@ async function boot() {
                 return new TournamentLobbyView({
                 tournamentClient: TournamentClient,
                 onWallet: trustWallet,
+                onNotifications: trustNotifications,
                 onBack: () => viewState.show(VIEW.LOBBY),
 
                 onOpen: (id) => {
@@ -5453,6 +5549,13 @@ async function boot() {
                 }
             },
 
+            // Step353 batch6: Win today-footer LIMITS door.
+            onLimits: async () => {
+                viewState.show(VIEW.WALLET);
+                await walletPanel.load();
+                walletPanel.openLimits();
+            },
+
             onReturnToLobby: () => {
                 lobbyView.refreshBalance();
                 viewState.show(VIEW.LOBBY);
@@ -5673,6 +5776,8 @@ async function boot() {
             VIEW.PRACTICE, practiceView.element);
         viewState.register(VIEW.INCOMING_CHALLENGE,
             incomingChallengeView.element);
+        viewState.register(VIEW.CHALLENGE_SENT,
+            challengeSentView.element);
         viewState.register(VIEW.WALLET, walletPanel.mount(container));
         viewState.register(VIEW.SHOP, shopView.element);
         viewState.register(VIEW.VENUES, venuesView.element);
@@ -6072,6 +6177,7 @@ async function boot() {
             [VIEW.FIRST_GAME]: "none",
             [VIEW.PRACTICE]: null,
             [VIEW.INCOMING_CHALLENGE]: null, // Step339: chrome.json overlay, no tab bar (DECLINE was under dock)
+            [VIEW.CHALLENGE_SENT]: null, // Step353 batch3 FinalWaiting: no tab bar, cancel pinned
             [VIEW.VENUES]: null,
             [VIEW.ACCOUNT]: null, // Step345 chrome.json task page
             [VIEW.SUPPORT]: null, // Step345 chrome.json task page
@@ -6147,6 +6253,7 @@ async function boot() {
                 name !== VIEW.FIRST_GAME &&
                 name !== VIEW.PRACTICE &&
                 name !== VIEW.INCOMING_CHALLENGE &&
+                name !== VIEW.CHALLENGE_SENT &&
                 name !== VIEW.REPLAYS &&
                 name !== VIEW.NOTIFICATIONS &&
                 name !== VIEW.ACCOUNT && name !== VIEW.SUPPORT &&

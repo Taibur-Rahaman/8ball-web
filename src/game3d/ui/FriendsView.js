@@ -375,6 +375,46 @@ const CSS = `
 .px.p3d-friends .p3d-friends__input{border-radius:12px}
 .px.p3d-friends .p3d-friends__row{animation:s339rise .35s ease both}
 @keyframes s339rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* Step353 batch4 (FinalFriendsP/L): compact rows pitch
+   ~55, 38px disc, invite-link field, FRIENDLY/FOR-USDT
+   split under the expanded row, L three columns. */
+.px.p3d-friends .p3d-friends__row{min-height:54px;padding:7px 10px;
+ margin-bottom:6px;flex-wrap:nowrap;gap:10px}
+.px.p3d-friends .p3d-friends__ava{width:38px;height:38px;font-size:14px}
+.px.p3d-friends .p3d-friends__name{font-size:14px}
+.px.p3d-friends .p3d-friends__sub{font-size:11.5px}
+.px.p3d-friends .p3d-friends__act{min-height:36px;padding:0 12px;font-size:12.5px}
+.px.p3d-friends .p3d-friends__section{font-size:10.5px;letter-spacing:.08em}
+.px.p3d-friends .p3d-friends__invite{flex-direction:column;align-items:stretch;
+ padding:12px 14px;gap:8px}
+.px.p3d-friends .p3d-friends__invite-words{flex:none}
+.px.p3d-friends .p3d-friends__invite-linkrow{display:flex;gap:8px;flex-wrap:wrap}
+.px.p3d-friends .p3d-friends__invite-link{flex:1 1 150px}
+.px.p3d-friends .p3d-friends__invite-link{flex:1 1 auto;min-width:0;height:42px;
+ padding:0 12px;border-radius:11px;border:1px solid var(--ln);
+ background:#070907;color:var(--tx);font-size:13px}
+.px.p3d-friends .p3d-friends__split{display:grid;grid-template-columns:1fr 1fr;
+ gap:8px;margin:-2px 0 8px 48px}
+.px.p3d-friends .p3d-friends__split-btn{min-height:46px;border-radius:11px;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ cursor:pointer;font:800 13px/1.15 var(--fc);letter-spacing:.05em}
+.px.p3d-friends .p3d-friends__split-btn small{font:600 10.5px/1 var(--fb);
+ letter-spacing:0;text-transform:none;opacity:.75}
+.px.p3d-friends .p3d-friends__split-friendly{background:rgba(198,255,90,.12);
+ border:1px solid rgba(198,255,90,.45);color:var(--li)}
+.px.p3d-friends .p3d-friends__split-usdt{background:rgba(247,210,80,.1);
+ border:1px solid rgba(247,210,80,.45);color:var(--go)}
+.px.p3d-friends .p3d-friends__quiet{display:flex;gap:14px;margin:0 0 8px 48px}
+.px.p3d-friends .p3d-friends__quiet button{background:none;border:0;cursor:pointer;
+ color:var(--mu);font-size:12px;text-decoration:underline;padding:4px 0}
+.px.p3d-friends .p3d-friends__cols{display:flex;flex-direction:column;gap:12px}
+.px.p3d-friends .p3d-friends__col{display:flex;flex-direction:column;gap:8px;min-width:0}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-friends .p3d-friends__cols{display:grid;
+  grid-template-columns:230px 1fr 1fr;align-items:start;gap:18px}
+ .px.p3d-friends .p3d-friends__split{margin-left:0}
+ .px.p3d-friends .p3d-friends__quiet{margin-left:0}
+}
 @media (prefers-reduced-motion:reduce){.px.p3d-friends *{animation:none!important;transition:none!important}}
 
 `;
@@ -439,6 +479,8 @@ export default class FriendsView {
             onMessage = null,
             onInvite = null,
             profileClient = null,
+            inviteClient = null,
+            inviteOrigin = null,
             // How the browser is sent to connect Facebook. A test
             // passes a recorder; the page uses a real navigation.
             navigate = (url) => {
@@ -473,6 +515,10 @@ export default class FriendsView {
         // YOUR GAMES WITH FRIENDS reads the server history;
         // rows the server left unmasked are friend games.
         this.profileClient = profileClient;
+        this.inviteClient = inviteClient;
+        this.inviteOrigin = inviteOrigin;
+        this.inviteLink = "";
+        this._expandedId = null;
         this.games = null;
         this.tab = "friends";
         this.navigate = navigate;
@@ -600,7 +646,10 @@ export default class FriendsView {
         this.card = el("div", "p3d-panel p3d-friends__card");
 
         const head = el("header", "pt");
-        this.backButton = el("button", "bk cut", "\u2039 Back");
+        this.backButton = el("button", "bk cut");
+        this.backButton.setAttribute("aria-label", "Back");
+        this.backButton.appendChild(
+            el("span", "bk-label", "Back"));
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
@@ -731,15 +780,29 @@ export default class FriendsView {
 
             try {
 
-                const [result, history] = await Promise.all([
+                const [result, history, invite] = await Promise.all([
                     this.client.getFriends(),
                     this.profileClient &&
                     typeof this.profileClient.getHistory ===
                         "function"
                         ? this.profileClient.getHistory(20)
                             .catch(() => null)
+                        : Promise.resolve(null),
+                    this.inviteClient &&
+                    typeof this.inviteClient.getStats ===
+                        "function"
+                        ? this.inviteClient.getStats()
+                            .catch(() => null)
                         : Promise.resolve(null)
                 ]);
+                this.inviteLink = invite && invite.ok &&
+                        typeof invite.invitePath === "string" &&
+                        invite.invitePath
+                    ? `${this.inviteOrigin ||
+                        (typeof location !== "undefined"
+                            ? location.origin : "")}` +
+                        invite.invitePath
+                    : "";
                 this.games = history && history.ok &&
                     Array.isArray(history.history)
                     ? history.history.filter((g) =>
@@ -1059,7 +1122,7 @@ export default class FriendsView {
 
         // ---- Requests tab: incoming + sent ----
         requestsEl.appendChild(
-            this._section("REQUESTS", incoming.length));
+            this._section("REQUESTS"));
         if (!incoming.length) {
             const emp = el("div", "emp");
             emp.append(el("div", "h", "No requests"),
@@ -1079,7 +1142,7 @@ export default class FriendsView {
         }
         if (outgoing.length) {
             requestsEl.appendChild(
-                this._section("SENT", outgoing.length));
+                this._section("SENT"));
             for (const p of outgoing) {
                 requestsEl.appendChild(this._row(p, {
                     sub: "WAITING FOR AN ANSWER",
@@ -1090,11 +1153,25 @@ export default class FriendsView {
         }
 
         // ---- Friends tab (FinalFriends) ----
-        const online = friends.filter((f) => f.online).length;
+        // Step353 batch4: three columns in landscape
+        // (invite | live+friends | your games), one column
+        // portrait; live friends are not duplicated in the
+        // friends list; no counter chips / summary line.
         const live = friends.filter((f) => f.playing === true);
+        const listed = friends.filter(
+            (f) => f.playing !== true);
+        const onlineListed = listed.filter(
+            (f) => f.online).length;
+        const cols = el("div", "p3d-friends__cols");
+        const colInvite = el("div", "p3d-friends__col");
+        const colFriends = el("div", "p3d-friends__col");
+        const colGames = el("div", "p3d-friends__col");
+        cols.append(colInvite, colFriends, colGames);
+        friendsEl.appendChild(cols);
 
-        // INVITE A FRIEND (design): the real invite page owns
-        // the link; this screen never invents one.
+        // INVITE A FRIEND: link field only when the real
+        // affiliate payload carried one; SHARE opens the
+        // invite page (or Find when unwired).
         const invite = el("div", "p3d-friends__invite");
         const inviteWords = el("span",
             "p3d-friends__invite-words");
@@ -1104,7 +1181,25 @@ export default class FriendsView {
                 "Share your invite link. Friends who join " +
                 "with it are counted for you."));
         invite.appendChild(inviteWords);
-        invite.appendChild(this._button(
+        const linkRow = el("div",
+            "p3d-friends__invite-linkrow");
+        if (this.inviteLink) {
+            const field = el("input",
+                "p3d-friends__invite-link");
+            field.type = "text";
+            field.readOnly = true;
+            field.value = this.inviteLink.replace(
+                /^https?:\/\//, "");
+            field.setAttribute?.("aria-label",
+                "Your invite link");
+            field.addEventListener("click", () => {
+                if (typeof field.select === "function") {
+                    field.select();
+                }
+            });
+            linkRow.appendChild(field);
+        }
+        linkRow.appendChild(this._button(
             typeof this.onInvite === "function"
                 ? "SHARE" : "FIND A PLAYER",
             () => {
@@ -1115,20 +1210,20 @@ export default class FriendsView {
                     this._paintTabs();
                 }
             }));
-        friendsEl.appendChild(invite);
+        invite.appendChild(linkRow);
+        colInvite.appendChild(invite);
 
         // LIVE NOW: only friends the server says are seated
         // at a match. No venue/watcher count exists in the
         // friends payload, so none is shown.
-        friendsEl.appendChild(this._section("LIVE NOW",
-            live.length));
+        colFriends.appendChild(this._section("LIVE NOW"));
         if (!live.length) {
-            friendsEl.appendChild(el("div",
+            colFriends.appendChild(el("div",
                 "t sm m p3d-friends__empty",
                 "No friends are in a match right now."));
         }
         for (const f of live) {
-            friendsEl.appendChild(this._row(f, {
+            colFriends.appendChild(this._row(f, {
                 online: true,
                 live: true,
                 sub: "In a match now",
@@ -1140,77 +1235,112 @@ export default class FriendsView {
             }));
         }
 
-        friendsEl.appendChild(this._section(
-            `FRIENDS \u00b7 ${online} IN THE APP`,
-            friends.length));
-        const summary = el("div", "r sb");
-        summary.appendChild(el("span", "lb",
-            `${friends.length} friends, ${online} online`));
-        friendsEl.appendChild(summary);
-        if (!friends.length) {
+        colFriends.appendChild(this._section(
+            `FRIENDS \u00b7 ${onlineListed} IN THE APP`));
+        if (!listed.length) {
             const emp = el("div", "emp");
-            emp.append(el("div", "h", "No friends yet"),
+            emp.append(el("div", "h",
+                    friends.length
+                        ? "Everyone is in a match"
+                        : "No friends yet"),
                 el("div", "t m p3d-friends__empty",
-                    "Find a player by name in Find and " +
-                    "send a request."));
-            friendsEl.appendChild(emp);
+                    friends.length
+                        ? "Your friends are playing above."
+                        : "Find a player by name in Find and " +
+                            "send a request."));
+            colFriends.appendChild(emp);
         }
-        const ordered = [...friends].sort((a, b) =>
-            (b.playing === true) - (a.playing === true));
+        const ordered = [...listed].sort((a, b) =>
+            (b.online === true) - (a.online === true));
         for (const f of ordered) {
             const tier = tierOf(f);
             const rating =
                 Number(f.rating || 0).toLocaleString("en-US");
-            const playing = f.playing === true;
-            friendsEl.appendChild(this._row(f, {
+            const canChallenge =
+                typeof this.onChallenge === "function";
+            const expanded = canChallenge &&
+                this._expandedId === f.id;
+            colFriends.appendChild(this._row(f, {
                 online: f.online === true,
-                live: playing,
-                sub: (playing
-                    ? `In a match now \u00b7 ${rating}`
-                    : f.online
+                sub: (f.online
                     ? `In the app now \u00b7 ${rating}`
                     : `LV ${f.level ?? 1} \u00b7 ${tier.name} ` +
                       `\u00b7 ${rating}`) +
                     (f.fromFacebook ? " \u00b7 FACEBOOK" : ""),
-                actions: [
-                    ...(typeof this.onMessage === "function"
-                        ? [this._button("MESSAGE",
-                            () => this.onMessage(f), true)]
-                        : []),
-                    ...(typeof this.onChallenge === "function"
-                        ? [this._button("CHALLENGE",
-                            () => this.onChallenge(f))]
-                        : []),
-                    // No coin-gift button: coins UI stays
-                    // hidden (standing); the gift backend
-                    // and client method stay dormant.
-                    this._button("REMOVE",
-                        () => this._confirmRemove(f), true)
-                ]
+                actions: canChallenge
+                    ? [this._button("CHALLENGE", () => {
+                        this._expandedId = expanded
+                            ? null : f.id;
+                        this._renderBody();
+                    })]
+                    : [
+                        ...(typeof this.onMessage === "function"
+                            ? [this._button("MESSAGE",
+                                () => this.onMessage(f), true)]
+                            : []),
+                        this._button("REMOVE",
+                            () => this._confirmRemove(f), true)
+                    ]
             }));
-        }
-        if (friends.length &&
-                typeof this.onChallenge === "function") {
-            friendsEl.appendChild(el("div", "t sm m",
-                "Challenge opens the compose: friendly or " +
-                "for USDT, you pick the entry there."));
+            if (expanded) {
+                // FRIENDLY = private PRACTICE challenge
+                // (free, unranked - real server category);
+                // FOR USDT = private DUEL compose, entry
+                // picked there. Nothing posts from here.
+                const split = el("div",
+                    "p3d-friends__split");
+                const friendly = el("button",
+                    "p3d-friends__split-btn " +
+                    "p3d-friends__split-friendly");
+                friendly.type = "button";
+                friendly.append(
+                    el("span", null, "FRIENDLY"),
+                    el("small", null, "free, unranked"));
+                friendly.addEventListener("click", () =>
+                    this.onChallenge(f,
+                        { category: "PRACTICE" }));
+                const usdt = el("button",
+                    "p3d-friends__split-btn " +
+                    "p3d-friends__split-usdt");
+                usdt.type = "button";
+                usdt.append(
+                    el("span", null, "FOR USDT"),
+                    el("small", null, "pick a table"));
+                usdt.addEventListener("click", () =>
+                    this.onChallenge(f,
+                        { category: "DUEL" }));
+                split.append(friendly, usdt);
+                colFriends.appendChild(split);
+                const quiet = el("div",
+                    "p3d-friends__quiet");
+                if (typeof this.onMessage === "function") {
+                    const msg = el("button", null, "MESSAGE");
+                    msg.type = "button";
+                    msg.addEventListener("click",
+                        () => this.onMessage(f));
+                    quiet.appendChild(msg);
+                }
+                const rem = el("button", null, "REMOVE");
+                rem.type = "button";
+                rem.addEventListener("click",
+                    () => this._confirmRemove(f));
+                quiet.appendChild(rem);
+                colFriends.appendChild(quiet);
+            }
         }
 
         // YOUR GAMES WITH FRIENDS: server history rows the
         // server left unmasked (accepted friends only).
-        friendsEl.appendChild(this._section(
-            "YOUR GAMES WITH FRIENDS",
-            this.games ? this.games.length : undefined));
+        colGames.appendChild(this._section(
+            "YOUR GAMES WITH FRIENDS"));
         if (!this.games || !this.games.length) {
-            // Step345 item9: same .emp heading + next-step
-            // sub as the other friends empty states.
             const emp = el("div", "emp");
             emp.append(el("div", "h",
                     "No games with friends yet"),
                 el("div", "t m p3d-friends__empty",
                     "Play a friend and the result will " +
                     "show here."));
-            friendsEl.appendChild(emp);
+            colGames.appendChild(emp);
         }
         for (const g of (this.games || []).slice(0, 5)) {
             const when = g.playedAt
@@ -1243,8 +1373,6 @@ export default class FriendsView {
                             }), true)]
                         : []
                 });
-            // _row names the player; the result word leads
-            // it on this section (design: Lost to / Beat).
             const nameEl = row.children &&
                 row.children[1] && row.children[1].children &&
                 row.children[1].children[0];
@@ -1253,7 +1381,7 @@ export default class FriendsView {
                     `${g.won === true ? "Beat" : "Lost to"} ` +
                     `${g.opponent}`;
             }
-            friendsEl.appendChild(row);
+            colGames.appendChild(row);
         }
 
         // ---- Recent tab: server recent opponents if sent,

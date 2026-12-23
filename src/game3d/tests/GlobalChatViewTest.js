@@ -166,10 +166,12 @@ section("D pinned strip");
         /p3d-chat__strip--challenge/.test(view.stripEl.className));
 
     const node = view._messageNode(challenge);
-    check("D4 a challenge line renders with its own class",
+    check("D4 a challenge line renders as a challenge card",
         /p3d-chat__msg--challenge/.test(node.className) &&
-        node.children[0].textContent.includes("Alice") &&
-        node.children[1].textContent.includes("1 USDT 1v1 Duel"));
+        findByClass(node, "p3d-chat__challenge-body")[0]
+            .textContent.includes("1 USDT 1v1 Duel") &&
+        findByClass(node, "p3d-chat__challenge-kick")[0]
+            .textContent === "Open challenge");
 
     view.messages = [system];
     view._renderStrip();
@@ -240,8 +242,9 @@ section("E report / block / hidden");
     const msgNode = view._messageNode(message);
     const msgButtons = findByClass(msgNode, "p3d-chat__mini")
         .map((n) => n.textContent);
-    check("E1 a player message carries Report + Block",
-        msgButtons.includes("Report") && msgButtons.includes("Block"),
+    check("E1 no per-row Report/Block (name-tap card owns them)",
+        msgButtons.length === 0 &&
+        findByClass(msgNode, "p3d-chat__name").length === 1,
         JSON.stringify(msgButtons));
     check("E2 a system line carries neither action",
         findByClass(view._messageNode(system), "p3d-chat__mini")
@@ -457,7 +460,7 @@ section("G empty state, challenge entry, desktop width");
         composeTaps === 1 && sent.length === 0,
         `taps=${composeTaps} sent=${JSON.stringify(sent)}`);
 
-    const unwired = new GlobalChatView({ document: makeDocument() });
+    const unwired = new GlobalChatView({ document: makeDocument(), onNameTap: () => {} });
     check("G7 unwired, the entry is hidden, never a dead button",
         unwired.challengeRow.style.display === "none");
 
@@ -550,8 +553,11 @@ section("I own-message actions + unblock restore");
         body: "Alice beat Kar### and won 1.8 USDT",
         kind: "winning", createdAt: at
     };
+    // Step353 batch4: rows carry no Report/Block buttons;
+    // the name tap (PlayerCard) is the action surface.
     const actionsOf = (view, message) =>
-        findByClass(view._messageNode(message), "p3d-chat__mini")
+        findByClass(view._messageNode(message), "p3d-chat__name")
+            .filter((n) => n.tagName === "BUTTON")
             .map((n) => n.textContent);
 
     // Identity is a getter read at render time: the view is
@@ -560,12 +566,12 @@ section("I own-message actions + unblock restore");
     let me = null;
     const view = new GlobalChatView({
         document: makeDocument(),
-        getCurrentUsername: () => me
+        getCurrentUsername: () => me,
+        onNameTap: () => {}
     });
 
-    check("I1 unknown identity keeps Report + Block (server decides)",
-        JSON.stringify(actionsOf(view, own)) ===
-            JSON.stringify(["Report", "Block"]),
+    check("I1 unknown identity keeps the name tap (server decides)",
+        actionsOf(view, own).length === 1,
         JSON.stringify(actionsOf(view, own)));
     check("I2 pure check: unknown/empty identity is never own",
         isOwnChatMessage(own, null) === false &&
@@ -578,9 +584,8 @@ section("I own-message actions + unblock restore");
     check("I3 own message (exact case) has neither action",
         actionsOf(view, own).length === 0,
         JSON.stringify(actionsOf(view, own)));
-    check("I4 another player's message keeps both actions",
-        JSON.stringify(actionsOf(view, other)) ===
-            JSON.stringify(["Report", "Block"]),
+    check("I4 another player's message keeps the name tap",
+        actionsOf(view, other).length === 1,
         JSON.stringify(actionsOf(view, other)));
 
     me = "aLiCe"; // usernames are unique case-insensitively
@@ -598,9 +603,10 @@ section("I own-message actions + unblock restore");
     // both honour the identity known by then.
     view._renderMessages([own, other]);
     const rows = view.listEl.children;
-    check("I7 history render: own row bare, other row actionable",
+    check("I7 history render: no row buttons, name taps only",
         findByClass(rows[0], "p3d-chat__mini").length === 0 &&
-        findByClass(rows[1], "p3d-chat__mini").length === 2);
+        findByClass(rows[1], "p3d-chat__mini").length === 0 &&
+        findByClass(rows[1], "p3d-chat__name").length === 1);
     view._appendMessage({
         id: "i6", username: "ALICE", body: "live own words",
         kind: "message", createdAt: at
@@ -610,19 +616,20 @@ section("I own-message actions + unblock restore");
             .length === 0);
 
     me = "Bob"; // account switch: Alice is now "another player"
-    check("I9 after an account switch the actions follow identity",
-        actionsOf(view, own).length === 2 &&
+    check("I9 after an account switch the name tap follows identity",
+        actionsOf(view, own).length === 1 &&
         actionsOf(view, other).length === 0);
 
-    const unwired = new GlobalChatView({ document: makeDocument() });
-    check("I10 no getter wired keeps the old behaviour",
-        actionsOf(unwired, own).length === 2);
+    const unwired = new GlobalChatView({ document: makeDocument(), onNameTap: () => {} });
+    check("I10 no getter wired keeps the name tap",
+        actionsOf(unwired, own).length === 1);
     const throwing = new GlobalChatView({
         document: makeDocument(),
-        getCurrentUsername: () => { throw new Error("boom"); }
+        getCurrentUsername: () => { throw new Error("boom"); },
+        onNameTap: () => {}
     });
     check("I11 a throwing getter degrades to unknown, never breaks",
-        actionsOf(throwing, own).length === 2);
+        actionsOf(throwing, own).length === 1);
 
     // Unblock restores the player's messages at once via a
     // history refetch, instead of waiting for a manual refresh.
@@ -655,9 +662,9 @@ section("I own-message actions + unblock restore");
         `calls=${historyCalls} ` +
         `messages=${JSON.stringify(restoreView.messages)} ` +
         `status=${restoreView.statusEl.textContent}`);
-    check("I13 restored other-player message is actionable again",
+    check("I13 restored other-player message is back, name tappable",
         findByClass(restoreView.listEl.children[0],
-            "p3d-chat__mini").length === 2);
+            "p3d-chat__name").length === 1);
 
     // A failed restore fetch must not fail the unblock.
     const flakyView = new GlobalChatView({

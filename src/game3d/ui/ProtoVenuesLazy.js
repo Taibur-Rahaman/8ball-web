@@ -84,9 +84,12 @@ const VENUE_CSS = `
    with taller rounded art cards (FinalVenuesL shape). */
 @media (orientation:landscape) and (max-height:560px),
        (min-width:1000px){
- .px .pbd:has(.p3d-vcard){width:min(1240px,100%);
-  margin:0 auto;padding:16px 18px 84px}
- .px:has(.p3d-vcard) .pt{width:min(1240px,100%);margin:0 auto}
+ /* Step 353 batch 1 wide: full shell, cards stretch. */
+ .px .pbd:has(.p3d-vcard){width:100%;
+  margin:0 auto;padding:16px clamp(18px,3vw,48px) 84px}
+ .px:has(.p3d-vcard) .pt{width:100%;margin:0 auto}
+ .px .pbd:has(.p3d-vcard) .gd2{
+  grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
  .p3d-vcard{min-height:190px;border-radius:18px}
  .p3d-vcard .b.s{min-height:42px;border-radius:12px;
   font-size:max(13px,1.35em)}
@@ -105,6 +108,84 @@ const VENUE_CSS = `
 @keyframes p3d-vcard-rise{from{opacity:0;transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){
  .p3d-vcard,.px .pbd:has(.p3d-vcard) .vcardw{animation:none!important;transition:none!important}}
+/* Step 353 batch 2 (FinalVenuesP/L geometry): card pitch
+   was 191px P (162 card + 1.6em margin + grid gap) vs
+   design pitch 162 (152 card + 10 gap) - the cumulative
+   dy. Players row (Sir flow, kept) compacts to one 40px
+   row; tier tabs take the design 40px/11.5px. The
+   constant dy left is the players row itself. */
+.px.p3d-venues-page .ptitle{padding:4px 16px 6px;
+ min-height:56px}
+.px .pbd:has(.p3d-vcard){padding:10px 16px 84px;gap:8px}
+.p3d-venues-controls{display:flex;flex-wrap:wrap;gap:8px;
+ align-items:center}
+.p3d-venues-left{display:flex;align-items:center;gap:8px;
+ flex:1 1 100%;min-width:0}
+.p3d-venues-left .lb{flex:none;font-size:11px}
+.p3d-venues-left .sg{flex:1 1 auto}
+.p3d-venues-match{display:none}
+.p3d-venues-tier{flex:1 1 100%}
+.px .pbd:has(.p3d-vcard) .sg{gap:2px}
+.px .pbd:has(.p3d-vcard) .sg button{min-height:40px;
+ height:40px;font-size:11.5px;border-radius:12px;
+ padding:0 4px;min-width:0}
+.px .p3d-venues-note{font-size:11.5px;line-height:1.35;
+ margin:0}
+.px .pbd:has(.p3d-vcard) .p3d-venues-grid{gap:10px;
+ grid-template-columns:1fr}
+.px .p3d-vcard{height:152px;min-height:152px;margin-top:0;
+ padding:12px 13px;gap:2px;border-radius:18px}
+.px .p3d-vcard .tn{top:8px;right:10px;left:auto;width:auto;font-size:11px}
+.px.p3d-venues-page .ptitle>.h{font-size:30px;text-transform:none}
+.px .p3d-vcard .h{font-size:30px;line-height:.95}
+.px .p3d-vcard__room{font-size:12.5px;line-height:1.25}
+.px .p3d-vcard__crowd{font-size:11px}
+.px .p3d-vcard__crowd span{font-size:11px}
+.px .p3d-vcard__money{font-size:12px;line-height:1.2;
+ margin-top:4px;align-items:center}
+.px .p3d-vcard .b.s.p3d-vcard__play{min-height:19px;
+ height:19px;font-size:10.5px;padding:0 8px;
+ border-radius:6px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-venues-page .ptitle{padding:0 14px 8px;
+  min-height:48px}
+ .px.p3d-venues-page .ptitle>.h{font-size:24px;
+  text-transform:uppercase}
+ .px .pbd:has(.p3d-vcard){padding:8px 14px 64px}
+ .p3d-venues-controls{flex-wrap:nowrap}
+ .p3d-venues-left{flex:0 1 auto}
+ .p3d-venues-left .sg{flex:none}
+ .p3d-venues-left .sg button{width:52px}
+ .px .p3d-venues-match{display:inline;font-size:12px;font-size:11px;
+  white-space:nowrap}
+ .p3d-venues-tier{flex:1 1 auto;max-width:420px;
+  margin-left:auto}
+ .px .pbd:has(.p3d-vcard) .sg button{min-height:36px;
+  height:36px}
+ .px .p3d-venues-note{display:none}
+ .px .pbd:has(.p3d-vcard) .p3d-venues-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr))}
+ .px .p3d-vcard{height:106px;min-height:106px;
+  padding:10px 12px}
+ .px .p3d-vcard .tn,.px .p3d-vcard__crowd,
+ .px .p3d-vcard .b.s.p3d-vcard__play,
+ .p3d-vcard__wlab,.p3d-vcard__unit{display:none}
+ .px .p3d-vcard .h{font-size:21px}
+ .px .p3d-vcard__room{font-size:11px}
+ .px .p3d-vcard__money{font-size:10.5px;margin-top:2px}
+ .p3d-vcard__wamt::before{content:"· win ";
+  color:#D8DECF;font-weight:400}
+}
+@media (min-width:1000px){
+ .px .pbd:has(.p3d-vcard){padding:16px clamp(18px,3vw,48px) 84px}
+ .px .pbd:has(.p3d-vcard) .p3d-venues-grid{
+  grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+ .px .p3d-vcard{height:190px;min-height:190px}
+ .p3d-venues-left{flex:0 1 auto}
+ .p3d-venues-left .sg button{width:64px}
+ .p3d-venues-match{display:inline}
+ .p3d-venues-tier{flex:0 1 520px;margin-left:auto}
+}
 `;
 function ensureVenueStyle(doc) {
     if (!doc || !doc.head ||
@@ -147,9 +228,13 @@ export class ProtoVenues {
                 title: "All venues",
                 onBack: () => { if (onBack) onBack(); },
                 onWallet: onNavigate
-                    ? () => onNavigate("wallet") : null
+                    ? () => onNavigate("wallet") : null,
+                onNotifications: onNavigate
+                    ? () => onNavigate("notifications")
+                    : null
             });
             this.element = this._page.root;
+            this.element.className += " p3d-venues-page";
             this.backButton = this._page.backButton;
             this._render();
         }
@@ -215,9 +300,8 @@ export class ProtoVenues {
         const mode = LOBBY_MODES.find((m) => m.size === this.modeSize)
             || LOBBY_MODES[0];
 
-        const controls = el("div", "r sb wr");
-        const left = el("div", "r wr");
-        setVar(left, "--g", ".8em");
+        const controls = el("div", "p3d-venues-controls");
+        const left = el("div", "p3d-venues-left");
         const sgMode = el("div", "sg");
         for (const m of LOBBY_MODES) {
             const b = el("button",
@@ -227,9 +311,9 @@ export class ProtoVenues {
             sgMode.appendChild(b);
         }
         left.append(el("span", "lb", "1 · Players"),
-            sgMode, el("span", "t sm m",
+            sgMode, el("span", "t sm m p3d-venues-match",
             `${titleCase(mode.kind)}: ${titleCase(mode.title)}`));
-        const sgFilter = el("div", "sg");
+        const sgFilter = el("div", "sg p3d-venues-tier");
         for (const id of VENUE_TIERS) {
             const label = id === "all" ? "ALL" : id.toUpperCase();
             const b = el("button",
@@ -243,16 +327,14 @@ export class ProtoVenues {
         }
         controls.append(left, sgFilter);
         body.appendChild(controls);
-        body.appendChild(el("p", "t sm m",
+        body.appendChild(el("p", "t sm m p3d-venues-note",
             (this.balanceUnits !== null
                 ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}. ` +
                   "Venues above it open once deposits do. "
                 : "") +
             "Entries double from one venue to the next."));
 
-        const grid = el("div", "gd2");
-        setVar(grid, "--m", "18em");
-        setVar(grid, "--g", "1em .9em");
+        const grid = el("div", "gd2 p3d-venues-grid");
 
         STAKE_TIERS.forEach((tier, i) => {
             const need = this._need(tier);
@@ -261,7 +343,6 @@ export class ProtoVenues {
             const wrap = el("div", "vcardw");
             const card = el("button",
                 `vcard cut p3d-vcard${tier.id === this.selectedId ? " on" : ""}`);
-            card.style.paddingTop = "1em";
             card.type = "button";
             card.setAttribute("aria-label",
                 `${titleCase(tier.name)}: entry ` +
@@ -296,20 +377,20 @@ export class ProtoVenues {
                 `${i + 1}/${STAKE_TIERS.length}`));
             const [city, room] = venueCityRoom(tier);
             const name = el("span", "h", city);
-            setVar(name, "--z", "2em");
             // Step 240 (backlog A8): no separate card foot
             // row. The honest playing count rides the room
             // line (right), and PLAY / DEPOSIT SOON sits
             // inline on the money row, as FinalVenues draws
             // it ("Entry 1 USDT Winner gets 1.80 [PLAY]").
             const playing = this._playing(tier);
-            const crowd = el("span", "r t sm");
+            const crowd = el("span", "r t sm p3d-vcard__crowd");
             setVar(crowd, "--g", ".4em");
             crowd.append(el("span",
                 `dot${playing ? " on" : ""}`),
                 el("span", null, playing === null
                     ? "— playing" : `${fmtNum(playing)} playing`));
-            const roomRow = el("span", "r sb wr t sm");
+            const roomRow = el("span",
+                "r sb wr t sm p3d-vcard__room");
             setVar(roomRow, "--g", ".5em");
             roomRow.append(el("span", null, room), crowd);
             card.append(name, roomRow);
@@ -317,14 +398,21 @@ export class ProtoVenues {
             const moneyRow = el("span",
                 "r wr t sm p3d-vcard__money");
             setVar(moneyRow, "--g", ".5em");
+            const entryAmt = el("span", null,
+                fkUnits(tier.entryFeeUnits));
+            entryAmt.appendChild(el("span",
+                "p3d-vcard__unit", " USDT"));
+            const winAmt = el("span", "go p3d-vcard__wamt",
+                fkPrizeUnits(modePrizeUnits(
+                    tier.entryFeeUnits, this.modeSize)));
+            winAmt.appendChild(el("span",
+                "p3d-vcard__unit", " USDT"));
             moneyRow.append(
                 el("span", "m", "Entry"),
-                el("span", null,
-                    `${fkUnits(tier.entryFeeUnits)} USDT`),
-                el("span", "m", "Winner gets"),
-                el("span", "go",
-                    `${fkPrizeUnits(modePrizeUnits(
-                        tier.entryFeeUnits, this.modeSize))} USDT`),
+                entryAmt,
+                el("span", "m p3d-vcard__wlab",
+                    "Winner gets"),
+                winAmt,
                 need > 0
                     ? el("span", "b s y p3d-vcard__play",
                         "DEPOSIT SOON")
@@ -353,7 +441,7 @@ export class ProtoVenues {
         });
         body.appendChild(grid);
 
-        body.appendChild(el("p", "t sm m",
+        body.appendChild(el("p", "t sm m p3d-venues-note",
             "Every venue is open to every level. The winner " +
             "gets the pot minus the " +
             `${platformFeePercentText()} fee. ` +

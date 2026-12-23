@@ -435,7 +435,9 @@ const CSS = `
 /* Step328 BatchE: Ranks wide density - capped width,
    week rail left + compact list right at landscape/wide
    (FinalRanksL), rows ~52px so ~6 fit the L fold. */
-.px .p3d-board__card { width:100%; max-width:1060px;
+/* Step 353 batch 1: full shell width (was 1060 cap +
+   arena 720 cap cropping rows). */
+.px .p3d-board__card { width:100%; max-width:none;
   margin:0 auto; }
 .px .p3d-board__list .p3d-board__row { min-height:52px;
   padding:6px 12px; margin-bottom:6px; border-radius:14px;
@@ -454,9 +456,9 @@ const CSS = `
 .px .p3d-board__ava { width:38px; height:38px; }
 .px .p3d-board__body > .cut { border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d); }
-@media (min-width:700px) {
+@media (min-width:1000px) {
   .px .p3d-board__body { display:grid; align-items:start;
-    grid-template-columns:300px minmax(0,1fr);
+    grid-template-columns:minmax(300px,380px) minmax(0,1fr);
     column-gap:18px; row-gap:10px; }
   .px .p3d-board__body > .emp,
   .px .p3d-board__pager { grid-column:1 / -1; }
@@ -519,6 +521,26 @@ const CSS = `
 }
 @media (prefers-reduced-motion:reduce){
   .px.p3d-board *{animation:none;transition:none}}
+
+/* Step353 batch3 (FinalRanksP/L): level badge removed from
+   rows (it overlapped disc+name, clipping "Shuvo_7" to
+   "huvo_7" P+L); single-letter 30px disc; week grid is
+   THREE columns (hidden W/L cell was stealing the points
+   column, points right edge 295 vs design 361); row pitch
+   49; name 14.5px / labels 10-11px at every orientation. */
+.px.p3d-board .p3d-board__ava{width:30px;height:30px;flex:none;overflow:visible}
+.px.p3d-board .p3d-board__ava .avw{width:30px;height:30px}
+.px.p3d-board .p3d-board__ava .lv{display:none}
+.px.p3d-board .p3d-board__body--week .p3d-board__list .p3d-board__row,
+.px.p3d-board .p3d-board__youslot--week .p3d-board__you{
+  grid-template-columns:30px minmax(0,1fr) 54px;gap:10px}
+.px.p3d-board .p3d-board__list .p3d-board__row{min-height:49px;padding:6px 14px}
+.px.p3d-board .p3d-board__player{font-size:14.5px}
+.px.p3d-board .p3d-board__week-rating{font-size:12.5px}
+.px.p3d-board .p3d-board__sub{font-size:10.5px;letter-spacing:.06em}
+.px.p3d-board .p3d-board__rating{text-align:right;font-size:15px}
+.px.p3d-board .p3d-board__league{padding:12px 16px}
+.px.p3d-board .p3d-board__league .lb{font-size:10.5px}
 
 `;
 
@@ -759,7 +781,11 @@ export default class LeaderboardView {
                 }
             },
             onWallet: typeof this.onNavigate === "function"
-                ? () => this.onNavigate("wallet") : null
+                ? () => this.onNavigate("wallet") : null,
+            onNotifications:
+                typeof this.onNavigate === "function"
+                    ? () => this.onNavigate("notifications")
+                    : null
         });
         this.element = this._page.root;
         this.element.className += " p3d-board";
@@ -1164,8 +1190,13 @@ export default class LeaderboardView {
     }
 
     _avatar(entry, tone, sizeEm = 3.4) {
+        // Step353 batch3: no level badge on rank rows - it
+        // overlapped the disc and clipped the name (audit B
+        // #1). Level stays in the sub line; disc is the
+        // design single letter when no avatar art exists.
         const wrap = protoAvatar(this.doc, entry.avatar,
-            entry.username, sizeEm, entry.level ?? null);
+            String(entry.username || "?").slice(0, 1),
+            sizeEm, null);
         wrap.className += " p3d-board__ava";
         if (tone) wrap.style.borderColor = tone;
         return wrap;
@@ -1372,7 +1403,9 @@ export default class LeaderboardView {
         setVar(card, "--g", ".7em");
 
         const end = league.weekEnd
-            ? Date.parse(`${league.weekEnd}T00:00:00Z`) : NaN;
+            ? Date.parse(/T/.test(league.weekEnd)
+                ? league.weekEnd
+                : `${league.weekEnd}T00:00:00Z`) : NaN;
 
         const head = el("div", "r sb");
         const left = el("span", "r");
@@ -1388,20 +1421,12 @@ export default class LeaderboardView {
             el("span", "t sm m",
                 "Points are the rating you gained this week."));
         left.append(protoIcon(this.doc, "crest", 3.4), titles);
-        const resets = el("span", "c");
-        setVar(resets, "--g", ".3em");
-        resets.style.alignItems = "flex-end";
-        const cd = el("span", "h",
-            Number.isFinite(end)
-                ? timeLeft(end, this.now()) : "Monday 00:00 UTC");
-        setVar(cd, "--z", "1.6em");
-        resets.append(el("span", "lb", "Resets in"), cd);
-        head.append(left, resets);
+        // Step353 batch3: week card compaction - the reset
+        // moment was printed three times (title / RESETS IN /
+        // Monday line) at ~2x design height, pushing every
+        // row down. One title + note (+ reward) now.
+        head.append(left);
         card.appendChild(head);
-
-        card.appendChild(el("div",
-            "t sm m p3d-board__league-line",
-            "Monday 00:00 UTC"));
 
         const reward = league.reward;
         if (reward && typeof reward.name === "string" &&

@@ -606,7 +606,7 @@ export class AccountScreen {
                 "bk cut p3d-acct__back", undefined, back);
             b.setAttribute("aria-label", backLabel);
             b.append(svgIcon(this.doc, "back"),
-                this._el("span", null, "Back"));
+                this._el("span", "bk-label", "Back"));
             head.appendChild(b);
         }
         if (label) {

@@ -178,7 +178,7 @@ export function countdownText(expiresAt, nowMs = Date.now()) {
     const seconds = Math.max(0, Math.ceil((at - nowMs) / 1000));
     const m = Math.floor(seconds / 60);
     const s = String(seconds % 60).padStart(2, "0");
-    return `${m}:${s}`;
+    return `${String(m).padStart(2, "0")}:${s}`;
 
 }
 
@@ -375,13 +375,28 @@ export class LossCareView extends BaseView {
         const who = m.opponentName
             ? maskUsername(m.opponentName) : null;
 
-        this._head(
-            tier ? `${tier.name} · 1 on 1` : "1 on 1",
-            who ? `${who} won this one` : "That one got away",
-            "Good game. Here's how it went.");
+        // Step353 batch6 (FinalLossP/L): centred venue pill,
+        // centred two-line title, no back pill overlapping
+        // the kicker (back is an icon-only corner button).
+        const head = this._el("div", "ms-loss-head");
+        if (typeof this.onBack === "function") {
+            const back = this._el("button",
+                "ms-back ms-loss-back", "‹");
+            back.type = "button";
+            back.setAttribute("aria-label", "Back");
+            back.addEventListener("click", () => this.onBack());
+            this.backButton = back;
+            head.appendChild(back);
+        }
+        head.appendChild(this._el("span", "ms-loss-pill",
+            tier ? `${tier.name} · 1 on 1` : "1 on 1"));
+        head.appendChild(this._el("h1", "ms-title ms-loss-title",
+            who ? `${who} won this one` : "That one got away"));
+        head.appendChild(this._el("p", "ms-sub ms-loss-sub",
+            "Good game. Here's how it went."));
+        this.wrap.appendChild(head);
 
-        const grid = this._el("div", "ms-grid");
-        const facts = this._card();
+        const facts = this._card("ms-loss-facts");
         facts.append(
             this._row("Your entry",
                 Number.isFinite(m.entryFeeUnits)
@@ -400,45 +415,71 @@ export class LossCareView extends BaseView {
             this._row("Balance",
                 Number.isFinite(m.balanceUnits)
                     ? formatUsdt(m.balanceUnits) : "—"));
-        grid.appendChild(facts);
+        this.wrap.appendChild(facts);
 
-        const care = this._card("ms-card--lime");
+        // Care card: lime section label, dark option cards
+        // side by side, take-a-break row - no solid lime.
+        // No best-shot row: no best-shot data exists.
+        const care = this._card("ms-card--lime ms-loss-care");
         const streak = Number.isInteger(m.streak) ? m.streak : 3;
         care.append(
-            this._el("span", "ms-tag",
+            this._el("div", "ms-loss-care-label",
                 streak === 3
                     ? "Three losses in a row"
                     : `${streak} losses in a row`),
             this._el("p", "ms-sub",
                 "That happens to everyone. If you'd like " +
                 "something lighter for the next game:"));
-        grid.appendChild(care);
-        this.wrap.appendChild(grid);
 
-        const actions = this._el("div",
-            "ms-actions ms-actions--care");
-        actions.appendChild(this._button(
-            "Free practice", "ms-btn--lime",
-            () => this.options.onPractice?.(),
-            "Against the MODEL computer. No USDT in or out."));
-
+        const options = this._el("div", "ms-loss-options");
+        const option = (icon, label, small, onClick) => {
+            const b = this._el("button", "ms-btn ms-loss-option");
+            b.type = "button";
+            const ic = this._el("span", "ms-loss-icon", icon);
+            ic.setAttribute?.("aria-hidden", "true");
+            b.append(ic, this._el("span",
+                "ms-loss-option-label", label));
+            if (small) {
+                b.appendChild(this._el("small", null, small));
+            }
+            if (typeof onClick === "function") {
+                b.addEventListener("click", onClick);
+            }
+            return b;
+        };
+        options.appendChild(option("◎", "Free practice",
+            "Against the MODEL computer. No USDT in or out.",
+            () => this.options.onPractice?.()));
         if (lower) {
-            actions.appendChild(this._button(
-                lower.name, "",
-                () => this.options.onLowerVenue?.(lower),
+            options.appendChild(option("▦", lower.name,
                 `${formatUsdt(lower.entryFeeUnits)} entry, ` +
-                    "a lighter table."));
+                    "a lighter table.",
+                () => this.options.onLowerVenue?.(lower)));
         }
+        care.appendChild(options);
 
-        actions.appendChild(this._button(
-            "Take a break", "",
-            () => this.options.onLimits?.(),
-            "Set a limit or pause paid matches. " +
+        const breakRow = this._el("button",
+            "ms-btn ms-loss-break");
+        breakRow.type = "button";
+        const clock = this._el("span", "ms-loss-icon", "◷");
+        clock.setAttribute?.("aria-hidden", "true");
+        const breakWords = this._el("span", "ms-loss-break-words");
+        breakWords.append(
+            this._el("span", "ms-loss-break-label",
+                "Take a break"),
+            this._el("small", null,
+                "Pause paid matches for a day or longer. " +
                 "Practice stays open."));
-        this.wrap.appendChild(actions);
+        const chev = this._el("span", "ms-loss-chev", "›");
+        chev.setAttribute?.("aria-hidden", "true");
+        breakRow.append(clock, breakWords, chev);
+        breakRow.addEventListener("click",
+            () => this.options.onLimits?.());
+        care.appendChild(breakRow);
+        this.wrap.appendChild(care);
 
         const next = this._el("div",
-            "ms-actions ms-actions--next");
+            "ms-actions ms-actions--next ms-loss-next");
         const rematch = this._button(
             Number.isFinite(m.entryFeeUnits) &&
             m.entryFeeUnits > 0
@@ -447,8 +488,7 @@ export class LossCareView extends BaseView {
             "", () => this.options.onRematch?.());
         this.rematchButton = rematch;
         next.append(rematch, this._button(
-            "Home", "ms-btn--lime",
-            () => this.options.onHome?.()));
+            "Home", "", () => this.options.onHome?.()));
         this.wrap.appendChild(next);
 
         const today = m.today;
@@ -463,11 +503,17 @@ export class LossCareView extends BaseView {
                         { sign: true })}`
                     : "")
             : "Today's totals are not available yet.";
-        const foot = this._el("div", "ms-row ms-loss-foot");
-        foot.append(
+        const foot = this._el("div", "ms-loss-foot");
+        const footClock = this._el("span", "ms-loss-icon", "◷");
+        footClock.setAttribute?.("aria-hidden", "true");
+        const limitBtn = this._el("button",
+            "ms-loss-limit", "Set a limit");
+        limitBtn.type = "button";
+        limitBtn.addEventListener("click",
+            () => this.options.onLimits?.());
+        foot.append(footClock,
             this._el("span", "ms-label", todayText),
-            this._button("Set a limit", "",
-                () => this.options.onLimits?.()));
+            limitBtn);
         this.wrap.appendChild(foot);
 
     }

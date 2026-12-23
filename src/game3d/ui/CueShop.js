@@ -227,6 +227,112 @@ const CSS = `
     .px .p3d-cues .p3d-cues__grid { display:grid;
         grid-template-columns:1fr 1fr; gap:8px; }
 }
+@media (min-width:1600px) {
+    /* Step 353 batch 1 wide: third stretched column. */
+    .px .p3d-cues .p3d-cues__grid {
+        grid-template-columns:1fr 1fr 1fr; }
+}
+/* Step353 batch5 (FinalCuesP/L): Doomsday edition hero
+   + edition/matching-avatar rows (design art; BUY SOON
+   unless the server catalogue itself sends the cue, then
+   its server price), price pill 62.5x44 (design), USE
+   56x44, IN USE 52x22, row pitch 61, L/W two columns. */
+.px .p3d-cues .b353-cue-cols { display:flex;
+    flex-direction:column; gap:8px; }
+.px .p3d-cues .b353-cue-col { display:flex;
+    flex-direction:column; gap:8px; min-width:0; }
+.px .p3d-cues .b353-cue-hero { display:flex;
+    flex-direction:column; gap:4px; padding:14px 15px;
+    border-radius:16px; clip-path:none;
+    background:linear-gradient(180deg,#241407,#120b06);
+    border:1px solid rgba(242,112,42,.4); }
+.px .p3d-cues .b353-cue-hero::before { display:none; }
+.px .p3d-cues .b353-cue-hero-top { display:flex;
+    justify-content:space-between; align-items:flex-start;
+    gap:10px; }
+.px .p3d-cues .b353-cue-preview { font-size:10.5px;
+    letter-spacing:.14em; font-weight:800; opacity:.75; }
+.px .p3d-cues .b353-cue-hero-name { font-size:26px;
+    font-weight:900; font-style:italic; line-height:1.05;
+    text-transform:uppercase; }
+.px .p3d-cues .b353-cue-hero-sub { font-size:12.5px;
+    opacity:.85; }
+.px .p3d-cues .b353-cue-soon-pill { flex:none;
+    min-width:60px; height:26px; display:grid;
+    place-items:center; padding:0 10px;
+    border-radius:8px; font-size:11.5px; font-weight:800;
+    color:#ffb37a; border:1px solid rgba(242,112,42,.55);
+    background:rgba(242,112,42,.12); }
+.px .p3d-cues .b353-cue-art { height:48px; margin:4px 0;
+    background-repeat:no-repeat;
+    background-size:100% 1000%;
+    background-position:0 100%; }
+.px .p3d-cues .b353-cue-looks { font-size:12px;
+    line-height:1.4; opacity:.88; }
+.px .p3d-cues .b353-cue-edition,
+.px .p3d-cues .b353-cue-matching { display:flex;
+    align-items:center; gap:12px; padding:8px 12px;
+    border-radius:14px; clip-path:none;
+    background:#171008; border:1px solid
+    rgba(242,112,42,.35); min-height:61px;
+    box-sizing:border-box; }
+.px .p3d-cues .b353-cue-edition::before,
+.px .p3d-cues .b353-cue-matching::before { display:none; }
+.px .p3d-cues .b353-cue-edition-art { width:118px;
+    height:30px; flex:none; background-repeat:no-repeat;
+    background-size:100% 1000%;
+    background-position:0 100%; }
+.px .p3d-cues .b353-cue-matching-art { width:42px;
+    height:42px; border-radius:50%; object-fit:cover;
+    flex:none; }
+.px .p3d-cues .b353-cue-edition-text { display:flex;
+    flex-direction:column; gap:2px; flex:1; min-width:0; }
+.px .p3d-cues .b353-cue-edition-name { font-size:14.5px;
+    font-weight:800; }
+.px .p3d-cues .b353-cue-edition-sub { font-size:12px;
+    opacity:.8; }
+.px .p3d-cues .b353-cue-see { flex:none; min-height:44px;
+    padding:0 4px; background:none; border:0;
+    color:#ff9a4d; font-size:13px; font-weight:800;
+    cursor:pointer; }
+.px .p3d-cues .p3d-cue { min-height:55px;
+    grid-template-columns:118px minmax(0,1fr) auto; }
+.px .p3d-cues .p3d-cue__mid { display:flex;
+    flex-direction:column; gap:2px; min-width:0; }
+.px .p3d-cues .p3d-cue__sub { font-size:12px;
+    opacity:.75; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; }
+.px .p3d-cues .p3d-cue__action.p3d-btn {
+    min-height:44px; min-width:62.5px; width:62.5px;
+    padding:0 4px; font-size:14px; border-radius:11px; }
+.px .p3d-cues .p3d-cue__action--confirm { width:auto;
+    min-width:86px; }
+.px .p3d-cues .p3d-cue__action--use.p3d-btn { width:56px;
+    min-width:56px; font-size:13px; }
+.px .p3d-cues .p3d-cue__inuse { min-width:52px;
+    width:52px; height:22px; padding:0; display:grid;
+    place-items:center; font-size:11.5px; }
+.px .p3d-cues .p3d-cue__tier { display:none; }
+@media (max-width:560px) {
+    .px .p3d-cues .p3d-cue {
+        grid-template-columns:104px minmax(0,1fr) auto; }
+    .px .p3d-cues .b353-cue-edition-art { width:96px; }
+}
+@media (min-width:700px) {
+    .px .p3d-cues { display:block; }
+    .px .p3d-cues .b353-cue-cols { display:grid;
+        grid-template-columns:minmax(0,401px) minmax(0,1fr);
+        column-gap:16px; align-items:start; }
+    .px .p3d-cues .p3d-cues__grid { display:flex;
+        flex-direction:column; }
+}
+@media (min-width:1400px) {
+    .px .p3d-cues .b353-cue-cols {
+        grid-template-columns:minmax(0,480px) minmax(0,1fr); }
+    .px .p3d-cues .p3d-cues__grid { display:grid;
+        grid-template-columns:1fr 1fr; gap:8px; }
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -314,6 +420,7 @@ export default class CueShop {
             cuesClient = null,
             onEquipped = null,
             onPurchased = null,
+            onSeeAvatar = null,
             document: doc = (typeof document !== "undefined" ? document : null),
             // wrapped: a browser's timers refuse to be called as
             // another object's methods ("Illegal invocation")
@@ -326,6 +433,7 @@ export default class CueShop {
         this.cuesClient = cuesClient;
         this.onEquipped = onEquipped;
         this.onPurchased = onPurchased;
+        this.onSeeAvatar = onSeeAvatar;
         this.doc = doc;
         this._setTimer = setTimer;
         this._clearTimer = clearTimer;
@@ -652,9 +760,12 @@ export default class CueShop {
 
         this.buttons = {};
 
-        this.element.appendChild(protoSec(this.doc, "CUES"));
-        this.element.appendChild(el("p", "t m p3d-cues__note",
-            "Looks only. Every cue hits with the same power, aim and spin."));
+        if (this.state === "loading" || this.state === "idle" ||
+                this.state === "error") {
+            this.element.appendChild(protoSec(this.doc, "CUES"));
+            this.element.appendChild(el("p", "t m p3d-cues__note",
+                "Looks only. Every cue hits with the same power, aim and spin."));
+        }
 
         if (this.state === "loading" || this.state === "idle") {
             this.element.appendChild(el("div", "emp p3d-empty",
@@ -679,48 +790,138 @@ export default class CueShop {
 
         }
 
-        // B7 equipped hero: the cue in use, large.
-        const equippedSkin = this.skins.find((s) => s.equipped);
-        if (equippedSkin) {
-            const hero = el("div", "cut on pad r wr");
-            setVar(hero, "--g", "1.2em");
-            // Sir 20 Dec: rich design art behind the equipped
-            // cue, not an empty green box (branding slot).
-            const heroArt = slotUrl("hero-london-table");
-            if (heroArt) {
-                hero.style.backgroundImage =
-                    "linear-gradient(90deg, rgba(5,8,4,0.88), " +
-                    "rgba(5,8,4,0.45)), url(\"" + heroArt + "\")";
-                hero.style.backgroundSize = "cover";
-                hero.style.backgroundPosition = "center";
+        // Step353 batch5 (FinalCuesP/L): Doomsday edition
+        // hero + edition/matching rows, design art. The
+        // real catalogue has no Doomsday cue today, so the
+        // edition buy is BUY SOON with no price; if the
+        // server ever sends that cue, its own price pill
+        // and two-tap buy take over and it leaves SHOP.
+        const cols = el("div", "b353-cue-cols");
+        const leftCol = el("div", "b353-cue-col");
+        const rightCol = el("div", "b353-cue-col");
+        cols.append(leftCol, rightCol);
+        if (!this.onSeeAvatar) {
+            // Standalone (profile) use keeps its CUES
+            // section heading; in Shop the tab strip is
+            // the heading (design).
+            this.element.appendChild(
+                protoSec(this.doc, "CUES"));
+        }
+        this.element.appendChild(cols);
+        const doomSkin = this.skins.find(
+            (x) => x.id === "doomsday") || null;
+        const cueArt = slotUrl("cue-sprite-sheet-large");
+        const hero = el("div", "cut b353-cue-hero");
+        const heroTop = el("div", "b353-cue-hero-top");
+        const heroHead = el("div", "b353-cue-edition-text");
+        heroHead.append(
+            el("span", "b353-cue-preview", "PREVIEW"),
+            el("span", "b353-cue-hero-name", "Doomsday"),
+            el("span", "b353-cue-hero-sub",
+                "Obsidian with lava cracks, carbon shaft"));
+        heroTop.appendChild(heroHead);
+        heroTop.appendChild(el("span", "b353-cue-soon-pill",
+            doomSkin && !doomSkin.owned &&
+                doomSkin.priceUnits !== null
+                ? formatUsdt(doomSkin.priceUnits) : "SOON"));
+        hero.appendChild(heroTop);
+        if (cueArt) {
+            const art = el("div", "b353-cue-art");
+            art.style.backgroundImage =
+                "url(\"" + cueArt + "\")";
+            art.setAttribute("aria-hidden", "true");
+            hero.appendChild(art);
+        }
+        hero.appendChild(el("span", "b353-cue-looks",
+            "Looks only. Every cue hits with the same " +
+            "power, aim and spin."));
+        leftCol.appendChild(hero);
+        leftCol.appendChild(protoSec(this.doc,
+            "DOOMSDAY EDITION"));
+        const edition = el("div", "cut b353-cue-edition");
+        if (cueArt) {
+            const eArt = el("div", "b353-cue-edition-art");
+            eArt.style.backgroundImage =
+                "url(\"" + cueArt + "\")";
+            eArt.setAttribute("aria-hidden", "true");
+            edition.appendChild(eArt);
+        }
+        const editionText = el("div",
+            "b353-cue-edition-text");
+        editionText.append(
+            el("span", "b353-cue-edition-name", "Doomsday"),
+            el("span", "b353-cue-edition-sub",
+                "Lava-crack obsidian"));
+        edition.appendChild(editionText);
+        if (doomSkin && !doomSkin.owned &&
+                doomSkin.priceUnits !== null) {
+            const confirming = this.confirming === doomSkin.id;
+            const buy = el("button",
+                "b s p3d-btn p3d-cue__action" +
+                (confirming
+                    ? " p3d-cue__action--confirm" : ""),
+                confirming ? "CONFIRM"
+                    : formatUsdt(doomSkin.priceUnits));
+            buy.type = "button";
+            buy.disabled = this.busy;
+            buy.setAttribute("aria-label", confirming
+                ? `Confirm buying ${doomSkin.name} for ${formatUsdt(doomSkin.priceUnits)}`
+                : `Buy ${doomSkin.name} for ${formatUsdt(doomSkin.priceUnits)}`);
+            buy.addEventListener("click",
+                () => this.press(doomSkin.id));
+            this.buttons[doomSkin.id] = buy;
+            edition.appendChild(buy);
+        } else {
+            const soon = el("button",
+                "b s p3d-btn p3d-cue__action " +
+                "p3d-cue__action--confirm",
+                doomSkin && doomSkin.owned
+                    ? "YOURS" : "BUY · SOON");
+            soon.type = "button";
+            soon.disabled = true;
+            soon.setAttribute("aria-disabled", "true");
+            this.doomBuyButton = soon;
+            edition.appendChild(soon);
+        }
+        leftCol.appendChild(edition);
+        if (typeof this.onSeeAvatar === "function") {
+            const matching = el("div",
+                "cut b353-cue-matching");
+            const avArt = slotUrl("avatar-doomsday-8ball");
+            if (avArt) {
+                const img = el("img",
+                    "b353-cue-matching-art");
+                img.setAttribute("src", avArt);
+                img.setAttribute("alt", "");
+                matching.appendChild(img);
             }
-            const picWrap = el("div", "f1");
-            picWrap.style.minWidth = "22em";
-            picWrap.appendChild(this._picture(equippedSkin, true));
-            const heroText = el("div", "c");
-            setVar(heroText, "--g", ".3em");
-            const heroName = el("span", "h", equippedSkin.name);
-            setVar(heroName, "--z", "1.9em");
-            heroText.append(el("span", "lb", "Preview · In use"), heroName);
-            const heroNote = el("div", "c f1");
-            setVar(heroNote, "--g", ".4em");
-            heroNote.style.minWidth = "20em";
-            heroNote.appendChild(el("span", "t sm m",
-                "Equipped cues show on your side of the table. " +
-                "Stats never change: every cue plays the same."));
-            hero.append(picWrap, heroText, heroNote);
-            this.element.appendChild(hero);
+            const matchText = el("div",
+                "b353-cue-edition-text");
+            matchText.append(
+                el("span", "b353-cue-edition-name",
+                    "Matching avatar"),
+                el("span", "b353-cue-edition-sub",
+                    "Doomsday 8-ball · SOON"));
+            matching.appendChild(matchText);
+            const see = el("button", "b353-cue-see",
+                "See it \u203a");
+            see.type = "button";
+            see.addEventListener("click",
+                () => this.onSeeAvatar());
+            this.seeAvatarButton = see;
+            matching.appendChild(see);
+            leftCol.appendChild(matching);
         }
 
         const groups = [
             ["YOURS", this.skins.filter((x) => x.owned)],
-            ["SHOP", this.skins.filter((x) => !x.owned && !x.earned)],
+            ["SHOP", this.skins.filter((x) => !x.owned && !x.earned && x.id !== "doomsday")],
             ["EARNED, NEVER SOLD",
                 this.skins.filter((x) => !x.owned && x.earned)]
         ];
         for (const [groupLabel, groupSkins] of groups) {
         if (!groupSkins.length) continue;
-        this.element.appendChild(protoSec(this.doc, groupLabel));
+        rightCol.appendChild(protoSec(this.doc, groupLabel));
         const grid = el("div", "gd2 p3d-cues__grid");
         setVar(grid, "--m", "19em");
 
@@ -736,35 +937,27 @@ export default class CueShop {
 
             card.appendChild(this._picture(skin));
 
-            const nameRow = el("span", "r sb");
+            // Step353 batch5: design row = art | name+sub
+            // | price pill (62.5x44). The pill IS the buy
+            // button (server price, two-tap confirm); no
+            // separate price+BUY pair, no PREMIUM tag.
+            const mid = el("span", "p3d-cue__mid");
             const name = el("span", "h p3d-cue__name", skin.name);
             setVar(name, "--z", "1.6em");
-            nameRow.append(name, protoTag(this.doc,
-                premium ? "Premium"
-                    : skin.earned ? "Earned"
-                    : skin.priceUnits === 0 ? "Common" : "Rare",
-                premium ? "g" : skin.earned ? "k" : "m"));
-            card.appendChild(nameRow);
+            mid.appendChild(name);
+            const subText = skin.earned && !skin.owned
+                ? earnedLabel(skin.earned)
+                : skin.owned && skin.id === "classic" &&
+                    !skin.earned
+                    ? "Everyone has this one"
+                    : skin.owned ? "Owned" : "";
+            if (subText) {
+                mid.appendChild(el("span",
+                    "p3d-cue__sub", subText));
+            }
+            card.appendChild(mid);
 
             const row = el("span", "r sb p3d-cue__row");
-
-            const priceText = skin.earned
-                ? (skin.owned ? "Earned" : earnedLabel(skin.earned))
-                : (skin.owned
-                    ? (skin.priceUnits === 0 ? "Free" : "Owned")
-                    : (skin.priceUnits === null
-                        ? "—" : formatUsdt(skin.priceUnits)));
-            const price = el("span", "p3d-cue__price");
-            if (!skin.owned && !skin.earned &&
-                skin.priceUnits !== null && skin.priceUnits > 0) {
-                const am = el("span", "am u");
-                am.append(el("span", null, priceText));
-                price.appendChild(am);
-            } else {
-                price.appendChild(protoTag(this.doc, priceText,
-                    skin.equipped ? "l" : "m"));
-            }
-            row.appendChild(price);
 
             if (skin.equipped) {
                 row.appendChild(el("span",
@@ -775,11 +968,19 @@ export default class CueShop {
                 const label = skin.owned
                     ? "USE"
                     : (skin.earned ? "HOW"
-                        : (confirming ? "CONFIRM" : "BUY"));
+                        : (confirming ? "CONFIRM"
+                            : (skin.priceUnits === null
+                                ? "—"
+                                : formatUsdt(skin.priceUnits))));
 
                 const button = el("button",
                     "b s p3d-btn p3d-cue__action" +
-                    (skin.owned ? " q p3d-btn--secondary" : " l"),
+                    (skin.owned
+                        ? " q p3d-btn--secondary " +
+                            "p3d-cue__action--use"
+                        : " l") +
+                    (confirming
+                        ? " p3d-cue__action--confirm" : ""),
                     label);
 
                 button.type = "button";
@@ -805,7 +1006,7 @@ export default class CueShop {
 
         }
 
-        this.element.appendChild(grid);
+        rightCol.appendChild(grid);
         }
 
         this.messageEl = el("div",
@@ -814,7 +1015,7 @@ export default class CueShop {
             this.message);
         this.messageEl.setAttribute("role", "status");
 
-        this.element.appendChild(this.messageEl);
+        rightCol.appendChild(this.messageEl);
 
     }
 

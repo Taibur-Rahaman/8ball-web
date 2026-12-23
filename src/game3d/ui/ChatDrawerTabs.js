@@ -9,6 +9,7 @@ import {
     openDuelCards,
     profileCardActions
 } from "./ChatDrawer.js";
+import { mutedPlayers } from "./mutedPlayers.js";
 
 // ============================================================
 // CHAT DRAWER TAB BODIES (Step 277, 2026-12-22)
@@ -34,7 +35,16 @@ import {
 // (Step 275); `this` is the ChatDrawer.
 
 export const chatDrawerTabs = {
-    async profileAction(action) {
+    _muteStore() {
+        return this.muteStore || mutedPlayers;
+    },
+
+    isPlayerMuted(username) {
+        return Boolean(
+            this._muteStore().isMuted?.(username));
+    },
+
+    async profileAction(action, reason) {
         const player = this.profilePlayer;
         if (!player || !profileCardActions(player).includes(action)) {
             return { ok: false, reason: "NO_PLAYER" };
@@ -69,6 +79,53 @@ export const chatDrawerTabs = {
             say(result?.ok
                 ? `Friend request sent to ${player.username}.`
                 : "Could not send that request.");
+            return result || { ok: false };
+        }
+        if (action === "mute") {
+            const store = this._muteStore();
+            if (store.isMuted(player.username)) {
+                if (!store.unmute(player.username)) {
+                    say("Could not unmute on this device.");
+                    return { ok: false, reason: "STORAGE" };
+                }
+                say(`Unmuted ${player.username}.`);
+            } else {
+                if (!store.mute(player.username)) {
+                    say("Could not mute on this device.");
+                    return { ok: false, reason: "STORAGE" };
+                }
+                say(`Muted ${player.username} on this device. ` +
+                    "They are not told.");
+            }
+            this._paintMuteLabel?.();
+            this.worldView?.refreshMuted?.();
+            if (this.tab === "club") this._renderClub();
+            return { ok: true, action };
+        }
+        if (action === "report") {
+            if (!player.messageId ||
+                    !this.chatClient?.reportMessage) {
+                say("That message cannot be reported here.");
+                return { ok: false, reason: "UNAVAILABLE" };
+            }
+            const result = await (this.tab === "club" &&
+                    this.club?.id &&
+                    this.chatClient.reportClubMessage
+                ? this.chatClient.reportClubMessage(
+                    this.club.id, player.messageId, reason)
+                : this.chatClient.reportMessage(
+                    player.messageId, reason))
+                .catch(() => null);
+            if (result?.ok) {
+                say(result.hidden
+                    ? "Reported \u2014 that message is now hidden."
+                    : "Reported. A person reviews every report.");
+                this.refreshWorld?.();
+            } else {
+                say(result?.reason === "ALREADY_REPORTED"
+                    ? "You already reported that message."
+                    : "That report was not sent.");
+            }
             return result || { ok: false };
         }
         // block
@@ -146,6 +203,11 @@ export const chatDrawerTabs = {
             return;
         }
         for (const m of this.clubMessages) {
+            if (m.username &&
+                    this.isPlayerMuted(m.username) &&
+                    m.username !== this.getCurrentUsername?.()) {
+                continue;
+            }
             const row = this._clubRow(m);
             if (m.id) this._clubNodes.set(m.id, row);
             this.clubScroll.appendChild(row);
@@ -168,11 +230,11 @@ export const chatDrawerTabs = {
         paintAvatar(av, m.avatar,
             m.username.slice(0, 1).toUpperCase());
         av.style = av.style || {};
-        av.style["--s"] = "3.2em";
+        av.style["--s"] = "32px";
         av.style.textAlign = "center";
         const col = this._el("div", "c");
         const name = this._el("button",
-            "who p3d-drawer__name", `${m.username}: `);
+            "who p3d-drawer__name", m.username);
         name.type = "button";
         name.addEventListener("click",
             () => this.openProfileCard({
@@ -180,7 +242,8 @@ export const chatDrawerTabs = {
                 ...(Number.isFinite(m.rating)
                     ? { rating: m.rating } : {}),
                 ...(typeof m.body === "string" && m.body.trim()
-                    ? { message: m.body } : {})
+                    ? { message: m.body } : {}),
+                ...(m.id ? { messageId: m.id } : {})
             }));
         col.append(name,
             this._el("span", "bub", m.body || ""));
@@ -495,7 +558,7 @@ export const chatDrawerTabs = {
                 (friend.username || "P").slice(0, 1)
                     .toUpperCase());
             av.style = av.style || {};
-            av.style["--s"] = "3.6em";
+            av.style["--s"] = "40px";
             av.style.textAlign = "center";
             const dot = this._el("span",
                 "dot p3d-drawer__dot" +
@@ -522,6 +585,18 @@ export const chatDrawerTabs = {
                     convo.lastMessage.body));
             }
             row.append(av, dot, nameBox);
+            const lastAt = convo?.lastAt ||
+                convo?.lastMessage?.createdAt;
+            if (lastAt) {
+                const when = new Date(lastAt);
+                if (!Number.isNaN(when.getTime())) {
+                    row.appendChild(this._el("span",
+                        "p3d-drawer__preview",
+                        when.toLocaleTimeString("en-GB", {
+                            hour: "2-digit", minute: "2-digit",
+                            hour12: false })));
+                }
+            }
             if (convo?.unreadCount > 0) {
                 row.appendChild(this._el("span",
                     "bdg p3d-drawer__unread",
@@ -529,7 +604,7 @@ export const chatDrawerTabs = {
                         ? "99+" : String(convo.unreadCount)));
             }
             const message = this._el("button",
-                "b s l p3d-btn", "MESSAGE");
+                "b s l p3d-btn p3d-drawer__dm-act", "MESSAGE");
             message.type = "button";
             message.disabled = !this.dmClient?.getThread;
             message.addEventListener("click",
@@ -782,7 +857,9 @@ export const chatDrawerTabs = {
                 `${c.slotsFilled ?? 1}/${c.size ?? 2} players`));
             card.appendChild(words);
             const join = this._el("button",
-                "b s l p3d-btn", "JOIN");
+                "b s l p3d-btn", "ACCEPT");
+            join.setAttribute?.("aria-label",
+                "Accept this challenge");
             join.type = "button";
             join.disabled = this._joining.has(c.id);
             join.addEventListener("click", () => this.joinChallenge(c));

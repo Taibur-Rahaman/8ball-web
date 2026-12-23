@@ -497,12 +497,33 @@ export function buildShotMessage(model) {
 
     if (model.lastShotPotted.length > 0) {
 
+        // FeedbackSpec graded levels, from what the shot
+        // record actually says: 1 any pot, 2 a multi-pot,
+        // 3 bank/kick/combo/double and 4 break-and-run
+        // only when the record names them (it does not yet,
+        // so those levels wait for that data - never
+        // guessed from the pot alone).
+        const kind = typeof model.lastShotKind === "string"
+            ? model.lastShotKind.toLowerCase() : "";
+        const level = model.breakAndRun === true ? 4
+            : ["bank", "kick", "combo", "double"]
+                .includes(kind) ? 3
+            : model.lastShotPotted.length > 1 ? 2 : 1;
+        const title = level === 4 ? "BREAK AND RUN"
+            : kind === "bank" ? "BANK SHOT"
+            : kind === "kick" ? "KICK SHOT"
+            : kind === "combo" ? "COMBO"
+            : kind === "double" ? "DOUBLE"
+            : model.lastShotPotted.length > 1
+                ? "BALLS POCKETED" : "BALL POCKETED";
         return {
-            title: model.lastShotPotted.length > 1
-                ? "BALLS POCKETED"
-                : "BALL POCKETED",
-            detail: model.lastShotPotted.join(", "),
-            tone: "good"
+            title,
+            detail: model.lastShotContinues
+                ? "YOUR TURN CONTINUES"
+                : model.lastShotPotted.join(", "),
+            tone: "good",
+            level,
+            ms: level >= 4 ? 1600 : level >= 2 ? 900 : 700
         };
 
     }
@@ -512,7 +533,8 @@ export function buildShotMessage(model) {
         return {
             title: "SHOT MISSED",
             detail: null,
-            tone: "neutral"
+            tone: "neutral",
+            level: 0
         };
 
     }

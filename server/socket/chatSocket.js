@@ -28,7 +28,7 @@ import { CHAT_ROOM, announceChatMessage } from "../net/chatNotifier.js";
 // reach them; a live message is filtered per socket by the
 // notifier, for the same reason.
 
-export function registerChatSocket(socket, { chatService }) {
+export function registerChatSocket(socket, { chatService, getOnlineCount = null }) {
     if (!chatService) {
         throw new Error("registerChatSocket needs a chatService.");
     }
@@ -40,12 +40,17 @@ export function registerChatSocket(socket, { chatService }) {
             const history = await chatService.listRecent({
                 viewerId: socket.data.userId
             });
+            const onlineCount =
+                typeof getOnlineCount === "function"
+                    ? getOnlineCount() : null;
             socket.emit("chat:history", {
                 messages: history.messages,
                 slowMode: history.slowMode,
                 canPost: history.canPost,
                 minLevel: history.minLevel,
-                level: history.level
+                level: history.level,
+                onlineCount: Number.isInteger(onlineCount) &&
+                        onlineCount >= 0 ? onlineCount : null
             });
         } catch (error) {
             console.error(

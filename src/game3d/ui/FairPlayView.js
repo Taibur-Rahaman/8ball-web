@@ -143,6 +143,77 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .p3d-fair__card { animation:none !important; } }
 
+/* Step353 batch6 (FinalFairPlayP/L): task page, compact
+   icon rows, design six first, fee example above fold.
+   120s reconnect copy unchanged. */
+.p3d-fair{padding:0;background:
+ radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.08),
+  rgba(255,214,140,0) 70%),#050605;backdrop-filter:none;
+ place-items:stretch}
+.p3d-fair__card{width:100%;max-width:none;height:100dvh;
+ max-height:100dvh;border:0;border-radius:0;background:transparent;
+ box-shadow:none;animation:none}
+.p3d-fair__head{border-bottom:0;padding:12px 16px 6px;align-items:stretch;
+ display:flex;flex-direction:column;gap:8px;width:min(560px,100%);
+ margin:0 auto;box-sizing:border-box}
+.p3d-fair__top{display:flex;align-items:center;gap:10px;min-height:46px;width:100%}
+.p3d-fair__brand{font:800 24px/1 "Barlow Condensed",sans-serif;
+ font-style:italic;color:#eef1e8;letter-spacing:.02em}
+.p3d-fair__brand-x{color:#c6ff5a}
+.p3d-fair__spacer{flex:1}
+.p3d-fair__wallet{min-height:44px;padding:0 14px;border-radius:999px;
+ border:1px solid rgba(247,210,80,.55);background:rgba(247,210,80,.08);
+ color:#f7d250;font:800 15px "Barlow Condensed",sans-serif;
+ cursor:pointer}
+.p3d-fair__bell{width:46px;height:46px;border-radius:14px;
+ border:1px solid #283528;background:#0d120d;color:#eef1e8;
+ font-size:18px;cursor:pointer}
+.p3d-fair__titlerow{display:flex;align-items:center;gap:12px;width:100%}
+.p3d-fair__close{width:46px;height:46px;border-radius:14px;
+ border:1px solid #283528;background:#0d120d;font-size:26px;
+ color:#eef1e8}
+.p3d-fair__title{margin:0;font:800 28px/1.1 "Barlow Condensed",
+ sans-serif;font-style:italic;text-transform:none;color:#eef1e8}
+.p3d-fair__sr{position:absolute;width:1px;height:1px;overflow:hidden;
+ clip:rect(0 0 0 0);white-space:nowrap}
+.p3d-fair__body{padding:10px 16px 28px;gap:10px;
+ width:min(560px,100%);margin:0 auto;box-sizing:border-box}
+.p3d-fair__grid{display:flex;flex-direction:column;gap:10px}
+.p3d-fair__item{display:flex;gap:12px;padding:14px;border-radius:16px;
+ background:linear-gradient(180deg,#161f16,#0d120d);
+ border:1px solid #283528}
+.p3d-fair__icon{width:24px;height:24px;border:0;margin:0;flex:none;
+ color:#c6ff5a;font-size:18px;background:transparent}
+.p3d-fair__words{min-width:0;flex:1}
+.p3d-fair__h{font:700 14.5px/1.25 "Barlow",sans-serif;
+ text-transform:none;letter-spacing:0;margin:0 0 3px}
+.p3d-fair__p{font-size:13px;line-height:1.45;color:#a9b2a2}
+.p3d-fair__sum{margin-top:10px;padding:10px 12px;border-radius:12px;
+ background:#0a0e0a;font-size:14px;gap:12px 14px}
+.p3d-fair__hero{padding:14px;border-radius:16px}
+.p3d-fair__hero-h{font-size:20px}
+.p3d-fair__shield{width:38px;height:38px;border-radius:12px}
+.p3d-fair__actions{gap:10px}
+.p3d-fair__action{flex:1;min-height:48px;border-radius:14px;
+ background:#141b11;border:1px solid #283528}
+@media (min-width:700px){
+ .p3d-fair__head,.p3d-fair__body{width:min(880px,100%)}
+ .p3d-fair__close{width:38px;height:38px}
+ .p3d-fair__title{font-size:24px}
+ .p3d-fair__top{min-height:38px}
+ .p3d-fair__grid{display:grid;gap:10px 14px;align-items:start;
+  grid-template-columns:436px minmax(0,1fr)}
+ .p3d-fair__item[data-fair="server"]{grid-column:1;grid-row:1}
+ .p3d-fair__item[data-fair="fee"]{grid-column:1;grid-row:2}
+ .p3d-fair__item[data-fair="matching"]{grid-column:2;grid-row:1}
+ .p3d-fair__item[data-fair="cues"]{grid-column:2;grid-row:2}
+ .p3d-fair__item[data-fair="clock"]{grid-column:2;grid-row:3}
+ .p3d-fair__item[data-fair="report"]{grid-column:2;grid-row:4}
+ .p3d-fair__hero,.p3d-fair__item[data-fair="money"],
+ .p3d-fair__item[data-fair="people"],
+ .p3d-fair__item[data-fair="wallet"]{grid-column:1/-1}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -253,7 +324,9 @@ export default class FairPlayView {
      * @param {HTMLElement} [options.host] - where the sheet is added
      */
     constructor({ doc = typeof document !== "undefined" ? document : null,
-        host = null, onReport = null, onLimits = null } = {}) {
+        host = null, onReport = null, onLimits = null,
+        onWallet = null, onNotifications = null,
+        walletText = null } = {}) {
         this.doc = doc;
         this.host = host;
         // Footer doors (prototype T1). Assignable after build so
@@ -261,6 +334,9 @@ export default class FairPlayView {
         // renders only while its callback is a function.
         this.onReport = onReport;
         this.onLimits = onLimits;
+        this.onWallet = onWallet;
+        this.onNotifications = onNotifications;
+        this.walletText = walletText;
         this.element = null;
         this._builtFeeBps = null;
         this.isOpen = false;
@@ -285,27 +361,71 @@ export default class FairPlayView {
         const card = doc.createElement("div");
         card.className = "p3d-fair__card";
 
+        // Step353 batch6: task page chrome (FinalFairPlayP/L)
+        // - brand row, icon back + title - not a modal.
         const head = doc.createElement("div");
         head.className = "p3d-fair__head";
 
-        const titles = doc.createElement("div");
-        const kicker = doc.createElement("div");
-        kicker.className = "p3d-fair__kicker";
-        kicker.textContent = "HOW MATCHES ARE JUDGED AND PAID";
-        const title = doc.createElement("h2");
-        title.className = "p3d-fair__title";
-        title.textContent = "FAIR PLAY";
-        titles.append(kicker, title);
+        const top = doc.createElement("div");
+        top.className = "p3d-fair__top";
+        const brand = doc.createElement("span");
+        brand.className = "p3d-fair__brand";
+        brand.textContent = "8BALL";
+        const brandX = doc.createElement("span");
+        brandX.className = "p3d-fair__brand-x";
+        brandX.textContent = "X";
+        brand.appendChild(brandX);
+        top.appendChild(brand);
+        const spacer = doc.createElement("span");
+        spacer.className = "p3d-fair__spacer";
+        top.appendChild(spacer);
+        if (this.walletText) {
+            const pill = doc.createElement(
+                typeof this.onWallet === "function"
+                    ? "button" : "span");
+            pill.className = "p3d-fair__wallet";
+            pill.textContent = this.walletText;
+            if (typeof this.onWallet === "function") {
+                pill.type = "button";
+                pill.setAttribute("aria-label", "Wallet");
+                pill.addEventListener("click", () => {
+                    this.close(); this.onWallet();
+                });
+            }
+            top.appendChild(pill);
+        }
+        if (typeof this.onNotifications === "function") {
+            const bell = doc.createElement("button");
+            bell.type = "button";
+            bell.className = "p3d-fair__bell";
+            bell.setAttribute("aria-label", "Notifications");
+            bell.textContent = "\u{1F514}";
+            bell.addEventListener("click", () => {
+                this.close(); this.onNotifications();
+            });
+            top.appendChild(bell);
+        }
+        head.appendChild(top);
 
+        const titleRow = doc.createElement("div");
+        titleRow.className = "p3d-fair__titlerow";
         const close = doc.createElement("button");
         close.type = "button";
         close.className = "p3d-fair__close";
-        close.setAttribute("aria-label", "Close");
-        close.textContent = "×";
+        close.setAttribute("aria-label", "Back");
+        close.textContent = "\u2039";
         close.addEventListener("click", () => this.close());
         this.closeButton = close;
-
-        head.append(titles, close);
+        const titles = doc.createElement("div");
+        const kicker = doc.createElement("div");
+        kicker.className = "p3d-fair__kicker p3d-fair__sr";
+        kicker.textContent = "HOW MATCHES ARE JUDGED AND PAID";
+        const title = doc.createElement("h1");
+        title.className = "p3d-fair__title";
+        title.textContent = "Fair play";
+        titles.append(kicker, title);
+        titleRow.append(close, titles);
+        head.appendChild(titleRow);
 
         const body = doc.createElement("div");
         body.className = "p3d-fair__body";
@@ -329,23 +449,31 @@ export default class FairPlayView {
             "the result. No device can decide a winner.";
         heroWords.append(heroH, heroP);
         hero.append(shield, heroWords);
-        body.append(hero);
 
         const grid = doc.createElement("div");
         grid.className = "p3d-fair__grid";
         body.append(grid);
 
-        for (const section of fairPlaySections()) {
+        const allSections = fairPlaySections();
+        const designOrder = ["server", "fee", "matching",
+            "cues", "clock", "report"];
+        const ordered = [
+            ...designOrder.map((id) =>
+                allSections.find((x) => x.id === id)),
+            ...allSections.filter(
+                (x) => !designOrder.includes(x.id))
+        ].filter(Boolean);
+        for (const section of ordered) {
 
             const item = doc.createElement("section");
             item.className = "p3d-fair__item";
             item.setAttribute("data-fair", section.id);
             // Step328 BatchE: design icon-card glyph.
-            const glyph = { server: "8", money: "\u25a3",
-                fee: "%", matching: "\u21c4",
-                people: "\u25cb", cues: "\u2726",
+            const glyph = { server: "\u26e8", money: "\u25a3",
+                fee: "\u25ad", matching: "\u21c4",
+                people: "\u25cb", cues: "\u2197",
                 clock: "\u25f7", wallet: "\u25a3",
-                report: "!" }[section.id] || "8";
+                report: "\u2691" }[section.id] || "\u26e8";
             const icon = doc.createElement("span");
             icon.className = "p3d-fair__icon";
             icon.textContent = glyph;
@@ -360,7 +488,10 @@ export default class FairPlayView {
             p.className = "p3d-fair__p";
             p.textContent = section.text;
 
-            item.append(h, p);
+            const words = doc.createElement("div");
+            words.className = "p3d-fair__words";
+            words.append(h, p);
+            item.append(words);
 
             if (Array.isArray(section.sum)) {
                 const dl = doc.createElement("dl");
@@ -373,10 +504,11 @@ export default class FairPlayView {
                     if (row.win) dd.className = "p3d-fair__win";
                     dl.append(dt, dd);
                 }
-                item.append(dl);
+                words.append(dl);
             }
 
             grid.append(item);
+            if (section.id === "report") grid.append(hero);
 
         }
 

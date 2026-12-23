@@ -159,7 +159,7 @@ export function loungeModel(challenge, nowMs = Date.now()) {
 
     const expiresAt = challenge.expiresAt || null;
     const left = countdownText(expiresAt, nowMs);
-    const expired = left === "0:00" &&
+    const expired = left === "00:00" &&
         Date.parse(expiresAt || "") <= nowMs;
     const filled = Number.isFinite(challenge.slotsFilled) &&
         Number.isFinite(challenge.size) &&
@@ -227,7 +227,8 @@ export function avatarBuyModel({ avatarId, owned, inUse,
         canBuy: false,
         buyLabel: "BUY · SOON",
         balanceText: Number.isFinite(balanceUnits)
-            ? formatUsdt(balanceUnits) : null
+            ? formatUsdt(balanceUnits, { fixed2: true })
+            : null
     };
 
 }
@@ -583,16 +584,22 @@ export class PrivateLoungeView extends BaseView {
         const who = this.inviteeName || model.opponentName;
         const whoText = who ? maskUsername(who) : "your friend";
 
-        this._head("Private lounge",
+        // Step353 batch3 (FinalLoungeP/L): hero title +
+        // ribbon; masking (RAF###) deliberate and kept.
+        this._head(null, "PRIVATE LOUNGE", null);
+        const ribbon = this._el("div", "ms-lounge-ribbon",
             model.state === "accepted"
-                ? "Your table is ready"
+                ? "YOUR TABLE IS READY"
                 : model.state === "expired"
-                    ? "Invite expired"
-                    : `Waiting for ${whoText}`,
-            model.free
-                ? "Friendly · free · unranked"
-                : "Private challenge · your stake is held " +
-                    "until they join or you cancel");
+                    ? "INVITE EXPIRED"
+                    : model.free
+                        ? "FRIENDLY · FREE · UNRANKED"
+                        : "PRIVATE CHALLENGE · STAKE HELD");
+        this.wrap.appendChild(ribbon);
+        this.wrap.appendChild(this._el("div",
+            "ms-lounge-waiting",
+            model.state === "waiting"
+                ? `Waiting for ${whoText}` : ""));
 
         if (!this.challenge) {
 
@@ -659,14 +666,53 @@ export class PrivateLoungeView extends BaseView {
         if (model.entryText) {
             rules.appendChild(this._row("Entry", model.entryText));
         }
-        rules.appendChild(this._el("p", "ms-note",
-            model.free
-                ? "Same table and shot clock as ranked games. " +
-                    "No USDT in or out, and your rating stays put."
-                : "Cancel, or let it expire, and your entry " +
-                    "comes back in full."));
+        const ruleLines = model.free
+            ? ["Same table and shot clock as ranked games.",
+               "No USDT in or out, and your rating stays put."]
+            : ["Cancel, or let it expire, and your entry " +
+               "comes back in full.",
+               "The server plays every shot and pays the winner."];
+        for (const line of ruleLines) {
+            const row = this._el("p", "ms-lounge-rule");
+            row.append(this._el("span", "ms-check", "✓"),
+                this._el("span", null, line));
+            rules.appendChild(row);
+        }
         grid.appendChild(rules);
         this.wrap.appendChild(grid);
+
+        // Preset chips only (preset chat rule): selecting
+        // one readies it for the match chat - nothing is
+        // sent from here, and no SEND AGAIN is invented.
+        if (model.state === "waiting") {
+            const hello = this._el("div", "ms-lounge-hello");
+            hello.appendChild(this._el("span", "ms-kicker",
+                "Say hello · preset messages only"));
+            const chips = this._el("div", "ms-lounge-chips");
+            for (const text of
+                    ["Ready when you are", "Good luck"]) {
+                const chip = this._el("button",
+                    "ms-lounge-chip" +
+                    (this._presetHello === text ? " on" : ""),
+                    text);
+                chip.type = "button";
+                chip.setAttribute?.("aria-pressed",
+                    this._presetHello === text
+                        ? "true" : "false");
+                chip.addEventListener("click", () => {
+                    this._presetHello = text;
+                    this._render();
+                });
+                chips.appendChild(chip);
+            }
+            hello.appendChild(chips);
+            if (this._presetHello) {
+                hello.appendChild(this._el("span", "ms-note",
+                    `"${this._presetHello}" is ready to send ` +
+                    "in the match chat."));
+            }
+            this.wrap.appendChild(hello);
+        }
 
         const actions = this._el("div", "ms-actions");
         if (model.canCancel) {
@@ -877,8 +923,10 @@ export class BuyAvatarView extends BaseView {
             actions.appendChild(this.useButton);
         } else if (!model.inUse) {
             this.buyButton = this._button(
-                model.buyLabel, "ms-btn--lime", null,
-                "Avatar buying opens later. Nothing is charged.");
+                model.buyLabel, "ms-btn--lime", null);
+            this.buyButton.setAttribute("aria-label",
+                "Buy soon. Avatar buying opens later. " +
+                "Nothing is charged.");
             this.buyButton.disabled = true;
             this.buyButton.setAttribute("aria-disabled", "true");
             actions.appendChild(this.buyButton);

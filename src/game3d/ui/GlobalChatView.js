@@ -2,6 +2,7 @@ import { ensureOverlayStyles } from "./overlayPrimitive.js";
 import { paintBadge } from "./badges.js";
 import { paintAvatar } from "./avatars.js";
 import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
+import { mutedPlayers } from "./mutedPlayers.js";
 
 // ============================================================
 // GLOBAL CHAT VIEW (2026-12-12, Phase 1)
@@ -333,6 +334,46 @@ button.p3d-chat__name {
  opacity:.75}
 .px.p3d-chat .p3d-chat__msg{animation:s339fade .3s ease both}
 @keyframes s339fade{from{opacity:0}to{opacity:1}}
+/* Step353 batch4 (FinalChatP/L): compact design rows -
+   32px disc, name+rating inline, time right, body under
+   name; pitch ~48px. Report/Block live behind the name
+   tap (PlayerCard), never on the row. Gate row is one
+   nowrap line so the BLOCKED entry can never wrap over
+   the first message (the stray-chip/blacked-row bug:
+   gateText took the full width, BLOCKED wrapped to a
+   second line and overlapped row 1). */
+.px.p3d-chat .p3d-chat__gate{flex-wrap:nowrap;gap:8px;align-items:flex-start}
+.px.p3d-chat .p3d-chat__gate-text{flex:1 1 auto;min-width:0;
+ font-size:12.5px;line-height:1.35;color:var(--mu)}
+.px.p3d-chat .p3d-chat__blocked-btn{flex:none;min-height:32px;
+ padding:0 10px;font-size:11px;border-radius:10px;clip-path:none}
+.px.p3d-chat .p3d-chat__list{gap:12px;padding:2px 2px 6px}
+.px.p3d-chat .p3d-chat__msg{gap:10px;font-size:14.5px;line-height:1.35}
+.px.p3d-chat .p3d-chat__msg .avw{width:32px!important;height:32px!important;
+ min-width:32px;border-radius:50%!important;display:grid;place-items:center;
+ font-size:13px;padding:0}
+.px.p3d-chat .p3d-chat__msg .c{gap:0}
+.px.p3d-chat .p3d-chat__who{display:flex;align-items:baseline;gap:8px;
+ flex-wrap:nowrap;min-width:0}
+.px.p3d-chat .p3d-chat__name{font-size:14px;font-weight:700;color:var(--tx);
+ text-decoration:none;white-space:nowrap}
+.px.p3d-chat .p3d-chat__rating{font-size:11.5px;color:var(--mu)}
+.px.p3d-chat .p3d-chat__time{margin-left:auto;font-size:11.5px;color:var(--mu);
+ white-space:nowrap}
+.px.p3d-chat .bub{font-size:14.5px;line-height:1.35}
+.px.p3d-chat .p3d-chat__hint{font-size:11.5px;color:var(--mu);padding:2px 2px 0}
+.px.p3d-chat .p3d-chat__input{height:48px;min-height:48px;font-size:15px}
+.px.p3d-chat .p3d-chat__compose .p3d-btn{min-height:48px;border-radius:14px}
+.px.p3d-chat .p3d-chat__msg--challenge{display:flex;align-items:center;gap:10px;
+ border:1px solid rgba(247,210,80,.4);border-left:3px solid var(--go);
+ border-radius:14px;padding:10px 12px;background:rgba(247,210,80,.06)}
+.px.p3d-chat .p3d-chat__challenge-words{flex:1 1 auto;min-width:0;
+ display:flex;flex-direction:column;gap:2px}
+.px.p3d-chat .p3d-chat__challenge-kick{font-size:11px;letter-spacing:.08em;
+ text-transform:uppercase;color:var(--go);font-weight:700}
+.px.p3d-chat .p3d-chat__challenge-body{font-size:14px}
+.px.p3d-chat .p3d-chat__accept{flex:none;min-height:44px;padding:0 16px;
+ border-radius:14px;clip-path:none;font-size:14px}
 @media (prefers-reduced-motion:reduce){.px.p3d-chat *{animation:none!important;transition:none!important}}
 
 `;
@@ -474,6 +515,10 @@ export default class GlobalChatView {
             embedded = false,
             onNameTap = null,
             onActivity = null,
+            onOnlineCount = null,
+            onOpenChallenges = null,
+            onAcceptChallenge = null,
+            muteStore = null,
             wallet = null,
             onWallet = null,
             document: doc =
@@ -488,6 +533,11 @@ export default class GlobalChatView {
         this.embedded = embedded === true;
         this.onNameTap = onNameTap;
         this.onActivity = onActivity;
+        this.onOnlineCount = onOnlineCount;
+        this.onOpenChallenges = onOpenChallenges;
+        this.onAcceptChallenge = onAcceptChallenge;
+        this.muteStore = muteStore || mutedPlayers;
+        this.onlineCount = null;
         this.wallet = wallet;
         this.onWallet = onWallet;
         this.level = null;
@@ -563,7 +613,10 @@ export default class GlobalChatView {
         this.card = el("div", "p3d-panel p3d-chat__card");
 
         const head = el("header", "pt p3d-chat__head");
-        this.backButton = el("button", "bk cut", "\u2039 Back");
+        this.backButton = el("button", "bk cut");
+        this.backButton.setAttribute("aria-label", "Back");
+        this.backButton.appendChild(
+            el("span", "bk-label", "Back"));
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
@@ -577,11 +630,11 @@ export default class GlobalChatView {
         // CoC gate row (prototype): lock + level words. The
         // server's canPost/minLevel/level paint it in
         // _applyGate; no level is invented before that.
-        this.gateEl = el("div", "r sb wr");
-        this.gateText = el("span", "t sm m",
+        this.gateEl = el("div", "r sb p3d-chat__gate");
+        this.gateText = el("span", "t sm m p3d-chat__gate-text",
             "World chat");
         this.blockedButton = el("button",
-            "b q s p3d-btn", "BLOCKED");
+            "b q s p3d-btn p3d-chat__blocked-btn", "BLOCKED");
         this.blockedButton.type = "button";
         this.blockedButton.addEventListener("click", () => {
             this.toggleBlocks();
@@ -634,7 +687,7 @@ export default class GlobalChatView {
         this.input = el("input", "in p3d-chat__input");
         this.input.type = "text";
         this.input.placeholder =
-            "Message World chat\u2026 (max 200 characters)";
+            "Say something to everyone";
         this.input.setAttribute?.("aria-label",
             "Message World chat");
         this.input.setAttribute?.("autocomplete", "off");
@@ -651,6 +704,12 @@ export default class GlobalChatView {
             () => this.send(this.input.value));
         compose.append(this.input, this.sendButton);
         this.composeEl = compose;
+        // Design composer hint, with the REAL server limits
+        // (ChatService: 200 chars, 3s gap, 10s in slow mode -
+        // not the design's 140/5s sample copy).
+        this.hintEl = el("div", "p3d-chat__hint",
+            "200 characters \u00b7 one message every 3 seconds");
+
 
         this.lockRow = el("div", "lkrow cut pad r");
         this.lockText = el("span", "t f1",
@@ -670,7 +729,7 @@ export default class GlobalChatView {
         const body = el("div", "p3d-chat__body");
         body.append(this.gateEl, this.stripEl, challengeRow,
             this.blocksEl, this.listEl, this.newButton,
-            this.statusEl, compose, this.lockRow);
+            this.statusEl, compose, this.hintEl, this.lockRow);
         this.bodyEl = body;
         this.card.append(head, body);
         this.element.appendChild(this.card);
@@ -754,6 +813,7 @@ export default class GlobalChatView {
                     ? "Slow mode is on — one message every 10 seconds."
                     : "",
                 "");
+            this._applyGate({});
         });
         socket.on("chat:error", ({ error, retryAfterMs } = {}) => {
             const wait = typeof retryAfterMs === "number" && retryAfterMs > 0
@@ -782,7 +842,7 @@ export default class GlobalChatView {
             // the level gate only while it actually gates.
             this.gateText.textContent = this.canPost
                 ? "No links, no selling, no asking for " +
-                    "money. Tap a name for options."
+                    "money. Tap a name to mute or report."
                 : `\u{1F512} World chat opens at level ${gate}.` +
                     (this.level !== null
                         ? ` You are level ${this.level}.` : "");
@@ -799,7 +859,7 @@ export default class GlobalChatView {
         if (this.input) {
             this.input.disabled = !this.canPost;
             this.input.placeholder = this.canPost
-                ? "Message"
+                ? "Say something to everyone"
                 : `Reach Level ${this.minLevel || 3} to write in World chat`;
         }
         if (this.sendButton) {
@@ -809,6 +869,20 @@ export default class GlobalChatView {
             this._status(
                 `World chat is read-only until Level ${this.minLevel || 3}.`,
                 "");
+        }
+        // Online count only when the payload really carries
+        // it (server live-socket count); absent = no claim.
+        if (payload && Number.isInteger(payload.onlineCount) &&
+                payload.onlineCount >= 0) {
+            this.onlineCount = payload.onlineCount;
+            if (typeof this.onOnlineCount === "function") {
+                this.onOnlineCount(this.onlineCount);
+            }
+        }
+        if (this.hintEl) {
+            this.hintEl.textContent = this.slowMode
+                ? "200 characters \u00b7 slow mode: one message every 10 seconds"
+                : "200 characters \u00b7 one message every 3 seconds";
         }
     }
 
@@ -903,12 +977,12 @@ export default class GlobalChatView {
      *  refused, and the third distinct report hides the
      *  message for everyone. A hidden message is removed here
      *  at once, not on the next refresh. */
-    async report(messageId) {
+    async report(messageId, reason) {
         if (!this.client || typeof this.client.reportMessage !== "function") {
             this._status("Couldn't reach the server. Try again.", "bad");
             return { ok: false, reason: "NETWORK" };
         }
-        const result = await this.client.reportMessage(messageId);
+        const result = await this.client.reportMessage(messageId, reason);
         if (!result || !result.ok) {
             this._status(say(result && result.reason), "bad");
             return result || { ok: false, reason: "NETWORK" };
@@ -1072,10 +1146,8 @@ export default class GlobalChatView {
         if (!this.listEl) {
             return;
         }
-        const visible = this.embedded
-            ? this.messages.filter(
-                (m) => m.kind !== "challenge").length
-            : this.messages.length;
+        const visible = this.messages.filter(
+            (m) => !this._isMuted(m)).length;
         if (visible === 0) {
             if (!this._emptyEl) {
                 this._emptyEl = this._el(
@@ -1104,8 +1176,7 @@ export default class GlobalChatView {
         this._nodes.clear();
         this._emptyEl = null;
         for (const message of this.messages) {
-            if (this.embedded &&
-                    message.kind === "challenge") continue;
+            if (this._isMuted(message)) continue;
             const node = this._messageNode(message);
             this.listEl.appendChild(node);
             if (message.id) {
@@ -1157,7 +1228,7 @@ export default class GlobalChatView {
         if (!this.listEl) {
             return;
         }
-        if (this.embedded && message.kind === "challenge") {
+        if (this._isMuted(message)) {
             this._activity(message);
             return;
         }
@@ -1190,6 +1261,20 @@ export default class GlobalChatView {
         this._renderStrip();
     }
 
+    /** Device-local mute (PlayerCard): hide that author's
+     *  chat rows here. Own messages never hide. */
+    _isMuted(message) {
+        return Boolean(message) && message.kind === "message" &&
+            message.username &&
+            !isOwnChatMessage(message, this._currentUsername()) &&
+            Boolean(this.muteStore?.isMuted?.(message.username));
+    }
+
+    /** Re-render after a mute/unmute from the PlayerCard. */
+    refreshMuted() {
+        this._renderMessages(this.messages);
+    }
+
     _messageNode(message) {
         // \u00a76: kind 'winning' since 065; legacy system/WINNER:
         // rows render as the same gold card (isWinningCardMessage).
@@ -1208,13 +1293,42 @@ export default class GlobalChatView {
             return node;
         }
         if (message.kind === "challenge") {
+            // Design open-challenge card. ACCEPT only when
+            // the payload really carries a challenge id and
+            // a join handler is wired; the server chat line
+            // carries neither, so it routes to the
+            // Challenges tab/board where joining is real.
             const node = this._el("div",
-                "cut gd pad r wr p3d-chat__msg " +
-                "p3d-chat__msg--challenge");
-            node.append(
-                this._el("span", "who p3d-chat__name",
-                    `${message.username || "Player"}: `),
-                this._el("span", "t", message.body));
+                "p3d-chat__msg p3d-chat__msg--challenge");
+            const words = this._el("span",
+                "p3d-chat__challenge-words");
+            words.append(
+                this._el("span",
+                    "p3d-chat__challenge-kick",
+                    "Open challenge"),
+                this._el("span",
+                    "p3d-chat__challenge-body", message.body));
+            node.appendChild(words);
+            const canAccept = message.challengeId &&
+                typeof this.onAcceptChallenge === "function";
+            if (canAccept ||
+                    typeof this.onOpenChallenges === "function") {
+                const btn = this._el("button",
+                    "b l p3d-btn p3d-chat__accept",
+                    canAccept ? "ACCEPT" : "VIEW");
+                btn.type = "button";
+                btn.setAttribute?.("aria-label", canAccept
+                    ? "Accept this challenge"
+                    : "View open challenges");
+                btn.addEventListener("click", () => {
+                    if (canAccept) {
+                        this.onAcceptChallenge(message);
+                    } else {
+                        this.onOpenChallenges();
+                    }
+                });
+                node.appendChild(btn);
+            }
             return node;
         }
         const node = this._el("div", "msg p3d-chat__msg");
@@ -1224,14 +1338,15 @@ export default class GlobalChatView {
             (message.username || "P").slice(0, 1)
                 .toUpperCase());
         av.style = av.style || {};
-        av.style["--s"] = "3.2em";
+        av.style["--s"] = "32px";
         av.style.textAlign = "center";
         const col = this._el("div", "c");
         const tappable = message.kind === "message" &&
-            typeof this.onNameTap === "function" && message.username;
+            typeof this.onNameTap === "function" && message.username &&
+            !isOwnChatMessage(message, this._currentUsername());
         const name = this._el(tappable ? "button" : "span",
             "who p3d-chat__name",
-            `${message.username || "Player"}: `);
+            message.username || "Player");
         if (tappable) {
             name.type = "button";
             name.setAttribute?.("aria-label",
@@ -1247,11 +1362,13 @@ export default class GlobalChatView {
                         ? { rating: message.rating } : {}),
                     ...(typeof message.body === "string" &&
                             message.body.trim()
-                        ? { message: message.body } : {})
+                        ? { message: message.body } : {}),
+                    ...(message.id
+                        ? { messageId: message.id } : {})
                 });
             });
         }
-        const whoRow = this._el("span", "r wr");
+        const whoRow = this._el("span", "p3d-chat__who");
         whoRow.appendChild(name);
         if (Number.isFinite(message.rating)) {
             whoRow.appendChild(this._el("span",
@@ -1272,39 +1389,19 @@ export default class GlobalChatView {
             if (!Number.isNaN(time.getTime())) {
                 whoRow.appendChild(this._el(
                     "span", "p3d-chat__time",
-                    time.toLocaleTimeString([], {
-                        hour: "2-digit", minute: "2-digit"
+                    time.toLocaleTimeString("en-GB", {
+                        hour: "2-digit", minute: "2-digit",
+                        hour12: false
                     })));
             }
         }
         col.append(whoRow,
             this._el("span", "bub", message.body));
         node.append(av, col);
-        // Player speech only: server speech cannot be
-        // reported or blocked, and neither can your own
-        // (Step 184 - the getter is read now, at render
-        // time, so identity learned after boot counts).
-        // When identity is unknown the actions stay and the
-        // server refuses your own (CANNOT_REPORT_OWN /
-        // CANNOT_BLOCK_SELF) - that backstop is unchanged.
-        if (message.kind === "message" &&
-            !isOwnChatMessage(message, this._currentUsername())) {
-            const actions = this._el("span", "p3d-chat__actions");
-            const report = this._el("button",
-                "b q s p3d-chat__mini", "Report");
-            report.type = "button";
-            report.addEventListener("click", () => {
-                this.report(message.id);
-            });
-            const block = this._el("button",
-                "b q s p3d-chat__mini", "Block");
-            block.type = "button";
-            block.addEventListener("click", () => {
-                this.block(message.username);
-            });
-            actions.append(report, block);
-            node.append(actions);
-        }
+        // Step353 batch4: no Report/Block on the row -
+        // both live behind the name tap (PlayerCard),
+        // design geometry. report()/block() stay the
+        // wired calls the card drives.
         return node;
     }
 

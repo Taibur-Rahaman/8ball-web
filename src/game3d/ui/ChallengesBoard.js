@@ -261,6 +261,23 @@ const CSS = `
 @keyframes s339rise3{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.px.b328-chal *{animation:none!important;transition:none!important}}
 
+/* Step353 batch3 (FinalChallengesP/L): FOR YOU/SENT section
+   labels, disc+rating+win open rows, PLAY, NEW CHALLENGE
+   pinned above the tab bar, labels 10-11px. */
+.px.b328-chal .p3d-chal__section{font-size:11px;letter-spacing:.1em;color:#a9b2a2}
+.px.b328-chal .p3d-chal__flowlabel{font:800 11px/1 var(--fc);letter-spacing:.1em;color:#a9b2a2;text-transform:uppercase}
+.px.b328-chal .p3d-chal__disc{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:900 14px var(--fc);background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);border:1px solid rgba(198,255,90,.4);flex:none}
+.px.b328-chal .p3d-chal__card{grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"d t b" "d m b"}
+.px.b328-chal .p3d-chal__disc{grid-area:d}
+.px.b328-chal .p3d-chal__title{font-size:14.5px;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.px.b328-chal .p3d-chal__new{position:sticky;bottom:82px;z-index:4;width:100%;min-height:52px;border-radius:14px;clip-path:none;background:#c6ff5a;color:#0b0f05;font:900 18px var(--fc);letter-spacing:.06em}
+.px.b328-chal .p3d-chal__new::before{display:none}
+@media (min-width:700px) and (max-height:560px){.px.b328-chal .p3d-chal__new{bottom:58px}}
+
+.px.b328-chal .p3d-chal__flowcard>p{display:none}
+.px.b328-chal .p3d-chal__flowcard .h{font-size:16px}
+.px.b328-chal .p3d-chal__new{box-shadow:0 -8px 24px rgba(0,0,0,.55)}
+
 `;
 
 function ensureStyle(doc) {
@@ -298,11 +315,10 @@ export function timeLeftText(expiresAt, nowMs = Date.now()) {
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
 
-    if (minutes <= 0) {
-        return `${seconds}s left`;
-    }
-
-    return `${minutes}m ${seconds}s left`;
+    // Step353 batch3: design expiry format mm:ss left
+    // (was "251m 58s left").
+    return `${String(minutes).padStart(2, "0")}:` +
+        `${String(seconds).padStart(2, "0")} left`;
 
 }
 
@@ -312,11 +328,11 @@ export function countdownText(expiresAt, nowMs = Date.now()) {
     const ms = new Date(expiresAt).getTime() - nowMs;
 
     if (!Number.isFinite(ms) || ms <= 0) {
-        return "0:00";
+        return "00:00";
     }
 
     const totalSeconds = Math.ceil(ms / 1000);
-    return `${Math.floor(totalSeconds / 60)}:` +
+    return `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:` +
         String(totalSeconds % 60).padStart(2, "0");
 
 }
@@ -520,6 +536,7 @@ export default class ChallengesBoard {
             onMatchReady = null,
             onOpenLounge = null,
             onOpenIncoming = null,
+            onOpenWaiting = null,
             onEnterMatch = null,
             wallet = null,
             onWallet = null,
@@ -540,6 +557,7 @@ export default class ChallengesBoard {
         // exactly as before. Handlers it receives are this
         // board's own join/decline - no new money path.
         this.onOpenIncoming = onOpenIncoming;
+        this.onOpenWaiting = onOpenWaiting;
         this.onEnterMatch = onEnterMatch;
         this.wallet = wallet;
         this.onWallet = onWallet;
@@ -711,7 +729,10 @@ export default class ChallengesBoard {
         this.card = el("div", "p3d-over__card");
 
         const head = el("header", "pt");
-        this.backButton = el("button", "bk cut", "\u2039 Back");
+        this.backButton = el("button", "bk cut");
+        this.backButton.setAttribute("aria-label", "Back");
+        this.backButton.appendChild(
+            el("span", "bk-label", "Back"));
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
@@ -816,8 +837,21 @@ export default class ChallengesBoard {
         this.flowEl = el("div", "p3d-chal__flow");
 
         const body = el("div", "pbd");
+        // Step353 batch3: NEW CHALLENGE above the fold /
+        // tab bar (design 16,710 358x52); it opens the real
+        // compose form below - no new money path.
+        this.newChallengeButton = el("button",
+            "b l p3d-chal__new", "NEW CHALLENGE");
+        this.newChallengeButton.type = "button";
+        this.newChallengeButton.addEventListener("click", () => {
+            this.tab = "open"; this._paintTabs();
+            this.throwForm?.scrollIntoView?.(
+                { behavior: "smooth", block: "center" });
+            this.categorySelect?.focus?.();
+        });
         body.append(this.status, this.flowEl,
-            this.panes.open, this.panes.mine);
+            this.panes.open, this.panes.mine,
+            this.newChallengeButton);
         this.card.append(head, pst, body);
         this.element.appendChild(this.card);
         this._paintTabs();
@@ -916,7 +950,7 @@ export default class ChallengesBoard {
      * get a notification. PRACTICE (free) may be chosen
      * instead; BRACKET/KING cannot be private.
      */
-    openForFriend(username, friendId = null) {
+    openForFriend(username, friendId = null, category = "DUEL") {
 
         const name = typeof username === "string" && username !== ""
             ? username : null;
@@ -925,14 +959,22 @@ export default class ChallengesBoard {
             ? { id: friendId, username: name } : null;
 
         if (this.categorySelect) {
-            this.categorySelect.value = "DUEL";
+            // Step353 batch4: FRIENDLY arrives as private
+            // PRACTICE (free); FOR USDT as DUEL. Anything
+            // else private-illegal falls back to DUEL.
+            this.categorySelect.value =
+                category === "PRACTICE" ? "PRACTICE" : "DUEL";
         }
 
         if (this.friendNote) {
             this.friendNote.textContent = name
-                ? `Challenging ${name}: set the entry and THROW ` +
-                  `CHALLENGE. This is private - only ${name} can ` +
-                  `join it, and they will be notified.`
+                ? (category === "PRACTICE"
+                    ? `Friendly with ${name}: free and unranked. ` +
+                      `THROW CHALLENGE - only ${name} can join ` +
+                      `it, and they will be notified.`
+                    : `Challenging ${name}: set the entry and THROW ` +
+                      `CHALLENGE. This is private - only ${name} can ` +
+                      `join it, and they will be notified.`)
                 : "";
             this.friendNote.style.display = name ? "" : "none";
         }
@@ -1208,15 +1250,15 @@ export default class ChallengesBoard {
             kv("Prize", "None — practice");
             return box;
         }
-        kv("Entry, held when you accept", formatUsdt(entry));
+        kv("Entry, held when you accept", formatUsdt(entry, { fixed2: true }));
         kv(size === 2 ? "Pot, two entries"
                 : `Pot (${size} players)`,
-            formatUsdt(entry * size));
+            formatUsdt(entry * size, { fixed2: true }));
         kv(`Fee, ${platformFeePercentText()}`,
             formatUsdt(entry * size -
-                modePrizeUnits(entry, size)));
+                modePrizeUnits(entry, size), { fixed2: true }));
         kv("Winner gets",
-            formatUsdt(modePrizeUnits(entry, size)));
+            formatUsdt(modePrizeUnits(entry, size), { fixed2: true }));
         return box;
     }
 
@@ -1299,18 +1341,18 @@ export default class ChallengesBoard {
                         decline: (x) => this._decline(x)
                     })));
             }
+            if (challenge.canDecline) {
+                row.appendChild(this._flowButton(
+                    "DECLINE", "q", challenge,
+                    (c) => this._decline(c)));
+            }
             if (challenge.canJoin !== false) {
                 row.appendChild(this._flowButton(
                     challenge.entryFeeUnits > 0
-                        ? `Accept challenge · ` +
+                        ? `ACCEPT · ` +
                           formatUsdt(challenge.entryFeeUnits)
-                        : "Accept challenge",
+                        : "ACCEPT",
                     "l", challenge, (c) => this._join(c)));
-            }
-            if (challenge.canDecline) {
-                row.appendChild(this._flowButton(
-                    "Decline challenge", "q", challenge,
-                    (c) => this._decline(c)));
             }
             card.appendChild(row);
             return card;
@@ -1318,7 +1360,9 @@ export default class ChallengesBoard {
 
         if (state === "waiting") {
             const who = challenge.isPrivate
-                ? (this._lastInviteName || "your friend")
+                ? (challenge.invitedUsername ||
+                    challenge.inviteeUsername ||
+                    this._lastInviteName || "your friend")
                 : null;
             titles.append(
                 el("span", "lb lm", "Challenge sent"),
@@ -1341,6 +1385,13 @@ export default class ChallengesBoard {
                     "This page checks itself — when they " +
                     "accept, your table appears here."));
             const row = el("div", "r wr");
+            if (typeof this.onOpenWaiting === "function") {
+                row.appendChild(this._flowButton(
+                    "Open", "l", challenge,
+                    (c) => this.onOpenWaiting(c, who, {
+                        cancel: (x) => this._cancel(x)
+                    })));
+            }
             if (typeof this.onOpenLounge === "function") {
                 row.appendChild(this._flowButton(
                     "Private lounge", "l", challenge,
@@ -1388,9 +1439,22 @@ export default class ChallengesBoard {
         this._countdowns = [];
         const seen = new Set();
         const cards = [];
+        const counts = { incoming: 0, waiting: 0 };
+        for (const challenge of [...this.mine, ...this.challenges]) {
+            const st = challenge && challengeFlowState(challenge);
+            if (st === "incoming" || st === "waiting") counts[st] += 1;
+        }
         // Incoming first: it is the one with a deadline.
         const all = [...this.mine, ...this.challenges];
         for (const state of ["incoming", "accepted", "waiting"]) {
+            if ((state === "incoming" || state === "waiting") &&
+                    counts[state] > 0) {
+                cards.push(this._el("div",
+                    "p3d-chal__flowlabel",
+                    state === "incoming"
+                        ? `FOR YOU · ${counts[state]}`
+                        : `SENT · ${counts[state]}`));
+            }
             for (const challenge of all) {
                 if (!challenge || seen.has(challenge.id)) continue;
                 if (challengeFlowState(challenge) !== state) {
@@ -1475,12 +1539,20 @@ export default class ChallengesBoard {
         const creator = challenge.creatorUsername ||
             challenge.creator?.username || null;
         const title = el("div", "h p3d-chal__title",
-            (creator ? `${creator} · ` : "") +
-            `${CATEGORY_LABELS[challenge.category] || challenge.category}` +
-            ` · ${challenge.tier}`);
+            (creator || CATEGORY_LABELS[challenge.category] ||
+                challenge.category) +
+            (Number.isInteger(challenge.creatorRating)
+                ? ` · ${challenge.creatorRating.toLocaleString("en-US")}`
+                : ""));
 
         const meta = el("div", "t sm m p3d-chal__meta",
-            `Entry ${formatUsdt(challenge.entryFeeUnits)}` +
+            `${challenge.tier} · ${formatUsdt(challenge.entryFeeUnits, { fixed2: true })}` +
+            (challenge.entryFeeUnits > 0
+                ? ` · win ${formatUsdt(modePrizeUnits(
+                    challenge.entryFeeUnits,
+                    challenge.size || 2), { fixed2: true })
+                    .replace(/ USDT$/, "")}`
+                : "") +
             ` · ${challenge.slotsFilled}/${challenge.size} players` +
             (challenge.status === "OPEN"
                 ? ` · ${timeLeftText(challenge.expiresAt)}`
@@ -1494,7 +1566,9 @@ export default class ChallengesBoard {
             (challenge.winnerId
                 ? ` · Winner ${challenge.winnerId.slice(0, 8)}…` : ""));
 
-        card.append(title, meta);
+        card.append(el("span", "p3d-chal__disc",
+            (creator || "?").slice(0, 1).toUpperCase()),
+            title, meta);
         // Plan P4 per-row result: the server marks MY rows
         // WON / LOST once completed (null otherwise). Only
         // those two literals render - any other value, and
@@ -1531,7 +1605,8 @@ export default class ChallengesBoard {
         const canDecline = challenge.canDecline === true;
 
         if (canJoin) {
-            const join = el("button", "b s l p3d-btn", "JOIN");
+            const join = el("button", "b s l p3d-btn", "PLAY");
+            join.setAttribute?.("aria-label", "Join challenge");
             join.type = "button";
             join.disabled = this._joining.has(challenge.id);
             join.addEventListener("click", () => this._join(challenge));

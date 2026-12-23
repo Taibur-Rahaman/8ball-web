@@ -2608,6 +2608,7 @@ app.use(
 // listening. See server/routes/chat.routes.js.
 app.use("/api/chat", createChatRouter({
     chatService,
+    getOnlineCount: () => Object.keys(onlinePlayers).length,
     // Step 201: the admin reported-messages review queue
     // merges club chat's ephemeral reports with Global's
     // persisted ones, so the router needs the same
@@ -6981,7 +6982,11 @@ io.on("connection", (socket) => {
     // room and binds chat:join / chat:send. Identity is the
     // verified handshake (socket.data.userId), never the
     // payload. See server/socket/chatSocket.js.
-    registerChatSocket(socket, { chatService });
+    registerChatSocket(socket, {
+        chatService,
+        getOnlineCount: () =>
+            Object.keys(onlinePlayers).length
+    });
 
     // Club chat live message + hide (Steps 191, 195).
     // Binds clubChat:join / clubChat:leave: the join is

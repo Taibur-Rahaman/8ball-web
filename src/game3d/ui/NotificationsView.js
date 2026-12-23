@@ -195,7 +195,7 @@ const CSS = `
     font-size:15px; line-height:1.2; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis; }
 .px.p3d-notifications .p3d-notifications__body { font-size:13px;
-    line-height:1.3; display:-webkit-box; -webkit-line-clamp:2;
+    line-height:1.3; display:-webkit-box; -webkit-line-clamp:3;
     -webkit-box-orient:vertical; overflow:hidden; }
 .px.p3d-notifications .p3d-notifications__kind { font-size:10px;
     letter-spacing:.12em; }
@@ -226,6 +226,11 @@ const CSS = `
 .px .p3d-notifications__item { border-radius:16px; min-height:64px;
   animation:p3d341-not-in .22s ease both; }
 .px button:active { transform:scale(.985); }
+.px.p3d-notifications .p3d-notifications__item > .h.go{position:relative}
+.p3d-notifications__unread-dot{position:absolute;top:2px;right:2px;
+ width:9px;height:9px;border-radius:50%;background:#c6ff5a;
+ box-shadow:0 0 0 2px #141b11}
+.px.p3d-notifications .tb button{flex:1 1 0;min-width:0}
 @media (prefers-reduced-motion: reduce) {
   .px .p3d-notifications__item { animation:none !important; }
   .px button { transition:none !important; } }
@@ -378,20 +383,22 @@ export function isUnread(notification) {
 }
 
 /** B16 mail tab for a kind. Pure. */
+/** Design taxonomy All/Matches/Wallet/Friends over the
+ *  real server kinds. Unknown kinds stay in All only. */
 export function mailCategory(kind) {
     switch (kind) {
         case "SEASON_REWARD":
         case "AFFILIATE_FIRST_MATCH":
-            return "rewards";
+            return "wallet";
         case "FRIEND_REQUEST":
         case "FRIEND_ACCEPTED":
-        case "CLUB_CHALLENGE":
-            return "social";
+            return "friends";
         case "CHALLENGE_JOINED":
         case "CHALLENGE_STARTING":
         case "CHALLENGE_INVITED":
         case "YOUR_TURN":
-            return "events";
+        case "CLUB_CHALLENGE":
+            return "matches";
         default:
             return "all";
     }
@@ -399,10 +406,41 @@ export function mailCategory(kind) {
 
 export const MAIL_TABS = Object.freeze([
     Object.freeze({ id: "all", label: "All" }),
-    Object.freeze({ id: "rewards", label: "Rewards" }),
-    Object.freeze({ id: "social", label: "Social" }),
-    Object.freeze({ id: "events", label: "Events" })
+    Object.freeze({ id: "matches", label: "Matches" }),
+    Object.freeze({ id: "wallet", label: "Wallet" }),
+    Object.freeze({ id: "friends", label: "Friends" })
 ]);
+
+/** Richer body line only from fields the payload really
+ *  carries (venue/entry/winner/answer-by); absent fields
+ *  add nothing - the server body stays the base text. */
+export function notificationBody(notification) {
+    const base = notification?.body || "";
+    const bits = [];
+    if (typeof notification?.venue === "string" &&
+            notification.venue) bits.push(notification.venue);
+    if (typeof notification?.entryLabel === "string" &&
+            notification.entryLabel) {
+        bits.push(notification.entryLabel);
+    }
+    if (typeof notification?.winnerLabel === "string" &&
+            notification.winnerLabel) {
+        bits.push(notification.winnerLabel);
+    }
+    if (notification?.expiresAt) {
+        const left = Date.parse(notification.expiresAt) -
+            Date.now();
+        if (Number.isFinite(left) && left > 0) {
+            const s = Math.floor(left / 1000);
+            bits.push(
+                `${String(Math.floor(s / 60)).padStart(2, "0")}:` +
+                `${String(s % 60).padStart(2, "0")} left to answer`);
+        }
+    }
+    return bits.length
+        ? `${base}${base ? " " : ""}${bits.join(" \u00b7 ")}.`
+        : base;
+}
 
 export default class NotificationsView {
 
@@ -556,7 +594,10 @@ export default class NotificationsView {
         // Prototype layer('pg'): back / Mail / tabs / wallet,
         // tabs repeated in .pst for portrait.
         const head = el("header", "pt");
-        this.backButton = el("button", "bk cut", "\u2039 Back");
+        this.backButton = el("button", "bk cut");
+        this.backButton.setAttribute("aria-label", "Back");
+        this.backButton.appendChild(
+            el("span", "bk-label", "Back"));
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
@@ -837,9 +878,7 @@ export default class NotificationsView {
             titleEl,
             this._el("span",
                 "t sm m p3d-notifications__body",
-                notification.body || ""),
-            this._el("span", "p3d-notifications__kind",
-                kindLabel(notification.kind)));
+                notificationBody(notification)));
         const side = this._el("span", "c");
         side.appendChild(this._el("span",
             "t sm m p3d-notifications__time",
@@ -849,8 +888,14 @@ export default class NotificationsView {
             side.appendChild(this._el("span",
                 "tg l p3d-notifications__action", action));
         }
-        node.append(
-            this._el("span", "h go", "\u2709"), mid, side);
+        const icon = this._el("span", "h go", "\u2709");
+        if (unread) {
+            const dot = this._el("span",
+                "p3d-notifications__unread-dot");
+            dot.setAttribute?.("aria-label", "Unread");
+            icon.appendChild(dot);
+        }
+        node.append(icon, mid, side);
         // Tapping a row selects it, marks it read and
         // follows its deep link (the established behaviour;
         // the detail pane's Open button does the same).

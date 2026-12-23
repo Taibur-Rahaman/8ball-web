@@ -2165,11 +2165,13 @@ export default class GameplayHUD {
         this.bannerTitle = el("div", "p3d-banner__title", "");
         this.bannerDetail = el("div", "p3d-banner__detail", "");
 
+        this.bannerBurst = el("div", "p3d-banner__burst");
+        this.bannerBurst.setAttribute?.("aria-hidden", "true");
         const bars = el("div", "p3d-banner__bars");
         for (let i = 0; i < 4; i += 1) {
             bars.appendChild(el("span", "p3d-banner__bar"));
         }
-        this.bannerEl.append(this.bannerTitle, bars, this.bannerDetail);
+        this.bannerEl.append(this.bannerBurst, this.bannerTitle, bars, this.bannerDetail);
 
         this.root.appendChild(this.bannerEl);
 
@@ -2254,6 +2256,10 @@ export default class GameplayHUD {
         const amount = info && info.prizeText ? String(info.prizeText) : "";
 
         this._matchInfo = tag ? { tag } : null;
+        this._watchLabel = info &&
+            typeof info.watchLabel === "string" &&
+            info.watchLabel.trim()
+            ? info.watchLabel.trim() : null;
         this.matchTag.textContent = tag ? `${tag} · ` : "";
 
         // A new match line is a new match: last match's watcher
@@ -2287,7 +2293,9 @@ export default class GameplayHUD {
         // Prototype B21 spectate line, watcher-only (CSS gates
         // it on the watching class setWatchMode already owns).
         this.watchNoteEl = el("div", "p3d-watchnote",
-            "You're watching. You can't affect the match.");
+            "You\u2019re watching, so there are no controls. " +
+            "The players can\u2019t see your messages, and " +
+            "you may see the table a moment after they do.");
         this.root.appendChild(this.watchNoteEl);
 
     }
@@ -2332,11 +2340,18 @@ export default class GameplayHUD {
 
         const n = this._watcherCount || 0;
         const delay = this._broadcastDelaySeconds || 0;
+        // Step353 batch7 (FinalWatchingP/L): the pill names
+        // what is being watched (venue/mode label when the
+        // server sent one) and how many are watching; a
+        // delay is still stated, never dressed as live.
         const head = delay > 0
-            ? `DELAYED ${delay}s · WATCHING`
-            : "LIVE · WATCHING";
+            ? `Watching \u00b7 delayed ${delay}s`
+            : "Watching";
+        const parts = [head];
+        if (this._watchLabel) parts.push(this._watchLabel);
+        if (n > 0) parts.push(`${n} watching`);
         const text = this._watching
-            ? (n > 0 ? `${head} · ${n} watching` : head)
+            ? parts.join(" \u00b7 ")
             : (n > 0 ? `${n} watching` : "");
 
         this.spectatorEl.textContent = text;
@@ -2809,6 +2824,11 @@ export default class GameplayHUD {
 
         this.exitBtn?.setAttribute?.(
             "aria-label", this._watching ? "Stop watching" : "Exit match");
+        // Design word for a spectator is LEAVE, not EXIT.
+        if (this.exitBtn) {
+            this.exitBtn.textContent = this._watching
+                ? "LEAVE" : "\u21aa EXIT";
+        }
 
         this.root?.classList?.toggle("p3d-hud--watching", this._watching);
 
@@ -2819,6 +2839,14 @@ export default class GameplayHUD {
 
         this._renderSpectator();
 
+    }
+
+    /** Big ball numbers on the HUD ball rows (FeedbackSpec
+     *  readability). No settings pref backs this yet - the
+     *  Settings row stays SOON until one does. */
+    setBigBallNumbers(on) {
+        this.root?.classList?.toggle(
+            "p3d-hud--big-balls", on === true);
     }
 
     /** True while this client is only watching the table. */
@@ -3458,7 +3486,8 @@ export default class GameplayHUD {
 
             this.bannerEl.className =
                 `p3d-banner p3d-banner--show ` +
-                `p3d-banner--${message.tone}`;
+                `p3d-banner--${message.tone} ` +
+                `p3d-banner--level${message.level || 0}`;
 
         }
 

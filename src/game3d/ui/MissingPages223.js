@@ -113,7 +113,7 @@ export function incomingModel(challenge, nowMs = Date.now()) {
         challenge.size > 1 ? challenge.size : 2;
     const tier = tierForEntry(entry);
     const countdown = countdownText(challenge.expiresAt, nowMs);
-    const expired = countdown === "0:00";
+    const expired = countdown === "00:00";
 
     return {
         state: expired ? "expired" : "incoming",
@@ -170,65 +170,91 @@ export class FirstGameView extends BasePage {
         if (!this.doc) return;
         this._clear();
 
-        this._head("Free practice", "Your first game",
-            "Your first game is free practice against the " +
-            "computer. Tips show up only when they help.");
+        // Step353 batch7 (FinalFirstShotP/L): on-table
+        // overlay teach surface - top bar, VS row, table
+        // stage with callouts + rail labels, bottom note.
+        // MODEL labelling stays explicit (deliberate).
+        const top = this._el("div", "mp-first-top");
+        const skipTop = this._button("Skip, I know pool",
+            "mp-first-skip", () => this.options.onSkip?.());
+        top.append(
+            this._el("span", "mp-first-pill", "FREE PRACTICE"),
+            this._el("span", "mp-first-nousdt",
+                "No USDT in or out"),
+            skipTop);
+        this.wrap.appendChild(top);
+        this.wrap.appendChild(this._el("h1",
+            "mp-first-sr", "Your first game"));
 
-        const hero = this._img(
-            "table-first-shot-portrait",
-            "mp-hero mp-first-hero");
-        if (hero) this.wrap.appendChild(hero);
-
-        const card = this._card(
-            "mp-card--lime mp-first-seats");
-        card.appendChild(
-            this._el("span", "mp-tag", "FREE PRACTICE"));
-        const seats = this._el("div", "mp-seats");
-        const you = this._el("div", "mp-seat");
+        const vs = this._el("div", "mp-first-vs");
+        const you = this._el("div", "mp-first-seat");
         you.append(
             this._el("span", "mp-seat-ava",
                 (this.username || "You").slice(0, 1)
                     .toUpperCase()),
-            this._el("span", null, this.username || "You"),
+            this._el("span", "mp-first-seat-words", ""));
+        you.children[1].append(
+            this._el("b", null, this.username || "You"),
             this._el("span", "mp-seat-sub", "YOUR BREAK"));
-        const cpu = this._el("div", "mp-seat");
-        cpu.append(
-            this._el("span", "mp-seat-ava", "8"),
-            this._el("span", null, "MODEL"),
-            this._el("span", "mp-seat-sub", "EASY · COMPUTER"));
-        seats.append(you, this._el("span", "mp-vs", "VS"), cpu);
-        card.append(
-            seats,
-            this._el("p", "mp-note",
-                "No USDT in or out. The MODEL computer is " +
-                "labelled, never a human, and practice is " +
-                "never a paid match."));
-        this.wrap.appendChild(card);
+        const cpu = this._el("div",
+            "mp-first-seat mp-first-seat--cpu");
+        const cpuWords = this._el("span",
+            "mp-first-seat-words", "");
+        cpuWords.append(
+            this._el("b", null, "Computer"),
+            this._el("span", "mp-seat-sub",
+                "MODEL EASY"));
+        cpu.append(cpuWords,
+            this._el("span", "mp-seat-ava", "8"));
+        vs.append(you, this._el("span", "mp-vs", "VS"), cpu);
+        this.wrap.appendChild(vs);
 
-        const tips = this._card("mp-first-tips");
-        const tipList = this._el("div", "mp-tips");
-        for (const [word, text] of [
-            ["AIM", "Drag on the table to aim."],
-            ["POWER", "Pull the power bar down, then let go."],
-            ["SPIN", "Tap the cue ball to add spin."],
-            ["FINE AIM", "Use fine aim for the last small turn."]
-        ]) {
-            const tip = this._el("div", "mp-tip");
-            tip.append(this._el("b", null, word),
-                this._el("span", null, text));
-            tipList.appendChild(tip);
-        }
-        tips.append(
-            this._el("span", "mp-kicker", "How a shot works"),
-            tipList);
-        this.wrap.appendChild(tips);
+        const stage = this._el("div", "mp-first-stage");
+        const hero = this._img(
+            "table-first-shot-portrait",
+            "mp-hero mp-first-hero mp-first-hero--p");
+        if (hero) stage.appendChild(hero);
+        const heroL = this._img(
+            "table-first-shot-landscape",
+            "mp-hero mp-first-hero mp-first-hero--l");
+        if (heroL) stage.appendChild(heroL);
+        const rail = this._el("div", "mp-first-rail");
+        rail.setAttribute?.("aria-hidden", "true");
+        rail.append(
+            this._el("span", "mp-first-rail-pill",
+                "PRACTICE FREE"),
+            this._el("span", "mp-first-spinball", ""),
+            this._el("span", "mp-first-rail-lab", "SPIN"),
+            this._el("span",
+                "mp-first-rail-lab mp-first-rail-lab--lime",
+                "POWER"),
+            this._el("span", "mp-first-power", ""),
+            this._el("span", "mp-first-rail-lab",
+                "FINE AIM"));
+        stage.append(
+            this._el("span", "mp-first-callout " +
+                "mp-first-callout--power",
+                "Pull the power bar down, then let go"),
+            this._el("span", "mp-first-callout " +
+                "mp-first-callout--aim",
+                "Drag on the table to aim"),
+            rail);
+        this.wrap.appendChild(stage);
+
+        this.wrap.appendChild(this._el("p",
+            "mp-first-note",
+            "Your first game is free practice against " +
+            "the computer. Tips show up only when they " +
+            "help. The MODEL computer is labelled, " +
+            "never a human, and practice is never a " +
+            "paid match."));
 
         const actions = this._el("div",
             "mp-actions mp-first-actions");
         actions.append(
             this._button("Start free practice", "mp-btn--lime",
                 () => this.options.onStart?.(),
-                "Against the MODEL computer · EASY first"),
+                "Against the MODEL computer \u00b7 EASY first"),
             this._button("Skip, I know pool", "",
                 () => this.options.onSkip?.()));
         this.wrap.appendChild(actions);
@@ -290,7 +316,7 @@ export class IncomingChallengeView extends BasePage {
             const model = incomingModel(this.challenge);
             if (this.countEl) {
                 this.countEl.textContent = model.countdown
-                    ? `${model.countdown} left to answer` : "";
+                    ? model.countdown : "";
             }
             if (model.state === "expired") {
                 this.stop();
@@ -333,10 +359,11 @@ export class IncomingChallengeView extends BasePage {
         const model = incomingModel(this.challenge);
         const venue = model.venueName || "Challenge";
 
+        // Step353 batch3 (FinalIncomingP/L): kicker + seats
+        // carry the who; the old title+sub stack pushed the
+        // money/CTA down (L CTA was below the fold).
         this._head(`Challenge · ${venue}`, "Incoming challenge",
-            model.who
-                ? `${model.who} challenges you.`
-                : "A friend challenges you.");
+            null);
 
         const seatsCard = this._card(
             "mp-card--lime mp-incoming-seats");
@@ -361,43 +388,52 @@ export class IncomingChallengeView extends BasePage {
         seatsCard.appendChild(seats);
         this.countEl = this._el("div", "mp-count",
             model.state === "expired"
-                ? "Expired"
-                : model.countdown
-                    ? `${model.countdown} left to answer` : "");
-        seatsCard.appendChild(this.countEl);
+                ? "Expired" : model.countdown || "");
+        seatsCard.append(this.countEl,
+            this._el("div", "mp-count-sub",
+                model.state === "expired" ? "" : "left to answer"));
         this.wrap.appendChild(seatsCard);
 
         const money = this._card("mp-incoming-money");
         if (model.entryUnits > 0) {
+            const f2 = (u) => formatUsdt(u, { fixed2: true });
             money.append(
                 this._row("Entry, held when you accept",
-                    formatUsdt(model.entryUnits)),
+                    f2(model.entryUnits)),
                 this._row(model.size === 2
                         ? "Pot, two entries"
                         : `Pot (${model.size} players)`,
-                    formatUsdt(model.potUnits)),
+                    f2(model.potUnits)),
                 this._row(`Fee, ${model.feePercentText}`,
-                    formatUsdt(model.feeUnits)),
+                    f2(model.feeUnits)),
                 this._row("Winner gets",
-                    formatUsdt(model.winnerUnits),
-                    "mp-value--lime"),
-                this._row("Your balance",
-                    Number.isSafeInteger(this.balanceUnits)
-                        ? formatUsdt(this.balanceUnits) : "—"));
+                    f2(model.winnerUnits),
+                    "mp-value--lime"));
         } else {
             money.append(
                 this._row("Entry", "Free practice"),
                 this._row("Prize", "None — practice"));
         }
-        money.appendChild(this._el("p", "mp-note",
-            model.entryUnits > 0
-                ? "Their entry is already held. Accepting " +
-                  "holds yours and starts the table; " +
-                  "declining costs nothing and their stake " +
-                  "is refunded. The server plays every shot " +
-                  "and pays the winner."
-                : "Free practice — nothing is held and no " +
-                  "prize is paid."));
+        // Step353 batch3: design trust check-lines (real
+        // figures only; balance line only when known).
+        const trust = this._el("div", "mp-trust");
+        const lines = model.entryUnits > 0
+            ? [`${model.who || "Their"} entry is already held. ` +
+               "Declining costs nothing and their stake is refunded.",
+               ...(Number.isSafeInteger(this.balanceUnits)
+                   ? [`Your balance is ${formatUsdt(
+                       this.balanceUnits, { fixed2: true })}.`]
+                   : []),
+               "The server plays every shot and pays the winner."]
+            : ["Free practice — nothing is held and no prize is paid.",
+               "The server plays every shot."];
+        for (const line of lines) {
+            const row = this._el("p", "mp-trust-line");
+            row.append(this._el("span", "mp-check", "✓"),
+                this._el("span", null, line));
+            trust.appendChild(row);
+        }
+        money.appendChild(trust);
         this.wrap.appendChild(money);
 
         // Step 230 L2: accept/decline failure and the
@@ -421,7 +457,7 @@ export class IncomingChallengeView extends BasePage {
         accept.disabled = this._acting || !model.canAccept;
         actions.appendChild(accept);
         if (model.canDecline) {
-            const decline = this._button("Decline",
+            const decline = this._button("DECLINE",
                 "mp-btn--danger",
                 () => this._act(this.options.onDecline));
             decline.disabled = this._acting;
@@ -432,6 +468,227 @@ export class IncomingChallengeView extends BasePage {
     }
 
 }
+
+
+/* ------------------------------------------------------------
+   Step353 batch3: Challenge sent / Waiting (FinalWaitingP/L)
+   Dedicated page - before this the sent state was only a
+   ChallengesBoard card (audit B: 8%/8%, page missing).
+   Real data only: invitee name only when the payload (or
+   the board's own invite name) carries it, held figure from
+   the challenge entry, notified line only for a private
+   invite (the server notifies that friend - board contract).
+   No TURN ON notifications button: there is no push /
+   permission flow in this build, so the card says so
+   honestly instead of faking one. Cancel goes through the
+   board's existing cancel path (onCancel handler).
+   ------------------------------------------------------------ */
+
+export function waitingModel(challenge, inviteeName = null,
+    nowMs = Date.now()) {
+    if (!challenge || typeof challenge !== "object") {
+        return { state: "unknown" };
+    }
+    const entry = Number.isSafeInteger(challenge.entryFeeUnits)
+        ? challenge.entryFeeUnits : 0;
+    const size = Number.isInteger(challenge.size) &&
+        challenge.size > 1 ? challenge.size : 2;
+    const tier = tierForEntry(entry);
+    const countdown = countdownText(challenge.expiresAt, nowMs);
+    const who = inviteeName || challenge.invitedUsername ||
+        challenge.inviteeUsername || null;
+    return {
+        state: countdown === "00:00" ? "expired" : "waiting",
+        who,
+        isPrivate: challenge.isPrivate === true,
+        venueName: tier ? tier.name
+            : (typeof challenge.tier === "string" &&
+                challenge.tier ? challenge.tier : null),
+        entryUnits: entry,
+        size,
+        winnerUnits: entry > 0 ? modePrizeUnits(entry, size) : 0,
+        countdown,
+        canCancel: challenge.canCancel !== false &&
+            countdown !== "00:00",
+        cancelLabel: entry > 0
+            ? `CANCEL AND GET ${formatUsdt(entry)} BACK`
+            : "CANCEL INVITE"
+    };
+}
+
+export class ChallengeSentView extends BasePage {
+
+    /**
+     * Options: onBack, onCancel(challenge) - the board's own
+     * cancel in production. show(challenge, inviteeName).
+     */
+    constructor(options = {}) {
+        super(options);
+        this.challenge = null;
+        this.inviteeName = null;
+        this._timer = null;
+        this._acting = false;
+        if (this.doc) this._render();
+    }
+
+    show(challenge, inviteeName = null) {
+        this._pendingFocusKey = null;
+        this._statusText = "";
+        this.challenge = challenge || null;
+        this.inviteeName = inviteeName || null;
+        this._acting = false;
+        this._render();
+        this._syncTimer();
+    }
+
+    stop() {
+        if (this._timer) {
+            clearInterval(this._timer);
+            this._timer = null;
+        }
+    }
+
+    _syncTimer() {
+        this.stop();
+        if (!this.challenge || !this.challenge.expiresAt ||
+            typeof setInterval !== "function") return;
+        this._timer = setInterval(() => {
+            const model = waitingModel(
+                this.challenge, this.inviteeName);
+            if (this.countEl) {
+                this.countEl.textContent = model.countdown || "";
+            }
+            if (model.state === "expired") {
+                this.stop();
+                this._render();
+            }
+        }, 1000);
+        if (this._timer && typeof this._timer.unref === "function") {
+            this._timer.unref();
+        }
+    }
+
+    async _cancel() {
+        if (this._acting ||
+            typeof this.options.onCancel !== "function" ||
+            !this.challenge) return;
+        this._acting = true;
+        this._render();
+        let result = null;
+        try {
+            result = await this.options.onCancel(this.challenge);
+        } catch {
+            result = null;
+        }
+        this._acting = false;
+        if (result && result.ok === false) {
+            this._statusText =
+                "Could not cancel. Try again from Challenges.";
+            this._render();
+            return;
+        }
+        this.stop();
+        if (typeof this.onBack === "function") this.onBack();
+    }
+
+    _render() {
+        if (!this.doc) return;
+        this._clear();
+        const model = waitingModel(
+            this.challenge, this.inviteeName);
+        this._head(null, "Challenge sent", null);
+
+        const hero = this._card("mp-card--lime mp-waiting-hero");
+        hero.appendChild(this._el("span", "mp-waiting-ava",
+            (model.who || "?").slice(0, 1).toUpperCase()));
+        hero.appendChild(this._el("div", "mp-waiting-for",
+            "Waiting for"));
+        hero.appendChild(this._el("div", "mp-waiting-who",
+            model.who || (model.isPrivate
+                ? "your friend" : "a player")));
+        this.countEl = this._el("div", "mp-count mp-waiting-count",
+            model.state === "expired"
+                ? "Expired" : model.countdown || "");
+        hero.appendChild(this.countEl);
+        const sub = [model.venueName,
+            model.entryUnits > 0
+                ? `win ${formatUsdt(model.winnerUnits,
+                    { fixed2: true })}`
+                : "free practice"].filter(Boolean).join(" · ");
+        if (sub) {
+            hero.appendChild(
+                this._el("div", "mp-waiting-sub", sub));
+        }
+        this.wrap.appendChild(hero);
+
+        const card = this._card("mp-waiting-card");
+        const check = (title, note) => {
+            const row = this._el("div", "mp-waiting-row");
+            row.append(this._el("span", "mp-check", "✓"));
+            const words = this._el("span", "mp-waiting-words");
+            words.append(this._el("b", null, title),
+                this._el("span", null, note));
+            row.appendChild(words);
+            card.appendChild(row);
+        };
+        if (model.entryUnits > 0) {
+            check(`Your ${formatUsdt(model.entryUnits)} is held`,
+                "Comes back in full if no match starts.");
+        } else {
+            check("Free practice",
+                "Nothing is held, so nothing is owed.");
+        }
+        if (model.isPrivate && model.who) {
+            check(`${model.who} has been notified`,
+                "In the app. They can answer from Challenges.");
+        } else if (!model.isPrivate) {
+            check("Open on the board",
+                "Anyone can accept it from Challenges.");
+        }
+        check("Waiting for the answer",
+            "The table opens from Challenges when they accept.");
+        this.wrap.appendChild(card);
+
+        const note = this._card("mp-waiting-note");
+        note.append(
+            this._el("b", null,
+                "Hear back when the app is closed"),
+            this._el("span", "mp-note",
+                "Notifications are not available in this " +
+                "build yet, so there is nothing to turn on. " +
+                "Check Challenges to see the answer."));
+        this.wrap.appendChild(note);
+
+        this.statusEl = this._el("p",
+            "mp-status mp-waiting-status",
+            this._statusText ||
+            (model.state === "expired"
+                ? "This challenge has expired. Any held " +
+                  "entry comes back in full." : ""));
+        this.statusEl.setAttribute?.("role", "status");
+        this.statusEl.setAttribute?.("aria-live", "polite");
+        this.wrap.appendChild(this.statusEl);
+
+        const actions = this._el("div",
+            "mp-actions mp-waiting-actions");
+        if (model.canCancel) {
+            const cancel = this._button(model.cancelLabel,
+                "mp-btn--danger", () => this._cancel());
+            cancel.disabled = this._acting;
+            actions.appendChild(cancel);
+        }
+        this.wrap.appendChild(actions);
+        this.wrap.appendChild(this._el("p", "mp-note mp-waiting-leave",
+            "You can leave this screen. Your challenge " +
+            "stays open on Challenges until it is answered, " +
+            "cancelled or expires."));
+        this._restoreFocus();
+    }
+
+}
+
+export { ChallengeSentView as WaitingView };
+
 
 /* ------------------------------------------------------------
    34/35 Splash (boot overlay, never a registered view)
@@ -503,19 +760,23 @@ export class SplashOverlay {
             const word = el("div", "mp-splash__word");
             word.append(
                 this.doc.createTextNode
-                    ? this.doc.createTextNode("8BALL ")
-                    : el("span", null, "8BALL "),
+                    ? this.doc.createTextNode("8BALL")
+                    : el("span", null, "8BALL"),
                 el("span", null, "X"));
             this.element.appendChild(word);
         }
         const connect = el("div", "mp-splash__connect",
             "Connecting to the table server");
         connect.setAttribute?.("role", "status");
-        const spin = el("div", "mp-splash__spin");
-        spin.setAttribute?.("aria-hidden", "true");
+        // Step 353 batch 2: design progress bar (220x6,
+        // fill ~62%) instead of the spinner. Indeterminate
+        // boot progress - no percentage is claimed.
+        const bar = el("div", "mp-splash__bar");
+        bar.setAttribute?.("aria-hidden", "true");
+        bar.appendChild(el("i", "mp-splash__bar-fill"));
         this.element.append(
             el("div", "mp-splash__tag", "COMPETITIVE POOL"),
-            spin,
+            bar,
             connect,
             el("div", "mp-splash__legal",
                 "18+ only. Real-money play. Set limits " +

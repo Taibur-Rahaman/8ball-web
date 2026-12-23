@@ -172,7 +172,8 @@ export const protoPopupScreens = {
             "special": () => this._fetchSpecial(),
             "challenge-join": () =>
                 this._fetchChallenge(entry),
-            "collect": () => this._fetchRewards()
+            "collect": () => this._fetchRewards(),
+            "challenge-create": () => this._fetchFriends()
         };
         const loader = loaders[entry.id];
         if (!loader) return;
@@ -1022,7 +1023,7 @@ export const protoPopupScreens = {
         // Step214 flow order (Sir): mode -> player count
         // -> venue/table. Player count is step 1 at the
         // top; the Final Choose-a-table card below it.
-        const playersStep = this.el("div", "c", [
+        const playersStep = this.el("div", "c p3d-table-players", [
             this.el("span", "lb", "1 · Players"),
             protoSeg(doc,
                 [[2, "2X"], [4, "4X"], [8, "8X"], [16, "16X"]],
@@ -1031,7 +1032,7 @@ export const protoPopupScreens = {
                     entry.local.size = +v;
                     this.refresh();
                 }),
-            this.el("span", "t sm m",
+            this.el("span", "t sm m p3d-table-format",
                 `${formatWords[size]} Call pocket, ` +
                 "30 second shot clock.")
         ], { style: { "--g": ".5em" } });
@@ -1493,26 +1494,26 @@ export const protoPopupScreens = {
         const activity = venue.activity &&
             venue.activity[size];
         const statBox = (label, value) =>
-            this.el("div", "cut pad c f1", [
+            this.el("div", "cut pad c f1 p3d-table-stat", [
                 this.el("span", "lb", label),
                 this.el("span", "h", value,
                     { style: { "--z": "1.9em" } })
             ], { style: { "--g": ".2em" } });
         const prize = modePrizeUnits(
             venue.entryUnits || 0, size);
-        const body = this.el("div", "c", [
+        const body = this.el("div", "c p3d-table-body", [
             playersStep,
-            this.el("div", "r", [
+            this.el("div", "r p3d-table-mode", [
                 protoTag(doc,
                     size > 2 ? "Knockout" : "1 on 1", "l"),
                 this.el("span", "lb", "2 · Venue / table"),
-                this.el("span", "t sm m f1",
+                this.el("span", "t sm m f1 p3d-table-mode-note",
                     "Mode and players picked. Entry " +
                     "doubles each venue.")
             ], { style: { "--g": ".8em" } }),
             carousel,
-            this.el("div", "cut pad c", [
-                this.el("div", "r sb", [
+            this.el("div", "cut pad c p3d-table-selected", [
+                this.el("div", "r sb p3d-table-money", [
                     this.el("span", "c", [
                         this.el("span", "lb", "Entry"),
                         this.el("span", "h",
@@ -1528,7 +1529,7 @@ export const protoPopupScreens = {
                             `${platformFeePercentText()} fee`)
                     ], { style: { "--g": ".2em" } })
                 ]),
-                this.el("div", "r", [
+                this.el("div", "r p3d-table-stats", [
                     statBox("Playing", activity &&
                         Number.isFinite(activity.playing)
                         ? String(activity.playing) : "—"),
@@ -1537,7 +1538,7 @@ export const protoPopupScreens = {
                         ? String(activity.waiting) : "—"),
                     statBox("Shot", "30 s")
                 ], { style: { "--g": ".6em" } }),
-                this.el("span", "t sm m",
+                this.el("span", "t sm m p3d-table-cue",
                     "Every cue plays the same. Cues " +
                     "only change the look.")
             ], { style: { "--g": "1em" } }),
@@ -2900,13 +2901,25 @@ export const protoPopupScreens = {
     },
 
     // ---------- challenge-create ----------
+    // Step353 batch3 (FinalNewChallengeP/L): dedicated
+    // who/entry page geometry - 1 WHO (A friend / Anyone)
+    // with a real friend picker (friends list + player
+    // search, presence from the payload), 2 ENTRY chips.
+    // Entry values stay the server tiers 1/5/25/100 USDT;
+    // design chips read 1/2/4/8/16 - that is a money-tier
+    // decision for Sir, escalated in the batch summary,
+    // NOT changed here.
     _scr_challenge_create(entry) {
         const doc = this.doc;
         const target = entry.param &&
             typeof entry.param === "object"
             ? entry.param : null;
         const local = entry.local || {
-            type: "Duel", tier: 0, vis: "Open", ex: "10 min"
+            type: "Duel", tier: 0, vis: "Open", ex: "10 min",
+            who: "friend",
+            friendId: target ? (target.id || target.userId || null) : null,
+            friendName: target ? target.username || null : null,
+            query: "", searchResults: null, searching: false
         };
         entry.local = local;
         const tiers = [
@@ -2918,28 +2931,140 @@ export const protoPopupScreens = {
         const stakeUsdt = tiers[local.tier][2];
         const entryUnits = stakeUsdt * 1_000_000;
         const short = this._shortfall(entryUnits);
-        const typeWords = {
-            "Duel": "One match, winner takes the pot.",
-            "King of the Table":
-                "Winner stays on. Each new challenger " +
-                "pays the stake."
-        };
-        const body = this.el("div", "c", [
-            target
-                ? this.el("div", "li", [
+        const f2 = (u) => formatUsdt(u, { fixed2: true });
+        const venues = this.state().venues || [];
+        const venueName = venues[local.tier]?.name ||
+            `${tiers[local.tier][0]} tier`;
+        const friends = entry.data?.friends || null;
+        const friendRow = (friend) => {
+            const id = friend.id || friend.userId || null;
+            const selected = id && local.friendId === id;
+            const online = friend.online === true;
+            const row = this.el("button",
+                `li p3d-nc-friend${selected ? " on" : ""}`, [
                     protoAvatar(doc, {
-                        name: target.username,
-                        sizeEm: 3.6, online: 1
+                        name: friend.username, sizeEm: 3.2,
+                        online
                     }),
                     this.el("span", "f1 c", [
-                        this.el("span", "lb",
-                            "Direct challenge to"),
                         this.el("span", "nm",
-                            target.username || "—")
-                    ], { style: { "--g": ".3em" } }),
-                    protoTag(doc, "Private", "k")
-                ])
-                : null,
+                            friend.username || "—"),
+                        this.el("span", "t sm m", online
+                            ? "In the app now"
+                            : "Not in the app · gets a notification")
+                    ], { style: { "--g": ".2em" } }),
+                    this.el("span",
+                        `p3d-nc-radio${selected ? " on" : ""}`,
+                        selected ? "●" : "○")
+                ], {
+                    type: "button",
+                    attrs: {
+                        "aria-pressed": String(Boolean(selected))
+                    },
+                    on: {
+                        click: () => {
+                            local.who = "friend";
+                            local.friendId = id;
+                            local.friendName =
+                                friend.username || null;
+                            this.refresh();
+                        }
+                    }
+                });
+            return row;
+        };
+        const whoSection = this.el("div", "c", [
+            this.el("span", "lb", "1 · Who"),
+            protoSeg(doc,
+                [["friend", "A friend"], ["anyone", "Anyone"]],
+                local.who,
+                (v) => {
+                    local.who = v;
+                    this.refresh();
+                }),
+            local.who === "friend" ? this.el("div", "c", [
+                this.el("div", "r", [
+                    this.el("input", "in p3d-nc-search", null, {
+                        attrs: {
+                            type: "search",
+                            placeholder: "Search players",
+                            "aria-label": "Search players",
+                            value: local.query || ""
+                        },
+                        on: {
+                            input: (ev) => {
+                                local.query =
+                                    ev.target?.value || "";
+                            }
+                        }
+                    }),
+                    this.btn(local.searching
+                        ? "Searching…" : "Search", async () => {
+                        const q = String(local.query || "").trim();
+                        if (!q || local.searching) return;
+                        local.searching = true;
+                        this.refresh();
+                        const result = await this._call(() =>
+                            this.clients.friends.search(q));
+                        local.searching = false;
+                        local.searchResults = result && result.ok
+                            ? (result.players || result.results || [])
+                            : [];
+                        this.refresh();
+                    }, "s")
+                ], { style: { "--g": ".5em" } }),
+                ...(local.searchResults
+                    ? (local.searchResults.length
+                        ? local.searchResults.map(friendRow)
+                        : [this.el("span", "t sm m",
+                            "No players found for that search.")])
+                    : friends === null
+                        ? [this.el("span", "t sm m",
+                            "Loading friends…")]
+                        : friends.length
+                            ? friends.map(friendRow)
+                            : [this.el("span", "t sm m",
+                                entry.data?.error
+                                    ? "Friends could not load. " +
+                                      "Anyone can still join an " +
+                                      "open challenge."
+                                    : "No friends yet. Search " +
+                                      "for a player above.")])
+            ], { style: { "--g": ".5em" } }) : null
+        ], { style: { "--g": ".5em" } });
+        const body = this.el("div", "c p3d-nc", [
+            whoSection,
+            this.el("div", "c", [
+                this.el("span", "lb", "2 · Entry"),
+                this.el("div", "sg p3d-nc-entry", tiers.map(
+                    ([name, icon, stake], i) =>
+                        this.el("button",
+                            i === local.tier ? "on" : "", [
+                                this.el("span", "c ce", [
+                                    this.el("span",
+                                        "p3d-nc-stake",
+                                        String(stake)),
+                                    this.el("span", "t sm m",
+                                        `${name} · USDT`)
+                                ], { style: { "--g": ".15em" } })
+                            ], {
+                                type: "button",
+                                attrs: {
+                                    "aria-label":
+                                        `${name} entry ${stake} USDT`,
+                                    "aria-pressed":
+                                        String(i === local.tier)
+                                },
+                                on: {
+                                    click: () => {
+                                        local.tier = i;
+                                        this.refresh();
+                                    }
+                                }
+                            }))),
+                this.el("span", "t sm m",
+                    `${venueName} · USDT`)
+            ], { style: { "--g": ".5em" } }),
             this.el("div", "c", [
                 this.el("span", "lb", "Type"),
                 protoSeg(doc,
@@ -2949,85 +3074,35 @@ export const protoPopupScreens = {
                     (v) => {
                         local.type = v;
                         this.refresh();
-                    }),
-                this.el("span", "t sm m",
-                    typeWords[local.type] ||
-                    `${size} players, knockout. Winner ` +
-                    "takes the pot.")
+                    })
             ], { style: { "--g": ".5em" } }),
-            this.el("div", "c", [
-                this.el("span", "lb", "Stake tier"),
-                this.el("div", "sg", tiers.map(
-                    ([name, icon, stake], i) =>
-                        this.el("button",
-                            i === local.tier ? "on" : "", [
-                                this.el("span", "c ce", [
-                                    this.ic(icon, 3),
-                                    this.el("span", null, name),
-                                    this.el("span", "am u",
-                                        `${stake} USDT`,
-                                        {
-                                            style: {
-                                                "--z": "1.4em"
-                                            }
-                                        })
-                                ], { style: { "--g": ".3em" } })
-                            ], {
-                                type: "button",
-                                style: {
-                                    padding: ".6em .8em"
-                                },
-                                on: {
-                                    click: () => {
-                                        local.tier = i;
-                                        this.refresh();
-                                    }
-                                }
-                            })))
-            ], { style: { "--g": ".5em" } }),
-            target ? null : this.el("div", "two", [
-                this.el("div", "c", [
-                    this.el("span", "lb", "Who can join"),
-                    protoSeg(doc,
-                        [["Open", "Open"],
-                            ["Club", "Club", true],
-                            ["Friends", "Friends", true]],
-                        local.vis,
-                        (v) => { local.vis = v; })
-                ], { style: { "--g": ".5em" } }),
-                this.el("div", "c", [
-                    this.el("span", "lb", "Expires"),
-                    // Real server expiry is a fixed 10 minutes
-                    // (CHALLENGE_EXPIRY_MS); no choice exists,
-                    // so none is offered.
-                    protoSeg(doc,
-                        [["10 min", "10 min"]],
-                        local.ex,
-                        (v) => { local.ex = v; })
-                ], { style: { "--g": ".5em" } })
-            ]),
             this.el("div", "cut pad c", [
-                protoKv(doc, "Your stake", money(entryUnits)),
-                protoKv(doc, "Pot", money(entryUnits * size)),
-                protoKv(doc,
-                    `Platform fee ${platformFeePercentText()}`,
-                    money(entryUnits * size -
+                protoKv(doc, "Held from you now",
+                    f2(entryUnits)),
+                protoKv(doc, size === 2
+                    ? "Pot, two entries" : `Pot (${size} players)`,
+                    f2(entryUnits * size)),
+                protoKv(doc, `Fee, ${platformFeePercentText()}`,
+                    f2(entryUnits * size -
                         modePrizeUnits(entryUnits, size))),
                 protoKv(doc, "Winner gets",
-                    money(modePrizeUnits(entryUnits, size)))
+                    f2(modePrizeUnits(entryUnits, size)))
             ], { style: { "--g": "0" } }),
             this.el("p", "t sm m",
-                "Your stake is held when you throw it. " +
-                "Cancel, or let it expire unanswered in " +
-                "10 minutes, and it comes back in full. " +
-                "Then you wait on the Challenges page until " +
-                "they accept.")
+                "Not accepted in 10 minutes? The whole entry " +
+                "comes back to you.")
         ], { style: { "--g": "1.1em" } });
+        const needFriend = local.who === "friend" &&
+            !local.friendId;
         const foot = short
             ? this.btn(`Add ${money(short)}`,
                 () => this.open("wallet-pop"), "y w")
             : [
-                this.btn("Throw challenge", async () => {
+                this.btn(needFriend
+                    ? "Pick a friend"
+                    : `SEND · HOLD ${stakeUsdt} USDT`,
+                async () => {
+                    if (needFriend) return;
                     const category =
                         local.type === "Duel" ? "DUEL"
                             : local.type ===
@@ -3039,10 +3114,9 @@ export const protoPopupScreens = {
                             entryFeeUnits: entryUnits,
                             size: category === "BRACKET"
                                 ? size : null,
-                            invitedUserId: target
-                                ? (target.id ||
-                                    target.userId || null)
-                                : null
+                            invitedUserId:
+                                local.who === "friend"
+                                    ? local.friendId : null
                         }));
                     this.toast(result?.ok
                         ? "Challenge sent — waiting for an answer"
@@ -3050,7 +3124,8 @@ export const protoPopupScreens = {
                     if (result?.ok) {
                         this.navigate("challenges");
                     }
-                }, "l w"),
+                }, "l w", needFriend
+                    ? { disabled: true } : {}),
                 this.btn("Cancel", () => this.back(), "q")
             ];
         return { body, foot };

@@ -78,7 +78,7 @@ const TITLES = Object.freeze({
     "friends-pop": "Friends", "collect": "Daily spin",
     "invite-pop": "Invite and earn", "player": "Player",
     "challenge-join": "Join challenge",
-    "challenge-create": "Throw a challenge",
+    "challenge-create": "New challenge",
     "gift": "Gift"
 });
 const WIDTHS = Object.freeze({
@@ -167,7 +167,24 @@ function ensureBatchHCss(doc) {
   padding:.5em .8em}
 }
 .px-popups .px-layer[data-go="challenge-create"] .sg button.on .am{
- color:#0b0f05}`;
+ color:#0b0f05}
+/* Step353 batch3 (FinalNewChallengeP/L): full-page
+   who/entry geometry, friend radio rows, entry chips,
+   SEND pinned in footer; labels 10-11px. */
+.px-popups .px-layer[data-go="challenge-create"] .dlg{width:min(860px,100%);max-height:100dvh;height:100dvh;border-radius:0}
+.px-popups .px-layer[data-go="challenge-create"] .lb{font-size:11px;letter-spacing:.1em}
+.px-popups .p3d-nc-friend{width:100%;text-align:left;cursor:pointer}
+.px-popups .p3d-nc-friend.on{border-color:#c6ff5a}
+.px-popups .p3d-nc-radio{font-size:20px;color:#a9b2a2;flex:none}
+.px-popups .p3d-nc-radio.on{color:#c6ff5a}
+.px-popups .p3d-nc-search{flex:1 1 auto;min-width:0}
+.px-popups .p3d-nc-entry button{min-height:48px;flex:1 1 0}
+.px-popups .p3d-nc-stake{font:900 20px/1 var(--fc)}
+.px-popups .px-layer[data-go="challenge-create"] .df .b.l{min-height:54px;font-size:18px}
+@media (orientation:landscape) and (max-height:560px){
+ .px-popups .px-layer[data-go="challenge-create"] .db{overflow-y:auto}
+}
+`;
     (doc.head || doc.body).appendChild(style);
 }
 
@@ -514,17 +531,37 @@ export default class ProtoPopups {
         layer.addEventListener?.("click", (event) => {
             if (event && event.target === layer) this.back();
         });
-        entry.closeButton = this.el("button", "x",
-            [protoGlyph(doc, "x")], {
-                type: "button", ariaLabel: "Close",
+        // Step 353 batch 2 (FinalTableP/L): play-setup is a
+        // full page under the home top bar, not a sheet:
+        // icon back at the left, title, ALL VENUES link to
+        // the real venues page (navigate("venues") is wired
+        // in LobbyView/main3d). Other popups keep Close X.
+        const tablePage = entry.id === "play-setup";
+        entry.closeButton = this.el("button",
+            tablePage ? "x p3d-table-back" : "x",
+            [protoGlyph(doc, tablePage ? "back" : "x",
+                tablePage ? 24 : 16, 2.2)], {
+                type: "button",
+                ariaLabel: tablePage ? "Back" : "Close",
                 dataset: { back: "" },
                 on: { click: () => this.back() }
             });
-        const head = this.el("header", "dh", [
-            this.el("h2", "h", this._title(entry)),
-            this.state().demo ? protoDemoTag(doc) : null,
-            entry.closeButton
-        ]);
+        const head = tablePage
+            ? this.el("header", "dh p3d-table-head", [
+                entry.closeButton,
+                this.el("h2", "h", this._title(entry)),
+                this.state().demo ? protoDemoTag(doc) : null,
+                this.el("button", "p3d-table-all", "ALL VENUES", {
+                    type: "button",
+                    on: { click: () =>
+                        this.navigate("venues") }
+                })
+            ])
+            : this.el("header", "dh", [
+                this.el("h2", "h", this._title(entry)),
+                this.state().demo ? protoDemoTag(doc) : null,
+                entry.closeButton
+            ]);
         const screen = this._screen(entry);
         const body = drawer
             ? screen.body

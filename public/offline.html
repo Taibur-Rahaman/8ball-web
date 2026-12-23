@@ -17,6 +17,9 @@
     main { min-height: 100%; display: grid; place-items: center; padding: 24px 16px;
       box-sizing: border-box; text-align: center; }
     .card { max-width: 340px; }
+    .brand { font: italic 800 30px/1 system-ui, sans-serif; letter-spacing: .02em; margin-bottom: 4px; }
+    .brand b { color: #c6ff5a; }
+    .brand-sub { font: 800 11px/1 system-ui, sans-serif; letter-spacing: .22em; color: rgba(237,239,232,.55); margin-bottom: 22px; }
     .ball { width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 50%;
       background: radial-gradient(circle at 34% 30%, #4a4a55 0%, #1c1c22 42%, #08080b 100%);
       box-shadow: 0 0 0 3px rgba(198, 255, 90, 0.55); display: grid; place-items: center; }
@@ -32,9 +35,11 @@
 <body>
   <main>
     <div class="card">
+      <div class="brand">8BALL<b>X</b></div>
+      <div class="brand-sub">COMPETITIVE POOL</div>
       <div class="ball" aria-hidden="true"><span>8</span></div>
       <h1>Can't reach the table server</h1>
-      <p>Check your connection. Your balance and any match in play are safe on the server.</p>
+      <p>Check your connection. Your balance and any match in play are safe on the server. Deposits and payouts stay off while you are offline.</p>
       <a class="retry" href="/">TRY AGAIN</a>
     </div>
   <p style="margin-top:18px;font-size:12px">18+ only. Set limits any time in Settings.</p></main>

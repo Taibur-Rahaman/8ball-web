@@ -188,6 +188,43 @@ const CSS = `
   .px .p3d-deposit__demoqr { width:200px; height:200px; }
 }
 
+/* Step353 batch5 (FinalDeposit/DepositPay P/L): content
+   inset 16 (no outer card), explicit 401+401 columns in
+   L/W (amount+pay-with left, coin card+summary right,
+   CONTINUE pinned in right column), DEMO box 132x132
+   beside the honest exact-amount block, numbered steps. */
+.px .p3d-deposit { max-width:none; padding:2px 2px 12px;
+  background:transparent; border-radius:0; }
+.px .p3d-deposit__locked { opacity:.72; }
+.px .p3d-deposit__cols { display:flex;
+  flex-direction:column; gap:12px; }
+.px .p3d-deposit__col { display:flex;
+  flex-direction:column; gap:12px; min-width:0; }
+.px .p3d-deposit__demoqr { width:132px; height:132px;
+  font-size:16px; border-radius:14px; }
+.px .p3d-deposit__exact { display:flex; gap:16px;
+  align-items:center; }
+.px .p3d-deposit__exact-text { display:flex;
+  flex-direction:column; gap:5px; flex:1; min-width:0; }
+.px .p3d-deposit__exact-label { font-size:11px;
+  letter-spacing:.12em; font-weight:800; opacity:.7; }
+.px .p3d-deposit__exact-amount { font-size:34px;
+  font-weight:900; line-height:1.05; }
+.px .p3d-deposit__exact-note { font-size:12.5px;
+  line-height:1.4; opacity:.85; }
+.px .p3d-deposit__mark { width:28px; height:28px;
+  font-size:13px; font-weight:800; }
+.px .p3d-deposit__step { min-height:39px; }
+@media (min-width:700px) {
+  .px .p3d-deposit__locked { display:block; }
+  .px .p3d-deposit__cols { display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; align-items:start; }
+  .px .p3d-deposit__pinned.b.l.w { width:calc(50% - 9px);
+    align-self:flex-end; box-sizing:border-box; }
+  .px .p3d-deposit__demoqr { width:132px; height:132px; }
+}
+
 `;
 
 export function ensureStyle(doc) {
@@ -313,6 +350,9 @@ export default class DepositView {
         // top-up is the caller's existing demo gateway, or absent.
         this.designOnly = options.designOnly === true;
         this.onDemoTopup = options.onDemoTopup || null;
+        // Step353 batch5: page title follows design step
+        // (Deposit / Send USDT SOON) in the wallet shell.
+        this.onDesignStep = options.onDesignStep || null;
         // Test seam for the QR chunk loader (Step 273); the
         // default is the dynamic import in _qrCode().
         this.qrLoader = options.qrLoader || null;
@@ -697,6 +737,9 @@ export default class DepositView {
             root.appendChild(this._el("p", "t sm m p3d-deposit__note", this.note));
         }
         root.appendChild(this._soonBanner());
+        if (typeof this.onDesignStep === "function") {
+            this.onDesignStep(1);
+        }
 
         // FinalDeposit order: AMOUNT first, then PAY WITH.
         // Every control stays disabled and PAY WITH names
@@ -735,10 +778,10 @@ export default class DepositView {
                 "networks we support will be listed here. " +
                 "Nothing can be sent yet."));
         locked.push(payWith);
+        // Step353 batch5: no fee rows while deposits are
+        // OFF - a fee claim with no rail is invented.
         for (const [k, v] of [
             ["You send", `${this._designAmt} USDT`],
-            ["Network fee", "Paid by your wallet"],
-            ["8BallX fee", "None on deposits"],
             ["Minimum", `${this.minUsdt} USDT`]
         ]) {
             const row = this._el("div", "kv p3d-deposit__row");
@@ -748,7 +791,17 @@ export default class DepositView {
         locked.push(this._el("p", "t sm m p3d-deposit__note",
             "Credited only after our server sees the confirmations " +
             "on chain. Never sooner."));
-        root.appendChild(this._locked(locked));
+        // Step353 batch5: explicit columns - amount +
+        // pay-with label left, coin card + summary right
+        // (401+401 in L, stacked in P in design order).
+        const cols = this._el("div", "p3d-deposit__cols");
+        const leftCol = this._el("div", "p3d-deposit__col");
+        const rightCol = this._el("div", "p3d-deposit__col");
+        locked.forEach((node, i) => {
+            (i <= 3 ? leftCol : rightCol).appendChild(node);
+        });
+        cols.append(leftCol, rightCol);
+        root.appendChild(this._locked([cols]));
         // Step340: design CONTINUE pinned 14px above the
         // bottom; while deposits are OFF it reads SOON and
         // stays disabled - never a working-looking flow.
@@ -775,50 +828,85 @@ export default class DepositView {
     _renderDesignSend() {
         const root = this.element;
         root.replaceChildren();
+        // Step353 batch5 (FinalDepositPay): design title
+        // is "Send USDT"; while OFF it reads SOON and the
+        // exact-amount block is honest - no amount, coin,
+        // network, QR or real address is promised.
         root.appendChild(this._el("h2", "h p3d-deposit__title",
-            "Send and track"));
+            "Send USDT \u00b7 SOON"));
+        if (typeof this.onDesignStep === "function") {
+            this.onDesignStep(2);
+        }
         root.appendChild(this._soonBanner());
 
-        const locked = [];
-        locked.push(this._el("h3", "p3d-deposit__sec",
-            "Send to this address"));
+        const cols = this._el("div", "p3d-deposit__cols");
+        const leftCol = this._el("div", "p3d-deposit__col");
+        const rightCol = this._el("div", "p3d-deposit__col");
+        cols.append(leftCol, rightCol);
+
+        const exact = this._el("div", "p3d-deposit__exact");
         const qr = this._el("div", "p3d-deposit__demoqr",
             "DEMO - DO NOT SEND");
         qr.setAttribute("aria-label",
             "Demo placeholder, not a QR code and not a real address");
-        locked.push(qr);
-        locked.push(this._el("div", "lb",
-            "Coin and network not decided yet"));
+        const exactText = this._el("div",
+            "p3d-deposit__exact-text");
+        exactText.append(
+            this._el("span", "p3d-deposit__exact-label",
+                "SEND EXACTLY"),
+            this._el("span", "p3d-deposit__exact-amount",
+                "Not yet"),
+            this._el("span", "p3d-deposit__exact-note",
+                "Deposits are off. No coin, network or " +
+                "amount has been decided \u2014 do not " +
+                "send anything."));
+        exact.append(qr, exactText);
+        leftCol.appendChild(exact);
+        leftCol.appendChild(this._el("h3",
+            "p3d-deposit__sec", "To this address"));
         const addr = this._el("div", "cut pad t sm p3d-deposit__addr",
             DESIGN_ADDRESS);
         addr.setAttribute("aria-label", "Demo address, not a real address");
-        locked.push(addr);
-        locked.push(this._designButton(
+        leftCol.appendChild(addr);
+        leftCol.appendChild(this._designButton(
             "b q w p3d-deposit__ghost", "Copy address"));
-        locked.push(this._el("p", "t sm m p3d-deposit__note",
+        leftCol.appendChild(this._el("p", "t sm m p3d-deposit__note",
             "Demo address. There is no real address yet, and " +
             "nothing should be sent anywhere."));
 
-        locked.push(this._el("h3", "p3d-deposit__sec", "Track it"));
+        rightCol.appendChild(this._el("h3",
+            "p3d-deposit__sec", "Track it"));
         const steps = this._el("ol", "p3d-deposit__steps");
-        for (const [state, text] of [
-            ["current", "Waiting for your transfer"],
-            ["todo", "Seen on chain"],
-            ["todo", "Confirming on the network"],
-            ["todo", "Credited by the server"]
-        ]) {
+        const stepRows = [
+            ["current", "Waiting for your payment",
+                "No address is live yet"],
+            ["todo", "Seen on the network", ""],
+            ["todo", "Confirmed", ""],
+            ["todo", "Added to your balance", ""]
+        ];
+        stepRows.forEach(([state, text, sub], i) => {
             const item = this._el("li",
                 `p3d-deposit__step p3d-deposit__step--${state}`);
+            const words = this._el("span",
+                "p3d-deposit__exact-text");
+            words.appendChild(this._el("span",
+                "p3d-deposit__step-text", text));
+            if (sub) {
+                words.appendChild(this._el("span",
+                    "p3d-deposit__exact-note", sub));
+            }
             item.append(
-                this._el("span", "p3d-deposit__mark"),
-                this._el("span", "p3d-deposit__step-text", text));
+                this._el("span", "p3d-deposit__mark",
+                    `${i + 1}`),
+                words);
             steps.appendChild(item);
-        }
-        locked.push(steps);
-        locked.push(this._el("p", "t sm m p3d-deposit__note",
-            "The balance changes only when the server confirms. " +
-            "This screen never marks money as arrived on its own."));
-        root.appendChild(this._locked(locked));
+        });
+        rightCol.appendChild(steps);
+        rightCol.appendChild(this._el("p", "t sm m p3d-deposit__note",
+            "Your balance changes only at step 4, when the " +
+            "server has confirmed the payment. This screen " +
+            "never marks money as arrived on its own."));
+        root.appendChild(this._locked([cols]));
 
         const prev = this._el("button", "b q p3d-deposit__ghost",
             "Back to amount and pay with");
