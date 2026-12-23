@@ -362,9 +362,12 @@ check("H6 shop + admin reports actually mounted (live blank fix)",
     /shopView\.mount\(container\)/.test(main) &&
     /container\.appendChild\(adminReportsView\.element\)/
         .test(main));
-check("H7 missing screens: tab bar inset, HUD top bar hidden",
+// Step343 re-baseline: chrome.json FinalAvatarBuyP/L
+// tabBar:false (Step340 PAGE_OF_VIEW null, pinned by
+// Step340ShopTest); FinalGoalsP/L tabBar:true keeps "none".
+check("H7 missing screens: tab bar per chrome.json, HUD top bar hidden",
     /\[VIEW\.STREAK_GOALS\]: "none"/.test(main) &&
-    /\[VIEW\.BUY_AVATAR\]: "none"/.test(main) &&
+    /\[VIEW\.BUY_AVATAR\]: null/.test(main) &&
     /name !== VIEW\.STREAK_GOALS/.test(main) &&
     /name !== VIEW\.BUY_AVATAR/.test(main));
 check("H8 buy-avatar reachable from profile picker + shop strip",

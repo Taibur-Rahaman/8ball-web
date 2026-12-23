@@ -1099,12 +1099,17 @@ section("G. wiring: views, menus, main3d");
         /if \(id === "clubs"\) \{\s*viewState\.show\(VIEW\.CLUBS\);\s*clubsView\.refresh\(\);/.test(main) &&
         /if \(id === "replays"\) \{\s*viewState\.show\(VIEW\.REPLAYS\);\s*replaysView\.refresh\(\);/.test(main));
 
-    check("G9 the bottom menu shows on their pages, and their " +
-        "BACK TO LOBBY buttons are hidden like the other pages",
+    // Step343: chrome.json Clubs tabBar:true; Replays is a
+    // Step341 task page (null). No-tab pages keep their Back
+    // (Step338 Venues / Step340 Wallet precedent) - hiding
+    // Replays/Notifications Back trapped both pages, so they
+    // left the hide list; tab pages stay hidden.
+    check("G9 menu per chrome.json; no-tab pages keep Back, " +
+        "tab pages hide BACK TO LOBBY",
         /\[VIEW\.SEASONS\]: "none",/.test(main) &&
         /\[VIEW\.CLUBS\]: "clubs",/.test(main) &&
-        /\[VIEW\.REPLAYS\]: "none"/.test(main) &&
-        /for \(const page of \[profileView, leaderboardView, friendsView,\s*walletPanel, tournamentLobbyView, challengesBoard,\s*seasonsView, clubsView, replaysView, coachDrillsView,\s*notificationsView, venuesView\]\)/.test(main));
+        /\[VIEW\.REPLAYS\]: null/.test(main) &&
+        /for \(const page of \[profileView, leaderboardView, friendsView,\s*challengesBoard,\s*seasonsView, clubsView, coachDrillsView\]\)/.test(main));
 
     // 2026-12-15: registration without mounting shipped these
     // pages unreachable (show() flipped display on elements

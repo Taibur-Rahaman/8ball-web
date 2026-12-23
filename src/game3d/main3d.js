@@ -5919,10 +5919,14 @@ async function boot() {
         // The menu replaces BACK TO LOBBY on these pages. The buttons
         // stay in the page (their handlers and tests are untouched)
         // and are simply not shown.
+        // Step343: REPLAYS/NOTIFICATIONS left this list when
+        // Step341 took their tab bar (chrome.json task pages,
+        // Notifications back:true) - hiding Back too trapped
+        // both pages with no way out. Same fix Step338 made
+        // for Venues and Step340 for Wallet/Tournament.
         for (const page of [profileView, leaderboardView, friendsView,
             challengesBoard,
-            seasonsView, clubsView, replaysView, coachDrillsView,
-            notificationsView]) {
+            seasonsView, clubsView, coachDrillsView]) {
             if (page && page.backButton && page.backButton.style) {
                 page.backButton.style.display = "none";
             }

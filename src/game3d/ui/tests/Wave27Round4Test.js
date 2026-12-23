@@ -90,9 +90,18 @@ check("C5 login root capped at viewport height",
     login.includes("height: 100%;") &&
     login.includes("max-height: 100%;") &&
     login.includes("overflow: hidden;"));
+// Step343 re-baseline: Step337 auth grid replaced the old
+// rows; the capped-row contract is stronger now - portrait
+// sign-in/register both carry minmax(0, 1fr) before the
+// footer, card scrolls (overflow-y auto), landscape uses
+// safe-center / register start so nothing centre-clips.
 check("C4 grid row capped so card can scroll",
     login.includes(
-        "grid-template-rows: auto auto minmax(0, 1fr)"));
+        "grid-template-rows: repeat(9, auto) minmax(0, 1fr) auto") &&
+    login.includes(
+        "grid-template-rows: repeat(13, auto) minmax(0, 1fr) auto") &&
+    login.includes("align-content: safe center;") &&
+    login.includes("align-content: start;"));
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

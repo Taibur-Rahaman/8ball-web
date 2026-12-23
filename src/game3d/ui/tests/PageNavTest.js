@@ -93,9 +93,14 @@ section("B. how the app uses it");
 
 {
     const main = read("../../main3d.js");
-    check("B1 every page behind the lobby's menu shows it, and no other screen does",
-        ["PROFILE", "LEADERBOARD", "WALLET", "TOURNAMENT", "TOURNAMENT_DETAIL", "FRIENDS"]
+    // Step343 re-baseline: chrome.json tabBar:true for
+    // Profile/Ranks/Friends; false for Wallet/Knockouts/
+    // Bracket (Step340 task pages map to null, no tab bar).
+    check("B1 menu shows per chrome.json, task pages and play screens do not",
+        ["PROFILE", "LEADERBOARD", "FRIENDS"]
             .every((v) => new RegExp(`\\[VIEW\\.${v}\\]: "`).test(main)) &&
+        ["WALLET", "TOURNAMENT", "TOURNAMENT_DETAIL"]
+            .every((v) => new RegExp(`\\[VIEW\\.${v}\\]: null`).test(main)) &&
         !/\[VIEW\.(MATCH|SEARCHING|LOGIN|RESULT|LOBBY)\]: "/.test(main));
     check("B2 it goes through the lobby's own handler; PLAY is the lobby",
         /if \(id === "play"\) \{\s*viewState\.show\(VIEW\.LOBBY\);/.test(main) &&
