@@ -870,7 +870,15 @@ const MANIFEST = {
     // buyer's row, then atomically lowers available_balance with
     // an available_balance >= price guard, same shape as
     // CueSkinService>purchase.
-    "server/services/BoardDesignService.js": { "BoardDesignService>purchase": LW }
+    "server/services/BoardDesignService.js": { "BoardDesignService>purchase": LW },
+    // Void private figures Step349 (2026-12-23): readVoidDetail is
+    // one read-only SELECT joining the REFUNDED escrow, the
+    // MATCH_REFUND ledger row and the player's own wallet balance
+    // to prove the entry came back. No lock, no write; the refund
+    // itself already committed in MatchVoidService. Covered by
+    // VoidDetailTest (22/22). Re-baselined 23 Dec 2026 after
+    // run140 B1/B2/B5/B8 (READ 7->8, sites 59->60, files 15->16).
+    "server/net/voidDetail.js": { readVoidDetail: { READ: 1 } }
 };
 
 const TRIP_PINS = {
@@ -888,7 +896,8 @@ const TRIP_PINS = {
     "server/routes/admin.routes.js": 3,
     "server/services/CueSkinService.js": 2,
     "server/services/ChallengeService.js": 8,
-    "server/services/BoardDesignService.js": 2
+    "server/services/BoardDesignService.js": 2,
+    "server/net/voidDetail.js": 1
 };
 
 const SINGLE = [
@@ -1298,7 +1307,7 @@ try {
 
         const withSql = [...A.values()].filter((r) => r.sites.length > 0)
             .map((r) => r.rel).sort();
-        check("B1 exactly the 15 manifest files contain wallet SQL",
+        check("B1 exactly the 16 manifest files contain wallet SQL",
             same(withSql, Object.keys(MANIFEST).sort()), JSON.stringify(withSql));
 
         const problems = SERVER_FILES.flatMap((rel) =>
@@ -1330,8 +1339,8 @@ try {
         }).filter((t) => t.wire !== t.units || t.wire !== t.pin);
         const total = SERVER_FILES.reduce((n, rel) => n + tripwire(get(rel).src), 0);
         check("B5 per file, the tripwire count equals the classifier's literal " +
-            "count and the pinned number (59 in total)",
-            trip.length === 0 && total === 59, JSON.stringify({ total, trip }));
+            "count and the pinned number (60 in total)",
+            trip.length === 0 && total === 60, JSON.stringify({ total, trip }));
 
         const unlocked = allSites.filter((s) => s.kind === "WRITE").filter((w) =>
             !allSites.some((l) => l.rel === w.rel && l.path === w.path &&
@@ -1359,10 +1368,10 @@ try {
         const count = (k) => allSites.filter((s) => s.kind === k).length;
         const totals = { LOCK: count("LOCK"), WRITE: count("WRITE"),
             INSERT: count("INSERT"), READ: count("READ"), HELPER: allHelpers.length };
-        check("B8 totals: 26 LOCK, 25 WRITE, 1 INSERT, 7 READ (59 SQL sites) " +
+        check("B8 totals: 26 LOCK, 25 WRITE, 1 INSERT, 8 READ (60 SQL sites) " +
             "and 3 HELPER calls counted separately",
-            same(totals, { LOCK: 26, WRITE: 25, INSERT: 1, READ: 7, HELPER: 3 }) &&
-            allSites.length === 59, JSON.stringify(totals));
+            same(totals, { LOCK: 26, WRITE: 25, INSERT: 1, READ: 8, HELPER: 3 }) &&
+            allSites.length === 60, JSON.stringify(totals));
     }
 
     section("C. the helper and its integration points");
