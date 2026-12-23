@@ -138,6 +138,17 @@ console.log("\nSTEP 352 LIVE RECHECK FIXES\n");
     check("D1 arrow :active keeps translateY(-50%) centring",
         activeTransform.includes("translateY(-50%)"),
         `active transform: ${activeTransform || "(none)"}`);
+    // Step356: D1 only inspected the FIRST :active rule;
+    // the later play-setup override had bare scale(.94)
+    // and re-broke mouse Next in portrait/wide live.
+    // Every arrow :active rule must keep the centring.
+    const activeRules = VENUE_SWIPE_CSS.split("}")
+        .filter((rule) => rule.includes(".vs-arrow:active"));
+    check("D1b every arrow :active rule keeps centring",
+        activeRules.length >= 3 && activeRules.every(
+            (rule) => /transform:[^;]*translateY\(-50%\)/
+                .test(rule)),
+        `${activeRules.length} rules`);
     // Geometry: viewport 200 tall, arrow 54 tall, pointer
     // on the arrow centre (y=100) for down/up/click.
     const H = 54, pointerY = 100;

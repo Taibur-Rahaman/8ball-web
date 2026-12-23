@@ -414,8 +414,13 @@ export const VENUE_SWIPE_CSS = `
 .px .px-layer[data-go="play-setup"] .vs-arrow-word{display:none}
 .px .px-layer[data-go="play-setup"] .vs-arrow-chev{
  font-size:28px;color:#EEF1E8}
+/* Step356: play-setup arrows are bottom-placed but still
+   carry the base translateY(-50%); a bare scale() here
+   dropped the arrow 22px on mousedown (P/W live FAIL,
+   pointerup on vs-wrap/vs-viewport). Keep the centring,
+   exactly as the base and phone-landscape rules do. */
 .px .px-layer[data-go="play-setup"] .vs-arrow:active{
- transform:scale(.94)}
+ transform:translateY(-50%) scale(.94)}
 .px .px-layer[data-go="play-setup"] .vs-dots{width:220px;
  margin-left:auto;margin-right:auto;padding:0}
 .px .p3d-table-selected{padding:12px 15px;gap:8px!important;
