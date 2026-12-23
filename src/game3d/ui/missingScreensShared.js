@@ -307,6 +307,183 @@ const CSS = `
  .ms-page .ms-avatar-hero .avw{width:168px;height:168px}
 }
 
+
+/* Step 353 batch 2 (FinalGoalsP/L): design title slot,
+   day circles 34px at 49px pitch with labels under,
+   goal rows at design pitch. Server goals only - no
+   reward labels invented; shield stays SOON. */
+.ms-screen-goals .ms-wrap{padding-top:74px;gap:12px}
+.ms-screen-goals .ms-head{gap:12px}
+.ms-screen-goals .ms-back{width:46px;height:46px;min-height:46px;
+ padding:0;border-radius:14px;font-size:0;position:relative}
+.ms-screen-goals .ms-back::before{content:"‹";
+ font:800 26px/1 "Barlow Condensed",sans-serif}
+.ms-screen-goals .ms-head .ms-kicker{display:none}
+.ms-screen-goals .ms-title{font-size:30px;text-transform:none;
+ margin:0}
+.ms-screen-goals .ms-wrap>.ms-sub{display:none}
+.ms-screen-goals .ms-card{padding:14px;gap:10px}
+.ms-screen-goals .ms-big{font-size:54px;color:#F7D250}
+.ms-screen-goals .ms-tag{font:800 20px "Barlow Condensed",
+ sans-serif;border:0;color:#EEF1E8;padding:0;letter-spacing:.02em}
+.ms-screen-goals .ms-row{align-items:center;justify-content:flex-start;
+ gap:12px}
+.ms-screen-goals .ms-card .ms-sub{font-size:12.5px;line-height:1.3}
+.ms-days{gap:15px;padding:0 1px}
+.ms-day{flex:none;width:34px;height:34px;aspect-ratio:auto;
+ max-height:none;border-radius:50%;font-size:10.5px;
+ position:relative}
+.ms-day--today{outline:2px solid #C6FF5A}
+.ms-screen-goals .ms-note{font-size:11.5px;line-height:1.35}
+.ms-screen-goals .ms-kicker{font-size:10.5px;color:#A9B2A2}
+.ms-goal{gap:8px;padding:10px 0}
+.ms-goal .ms-row{justify-content:space-between;width:100%}
+.ms-goal+.ms-goal{border-top:1px solid #1C261C}
+.ms-goal .ms-label{font-size:14px;font-weight:700;color:#EEF1E8}
+.ms-goal .ms-value{font-size:13px;color:#A9B2A2}
+.ms-bar{height:7px}
+.ms-screen-goals .ms-actions .ms-btn{min-height:48px;
+ font-size:20px}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-goals .ms-wrap{padding:18px 12px 64px;gap:8px 24px;grid-template-rows:38px 0px auto auto;
+  grid-template-columns:342px minmax(0,1fr);max-width:880px}
+ .ms-screen-goals .ms-head{grid-column:1;grid-row:1}
+ .ms-screen-goals .ms-back{width:38px;height:38px;
+  min-height:38px}
+ .ms-screen-goals .ms-title{font-size:23px;
+  text-transform:uppercase}
+ .ms-screen-goals .ms-big{font-size:40px}
+ .ms-days{gap:11px}
+ .ms-screen-goals .ms-card{padding:12px;gap:8px}
+ .ms-goal{padding:7px 0}
+}
+
+
+/* Step353 batch3 (FinalLoungeP/L): hero/ribbon, preset
+   chips, CTAs pinned bottom, labels 10-11px. */
+.ms-screen-lounge .ms-title{font-size:32px;text-align:center}
+.ms-screen-lounge .ms-head{justify-content:center;position:relative}
+.ms-screen-lounge .ms-head .ms-back{position:absolute;left:0}
+.ms-lounge-ribbon{align-self:center;background:#c6ff5a;color:#0b0f05;border-radius:999px;padding:5px 14px;font:900 11px "Barlow Condensed",sans-serif;letter-spacing:.1em}
+.ms-lounge-waiting{text-align:center;font-size:15px;color:#d8dcd2}
+.ms-lounge-waiting:empty{display:none}
+.ms-lounge-rule{display:flex;gap:8px;margin:0;font-size:13px;line-height:1.4;color:#d8dcd2}
+.ms-check{color:#c6ff5a;font-weight:900;flex:none}
+.ms-lounge-hello{display:flex;flex-direction:column;gap:8px}
+.ms-lounge-hello .ms-kicker{font-size:10.5px}
+.ms-lounge-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ms-lounge-chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #283528;background:#141b11;color:#eef1e8;font-size:13px;cursor:pointer}
+.ms-lounge-chip.on{background:#c6ff5a;color:#0b0f05;border-color:#c6ff5a}
+.ms-screen-lounge .ms-actions{position:sticky;bottom:14px;z-index:3}
+.ms-screen-lounge .ms-actions .ms-btn{min-height:52px}
+.ms-screen-lounge .ms-kicker{font-size:11px}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-lounge .ms-title{font-size:26px}
+ .ms-screen-lounge .ms-actions{position:static}
+}
+/* Step353 batch5 (FinalAvatarBuyP/L): sheet-width wrap,
+   actions exactly 52px at design ratio 143:201 (P) /
+   172:242 (L), no sub-line inside the buy button. */
+.ms-screen-avatarbuy .ms-wrap{max-width:640px}
+.ms-screen-avatarbuy .ms-actions{display:grid;
+ grid-template-columns:143fr 201fr;gap:10px}
+.ms-screen-avatarbuy .ms-actions .ms-btn{height:52px;
+ min-height:52px;padding:0 10px;font-size:18px}
+.ms-screen-avatarbuy .ms-title{font-size:28px}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-avatarbuy .ms-wrap{max-width:980px}
+ .ms-screen-avatarbuy .ms-actions{
+  grid-template-columns:172fr 242fr}
+ .ms-screen-avatarbuy .ms-actions .ms-btn{height:52px;
+  min-height:52px}
+}
+
+/* Step353 batch6 (FinalLossP/L): centred pill/title, dark
+   option cards, footer card with inline SET A LIMIT. */
+.ms-screen-loss .ms-wrap{max-width:560px;padding:18px 16px 24px;
+ gap:14px}
+.ms-loss-head{position:relative;display:flex;flex-direction:column;
+ align-items:center;gap:10px;text-align:center;padding-top:2px}
+.ms-loss-back{position:absolute;left:0;top:0;width:44px;height:44px;
+ min-height:44px;padding:0;font-size:24px;border-radius:12px}
+.ms-loss-pill{background:#283528;color:#d7ddd0;transform:skewX(-12deg);
+ padding:3px 12px;font:800 13px/1.25 "Barlow Condensed",sans-serif;
+ letter-spacing:.03em;text-transform:uppercase}
+.ms-screen-loss .ms-loss-title{font-size:34px;font-style:italic;
+ line-height:1;text-align:center;max-width:340px;margin:34px 0 0}
+.ms-loss-sub{font-size:13px;text-align:center}
+.ms-screen-loss .ms-loss-facts{padding:12px 15px;gap:0}
+.ms-screen-loss .ms-loss-facts .ms-row{padding:3px 0;
+ align-items:center}
+.ms-screen-loss .ms-loss-facts .ms-row+.ms-row{border-top:0;
+ padding-top:3px}
+.ms-screen-loss .ms-loss-facts .ms-label{font-size:13px}
+.ms-screen-loss .ms-loss-facts .ms-value{font:700 13px "Barlow",
+ sans-serif;letter-spacing:0;color:#eef1e8}
+.ms-screen-loss .ms-loss-facts .ms-value--red{color:#ff9b8c}
+.ms-loss-care{padding:14px 13px;gap:10px}
+.ms-loss-care-label{font:800 10.5px "Barlow Condensed",sans-serif;
+ letter-spacing:.14em;text-transform:uppercase;color:#c6ff5a}
+.ms-screen-loss .ms-loss-care .ms-sub{font-size:13px;line-height:1.4}
+.ms-loss-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ms-screen-loss .ms-loss-option{display:flex;flex-direction:column;
+ align-items:flex-start;gap:5px;text-align:left;min-height:96px;
+ padding:12px;background:#0d120d;border:1px solid #283528;
+ border-radius:14px}
+.ms-loss-icon{color:#c6ff5a;font-size:16px;line-height:1;flex:none}
+.ms-loss-option-label{font:800 17px/1.05 "Barlow Condensed",
+ sans-serif;font-style:italic;letter-spacing:.02em;
+ text-transform:uppercase}
+.ms-screen-loss .ms-loss-option small{font:400 11.5px/1.35 "Barlow",
+ sans-serif;color:#a9b2a2;text-transform:none;letter-spacing:0}
+.ms-screen-loss .ms-loss-break{display:flex;align-items:center;
+ gap:12px;text-align:left;min-height:64px;padding:10px 12px;
+ background:#0d120d;border:1px solid #283528;border-radius:14px;
+ width:100%}
+.ms-loss-break-words{display:flex;flex-direction:column;gap:2px;flex:1}
+.ms-loss-break-label{font:700 13.5px "Barlow",sans-serif;
+ text-transform:none;letter-spacing:0}
+.ms-screen-loss .ms-loss-break small{font:400 11.5px/1.35 "Barlow",
+ sans-serif;color:#a9b2a2;text-transform:none;letter-spacing:0}
+.ms-loss-chev{color:#a9b2a2;font-size:20px}
+.ms-screen-loss .ms-loss-next{display:grid;
+ grid-template-columns:1fr 1fr;gap:10px}
+.ms-screen-loss .ms-loss-next .ms-btn{min-height:44px;font-size:14px;
+ background:#141b11}
+.ms-loss-foot{display:flex;align-items:center;gap:10px;
+ border:1px solid #283528;border-radius:14px;padding:10px 12px;
+ background:linear-gradient(180deg,#161f16,#0d120d)}
+.ms-loss-foot .ms-label{font-size:12.5px;color:#d8dcd2;flex:1}
+.ms-loss-limit{background:none;border:0;color:#c6ff5a;cursor:pointer;
+ font:800 12.5px "Barlow Condensed",sans-serif;letter-spacing:.06em;
+ text-transform:uppercase;min-height:36px;padding:0 2px;flex:none}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-loss .ms-wrap{display:grid;max-width:880px;
+  grid-template-columns:330px minmax(0,1fr);
+  grid-template-areas:"head care" "facts care" "next next"
+   "foot foot";gap:10px 14px;padding:10px 14px 14px;
+  align-items:start}
+ .ms-loss-head{grid-area:head;align-items:flex-start;
+  text-align:left;padding-left:0}
+ .ms-loss-back{position:absolute;left:0;top:0;width:38px;
+  height:38px;min-height:38px}
+ .ms-loss-pill{margin-left:48px}
+ .ms-screen-loss .ms-loss-title{font-size:28px;text-align:left;
+  margin-top:8px;max-width:330px}
+ .ms-loss-sub{text-align:left}
+ .ms-loss-facts{grid-area:facts}
+ .ms-loss-care{grid-area:care}
+ .ms-screen-loss .ms-wrap .ms-loss-next{grid-area:next;
+  display:grid!important;grid-template-columns:1fr 1fr!important;
+  width:100%!important}
+ .ms-screen-loss .ms-loss-next .ms-btn{width:auto!important}
+ .ms-screen-loss .ms-loss-option small{display:block}
+ .ms-screen-loss .ms-loss-care{padding:12px}
+ .ms-screen-loss .ms-loss-option{min-height:76px}
+ .ms-loss-foot{grid-area:foot}
+ .ms-screen-loss .ms-loss-option{min-height:76px}
+}
+
 `;
 
 export function ensureStyle(doc) {

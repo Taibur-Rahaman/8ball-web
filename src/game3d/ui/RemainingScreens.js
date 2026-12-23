@@ -69,6 +69,22 @@ const CSS = `
   height:10px; border-radius:50%; background:#c6ff5a; }
 .px .p3d345-textarea { min-height:110px; border-radius:14px;
   width:100%; box-sizing:border-box; }
+/* Step353 batch7 (FinalSupport/FormErrors): the textarea
+   carried no .in class, so it rendered UA-white with the
+   placeholder clipped at the edge. Dark field, real
+   padding, muted placeholder; invalid = red outline +
+   3px ring + one plain sentence (design pattern). */
+.px textarea.p3d345-textarea { background:#0D120D;
+  border:1px solid #283528; color:#EEF1E8;
+  padding:12px 14px; font:600 14px/1.45 "Barlow",system-ui,sans-serif;
+  resize:vertical; }
+.px textarea.p3d345-textarea::placeholder { color:#7f887a; }
+.px textarea.p3d345-textarea:focus { outline:0;
+  border-color:#C6FF5A; }
+.px textarea.p3d345-textarea[aria-invalid="true"] {
+  border-color:#D8412F;
+  box-shadow:0 0 0 3px rgba(216,65,47,.35); }
+.px .p3d345-error { margin:0; }
 .px .p3d345-error { color:#ffb3ab; font-size:13px; }
 .px .p3d345-status { font-size:13px; color:#a9b2a2; }
 .px .p3d345-status--bad { color:#ffb3ab; }
@@ -117,7 +133,8 @@ function ensureStyle(doc) {
 /** Shared page plumbing, same shape as TrustViews.TrustPage. */
 class RemainingPage {
 
-    constructor({ doc, title, onBack, onWallet }) {
+    constructor({ doc, title, onBack, onWallet,
+        onNotifications = null, topBar = true }) {
         this.doc = doc;
         this.onBack = onBack;
         this.element = null;
@@ -134,7 +151,11 @@ class RemainingPage {
                 }
             },
             onWallet: typeof onWallet === "function"
-                ? onWallet : null
+                ? onWallet : null,
+            onNotifications:
+                typeof onNotifications === "function"
+                    ? onNotifications : null,
+            topBar
         });
         this.element = this._page.root;
         this.element.className += " p3d-trust-page p3d345-page";
@@ -220,7 +241,8 @@ export class AccountView extends RemainingPage {
      */
     constructor(options = {}) {
         super({ doc: options.doc, title: "Account",
-            onBack: options.onBack, onWallet: options.onWallet });
+            onBack: options.onBack, onWallet: options.onWallet,
+            onNotifications: options.onNotifications });
         this.getAccount = options.getAccount || null;
         this.onChangeEmail = options.onChangeEmail || null;
         this.onChangePassword = options.onChangePassword || null;
@@ -324,7 +346,7 @@ export class AccountView extends RemainingPage {
 export function maskEmailLine(email) {
     const at = String(email || "").indexOf("@");
     if (at < 1) return "••••";
-    return `${String(email)[0]}••••${String(email).slice(at)}`;
+    return `${String(email)[0]}•••••${String(email).slice(at)}`;
 }
 
 // ============================================================
@@ -367,7 +389,8 @@ export class SupportView extends RemainingPage {
 
     constructor(options = {}) {
         super({ doc: options.doc, title: "Message support",
-            onBack: options.onBack, onWallet: options.onWallet });
+            onBack: options.onBack, onWallet: options.onWallet,
+            onNotifications: options.onNotifications });
         this.supportClient = options.supportClient || null;
         this.onReportMatch = options.onReportMatch || null;
         this.category = null;
@@ -411,7 +434,7 @@ export class SupportView extends RemainingPage {
         }
 
         this._message = this._el("textarea",
-            "p3d345-textarea p3d-trust__textarea");
+            "in p3d345-textarea p3d-trust__textarea");
         this._message.setAttribute("placeholder",
             "Tell us what happened");
         this._message.setAttribute("aria-label",
@@ -548,7 +571,8 @@ export class BlockedView extends RemainingPage {
 
     constructor(options = {}) {
         super({ doc: options.doc, title: "Play for USDT",
-            onBack: options.onBack, onWallet: options.onWallet });
+            onBack: options.onBack, onWallet: options.onWallet,
+            onNotifications: options.onNotifications });
         this.chatClient = options.chatClient || null;
         this.onPractice = options.onPractice || null;
         this.onTerms = options.onTerms || null;
@@ -788,7 +812,8 @@ export class TermsPrivacyView extends RemainingPage {
 
     constructor(options = {}) {
         super({ doc: options.doc, title: "Terms and privacy",
-            onBack: options.onBack, onWallet: options.onWallet });
+            onBack: options.onBack, onWallet: options.onWallet,
+            topBar: false });
         this._tab = "terms";
         if (this.doc) this.refresh();
     }

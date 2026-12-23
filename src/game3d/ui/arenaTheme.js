@@ -1045,8 +1045,13 @@ textarea:focus-visible, [role="button"]:focus-visible,
    still applies because this one is for wide screens only. */
 .p3d-board .p3d-board__card { padding-bottom: 0; }
 @media (min-width: 901px) {
-    .p3d-board .p3d-board__card { width: min(720px, 96vw); }
-    .p3d-friends .p3d-friends__card { width: min(640px, 96vw); }
+    /* Step 353 batch 1: Ranks card was capped 720px while
+       its grid reserved a 300px rail, cropping every row
+       to ~138px (unreadable names in Sir's video). The
+       card is the protoPage body: full shell width. */
+    .p3d-board .p3d-board__card { width: 100%; }
+    .p3d-friends .p3d-friends__card {
+        width: min(1400px, 100%); }
 }
 
 /* ============ MOTION (2026-12-07) ============
@@ -1586,7 +1591,8 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
    ============================================================ */
 
 /* ---- container primitives screens inherit ---- */
-.p3d-shell { width: min(1100px, 100%); margin-inline: auto;
+/* Step 353 batch 1: 1100px shell killed (Sir wide video). */
+.p3d-shell { width: 100%; margin-inline: auto;
     box-sizing: border-box; }
 .p3d-two-col { display: grid; gap: 14px;
     grid-template-columns: 1fr; align-items: start; }
@@ -1638,9 +1644,11 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
 
 /* ---- #3 wide caps: rows stop stretching ~1300px ---- */
 @media (min-width: 1100px) {
-    .p3d-clubs__body { max-width: 1100px; margin-inline: auto;
+    /* Step 353 batch 1: no 1100px centred column on wide;
+       ms/mp task pages keep a design-like 1440px cap. */
+    .p3d-clubs__body { max-width: none;
         width: 100%; box-sizing: border-box; }
-    .ms-wrap, .mp-wrap { max-width: 980px; }
+    .ms-wrap, .mp-wrap { max-width: 1440px; }
 }
 /* px screens that never inject the proto supplement
    (Clubs et al.) still get rounded green surfaces. */
@@ -1660,6 +1668,30 @@ button.p3d-board__tab.p3d-board__tab--current { cursor: default; }
         content: "8BALLX"; flex: 1 0 100%;
         font: italic 900 22px/1 var(--arena-font-display);
         letter-spacing: 0.04em; color: #EEF1E8; }
+}
+/* ============================================================
+   STEP 353 BATCH 1 - SYSTEMIC CHROME (shared sheet, last)
+   Icon-only back on hand-built .pt pages (Friends, Clubs,
+   Challenges, Chat, Notifications, Settings, Tournament):
+   design 46x46 P / 38x38 L, label sr-only in markup.
+   ProtoPage pages get the same from its supplement; this
+   sheet wins ties so both stay identical.
+   ============================================================ */
+.px .pt .bk { clip-path: none; width: 46px; height: 46px;
+    min-height: 46px; padding: 0; display: grid;
+    place-items: center; border: 1px solid #283528;
+    border-radius: 12px; background: rgba(237,239,232,.04);
+    color: #EEF1E8; flex: none; position: relative; }
+.px .pt .bk::before { content: "\\2039";
+    font: 800 28px/1 var(--arena-font-display, sans-serif); }
+.px .pt .bk:has(svg)::before { content: none; }
+.px .pt .bk svg { width: 22px; height: 22px; }
+.px .bk-label, .px .bk-sr { position: absolute;
+    width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 560px) {
+    .px .pt .bk { width: 38px; height: 38px;
+        min-height: 38px; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
     /* Landscape phone: ms/mp wraps already cap at 980;
@@ -1998,6 +2030,58 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-call__called{display:none!important}
  #app .px.p3d-hud .p3d-practice-tag{display:none}
 }
+
+/* ---- Step353 batch7: Watching (FinalWatchingP/L),
+   Match L label, FeedbackSpec burst/big numbers ---- */
+/* Spectator gating: no spin/power/fine-aim/SHOOT/chat/
+   called chip; LEAVE + rotate + sound stay. */
+#app.p3d-watching .p3d-english,
+#app.p3d-watching .p3d-power,
+#app.p3d-watching .p3d-power__label,
+#app.p3d-watching .p3d-shoot,
+#app.p3d-watching .p3d-fineaim,
+#app.p3d-watching .p3d-emote,
+#app.p3d-watching .p3d-emote__bubble,
+#app.p3d-watching .p3d-call__called,
+#app .px.p3d-hud--watching .p3d-hud__prize,
+#app .px.p3d-hud--watching .p3d-hud__phrases,
+#app .px.p3d-hud--watching .p3d-strip{visibility:hidden!important;pointer-events:none!important}
+#app .px.p3d-hud .p3d-spectator{clip-path:none;border-radius:999px;border:1px solid #283528;background:#0F150F;color:#EEF1E8;font:700 12px/1 "Barlow",system-ui,sans-serif;letter-spacing:.02em;text-transform:none;padding:9px 14px;white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis;z-index:61}
+#app .px.p3d-hud .p3d-watchnote{clip-path:none;border-radius:14px;border:1px solid #283528;background:rgba(15,21,15,.94);color:#A9B2A2;font:600 12.5px/1.45 "Barlow",system-ui,sans-serif;padding:12px 14px;z-index:61}
+@media (orientation:portrait) and (max-width:700px){
+ /* Compact header: cards shrink to name+status, centre
+    clock disc, watching pill + LEAVE row under, lock
+    note pinned bottom full width. */
+ #app.p3d-watching .px.p3d-hud .p3d-player{height:66px!important;grid-template-rows:19px 15px!important}
+ #app.p3d-watching .px.p3d-hud .p3d-player__row,
+ #app.p3d-watching .px.p3d-hud .p3d-player__chips{display:none!important}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__players .p3d-turnclock{display:grid;position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:50px;height:50px;z-index:62}
+ #app.p3d-watching .px.p3d-hud .p3d-turnclock__value{font-size:20px}
+ #app.p3d-watching .px.p3d-hud .p3d-spectator{position:absolute;left:10px;top:calc(85px + env(safe-area-inset-top,0px));bottom:auto;height:46px;box-sizing:border-box;display:flex;align-items:center;max-width:calc(100vw - 139px);font-size:11.5px;padding:9px 10px}
+ #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(85px + env(safe-area-inset-top,0px))!important;left:auto!important;right:10px;width:69px;min-width:69px;height:46px!important}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{top:calc(139px + env(safe-area-inset-top,0px));right:10px;width:40px;height:40px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:calc(88px + env(safe-area-inset-top,0px));right:85px;width:36px;height:36px}
+ #app.p3d-watching .px.p3d-hud .p3d-watchnote{left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:none}
+}
+@media (orientation:landscape) and (max-height:520px){
+ /* FINE AIM label under its wheel (design y326), clear
+    of the SPIN label above the spin ball (y210). */
+ #app .p3d-fineaim::before{top:calc(100% + 5px)}
+ #app.p3d-watching .px.p3d-hud .p3d-spectator{position:absolute;left:50%;top:10px;transform:translateX(-50%);height:36px;box-sizing:border-box;display:flex;align-items:center}
+ #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:56px!important;left:17px!important;width:98px;min-width:98px;height:40px!important}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{top:104px;left:44px!important}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:10px;right:10px;width:36px;height:36px}
+ #app.p3d-watching .px.p3d-hud .p3d-watchnote{left:auto;right:10px;bottom:10px;width:190px;max-width:190px}
+}
+/* FeedbackSpec: burst ring behind level 3-4 callouts;
+   level 1 stays small, level 0 plain. */
+#app .px.p3d-hud .p3d-banner__burst{display:none}
+#app .px.p3d-hud .p3d-banner--level3 .p3d-banner__burst,
+#app .px.p3d-hud .p3d-banner--level4 .p3d-banner__burst{display:block;position:absolute;left:50%;top:50%;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid rgba(198,255,90,.95);box-shadow:0 0 0 10px rgba(198,255,90,.35),0 0 44px rgba(198,255,90,.55);pointer-events:none;animation:fm-burst .75s ease-out .12s backwards}
+#app .px.p3d-hud .p3d-banner--level1 .p3d-banner__title{font-size:26px}
+#app .px.p3d-hud .p3d-banner--level4 .p3d-banner__title{font-size:46px}
+/* Big ball numbers surface (pref not backed yet). */
+#app .px.p3d-hud--big-balls .p3d-chip{width:26px;height:26px;flex-basis:26px;font-size:13px}
 `;
 
 let observed = null;

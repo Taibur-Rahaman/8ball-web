@@ -132,9 +132,10 @@ section("A. what it shows");
         ["Arena Classic", "Midnight", "Crimson", "Ocean", "Royal Gold", "Neon Pulse"].every((n) => text.includes(n)));
     check("A3 the prices are the server's, in USDT", text.includes("1 USDT") && text.includes("3 USDT"));
     check("A4 the free cue is IN USE and has no button",
-        text.includes("IN USE") && text.includes("Free") && !shop.buttons.classic);
-    check("A5 every other cue offers BUY",
-        ["midnight", "crimson", "ocean", "royal-gold", "neon"].every((id) => shop.buttons[id].textContent === "BUY"));
+        text.includes("IN USE") && text.includes("Everyone has this one") && !shop.buttons.classic);
+    check("A5 every other cue offers its server price pill (Step353 batch5 design)",
+        ["midnight", "crimson", "ocean"].every((id) => shop.buttons[id].textContent === "1 USDT") &&
+        ["royal-gold", "neon"].every((id) => shop.buttons[id].textContent === "3 USDT"));
     check("A6 it says a skin is a look only", /Looks only/.test(text) && /same power, aim and spin/.test(text));
     check("A7 fields the shop does not name never reach the screen",
         !text.includes("never drawn") && !text.includes("999"));
@@ -165,12 +166,12 @@ section("B. buying takes two taps");
 
     await shop.press("ocean");
     check("B3 tapping another card moves the confirm there, still nothing bought",
-        shop.buttons.ocean.textContent === "CONFIRM" && shop.buttons.midnight.textContent === "BUY" &&
+        shop.buttons.ocean.textContent === "CONFIRM" && shop.buttons.midnight.textContent === "1 USDT" &&
         !server.state.calls.some((c) => c[0] === "purchase"));
 
     t.list[t.list.length - 1].fn();
-    check("B4 when it lapses the button is BUY again",
-        shop.buttons.ocean.textContent === "BUY" && shop.confirming === null);
+    check("B4 when it lapses the button is the price pill again",
+        shop.buttons.ocean.textContent === "1 USDT" && shop.confirming === null);
 
     await shop.press("midnight");
     await shop.press("midnight");
@@ -202,7 +203,7 @@ section("C. when it cannot be bought");
     await shop.press("crimson");
     const text = allText(shop.element);
     check("C1 not enough balance: it says how much more, and nothing is marked owned",
-        /You need 0\.6 USDT more/.test(text) && shop.buttons.crimson.textContent === "BUY" &&
+        /You need 0\.6 USDT more/.test(text) && shop.buttons.crimson.textContent === "1 USDT" &&
         server.state.equipped === "classic");
 
     const lost = makeServer({ fail: "timeout" });

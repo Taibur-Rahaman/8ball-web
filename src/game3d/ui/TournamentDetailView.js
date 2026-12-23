@@ -473,6 +473,15 @@ const CSS = `
   .px.p3d-tdet *{animation:none!important;
     transition:none!important}}
 
+/* Step353 batch3 (FinalBracketP/L): subtitle line, semi-
+   ready card with PLAY right, footer prize note, labels
+   10-11px. */
+.px.p3d-tdet .p3d-tdet__subtitle{font-size:13px;color:#a9b2a2}
+.px.p3d-tdet .p3d-tdet__prematch{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.px.p3d-tdet .p3d-tdet__play{margin-left:auto;min-width:58px;min-height:44px}
+.px.p3d-tdet .p3d-tdet__label{font-size:10.5px;letter-spacing:.08em}
+.px.p3d-tdet .sec .h{font-size:11px;letter-spacing:.1em}
+
 `;
 
 function ensureStyle(doc) {
@@ -697,7 +706,10 @@ export default class TournamentDetailView {
         this.card = el("div", "p3d-over__card");
 
         const head = el("header", "pt");
-        this.backButton = el("button", "bk cut", "\u2039 Back");
+        this.backButton = el("button", "bk cut");
+        this.backButton.setAttribute("aria-label", "Back");
+        this.backButton.appendChild(
+            el("span", "bk-label", "Back"));
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             this.leave();
@@ -717,10 +729,12 @@ export default class TournamentDetailView {
         const heroWords = el("div", "c f1");
         const titleRow = el("span", "r wr");
         titleRow.append(this.titleEl, this.badgeEl);
-        heroWords.append(titleRow,
-            el("span", "t m",
-                "Lose a round and you're out. The winner of " +
-                "the final is paid the pot after the 10% fee."));
+        // Step353 batch3 header diet (FinalBracketP/L):
+        // one subtitle line replaces the stat card stack;
+        // prize figures stay server-only in the footer.
+        this.subtitleEl = el("span", "t m p3d-tdet__subtitle",
+            "Lose a round and you're out.");
+        heroWords.append(titleRow, this.subtitleEl);
         this.statsEl = el("div", "r wr p3d-tdet__stats");
         this.heroEl.append(el("span", "h go", "\u265b"),
             heroWords, this.statsEl);
@@ -1310,9 +1324,16 @@ export default class TournamentDetailView {
             `${this.tournament.maxPlayers ?? 0}`
         ));
 
-        this.statsEl.appendChild(stat(
-            "STATUS", this.tournament.status
-                ? describeStatus(this.tournament.status).label : "—"));
+        if (this.subtitleEl) {
+            const t = this.tournament;
+            this.subtitleEl.textContent =
+                `${t.name || "Knockout"} · ${t.maxPlayers ?? 0} players · ` +
+                (t.entryFeeUnits
+                    ? `entry ${formatUsdt(t.entryFeeUnits, { fixed2: true })} · `
+                    : "free · ") +
+                `prize pool ${formatUsdt(t.prizePoolUnits || 0, { fixed2: true })}`;
+        }
+        this.statsEl.style.display = "none";
 
         if (this.prizeEl) {
             this.prizeEl.replaceChildren();
@@ -1325,7 +1346,7 @@ export default class TournamentDetailView {
             // Server figures only; no fee split is computed.
             this.prizeEl.append(
                 kv("Prize pool",
-                    formatUsdt(this.tournament.prizePoolUnits || 0)),
+                    formatUsdt(this.tournament.prizePoolUnits || 0, { fixed2: true })),
                 kv("Entry",
                     this.tournament.entryFeeUnits
                         ? formatUsdt(this.tournament.entryFeeUnits)
@@ -1800,7 +1821,8 @@ export default class TournamentDetailView {
 
             const play = el(
                 "button", "b s l p3d-btn p3d-tdet__play",
-                "PLAY YOUR MATCH");
+                "PLAY");
+            play.setAttribute?.("aria-label", "Play your match");
 
             play.type = "button";
 

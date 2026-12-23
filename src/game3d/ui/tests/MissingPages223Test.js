@@ -81,7 +81,7 @@ console.log("A. daily spin is honest SOON, hourly/win-box inside");
     check("A4 every SOON action disabled",
         soon.length === 3 && soon.every((b) => b.disabled));
     check("A5 real balance shown",
-        text.includes("12.4 USDT"), text.slice(0, 300));
+        text.includes("12.40 USDT"), text.slice(0, 300));
     check("A6 branding slotUrl images",
         slots(view.element).includes("spin-wheel-face") &&
         slots(view.element).includes("spin-wheel-frame") &&
@@ -148,7 +148,7 @@ console.log("C. incoming challenge: real money maths, real actions");
         model.potUnits === 2_000_000 &&
         model.feeUnits === 200_000 &&
         model.winnerUnits === 1_800_000 &&
-        model.countdown === "8:41", JSON.stringify(model));
+        model.countdown === "08:41", JSON.stringify(model));
     check("C2 free challenge invents no prize",
         incomingModel({ id: "c2", entryFeeUnits: 0 }).winnerUnits
             === 0);
@@ -168,8 +168,8 @@ console.log("C. incoming challenge: real money maths, real actions");
     const text = allText(view.element);
     check("C4 page shows venue/ratings/money/balance/countdown",
         text.includes("Rafi_88") && text.includes("1187") &&
-        text.includes("1234") && text.includes("1.8 USDT") &&
-        text.includes("12.4 USDT") &&
+        text.includes("1234") && text.includes("1.80 USDT") &&
+        text.includes("12.40 USDT") &&
         text.includes("left to answer"), text.slice(0, 400));
     const accept = buttons(view.element).find((b) =>
         allText(b).includes("ACCEPT"));
@@ -310,12 +310,12 @@ console.log("F. Step 230 a11y: focus restore, live status, splash");
     check("F1 re-render refocuses equivalent Accept",
         accept2 !== accept1 && accept2._focused === true);
     // L2 + M1 decline failure: announced, focus returns.
-    const decline = focusable(doc, view, "Decline");
+    const decline = focusable(doc, view, "DECLINE");
     decline.focus();
     decline.click();
     await new Promise((r) => setTimeout(r, 10));
     const decline2 = buttons(view.element).find((b) =>
-        allText(b).includes("Decline"));
+        allText(b).includes("DECLINE"));
     check("F2 decline failure live-announced, focus restored",
         view.statusEl.getAttribute("aria-live") === "polite" &&
         allText(view.statusEl).includes("EXPIRED") &&

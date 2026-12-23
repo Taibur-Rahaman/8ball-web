@@ -83,10 +83,13 @@ section("A. the menu");
         /p3d-pagenav-inset/.test(css) &&
         /var\(--p3d-pagenav-clear/.test(css));
     const proto = read("../protoPage.js");
-    check("A9 design wordmark chrome, portrait brand hidden",
+    // Step353 batch 1 re-baseline: portrait top bar too
+    // (chrome.json 390x71), icon-only back, bell wired.
+    check("A9 design topbar chrome all orientations",
         proto.includes('"pbrand"') &&
-        proto.includes(".px .pbrand { display: none; }") &&
-        proto.includes('grid-template-areas: "brand . wallet"'));
+        proto.includes('"ptop"') &&
+        proto.includes("min-height: 71px") &&
+        proto.includes('"pbell"'));
 }
 
 section("B. how the app uses it");

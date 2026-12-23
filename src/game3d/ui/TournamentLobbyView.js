@@ -372,6 +372,21 @@ const CSS = `
   .px.b328-ko *{animation:none!important;
     transition:none!important}}
 
+/* Step353 batch3 (FinalKnockoutsP/L): carousel peek +
+   progress, seated panel, JOIN sticky, labels 10-11px. */
+.px.b328-ko .b328-ko__intro{font-size:13px}
+.px.b328-ko .b328-ko__carrow{display:flex;gap:10px;align-items:stretch}
+.px.b328-ko .b328-ko__carrow>.p3d-tour__card--featured{flex:1 1 auto;min-width:0}
+.px.b328-ko .b328-ko__peek{flex:0 0 44px;border-radius:18px;border:1px solid #283528;background:linear-gradient(180deg,#1a2417,#0d120d);color:#a9b2a2;font:800 11px var(--fc);writing-mode:vertical-rl;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.px.b328-ko .b328-ko__nav{display:flex;align-items:center;gap:12px;justify-content:center;padding:8px 0}
+.px.b328-ko .b328-ko__arrow{width:44px;height:44px;border-radius:50%;border:1px solid #283528;background:#141b11;color:#eef1e8;font-size:22px;cursor:pointer}
+.px.b328-ko .b328-ko__dots{display:flex;gap:6px}
+.px.b328-ko .b328-ko__dots i{width:22px;height:4px;border-radius:2px;background:rgba(237,239,232,.18)}
+.px.b328-ko .b328-ko__dots i.on{background:#c6ff5a}
+.px.b328-ko .p3d-tour__label{font-size:10.5px;letter-spacing:.08em}
+.px.b328-ko .p3d-tour__actions{position:sticky;bottom:12px}
+.px.b328-ko .p3d-tour__join{min-height:52px;flex:1 1 auto}
+
 `;
 
 function ensureStyle(doc) {
@@ -574,7 +589,10 @@ export default class TournamentLobbyView {
         this.card = el("div", "p3d-over__card");
 
         const head = el("header", "pt");
-        this.backButton = el("button", "bk cut", "\u2039 Back");
+        this.backButton = el("button", "bk cut");
+        this.backButton.setAttribute("aria-label", "Back");
+        this.backButton.appendChild(
+            el("span", "bk-label", "Back"));
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
@@ -600,11 +618,10 @@ export default class TournamentLobbyView {
 
         const body = el("div", "pbd");
         body.append(
-            el("div", "t sm m",
-                "Knockout brackets. Seats show only paid " +
-                "players; an unfilled knockout refunds " +
-                "every entry in full. Leave before it starts " +
-                "and your whole entry comes back."),
+            el("div", "t sm m b328-ko__intro",
+                "Win every round to take the prize pool. " +
+                "Seats show only paid players; an unfilled " +
+                "knockout refunds every entry in full."),
             this.status, this.koTabsEl, this.koLayoutEl);
         this.card.append(head, body);
         this.element.appendChild(this.card);
@@ -819,8 +836,29 @@ export default class TournamentLobbyView {
         const featured = inSize[this._koIndex] || null;
         this._renderKoTabs();
         if (featured) {
-            this.featuredEl.appendChild(
-                this._buildCard(featured, true));
+            // Step353 batch3 carousel: featured card + peek
+            // of the next real knockout in this size, arrows
+            // and progress (design carousel + MY BRACKET in
+            // tabs). Prize pool stays the server figure -
+            // no winner-gets is invented.
+            const row = el("div", "b328-ko__carrow");
+            row.appendChild(this._buildCard(featured, true));
+            if (inSize.length > 1) {
+                const next = inSize[
+                    (this._koIndex + 1) % inSize.length];
+                const peek = el("button", "b328-ko__peek",
+                    next.name || "Knockout");
+                peek.type = "button";
+                peek.setAttribute?.("aria-label",
+                    `Next: ${next.name || "knockout"}`);
+                peek.addEventListener("click", () => {
+                    this._koIndex =
+                        (this._koIndex + 1) % inSize.length;
+                    this._render();
+                });
+                row.appendChild(peek);
+            }
+            this.featuredEl.appendChild(row);
             if (inSize.length > 1) {
                 this.featuredEl.appendChild(
                     this._koNav(inSize.length));
@@ -1015,19 +1053,19 @@ export default class TournamentLobbyView {
         meta.appendChild(cell(
             "ENTRY",
             tournament.entryFeeUnits
-                ? formatUsdt(tournament.entryFeeUnits)
+                ? formatUsdt(tournament.entryFeeUnits, { fixed2: true })
                 : "FREE"
         ));
 
         meta.appendChild(cell(
             "PRIZE POOL",
-            formatUsdt(tournament.prizePoolUnits || 0),
+            formatUsdt(tournament.prizePoolUnits || 0, { fixed2: true }),
             true
         ));
 
         meta.appendChild(cell(
             "SEATED",
-            `${tournament.registeredPlayers ?? 0} / ` +
+            `${tournament.registeredPlayers ?? 0} of ` +
             `${tournament.maxPlayers ?? 0}`
         ));
 

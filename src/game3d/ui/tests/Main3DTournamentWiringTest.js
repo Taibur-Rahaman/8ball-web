@@ -933,7 +933,7 @@ section("L. the session proves it end to end");
     }
 
     const buttons = allText(view.element)
-        .split("PLAY YOUR MATCH").length - 1;
+        .split("PLAY").length - 1;
 
     check("L7 repeated renders leave exactly one PLAY button",
         buttons === 1, `found ${buttons}`);

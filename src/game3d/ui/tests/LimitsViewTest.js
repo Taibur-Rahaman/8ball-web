@@ -155,7 +155,7 @@ section("A. no limit yet");
         allText(view.element).slice(0, 200));
 
     check("A3 SAVE waits for an amount",
-        view.saveButton.disabled === true && view.saveButton.textContent === "ENTER AN AMOUNT");
+        view.saveButton.disabled === true && view.saveButton.textContent === "SAVE" && view.saveNoteEl.textContent === "ENTER AN AMOUNT");
 
     for (const bad of ["abc", "0", "0.5", "1000001", "-5"]) {
         type(view, bad);
@@ -164,8 +164,8 @@ section("A. no limit yet");
     }
 
     type(view, "50");
-    check("A5 50 USDT: SET LIMIT", view.saveButton.disabled === false &&
-        view.saveButton.textContent === "SET LIMIT");
+    check("A5 50 USDT: SAVE + SET LIMIT note", view.saveButton.disabled === false &&
+        view.saveButton.textContent === "SAVE" && view.saveNoteEl.textContent === "SET LIMIT");
 
     view.saveButton.click();
     await Promise.resolve(); await new Promise((r) => setTimeout(r, 0));
@@ -176,7 +176,7 @@ section("A. no limit yet");
         message(view) === "Saved. Your limit is 50 USDT a day, from now.", message(view));
     check("A8 the day's usage is drawn from the server's figures",
         one(view.element, "p3d-limits__used").textContent ===
-            "Deposited today: 0 USDT of 50 USDT · 50 USDT left",
+            "0 of 50 USDT deposited today. A deposit that would pass the limit is refused.",
         one(view.element, "p3d-limits__used").textContent);
 }
 
@@ -192,17 +192,17 @@ section("B. lowering, raising, keeping, removing");
     check("B1 an existing limit fills the form and shows what is left",
         view.inputEl.value === "50" &&
         one(view.element, "p3d-limits__used").textContent ===
-            "Deposited today: 30 USDT of 50 USDT · 20 USDT left" &&
+            "30 of 50 USDT deposited today. A deposit that would pass the limit is refused." &&
         one(view.element, "p3d-limits__fill").style.width === "60%");
 
     check("B2 restating it is not a change", view.saveButton.disabled === true &&
-        view.saveButton.textContent === "THIS IS YOUR LIMIT");
+        view.saveButton.textContent === "SAVE" && view.saveNoteEl.textContent === "THIS IS YOUR LIMIT");
 
     type(view, "40");
-    check("B3 lower: applies now", view.saveButton.textContent === "SAVE · APPLIES NOW");
+    check("B3 lower: applies now", view.saveNoteEl.textContent === "APPLIES NOW");
     type(view, "80");
     check("B4 higher: applies in 24 hours",
-        view.saveButton.textContent === "SAVE · APPLIES IN 24 HOURS");
+        view.saveNoteEl.textContent === "APPLIES IN 24 HOURS");
 
     view.saveButton.click();
     await new Promise((r) => setTimeout(r, 0));
@@ -226,14 +226,14 @@ section("B. lowering, raising, keeping, removing");
     pick(view, "WEEK");
     type(view, "50");
     check("B8 the same amount over a longer period applies now",
-        view.saveButton.textContent === "SAVE · APPLIES NOW");
+        view.saveNoteEl.textContent === "APPLIES NOW");
     view.saveButton.click();
     await new Promise((r) => setTimeout(r, 0));
 
     pick(view, "DAY");
     type(view, "10");
     check("B9 a shorter period waits, even for less",
-        view.saveButton.textContent === "SAVE · APPLIES IN 24 HOURS");
+        view.saveNoteEl.textContent === "APPLIES IN 24 HOURS");
 
     view.removeButton.click();
     await new Promise((r) => setTimeout(r, 0));
@@ -296,7 +296,7 @@ section("D. honest wording");
     // lead line first, real fixed 30-minute truth kept.
     check("D2 and says what the time check is",
         /A reminder of how long you've been playing, between matches/.test(text) &&
-        /every 30 minutes/.test(text));
+        /Every 30 min/.test(text));
     check("D3 no promise it cannot keep",
         !/guarantee|protects you|safe from|cannot lose/i.test(text));
 }

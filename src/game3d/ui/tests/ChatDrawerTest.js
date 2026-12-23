@@ -144,8 +144,9 @@ check("D9 tap-to-join calls join once",
     calls.filter((c) => c[0] === "join").length === 1);
 
 // E profile card actions
-check("E1 actions are CHALLENGE/ADD/WATCH/BLOCK",
-    profileCardActions({ username: "Rafi" }).join() === "challenge,add,watch,block");
+check("E1 actions are CHALLENGE/ADD/MUTE/WATCH/BLOCK/REPORT",
+    profileCardActions({ username: "Rafi" }).join() ===
+        "challenge,add,mute,watch,block,report");
 drawer.open("world");
 check("E2 name tap opens card",
     drawer.openProfileCard({ username: "Rafi" }) &&
@@ -173,10 +174,11 @@ drawer.open("world");
     });
     const nameBtn = findByClass(node, "p3d-chat__name")[0];
     nameBtn.click();
-    check("E6 name tap passes rating + message to card",
+    check("E6 name tap passes rating + tapped message to card",
         drawer.profileName.textContent === "Rafi" &&
         drawer.profileMeta.textContent.includes("Rating 1,450") &&
-        drawer.profileMeta.textContent.includes("good game"));
+        drawer.profileQuoteBody.textContent.includes("good game") &&
+        drawer.profileReport.style.display !== "none");
 }
 
 drawer.setLobbyVisible(false);

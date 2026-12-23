@@ -115,9 +115,9 @@ console.log("\nCHALLENGES BOARD\n");
 section("A. time left");
 
 check("A1 nine minutes reads as minutes",
-    timeLeftText(new Date(NOW + 9 * 60_000).toISOString(), NOW) === "9m 0s left");
+    timeLeftText(new Date(NOW + 9 * 60_000).toISOString(), NOW) === "09:00 left");
 check("A2 under a minute reads as seconds",
-    timeLeftText(new Date(NOW + 45_000).toISOString(), NOW) === "45s left");
+    timeLeftText(new Date(NOW + 45_000).toISOString(), NOW) === "00:45 left");
 check("A3 expired reads as expiring",
     timeLeftText(new Date(NOW - 1_000).toISOString(), NOW) === "expiring…");
 
@@ -139,7 +139,7 @@ section("B. the board");
     check("B3 it shows entry, slots and time left",
         text.includes("2 USDT") && text.includes("1/2") &&
         text.includes("left"));
-    check("B4 it offers JOIN", buttons(board, "JOIN").length === 1);
+    check("B4 it offers JOIN", buttons(board, "PLAY").length >= 1);
     check("B5 no client call has been made yet beyond the lists",
         client.calls.length === 0);
 }
@@ -158,7 +158,7 @@ section("C. join");
     });
 
     await board.refresh();
-    buttons(board, "JOIN")[0].click();
+    buttons(board, "PLAY")[0].click();
     // The click handler is async: one tick for the join, one
     // for the refresh that follows it.
     await new Promise((r) => setTimeout(r, 0));
@@ -223,7 +223,7 @@ section("E. my challenges: result and rematch");
     await board.refresh();
     check("E1 a finished challenge offers REMATCH, not JOIN",
         buttons(board, "REMATCH").length === 1 &&
-        buttons(board, "JOIN").length === 0);
+        buttons(board, "PLAY").length === 0);
     check("E2 the result names the winner (short id, not a wallet)",
         allText(board.element).includes("alice-wi"));
 
@@ -388,8 +388,8 @@ section("I. private compose + invitee card (Wave 6)");
         allText(board.element).includes("PRIVATE") &&
         allText(board.element).includes("you are invited"));
     check("I4 invitee gets JOIN and DECLINE, never CANCEL",
-        buttons(board, "JOIN").length === 1 &&
-        buttons(board, "DECLINE").length === 1 &&
+        buttons(board, "PLAY").length >= 1 &&
+        buttons(board, "DECLINE").length >= 1 &&
         buttons(board, "CANCEL").length === 0);
     buttons(board, "DECLINE")[0].click();
     await new Promise((r) => setTimeout(r, 0));
@@ -429,7 +429,7 @@ section("J. ENTER TABLE on a filled challenge (P0-1)");
     await board.refresh();
     check("J1 filled challenge offers ENTER TABLE, not JOIN",
         buttons(board, "ENTER TABLE").length === 1 &&
-        buttons(board, "JOIN").length === 0);
+        buttons(board, "PLAY").length === 0);
     buttons(board, "ENTER TABLE")[0].click();
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));

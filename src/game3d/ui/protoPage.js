@@ -160,35 +160,73 @@ const SUPPLEMENT_CSS = `
     border: 1px solid var(--ln); border-radius: 999px;
     background: rgba(237,239,232,.05); flex: none; }
 .px .in { min-height: 41px; }
-/* Step 328 Batch B (desktop/landscape chrome): Final*
-   artboards draw a top bar (8BALLX wordmark + gold
-   balance pill) with back+title on the row below
-   (title y~80-92); local had back+title at y~13-34 and
-   no wordmark. Landscape/wide (.px not .P) now gets the
-   two-row chrome; portrait phone (.P) is byte-for-byte
-   the old single row (brand hidden). No bell: no
-   notifications destination is wired into protoPage,
-   so a bell would be a dead control. */
-.px .pbrand { display: none; }
-.px:not(.P) .pt { display: grid; align-items: center;
-    column-gap: 1em; row-gap: .2em;
-    grid-template-columns: auto 1fr auto;
-    grid-template-areas: "brand . wallet"
-        "back title tabs";
-    padding-top: .7em; padding-bottom: .7em; }
-.px:not(.P) .pbrand { display: flex; grid-area: brand;
-    font: italic 900 2em/1 var(--fc); letter-spacing: .04em;
-    color: var(--tx); }
-.px:not(.P) .pbrand-x { color: var(--li); }
-.px:not(.P) .pt .bk { grid-area: back; justify-self: start; }
-.px:not(.P) .pt > .h { grid-area: title; min-width: 0; }
-.px:not(.P) .pt .tb { grid-area: tabs; justify-self: end; }
-.px:not(.P) .pt .wm { grid-area: wallet; justify-self: end; }
-.px:not(.P) .pt .tg { grid-area: title; justify-self: end; }
-.px:not(.P) .pt .f1 { display: none; }
-/* Wallet pill reads as the design gold balance pill. */
-.px .pt .wm { border-color: rgba(247,210,80,.5);
-    background: linear-gradient(180deg,#1A1608,#0D120D); }
+/* Step 353 batch 1 (systemic chrome): claude-139
+   chrome.json/geometry draw the SAME two-row chrome in
+   every orientation - top bar (8BALLX + gold balance
+   pill + bell; P 390x71, L 844x54) then icon-only back
+   (P 46x46 @16,85, L 38x38 @14,54) + title (P 28px
+   @74,91, L 24px @62,61). Portrait previously had no
+   top bar at all (title dy -51..-78 on most pages) and
+   a labelled BACK pill pushing the title right. Sizes
+   are px, not em: the proto fit scale shrinks/grows
+   em chrome away from the artboard rects. Pages whose
+   artboard has no top bar (Terms, Install) pass
+   topBar:false and keep the title row only. */
+.px .pt { display: flex; flex-direction: column;
+    align-items: stretch; gap: 0; padding: 0;
+    min-height: 0; }
+.px .ptop { display: flex; align-items: center;
+    gap: 10px; padding: 14px 16px 11px; min-height: 71px;
+    box-sizing: border-box; }
+.px .pbrand { display: flex; flex: none;
+    font: italic 800 24px/1.2 var(--fc);
+    letter-spacing: .02em; color: var(--tx); }
+.px .pbrand-x { color: var(--li); }
+.px .ptop .f1 { flex: 1 1 auto; min-width: 0; }
+.px.P .pt .wm { display: flex; }
+.px .pt .wm { display: flex; align-items: center;
+    min-height: 46px; height: 46px; padding: 0 15px;
+    border: 1px solid #5A4C16; border-radius: 22px;
+    background: #1A1608; flex: none; }
+.px .pt .wm .am { font: 700 15px/1 var(--fb);
+    color: var(--go); }
+.px .pt .wm .am .i { --s: 20px; width: 20px;
+    height: 20px; }
+.px .pbell { width: 46px; height: 46px; flex: none;
+    display: grid; place-items: center;
+    border: 1px solid var(--ln); border-radius: 12px;
+    background: rgba(237,239,232,.04); color: var(--tx);
+    cursor: pointer; }
+.px .pbell svg { width: 22px; height: 22px; }
+.px .ptitle { display: flex; align-items: center;
+    gap: 12px; padding: 14px 16px 10px; min-height: 70px;
+    box-sizing: border-box; }
+.px .ptitle > .h { font-size: 28px; line-height: 1.21;
+    min-width: 0; }
+.px .ptitle .tb { margin-left: auto; }
+.px .ptitle .tg { margin-left: auto; }
+/* Icon-only back: label stays for assistive tech and
+   textContent pins, never painted. */
+.px .bk { width: 46px; height: 46px; min-height: 46px;
+    padding: 0; display: grid; place-items: center;
+    border: 1px solid var(--ln); border-radius: 12px;
+    background: rgba(237,239,232,.04); color: var(--tx);
+    flex: none; }
+.px .bk svg { width: 22px; height: 22px; }
+.px .bk-label, .px .bk-sr { position: absolute;
+    width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; }
+/* Landscape phone: design top bar 54, back 38, title 24. */
+@media (orientation: landscape) and (max-height: 560px) {
+    .px .ptop { min-height: 54px; padding: 4px 14px; }
+    .px .pbrand { font-size: 23px; }
+    .px .pt .wm { min-height: 44px; height: 44px; }
+    .px .pbell { width: 44px; height: 44px; }
+    .px .ptitle { min-height: 48px; padding: 0 14px 8px; }
+    .px .ptitle > .h { font-size: 24px; line-height: 1; }
+    .px .bk { width: 38px; height: 38px;
+        min-height: 38px; }
+}
 /* Rounded green surfaces where the port stayed square
    grey (rows/stat boxes/notes/inputs; audit #2). */
 .px .note { border-radius: 1.2em; }
@@ -202,15 +240,17 @@ const SUPPLEMENT_CSS = `
 .px .tier .no { border-radius: .8em .8em 0 0; }
 .px .sw { background: #20291A; }
 .px .sw.on { background: #4F7D12; }
-/* Wide scaffolding (audit #3): past 1100px the page
-   column caps and centres instead of stretching rows
-   to ~1300px; header and body share the same inset so
-   chrome aligns with content. Landscape phone (844)
-   is untouched - it already matches the design box. */
+/* Step 353 batch 1 wide: the old 1100px centred shell
+   was the single biggest cause of the narrow desktop
+   look in Sir's video (57-80% content width at
+   1366/1920). Chrome and body now span the viewport
+   with a viewport-scaled inset; grids inside stretch
+   (per-view wide rules). Landscape phone untouched. */
 @media (min-width: 1100px) {
-    .px:not(.P) .pt, .px:not(.P) .pbd {
-        padding-left: max(1.4em, calc((100% - 1100px) / 2));
-        padding-right: max(1.4em, calc((100% - 1100px) / 2)); }
+    .px:not(.P) .ptop, .px:not(.P) .ptitle,
+    .px:not(.P) .pbd {
+        padding-left: clamp(16px, 3vw, 48px);
+        padding-right: clamp(16px, 3vw, 48px); }
     .px:not(.P) .pbd .two { gap: 1.6em; }
 }
 /* CTA clearance: the scrolling body keeps room below
@@ -452,8 +492,13 @@ export function fmtNum(value) {
  *   panel shared by every tab (aria-controls points at the
  *   one panel id) instead of one panel per tab
  * @param {Function} [options.onBack]
- * @param {string} [options.backLabel] - visible back text
+ * @param {string} [options.backLabel] - back accessible
+ *   name (the control is icon-only, Step 353)
  * @param {Function} [options.onWallet] - wallet pill tap
+ * @param {Function} [options.onNotifications] - bell tap;
+ *   no handler, no bell (never a dead control)
+ * @param {boolean} [options.topBar] - false only where
+ *   chrome.json draws none (Terms, Install)
  * @returns {{root, body, backButton, tabEls, setTab,
  *   setBalances, walletButton}}
  */
@@ -466,6 +511,8 @@ export function protoPage(doc, options = {}) {
         onBack = null,
         backLabel = "Back",
         onWallet = null,
+        onNotifications = null,
+        topBar = true,
         demo = false,
         singlePanel = false
     } = options;
@@ -475,35 +522,33 @@ export function protoPage(doc, options = {}) {
 
     const head = pel(doc, "header", "pt");
 
-    // Step 328 Batch B: design chrome wordmark (Final*
-    // artboards: 8BALLX + balance pill top bar, title row
-    // below). Shown only in the landscape/wide two-row
-    // chrome (supplement CSS); portrait keeps the single
-    // back+title row. Plain text, not a button: no home
-    // destination is wired into protoPage, and a dead
-    // tappable logo would be a lie. Branding slots (admin
-    // logo art) still own Home; this is the text wordmark
-    // the design draws on sub-pages.
+    // Step 353 batch 1: design top bar row (brand +
+    // balance pill + bell) over the back+title row, in
+    // portrait too. Brand is plain text, not a button:
+    // no home destination is wired into protoPage, and a
+    // dead tappable logo would be a lie.
+    const topRow = pel(doc, "div", "ptop");
     const brand = pel(doc, "span", "pbrand");
     brand.setAttribute("aria-hidden", "true");
     brand.append(pel(doc, "span", null, "8BALL"),
         pel(doc, "span", "pbrand-x", "X"));
-    head.appendChild(brand);
+    topRow.append(brand, pel(doc, "span", "f1"));
 
+    const titleRow = pel(doc, "div", "ptitle");
     const backButton = pel(doc, "button", "bk cut");
     backButton.type = "button";
     backButton.append(svgIcon(doc, "back"),
-        pel(doc, "span", null, backLabel));
+        pel(doc, "span", "bk-label", backLabel));
     backButton.setAttribute("aria-label", backLabel);
     if (onBack) backButton.addEventListener("click", onBack);
     else backButton.disabled = true;
-    head.appendChild(backButton);
+    titleRow.appendChild(backButton);
 
-    head.appendChild(pel(doc, "h1", "h", title));
+    titleRow.appendChild(pel(doc, "h1", "h", title));
     // Step 223b: no unconditional Demo text. The tag shows
     // only when the caller passes the server's demo rail.
     const demoEl = demoTag(doc);
-    if (demo === true) head.appendChild(demoEl);
+    if (demo === true) titleRow.appendChild(demoEl);
 
     // Tabs live in the header on wide screens and in the .pst
     // strip on portrait - the prototype renders both copies.
@@ -547,9 +592,7 @@ export function protoPage(doc, options = {}) {
     };
 
     const headTabs = makeTabs();
-    if (headTabs) head.appendChild(headTabs);
-
-    head.appendChild(pel(doc, "span", "f1"));
+    if (headTabs) titleRow.appendChild(headTabs);
 
     // Wallet pill, top-right: USDT + Coins, the server's text.
     // No wallet destination (e.g. the wallet page itself):
@@ -578,8 +621,31 @@ export function protoPage(doc, options = {}) {
     if (onWallet) {
         walletButton.addEventListener("click", onWallet);
     }
-    head.appendChild(walletButton);
+    topRow.appendChild(walletButton);
 
+    // Bell -> Notifications (design top bar). Only with a
+    // real destination wired by the caller.
+    let bellButton = null;
+    if (typeof onNotifications === "function") {
+        bellButton = pel(doc, "button", "pbell");
+        bellButton.type = "button";
+        bellButton.setAttribute("aria-label",
+            "Notifications");
+        bellButton.innerHTML =
+            '<svg aria-hidden="true" viewBox="0 0 24 24" ' +
+            'fill="none" stroke="currentColor" ' +
+            'stroke-width="1.8" stroke-linecap="round" ' +
+            'stroke-linejoin="round"><path d="M18 8.5a6 6 ' +
+            '0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 ' +
+            '18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>' +
+            "</svg>";
+        bellButton.addEventListener("click",
+            onNotifications);
+        topRow.appendChild(bellButton);
+    }
+
+    if (topBar !== false) head.appendChild(topRow);
+    head.appendChild(titleRow);
     root.appendChild(head);
 
     const stripTabs = makeTabs();
@@ -597,6 +663,7 @@ export function protoPage(doc, options = {}) {
         body,
         head,
         brand,
+        bellButton,
         backButton,
         walletButton,
         usdtText,
@@ -606,7 +673,7 @@ export function protoPage(doc, options = {}) {
         demoEl,
         setDemo(on) {
             if (on === true && !demoEl.parentNode) {
-                head.appendChild(demoEl);
+                titleRow.appendChild(demoEl);
             } else if (on !== true && demoEl.parentNode) {
                 demoEl.parentNode.removeChild(demoEl);
             }

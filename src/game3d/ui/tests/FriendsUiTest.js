@@ -546,7 +546,7 @@ section("G. challenge a friend (2026-12-14)");
     const view = new FriendsView({
         friendsClient: client,
         document: makeDocument(),
-        onChallenge: (friend) => challenged.push(friend)
+        onChallenge: (friend, mode) => challenged.push([friend, mode])
     });
     await view.refresh();
 
@@ -558,9 +558,19 @@ section("G. challenge a friend (2026-12-14)");
 
     const callsBefore = client.calls.length;
     challengeButtons[0].click();
-    check("G2 a tap hands the friend to the shell, sends nothing",
+    check("G2 CHALLENGE expands FRIENDLY/FOR USDT, sends nothing",
+        challenged.length === 0 &&
+        buttons(view.element).some((b) =>
+            b.className.includes("split-friendly")) &&
+        buttons(view.element).some((b) =>
+            b.className.includes("split-usdt")) &&
+        client.calls.length === callsBefore);
+    buttons(view.element)
+        .find((b) => b.className.includes("split-friendly")).click();
+    check("G2b FRIENDLY hands friend + PRACTICE to the shell",
         challenged.length === 1 &&
-        challenged[0].username === "OnlineOlly" &&
+        challenged[0][0].username === "OnlineOlly" &&
+        challenged[0][1].category === "PRACTICE" &&
         client.calls.length === callsBefore);
 
     // Wave13-C: arriving from the result screen explains the
@@ -626,7 +636,8 @@ section("H. FinalFriends sections (Step214 reconcile)");
         text.includes("LIVE NOW") &&
         text.includes("LiveLena") &&
         text.includes("In a match now") &&
-        text.includes("FRIENDS \u00b7 1 IN THE APP") &&
+        text.includes("FRIENDS \u00b7 0 IN THE APP") &&
+        text.split("LiveLena").length === 2 &&
         text.includes("YOUR GAMES WITH FRIENDS") &&
         text.includes("Lost to QuietQuinn") &&
         !text.includes("Str###"));

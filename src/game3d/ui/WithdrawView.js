@@ -146,6 +146,45 @@ const CSS = `
     grid-column:1 / -1; }
 }
 
+/* Step353 batch5 (FinalWithdrawP/L): inset 16, explicit
+   401+401 columns (amount/send-to left, summary/status
+   right, REVIEW pinned right), MAX 50x44 in amount row,
+   summary rows design pitch. */
+.px .p3d-withdraw { max-width:none; padding:2px 2px 12px;
+  background:transparent; border-radius:0; }
+.px .p3d-withdraw__cols { display:flex;
+  flex-direction:column; gap:12px; }
+.px .p3d-withdraw__col { display:flex;
+  flex-direction:column; gap:12px; min-width:0; }
+.px .p3d-withdraw__max { flex:none; width:50px;
+  min-height:44px; border-radius:11px; }
+.px .p3d-withdraw__chips {
+  grid-template-columns:repeat(3,minmax(0,1fr)); }
+.px .p3d-withdraw__row { min-height:31px; padding:6px 0;
+  align-items:center; box-sizing:border-box; }
+@media (min-width:700px) {
+  .px .p3d-withdraw__locked { display:block; }
+  .px .p3d-withdraw__cols { display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px; align-items:start; }
+  .px .p3d-withdraw__pinned.b.l.w { width:calc(50% - 9px);
+    align-self:flex-end; box-sizing:border-box; }
+}
+
+/* Step353 batch7 confirm sheet (FinalWithdrawConfirm /
+   FinalBreakConfirm): bottom sheet P, centred L. */
+.p3d-sheet{position:fixed;inset:0;z-index:220;display:flex;align-items:flex-end;justify-content:center;background:rgba(2,3,2,.72);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.p3d-sheet__card{width:min(430px,100%);max-height:calc(100dvh - 96px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:20px 18px calc(16px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0;border:1px solid #283528;background:linear-gradient(180deg,#141b11,#0d120d);color:#EEF1E8;box-sizing:border-box}
+.p3d-sheet__title{margin:0;font:italic 800 24px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.p3d-sheet__sub{margin:0;font-size:13px;color:#A9B2A2}
+.p3d-sheet__row{display:flex;justify-content:space-between;gap:14px;min-height:32px;align-items:center;font-size:14px;border-bottom:1px solid #222e22}
+.p3d-sheet__row b{text-align:right;overflow-wrap:anywhere}
+.p3d-sheet__note{margin:0;padding:10px 12px;border-left:2px solid #F7D250;background:rgba(247,210,80,.07);font-size:13px;line-height:1.45;color:#e9dfb8}
+.p3d-sheet__confirm{min-height:50px;border-radius:14px;border:0;background:#C6FF5A;color:#0B0F05;font:800 16px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.p3d-sheet__confirm[disabled]{opacity:.45;cursor:not-allowed}
+.p3d-sheet__back{min-height:46px;border-radius:14px;border:1px solid #283528;background:transparent;color:#EEF1E8;font:700 14px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+@media (orientation:landscape) and (max-height:560px){.p3d-sheet{align-items:center}.p3d-sheet__card{border-radius:20px;max-height:94dvh}}
+
 `;
 
 /** What each server state means to a player. Never "sent" before PAID. */
@@ -487,11 +526,15 @@ export default class WithdrawView {
         amtInput.setAttribute("aria-label",
             "Amount in USDT");
         off(amtInput);
+        const maxChip = off(el("button",
+            "p3d-withdraw__chip p3d-withdraw__max", "MAX"));
+        maxChip.type = "button";
         amtField.append(amtInput,
-            el("span", "lb p3d-withdraw__unit", "USDT"));
+            el("span", "lb p3d-withdraw__unit", "USDT"),
+            maxChip);
         add(amtField);
         const chips = el("div", "p3d-withdraw__chips");
-        for (const v of [5, 10, 20, "MAX"]) {
+        for (const v of [5, 10, 20]) {
             const chip = off(el("button", "p3d-withdraw__chip" +
                 (v === 10 ? " p3d-withdraw__chip--on" : ""), `${v}`));
             chip.type = "button";
@@ -554,17 +597,32 @@ export default class WithdrawView {
         add(el("p", "t sm m p3d-withdraw__note",
             "You can cancel while it is under review. The money " +
             "goes straight back."));
+        // Step353 batch5: explicit columns (see CSS).
+        const cols = el("div", "p3d-withdraw__cols");
+        const leftCol = el("div", "p3d-withdraw__col");
+        const rightCol = el("div", "p3d-withdraw__col");
+        [...locked.children].forEach((node, i) => {
+            (i <= 7 ? leftCol : rightCol).appendChild(node);
+        });
+        cols.append(leftCol, rightCol);
+        locked.appendChild(cols);
         root.appendChild(locked);
 
         // Step340: design REVIEW WITHDRAWAL pinned 14px
         // above the bottom; while payouts are OFF it reads
         // SOON and stays disabled.
-        const submit = off(el("button",
+        const submit = el("button",
             "b l w p3d-withdraw__primary p3d-withdraw__pinned",
-            "Review withdrawal \u00b7 SOON"));
+            "Review withdrawal \u00b7 SOON");
         submit.type = "button";
         submit.setAttribute("data-surface",
             "withdraw-review-soon");
+        // Step353 batch7: Review opens the confirm sheet
+        // as an honest SOON preview - payouts are OFF, the
+        // confirm inside stays disabled, nothing is sent
+        // and no rail/address/fee is promised.
+        submit.addEventListener("click", () =>
+            this._openConfirmSheet());
         root.appendChild(submit);
 
         const back = el("button", "b q p3d-withdraw__secondary",
@@ -574,10 +632,63 @@ export default class WithdrawView {
         root.appendChild(back);
     }
 
+    _openConfirmSheet() {
+        if (!this.element || this._sheetEl) return;
+        const el = (t, c, x) => this._el(t, c, x);
+        const sheet = el("div", "p3d-sheet p3d-withdraw__sheet");
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        sheet.setAttribute("aria-label",
+            "Send this withdrawal?");
+        const card = el("div", "p3d-sheet__card");
+        card.append(
+            el("h3", "p3d-sheet__title",
+                "Send this withdrawal?"),
+            el("p", "p3d-sheet__sub",
+                "Nothing is sent until you confirm here."));
+        for (const [k, v] of [
+            ["You withdraw", "10.00 USDT"],
+            ["Network", "Not open yet"],
+            ["To", "No address saved"],
+            ["Network fee", "Shown before you confirm"],
+            ["You receive", "Shown before you confirm"]
+        ]) {
+            const row = el("div", "p3d-sheet__row");
+            row.append(el("span", null, k),
+                el("b", null, v));
+            card.appendChild(row);
+        }
+        card.appendChild(el("p", "p3d-sheet__note",
+            "Payouts are off, so this cannot be confirmed " +
+            "yet. Read the address once more when it opens: " +
+            "a withdrawal sent to a wrong address or " +
+            "network can\u2019t be recovered. A person may " +
+            "check it before it\u2019s sent."));
+        const confirm = el("button", "p3d-sheet__confirm",
+            "Confirm withdrawal \u00b7 SOON");
+        confirm.type = "button";
+        confirm.disabled = true;
+        confirm.setAttribute("aria-disabled", "true");
+        confirm.setAttribute("data-surface",
+            "withdraw-confirm-soon");
+        const back = el("button", "p3d-sheet__back",
+            "Go back and edit");
+        back.type = "button";
+        back.addEventListener("click", () => {
+            sheet.remove?.();
+            this._sheetEl = null;
+        });
+        card.append(confirm, back);
+        sheet.appendChild(card);
+        this.element.appendChild(sheet);
+        this._sheetEl = sheet;
+    }
+
     destroy() {
         if (this.element && this.element.parentNode) {
             this.element.parentNode.removeChild(this.element);
         }
         this.element = null;
+        this._sheetEl = null;
     }
 }

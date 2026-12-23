@@ -33,15 +33,15 @@ function check(label, ok, detail = "") {
 }
 
 console.log("A. season reward labels");
-check("A1 every tier reward reads in human words",
+check("A1 every tier reward reads in human words, no coin denomination (Step353 batch5)",
     rewardText({ coins: 500, cueSkin: null, frame: "frame-bronze" }) ===
-        "500 Coins · Bronze profile frame" &&
+        "Bronze profile frame" &&
     rewardText({ coins: 1000, cueSkin: "midnight", frame: "frame-silver" }) ===
-        "1000 Coins · Midnight cue skin · Silver profile frame" &&
+        "Midnight cue skin · Silver profile frame" &&
     rewardText({ coins: 2500, cueSkin: "royal-gold", frame: "frame-gold" }) ===
-        "2500 Coins · Royal Gold cue skin · Gold profile frame" &&
+        "Royal Gold cue skin · Gold profile frame" &&
     rewardText({ coins: 5000, cueSkin: "neon", frame: "frame-diamond" }) ===
-        "5000 Coins · Neon Pulse cue skin · Diamond profile frame");
+        "Neon Pulse cue skin · Diamond profile frame");
 check("A2 no raw cosmetic id survives, even an unknown one",
     !/frame-|royal-gold|future-skin/.test(
         rewardText({ coins: 1, cueSkin: "future-skin", frame: "frame-x" })));
@@ -182,15 +182,21 @@ console.log("D. friends CHALLENGE / LIVE · WATCH");
         text.includes("LIVE NOW") &&
         text.includes("In a match now") &&
         byLabel("WATCH").length === 1);
+    // Step353 batch4: playing friend deduped to LIVE NOW
+    // only, so CHALLENGE rows are the two non-playing.
     check("D2 non-playing friends show CHALLENGE (one per friend row)",
-        byLabel("CHALLENGE").length === 3);
+        byLabel("CHALLENGE").length === 2);
     byLabel("WATCH")[0].click();
     check("D3 WATCH tap hands the playing friend on",
         watched.join() === "playing-1");
-    // Playing friend is listed first, so CHALLENGE order is
-    // LiveLena, IdleIvan, OfflineOmar.
-    byLabel("CHALLENGE")[1].click();
-    check("D4 CHALLENGE tap hands that non-playing friend on",
+    // CHALLENGE expands the FRIENDLY/FOR USDT split first;
+    // FRIENDLY hands the friend on as private PRACTICE.
+    byLabel("CHALLENGE")[0].click();
+    buttons.length = 0;
+    walk(view.element);
+    buttons.find((b) =>
+        b.className.includes("split-friendly")).click();
+    check("D4 CHALLENGE+FRIENDLY hands that non-playing friend on",
         challenged.join() === "idle-1");
 }
 

@@ -331,6 +331,29 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .px.p3d-replays .p3d-replays__card { animation:none; }
   .px.p3d-replays .p3d-btn { transition:none; } }
+/* Step 353 batch 1: icon-only back (46x46), wide card. */
+.px.p3d-replays .p3d-replays__backbtn { width:46px;
+  height:46px; min-height:46px; padding:0; flex:none;
+  display:grid; place-items:center; position:relative;
+  border:1px solid #283528; border-radius:12px;
+  background:rgba(237,239,232,.04); color:#EEF1E8; }
+.px.p3d-replays .p3d-replays__backbtn::before {
+  content:"\\2039"; font:800 28px/1 "Barlow Condensed",
+  sans-serif; }
+@media (min-width:1100px) {
+  .px.p3d-replays .p3d-replays__card {
+    width:min(1400px,97vw); } }
+/* Step353 batch7 (FinalReplayP/L): player chrome - close,
+   shot counter, called chip, scrubber, rebuilt note. */
+.px.p3d-replays .p3d-replays__playerbar{display:flex;align-items:center;gap:10px;min-height:46px}
+.px.p3d-replays .p3d-replays__close{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #283528;background:#141b11;color:#EEF1E8;font:800 13px/1 Barlow,sans-serif;letter-spacing:.06em;cursor:pointer}
+.px.p3d-replays .p3d-replays__shotcount{font:italic 800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em}
+.px.p3d-replays .p3d-replays__called{margin-left:auto;padding:6px 10px;border-radius:999px;border:1px solid rgba(247,210,80,.5);color:#F7D250;font:800 11px/1 Barlow,sans-serif;letter-spacing:.08em}
+.px.p3d-replays .p3d-replays__scrub{height:6px;border-radius:3px;background:#222e22;overflow:hidden;margin:10px 0 4px}
+.px.p3d-replays .p3d-replays__scrub i{display:block;height:100%;background:#C6FF5A;border-radius:3px}
+.px.p3d-replays .p3d-replays__rebuilt{font-size:12.5px;color:#A9B2A2;margin-top:8px}
+.px.p3d-replays .p3d-replays__empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:28px 18px;border:1px solid #283528;border-radius:16px;background:#0d120d}
+.px.p3d-replays .p3d-replays__empty-disc{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#141b11;border:1px solid #283528;color:#C6FF5A;font:italic 800 22px/1 "Barlow Condensed",sans-serif}
 `;
 
 function ensureStyle(doc) {
@@ -372,33 +395,41 @@ export function shotLine(shot, nameOf) {
     return `Shot ${shot.n ?? "—"} · ${who} · ${pot}${foul}${over}`;
 }
 
-/** One line naming an own recorded match summary. Pure. */
+/** One line naming an own recorded match summary. Pure.
+ *  Step353 batch7: human label only - opponent/result/date/
+ *  shots. A raw match id (or a user-id slice) is never shown
+ *  as the name of a match. */
 export function matchSummaryLine(summary) {
     const players = (summary && Array.isArray(summary.players)
         ? summary.players : [])
-        .map((p) => p.username ||
-            String(p.userId || "").slice(0, 8))
+        .map((p) => p && p.username ? String(p.username) : null)
         .filter(Boolean);
+    const opponent = summary && typeof summary.opponent === "string" &&
+            summary.opponent.trim()
+        ? summary.opponent.trim() : null;
+    const result = summary && summary.won === true ? "Won"
+        : summary && summary.won === false ? "Lost" : null;
+    const head = players.length > 0
+        ? players.join(" vs ")
+        : opponent ? `vs ${opponent}` : "Recorded match";
     const shots = summary && Number.isInteger(summary.shotCount)
-        ? ` · ${summary.shotCount} shot` +
+        ? `${summary.shotCount} shot` +
             (summary.shotCount === 1 ? "" : "s")
-        : "";
-    const when = summary && summary.recordedAt
-        ? ` · ${new Date(summary.recordedAt).toLocaleString([], {
+        : null;
+    const stamp = summary && (summary.recordedAt || summary.playedAt);
+    const when = stamp
+        ? new Date(stamp).toLocaleString([], {
             day: "numeric", month: "short",
             hour: "2-digit", minute: "2-digit"
-        })}`
-        : "";
+        }) : null;
     const best = summary && summary.bestShot &&
         Number.isInteger(summary.bestShot.shotNumber)
-        ? ` · best shot ${summary.bestShot.shotNumber}` +
+        ? `best shot ${summary.bestShot.shotNumber}` +
             (Number.isFinite(summary.bestShot.score)
                 ? ` (${summary.bestShot.score}/100)` : "")
-        : "";
-    return (players.length > 0
-        ? players.join(" vs ")
-        : `Match ${String((summary && summary.matchId) || "").slice(0, 8)}`) +
-        shots + when + best;
+        : null;
+    return [head, result, when, shots, best]
+        .filter(Boolean).join(" \u00b7 ");
 }
 
 /**
@@ -604,7 +635,12 @@ export default class ReplaysView {
             el("div", "p3d-replays__title", "REPLAYS")
         );
 
-        this.backButton = el("button", "p3d-btn", "BACK TO LOBBY");
+        this.backButton = el("button",
+            "p3d-btn p3d-replays__backbtn");
+        this.backButton.setAttribute("aria-label",
+            "Back to lobby");
+        this.backButton.appendChild(
+            el("span", "bk-label", "BACK TO LOBBY"));
         this.backButton.type = "button";
         this.backButton.addEventListener("click", () =>
             this._goBack());
@@ -1642,13 +1678,17 @@ export default class ReplaysView {
                     el("div", "p3d-replays__line p3d-replays__dim",
                         "Loading your recorded matches…"));
             } else if (this.matches.length === 0) {
-                const empty = el("div", "emp");
+                const empty = el("div",
+                    "emp p3d-replays__empty");
+                const disc = el("span",
+                    "p3d-replays__empty-disc", "8");
+                disc.setAttribute?.("aria-hidden", "true");
                 empty.append(
+                    disc,
                     el("span", "h", "No replays yet"),
                     el("span", "t m",
-                        "Every match you finish is saved here. " +
-                        "Finish a match and its replay will " +
-                        "be here."));
+                        "Every match you finish is saved " +
+                        "here, shot by shot."));
                 this.bodyEl.appendChild(empty);
             } else {
                 for (const summary of this.matches) {
@@ -1691,6 +1731,10 @@ export default class ReplaysView {
                 }
             }
 
+            // Entry forms are for finding a match; once one
+            // is loaded the player chrome leads (CLOSE
+            // returns), so the forms step aside.
+            if (!this.replay) {
             // ---- pick a match ----
             this.bodyEl.appendChild(
                 el("div", "p3d-replays__section", "WATCH A MATCH"));
@@ -1744,6 +1788,7 @@ export default class ReplaysView {
                 this.loadShared(this.shareInput.value));
             shareForm.append(this.shareInput, watchShared);
             this.bodyEl.appendChild(shareForm);
+            }
         }
 
         if (this.state === "loading") {
@@ -1772,20 +1817,25 @@ export default class ReplaysView {
         const players = (replay.players || [])
             .map((p, i) => this.sharedMode
                 ? (maskUsername(p.username) || `Player ${i + 1}`)
-                : (p.username ||
-                    String(p.userId || "").slice(0, 8)));
+                : (p.username || `Player ${i + 1}`));
+        const oppName = typeof replay.opponent === "string" &&
+                replay.opponent.trim()
+            ? replay.opponent.trim() : null;
+        const resultWord = replay.won === true ? "Won"
+            : replay.won === false ? "Lost" : null;
         this.bodyEl.appendChild(
             el("div", "p3d-replays__line",
                 players.length > 0
                     ? players.join(" vs ")
-                    : (this.sharedMode
+                    : this.sharedMode
                         ? "Shared match"
-                        : `Match ${replay.matchId || this.matchId}`)));
+                        : [oppName ? `vs ${oppName}` : "Recorded match",
+                            resultWord].filter(Boolean).join(" \u00b7 ")));
         this.bodyEl.appendChild(
             el("div", "p3d-replays__line p3d-replays__dim",
                 `${shots.length} shot${shots.length === 1 ? "" : "s"}` +
-                (replay.recordedAt
-                    ? ` · recorded ${new Date(replay.recordedAt).toLocaleString([], {
+                ((replay.recordedAt || replay.playedAt)
+                    ? ` · recorded ${new Date(replay.recordedAt || replay.playedAt).toLocaleString([], {
                         day: "numeric", month: "short",
                         hour: "2-digit", minute: "2-digit"
                     })}`
@@ -1808,10 +1858,51 @@ export default class ReplaysView {
                 Boolean(this.play3d && this.play3d.playing);
             next.addEventListener("click", () => this._step(1));
             stepRow.append(prev, next);
-            stepRow.appendChild(
-                el("div", "p3d-replays__line",
-                    `Shot ${this.currentShot + 1} of ${shots.length}`));
+            // Design player chrome: CLOSE / SHOT n OF m /
+            // CALLED chip (only when the record carries a
+            // called ball/pocket - never invented).
+            const bar = el("div", "p3d-replays__playerbar");
+            const closeBtn = el("button",
+                "p3d-replays__close", "CLOSE");
+            closeBtn.type = "button";
+            closeBtn.addEventListener("click", () =>
+                this._goBack());
+            bar.append(closeBtn, el("span",
+                "p3d-replays__shotcount",
+                `SHOT ${this.currentShot + 1} OF ${shots.length}`));
+            const cur = shots[this.currentShot] || {};
+            const calledBall = Number.isInteger(cur.calledBall)
+                ? cur.calledBall
+                : Number.isInteger(cur.called?.ball)
+                    ? cur.called.ball : null;
+            const calledPocket = typeof cur.calledPocket === "string"
+                ? cur.calledPocket
+                : typeof cur.called?.pocket === "string"
+                    ? cur.called.pocket : null;
+            if (calledBall !== null || calledPocket) {
+                bar.appendChild(el("span",
+                    "p3d-replays__called",
+                    "CALLED" +
+                    (calledBall !== null ? ` ${calledBall}` : "") +
+                    (calledPocket ? ` \u00b7 ${calledPocket}` : "")));
+            }
+            this.bodyEl.appendChild(bar);
+            const scrub = el("div", "p3d-replays__scrub");
+            scrub.setAttribute?.("role", "progressbar");
+            scrub.setAttribute?.("aria-label",
+                `Shot ${this.currentShot + 1} of ${shots.length}`);
+            const scrubFill = el("i", null);
+            if (scrubFill.style) {
+                scrubFill.style.width = Math.round(
+                    ((this.currentShot + 1) / shots.length) * 100) + "%";
+            }
+            scrub.appendChild(scrubFill);
+            this.bodyEl.appendChild(scrub);
             this.bodyEl.appendChild(stepRow);
+            this.bodyEl.appendChild(el("div",
+                "p3d-replays__rebuilt",
+                "Rebuilt from the server\u2019s record of " +
+                "every shot."));
 
             // Prototype timeline: one marker per shot,
             // tapping a marker seeks to that shot.

@@ -184,7 +184,7 @@ console.log("D. private lounge is the real waiting challenge");
     const model = loungeModel(challenge, now);
     check("D1 waiting, free, countdown from real expiry",
         model.state === "waiting" && model.free === true &&
-        model.countdown === "4:52" && model.canCancel === true);
+        model.countdown === "04:52" && model.canCancel === true);
     check("D2 paid challenge never claims free/unranked",
         loungeModel({ ...challenge, entryFeeUnits: 2_000_000 },
             now).free === false);

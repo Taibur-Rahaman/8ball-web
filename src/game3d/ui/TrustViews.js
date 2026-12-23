@@ -71,7 +71,8 @@ export {
  */
 class TrustPage {
 
-    constructor({ doc, title, onBack, onWallet }) {
+    constructor({ doc, title, onBack, onWallet,
+        onNotifications = null, topBar = true }) {
         this.doc = doc;
         this.onBack = onBack;
         this.element = null;
@@ -87,7 +88,11 @@ class TrustPage {
                 }
             },
             onWallet: typeof onWallet === "function"
-                ? onWallet : null
+                ? onWallet : null,
+            onNotifications:
+                typeof onNotifications === "function"
+                    ? onNotifications : null,
+            topBar
         });
         this.element = this._page.root;
         this.element.className += " p3d-trust-page";
@@ -214,12 +219,14 @@ export class MatchHistoryView extends TrustPage {
             profileClient = null,
             onBack = null,
             onWallet = null,
+            onNotifications = null,
             onReplay = null,
             onReport = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
-        super({ doc, title: "Match history", onBack, onWallet });
+        super({ doc, title: "Match history", onBack, onWallet,
+            onNotifications });
         this.profileClient = profileClient;
         this.onReplay = onReplay;
         this.onReport = onReport;
@@ -354,8 +361,15 @@ export class MatchHistoryView extends TrustPage {
             return;
         }
 
+        // Step353 batch6 (FinalHistoryP/L): list left,
+        // selected detail below the list in portrait and
+        // in the right column in landscape - never inline
+        // pushing rows off screen.
+        const split = el("div", "p3d-trust__history-split");
+        const left = el("div", "p3d-trust__history-left");
         const list = el("div", "lst p3d-trust__list");
         let lastDay = null;
+        let selected = null;
         for (const match of this.rows) {
             const day = dayLabel(match && match.playedAt);
             if (day && day !== lastDay) {
@@ -367,15 +381,11 @@ export class MatchHistoryView extends TrustPage {
             if (this.selectedMatchId !== null &&
                 String(match && match.matchId) ===
                     String(this.selectedMatchId)) {
-                list.appendChild(this._detail(match || {}));
+                selected = match || {};
             }
         }
-        this.bodyEl.appendChild(list);
+        left.appendChild(list);
 
-        // Design footer, the server's totals: "42 matches in
-        // all \u00b7 24 won. Amounts are your result on each
-        // match, in USDT." Without wonTotal (older payload)
-        // only what is known is said.
         const footer = this.total !== null
             ? `${this.total} matches in all` +
                 (this.wonTotal !== null
@@ -383,14 +393,19 @@ export class MatchHistoryView extends TrustPage {
                 ". Amounts are your result on each match, " +
                 "in USDT."
             : "Amounts are your result on each match, in USDT.";
-        this.bodyEl.appendChild(el("p",
+        left.appendChild(el("p",
             "t sm m p3d-trust__history-footer", footer));
+        split.appendChild(left);
+        if (selected) {
+            split.appendChild(this._detail(selected));
+        }
+        this.bodyEl.appendChild(split);
 
         if (this.loadMoreError) {
             const note = el("p", "note p3d-trust__more-error",
                 this.loadMoreError);
             note.setAttribute("role", "status");
-            this.bodyEl.appendChild(note);
+            left.appendChild(note);
         }
 
         if (this.hasMore) {
@@ -403,7 +418,7 @@ export class MatchHistoryView extends TrustPage {
                 more.setAttribute("aria-disabled", "true");
             }
             this.loadMoreButton = more;
-            this.bodyEl.appendChild(more);
+            left.appendChild(more);
         } else {
             this.loadMoreButton = null;
         }
@@ -414,8 +429,11 @@ export class MatchHistoryView extends TrustPage {
         const el = (t, c, x) => this._el(t, c, x);
         const won = match.won === true;
         const isVoid = match.void === true;
+        const isSelected = String(match.matchId) ===
+            String(this.selectedMatchId);
         const row = el("button", "li p3d-trust__row " +
-            "p3d-trust__history-row");
+            "p3d-trust__history-row" +
+            (isSelected ? " on p3d-trust__row--selected" : ""));
         row.type = "button";
         row.setAttribute("aria-expanded",
             String(String(match.matchId) ===
@@ -565,8 +583,8 @@ export class MatchHistoryView extends TrustPage {
         const actions = el("div", "r wr");
         setVar(actions, "--g", ".6em");
         if (typeof this.onReplay === "function") {
-            const b = protoButton(this.doc, "REPLAY",
-                "s p3d-trust__btn p3d-trust__replay",
+            const b = protoButton(this.doc, "▸ REPLAY",
+                "s q p3d-trust__btn p3d-trust__replay",
                 () => this.onReplay(match));
             this.replayButton = b;
             actions.appendChild(b);
@@ -607,7 +625,9 @@ export class YourGameView extends TrustPage {
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
-        super({ doc, title: "Your game", onBack, onWallet });
+        super({ doc, title: "Your game", onBack, onWallet,
+            onNotifications: onNavigate
+                ? () => onNavigate("notifications") : null });
         this.profileClient = profileClient;
         this.onNavigate = onNavigate;
         this.state = "idle";
@@ -824,12 +844,16 @@ export class YourGameView extends TrustPage {
             : [];
         const formCard = el("div", "cut pad c p3d-trust__form-card");
         const formWon = form.filter((x) => x === "W").length;
-        formCard.appendChild(protoSec(this.doc, "FORM"));
+        const formHead = el("div", "p3d-trust__form-head");
+        formHead.appendChild(protoSec(this.doc, "FORM"));
         if (form.length) {
-            formCard.appendChild(el("p",
+            formHead.appendChild(el("span",
                 "t sm m p3d-trust__form-sub",
                 `Last ${form.length} matches, newest first · ` +
                 `${formWon} won`));
+        }
+        formCard.appendChild(formHead);
+        if (form.length) {
             const chips = el("div",
                 "p3d-trust__form p3d-trust__recent-form");
             chips.setAttribute("role", "img");
@@ -887,7 +911,8 @@ export class YourGameView extends TrustPage {
         }
 
         if (typeof this.onNavigate === "function") {
-            const all = protoButton(this.doc, "Match history",
+            const all = protoButton(this.doc,
+                "☰  Match history  ›",
                 "w p3d-trust__btn p3d-trust__all-matches",
                 () => this.onNavigate("match-history"));
             this.allMatchesButton = all;
@@ -1017,7 +1042,9 @@ export class ReportProblemView extends TrustPage {
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
-        super({ doc, title: "Report a problem", onBack, onWallet });
+        super({ doc, title: "Report a problem", onBack, onWallet,
+            onNotifications: onNavigate
+                ? () => onNavigate("notifications") : null });
         this.supportClient = supportClient;
         this.onNavigate = onNavigate;
         this.matchId = matchId || null;
@@ -1207,20 +1234,28 @@ export class ReportProblemView extends TrustPage {
         if (this.submitState === "success") {
             this.bodyEl.appendChild(this._sentPanel());
         } else {
-            const card = el("div",
-                "cut pad c p3d-trust__report-form");
+            // Step353 batch6 (FinalReportP/L): about card,
+            // reasons card, textarea, note, SEND. Landscape
+            // puts reasons left and the rest right; SEND is
+            // sticky only in portrait (the L overlay bug).
+            const form = el("div", "p3d-trust__report-form");
             if (this.matchContext || this.matchId) {
-                card.appendChild(this._matchCard());
+                form.appendChild(this._matchCard());
             } else {
-                card.appendChild(el("p", "t m",
+                const intro = el("div",
+                    "cut pad c p3d-trust__report-intro");
+                intro.appendChild(el("p", "t m",
                     "Tell us what went wrong. Your report is " +
                     "saved with your account, and you can see " +
                     "its status below."));
+                form.appendChild(intro);
             }
 
-            card.appendChild(el("span", "lb", "WHAT HAPPENED"));
-            const group = el("div",
-                "p3d-trust__reasons");
+            const reasonsCard = el("div",
+                "cut pad c p3d-trust__reasons-card");
+            reasonsCard.appendChild(
+                el("span", "lb", "WHAT HAPPENED"));
+            const group = el("div", "p3d-trust__reasons");
             group.setAttribute("role", "radiogroup");
             group.setAttribute("aria-label", "What happened");
             this.categoryButtons = {};
@@ -1253,7 +1288,8 @@ export class ReportProblemView extends TrustPage {
                 }
                 group.appendChild(row);
             }
-            card.appendChild(group);
+            reasonsCard.appendChild(group);
+            form.appendChild(reasonsCard);
 
             const area = el("textarea",
                 "in p3d-trust__textarea p3d-trust__message");
@@ -1269,13 +1305,19 @@ export class ReportProblemView extends TrustPage {
                 this.message = String(area.value || "");
             });
             this.messageEl = area;
-            card.appendChild(area);
+            form.appendChild(area);
 
             if (this.matchContext || this.matchId) {
-                card.appendChild(el("p", "t sm m",
+                const note = el("p",
+                    "t sm m p3d-trust__report-note");
+                const shield = el("span",
+                    "p3d-trust__note-icon", "⛨");
+                shield.setAttribute("aria-hidden", "true");
+                note.append(shield, el("span", null,
                     "The server keeps its own record of " +
                     "every shot. We check your report " +
                     "against it."));
+                form.appendChild(note);
             }
 
             if (this.statusText) {
@@ -1285,7 +1327,7 @@ export class ReportProblemView extends TrustPage {
                     this.submitState === "error"
                         ? "alert" : "status");
                 status.setAttribute("aria-live", "polite");
-                card.appendChild(status);
+                form.appendChild(status);
             }
 
             const send = protoButton(this.doc,
@@ -1298,8 +1340,8 @@ export class ReportProblemView extends TrustPage {
                 send.setAttribute("aria-disabled", "true");
             }
             this.sendButton = send;
-            card.appendChild(send);
-            this.bodyEl.appendChild(card);
+            form.appendChild(send);
+            this.bodyEl.appendChild(form);
         }
 
         this.bodyEl.appendChild(
@@ -1477,17 +1519,6 @@ export const HELP_LINKS = Object.freeze([
             "or something else."
     }),
     Object.freeze({
-        id: "report",
-        label: "Report a problem",
-        hint: "A match problem, with the match attached. " +
-            "You can see its status there."
-    }),
-    Object.freeze({
-        id: "terms",
-        label: "Terms and privacy",
-        hint: "The staging terms and privacy policy."
-    }),
-    Object.freeze({
         id: "match-history",
         label: "Match history",
         hint: "Every match, with the pot, the fee and " +
@@ -1497,6 +1528,17 @@ export const HELP_LINKS = Object.freeze([
         id: "fair-play",
         label: "Fair play",
         hint: "How a match is judged"
+    }),
+    Object.freeze({
+        id: "report",
+        label: "Report a problem",
+        hint: "A match problem, with the match attached. " +
+            "You can see its status there."
+    }),
+    Object.freeze({
+        id: "terms",
+        label: "Terms and privacy",
+        hint: "The staging terms and privacy policy."
     })
 ]);
 
@@ -1562,7 +1604,9 @@ export class HelpView extends TrustPage {
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
-        super({ doc, title: "Help", onBack, onWallet });
+        super({ doc, title: "Help", onBack, onWallet,
+            onNotifications: onNavigate
+                ? () => onNavigate("notifications") : null });
         this.onNavigate = onNavigate;
         if (this.element) {
             this.element.className += " p3d-trust-help";
@@ -1580,7 +1624,8 @@ export class HelpView extends TrustPage {
         this._clear();
         const el = (t, c, x) => this._el(t, c, x);
 
-        this.bodyEl.appendChild(el("div", "lb",
+        this.bodyEl.appendChild(el("div",
+            "lb p3d-trust__help-q-label",
             "COMMON QUESTIONS"));
         const faq = el("div", "lst p3d-trust__faq");
         this.faqButtons = {};
@@ -1597,8 +1642,10 @@ export class HelpView extends TrustPage {
             row.setAttribute("aria-expanded", String(open));
             const words = el("span", "f1 c");
             words.appendChild(el("span", "nm", item.q));
-            row.append(words,
-                el("span", null, open ? "−" : "+"));
+            const chev = el("span",
+                "p3d-trust__chev", open ? "⌃" : "⌄");
+            chev.setAttribute("aria-hidden", "true");
+            row.append(words, chev);
             row.addEventListener("click", () => {
                 if (this._faqOpen.has(item.id)) {
                     this._faqOpen.delete(item.id);
@@ -1619,7 +1666,8 @@ export class HelpView extends TrustPage {
 
         // Link rows render only when wired - never dead rows.
         if (typeof this.onNavigate === "function") {
-            this.bodyEl.appendChild(el("div", "lb",
+            this.bodyEl.appendChild(el("div",
+                "lb p3d-trust__help-stuck-label",
                 "STILL STUCK?"));
             const list = el("div", "lst p3d-trust__help-links");
             this.linkButtons = {};
@@ -1629,11 +1677,21 @@ export class HelpView extends TrustPage {
                     `p3d-trust__help-${id}`);
                 row.type = "button";
                 row.setAttribute("data-help", id);
+                const icons = { support: "✉", report: "⚑",
+                    terms: "§", "match-history": "☰",
+                    "fair-play": "⛨" };
+                const icon = el("span",
+                    "p3d-trust__help-icon",
+                    icons[id] || "›");
+                icon.setAttribute("aria-hidden", "true");
                 const words = el("span", "f1 c");
                 setVar(words, "--g", ".3em");
                 words.appendChild(el("span", "nm", label));
                 words.appendChild(el("span", "t sm m", hint));
-                row.append(words, el("span", null, "›"));
+                const chev = el("span",
+                    "p3d-trust__chev", "›");
+                chev.setAttribute("aria-hidden", "true");
+                row.append(icon, words, chev);
                 row.addEventListener("click",
                     () => this.onNavigate(id));
                 this.linkButtons[id] = row;
@@ -1693,7 +1751,8 @@ export class AddToHomeView extends TrustPage {
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
-        super({ doc, title: "Add to Home Screen", onBack, onWallet });
+        super({ doc, title: "Add to Home Screen", onBack, onWallet,
+            topBar: false });
         this.win = win;
         this.nav = nav;
         this.installPrompt = installPrompt;
@@ -1770,23 +1829,30 @@ export class AddToHomeView extends TrustPage {
         const el = (t, c, x) => this._el(t, c, x);
         const state = this.state;
 
-        // Design sheet (FinalInstallP/L): title, sub,
-        // benefits - minus the alerts benefit, which no
-        // push implementation backs (see INSTALL_SHEET_COPY).
-        const hero = el("div",
-            "cut on pad c p3d-trust__hero p3d-trust__install");
-        hero.appendChild(protoIcon(this.doc, "ball8"));
-        const title = el("div", "h",
+        // Step353 batch6 (FinalInstallP/L): bottom sheet
+        // over a dimmed backdrop (centred card in
+        // landscape). The design sheet sits over Win; no
+        // match figures are fabricated behind it - the
+        // backdrop is plain dim with the brand. Alerts
+        // bullet stays absent: no push backs it.
+        const sheet = el("div", "p3d-trust__sheet");
+        const words = el("div", "p3d-trust__sheet-words");
+        const headRow = el("div", "p3d-trust__sheet-head");
+        const iconWrap = el("span", "p3d-trust__sheet-icon");
+        iconWrap.appendChild(protoIcon(this.doc, "ball8"));
+        const headWords = el("div", "p3d-trust__sheet-titles");
+        const title = el("div", "h p3d-trust__sheet-title",
             state === "installed"
                 ? "You're already playing as an app"
                 : INSTALL_SHEET_COPY.title);
-        setVar(title, "--z", "2.2em");
-        hero.appendChild(title);
-        hero.appendChild(el("p", "t m",
+        headWords.appendChild(title);
+        headWords.appendChild(el("p", "t m",
             state === "installed"
                 ? "8BALLX is on your home screen and opens " +
                     "full screen. Nothing more to do."
                 : INSTALL_SHEET_COPY.sub));
+        headRow.append(iconWrap, headWords);
+        words.appendChild(headRow);
         if (state !== "installed") {
             for (const benefit of INSTALL_SHEET_COPY.benefits) {
                 const line = el("div",
@@ -1795,19 +1861,17 @@ export class AddToHomeView extends TrustPage {
                     "p3d-trust__check", "✓");
                 tick.setAttribute("aria-hidden", "true");
                 line.append(tick, el("span", null, benefit));
-                hero.appendChild(line);
+                words.appendChild(line);
             }
         }
-        this.bodyEl.appendChild(hero);
+        sheet.appendChild(words);
 
+        const actions = el("div", "p3d-trust__sheet-actions");
         if (state === "installed") {
-            this.bodyEl.appendChild(el("p",
+            actions.appendChild(el("p",
                 "t m p3d-trust__installed",
                 "Nothing more to do."));
-            return;
-        }
-
-        if (state === "prompt") {
+        } else if (state === "prompt") {
             const button = protoButton(this.doc,
                 this.installing ? "Opening…" : "INSTALL",
                 "l w p3d-trust__btn p3d-trust__install-btn",
@@ -1817,7 +1881,7 @@ export class AddToHomeView extends TrustPage {
                 button.setAttribute("aria-disabled", "true");
             }
             this.installButton = button;
-            this.bodyEl.appendChild(button);
+            actions.appendChild(button);
         } else if (state === "ios") {
             const card = el("div", "cut pad c");
             const steps = el("div",
@@ -1829,18 +1893,18 @@ export class AddToHomeView extends TrustPage {
                 steps.appendChild(step);
             });
             card.appendChild(steps);
-            this.bodyEl.appendChild(card);
+            actions.appendChild(card);
             if (typeof this.onBack === "function") {
                 const gotIt = protoButton(this.doc, "GOT IT",
                     "l w p3d-trust__btn p3d-trust__got-it",
                     () => this._dismiss());
                 this.gotItButton = gotIt;
-                this.bodyEl.appendChild(gotIt);
+                actions.appendChild(gotIt);
             }
         } else {
             // Honest fallback: no offer from this browser,
             // and nothing is locked behind the app.
-            this.bodyEl.appendChild(el("p",
+            actions.appendChild(el("p",
                 "t m p3d-trust__install-fallback",
                 "Your browser hasn't offered an install " +
                 "option here. On many browsers, look for " +
@@ -1850,21 +1914,26 @@ export class AddToHomeView extends TrustPage {
                 "the app."));
         }
 
-        if (typeof this.onBack === "function") {
+        if (state !== "installed" &&
+                typeof this.onBack === "function") {
             const notNow = protoButton(this.doc, "Not now",
                 "q w p3d-trust__btn p3d-trust__not-now",
                 () => this._dismiss());
             this.notNowButton = notNow;
-            this.bodyEl.appendChild(notNow);
+            actions.appendChild(notNow);
         }
-        // Design: "We ask once. It stays in Settings." The
-        // first half is not true - Not now snoozes the card
-        // for INSTALL_SNOOZE_DAYS - so the true version is
-        // said. The Settings half is true.
-        this.bodyEl.appendChild(el("p",
-            "t sm m p3d-trust__ask-note",
-            `Not now hides this for ${INSTALL_SNOOZE_DAYS} ` +
-            "days. It stays in Settings."));
+        if (state !== "installed") {
+            // Design: "We ask once. It stays in Settings."
+            // The first half is not true - Not now snoozes
+            // for INSTALL_SNOOZE_DAYS - so the true version
+            // is said. The Settings half is true.
+            actions.appendChild(el("p",
+                "t sm m p3d-trust__ask-note",
+                `Not now hides this for ${INSTALL_SNOOZE_DAYS} ` +
+                "days. It stays in Settings."));
+        }
+        sheet.appendChild(actions);
+        this.bodyEl.appendChild(sheet);
 
     }
 

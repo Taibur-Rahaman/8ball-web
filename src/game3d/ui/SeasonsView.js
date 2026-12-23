@@ -157,6 +157,19 @@ const CSS = `
   .px .p3d-seasons *{animation:none!important;
     transition:none!important}}
 
+/* Step353 batch5: NO Final artboard for Seasons
+   (escalated) - proto chrome kept, inset 16, full
+   shell width (1060 cap removed), r16 cards. */
+.px .p3d-seasons__card{max-width:none;
+ padding:14px 16px}
+.px .p3d-seasons__body{gap:12px}
+.px .p3d-seasons__body > *{flex:none}
+.px .p3d-seasons .rw{flex:none;min-height:132px}
+@media (min-width:700px){
+ .px .p3d-seasons__card{padding-left:18px;
+  padding-right:18px}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -247,15 +260,22 @@ function humaniseId(id) {
         .join(" ");
 }
 
-/** "500 Coins · Midnight cue skin · Bronze profile frame". Pure. */
+/**
+ * "Midnight cue skin · Bronze profile frame". Pure.
+ * Step353 batch5 decision: the coin denomination is NOT
+ * printed - coins are hidden/dormant in the UI, so
+ * promising "250 Coins" would promise a currency the
+ * player cannot see or spend. A coins-only tier reads
+ * as a tier reward at season end (true, denomination
+ * hidden) until Sir unhides coins or rules otherwise.
+ */
 export function rewardText(reward) {
     if (!reward) {
         return "No reward for this tier.";
     }
     const parts = [];
-    if (Number.isFinite(reward.coins) && reward.coins > 0) {
-        parts.push(`${reward.coins} Coins`);
-    }
+    const hasCoins = Number.isFinite(reward.coins) &&
+        reward.coins > 0;
     if (reward.cueSkin) {
         const label = CUE_SKIN_LABELS[reward.cueSkin] ||
             humaniseId(reward.cueSkin);
@@ -275,8 +295,11 @@ export function rewardText(reward) {
             parts.push(`${label} profile frame`);
         }
     }
-    return parts.length > 0
-        ? parts.join(" · ")
+    if (parts.length > 0) {
+        return parts.join(" · ");
+    }
+    return hasCoins
+        ? "Tier reward at season end"
         : "No reward for this tier.";
 }
 
@@ -358,7 +381,11 @@ export default class SeasonsView {
                 }
             },
             onWallet: typeof this.onNavigate === "function"
-                ? () => this.onNavigate("wallet") : null
+                ? () => this.onNavigate("wallet") : null,
+            onNotifications:
+                typeof this.onNavigate === "function"
+                    ? () => this.onNavigate("notifications")
+                    : null
         });
         this.element = this._page.root;
         this.element.className += " p3d-seasons";

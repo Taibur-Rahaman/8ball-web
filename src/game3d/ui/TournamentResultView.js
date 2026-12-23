@@ -323,6 +323,15 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
   .p3d-tres__card{animation:none!important}
   .p3d-tres__btn{transition:none!important}}
+/* Step353 batch7 (FinalKoResultP/L): eyebrow, verdict,
+   beat/next line, paid/pot/rating rows card. */
+.p3d-tres__eyebrow{font:700 11px/1.3 "Barlow",sans-serif;letter-spacing:.1em;color:#A9B2A2;text-transform:uppercase;text-align:center}
+.p3d-tres__verdict{font:italic 800 40px/1.05 "Barlow Condensed",sans-serif;text-align:center;text-transform:uppercase}
+.p3d-tres__rows{display:flex;flex-direction:column;border:1px solid #283528;border-radius:16px;padding:6px 14px;background:#0d120d}
+.p3d-tres__row{display:flex;justify-content:space-between;gap:14px;align-items:center;min-height:32px;font-size:14px}
+.p3d-tres__row+.p3d-tres__row{border-top:1px solid #222e22}
+.p3d-tres__row>span{flex:0 0 36%}.p3d-tres__row b{text-align:right;flex:1;min-width:0}
+.p3d-tres__notify{font-size:13px;color:#A9B2A2;text-align:center}
 
 `;
 
@@ -741,21 +750,36 @@ export default class TournamentResultView {
         this.bodyEl.replaceChildren();
 
         const p = this.payload;
+        const snap0 = this.snapshot;
 
         const champion = this.isChampion;
 
+        const tourney = snap0 && snap0.tournament
+            ? snap0.tournament : null;
+        const venueName = tourney &&
+            (tourney.venue || tourney.name)
+            ? String(tourney.venue || tourney.name) : null;
         this.bodyEl.appendChild(el(
             "div", "p3d-tres__eyebrow",
-            this._roundName() || "KNOCKOUT MATCH"));
+            [venueName, "KNOCKOUT", this._roundName()]
+                .filter(Boolean).join(" \u00b7 ") ||
+            "KNOCKOUT MATCH"));
 
         // ---- the verdict ----
         //
         // CHAMPION outranks VICTORY: a player who has just won the
         // final should be told they won the tournament, not that
         // they won a match.
+        const phase0 = this.progression;
         const verdict = champion
             ? "CHAMPION"
-            : (this.won ? "VICTORY" : "DEFEAT");
+            : (this.won &&
+                (phase0 === PROGRESSION.ADVANCED ||
+                    phase0 === PROGRESSION.READY)
+                ? "YOU\u2019RE THROUGH"
+                : this.won ? "VICTORY"
+                : phase0 === PROGRESSION.ELIMINATED
+                    ? "KNOCKED OUT" : "DEFEAT");
 
         const tone = champion
             ? "champion"
@@ -820,10 +844,68 @@ export default class TournamentResultView {
 
         }
 
+        this._renderKoRows(prize);
         this._renderProgression();
 
         this.bodyEl.appendChild(this._buildButtons());
 
+    }
+
+    /** Design rows: paid this round / winner gets / rating.
+     *  Every figure is the server's; absent figures omit
+     *  their row rather than printing a guess. */
+    _renderKoRows(prize) {
+        const el = (t, c, x) => this._el(t, c, x);
+        const snap = this.snapshot;
+        const phase = this.progression;
+        const rows = [];
+        if (prize && Number.isFinite(prize.amount) &&
+                prize.amount > 0) {
+            rows.push(["Paid this round",
+                formatUsdt(prize.amount, { fixed2: true })]);
+        } else if (phase === PROGRESSION.ADVANCED ||
+                phase === PROGRESSION.READY) {
+            rows.push(["Paid this round",
+                "0.00, the pot is paid after the final"]);
+        }
+        const pool = snap && snap.tournament
+            ? snap.tournament.prizePoolUnits : null;
+        if (Number.isFinite(pool) && pool > 0 &&
+                !this.isChampion) {
+            rows.push(["Winner of the knockout gets",
+                formatUsdt(pool, { fixed2: true })]);
+        }
+        const prog = this.payload.progression;
+        const mine = prog
+            ? (this.won ? prog.winner : prog.loser) : null;
+        if (mine && Number.isFinite(mine.ratingBefore) &&
+                Number.isFinite(mine.rating)) {
+            const delta = Number.isFinite(mine.ratingDelta)
+                ? mine.ratingDelta
+                : mine.rating - mine.ratingBefore;
+            this.ratingEl = el("b", null,
+                `${mine.ratingBefore.toLocaleString("en-US")} ` +
+                `\u2192 ${mine.rating.toLocaleString("en-US")} ` +
+                `(${signed(delta)})`);
+            rows.push(["Rating", this.ratingEl]);
+        }
+        if (!rows.length) return;
+        const card = el("div", "p3d-tres__rows");
+        for (const [label, value] of rows) {
+            const row = el("div", "p3d-tres__row");
+            row.append(el("span", null, label),
+                typeof value === "string"
+                    ? el("b", null, value) : value);
+            card.appendChild(row);
+        }
+        this.bodyEl.appendChild(card);
+        if (phase === PROGRESSION.ADVANCED) {
+            const roundName = this._nextRoundName();
+            this.bodyEl.appendChild(el("div",
+                "p3d-tres__notify",
+                `Your ${roundName ? roundName.toLowerCase() : "next match"} ` +
+                "opens when both players arrive."));
+        }
     }
 
     /**
@@ -986,15 +1068,16 @@ export default class TournamentResultView {
                 ? (maskUsername(snap.nextOpponentName) || null)
                 : null;
 
-            // Known opponent versus not-yet-decided. The second is
-            // a real state - the other half of the draw is still
-            // being played - and is said plainly rather than being
-            // padded with a fake name or a spinner.
+            const beaten = this._opponentName();
+            const nextRound = roundName
+                ? `the ${roundName.toLowerCase()}` : "the next round";
             wrap.appendChild(el(
                 "div", "p3d-tres__next-line",
-                opponent
-                    ? `Opponent: ${opponent}`
-                    : "Waiting for your next opponent…"));
+                (beaten ? `You beat ${beaten}. ` : "") +
+                (opponent
+                    ? `Next: ${nextRound} against ${opponent}.`
+                    : `Next: ${nextRound} - opponent ` +
+                        "not decided yet.")));
 
         }
 
@@ -1136,40 +1219,8 @@ export default class TournamentResultView {
             this.bodyEl.appendChild(grid);
         }
 
-        // ---- rating movement ----
-        if (Number.isFinite(mine.ratingBefore) &&
-            Number.isFinite(mine.rating)) {
-
-            const wrap = el("div", "p3d-tres__rating");
-
-            wrap.appendChild(el("div", "p3d-tres__label", "RATING"));
-
-            this.ratingEl = el(
-                "div", null,
-                `${mine.ratingBefore} → ${mine.rating}`);
-
-            wrap.appendChild(this.ratingEl);
-
-            const delta = Number.isFinite(mine.ratingDelta)
-                ? mine.ratingDelta
-                : null;
-
-            if (delta !== null) {
-
-                this.deltaEl = el(
-                    "div",
-                    "p3d-tres__delta p3d-tres__value--" +
-                        (delta < 0 ? "down" : "up"),
-                    `${signed(delta)} RATING`
-                );
-
-                wrap.appendChild(this.deltaEl);
-
-            }
-
-            this.bodyEl.appendChild(wrap);
-
-        }
+        // Rating lives in the design rows card
+        // (_renderKoRows); not repeated here.
 
         // ---- XP bar ----
         if (mine.progression) {
@@ -1263,7 +1314,9 @@ export default class TournamentResultView {
 
         // Dismiss, revealing the bracket underneath.
         this.bracketButton = el(
-            "button", "p3d-tres__btn", "VIEW BRACKET");
+            "button", "p3d-tres__btn" +
+            (this.playButton ? "" : " p3d-tres__btn--primary"),
+            "OPEN THE BRACKET");
 
         this.bracketButton.type = "button";
 
@@ -1272,7 +1325,7 @@ export default class TournamentResultView {
         });
 
         this.lobbyButton = el(
-            "button", "p3d-tres__btn", "RETURN TO LOBBY");
+            "button", "p3d-tres__btn", "HOME");
 
         this.lobbyButton.type = "button";
 

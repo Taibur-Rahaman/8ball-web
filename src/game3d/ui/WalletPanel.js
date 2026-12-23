@@ -283,7 +283,8 @@ const CSS = `
    artboard - capped width, balance left / activity right,
    no stretched rows; portrait compact so SET A LIMIT sits
    above the fold. Coins card stays hidden (deliberate). */
-.px .p3d-wallet { width:100%; max-width:1060px; margin:0 auto;
+/* Step 353 batch 1: wallet cap raised to shell width. */
+.px .p3d-wallet { width:100%; max-width:none; margin:0 auto;
   gap:10px; padding:4px 2px 12px; }
 .px .p3d-wallet__top { grid-template-columns:1fr; }
 .px .p3d-wallet__balance-card { border-radius:18px;
@@ -367,6 +368,37 @@ const CSS = `
   .px .p3d-wallet__limitrow { grid-area:limit; }
   .px .p3d-wallet__email { grid-area:email; }
 }
+
+/* Step353 batch5 (FinalWalletP/L): ACTIVITY 11px,
+   grouped activity card (51px rows, dividers, no icon
+   discs), balance figure 56px, limits chevron row. */
+.px .p3d-wallet__activity-sec .h { font-size:11px;
+  letter-spacing:.12em; }
+.px .p3d-wallet__history { gap:0; padding:4px 14px;
+  border-radius:16px; background:linear-gradient(180deg,
+  #161f16,#0d120d); border:1px solid
+  rgba(237,239,232,.08); }
+.px .p3d-wallet__history .li { min-height:51px;
+  padding:7px 0; border-radius:0; background:transparent;
+  border-bottom:1px solid rgba(237,239,232,.07);
+  align-items:center; }
+.px .p3d-wallet__history .li:last-child {
+  border-bottom:0; }
+.px .p3d-wallet__history .nm { font-size:14.5px;
+  font-weight:700; }
+.px .p3d-wallet__history .t.sm { font-size:12px; }
+.px .p3d-wallet__row-amount { font-size:14px;
+  font-weight:800; }
+.px .p3d-wallet__filter .sg button { min-height:32px;
+  font-size:11px; letter-spacing:.08em; }
+.px .p3d-wallet__total { font-size:56px; line-height:1;
+  font-weight:900; }
+.px .p3d-wallet__total-unit { font-size:26px;
+  font-weight:800; margin-left:8px; }
+.px .p3d-wallet__limits { min-width:44px; min-height:44px;
+  padding:0; font-size:28px; line-height:1; border:0;
+  background:transparent; color:#c6ff5a; }
+.px .p3d-wallet__limitrow { align-items:center; }
 
 `;
 
@@ -574,6 +606,10 @@ export default class WalletPanel {
                 ? () => this._runDemoTopup() : null,
             suggestedUnits: options.suggestedUnits,
             note: options.note,
+            // Step353 batch5: DepositPay title in shell.
+            onDesignStep: (step) => this._setPageTitle(
+                step === 2 ? "Send USDT \u00b7 SOON"
+                    : "Deposit"),
             onBack: () => {
                 this._deposit.destroy();
                 this._deposit = null;
@@ -780,10 +816,14 @@ export default class WalletPanel {
         const usdtText = el("div", "c");
         setVar(usdtText, "--g", ".4em");
         const usdtValue = el("span", "h go p3d-wallet__total",
-            ready ? twoDecimalUsdt(balance.totalUnits) : "—");
-        setVar(usdtValue, "--z", "3.6em");
+            ready ? twoDecimalUsdt(balance.totalUnits)
+                .replace(/ USDT$/, "") : "—");
+        if (ready) {
+            usdtValue.appendChild(el("span",
+                "p3d-wallet__total-unit", "USDT"));
+        }
         usdtText.append(el("span", "lb", "BALANCE"), usdtValue);
-        usdtLeft.append(protoIcon(this.doc, "coin", 5.4), usdtText);
+        usdtLeft.appendChild(usdtText);
         if (this._railOpen("demoTopupEnabled")) {
             usdtHead.append(usdtLeft, demoTag(this.doc));
         } else {
@@ -803,9 +843,11 @@ export default class WalletPanel {
         } else {
             for (const [label, value] of [
                 ["Available",
-                    twoDecimalUsdt(balance.availableUnits)],
+                    twoDecimalUsdt(balance.availableUnits)
+                        .replace(/ USDT$/, "")],
                 ["Held in matches",
-                    twoDecimalUsdt(balance.lockedUnits)]
+                    twoDecimalUsdt(balance.lockedUnits)
+                        .replace(/ USDT$/, "")]
             ]) {
                 const kv = el("div", "kv");
                 const v = el("span", "h", value);
@@ -890,13 +932,15 @@ export default class WalletPanel {
         const limitRow = el("div", "cut pad r sb wr p3d-wallet__limitrow");
         const limitText = el("div", "c");
         setVar(limitText, "--g", ".3em");
-        limitText.append(el("span", "lb", "Limits and time check"),
-            el("span", "nm", this.limitsClient ? "Set by you" : "—"));
+        limitText.appendChild(
+            el("span", "lb", "Limits and time check"));
         const limitNote = el("span", "t sm m f1",
             "Deposit limit, reminders, take a break");
         const limitButton = el("button",
-            "b s q p3d-wallet__limits", "Set a limit");
+            "b s q p3d-wallet__limits", "\u203a");
         limitButton.type = "button";
+        limitButton.setAttribute("aria-label", "Set a limit");
+        limitButton.setAttribute("title", "Set a limit");
         limitButton.setAttribute("data-surface", "limits");
         if (this.limitsClient) {
             limitButton.addEventListener("click",
@@ -1009,10 +1053,6 @@ export default class WalletPanel {
                     return true;
             }
         };
-        const iconFor = (row) => row.type.startsWith("MATCH_")
-            ? "trophy"
-            : row.type === "PURCHASE" ? "chip"
-            : row.type === "BONUS" ? "star" : "coin";
 
         const rows = history.rows.filter(inFilter);
         if (!rows.length) {
@@ -1027,12 +1067,11 @@ export default class WalletPanel {
 
         for (const row of rows) {
             const amount = el("span",
-                "am u p3d-wallet__row-amount");
+                "am u p3d-wallet__row-amount",
+                row.amountText.replace(/ USDT$/, ""));
             if (row.direction !== "CREDIT") {
                 amount.style.color = "var(--tx)";
             }
-            amount.append(protoIcon(this.doc, "coin"),
-                el("span", null, row.amountText));
             const when = row.occurredAt
                 ? new Date(row.occurredAt) : null;
             const whenText = when &&
@@ -1043,10 +1082,16 @@ export default class WalletPanel {
                         undefined, { hour: "2-digit",
                             minute: "2-digit", hour12: false })
                 : "";
+            const subText = [
+                row.description &&
+                    row.description !== row.label
+                    ? row.description : null,
+                whenText || null
+            ].filter(Boolean).join(" \u00b7 ");
             const item = protoRow(this.doc,
-                protoIcon(this.doc, iconFor(row), 3.4),
+                null,
                 row.label,
-                whenText,
+                subText,
                 amount,
                 `p3d-wallet__row p3d-wallet__row--` +
                 `${row.direction === "CREDIT" ? "credit" : "debit"}`);
@@ -1097,7 +1142,11 @@ export default class WalletPanel {
                 if (typeof this.onBack === "function") {
                     this.onBack();
                 }
-            }
+            },
+            onNotifications:
+                typeof this.onNavigate === "function"
+                    ? () => this.onNavigate("notifications")
+                    : null
         });
         this.element = this._page.root;
         this.backButton = this._page.backButton;

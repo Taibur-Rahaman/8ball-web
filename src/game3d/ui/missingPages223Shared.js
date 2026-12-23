@@ -144,21 +144,51 @@ const CSS = `
 .mp-splash__bg{position:absolute;inset:0;display:block}
 .mp-splash__bg img{width:100%;height:100%;display:block;
  object-fit:cover;opacity:.55}
-.mp-splash__logo{position:relative;max-width:min(320px,70vw);
- max-height:120px;object-fit:contain}
-.mp-splash__word{position:relative;text-shadow:0 2px 18px rgba(0,0,0,.85);font:900 52px/1
- "Barlow Condensed",sans-serif;letter-spacing:.06em}
+/* Step 353 batch 2 (FinalSplashP/L): wordmark at the
+   design top (P y96 66px, L x44 y123 72px), tag under
+   it, progress bar + connecting + legal at the design
+   foot. Absolute so the ball art stays centred. */
+.mp-splash__logo{position:absolute;top:96px;left:50%;
+ transform:translateX(-50%);max-width:min(280px,72vw);
+ max-height:90px;object-fit:contain}
+.mp-splash__word{position:absolute;top:96px;left:0;right:0;
+ text-shadow:0 2px 18px rgba(0,0,0,.85);
+ font:italic 800 66px/.9 "Barlow Condensed",sans-serif;
+ letter-spacing:.01em}
 .mp-splash__word span{color:#C6FF5A}
-.mp-splash__tag{position:relative;font:800 14px
- "Barlow Condensed",sans-serif;letter-spacing:.34em;color:#F7D250}
-.mp-splash__connect{position:relative;text-shadow:0 1px 10px rgba(0,0,0,.9);color:#D8DECF;font-size:15px}
-.mp-splash__spin{position:relative;width:34px;height:34px;
- border-radius:50%;border:3px solid #283528;border-top-color:#C6FF5A;
- animation:mp-spin 0.9s linear infinite}
-@keyframes mp-spin{to{transform:rotate(360deg)}}
+.mp-splash__tag{position:absolute;top:161px;left:0;right:0;
+ font:700 13px "Barlow",sans-serif;letter-spacing:.32em;
+ color:#D7DDD0;text-indent:.32em}
+.mp-splash__bar{position:absolute;left:50%;
+ transform:translateX(-50%);bottom:89px;width:220px;
+ height:6px;border-radius:3px;overflow:hidden;
+ background:rgba(237,239,232,.18)}
+.mp-splash__bar-fill{display:block;height:100%;width:62%;
+ border-radius:3px;background:#C6FF5A;
+ animation:mp-splash-fill 2.2s cubic-bezier(.2,.8,.2,1)}
+@keyframes mp-splash-fill{from{width:8%}to{width:62%}}
+.mp-splash__connect{position:absolute;left:0;right:0;
+ bottom:67px;text-shadow:0 1px 10px rgba(0,0,0,.9);
+ color:#D7DDD0;font-size:12px}
 .mp-splash__legal{position:absolute;left:16px;right:16px;
- bottom:calc(18px + env(safe-area-inset-bottom));
- color:#A9B2A2;font-size:13px;line-height:1.45}
+ bottom:calc(34px + env(safe-area-inset-bottom));
+ color:#A9B2A2;font-size:11px;line-height:1.4}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-splash{align-items:flex-start;text-align:left}
+ .mp-splash__logo{top:110px;left:44px;transform:none}
+ .mp-splash__word{top:123px;left:44px;right:auto;
+  font-size:72px}
+ .mp-splash__tag{top:194px;left:44px;right:auto;
+  text-indent:0}
+ .mp-splash__bar{left:44px;transform:none;bottom:auto;
+  top:240px}
+ .mp-splash__connect{left:44px;right:auto;bottom:auto;
+  top:253px}
+ .mp-splash__legal{left:44px;right:auto;bottom:20px;
+  text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+ .mp-splash__bar-fill{animation:none}}
 /* Step 230 L1: splash spinner/fade honour reduced motion
    (venue swipe already did; this sheet had no block). */
 
@@ -339,6 +369,208 @@ const CSS = `
 .mp-count{font-size:52px;text-align:center}
 .mp-seat-ava{border-radius:50%}
 @media (prefers-reduced-motion:reduce){.mp-page *{animation:none!important;transition:none!important}}
+
+/* Step 353 batch 2 (FinalSpinP/L, FinalPracticeP/L):
+   design title/back slots, below-wheel bonus/odds rows at
+   design pitch, practice level rows at design height.
+   SOON/MODEL+PRO honesty unchanged; no odds invented. */
+.mp-wrap:has(.mp-grid--spin){padding-top:74px;gap:8px}
+.mp-wrap:has(.mp-grid--spin)>.mp-sub{display:none}
+.mp-wrap:has(.mp-grid--spin) .mp-title{font-size:30px;
+ text-transform:none;margin:0}
+.mp-spin-hero{flex-direction:row;flex-wrap:wrap;
+ justify-content:center;align-items:center;gap:6px 10px}
+.mp-spin-hero .mp-wheel{flex:none;width:232px;height:232px}
+.mp-spin-headline{font-size:26px}
+.mp-spin-hero .mp-tag{align-self:center}
+.mp-spin-sub{flex:0 0 100%;font-size:12.5px;line-height:1.35;
+ text-align:center}
+.mp-spin-hero .mp-btn{flex:0 0 100%;min-height:54px;
+ font-size:26px}
+.mp-spin-hero .mp-btn small{display:none}
+.mp-grid--spin .mp-actions{gap:8px}
+.mp-grid--spin .mp-card{padding:7px 12px}
+.mp-grid--spin .mp-bonus{gap:10px}
+.mp-grid--spin .mp-bonus img{width:64px;height:50px}
+.mp-grid--spin .mp-bonus .mp-bonus-title{font-size:20px;white-space:nowrap}
+.mp-grid--spin .mp-bonus .mp-note{font-size:14.5px}
+.mp-grid--spin .mp-bonus .mp-btn{min-height:44px;
+ font-size:18px}
+.mp-odds-head .mp-kicker{font-size:11px;color:#A9B2A2}
+.mp-odds-link{font-size:12.5px}
+.mp-wrap:has(.mp-grid--practice){padding-top:14px;gap:10px}
+.mp-wrap:has(.mp-grid--practice) .mp-title{font-size:30px;
+ text-transform:none;margin:0}
+.mp-practice-hero{padding:16px}
+.mp-practice-words{gap:8px}
+.mp-practice-words .mp-kicker{font-size:11px;color:#A9B2A2}
+.mp-practice-vs{font-size:42px}
+.mp-practice-words .mp-tag{font-size:15px;padding:4px 9px}
+.mp-practice-words .mp-note{font-size:12px;line-height:1.35;
+ max-width:172px}
+.mp-practice-words .mp-note:nth-child(4){font-size:16px;
+ font-weight:700;color:#EEF1E8}
+.mp-practice-levels>.mp-kicker{font-size:24px}
+.mp-practice-levels .mp-actions{gap:8px}
+.mp-level{min-height:62px;padding:6px 14px;border-radius:16px}
+.mp-level-name{font-size:22px;line-height:1.05}
+.mp-level .mp-note{font-size:14px;font-weight:700;line-height:1.2}
+.mp-practice-note{font-size:12.5px}
+.mp-practice-start{min-height:56px;font-size:25px}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap:has(.mp-grid--spin){display:grid;
+  grid-template-columns:300px minmax(0,1fr);
+  grid-template-rows:68px auto auto auto;
+  gap:6px 22px;padding:18px 16px 64px;max-width:880px}
+ .mp-wrap:has(.mp-grid--spin)>.mp-head{grid-column:1;grid-row:1}
+ .mp-wrap:has(.mp-grid--spin) .mp-title{font-size:25px;
+  text-transform:uppercase}
+ .mp-grid--spin,.mp-spin-hero{display:contents}
+ .mp-spin-hero .mp-wheel{grid-column:1;grid-row:2/6;
+  width:236px;align-self:start}
+ .mp-spin-headline{grid-column:2;grid-row:1;align-self:end;
+  font-size:24px}
+ .mp-spin-hero .mp-tag{grid-column:2;grid-row:1;
+  justify-self:end;align-self:end}
+ .mp-spin-sub{display:block;grid-column:2;grid-row:2;
+  text-align:left;font-size:11.5px}
+ .mp-spin-hero .mp-btn{grid-column:2;grid-row:3;
+  min-height:48px;font-size:24px}
+ .mp-grid--spin>.mp-actions{grid-column:2;grid-row:4;
+  flex-direction:column;flex-wrap:nowrap;gap:7px}
+ .mp-grid--spin .mp-card{padding:5px 12px}
+ .mp-grid--spin .mp-bonus img{width:56px;height:44px}
+ .mp-grid--spin .mp-bonus .mp-bonus-title{font-size:18px}
+ .mp-grid--spin .mp-bonus .mp-note{font-size:13px}
+ .mp-grid--spin .mp-bonus .mp-btn{min-height:40px;
+  font-size:16px}
+ .mp-wrap:has(.mp-grid--practice){padding:54px 12px 64px;
+  max-width:880px;position:relative}
+ .mp-wrap:has(.mp-grid--practice)>.mp-head{position:absolute;
+  left:27px;top:29px;z-index:3;gap:8px}
+ .mp-wrap:has(.mp-grid--practice) .mp-back{width:40px;
+  height:40px;min-height:40px}
+ .mp-wrap:has(.mp-grid--practice) .mp-title{font-size:18px;
+  text-transform:uppercase}
+ .mp-grid--practice{grid-template-columns:466px 330px;
+  gap:8px 24px}
+ .mp-practice-hero{min-height:278px;padding:16px 14px}
+ .mp-practice-words{padding-top:14px}
+ .mp-practice-words .mp-kicker{display:none}
+ .mp-practice-vs{font-size:38px}
+ .mp-practice-words .mp-tag{font-size:14px}
+ .mp-practice-hero .mp-robot{width:220px}
+ .mp-practice-levels>.mp-kicker{font-size:21px}
+ .mp-practice-levels .mp-actions{display:flex;
+  flex-direction:column;gap:6px}
+ .mp-level{min-height:50px;padding:6px 12px}
+ .mp-level-name{font-size:19px}
+ .mp-level .mp-note{font-size:12.5px;white-space:normal}
+ .mp-practice-start{min-height:48px;font-size:22px}
+}
+
+
+/* Step353 batch3 (FinalIncomingP/L, FinalWaitingP/L):
+   countdown one line 72px P with "left to answer" below,
+   trust check-lines, DECLINE 116 / ACCEPT 232 pinned
+   above the fold P+L (L CTA was y373/390, below fold);
+   Waiting hero/count/held-notified cards, cancel pinned.
+   Labels 10-11px tracked. */
+.mp-kicker{font-size:11px}
+.mp-count{font-size:72px;line-height:1;white-space:nowrap}
+.mp-count-sub{text-align:center;font-size:13px;color:#A9B2A2;margin-top:-4px}
+.mp-trust{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.mp-trust-line{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:13px;line-height:1.4;color:#D8DCD2}
+.mp-check{color:#C6FF5A;font-weight:900;flex:none}
+.mp-incoming-actions{position:sticky;bottom:14px;z-index:3;gap:10px}
+.mp-incoming-actions .mp-btn{min-height:54px}
+.mp-incoming-actions .mp-btn--danger{flex:116 1 0}
+.mp-incoming-actions .mp-btn--lime{flex:232 1 0}
+.mp-wrap:has(.mp-incoming-seats){padding-bottom:24px}
+.mp-waiting-hero{align-items:center;text-align:center;gap:6px;padding:20px 16px}
+.mp-waiting-ava{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:900 30px "Barlow Condensed",sans-serif;background:radial-gradient(circle at 35% 30%,#2b3a22,#0d120d 72%);border:2px solid rgba(198,255,90,.55)}
+.mp-waiting-for{font-size:15px;color:#A9B2A2;margin-top:6px}
+.mp-waiting-who{font:900 30px/1.1 "Barlow Condensed",sans-serif}
+.mp-waiting-count{font-size:64px}
+.mp-waiting-sub{font-size:13px;color:#A9B2A2}
+.mp-waiting-row{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+.mp-waiting-row+.mp-waiting-row{border-top:1px solid #1C261C}
+.mp-waiting-words{display:flex;flex-direction:column;gap:2px;font-size:15px}
+.mp-waiting-words span{font-size:12.5px;color:#A9B2A2}
+.mp-waiting-note b{font-size:14.5px}
+.mp-waiting-actions{position:sticky;bottom:14px;z-index:3}
+.mp-waiting-actions .mp-btn{min-height:54px;width:100%}
+.mp-waiting-leave{text-align:center}
+.mp-wrap:has(.mp-waiting-hero){padding-bottom:24px}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-count{font-size:56px}
+ .mp-waiting-count{font-size:48px}
+ .mp-wrap:has(.mp-incoming-seats){grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px 16px;padding:10px 16px 12px}
+ .mp-incoming-seats{grid-column:1;grid-row:2/5}
+ .mp-incoming-money{grid-column:2;grid-row:2}
+ .mp-incoming-money .mp-trust{display:flex}
+ .mp-incoming-status{grid-column:2;grid-row:3}
+ .mp-incoming-actions{grid-column:2;grid-row:4;position:static}
+ .mp-incoming-actions .mp-btn{min-height:54px}
+ .mp-wrap:has(.mp-waiting-hero){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px 16px;padding:10px 16px 12px;align-content:start}
+ .mp-wrap:has(.mp-waiting-hero)>.mp-head{grid-column:1/-1}
+ .mp-waiting-hero{grid-column:1;grid-row:2/5;padding:12px}
+ .mp-waiting-ava{width:52px;height:52px;font-size:22px}
+ .mp-waiting-card{grid-column:2;grid-row:2}
+ .mp-waiting-note{grid-column:2;grid-row:3}
+ .mp-waiting-status{grid-column:2;grid-row:4;margin:0}
+ .mp-waiting-actions{grid-column:2;grid-row:5;position:static}
+ .mp-waiting-leave{grid-column:1/-1}
+}
+
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap:has(.mp-incoming-seats) .mp-title{display:none}
+ .mp-wrap:has(.mp-incoming-seats) .mp-head{gap:8px}
+ .mp-incoming-seats .mp-seats{padding:2px 0;gap:12px}
+ .mp-incoming-seats .mp-seat-ava{width:40px;height:40px;font-size:17px}
+ .mp-wrap:has(.mp-incoming-seats) .mp-count{font-size:44px}
+ .mp-incoming-money{gap:4px;padding:10px 14px}
+ .mp-incoming-money .mp-row{padding:2px 0}
+ .mp-incoming-money .mp-trust{gap:3px}
+ .mp-incoming-money .mp-trust-line{font-size:12px;line-height:1.3}
+ .mp-incoming-actions{position:sticky;bottom:8px}
+}
+/* Step353 batch7 FirstShot on-table overlay. */
+.mp-first-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mp-first-top{display:flex;align-items:center;gap:10px}
+.mp-first-pill{background:#C6FF5A;color:#0A1205;font:italic 800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;padding:7px 12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.mp-first-nousdt{color:#A9B2A2;font-size:13px;flex:1;min-width:0}
+.mp-first-skip{min-height:40px!important;padding:6px 4px!important;border:0!important;background:none!important;color:#C6FF5A!important;font-size:14px!important;letter-spacing:0!important;text-transform:none!important}
+.mp-first-vs{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid #283528;border-radius:14px;background:#0D120D}
+.mp-first-seat{display:flex;align-items:center;gap:9px;min-width:0}
+.mp-first-seat .mp-seat-ava{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#16220F;border:2px solid #5E8A1C;font:800 16px "Barlow Condensed",sans-serif;flex:none}
+.mp-first-seat-words{display:flex;flex-direction:column;min-width:0}
+.mp-first-seat--cpu{text-align:right}
+.mp-first-seat--cpu .mp-seat-sub{color:#C6FF5A}
+.mp-first-stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid #283528;background:#0B3D20;min-height:420px}
+.mp-first-stage .mp-first-hero{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;border-radius:0;aspect-ratio:auto}
+.mp-first-hero--l{display:none}
+.mp-first-callout{position:absolute;z-index:2;max-width:46%;padding:10px 12px;border-radius:12px;font:700 14px/1.3 Barlow,sans-serif}
+.mp-first-callout--power{right:76px;top:34%;background:#C6FF5A;color:#0B0F05}
+.mp-first-callout--aim{left:12px;bottom:13%;background:rgba(5,8,5,.88);color:#EEF1E8}
+.mp-first-rail{position:absolute;z-index:2;right:8px;top:10px;bottom:10px;width:58px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.mp-first-rail-pill{padding:5px 6px;border:1px solid #283528;border-radius:9px;background:rgba(13,18,13,.9);color:#C6FF5A;font:800 10px/1.25 Barlow,sans-serif;text-align:center;letter-spacing:.06em}
+.mp-first-spinball{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#D8412F 0 4px,#F5F2EA 5px);flex:none}
+.mp-first-rail-lab{font:800 10px/1 Barlow,sans-serif;letter-spacing:.1em;color:#EEF1E8}
+.mp-first-rail-lab--lime{color:#C6FF5A}
+.mp-first-power{flex:1;width:22px;border:2px solid #C6FF5A;border-radius:12px;background:linear-gradient(180deg,rgba(198,255,90,.28),rgba(198,255,90,.04));position:relative}
+.mp-first-power::before{content:"";position:absolute;top:8px;left:2px;right:2px;height:8px;border-radius:5px;background:#EEF1E8}
+.mp-first-note{margin:0;padding:12px 14px;border:1px solid #283528;border-radius:14px;background:#0D120D;color:#D8DCD2;font-size:13.5px;line-height:1.45}
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap:has(.mp-first-stage){display:flex;flex-direction:column;gap:8px;padding:8px 14px 76px}
+ .mp-first-stage{min-height:120px;height:calc(100dvh - 256px)}
+ .mp-first-hero--p{display:none}
+ .mp-first-hero--l{display:block}
+ .mp-first-actions .mp-btn{min-height:44px;padding:6px 12px}
+ .mp-first-callout--power{right:84px;top:auto;bottom:12%}
+ .mp-first-callout--aim{left:34%;bottom:38%}
+ .mp-first-note{display:none}
+}
 
 `;
 

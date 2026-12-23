@@ -161,7 +161,8 @@ const CSS = `
    is now exactly the page height and the body is the one
    scroller; every row stays reachable by scrolling. */
 .p3d-settings-page .p3d-over__card {
-    width: min(880px, 100vw);
+    /* Step 353 batch 1 wide shell. */
+    width: min(1400px, 100vw);
     height: 100%;
     max-height: 100%;
     padding: 0;
@@ -200,7 +201,7 @@ const CSS = `
   background:#c6ff5a; border-color:#c6ff5a; color:#0a1205; }
 .px.p3d-settings .cut { border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d); }
-.px.p3d-settings .pbd { width:100%; max-width:1060px;
+.px.p3d-settings .pbd { width:100%; max-width:none;
   margin:0 auto; }
 .px .p3d-settings__trust { border-radius:14px; min-height:52px; }
 @media (min-width:700px) {
@@ -222,6 +223,119 @@ const CSS = `
 .p3d-settings__segment button[aria-pressed="true"] { background:#c6ff5a; color:#0b0f05; opacity:1; }
 @media (prefers-reduced-motion: reduce) { .p3d-settings__row { animation:none !important; } }
 
+/* Step353 batch6 (FinalSettingsP/L): design order, white
+   knob, single-track segments, dock clearance so the
+   floating tab bar never covers the last hint. */
+.px.p3d-settings .p3d-settings__head{display:flex;flex-direction:column;
+ gap:8px;padding:12px 16px 6px}
+.p3d-settings__top{display:flex;align-items:center;gap:10px;
+ min-height:46px}
+.p3d-settings__brand{font:800 24px/1 "Barlow Condensed",sans-serif;
+ font-style:italic;color:#eef1e8}
+.p3d-settings__brand-x{color:#c6ff5a}
+.p3d-settings__bell{width:46px;height:46px;border-radius:14px;
+ border:1px solid #283528;background:#0d120d;font-size:18px;
+ cursor:pointer;flex:none}
+.p3d-settings__titlerow{display:flex;align-items:center;gap:12px}
+.px.p3d-settings .p3d-settings__backbtn{width:46px;height:46px;
+ min-height:46px;flex:none}
+.px.p3d-settings .p3d-settings__title{font:800 30px/1.1
+ "Barlow Condensed",sans-serif;font-style:italic;margin:0}
+.px.p3d-settings .pbd{display:flex;flex-direction:column;gap:14px;
+ padding:10px 16px 118px;scroll-padding-bottom:118px;
+ width:min(560px,100%);margin:0 auto;box-sizing:border-box}
+.p3d-settings__seclabel{margin:0 0 8px}
+.px.p3d-settings .p3d-settings__seclabel .h{font:800 10.5px/1
+ "Barlow Condensed",sans-serif;letter-spacing:.14em;
+ text-transform:uppercase;color:#a9b2a2}
+.px.p3d-settings .cut{padding:4px 14px;border-radius:16px}
+.px.p3d-settings .p3d-settings__row{padding:12px 0;min-height:0;
+ gap:12px}
+.px.p3d-settings .p3d-settings__row:last-child{border-bottom:0}
+.px .p3d-settings__label{font:700 14.5px/1.25 "Barlow",sans-serif}
+.px .p3d-settings__hint{font:400 11.5px/1.35 "Barlow",sans-serif;
+ color:#a9b2a2;margin-top:2px}
+.p3d-settings__labelrow{display:flex;align-items:center;gap:8px}
+.p3d-settings__soon{font:800 9.5px "Barlow Condensed",sans-serif;
+ letter-spacing:.1em;color:#0b0f05;background:#f7d250;
+ border-radius:999px;padding:2px 7px}
+.px .p3d-settings__switch{width:52px;height:32px;min-height:44px;
+ background:#2a352a;border:1px solid #283528;flex:none}
+.px .p3d-settings__switch::after{left:5px;width:22px;height:22px;
+ background:#ffffff}
+.px .p3d-settings__switch[aria-checked="true"]{background:#c6ff5a;
+ border-color:#c6ff5a}
+.px .p3d-settings__switch[aria-checked="true"]::after{left:23px;
+ background:#ffffff}
+.px .p3d-settings__switch[disabled]{opacity:.55;cursor:not-allowed}
+.p3d-settings__row--stack{flex-direction:column;align-items:stretch}
+.px .p3d-settings__segment{display:flex;gap:4px;background:#0a0e0a;
+ border:1px solid #283528;border-radius:14px;padding:4px}
+.px .p3d-settings__segment button{flex:1;min-height:38px;
+ padding:0 10px;border:0;border-radius:10px;background:transparent;
+ font:700 12.5px "Barlow",sans-serif;text-transform:none;
+ letter-spacing:0;color:#d8dcd2}
+.px .p3d-settings__segment button[aria-pressed="true"]{
+ background:#c6ff5a;color:#0a1205}
+.px .p3d-settings__segment button[disabled]{opacity:.5;
+ cursor:not-allowed}
+.px.p3d-settings .p3d-settings__trust{display:flex;align-items:center;
+ width:100%;text-align:left;background:transparent;border:0;
+ border-bottom:1px solid var(--ln);border-radius:0;min-height:52px;
+ padding:10px 0;color:#eef1e8;cursor:pointer}
+.px.p3d-settings .p3d-settings__trust:last-child{border-bottom:0}
+.p3d-settings__chev{color:#a9b2a2;font-size:20px;flex:none}
+.p3d-settings__alerts-note{padding:10px 0 12px;margin:0}
+.px .p3d-settings__note{font-size:12.5px}
+@media (min-width:700px){
+ .px.p3d-settings .pbd{display:grid;width:min(880px,100%);
+  grid-template-columns:436px minmax(0,1fr);gap:14px;
+  padding-bottom:92px;scroll-padding-bottom:92px;
+  align-items:start}
+ .p3d-settings__sec-table{grid-column:1;grid-row:1/span 3}
+ .p3d-settings__sec-sound{grid-column:2;grid-row:1}
+ .p3d-settings__sec-alerts{grid-column:2;grid-row:2}
+ .p3d-settings__sec-play{grid-column:2;grid-row:3}
+ .p3d-settings__sec-account{grid-column:2;grid-row:4}
+ .p3d-settings__sec-more{grid-column:1;grid-row:4}
+ .p3d-settings__sec-device{grid-column:1;grid-row:5}
+ .p3d-settings__sec-privacy{grid-column:2;grid-row:5}
+ .px.p3d-settings .p3d-settings__note,
+ .px.p3d-settings .p3d-settings__status{grid-column:1/-1}
+ .px.p3d-settings .p3d-settings__backbtn{width:38px;height:38px;
+  min-height:38px}
+ .px.p3d-settings .p3d-settings__title{font-size:24px}
+ .p3d-settings__top{min-height:38px}
+ .p3d-settings__bell{width:38px;height:38px}
+}
+
+.px.p3d-settings .p3d-settings__head{align-items:stretch;
+ width:min(560px,100%);margin:0 auto;box-sizing:border-box;
+ background:transparent;border-bottom:0}
+.p3d-settings__top,.p3d-settings__titlerow{width:100%}
+.px.p3d-settings .wm{display:flex!important;align-items:center;
+ gap:6px;border:1px solid rgba(247,210,80,.55);border-radius:999px;
+ padding:8px 14px;background:rgba(247,210,80,.08);cursor:pointer}
+.px.p3d-settings .p3d-settings__backbtn{display:grid;
+ place-items:center;background:#0d120d;border:1px solid #283528;
+ border-radius:14px;clip-path:none;color:#eef1e8;padding:0}
+.px.p3d-settings .p3d-settings__backbtn::before{content:"‹";
+ font:800 26px/1 "Barlow Condensed",sans-serif}
+.px.p3d-settings .p3d-settings__backbtn::after{display:none}
+.px.p3d-settings .cut{clip-path:none;
+ background:linear-gradient(180deg,#161f16,#0d120d);
+ border:1px solid #283528;gap:0}
+.px.p3d-settings .cut::before{display:none}
+.px.p3d-settings .p3d-settings__words{gap:2px}
+.px.p3d-settings .p3d-settings__seclabel::after{display:none}
+.px .p3d-settings__switch{min-height:32px}
+.p3d-settings__row--stack .p3d-settings__segment{width:100%}
+.px .p3d-settings__segment button{clip-path:none}
+.px .p3d-settings__segment button::before{display:none}
+@media (min-width:700px){
+ .px.p3d-settings .p3d-settings__head{width:min(880px,100%)}
+}
+
 `;
 
 function ensureStyle(doc) {
@@ -241,14 +355,13 @@ function ensureStyle(doc) {
 const TOGGLES = Object.freeze([
     Object.freeze({
         key: "sound",
-        label: "Sound",
+        label: "Sound effects",
         hint: "Cue, balls, cushions and pockets."
     }),
     Object.freeze({
         key: "haptics",
         label: "Vibration",
-        hint: "A buzz on the strike and when a ball drops, " +
-            "where the phone can vibrate."
+        hint: "A buzz on the strike and when a ball drops."
     }),
     Object.freeze({
         key: "leftHanded",
@@ -280,6 +393,7 @@ export default class SettingsView {
             onBack = null,
             wallet = null,
             onWallet = null,
+            onNotifications = null,
             onNavigateTrust = null,
             document: doc = (typeof document !== "undefined"
                 ? document : null)
@@ -289,6 +403,7 @@ export default class SettingsView {
         this.onBack = onBack;
         this.wallet = wallet;
         this.onWallet = onWallet;
+        this.onNotifications = onNotifications;
         this.onNavigateTrust = onNavigateTrust;
         this.doc = doc;
 
@@ -388,9 +503,10 @@ export default class SettingsView {
     }
 
     /** One labelled segmented choice row (Orientation, Quality). */
-    _segmentRow({ key, label, hint, values }) {
+    _segmentRow({ key, label, hint, values, stack = false }) {
 
-        const row = this._el("div", "kv p3d-settings__row");
+        const row = this._el("div", "kv p3d-settings__row" +
+            (stack ? " p3d-settings__row--stack" : ""));
         const words = this._el("div", "c f1 p3d-settings__words");
         words.appendChild(this._el(
             "div", "nm p3d-settings__label", label));
@@ -404,7 +520,7 @@ export default class SettingsView {
         segment.setAttribute("role", "group");
         segment.setAttribute("aria-label", label);
 
-        for (const [value, text] of values) {
+        for (const [value, text, disabled] of values) {
 
             const button = this._el(
                 "button",
@@ -413,6 +529,13 @@ export default class SettingsView {
                 text);
 
             button.type = "button";
+            if (disabled) {
+                button.disabled = true;
+                button.setAttribute("title",
+                    `${text} is coming soon`);
+                button.setAttribute("aria-label",
+                    `${text} (soon)`);
+            }
             button.setAttribute("aria-pressed",
                 this.preferences[key] === value
                     ? "true" : "false");
@@ -461,13 +584,79 @@ export default class SettingsView {
         return pill;
     }
 
-    _card(title, rows) {
-        const card = this._el("div", "cut pad c");
-        const sec = this._el("div", "sec");
+    _card(title, rows, cls = "") {
+        const section = this._el("div",
+            `p3d-settings__section ${cls}`.trim());
+        const sec = this._el("div",
+            "sec p3d-settings__seclabel");
         sec.appendChild(this._el("span", "h", title));
-        card.appendChild(sec);
+        section.appendChild(sec);
+        const card = this._el("div", "cut pad c");
         for (const row of rows) card.appendChild(row);
-        return card;
+        section.appendChild(card);
+        return section;
+    }
+
+    /**
+     * Design control with no backing preference yet:
+     * shown disabled with a SOON tag, never fake-saved.
+     * (Big ball numbers / Shot celebrations / Clock tick /
+     * phone alerts / orientation Auto - backing prefs are
+     * escalated in the Step353 batch6 summary.)
+     */
+    _soonToggle(label, hint) {
+        const row = this._el("div",
+            "kv p3d-settings__row p3d-settings__row--soon");
+        const words = this._el("div",
+            "c f1 p3d-settings__words");
+        const labelRow = this._el("div",
+            "p3d-settings__labelrow");
+        labelRow.append(
+            this._el("span", "nm p3d-settings__label", label),
+            this._el("span", "p3d-settings__soon", "SOON"));
+        words.appendChild(labelRow);
+        if (hint) {
+            words.appendChild(this._el(
+                "div", "t sm m p3d-settings__hint", hint));
+        }
+        row.appendChild(words);
+        const button = this._el("button",
+            "sw p3d-settings__switch");
+        button.type = "button";
+        button.disabled = true;
+        button.setAttribute("role", "switch");
+        button.setAttribute("aria-label",
+            `${label} (soon)`);
+        button.setAttribute("aria-checked", "false");
+        row.appendChild(button);
+        return row;
+    }
+
+    _soonSegment(label, values) {
+        const row = this._el("div",
+            "kv p3d-settings__row p3d-settings__row--soon");
+        const words = this._el("div",
+            "c f1 p3d-settings__words");
+        const labelRow = this._el("div",
+            "p3d-settings__labelrow");
+        labelRow.append(
+            this._el("span", "nm p3d-settings__label", label),
+            this._el("span", "p3d-settings__soon", "SOON"));
+        words.appendChild(labelRow);
+        row.appendChild(words);
+        const segment = this._el("div",
+            "sg p3d-settings__segment");
+        segment.setAttribute("role", "group");
+        segment.setAttribute("aria-label", `${label} (soon)`);
+        for (const text of values) {
+            const b = this._el("button", null, text);
+            b.type = "button";
+            b.disabled = true;
+            b.setAttribute("aria-pressed", "false");
+            segment.appendChild(b);
+        }
+        row.appendChild(segment);
+        return row;
     }
 
     _toggleRow(toggle) {
@@ -507,10 +696,34 @@ export default class SettingsView {
         this.element.replaceChildren();
         this._controls = {};
 
-        // Prototype layer('pg') chrome: back / title / wallet.
-        const head = this._el("header", "pt");
+        // Step353 batch6 (FinalSettingsP/L): brand row over
+        // back+title row, design section order.
+        const head = this._el("header", "pt p3d-settings__head");
+        const top = this._el("div", "p3d-settings__top");
+        const brand = this._el("span", "p3d-settings__brand",
+            "8BALL");
+        brand.appendChild(
+            this._el("span", "p3d-settings__brand-x", "X"));
+        top.append(brand, this._el("span", "f1"),
+            this._walletPill());
+        if (typeof this.onNotifications === "function") {
+            const bell = this._el("button",
+                "p3d-settings__bell", "🔔");
+            bell.type = "button";
+            bell.setAttribute("aria-label", "Notifications");
+            bell.addEventListener("click",
+                () => this.onNotifications());
+            top.appendChild(bell);
+        }
+        head.appendChild(top);
+
+        const titleRow = this._el("div",
+            "p3d-settings__titlerow");
         const back = this._el(
-            "button", "bk cut p3d-settings__backbtn", "\u2039 Back");
+            "button", "bk p3d-settings__backbtn");
+        back.setAttribute("aria-label", "Back");
+        back.appendChild(
+            this._el("span", "bk-label", "Back"));
         back.type = "button";
         back.addEventListener("click", () => {
             if (typeof this.onBack === "function") {
@@ -518,74 +731,57 @@ export default class SettingsView {
             }
         });
         this.backButton = back;
-        head.append(back,
-            this._el("h1", "h p3d-settings__title", "Settings"),
-            this._el("span", "f1"), this._walletPill());
+        titleRow.append(back,
+            this._el("h1", "h p3d-settings__title", "Settings"));
+        head.appendChild(titleRow);
         this.element.appendChild(head);
 
         const body = this._el("div", "pbd");
-        body.appendChild(this._el(
-            "p", "t m p3d-settings__note",
-            "Saved on this device and to your account."));
-
-        // B17 cards, real preferences only: Game / Sound /
-        // Privacy. Prototype rows with no backing preference
-        // (aim guide, music volume, notification switches,
-        // account links) are not rendered as dead controls.
-        const grid = this._el("div", "gd2");
-        grid.style = grid.style || {};
-        // Custom properties need setProperty in a real
-        // browser; bracket assignment is a silent no-op
-        // there and the grid squeezed into two narrow
-        // columns on portrait phones (Step 213 QA).
-        if (typeof grid.style.setProperty === "function") {
-            grid.style.setProperty("--m", "32em");
-            grid.style.setProperty("--g", "1.2em");
-        } else {
-            grid.style["--m"] = "32em";
-            grid.style["--g"] = "1.2em";
-        }
-        grid.style.alignItems = "start";
-
         const byKey = {};
         for (const toggle of TOGGLES) byKey[toggle.key] = toggle;
 
-        grid.appendChild(this._card("Game", [
+        // AT THE TABLE (design order; missing backing
+        // controls are disabled SOON, never faked).
+        body.appendChild(this._card("At the table", [
+            this._toggleRow(byKey.haptics),
+            this._toggleRow(byKey.leftHanded),
+            this._soonToggle("Big ball numbers",
+                "Readable in any light, without relying " +
+                "on colour"),
             this._segmentRow({
                 key: "orientation",
-                label: "Screen orientation",
+                label: "Table orientation",
                 hint: "How the table is shown, whichever way " +
-                    "you hold the phone.",
+                    "you hold the phone. Auto is coming soon.",
+                stack: true,
                 values: [
-                    ["portrait", "Portrait"],
-                    ["landscape", "Landscape"]
+                    ["auto", "Auto", true],
+                    ["landscape", "Landscape"],
+                    ["portrait", "Portrait"]
                 ]
             }),
-            this._segmentRow({
-                key: "quality",
-                label: "Quality",
-                hint: "Graphics quality on this device. Auto " +
-                    "lowers it if the game runs slowly.",
-                values: [
-                    ["low", "Low"],
-                    ["high", "High"],
-                    ["auto", "Auto"]
-                ]
-            }),
-            this._toggleRow(byKey.leftHanded)
-        ]));
-        grid.appendChild(this._card("Sound", [
-            this._toggleRow(byKey.sound),
-            this._toggleRow(byKey.haptics)
-        ]));
-        grid.appendChild(this._card("Privacy", [
-            this._toggleRow(byKey.allowWatch)
-        ]));
-        body.appendChild(grid);
+            this._soonSegment("Shot celebrations",
+                ["Full", "Small", "Off"])
+        ], "p3d-settings__sec-table"));
 
-        // Prototype settings: "Safety and fair play" list,
-        // plus Step 213 "Help and app". Both render only
-        // when wired - never dead rows.
+        body.appendChild(this._card("Sound", [
+            this._toggleRow(byKey.sound),
+            this._soonToggle("Clock tick in the last 5 seconds",
+                "")
+        ], "p3d-settings__sec-sound"));
+
+        body.appendChild(this._card("Phone alerts", [
+            this._soonToggle(
+                "Challenges and friend requests", ""),
+            this._soonToggle(
+                "Your knockout match is ready", ""),
+            this._el("p", "t sm m p3d-settings__alerts-note",
+                "Phone alerts are not available yet.")
+        ], "p3d-settings__sec-alerts"));
+
+        // Link sections render only when wired - never
+        // dead rows. PLAY / ACCOUNT follow the design;
+        // the remaining real doors sit under MORE.
         if (typeof this.onNavigateTrust === "function") {
             const trustCard = (title, entries, cls) => {
                 const rows = [];
@@ -599,48 +795,69 @@ export default class SettingsView {
                         "c f1 p3d-settings__words");
                     words.appendChild(this._el(
                         "span", "nm p3d-settings__label", label));
-                    words.appendChild(this._el(
-                        "span", "t sm m p3d-settings__hint", hint));
+                    if (hint) {
+                        words.appendChild(this._el(
+                            "span", "t sm m p3d-settings__hint",
+                            hint));
+                    }
                     row.append(words,
-                        this._el("span", null, "\u203a"));
+                        this._el("span",
+                            "p3d-settings__chev", "›"));
                     row.addEventListener("click",
                         () => this.onNavigateTrust(id));
                     this._controls[`trust-${id}`] = row;
                     rows.push(row);
                 }
-                const card = this._card(title, rows);
-                card.className += ` ${cls}`;
-                return card;
+                return this._card(title, rows, cls);
             };
-            body.appendChild(trustCard("Safety and fair play", [
-                ["fair-play", "Fair play", "How a match is decided"],
-                ["limits", "Limits and time check",
-                    "Deposit limit, breaks, time check"],
+            body.appendChild(trustCard("Play", [
+                ["limits", "Limits and time check", ""],
+                ["fair-play", "Fair play", ""],
+                ["help", "Help and support", ""],
+                ["add-to-home", "Add to Home Screen", ""],
+                ["terms", "Terms and privacy", ""]
+            ], "p3d-settings__sec-play"));
+            body.appendChild(trustCard("Account", [
+                ["account", "Account",
+                    "Email, password and sign out"],
                 ["muted", "Muted and blocked",
-                    "People you muted or blocked"],
+                    "People you muted or blocked"]
+            ], "p3d-settings__sec-account"));
+            body.appendChild(trustCard("More", [
                 ["blocked", "Play for USDT",
                     "Why paid play is paused"],
-                ["account", "Account",
-                    "Email, password and sign out"]
-            ], "p3d-settings__safety"));
-            body.appendChild(trustCard("Your progress", [
                 ["streak-goals", "Streak and goals",
-                    "Day streak and this week's goals"]
-            ], "p3d-settings__progress"));
-            body.appendChild(trustCard("Help and app", [
+                    "Day streak and this week's goals"],
                 ["first-game", "First game guide",
                     "Free practice, how a shot works"],
-                ["help", "Help",
-                    "Fair play, limits and reporting"],
                 ["support", "Message support",
-                    "Deposits, account, shop or other"],
-                ["terms", "Terms and privacy",
-                    "The staging terms and privacy policy"],
-                ["add-to-home", "Add to Home Screen",
-                    "Play full screen from your home screen"]
-            ], "p3d-settings__help-app"));
+                    "Deposits, account, shop or other"]
+            ], "p3d-settings__sec-more"));
         }
 
+        // Real controls with no design slot, after the
+        // design sections so the top geometry holds.
+        body.appendChild(this._card("Device", [
+            this._segmentRow({
+                key: "quality",
+                label: "Quality",
+                hint: "Graphics quality on this device. Auto " +
+                    "lowers it if the game runs slowly.",
+                stack: true,
+                values: [
+                    ["low", "Low"],
+                    ["high", "High"],
+                    ["auto", "Auto"]
+                ]
+            })
+        ], "p3d-settings__sec-device"));
+        body.appendChild(this._card("Privacy", [
+            this._toggleRow(byKey.allowWatch)
+        ], "p3d-settings__sec-privacy"));
+
+        body.appendChild(this._el(
+            "p", "t m p3d-settings__note",
+            "Saved on this device and to your account."));
         body.appendChild(this._el(
             "p", "t sm m p3d-settings__status", this.status));
         this.element.appendChild(body);

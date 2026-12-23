@@ -146,6 +146,24 @@ const CSS = `
   .p3d-rewards *{animation:none!important;
     transition:none!important}}
 
+/* Step353 batch5: NO Final artboard for Rewards
+   (escalated) - neighbour tokens/chrome only: 16px
+   inset, r16 cards, 11px tracked labels, full shell
+   width, tab-bar clearance. It is a profile section,
+   so no duplicate page top-bar is invented here. */
+.p3d-rewards{max-width:none;padding:14px 16px
+ calc(96px + env(safe-area-inset-bottom,0px));
+ box-sizing:border-box}
+.p3d-rewards .p3d-section__title{font-size:11px;
+ letter-spacing:.12em;margin:0 0 10px}
+.p3d-rewards__subhead{font-size:11px;
+ letter-spacing:.12em}
+.p3d-rewards__daily,.p3d-rewards__soon,
+.p3d-rewards__card{border-radius:16px}
+@media (min-width:700px){
+ .p3d-rewards{padding-left:18px;padding-right:18px}
+}
+
 `;
 
 function ensureStyle(doc) {

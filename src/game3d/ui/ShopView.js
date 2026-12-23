@@ -16,6 +16,7 @@
 
 import { formatUsdt } from "../../shared/money.js";
 import CueShop from "./CueShop.js";
+import { slotUrl } from "./branding.js";
 import {
     pel, setVar, protoPage, protoIcon, protoTag, protoEmpty,
     protoAvatar, clearNode
@@ -107,13 +108,28 @@ const CSS = `
     .px.b328-shop .pn > .gd2 > .cut,
     .px.b328-shop .pn .b.s { transition:none; } }
 @media (min-width:700px) {
-    .px.b328-shop .pbd { width:100%; max-width:980px;
+    /* Step 353 batch 1 wide: full shell, tiles stretch
+       and grow instead of 92px phone tiles top-left in a
+       980px cap (Sir video). */
+    .px.b328-shop .pbd { width:100%; max-width:none;
         margin-inline:auto; padding:14px 18px 32px; }
     .px.b328-shop .pn > .gd2 {
-        grid-template-columns:repeat(auto-fill, 92px);
+        grid-template-columns:
+            repeat(auto-fill, minmax(140px, 1fr));
         justify-content:start; }
+    .px.b328-shop .pn > .gd2 > .cut { height:132px; }
+    .px.b328-shop .pn > .gd2 .avw { width:60px;
+        height:60px; }
+    .px.b328-shop .pn > .gd2 .i { width:56px;
+        height:56px; }
     .px.b328-shop .pn > .cut.on, .px.b328-shop .pn > .cut.pad.r {
-        max-width:640px; }
+        max-width:none; }
+}
+@media (min-width:1100px) {
+    .px.b328-shop .pn > .gd2 {
+        grid-template-columns:
+            repeat(auto-fill, minmax(170px, 1fr)); }
+    .px.b328-shop .pn > .gd2 > .cut { height:150px; }
 }
 @media (min-width:700px) and (max-height:560px) {
     .px.b328-shop .pbd { gap:7px; padding-top:9px; }
@@ -124,6 +140,107 @@ const CSS = `
     .px.b328-shop .pn > .t.m { display:none; }
     .px.b328-shop .pn > .cut.on { padding:7px 11px; }
     .px.b328-shop .pn > .cut .avw { width:42px; height:42px; }
+}
+/* Step353 batch5 (FinalAvatarsP/L): Doomsday hero +
+   edition card, design art, BUY SOON (no price exists),
+   looks-only note card, L/W two columns (hero/edition/
+   yours left, shop/earned right like design L). */
+.px.b328-shop .b353-av-cols { display:flex;
+    flex-direction:column; gap:9px; }
+.px.b328-shop .b353-av-col { display:flex;
+    flex-direction:column; gap:9px; min-width:0; }
+.px.b328-shop .b353-doom-hero { display:flex; gap:14px;
+    align-items:center; padding:14px 15px;
+    border-radius:16px; clip-path:none;
+    background:linear-gradient(180deg,#1c2413,#0d120d);
+    border:1px solid rgba(247,210,80,.35); }
+.px.b328-shop .b353-doom-hero::before { display:none; }
+.px.b328-shop .b353-doom-art { width:88px; height:88px;
+    border-radius:50%; object-fit:cover; flex:none;
+    border:2px solid rgba(242,112,42,.65); }
+.px.b328-shop .b353-doom-text { display:flex;
+    flex-direction:column; gap:5px; flex:1; min-width:0; }
+.px.b328-shop .b353-doom-name { font-size:22px;
+    font-weight:800; line-height:1.05; }
+.px.b328-shop .b353-doom-copy { font-size:12.5px;
+    line-height:1.35; opacity:.82; }
+.px.b328-shop .b353-doom-buy { min-height:40px;
+    margin-top:3px; border-radius:11px; clip-path:none;
+    font-size:14px; font-weight:800; letter-spacing:.04em;
+    color:#141005; background:linear-gradient(180deg,
+    #ffe27a,#f7d250); border:1px solid #f7d250; }
+.px.b328-shop .b353-doom-buy::before { display:none; }
+.px.b328-shop .b353-looks { padding:11px 14px;
+    border-radius:14px; clip-path:none; font-size:12.5px;
+    line-height:1.4; background:#101a24;
+    border:1px solid rgba(120,170,220,.28); }
+.px.b328-shop .b353-looks::before { display:none; }
+.px.b328-shop .b353-edition { display:flex; gap:14px;
+    align-items:center; padding:12px 14px;
+    border-radius:16px; clip-path:none;
+    background:linear-gradient(180deg,#241407,#120b06);
+    border:1px solid rgba(242,112,42,.45); }
+.px.b328-shop .b353-edition::before { display:none; }
+.px.b328-shop .b353-edition-tile { display:flex;
+    flex-direction:column; align-items:center; gap:4px;
+    width:84px; flex:none; padding:9px 4px;
+    border-radius:14px; background:#171008;
+    border:1px solid rgba(242,112,42,.4);
+    font-size:11.5px; font-weight:700; }
+.px.b328-shop .b353-edition-tile img { width:52px;
+    height:52px; border-radius:50%; object-fit:cover; }
+.px.b328-shop .b353-edition-soon { font-size:11px;
+    color:#f7d250; letter-spacing:.06em; }
+.px.b328-shop .b353-edition-text { display:flex;
+    flex-direction:column; gap:4px; flex:1; min-width:0; }
+.px.b328-shop .b353-edition-title { font-size:14px;
+    font-weight:800; }
+.px.b328-shop .b353-edition-copy { font-size:12px;
+    line-height:1.4; opacity:.82; }
+.px.b328-shop .b353-see-cue { align-self:flex-start;
+    min-height:36px; padding:0 4px; background:none;
+    border:0; color:#ff9a4d; font-size:13px;
+    font-weight:800; cursor:pointer; }
+.px.b328-shop .b353-av-col .gd2 { display:grid; gap:8px;
+    grid-template-columns:repeat(4, minmax(0,1fr)); }
+.px.b328-shop .b353-av-col .gd2 > .cut { height:106px;
+    padding:8px 4px; border-radius:14px; clip-path:none;
+    background:#141b11; border:1px solid
+    rgba(237,239,232,.09); gap:5px;
+    justify-content:center; overflow:hidden; }
+.px.b328-shop .b353-av-col .gd2 > .cut::before {
+    display:none; }
+.px.b328-shop .b353-av-col .gd2 > .cut.on {
+    border-color:rgba(198,255,90,.6); background:#18220f; }
+.px.b328-shop .b353-av-col .gd2 .avw { width:46px;
+    height:46px; padding:0; }
+.px.b328-shop .b353-av-col .gd2 .t { font-size:11.5px;
+    font-weight:700; line-height:1.2; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+    max-width:100%; }
+.px.b328-shop .b353-av-col .gd2 .tg { height:19px;
+    padding:0 6px; border-radius:999px; font-size:11px; }
+.px.b328-shop .b353-av-col > .cut.pad.r { padding:10px 12px;
+    border-radius:16px; clip-path:none; background:#141b11;
+    border:1px solid rgba(237,239,232,.1); gap:12px;
+    align-items:center; }
+.px.b328-shop .b353-av-col > .cut::before { display:none; }
+.px.b328-shop .b353-av-col > .cut .h { font-size:17px; }
+.px.b328-shop .b353-av-col > .cut .t { font-size:12.5px;
+    line-height:1.35; }
+.px.b328-shop .b353-av-col > .cut .b.s { min-height:44px;
+    padding:0 16px; font-size:13px; border-radius:11px;
+    clip-path:none; flex:none; color:#0b0f05;
+    background:#c6ff5a; border:1px solid #c6ff5a; }
+.px.b328-shop .b353-av-col > .cut .b.s::before {
+    display:none; }
+@media (min-width:700px) {
+    .px.b328-shop .b353-av-cols { display:grid;
+        grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+        column-gap:16px; align-items:start; }
+    .px.b328-shop .b353-av-col .gd2 {
+        grid-template-columns:
+            repeat(auto-fill, minmax(120px, 1fr)); }
 }
 `;
 
@@ -187,6 +304,9 @@ export default class ShopView {
                 cuesClient,
                 onEquipped: onCueEquipped,
                 onPurchased: onCuePurchased,
+                // Step353 batch5: matching-avatar row jumps
+                // to this shop's Avatars tab (real nav).
+                onSeeAvatar: () => this.setTab(3),
                 document: doc
             })
             : null;
@@ -209,7 +329,11 @@ export default class ShopView {
                 if (typeof this.onBack === "function") this.onBack();
             },
             onWallet: typeof this.onNavigate === "function"
-                ? () => this.onNavigate("wallet") : null
+                ? () => this.onNavigate("wallet") : null,
+            onNotifications:
+                typeof this.onNavigate === "function"
+                    ? () => this.onNavigate("notifications")
+                    : null
         });
         this.element = this._page.root;
         if (this.element.classList &&
@@ -569,21 +693,84 @@ export default class ShopView {
             (this.cosmetics && Array.isArray(this.cosmetics.avatars)
                 ? this.cosmetics.avatars : [])
                 .map((a) => [a.id, a]));
-        pane.appendChild(el("p", "t m",
+        // Step353 batch5 (FinalAvatarsP/L): Doomsday hero
+        // + edition card with the shipped design art.
+        // No Doomsday avatar/price exists in the catalogue
+        // yet, so BUY stays SOON and no price is printed;
+        // the button opens the honest buy page like the
+        // shop strip below. L/W: hero/edition/yours left,
+        // shop/earned right (design L columns).
+        const cols = el("div", "b353-av-cols");
+        const leftCol = el("div", "b353-av-col");
+        const rightCol = el("div", "b353-av-col");
+        cols.append(leftCol, rightCol);
+        pane.appendChild(cols);
+        const firstLocked = AVATAR_IDS.find((id) => {
+            const st = ownership.get(id);
+            return st ? !st.owned
+                : AVATARS[id].tier !== "default";
+        });
+        const doomArt = slotUrl("avatar-doomsday-8ball");
+        const hero = el("div", "cut b353-doom-hero");
+        if (doomArt) {
+            const art = el("img", "b353-doom-art");
+            art.setAttribute("src", doomArt);
+            art.setAttribute("alt", "Doomsday avatar");
+            hero.appendChild(art);
+        }
+        const heroText = el("div", "b353-doom-text");
+        heroText.append(
+            el("span", "b353-doom-name", "Doomsday"),
+            el("span", "b353-doom-copy",
+                "Doomsday edition. Yours to keep when " +
+                "avatar buying opens."));
+        const heroBuy = el("button", "b353-doom-buy",
+            "BUY \u00b7 SOON");
+        heroBuy.type = "button";
+        if (firstLocked &&
+            typeof this.onBuyAvatar === "function") {
+            heroBuy.addEventListener("click",
+                () => this.onBuyAvatar(firstLocked));
+        } else {
+            heroBuy.disabled = true;
+        }
+        this.doomBuyButton = heroBuy;
+        heroText.appendChild(heroBuy);
+        hero.appendChild(heroText);
+        leftCol.appendChild(hero);
+        leftCol.appendChild(el("p", "cut b353-looks",
             "Looks only. An avatar changes how you appear " +
             "to others, nothing about play."));
-        if (current) {
-            const hero = el("div", "cut on pad r wr");
-            setVar(hero, "--g", "1em");
-            const heroText = el("div", "c f1");
-            setVar(heroText, "--g", ".3em");
-            const heroName = el("span", "h", AVATARS[current].name);
-            setVar(heroName, "--z", "1.9em");
-            heroText.append(el("span", "lb", "In use"), heroName);
-            hero.append(protoAvatar(this.doc, current,
-                AVATARS[current].name, 7), heroText);
-            pane.appendChild(hero);
+        const editionSec = el("div", "sec");
+        editionSec.appendChild(el("span", "h",
+            "DOOMSDAY EDITION"));
+        leftCol.appendChild(editionSec);
+        const edition = el("div", "cut b353-edition");
+        const tile = el("div", "b353-edition-tile");
+        if (doomArt) {
+            const tileArt = el("img");
+            tileArt.setAttribute("src", doomArt);
+            tileArt.setAttribute("alt", "");
+            tile.appendChild(tileArt);
         }
+        tile.append(el("span", null, "Doomsday"),
+            el("span", "b353-edition-soon", "SOON"));
+        const editionText = el("div", "b353-edition-text");
+        editionText.append(
+            el("span", "b353-edition-title",
+                "A cracked 8-ball, still burning"),
+            el("span", "b353-edition-copy",
+                "Molten seams and rising embers. It " +
+                "matches the Doomsday cue."));
+        const seeCue = el("button", "b353-see-cue",
+            "See the cue \u203a");
+        seeCue.type = "button";
+        seeCue.addEventListener("click",
+            () => this.setTab(0));
+        this.seeCueButton = seeCue;
+        editionText.appendChild(seeCue);
+        edition.append(tile, editionText);
+        leftCol.appendChild(edition);
         const appendShopSoon = () => {
         // Final design Avatars board: YOURS / SHOP ·
         // PAID FROM YOUR BALANCE / EARNED, NEVER SOLD.
@@ -594,7 +781,7 @@ export default class ShopView {
         const shopSec = el("div", "sec");
         shopSec.appendChild(el("span", "h",
             "SHOP · PAID FROM YOUR BALANCE"));
-        pane.appendChild(shopSec);
+        rightCol.appendChild(shopSec);
         const soonCard = el("div", "cut pad r wr");
         setVar(soonCard, "--g", "1em");
         const soonText = el("div", "c f1");
@@ -607,11 +794,6 @@ export default class ShopView {
                 "earned, never sold."));
         const soonBtn = el("button", "b s", "BUY · SOON");
         soonBtn.type = "button";
-        const firstLocked = AVATAR_IDS.find((id) => {
-            const st = ownership.get(id);
-            return st ? !st.owned
-                : AVATARS[id].tier !== "default";
-        });
         if (firstLocked &&
             typeof this.onBuyAvatar === "function") {
             soonBtn.addEventListener("click",
@@ -621,7 +803,7 @@ export default class ShopView {
         }
         this.buySoonButton = soonBtn;
         soonCard.append(soonText, soonBtn);
-        pane.appendChild(soonCard);
+        rightCol.appendChild(soonCard);
         };
         const yours = AVATAR_IDS.filter((id) => {
             const st = ownership.get(id);
@@ -633,9 +815,10 @@ export default class ShopView {
                  ["EARNED, NEVER SOLD", earned]]) {
         if (label.startsWith("EARNED")) appendShopSoon();
         if (!ids.length) continue;
+        const col = label === "YOURS" ? leftCol : rightCol;
         const sec = el("div", "sec");
         sec.appendChild(el("span", "h", label));
-        pane.appendChild(sec);
+        col.appendChild(sec);
         const grid = el("div", "gd2");
         setVar(grid, "--m", "11em");
         for (const id of ids) {
@@ -675,7 +858,7 @@ export default class ShopView {
             });
             grid.appendChild(card);
         }
-        pane.appendChild(grid);
+        col.appendChild(grid);
         }
     }
 

@@ -148,6 +148,9 @@ export const VIEW = Object.freeze({
     DAILY_SPIN: "DAILY_SPIN",
     FIRST_GAME: "FIRST_GAME",
     INCOMING_CHALLENGE: "INCOMING_CHALLENGE",
+    // Step353 batch3: dedicated Challenge-sent page
+    // (FinalWaitingP/L; was a board card only).
+    CHALLENGE_SENT: "CHALLENGE_SENT",
 
     // Step 247 (backlog A7): practice level picker. Was
     // only a ProtoPopups sheet over Home (223a #3; Daily
