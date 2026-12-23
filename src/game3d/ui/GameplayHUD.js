@@ -2072,13 +2072,49 @@ export default class GameplayHUD {
                 seconds !== null &&
                     seconds <= SHOT_CLOCK_WARNING_SECONDS);
 
+            // Step360 (at-the-table spec): the ball row never
+            // reflows - a potted ball stays as a ghost ring in
+            // place. The model sends only remaining numbers, so
+            // an assigned group renders its full set (solids
+            // 1-7 / stripes 9-15) and potted ones ghost; open
+            // table keeps the remaining row as sent.
+            const fullSet = group === "SOLIDS"
+                ? [1, 2, 3, 4, 5, 6, 7]
+                : group === "STRIPES"
+                    ? [9, 10, 11, 12, 13, 14, 15]
+                    : numbers;
+            const remaining = numbers.filter(
+                (n) => !potted.has(n)).length;
+            panel.chips.setAttribute("role", "img");
+            panel.chips.setAttribute(
+                "aria-label", `${remaining} left`);
+            // Avatar ring is the shot clock (spec): conic sweep
+            // full at the turn window, empty at 0; red + beat
+            // only in the last warning seconds.
+            if (panel.avatar) {
+                const windowSeconds =
+                    model.turnWindowSeconds || 30;
+                const pct = seconds !== null
+                    ? Math.max(0, Math.min(100,
+                        (seconds / windowSeconds) * 100))
+                    : 100;
+                panel.avatar.style.setProperty(
+                    "--clock", `${pct}%`);
+                panel.avatar.classList.toggle(
+                    "p3d-player__avatar--urgent",
+                    seconds !== null &&
+                        seconds <= SHOT_CLOCK_WARNING_SECONDS);
+            }
             panel.chips.replaceChildren();
 
-            for (const number of numbers) {
+            for (const number of fullSet) {
                 const chip = el("span",
                     `p3d-chip p3d-chip--${number}` +
                     (number > 8 ? " p3d-chip--stripe" : "") +
-                    (potted.has(number) ? " p3d-chip--potted" : "") +
+                    (potted.has(number) ||
+                        (fullSet !== numbers &&
+                            !numbers.includes(number))
+                        ? " p3d-chip--potted" : "") +
                     (potted.has(number) && this._isJustPotted(number)
                         ? " p3d-chip--just-potted" : ""),
                     String(number));

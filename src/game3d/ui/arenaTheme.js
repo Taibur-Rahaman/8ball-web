@@ -2093,6 +2093,45 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  color:#EEF1E8;transform:translateY(-1px);justify-self:center;text-align:center;width:100%}
 .px .pt button.bk.cut:has(svg)::before{content:none}
 
+/* ---- Step360 board pixel round6 (at-the-table spec) ----
+   Chat bubble to spec box (P 196x34@y117, L 127x30@y14);
+   portrait name/status onto spec lines (23.5/40.5);
+   landscape cards flush to x10; avatar ring = shot-clock
+   conic sweep, beat only in last warning seconds; spin
+   ring still (spec: board is deliberately still, no
+   entrance, only press/burst/callout/clock-last-5);
+   callout delay 200ms per spec. */
+@media (orientation:portrait) and (max-width:700px){
+ #app .p3d-emote__bubble{top:calc(117px + env(safe-area-inset-top,0px));left:88px;right:106px;height:34px;padding:0 12px}
+ #app .px.p3d-hud .p3d-strip{top:calc(117px + env(safe-area-inset-top,0px));left:88px;right:106px;height:34px}
+ #app .px.p3d-hud .p3d-player__name{margin-top:7px}
+ #app .px.p3d-hud .p3d-player__status{margin-top:-4.5px}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #app .px.p3d-hud .p3d-hud__players{top:7px;left:10px;right:10px;padding:0!important}
+ #app .px.p3d-hud .p3d-player:first-child{margin-left:0}
+ #app .px.p3d-hud .p3d-player:last-child{margin-right:0}
+ #app .p3d-emote__bubble{top:14px;height:30px;padding:0 12px;font-size:12.5px}
+ #app .px.p3d-hud .p3d-strip{top:14px;height:30px}
+}
+#app .px.p3d-hud .p3d-player--active .p3d-player__avatar{
+ background:radial-gradient(circle at 35% 25%,#4c5747,#161f16 70%) padding-box,
+  conic-gradient(#C6FF5A var(--clock,100%),rgba(238,241,232,.12) var(--clock,100%)) border-box;
+ border:4px solid transparent;box-shadow:none}
+#app .px.p3d-hud .p3d-player--active .p3d-player__avatar--urgent{
+ background:radial-gradient(circle at 35% 25%,#4c5747,#161f16 70%) padding-box,
+  conic-gradient(#D8412F var(--clock,100%),rgba(238,241,232,.12) var(--clock,100%)) border-box}
+@media (prefers-reduced-motion:no-preference){
+ #app .px.p3d-english .p3d-english__ring{animation:none}
+ #app .px.p3d-hud .p3d-player--active .p3d-player__avatar{animation:none}
+ #app .px.p3d-hud .p3d-player--active .p3d-player__avatar--urgent{animation:fm-beat 1.1s ease-in-out infinite}
+ #app .px.p3d-hud .p3d-banner--show .p3d-banner__title{animation-delay:.2s}
+ #app .px.p3d-hud button{transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+}
+@media (prefers-reduced-motion:reduce){
+ #app .px.p3d-hud .p3d-player__avatar,#app .px.p3d-english .p3d-english__ring{animation:none!important}
+}
+
 `;
 
 let observed = null;
