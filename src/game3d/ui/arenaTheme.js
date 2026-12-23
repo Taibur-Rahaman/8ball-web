@@ -2132,6 +2132,23 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-player__avatar,#app .px.p3d-english .p3d-english__ring{animation:none!important}
 }
 
+/* ---- Step365 portrait card entrance stillness ----
+   Spec (claude-139 at-the-table): "The match screen is
+   deliberately still... there's no entrance animation:
+   when play starts, the screen is already there." Step361
+   stilled the landscape cards; portrait still ran
+   fm-inl/inr because the entrance selectors carry
+   :first-child/:last-child (one pseudo-class above the
+   Step334 animation:none list). Same fix mirrored for
+   portrait: equal-specificity selectors, later in sheet.
+   Placed before the Step361 block so its landscape-only
+   test pin (slice to EOF) stays valid. Settled portrait
+   geometry untouched (cards 10,10/198,10 182x97). */
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.p3d-hud .p3d-player:first-child{animation:none}
+ #app .px.p3d-hud .p3d-player:last-child{animation:none}
+}
+
 /* ---- Step361 board pixel round7 (landscape cards) ----
    Root cause of the L card deltas: the 3-column grid sized
    its middle column by the 117px chips row and its last
