@@ -749,10 +749,20 @@ section("N. phase-9 audit: SupportClient lazy, instant eager (Step 269)");
         JSON.stringify(staticImports.filter(
             (x) => x.includes("Support"))));
 
-    check("N2 SupportClient IS imported dynamically (once)",
+    // Step 347 (run138 re-baseline): Step 345's Support
+    // page is a second deliberate lazy consumer, so the
+    // count is exactly two - one in the Report-a-problem
+    // load (paired with TrustViews), one in the Support
+    // load (paired with RemainingScreens). A third dynamic
+    // import, or either load losing its pairing, fails.
+    check("N2 SupportClient IS imported dynamically (twice, named loads)",
         (mainSrc.match(
             /import\(\s*"\.\.\/network\/SupportClient\.js"\s*\)/g) || [])
-            .length === 1);
+            .length === 2 &&
+        /reportProblemView = createLazyView\(\{[\s\S]{0,600}import\("\.\/ui\/TrustViews\.js"\),\s*import\("\.\.\/network\/SupportClient\.js"\)/
+            .test(mainSrc) &&
+        /supportView = createLazyView\(\{[\s\S]{0,400}viewName: VIEW\.SUPPORT,[\s\S]{0,400}import\("\.\/ui\/RemainingScreens\.js"\),\s*import\("\.\.\/network\/SupportClient\.js"\)/
+            .test(mainSrc));
 
     // Step 309 (2026-12-22): WalletPanel leaves this list
     // after its dedicated money-surface audit - it is a

@@ -557,7 +557,17 @@ section("E. it is not a view, and does not become one");
         // overlay view. Admitted after verifying main3d
         // registers it, maps it in PAGE_OF_VIEW ("none")
         // and excludes it from the fixed CurrencyHud.
-        "PRACTICE"
+        "PRACTICE",
+        // 2026-12-23 Step 345 remaining screens: ACCOUNT /
+        // SUPPORT / BLOCKED / TERMS_PRIVACY - deliberate
+        // task pages behind Settings/Help/Login, none an
+        // overlay view. Admitted deliberately after
+        // verifying main3d registers all four, maps them
+        // in PAGE_OF_VIEW (null, chrome.json task pages)
+        // and excludes them from the fixed CurrencyHud;
+        // run138 flagged them here because Step 345 added
+        // the views without re-baselining this pin.
+        "ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY"
     ];
 
     const unexpected = viewNames.filter(
@@ -572,6 +582,19 @@ section("E. it is not a view, and does not become one");
 
     check("E3a and does not know the component exists",
         !/TournamentOverlay/.test(viewSrc));
+
+    // Step 347: the four Step 345 views admitted above
+    // must stay real registered task pages (element
+    // registered, PAGE_OF_VIEW null), not stray enum
+    // entries admitted just to silence E3.
+    check("E3b Step345 views registered task pages, PAGE null",
+        ["ACCOUNT", "SUPPORT", "BLOCKED", "TERMS_PRIVACY"]
+            .every((n) =>
+                new RegExp(
+                    `viewState\\.register\\(\\s*VIEW\\.${n},`)
+                    .test(main) &&
+                new RegExp(`\\[VIEW\\.${n}\\]: null`)
+                    .test(main)));
 
     check("E4 opening it shows no view",
         !/onTournamentRequested = \(\) => \{[\s\S]{0,300}viewState\.show/
