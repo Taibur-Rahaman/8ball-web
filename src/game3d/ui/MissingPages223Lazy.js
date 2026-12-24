@@ -176,8 +176,14 @@ export class DailySpinView extends BasePage {
             this._el("span", "mp-kicker",
                 "What each slice gives"));
         if (typeof this.options.onFairPlay === "function") {
+            // Step370: FinalSpin labels this "Odds on Fair
+            // play", but no spin odds exist anywhere yet
+            // (FairPlayView deliberately copies none) - the
+            // label promised odds at the destination. It
+            // reads plain "Fair play" until real odds are
+            // printed here and there.
             const oddsLink = this._el("button",
-                "mp-odds-link", "Odds on Fair play");
+                "mp-odds-link", "Fair play");
             oddsLink.type = "button";
             oddsLink.setAttribute?.("data-focus-key",
                 "Fair play");

@@ -147,10 +147,15 @@ section("B. the section draws what the server sent");
     check("B3 today's reward shown with a CLAIM button, no coins",
         !text.includes("500 Coins") &&
         buttons(view.element).some((b) => b.textContent === "CLAIM"), text);
+    // Step370 re-baseline: human skin names, never raw ids
+    // ("neon"/"midnight" were the raw-id leak).
     check("B4 the temporary skin is shown with its countdown",
-        text.includes("neon") && text.includes("3d 0h"), text);
+        text.includes("Neon Pulse") && !text.includes("neon") &&
+        text.includes("3d 0h"), text);
     check("B5 the best-shot prize banner shows the message and the skin",
-        text.includes("You played such a great shot") && text.includes("midnight"), text);
+        text.includes("You played such a great shot") &&
+        text.includes("Midnight cue skin") &&
+        !text.includes("midnight"), text);
     check("B6 boards show: the free one owned, the wooden one priced",
         text.includes("Classic Green") && text.includes("Owned") &&
         text.includes("Walnut Wood"), text);

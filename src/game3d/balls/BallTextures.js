@@ -24,24 +24,25 @@ import * as THREE from "three";
 
 const HAS_DOM = typeof document !== "undefined";
 
-// Rich but not neon - saturated plastic under a lamp, not UI
-// primary colours.
+// Vivid phenolic colours matched to the owner reference video
+// (2026-12-24): royal blue, violet purple and bright green,
+// not the muted UI tones used before. Stripes repeat solids.
 export const BALL_COLORS = Object.freeze({
-    1: "#e8b923",  // yellow
-    2: "#1b4f9c",  // blue
-    3: "#c8202e",  // red
-    4: "#5b2a86",  // purple
-    5: "#e8730c",  // orange
-    6: "#1b7a3f",  // green
-    7: "#7b2d26",  // maroon
-    8: "#0e0e0e",  // black
-    9: "#e8b923",
-    10: "#1b4f9c",
-    11: "#c8202e",
-    12: "#5b2a86",
-    13: "#e8730c",
-    14: "#1b7a3f",
-    15: "#7b2d26"
+    1: "#f6b81c",  // yellow
+    2: "#1648c9",  // blue
+    3: "#df1b2d",  // red
+    4: "#7b2ae0",  // purple
+    5: "#f26a0a",  // orange
+    6: "#12b45e",  // green
+    7: "#862233",  // maroon
+    8: "#111111",  // black
+    9: "#f6b81c",
+    10: "#1648c9",
+    11: "#df1b2d",
+    12: "#7b2ae0",
+    13: "#f26a0a",
+    14: "#12b45e",
+    15: "#862233"
 });
 
 export const CUE_BALL_COLOR = "#f7f4ea";
@@ -54,20 +55,33 @@ export const CUE_DOT_ANGLE = 0.44;
 // and pure white blows out under the overhead lamp.
 const BASE_WHITE = "#f4f1e4";
 
-const WIDTH = 512;
-const HEIGHT = 256;
+const WIDTH = 1024;
+const HEIGHT = 512;
 
-// Stripe covers roughly the middle 58% of the ball's height,
-// matching a real striped ball.
-const STRIPE_TOP = 0.21;
-const STRIPE_BOTTOM = 0.79;
+// Stripe band in texture v. v is polar angle / PI, so the band
+// edge sits at y = cos(v * PI) on the ball: v 0.30..0.70 puts
+// the edges at y = +/-0.588R, i.e. white caps of about 21% of
+// the diameter top and bottom and a 59% colour band - the
+// proportions in the owner reference video. (The old 0.21..0.79
+// left caps of only ~10% projected, far too thin.)
+export const STRIPE_TOP = 0.30;
+export const STRIPE_BOTTOM = 0.70;
+
+// Number disc radius as a fraction of texture height. 0.16
+// gives a spherical cap of ~28.8 degrees, projecting to about
+// 48% of the ball diameter, as in the reference; it also stays
+// inside the stripe band (disc top y = 0.48R < 0.588R).
+export const NUMBER_DISC_RADIUS_FRACTION = 0.16;
 
 const cache = new Map();
 
 function drawNumberCircle(ctx, cx, cy, number, radius) {
 
-    // White disc the number sits in.
-    ctx.fillStyle = "#faf8f0";
+    // White disc the number sits in. Near-pure white, as in the
+    // reference; it is printed ON the ball, so it turns with
+    // the rigid body and is foreshortened at the limb - never
+    // kept facing the camera.
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fill();
@@ -75,18 +89,35 @@ function drawNumberCircle(ctx, cx, cy, number, radius) {
     // Faint edge so the disc reads as printed rather than cut
     // out of the colour.
     ctx.strokeStyle = "rgba(0,0,0,0.10)";
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = Math.max(1.5, radius * 0.02);
     ctx.stroke();
 
-    ctx.fillStyle = "#141414";
-    ctx.font = `bold ${Math.round(radius * 1.25)}px ` +
-        `Arial, Helvetica, sans-serif`;
+    const label = String(number);
+    const twoDigit = label.length > 1;
+
+    ctx.fillStyle = "#101010";
+    // Bold condensed numerals, as in the reference: one digit
+    // fills the disc height, two digits fill its width.
+    ctx.font = `700 ${Math.round(radius * (twoDigit ? 1.18 : 1.42))}px ` +
+        `"Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
     // Slight optical lift - text centred on the glyph box sits
     // low to the eye.
-    ctx.fillText(String(number), cx, cy + radius * 0.04);
+    ctx.fillText(label, cx, cy + radius * 0.02);
+
+    // 6 and 9 carry an underline so they cannot be read as
+    // each other when the ball has rolled half a turn.
+    if (number === 6 || number === 9) {
+        const w = radius * 0.52;
+        ctx.fillRect(
+            cx - w / 2,
+            cy + radius * 0.58,
+            w,
+            Math.max(2, radius * 0.07)
+        );
+    }
 
 }
 
@@ -156,7 +187,7 @@ function createBallCanvas(number, striped) {
     // Two number discs on opposite sides, on the equator where
     // equirectangular distortion is at its lowest so they stay
     // circular.
-    const radius = HEIGHT * 0.155;
+    const radius = HEIGHT * NUMBER_DISC_RADIUS_FRACTION;
 
     drawNumberCircle(ctx, WIDTH * 0.25, HEIGHT * 0.5, number, radius);
     drawNumberCircle(ctx, WIDTH * 0.75, HEIGHT * 0.5, number, radius);
@@ -186,7 +217,7 @@ export function getBallTexture(number, striped) {
     );
 
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
 
     // No wrapping needed - the sphere consumes the full 0..1 UV
     // range exactly once.

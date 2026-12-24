@@ -1087,8 +1087,10 @@ try {
         ...source.matchAll(/\bUPDATE\s+(\w+)\s+SET\b/gi)
     ].map((m) => m[1]);
 
+    // Step 369: two UPDATEs, both on deposit_intents (bind at
+    // credit, then consume). The invariant is the TABLE SET.
     check("M13 the only table it updates is deposit_intents",
-        updateTargets.length === 1 &&
+        [...new Set(updateTargets)].length === 1 &&
         updateTargets[0] === "deposit_intents",
         JSON.stringify(updateTargets));
 

@@ -23,8 +23,13 @@ import FriendshipService, { FACEBOOK_ID_PATTERN } from "./FriendshipService.js";
 //   2. Facebook sends the browser back to /callback with a code.
 //      The state's signature, expiry and nonce (against the
 //      cookie) are checked before anything else happens.
-//   3. The code is exchanged for a token server-side, with the app
-//      secret; the token never reaches the browser. /me gives the
+//   3. The code is exchanged for a token server-side (POST body,
+//      never a URL, so the secret stays out of request logs),
+//      with the app secret; the token never reaches the browser.
+//      debug_token then proves the token is valid, unexpired and
+//      issued for THIS app - the Facebook mirror of Google's
+//      id_token audience/issuer/expiry check - and /me must
+//      return the same user id debug_token named. /me gives the
 //      player's app-scoped id, name and (if shared) email;
 //      /me/friends gives friends who ALSO signed in here with
 //      Facebook - Facebook returns no one else.
@@ -42,7 +47,14 @@ import FriendshipService, { FACEBOOK_ID_PATTERN } from "./FriendshipService.js";
 //   - Nothing here touches a wallet beyond creating the empty one
 //     every new account gets, exactly as registration does.
 //
-// Off unless FACEBOOK_APP_ID and FACEBOOK_APP_SECRET are both set.
+// Off by default (Step 370): FACEBOOK_LOGIN_ENABLED must be
+// exactly "true" AND FACEBOOK_APP_ID / FACEBOOK_APP_SECRET must
+// both be set with a usable redirect. Credentials alone never
+// switch the public button on - that takes the deliberate flag,
+// so Sir can install the Meta app secret, test with app-role
+// accounts, and only then open it to players. Until then
+// /status says disabled and the login screen keeps its SOON
+// badge, exactly as it does today.
 
 export const DEFAULT_GRAPH_VERSION = "v23.0";
 
@@ -52,7 +64,22 @@ export const STATE_TTL_MS = 10 * 60 * 1000;
 /** The cookie holding the nonce between start and callback. */
 export const NONCE_COOKIE = "fb_oauth";
 
-export const SCOPES = Object.freeze(["public_profile", "email", "user_friends"]);
+/** Always asked for: both are pre-approved for Advanced Access. */
+export const BASE_SCOPES = Object.freeze(["public_profile", "email"]);
+
+/**
+ * user_friends is NOT pre-approved: for the public it needs App
+ * Review (Advanced Access) first, so it is asked for only when
+ * FACEBOOK_FRIENDS_ENABLED=true says that review has passed (or
+ * while testing with app-role accounts, who may grant it anyway).
+ * Login itself must never wait on the friends review.
+ */
+export const FRIENDS_SCOPE = "user_friends";
+
+/** Back-compat: every scope this service can ever request. */
+export const SCOPES = Object.freeze([...BASE_SCOPES, FRIENDS_SCOPE]);
+
+const envFlag = (value) => String(value || "").trim().toLowerCase() === "true";
 
 const GRAPH_TIMEOUT_MS = 8000;
 
@@ -63,6 +90,12 @@ const MAX_FRIEND_PAGES = 10;
  * The Facebook settings, or null when sign-in is off.
  */
 export function facebookConfig(env = process.env) {
+
+    // The deliberate switch. Anything but exactly "true"
+    // (unset, "1", "yes", a typo) keeps sign-in off.
+    if (!envFlag(env.FACEBOOK_LOGIN_ENABLED)) {
+        return null;
+    }
 
     const appId = String(env.FACEBOOK_APP_ID || "").trim();
     const appSecret = String(env.FACEBOOK_APP_SECRET || "").trim();
@@ -76,7 +109,19 @@ export function facebookConfig(env = process.env) {
     const redirectUri = String(env.FACEBOOK_REDIRECT_URI || "").trim() ||
         (publicUrl ? `${publicUrl}/api/auth/facebook/callback` : "");
 
-    if (!/^https?:\/\//.test(redirectUri)) {
+    let redirect = null;
+    try {
+        redirect = new URL(redirectUri);
+    } catch {
+        return null;
+    }
+
+    // Meta only returns players to an https redirect (localhost
+    // aside, for development). An http public redirect would
+    // strand every sign-in at Facebook's dialog, so refuse to
+    // switch on with one rather than show a broken button.
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(redirect.hostname);
+    if (redirect.protocol !== "https:" && !(local && redirect.protocol === "http:")) {
         return null;
     }
 
@@ -84,11 +129,17 @@ export function facebookConfig(env = process.env) {
         ? env.FACEBOOK_GRAPH_VERSION
         : DEFAULT_GRAPH_VERSION;
 
+    const friendsEnabled = envFlag(env.FACEBOOK_FRIENDS_ENABLED);
+
     return Object.freeze({
         appId,
         appSecret,
         redirectUri,
         version,
+        friendsEnabled,
+        scopes: Object.freeze(friendsEnabled
+            ? [...BASE_SCOPES, FRIENDS_SCOPE]
+            : [...BASE_SCOPES]),
         // Where the browser goes when it is done. Same origin when
         // APP_PUBLIC_URL is not set.
         appUrl: publicUrl || ""
@@ -161,7 +212,7 @@ export function dialogUrl(config, state) {
         redirect_uri: config.redirectUri,
         state,
         response_type: "code",
-        scope: SCOPES.join(",")
+        scope: (config.scopes || BASE_SCOPES).join(",")
     });
 
     return `https://www.facebook.com/${config.version}/dialog/oauth?${q}`;
@@ -183,14 +234,17 @@ export function createGraph(config, fetchImpl = globalThis.fetch) {
     const proof = (token) => crypto.createHmac("sha256", config.appSecret)
         .update(token).digest("hex");
 
-    async function get(url) {
+    async function request(url, options = {}) {
 
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), GRAPH_TIMEOUT_MS);
 
         try {
 
-            const response = await fetchImpl(url, { signal: controller.signal });
+            const response = await fetchImpl(url, {
+                ...options,
+                signal: controller.signal
+            });
             const body = await response.json().catch(() => null);
 
             if (!response.ok || !body || body.error) {
@@ -207,55 +261,109 @@ export function createGraph(config, fetchImpl = globalThis.fetch) {
 
     }
 
+    // The user token rides in the Authorization header, never the
+    // URL. appsecret_proof stays a query parameter: it is an HMAC
+    // of the token, not the secret, and Meta documents it there.
+    const asUser = (token) => ({
+        headers: { Authorization: `Bearer ${token}` }
+    });
+
     return {
 
+        /**
+         * Exchange the authorization code for a token, and prove
+         * with debug_token that the token is valid, unexpired and
+         * issued for THIS app before trusting anything in it -
+         * mirroring Google's id_token validation. Returns
+         * { accessToken, facebookId }.
+         */
         async exchangeCode(code) {
 
-            const q = new URLSearchParams({
-                client_id: config.appId,
-                redirect_uri: config.redirectUri,
-                client_secret: config.appSecret,
-                code
+            // POST form, as Google's token call: the app secret
+            // and the code stay out of URLs and request logs.
+            const body = await request(`${base}/oauth/access_token`, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: new URLSearchParams({
+                    client_id: config.appId,
+                    redirect_uri: config.redirectUri,
+                    client_secret: config.appSecret,
+                    code
+                })
             });
 
-            const body = await get(`${base}/oauth/access_token?${q}`);
-
-            if (typeof body.access_token !== "string") {
+            if (typeof body.access_token !== "string" || !body.access_token) {
                 throw new Error("FACEBOOK_REFUSED");
             }
 
-            return body.access_token;
+            const accessToken = body.access_token;
+
+            // debug_token is authorised by the app access token
+            // (appId|appSecret) in the header - never a URL.
+            const inspected = await request(
+                `${base}/debug_token?${new URLSearchParams({ input_token: accessToken })}`,
+                asUser(`${config.appId}|${config.appSecret}`));
+
+            const data = inspected && inspected.data;
+
+            // expires_at 0 means the token does not expire.
+            if (!data || data.is_valid !== true ||
+                String(data.app_id) !== String(config.appId) ||
+                !(data.expires_at === 0 ||
+                    Number(data.expires_at) * 1000 > Date.now()) ||
+                !FACEBOOK_ID_PATTERN.test(String(data.user_id || ""))) {
+                throw new Error("FACEBOOK_REFUSED");
+            }
+
+            return { accessToken, facebookId: String(data.user_id) };
 
         },
 
-        async me(token) {
+        /**
+         * The player's Facebook profile. The id must match the
+         * one debug_token named for this token - a /me answer
+         * for anyone else is refused, as Google's userinfo
+         * subject must match its id_token.
+         */
+        async me(token, expectedId) {
 
             const q = new URLSearchParams({
                 fields: "id,name,email",
-                access_token: token,
                 appsecret_proof: proof(token)
             });
 
-            return get(`${base}/me?${q}`);
+            const body = await request(`${base}/me?${q}`, asUser(token));
+
+            if (expectedId && String(body.id || "") !== String(expectedId)) {
+                throw new Error("FACEBOOK_REFUSED");
+            }
+
+            return body;
 
         },
 
         /** App-scoped ids of friends who also use this app. */
         async friendIds(token) {
 
+            // No user_friends scope was asked for (App Review
+            // pending): do not call the edge at all.
+            if (!config.friendsEnabled) {
+                return [];
+            }
+
             const q = new URLSearchParams({
                 fields: "id",
                 limit: "500",
-                access_token: token,
                 appsecret_proof: proof(token)
             });
 
             const ids = [];
             let url = `${base}/me/friends?${q}`;
+            let options = asUser(token);
 
             for (let page = 0; url && page < MAX_FRIEND_PAGES; page += 1) {
 
-                const body = await get(url);
+                const body = await request(url, options);
 
                 for (const f of Array.isArray(body.data) ? body.data : []) {
                     if (f && FACEBOOK_ID_PATTERN.test(String(f.id))) {
@@ -263,7 +371,8 @@ export function createGraph(config, fetchImpl = globalThis.fetch) {
                     }
                 }
 
-                // Facebook's own next-page link, only ever to itself.
+                // Facebook's own next-page link, only ever to
+                // itself; our header still authorises each page.
                 const next = body.paging && body.paging.next;
                 url = typeof next === "string" && next.startsWith("https://graph.facebook.com/")
                     ? next

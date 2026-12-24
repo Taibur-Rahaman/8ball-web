@@ -251,8 +251,26 @@ try {
     // day a rail is wired this section fails unless the contract
     // is wired with it.
     {
-        const sources = productionFiles()
+        const prodFiles = productionFiles();
+        const sources = prodFiles
             .map((f) => executable(read(f))).join("\n");
+
+        // Step 369: the NOWPayments payout skeleton
+        // (server/providers/nowpayments-payout/) calls the
+        // contract builders internally, but NOTHING in
+        // production imports it - it is unreachable code with an
+        // empty allowlist, not a wired sender. The wired-scan
+        // below therefore excludes that one module, and E2b
+        // pins the unreachability that makes the exclusion
+        // sound: the day anything imports the skeleton, E2b
+        // fails and this section must be re-baselined.
+        const SKELETON = "server/providers/nowpayments-payout/";
+        const reachableSources = prodFiles
+            .filter((f) => !f.startsWith(SKELETON))
+            .map((f) => executable(read(f))).join("\n");
+        const skeletonImporters = prodFiles.filter((f) =>
+            !f.startsWith(SKELETON) &&
+            /nowpayments-payout/.test(executable(read(f))));
 
         check("E0-CONTROL a real production corpus was read",
             sources.length > 100000 &&
@@ -262,7 +280,7 @@ try {
             `${sources.length} chars`);
 
         const callers = (name) => {
-            const hits = sources.match(
+            const hits = reachableSources.match(
                 new RegExp("\\b" + name + "\\s*\\(", "g")) || [];
             return hits.length;
         };
@@ -306,6 +324,11 @@ try {
             WITHDRAWAL_SEND_IMPLEMENTED === true,
             "recorded so the day this flips, the diff says which "
             + "way - the CP218 pattern");
+
+        check("E2b the Step 369 payout skeleton is unreachable - "
+            + "no production module imports it",
+            skeletonImporters.length === 0,
+            `importers: ${skeletonImporters.join(", ")}`);
 
         check("E5 reapPayouts IS wired now - CP221",
             callers("reapPayouts") > 1,

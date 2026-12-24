@@ -86,7 +86,8 @@ export function ipnCallbackUrl(env = process.env) {
     if (typeof origin !== "string" || origin.trim() === "") {
         return null;
     }
-    return origin.trim().replace(/\/+$/, "") + "/api/payments";
+    return origin.trim().replace(/\/+$/, "") +
+        "/api/payments/webhook";
 }
 
 export const REQUEST_TIMEOUT_MS = 10_000;

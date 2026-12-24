@@ -609,7 +609,7 @@ section("A. Phases 1 & 5 - the fix is in the tree");
         + "change. The failure-record UPDATE now carries the "
         + "SAME `attempt_count < $n` predicate claimOne's SELECT "
         + "uses, on the same constant",
-        /maxAttempts = PAYMENT_EVENT_MAX_ATTEMPTS\s*\n\s*\}\) \{/
+        /async function recordProcessorFailure\(\{[\s\S]*?maxAttempts = PAYMENT_EVENT_MAX_ATTEMPTS,/
             .test(rec) &&
         /AND status = ANY\(\$3::text\[\]\)\s*\n\s*AND attempt_count < \$4::int/
             .test(rec));
@@ -619,8 +619,11 @@ section("A. Phases 1 & 5 - the fix is in the tree");
         + "there is no second number to drift",
         (rec.match(/PAYMENT_EVENT_MAX_ATTEMPTS = 12/g) || [])
             .length === 1 &&
+        // Step372: 4 defaults since Step369 added
+        // attemptPaymentEventCredit (reaper, failure record,
+        // inline attempt, claimOne) - all the one constant.
         (rec.match(/maxAttempts = PAYMENT_EVENT_MAX_ATTEMPTS/g)
-            || []).length === 3);
+            || []).length === 4);
 
     check("A4 AND THE CALL SITE PASSES `client`",
         /const recorded = await recordProcessorFailure\(\{\s*\n\s*client,/
@@ -2463,9 +2466,10 @@ section("S. The production change, pinned");
         + "middleware is still the hash CP266 froze. The database "
         + "config carries b2537b5's re-baselined hash - its env "
         + "loader became loadEnvFile(), the Pool unchanged. The "
-        + "route carries CP391's re-baselined hash - it became "
-        + "provider-dispatching rather than gaining a second "
-        + "money endpoint. The ingestion service carries the "
+        + "route carries Step372's re-baselined hash - Step369 "
+        + "added only the injected onFinalisedIngest callback; "
+        + "it still imports no money code (B4 in "
+        + "ExecutionIntegrationReadinessTest). The ingestion service carries the "
         + "13 Dec 2026 re-baselined hash - the final-notice "
         + "promotion, and nothing else, moved it from the CP265 "
         + "value",
@@ -2474,7 +2478,7 @@ section("S. The production change, pinned");
             .digest("hex").startsWith("91a3b6728bef3226") &&
         crypto.createHash("sha256")
             .update(read("server/routes/payments.routes.js"))
-            .digest("hex").startsWith("f254c793d6fdfb6a") &&
+            .digest("hex").startsWith("4497cdec94d5388c") &&
         crypto.createHash("sha256")
             .update(read("server/middleware/rawBody.js"))
             .digest("hex").startsWith("748fcc749b166776") &&
@@ -2530,11 +2534,12 @@ section("S. The production change, pinned");
         /a credit was reported /.test(raw) &&
         /outcome === OUTCOME\.CREDIT && !result\.userId/.test(rec));
 
-    check("S7 NO NEW EXPORT, NO NEW STATE, NO NEW CONSTANT - "
-        + "the module's public surface is exactly what CP267 "
-        + "measured",
+    check("S7 NO NEW EXPORT BEYOND STEP369's attemptPaymentEventCredit, "
+        + "NO NEW STATE, NO NEW CONSTANT - the module's public "
+        + "surface is exactly CP267 plus that one function",
         Object.keys(recovery).sort().join(",") ===
         ["OUTCOME", "PAYMENT_EVENT_MAX_ATTEMPTS",
+            "attemptPaymentEventCredit",
             "PAYMENT_EVENT_RECOVERY_GRACE_MS",
             "PAYMENT_EVENT_RECOVERY_LIMIT", "RETRYABLE_STATUSES",
             "TERMINAL_STATUSES", "default", "reapPaymentEvents"]

@@ -675,14 +675,24 @@ try {
     // deposit allowlist is empty (GatewayDemoTopupTest), so
     // the preserved invariant stands: outbound HTTP only
     // inside the provider boundary + the two OAuth services.
+    // RE-BASELINED Step 369: a fifth caller,
+    // server/providers/nowpayments-payout/provider.js - the
+    // payout skeleton's injectable fetch. It is inside the
+    // provider boundary, refuses before any socket while the
+    // payout allowlist is empty, and nothing in production
+    // imports it (PayoutExecutionSafetyTest E2). The invariant
+    // stands: outbound HTTP only inside the provider boundary
+    // + the two OAuth services.
     check("DP3 OUTBOUND HTTP IS CONFINED TO THE PROVIDER "
-        + "BOUNDARY AND THE TWO OAUTH SERVICES - exactly four "
+        + "BOUNDARY AND THE TWO OAUTH SERVICES - exactly five "
         + "modules can reach the network: the NOWPayments client, "
-        + "the gateway stub, and the Facebook and Google auth "
-        + "services, each to its own IdP/provider only",
-        httpCallers.length === 4 &&
+        + "the NOWPayments payout skeleton, the gateway stub, "
+        + "and the Facebook and Google auth services, each to "
+        + "its own IdP/provider only",
+        httpCallers.length === 5 &&
         httpCallers.every((f) =>
             f === "server/providers/nowpayments/client.js" ||
+            f === "server/providers/nowpayments-payout/provider.js" ||
             f === "server/providers/gateway/NowPaymentsGateway.js" ||
             f === "server/services/FacebookAuthService.js" ||
             f === "server/services/GoogleAuthService.js"),

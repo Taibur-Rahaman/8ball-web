@@ -467,9 +467,16 @@ check("A8 the CP251 contract calls no provider and moves no money",
 
 section("B. deposit credit call graph");
 
-check("B1 exactly one production caller passes the credit function",
+// Step372 re-baseline (Step369 inline credit): exactly TWO
+// production callers pass the credit function, both in
+// server.js - the recovery reaper and the inline
+// attemptPaymentEventCredit on finalised ingest. No other
+// production file passes it.
+check("B1 exactly two production callers pass the credit function, both in server.js (reaper + Step369 inline)",
     (executable(read("server/server.js"))
-        .match(/process:\s*creditPaymentEvent/g) || []).length === 1);
+        .match(/process:\s*creditPaymentEvent/g) || []).length === 2 &&
+    /attemptPaymentEventCredit\(result\.eventId, \{\s*process: creditPaymentEvent/
+        .test(executable(read("server/server.js"))));
 
 check("B2 it is passed by name, not wrapped",
     /process:\s*creditPaymentEvent\s*[,}\n]/
@@ -478,11 +485,15 @@ check("B2 it is passed by name, not wrapped",
 check("B3 the credit function is production imported",
     /creditPaymentEvent/.test(read("server/server.js")));
 
-check("B4 no route imports it",
+// Step372: routes may NAME it in comments (Step369 callback
+// rationale) but executable code must not reference/import it.
+check("B4 no route imports or references it in executable code",
     fs.readdirSync(path.join(ROOT, "server/routes"))
         .filter((f) => f.endsWith(".js"))
-        .every((f) => !read(`server/routes/${f}`)
-            .includes("creditPaymentEvent")));
+        .every((f) => !executable(read(`server/routes/${f}`))
+            .includes("creditPaymentEvent") &&
+            !/from\s+["'][^"']*PaymentCreditProcessor/.test(
+                read(`server/routes/${f}`))));
 
 check("B5 it takes a CLIENT, so it joins the caller's transaction",
     /creditPaymentEvent\s*\(\s*event\s*,\s*client/

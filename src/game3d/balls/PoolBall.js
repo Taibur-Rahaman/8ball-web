@@ -118,13 +118,17 @@ export default class PoolBall {
                 ? 0xffffff
                 : getBallHexColor(this.number, striped),
             map,
-            roughness: 0.16,
+            // Low roughness + tight clearcoat = the small,
+            // bright, elongated gloss highlight of the owner
+            // reference video, sitting on saturated colour.
+            roughness: 0.07,
             metalness: 0.0,
             // Born at the current quality rung's clearcoat
             // (1 normally, 0 on the low rungs - Wave 9).
             clearcoat: qualityClearcoat(),
-            clearcoatRoughness: 0.06,
-            envMapIntensity: 0.9
+            clearcoatRoughness: 0.03,
+            specularIntensity: 1.15,
+            envMapIntensity: 1.35
         });
 
         this.mesh = new THREE.Mesh(

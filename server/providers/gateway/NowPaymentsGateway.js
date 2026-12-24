@@ -17,7 +17,7 @@
 //        NOWPAYMENTS_API_KEY=...
 //        NOWPAYMENTS_IPN_SECRET=...
 //        NOWPAYMENTS_ENV=sandbox|live   (existing switch)
-//        NOWPAYMENTS_IPN_CALLBACK_URL=https://<host>/api/payments/gateway/webhook/nowpayments
+//        NOWPAYMENTS_IPN_CALLBACK_URL=https://<host>/api/payments/webhook
 //      and unset DEMO_TOPUP_ENABLED.
 //   2. Sir decides a network and it is added to
 //      SUPPORTED_DEPOSIT_NETWORKS (config/deposits.js) - the

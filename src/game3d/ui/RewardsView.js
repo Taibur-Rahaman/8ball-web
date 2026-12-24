@@ -269,6 +269,78 @@ export function mysteryBoxOddsText(odds) {
 
 }
 
+// Human names for cue-skin ids (mirror of SeasonsView's
+// catalog labels). Step370: the inventory and best-shot
+// banner printed the raw id ("royal-gold", "streak-7");
+// a raw id never reaches the screen (Seasons rule).
+const SKIN_LABELS = Object.freeze({
+    classic: "Arena Classic",
+    midnight: "Midnight",
+    crimson: "Crimson",
+    ocean: "Ocean",
+    "royal-gold": "Royal Gold",
+    neon: "Neon Pulse",
+    "streak-7": "Seven Day",
+    "streak-30": "Thirty Day",
+    "league-medal": "League Medal"
+});
+
+/** "royal-gold" -> "Royal Gold"; unknown ids humanised. Pure. */
+export function skinLabel(skinId) {
+    if (typeof skinId !== "string" || skinId.length === 0) {
+        return "Cue skin";
+    }
+    return SKIN_LABELS[skinId] || skinId
+        .split(/[-_]+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ") || "Cue skin";
+}
+
+/** "MATCH_WIN" -> "Match win"; absent -> "reward". Pure. */
+export function skinSourceLabel(source) {
+    if (typeof source !== "string" || source.length === 0) {
+        return "reward";
+    }
+    const words = source.split(/[-_]+/).filter(Boolean)
+        .map((w) => w.toLowerCase());
+    if (words.length === 0) {
+        return "reward";
+    }
+    words[0] = words[0].charAt(0).toUpperCase() + words[0].slice(1);
+    return words.join(" ");
+}
+
+/**
+ * Best-shot banner line. Pure. Step370: no hardcoded day
+ * count (the /me prize carries expiresAt, not skinDays -
+ * the old text typed "3 days" here and showed it forever,
+ * even after the skin expired) and no duplicated clip
+ * reference. Expiry is read from the server's expiresAt:
+ * live = time left, past = said expired, absent/invalid =
+ * no expiry claim at all.
+ */
+export function bestShotPrizeText(prize, nowMs = Date.now()) {
+    if (!prize) {
+        return "";
+    }
+    const matchId = String(prize.matchId || "");
+    const matchText = matchId
+        ? matchId.slice(0, 8) + (matchId.length > 8 ? "…" : "")
+        : "—";
+    let expiry = "";
+    const expiresMs = Date.parse(prize.expiresAt);
+    if (Number.isFinite(expiresMs)) {
+        expiry = expiresMs > nowMs
+            ? ` ${formatCountdown(
+                Math.floor((expiresMs - nowMs) / 1000))} left.`
+            : " That skin has now expired.";
+    }
+    return `Your best shot earned the ${skinLabel(prize.skinId)} ` +
+        `cue skin — even though the match was lost.${expiry} ` +
+        `Shot ${prize.shotNumber ?? "—"} in match ${matchText}.`;
+}
+
 export default class RewardsView {
 
     /**
@@ -507,12 +579,7 @@ export default class RewardsView {
                 me.bestShotPrize.message || "You played such a great shot"));
             prize.appendChild(this._el(
                 "div", "p3d-rewards__sub",
-                `Your best shot earned a ${me.bestShotPrize.skinId} skin ` +
-                `for ${3} days — even though the match was lost. ` +
-                `Shot ${me.bestShotPrize.shotNumber ?? "—"} ` +
-                `in match ${String(me.bestShotPrize.matchId || "").slice(0, 8)}… ` +
-                `(Replay clip: match ${String(me.bestShotPrize.matchId || "").slice(0, 8)}…, ` +
-                `shot ${me.bestShotPrize.shotNumber ?? "—"}.)`));
+                bestShotPrizeText(me.bestShotPrize)));
             this.element.appendChild(prize);
         }
 
@@ -528,16 +595,26 @@ export default class RewardsView {
             const grid = this._el("div", "p3d-rewards__grid");
             for (const skin of skins) {
                 const card = this._el("div", "p3d-rewards__card");
-                card.appendChild(this._el("div", "p3d-rewards__name", skin.skinId));
                 card.appendChild(this._el(
-                    "div", "p3d-rewards__sub", `From: ${skin.source || "reward"}`));
+                    "div", "p3d-rewards__name", skinLabel(skin.skinId)));
+                card.appendChild(this._el(
+                    "div", "p3d-rewards__sub",
+                    `From: ${skinSourceLabel(skin.source)}`));
                 const countdown = this._el(
                     "div", "p3d-rewards__countdown",
                     formatCountdown(skin.secondsLeft));
                 card.appendChild(countdown);
+                // Step370: a missing/invalid expiresAt must
+                // not tick straight to "Expired" while the
+                // server's secondsLeft is still positive -
+                // anchor the countdown to secondsLeft then.
+                const parsedExpiry = Date.parse(skin.expiresAt);
                 this._countdowns.push({
                     node: countdown,
-                    expiresAt: Date.parse(skin.expiresAt)
+                    expiresAt: Number.isFinite(parsedExpiry)
+                        ? parsedExpiry
+                        : Date.now() +
+                            Math.max(0, skin.secondsLeft || 0) * 1000
                 });
                 grid.appendChild(card);
             }
@@ -594,6 +671,9 @@ export default class RewardsView {
         }
 
         this.busy = true;
+        // Step370: draw the busy state - CLAIM/BUY disable
+        // while the request runs, not just guard the tap.
+        this._render();
 
         let result = null;
 
@@ -643,7 +723,12 @@ export default class RewardsView {
         }
 
         this.confirming = null;
+        if (this._confirmTimer !== null && this._clearLater) {
+            this._clearLater(this._confirmTimer);
+        }
+        this._confirmTimer = null;
         this.busy = true;
+        this._render();
 
         let result = null;
 
@@ -697,16 +782,22 @@ export default class RewardsView {
 
         this._tickTimer = null;
 
-        if (this._confirmTimer !== null && this._clearLater) {
-            this._clearLater(this._confirmTimer);
-        }
-
-        this._confirmTimer = null;
+        // Step370: the CONFIRM lapse timer is NOT cleared
+        // here. _render() stops ticking on every redraw, and
+        // clearing the lapse timer there left an armed
+        // CONFIRM armed forever after any re-render (the
+        // header promise: "the confirm lapses after a few
+        // seconds"). The timer survives redraws and lapses
+        // on schedule; destroy() clears it.
 
     }
 
     destroy() {
         this._stopTicking();
+        if (this._confirmTimer !== null && this._clearLater) {
+            this._clearLater(this._confirmTimer);
+        }
+        this._confirmTimer = null;
     }
 
 }

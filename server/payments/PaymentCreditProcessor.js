@@ -404,6 +404,9 @@ export async function creditPaymentEvent(event, client, {
             status,
             currency,
             amount,
+            provider,
+            provider_payment_id,
+            network,
             expires_at,
             (expires_at <= NOW()) AS is_expired
         FROM deposit_intents
@@ -515,6 +518,103 @@ export async function creditPaymentEvent(event, client, {
     // it is refused rather than credited approximately. Both
     // Stage 1-2 and Stage 3 validate against this bound on the
     // way in, so reaching it means a row was written by hand.
+    // ---- PROVIDER PAYMENT BINDING (Step 369) ----
+    //
+    // openDeposit() binds provider/provider_payment_id/network
+    // when the provider payment is opened, but until now credit
+    // never READ that binding: the SELECT above did not fetch
+    // it, so matchesIntent()'s network check compared against
+    // undefined and skipped, and nothing compared the event's
+    // external_id with the payment the intent was opened for.
+    // A signed finalised event naming this intent's reference
+    // but a DIFFERENT provider payment (or network) could
+    // therefore consume it on amount+currency alone.
+    //
+    // Rules, all inside the claim transaction with the intent
+    // row locked FOR UPDATE:
+    //   * bound provider/payment/network must agree exactly -
+    //     disagreement is a terminal mismatch refusal;
+    //   * an UNBOUND intent (provider create was indeterminate,
+    //     or a legacy intent) is bound here, at credit, from
+    //     the signature-verified, allowlist-validated
+    //     observation - but only if no other intent already
+    //     holds that (provider, provider_payment_id); that
+    //     conflict is also a terminal refusal, never a steal;
+    //   * the bind UPDATE runs BEFORE wallet.credit, and the
+    //     unique index idx_deposit_intents_provider_payment is
+    //     the race backstop: a concurrent bind of the same
+    //     payment to another intent makes this throw, the claim
+    //     rolls back to its savepoint (no money moved), records
+    //     FAILED, and the retry then sees the binding and
+    //     refuses terminally.
+    const boundProvider =
+        typeof intent.provider === "string" &&
+        intent.provider.trim() !== ""
+            ? intent.provider.trim().toUpperCase()
+            : null;
+
+    const eventProvider =
+        typeof event.provider === "string"
+            ? event.provider.trim().toUpperCase()
+            : "";
+
+    if (boundProvider !== null && boundProvider !== eventProvider) {
+
+        return {
+            outcome: OUTCOME.REJECT,
+            reason: REFUSAL.OBSERVATION_INTENT_MISMATCH +
+                ":PROVIDER_MISMATCH"
+        };
+
+    }
+
+    const boundPaymentId =
+        typeof intent.provider_payment_id === "string" &&
+        intent.provider_payment_id.trim() !== ""
+            ? intent.provider_payment_id.trim()
+            : null;
+
+    if (boundPaymentId !== null &&
+        boundPaymentId !== observation.externalTransactionId) {
+
+        return {
+            outcome: OUTCOME.REJECT,
+            reason: REFUSAL.OBSERVATION_INTENT_MISMATCH +
+                ":PROVIDER_PAYMENT_MISMATCH"
+        };
+
+    }
+
+    if (boundPaymentId === null) {
+
+        const heldElsewhere = await client.query(
+            `
+            SELECT id
+            FROM deposit_intents
+            WHERE provider = $1
+            AND provider_payment_id = $2
+            AND id <> $3
+            LIMIT 1
+            `,
+            [
+                eventProvider,
+                observation.externalTransactionId,
+                intent.id
+            ]
+        );
+
+        if (heldElsewhere.rows.length > 0) {
+
+            return {
+                outcome: OUTCOME.REJECT,
+                reason: REFUSAL.OBSERVATION_INTENT_MISMATCH +
+                    ":PROVIDER_PAYMENT_BOUND_ELSEWHERE"
+            };
+
+        }
+
+    }
+
     const amount = Number(intent.amount);
 
     if (!Number.isSafeInteger(amount) || amount <= 0) {
@@ -614,6 +714,37 @@ export async function creditPaymentEvent(event, client, {
     // reference_id is the EVENT id - the existing meaning of that
     // column for a row that has one. The deposit reference is not
     // put there; it is a correlation token, not a ledger key.
+    // Bind (or confirm) provider/payment/network at credit:
+    // after compliance, immediately before the money moves,
+    // in this same transaction. See binding rules above.
+    const bound = await client.query(
+        `
+        UPDATE deposit_intents
+        SET provider = COALESCE(provider, $2),
+            provider_payment_id =
+                COALESCE(provider_payment_id, $3),
+            network = COALESCE(network, $4),
+            updated_at = NOW()
+        WHERE id = $1
+        AND status = 'ACTIVE'
+        `,
+        [
+            intent.id,
+            eventProvider,
+            observation.externalTransactionId,
+            observation.observedNetwork
+        ]
+    );
+
+    if (bound.rowCount !== 1) {
+
+        throw new Error(
+            `Deposit intent ${intent.id} changed status while ` +
+            "locked; refusing to credit."
+        );
+
+    }
+
     await wallet.credit(
         intent.user_id,
         amount,

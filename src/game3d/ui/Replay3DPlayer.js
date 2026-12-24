@@ -283,12 +283,23 @@ export default class Replay3DPlayer {
         for (let number = 0; number <= 15; number += 1) {
             const striped = number >= 9;
             const map = this._ballTexture(number, striped);
+            // Same glossy clearcoat finish as the live balls
+            // (PoolBall), so a replay ball reads as the same
+            // polished ball; the number disc is in the texture,
+            // so it rolls with the mesh in _place().
+            const BallMaterial =
+                T.MeshPhysicalMaterial || T.MeshStandardMaterial;
             const mesh = new T.Mesh(sphere,
-                new T.MeshStandardMaterial({
+                new BallMaterial({
                     color: map ? 0xffffff
                         : this._ballColor(number, striped),
                     map: map || null,
-                    roughness: 0.22
+                    roughness: 0.07,
+                    metalness: 0.0,
+                    clearcoat: 1,
+                    clearcoatRoughness: 0.03,
+                    specularIntensity: 1.15,
+                    envMapIntensity: 1.35
                 }));
             mesh.castShadow = true;
             mesh.visible = false;

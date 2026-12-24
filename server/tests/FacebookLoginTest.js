@@ -16,6 +16,13 @@
 //   - connecting Facebook to an account needs that account's live
 //     session cookie
 //   - no token, id or secret ever appears in a redirect
+//   - Step 370: off by default - credentials alone never enable
+//     it; FACEBOOK_LOGIN_ENABLED=true is the deliberate switch,
+//     the redirect must be https (localhost aside), and
+//     user_friends is asked for only with FACEBOOK_FRIENDS_ENABLED
+//   - Step 370: the code exchange is a POST (secret out of URLs)
+//     and debug_token must prove the token valid, unexpired and
+//     issued for this app, with /me returning that same user
 //
 // Run: node server/tests/FacebookLoginTest.js
 
@@ -82,6 +89,8 @@ section("A. what the code can reach");
 const APP_ID = "1234567890123";
 const ENV = {
     ...process.env,
+    FACEBOOK_LOGIN_ENABLED: "true",
+    FACEBOOK_FRIENDS_ENABLED: "true",
     FACEBOOK_APP_ID: APP_ID,
     FACEBOOK_APP_SECRET: "test-app-secret-not-real-0123456789",
     APP_PUBLIC_URL: "https://arena.test",
@@ -94,7 +103,7 @@ await withScratchDatabase(async (name) => {
     redirectProcessToScratch(name);
 
     const { createFacebookAuthRouter } = await import("../routes/facebookAuth.routes.js");
-    const { facebookConfig, signState, usernameFrom } =
+    const { facebookConfig, signState, usernameFrom, createGraph, dialogUrl } =
         await import("../services/FacebookAuthService.js");
     const { default: AuthService } = await import("../services/AuthService.js");
     const { default: FriendshipService } = await import("../services/FriendshipService.js");
@@ -108,9 +117,14 @@ await withScratchDatabase(async (name) => {
     const fakeGraph = {
         async exchangeCode(code) {
             if (exchangeFails || !people.has(code)) { throw new Error("FACEBOOK_REFUSED"); }
-            return `tok-${code}`;
+            return { accessToken: `tok-${code}`,
+                facebookId: people.get(code).profile.id };
         },
-        async me(token) { return people.get(token.slice(4)).profile; },
+        async me(token, expectedId) {
+            const profile = people.get(token.slice(4)).profile;
+            if (expectedId && profile.id !== expectedId) { throw new Error("FACEBOOK_REFUSED"); }
+            return profile;
+        },
         async friendIds(token) {
             if (friendsFail) { throw new Error("FACEBOOK_REFUSED"); }
             return people.get(token.slice(4)).friends;
@@ -162,20 +176,92 @@ await withScratchDatabase(async (name) => {
         section("B. switched on only by its settings");
 
         check("B1 no app id or secret: off",
-            facebookConfig({}) === null &&
-            facebookConfig({ FACEBOOK_APP_ID: APP_ID }) === null &&
-            facebookConfig({ FACEBOOK_APP_ID: APP_ID, FACEBOOK_APP_SECRET: "short" }) === null);
+            facebookConfig({ FACEBOOK_LOGIN_ENABLED: "true" }) === null &&
+            facebookConfig({ FACEBOOK_LOGIN_ENABLED: "true", FACEBOOK_APP_ID: APP_ID }) === null &&
+            facebookConfig({ FACEBOOK_LOGIN_ENABLED: "true", FACEBOOK_APP_ID: APP_ID, FACEBOOK_APP_SECRET: "short" }) === null);
+
+        const creds = { FACEBOOK_APP_ID: APP_ID,
+            FACEBOOK_APP_SECRET: ENV.FACEBOOK_APP_SECRET,
+            APP_PUBLIC_URL: "https://arena.test" };
+        check("B1a Step 370: credentials alone stay OFF (default), flag must be exactly true",
+            facebookConfig(creds) === null &&
+            facebookConfig({ ...creds, FACEBOOK_LOGIN_ENABLED: "1" }) === null &&
+            facebookConfig({ ...creds, FACEBOOK_LOGIN_ENABLED: "yes" }) === null &&
+            facebookConfig({ ...creds, FACEBOOK_LOGIN_ENABLED: " TRUE " }) !== null);
+        check("B1b Step 370: an http public redirect refuses to switch on; localhost http may",
+            facebookConfig({ ...creds, FACEBOOK_LOGIN_ENABLED: "true",
+                APP_PUBLIC_URL: "http://arena.test" }) === null &&
+            facebookConfig({ ...creds, FACEBOOK_LOGIN_ENABLED: "true",
+                APP_PUBLIC_URL: "http://localhost:5173" }) !== null);
+        const noFriends = facebookConfig({ ...creds, FACEBOOK_LOGIN_ENABLED: "true" });
+        check("B1c Step 370: without the friends flag only public_profile+email are asked",
+            noFriends.friendsEnabled === false &&
+            !new URL(dialogUrl(noFriends, "s")).searchParams.get("scope").includes("user_friends") &&
+            facebookConfig(ENV).friendsEnabled === true);
 
         const status = JSON.parse((await get("/status")).body);
         check("B2 /status says it is on here", status.success === true && status.enabled === true);
 
         const offApp = express();
-        offApp.use("/fb", createFacebookAuthRouter({ env: {} }));
+        offApp.use("/fb", createFacebookAuthRouter({ env: creds }));
         const offServer = await new Promise((r) => { const s = offApp.listen(0, "127.0.0.1", () => r(s)); });
         const off = await fetch(`http://127.0.0.1:${offServer.address().port}/fb/start`, { redirect: "manual" });
-        check("B3 when off, /start sends the browser back saying so",
+        check("B3 with credentials but no enable flag, /start sends the browser back saying off",
             off.status === 302 && /\?fb=off$/.test(off.headers.get("location")));
         await new Promise((r) => offServer.close(r));
+
+        section("B2. Step 370: the real Graph calls, against a fake fetch");
+
+        {
+            const calls = [];
+            let debugData = { is_valid: true, app_id: APP_ID,
+                expires_at: Math.floor(Date.now() / 1000) + 3600, user_id: "4242" };
+            const fakeFetch = async (url, options = {}) => {
+                calls.push({ url: String(url), options });
+                const body = String(url).includes("/oauth/access_token")
+                    ? { access_token: "user-token-xyz" }
+                    : String(url).includes("/debug_token")
+                        ? { data: debugData }
+                        : { id: "4242", name: "Graph Gail", email: "gail@fb.test" };
+                return { ok: true, status: 200, json: async () => body };
+            };
+            const graph = createGraph(facebookConfig(ENV), fakeFetch);
+            const exchanged = await graph.exchangeCode("the-code");
+            const profile = await graph.me(exchanged.accessToken, exchanged.facebookId);
+            check("B2a exchange + debug_token + /me agree on the user",
+                exchanged.facebookId === "4242" && profile.id === "4242");
+            const [exchangeCall, debugCall, meCall] = calls;
+            check("B2b the secret and code travel in the POST body, never a URL",
+                exchangeCall.options.method === "POST" &&
+                !exchangeCall.url.includes(ENV.FACEBOOK_APP_SECRET) &&
+                String(exchangeCall.options.body).includes("client_secret=") &&
+                calls.every((c) => !c.url.includes(ENV.FACEBOOK_APP_SECRET)) &&
+                calls.filter((c) => c.url.includes("user-token-xyz"))
+                    .every((c) => c.url.includes("/debug_token?input_token=")));
+            check("B2c debug_token is authorised by the app token header; /me by the user token header",
+                debugCall.options.headers.Authorization ===
+                    `Bearer ${APP_ID}|${ENV.FACEBOOK_APP_SECRET}` &&
+                meCall.options.headers.Authorization === "Bearer user-token-xyz" &&
+                /appsecret_proof=[0-9a-f]{64}/.test(meCall.url));
+            for (const [label, data] of [
+                ["another app's token", { ...debugData, app_id: "9999999999999" }],
+                ["an invalid token", { ...debugData, is_valid: false }],
+                ["an expired token", { ...debugData, expires_at: 1 }]
+            ]) {
+                debugData = data;
+                let refused = false;
+                try { await graph.exchangeCode("the-code"); } catch { refused = true; }
+                check(`B2d debug_token refuses ${label}`, refused);
+            }
+            debugData = { is_valid: true, app_id: APP_ID, expires_at: 0, user_id: "4242" };
+            check("B2e expires_at 0 (no expiry) is accepted",
+                (await graph.exchangeCode("the-code")).facebookId === "4242");
+            let mismatch = false;
+            try { await graph.me("user-token-xyz", "5555"); } catch { mismatch = true; }
+            check("B2f /me for a different user than debug_token named is refused", mismatch);
+            check("B2g friends edge is not called while the friends flag is off",
+                (await createGraph(noFriends, fakeFetch).friendIds("user-token-xyz")).length === 0);
+        }
 
         section("C. start");
 

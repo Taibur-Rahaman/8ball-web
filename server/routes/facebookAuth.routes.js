@@ -178,8 +178,9 @@ export function createFacebookAuthRouter({
 
             const graph = graphFor(config);
 
-            const token = await graph.exchangeCode(req.query.code);
-            const profile = await graph.me(token);
+            const { accessToken: token, facebookId } =
+                await graph.exchangeCode(req.query.code);
+            const profile = await graph.me(token, facebookId);
 
             // Friends are a bonus: a failure here never blocks sign-in.
             const friendIds = await graph.friendIds(token).catch(() => []);

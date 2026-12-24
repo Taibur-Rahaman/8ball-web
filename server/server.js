@@ -157,7 +157,8 @@ import { createPreferencesRouter }
     from "./routes/preferences.routes.js";
 import PreferencesService
     from "./services/PreferencesService.js";
-import paymentsRoutes from "./routes/payments.routes.js";
+import { createPaymentsRouter }
+    from "./routes/payments.routes.js";
 import paymentIntentRoutes
     from "./routes/paymentIntents.routes.js";
 import gatewayTopupRoutes
@@ -218,7 +219,8 @@ import { rateLimit } from "./middleware/rateLimit.js";
 import { requireHttps } from "./middleware/requireHttps.js";
 import { rawBody, RAW_BODY_PATH } from "./middleware/rawBody.js";
 import {
-    reapPaymentEvents
+    reapPaymentEvents,
+    attemptPaymentEventCredit
 } from "./payments/PaymentEventRecovery.js";
 
 // CP221. The payout recovery sweep. It ASKS a rail what happened
@@ -240,6 +242,20 @@ import { MONEY_ACTION } from "./compliance/ComplianceModel.js";
 import {
     creditPaymentEvent
 } from "./payments/PaymentCreditProcessor.js";
+
+// Step 369: a finalised IPN ingest attempts the claim/credit
+// inline - the same attemptPaymentEventCredit/creditPaymentEvent
+// pair the recovery reaper below uses as backstop, minus the
+// grace wait. The route itself imports no money code; the
+// callback is injected here, where both halves already live.
+// Money posture is unchanged: credit still refuses while the
+// deposit network allowlist is empty.
+const paymentsRoutes = createPaymentsRouter({
+    onFinalisedIngest: (result) =>
+        attemptPaymentEventCredit(result.eventId, {
+            process: creditPaymentEvent
+        })
+});
 import {
     reconcileWallets
 } from "./wallet/LedgerReconciliation.js";
@@ -2469,7 +2485,9 @@ const authRateLimit = rateLimit({
 // Facebook sign-in (2026-12-07). Mounted ahead of /api/auth so
 // its requests are counted by the auth limiter once, on start and
 // callback only - not on the /status check the login screen makes.
-// Off unless FACEBOOK_APP_ID and FACEBOOK_APP_SECRET are set.
+// Off by default (Step 370): FACEBOOK_LOGIN_ENABLED=true plus
+// FACEBOOK_APP_ID / FACEBOOK_APP_SECRET switch it on; credentials
+// alone never do. See FacebookAuthService.js.
 app.use(
     "/api/auth/facebook",
     createFacebookAuthRouter({ limiter: authRateLimit })
@@ -2730,9 +2748,10 @@ app.use(
 // none configured every request here answers 404 and nothing can
 // be ingested. See config/payments.js.
 //
-// This router moves no money. It records that an event arrived
-// and stops; crediting belongs to the transaction that moves the
-// balance, and that transaction does not exist yet.
+// The router itself moves no money: it records that an event
+// arrived, then (Step 369) invokes the injected inline credit
+// attempt for a finalised event - same claim/credit transaction
+// as the recovery reaper, which remains the backstop.
 // Mounted on RAW_BODY_PATH itself - the SAME constant the body
 // parser above uses. The route and the raw-byte capture cannot
 // drift apart, because there is only one string.

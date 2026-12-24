@@ -38,6 +38,10 @@ import {
     nowPaymentsDepositAdapter
 } from "../providers/nowpayments/adapter.js";
 
+export function createPaymentsRouter({
+    onFinalisedIngest = null
+} = {}) {
+
 const router = express.Router();
 
 // ---- CP618: THE LEGACY RAIL CANNOT SPEAK FOR AN ADAPTER RAIL ----
@@ -67,11 +71,22 @@ const LEGACY_RESERVED_PROVIDERS = Object.freeze([PROVIDER_ID]);
 // Every arrow is one-way and ordered. Nothing downstream of a
 // step runs if that step refuses.
 //
-// ---- THIS ROUTE MOVES NO MONEY ----
+// ---- THIS ROUTE MOVES NO MONEY ITSELF ----
 // It imports no wallet module. It cannot update a balance, write
 // a ledger row, touch an escrow, or mark an event CREDITED - the
 // ingestion service it calls has no code path to any of those.
-// The most this endpoint can do is record that something arrived.
+//
+// Step 369: after a FINALISED event is durably recorded, the
+// route invokes an optional injected onFinalisedIngest callback
+// so the server can attempt the claim/credit immediately instead
+// of waiting for the recovery sweep's grace period. The callback
+// is supplied by server.js (attemptPaymentEventCredit with
+// creditPaymentEvent - the exact claim/processor the reaper
+// uses); this file still imports neither, so its closure stays
+// money-free. With no callback injected (the default export)
+// behaviour is ingest-only, as before. A callback failure never
+// fails the webhook: the event is already recorded, the provider
+// is acknowledged, and the reaper remains the backstop.
 //
 // ---- WHY IT IS NOT devOnly ----
 // A webhook that only exists in development is not a webhook. The
@@ -489,13 +504,66 @@ router.post("/", async (req, res) => {
 
         }
 
+        // ---- 6. INLINE CREDIT ATTEMPT (Step 369) ----
+        //
+        // Only a finalised notice triggers it: a pending status
+        // must never reach the credit processor from here. It
+        // runs for a fresh ingest AND for a duplicate finalised
+        // redelivery (including one that just promoted a
+        // not-final row), because redelivery after a crash
+        // between ingest and credit is exactly the retry the
+        // claim is built to absorb - terminal or locked rows
+        // are a claimed=false no-op inside the attempt.
+        //
+        // Best-effort by design: the event is durably recorded
+        // before this runs, so a throw here is logged and the
+        // provider is still acknowledged; the recovery reaper
+        // retries the same claim later.
+        let status = result.status;
+        let creditOutcome = null;
+
+        if (envelope.finalised === true &&
+            result.eventId &&
+            typeof onFinalisedIngest === "function") {
+
+            try {
+
+                const attempt = await onFinalisedIngest(result);
+
+                creditOutcome =
+                    attempt && typeof attempt.outcome === "string"
+                        ? attempt.outcome
+                        : null;
+
+                status = {
+                    CREDIT: "CREDITED",
+                    REJECT: "REJECTED",
+                    FAIL: "FAILED"
+                }[creditOutcome] ?? status;
+
+            } catch (error) {
+
+                console.error(
+                    "[payments] inline credit attempt failed; " +
+                    "recovery sweep will retry:",
+                    error.message);
+
+            }
+
+        }
+
+        const credit = creditOutcome === null
+            ? {}
+            : { creditOutcome };
+
         if (result.outcome === INGESTION.DUPLICATE) {
 
             return res.status(200).json({
                 success: true,
                 duplicate: true,
                 eventId: result.eventId,
-                status: result.status
+                status,
+                ...credit
             });
 
         }
@@ -504,7 +572,8 @@ router.post("/", async (req, res) => {
             success: true,
             duplicate: false,
             eventId: result.eventId,
-            status: result.status
+            status,
+            ...credit
         });
 
     } catch (error) {
@@ -522,5 +591,9 @@ router.post("/", async (req, res) => {
 
 });
 
+return router;
 
-export default router;
+}
+
+
+export default createPaymentsRouter();

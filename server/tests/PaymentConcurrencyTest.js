@@ -266,10 +266,27 @@ try {
                 body: JSON.stringify({ amount })
             });
 
-        return {
-            status: response.status,
-            json: await response.json().catch(() => null)
-        };
+        const json = await response.json().catch(() => null);
+
+        // Step 369 binding: the fake provider binds the intent
+        // to NOWPAYMENTS/test-provider-*, but this suite drives
+        // the LEGACY rail (provider TESTRAIL, its own external
+        // ids) - and the legacy rail may not claim the reserved
+        // NOWPAYMENTS identity (CP618). A bound NOWPAYMENTS
+        // intent quoted by a TESTRAIL event is now correctly a
+        // terminal PROVIDER_MISMATCH, so the fixture models the
+        // legacy intent it always meant: UNBOUND at creation,
+        // bound at credit from the verified observation (the
+        // Step 369 unbound path). Bound-match/mismatch itself
+        // is pinned by DepositInlineCreditTest section C.
+        if (json && json.intentId) {
+            await db.query(
+                `UPDATE deposit_intents
+                 SET provider = NULL, provider_payment_id = NULL
+                 WHERE id = $1`, [json.intentId]);
+        }
+
+        return { status: response.status, json };
 
     }
 

@@ -93,21 +93,21 @@ export const HEAD_SPOT_Z = TABLE.PLAY_LENGTH / 4;
 // Standard ball colours. 1-7 solid, 8 black, 9-15 striped and
 // repeating the 1-7 colours.
 export const BALL_COLORS = Object.freeze({
-    1: 0xf2c200, // yellow
-    2: 0x1e4fa3, // blue
-    3: 0xd62828, // red
-    4: 0x5b2a86, // purple
-    5: 0xe8730c, // orange
-    6: 0x1b7a3f, // green
-    7: 0x7b2d26, // maroon
-    8: 0x101010, // black
-    9: 0xf2c200,
-    10: 0x1e4fa3,
-    11: 0xd62828,
-    12: 0x5b2a86,
-    13: 0xe8730c,
-    14: 0x1b7a3f,
-    15: 0x7b2d26
+    1: 0xf6b81c, // yellow
+    2: 0x1648c9, // blue
+    3: 0xdf1b2d, // red
+    4: 0x7b2ae0, // purple
+    5: 0xf26a0a, // orange
+    6: 0x12b45e, // green
+    7: 0x862233, // maroon
+    8: 0x111111, // black
+    9: 0xf6b81c,
+    10: 0x1648c9,
+    11: 0xdf1b2d,
+    12: 0x7b2ae0,
+    13: 0xf26a0a,
+    14: 0x12b45e,
+    15: 0x862233
 });
 
 export const CUE_BALL_COLOR = 0xfaf8f0;

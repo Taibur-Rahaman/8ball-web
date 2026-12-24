@@ -1635,9 +1635,12 @@ check("O5 no retry was invented by CP253",
 
     check("O7f the difference is time-varying versus permanent",
         // CP253 counted ten identical REJECTs and named the
-        // problem. CP254 split them: nine permanent refusals
-        // still return REJECT unconditionally, and the tenth
+        // problem. CP254 split them: permanent refusals still
+        // return REJECT unconditionally, and the compliance one
         // derives its outcome from the decision's own reasons.
+        // Step 369 added three permanent binding refusals
+        // (provider / provider-payment / bound-elsewhere), so
+        // the unconditional count is twelve.
         (() => {
             const src = executable(read(PROCESSOR));
             const rejects =
@@ -1645,7 +1648,7 @@ check("O5 no retry was invented by CP253",
             const derived =
                 /dispositionForDecision\s*\(\s*decision\s*\)/.test(src) &&
                 /OUTCOME\.REJECT\s*\n?\s*:\s*OUTCOME\.FAIL/.test(src);
-            return rejects === 9 && derived;
+            return rejects === 12 && derived;
         })());
 }
 

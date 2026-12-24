@@ -416,7 +416,10 @@ export default class SeasonsView {
             return;
         }
         this.statusEl.textContent = text || "";
-        this.statusEl.className = "p3d-seasons__status" +
+        // Step370: keep the proto text classes the element
+        // was built with - resetting to the status class
+        // alone dropped "t sm m" on the first status write.
+        this.statusEl.className = "t sm m p3d-seasons__status" +
             (tone ? ` p3d-seasons__status--${tone}` : "");
     }
 

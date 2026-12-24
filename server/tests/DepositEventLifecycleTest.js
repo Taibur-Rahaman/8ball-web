@@ -497,8 +497,11 @@ check("B4 permanent maps to REJECT, temporary to FAIL",
     /OUTCOME\.REJECT[\s\S]{0,40}:[\s\S]{0,20}OUTCOME\.FAIL/
         .test(code));
 
-check("B5 exactly nine refusals still REJECT unconditionally",
-    (code.match(/outcome:\s*OUTCOME\.REJECT\b/g) || []).length === 9,
+// Step 369: +3 permanent binding refusals (provider, provider
+// payment, bound-elsewhere) - all terminal mismatches, so the
+// unconditional-REJECT count is twelve, not nine.
+check("B5 exactly twelve refusals still REJECT unconditionally",
+    (code.match(/outcome:\s*OUTCOME\.REJECT\b/g) || []).length === 12,
     String((code.match(/outcome:\s*OUTCOME\.REJECT\b/g) || []).length));
 
 check("B6 and the compliance one is not among them",

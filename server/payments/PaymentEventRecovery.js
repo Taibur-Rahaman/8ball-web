@@ -472,6 +472,61 @@ async function recordProcessorFailure({
 }
 
 
+
+/**
+ * Inline attempt for ONE event, immediately after a finalised
+ * ingest (Step 369). Same claim, same processor, same terminal
+ * write as the reaper sweep below - the only differences are
+ * that it names the event and skips the grace period, because
+ * the caller has just durably recorded a finalised notice and
+ * waiting five minutes to credit a finished deposit is the bug
+ * this fixes.
+ *
+ * ---- THE REAPER IS THE BACKSTOP, NOT A SECOND PATH ----
+ * If this attempt crashes, is skipped because another worker
+ * holds the row (SKIP LOCKED), or records FAILED, the event
+ * stays retryable and reapPaymentEvents() picks it up exactly
+ * as before. Nothing here weakens that: attempt_count and
+ * maxAttempts are honoured identically, terminal rows are never
+ * claimed, and a processor throw is recorded the same way.
+ *
+ * Returns { id, outcome, claimed }. claimed=false with
+ * outcome DEFER means the row was terminal, exhausted, locked
+ * by another worker, or absent - all safe no-ops for a webhook
+ * caller, which must still acknowledge the recorded event.
+ */
+export async function attemptPaymentEventCredit(eventId, {
+    db = pool,
+    process: processEvent = null,
+    maxAttempts = PAYMENT_EVENT_MAX_ATTEMPTS
+} = {}) {
+
+    if (typeof processEvent !== "function" ||
+        typeof eventId !== "string" || eventId.trim() === "") {
+
+        return {
+            id: eventId ?? null,
+            outcome: OUTCOME.DEFER,
+            claimed: false
+        };
+
+    }
+
+    const claimed = await claimOne({
+        db, processEvent, maxAttempts, eventId
+    });
+
+    if (claimed === null) {
+
+        return { id: eventId, outcome: OUTCOME.DEFER, claimed: false };
+
+    }
+
+    return { ...claimed, claimed: true };
+
+}
+
+
 /**
  * Claims and processes exactly one event.
  *
@@ -484,7 +539,8 @@ async function recordProcessorFailure({
  */
 async function claimOne({
     db, graceMs, processEvent, exclude = [],
-    maxAttempts = PAYMENT_EVENT_MAX_ATTEMPTS
+    maxAttempts = PAYMENT_EVENT_MAX_ATTEMPTS,
+    eventId = null
 }) {
 
     const client = await db.connect();
@@ -507,21 +563,38 @@ async function claimOne({
         //
         // Least-tried first so a permanently failing event cannot
         // starve the queue behind it, then oldest first.
-        const selected = await client.query(
-            `
-            SELECT *
-            FROM payment_events
-            WHERE status = ANY($1::text[])
-            AND received_at <
-                NOW() - ($2::bigint * INTERVAL '1 millisecond')
-            AND id <> ALL($3::uuid[])
-            AND attempt_count < $4::int
-            ORDER BY attempt_count ASC, received_at ASC
-            LIMIT 1
-            FOR UPDATE SKIP LOCKED
-            `,
-            [RETRYABLE_STATUSES, graceMs, exclude, maxAttempts]
-        );
+        // Targeted (inline) claim: one named row, no grace.
+        // Sweep claim: oldest retryable row past the grace.
+        // Both are FOR UPDATE SKIP LOCKED on a retryable status
+        // under the attempt cap - one claim discipline, two
+        // selectors.
+        const selected = eventId !== null
+            ? await client.query(
+                `
+                SELECT *
+                FROM payment_events
+                WHERE id = $1::uuid
+                AND status = ANY($2::text[])
+                AND attempt_count < $3::int
+                FOR UPDATE SKIP LOCKED
+                `,
+                [eventId, RETRYABLE_STATUSES, maxAttempts]
+            )
+            : await client.query(
+                `
+                SELECT *
+                FROM payment_events
+                WHERE status = ANY($1::text[])
+                AND received_at <
+                    NOW() - ($2::bigint * INTERVAL '1 millisecond')
+                AND id <> ALL($3::uuid[])
+                AND attempt_count < $4::int
+                ORDER BY attempt_count ASC, received_at ASC
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                `,
+                [RETRYABLE_STATUSES, graceMs, exclude, maxAttempts]
+            );
 
         if (selected.rows.length === 0) {
 
