@@ -30,6 +30,7 @@ import {
 import {
     tabUid, paintTab, wireTabKeys, wireTabPanel
 } from "./tablist.js";
+import { glossyIconEl } from "./glossyIcons.js";
 
 export const POOLHOME_ACTIONS = Object.freeze({
     "home": Object.freeze({ kind: "home", id: "play" }),
@@ -902,8 +903,8 @@ const FH_CSS = `
  font-family:'Barlow Condensed',sans-serif;font-style:italic;
  font-weight:800;font-size:calc(var(--u)*2.4);letter-spacing:calc(var(--u)*.02);line-height:1}
 .fh .fh-brand b{color:#C6FF5A;font-weight:800}
-.fh .fh-pill{display:flex;align-items:center;min-height:calc(var(--u)*4.4);
- padding:0 0 0 calc(var(--u)*1.4);border-radius:calc(var(--u)*2.2);border:1px solid #5A4C16;background:#1A1608}
+.fh .fh-pill{display:flex;align-items:center;gap:calc(var(--u)*.7);min-height:calc(var(--u)*4.4);
+ padding:0 0 0 calc(var(--u)*.8);border-radius:calc(var(--u)*2.2);border:1px solid #5A4C16;background:#1A1608}
 /* Step 317 (2026-12-22): dead sizing declarations pruned
    sheet-wide - the Step 223E tap-floor rules at the end of
    this sheet redeclare each for the identical selector
@@ -1348,6 +1349,18 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         s.style.height = `calc(var(--u) * ${size})`;
         return s;
     };
+    // Step397: Home carries its OWN header (CurrencyHud is
+    // hidden on LOBBY), so the glossy sequence must render
+    // here - Step395 wired only CurrencyHud and live Home
+    // kept flat bell / sun gear / no wallet icon.
+    const glossy = (name, em) => {
+        const size = safeIconSize(em, 3, 16);
+        const s = glossyIconEl(doc, name, size);
+        s.className = "fh-ic p3d-glossy-icon";
+        s.style.width = `calc(var(--u) * ${size})`;
+        s.style.height = `calc(var(--u) * ${size})`;
+        return s;
+    };
     // Design images resolve through the branding slots
     // (Step 214B adoption): slotUrl answers the shipped
     // /assets/design default until an admin upload exists,
@@ -1434,6 +1447,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     // Compat: update() flips label text on this node.
     refs.depositButton._labelEl = refs.depositLabelEl;
     const pill = el("div", "fh-pill", [
+        glossy("wallet", 2.6),
         balanceButton, refs.depositButton
     ]);
     refs.coinsEl = el("span", "fh-hidden", "—");
@@ -1445,8 +1459,8 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
 
     refs.mailBadgeEl = el("span", "fh-dot", "");
     refs.mailBadgeEl.style.display = "none";
-    const bellIcon = icon("bell", 2.2);
-    bellIcon.className = "fh-ic fh-ring";
+    const bellIcon = glossy("bell", 2.8);
+    bellIcon.className = "fh-ic fh-ring p3d-glossy-icon";
     refs.mailButton = el("button", "fh-iconbtn", [
         bellIcon, refs.mailBadgeEl
     ], {
@@ -1455,7 +1469,7 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         on: { click: open("mail-drawer") }
     });
     refs.settingsButton = el("button", "fh-iconbtn fh-gear",
-        [icon("gear", 2.1)], {
+        [glossy("gear", 2.8)], {
             type: "button", ariaLabel: "Settings",
             dataset: { go: "settings-pop" },
             on: { click: open("settings-pop") }

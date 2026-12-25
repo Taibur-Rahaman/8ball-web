@@ -107,6 +107,18 @@ const CSS = `
  .p3d-chud .ib{width:46px;height:46px;border-radius:12px}
 }
 @media (max-width:620px){.p3d-chud__icon-btn:last-child{display:none}}
+/* Step397: glossy icons must not be hidden/shrunk by the
+   compact rules above (.pill .px-ic display:none, .ib svg
+   22px) - wallet was invisible portrait, bell/gear tiny. */
+.px.p3d-chud .pill .px-ic.p3d-glossy-icon{display:inline-flex!important;
+ width:30px!important;height:30px!important;flex:none}
+.px.p3d-chud .ib .p3d-glossy-icon{width:34px!important;height:34px!important;
+ flex:none}
+.px.p3d-chud .ib .p3d-glossy-icon svg{width:100%;height:100%}
+@media (min-width:1000px){
+ .px.p3d-chud .pill .px-ic.p3d-glossy-icon{width:34px!important;height:34px!important}
+ .px.p3d-chud .ib .p3d-glossy-icon{width:36px!important;height:36px!important}
+}
 @media (orientation:landscape) and (max-height:560px){
  .p3d-chud{padding:4px 14px;min-height:54px}
  .p3d-chud .pill{min-height:44px;height:44px}

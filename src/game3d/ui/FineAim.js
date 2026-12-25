@@ -44,6 +44,8 @@ const CSS = `
 .p3d-fineaim__btn {
     width: 30px; height: 42px;
     padding: 0;
+    display: grid; place-items: center;
+    text-align: center; box-sizing: border-box;
     border-radius: 10px;
     border: 1px solid rgba(198, 255, 90, 0.45);
     background: rgba(7, 9, 6, 0.9);

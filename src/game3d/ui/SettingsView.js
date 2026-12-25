@@ -368,6 +368,24 @@ const CSS = `
   margin-right:0}
  .px.p3d-settings .p3d-settings__seclabel{
   text-align:left}
+ /* Step397: stack rows (orientation/quality) centred
+    their words (f1 shrink-to-content in column flex)
+    while toggle rows sat left. One left edge for every
+    row kind in the wide column. */
+ .px.p3d-settings .p3d-settings__row,
+ .px.p3d-settings .p3d-settings__row--stack{
+  text-align:left;align-items:center}
+ .px.p3d-settings .p3d-settings__row--stack{
+  align-items:stretch}
+ .px.p3d-settings .p3d-settings__words{
+  width:100%;max-width:100%;margin-left:0;margin-right:0;
+  align-self:stretch;text-align:left;box-sizing:border-box}
+ .px.p3d-settings .p3d-settings__label,
+ .px.p3d-settings .p3d-settings__hint,
+ .px.p3d-settings .p3d-settings__seclabel .h{
+  text-align:left}
+ .px.p3d-settings .p3d-settings__trust{
+  text-align:left}
 }
 
 `;

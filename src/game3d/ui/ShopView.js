@@ -23,7 +23,7 @@ import {
 } from "./protoPage.js";
 import { wireTabPanel } from "./tablist.js";
 import { AVATARS, AVATAR_IDS, isAvatar } from "./avatars.js";
-import { paintBadge } from "./badges.js";
+import { paintBadgeTemplate } from "./badges.js";
 import {
     BADGES, BADGE_IDS
 } from "../../../shared/badges/badgeCatalogue.js";
@@ -231,17 +231,33 @@ const CSS = `
     line-height:1.35; }
 .px.b328-shop .b353-av-col > .cut .b.s { min-height:44px;
     padding:0 16px; font-size:13px; border-radius:11px;
-    clip-path:none; flex:none; color:#0b0f05;
-    background:#c6ff5a; border:1px solid #c6ff5a; }
+    clip-path:none; flex:none; color:#141005;
+    background:linear-gradient(180deg,#ffe27a,#f7d250);
+    border:1px solid #f7d250; opacity:1;
+    display:inline-flex; align-items:center;
+    justify-content:center; text-align:center; }
 .px.b328-shop .b353-av-col > .cut .b.s::before {
     display:none; }
 @media (min-width:700px) {
     .px.b328-shop .b353-av-cols { display:grid;
         grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-        column-gap:16px; align-items:start; }
+        column-gap:16px; align-items:start;
+        width:100%; max-width:100%; box-sizing:border-box; }
+    .px.b328-shop .b353-av-col { min-width:0;
+        max-width:100%; box-sizing:border-box; }
+    .px.b328-shop .b353-av-col > * { min-width:0;
+        max-width:100%; box-sizing:border-box; }
+    .px.b328-shop .b353-av-col > .cut.pad.r {
+        flex-wrap:wrap; }
+    .px.b328-shop .b353-av-col > .cut.pad.r .f1 {
+        min-width:0; }
     .px.b328-shop .b353-av-col .gd2 {
         grid-template-columns:
-            repeat(auto-fill, minmax(120px, 1fr)); }
+            repeat(auto-fill, minmax(min(120px,100%), 1fr));
+        max-width:100%; box-sizing:border-box; }
+    .px.b328-shop .b353-av-col .gd2 > .cut {
+        min-width:0; max-width:100%;
+        box-sizing:border-box; }
 }
 `;
 
@@ -622,7 +638,7 @@ export default class ShopView {
             const art = el("span");
             art.style.width = "4.6em";
             art.style.height = "4.6em";
-            paintBadge(art, id);
+            paintBadgeTemplate(art, id);
             const name = el("span", "h", badge.name);
             setVar(name, "--z", "1.35em");
             card.append(art, name, protoTag(this.doc,

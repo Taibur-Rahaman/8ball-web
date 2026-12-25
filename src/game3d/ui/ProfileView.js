@@ -593,6 +593,9 @@ const CSS = `
   padding-left:16px;padding-right:16px}
  .px.p3d-profile .pbd{display:flex;flex-direction:column;
   gap:9px;padding:8px 14px 24px;overflow-y:auto}
+ .px.p3d-profile .pbd>*,.px.p3d-profile .pbd>.two,
+ .px.p3d-profile .pbd>.two>.c{min-width:0;max-width:100%;
+  box-sizing:border-box}
  .px.p3d-profile .pbd>.two,.px.p3d-profile .pbd>.two>.c{
   display:flex;flex-direction:column;gap:9px}
  .px.p3d-profile [data-profile-section]{

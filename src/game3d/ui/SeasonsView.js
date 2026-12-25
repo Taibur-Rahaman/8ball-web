@@ -597,7 +597,36 @@ export default class SeasonsView {
                 `rw cut c ce p3d-seasons__reward` +
                 (mine ? " cl p3d-seasons__reward--mine" : ""));
             setVar(rw, "--g", ".4em");
-            rw.appendChild(protoIcon(this.doc, "crest", 3.4));
+            // Step397: tier card art is the frame sequence
+            // itself (Bronze->Diamond visibly different),
+            // not one identical gold crest for every tier.
+            const frameWrap = el("span",
+                "p3d-seasons__tier-frame");
+            frameWrap.style.position = "relative";
+            frameWrap.style.width = "3.6em";
+            frameWrap.style.height = "3.6em";
+            frameWrap.style.flex = "none";
+            frameWrap.style.display = "inline-flex";
+            const frameDisc = el("span",
+                "p3d-seasons__frame-disc", "8");
+            frameDisc.style.position = "absolute";
+            frameDisc.style.inset = "17%";
+            frameDisc.style.borderRadius = "50%";
+            frameDisc.style.display = "grid";
+            frameDisc.style.placeItems = "center";
+            frameDisc.style.background =
+                "radial-gradient(circle at 35% 30%," +
+                "#2e4a3a,#0a1a12)";
+            frameDisc.style.color = "#edeFE8";
+            frameDisc.style.fontWeight = "900";
+            const frameArt = el("span",
+                "p3d-seasons__frame-art");
+            frameArt.style.position = "absolute";
+            frameArt.style.inset = "0";
+            paintFrame(frameArt,
+                `frame-${String(tier).toLowerCase()}`);
+            frameWrap.append(frameDisc, frameArt);
+            rw.appendChild(frameWrap);
             const tierTitle = el("span", "h",
                 tierName(tier) + (mine ? " · your tier" : ""));
             setVar(tierTitle, "--z", "1.3em");

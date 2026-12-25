@@ -1815,7 +1815,7 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 #app .px.p3d-power__label .p3d-power__pct{display:none}
 #app .p3d-fineaim{display:none;flex-direction:column;gap:0;width:44px;border-radius:12px;border:1px solid #2F3F2F;box-sizing:border-box;background:linear-gradient(180deg,rgba(7,10,7,.95) 0,rgba(7,10,7,0) 26%,rgba(7,10,7,0) 74%,rgba(7,10,7,.95) 100%),repeating-linear-gradient(180deg,#2A362A 0,#2A362A 2px,#121A12 2px,#121A12 7px);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);overflow:visible}
 #app .p3d-fineaim::before{content:"FINE AIM";position:absolute;left:50%;transform:translateX(-50%);top:-18px;font:700 10px/1 "Barlow",system-ui,sans-serif;letter-spacing:.1em;color:#A9B2A2;white-space:nowrap;pointer-events:none}
-#app .p3d-fineaim .p3d-fineaim__btn{width:44px;flex:1 1 0;min-height:30px;border:0;border-radius:0;background:transparent;color:#EEF1E8;font:700 16px/1 "Barlow",system-ui,sans-serif;box-shadow:none}
+#app .p3d-fineaim .p3d-fineaim__btn{width:44px;flex:1 1 0;min-height:30px;border:0;border-radius:0;background:transparent;color:#EEF1E8;font:700 16px/1 "Barlow",system-ui,sans-serif;box-shadow:none;display:grid;place-items:center;text-align:center;padding:0;box-sizing:border-box}
 #app .p3d-fineaim .p3d-fineaim__btn:active{background:rgba(198,255,90,.22)}
 #app .p3d-fineaim .p3d-fineaim__btn--zoom{font-size:9px;letter-spacing:.08em;color:#A9B2A2}
 #app .p3d-fineaim .p3d-fineaim__btn--zoom.p3d-fineaim__btn--on{color:#C6FF5A;background:rgba(198,255,90,.18)}
@@ -2222,8 +2222,8 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  /* Step396: FINE AIM left arrow/label clipped at the
     wide screen edge; inset the rail and keep the label
     inside the viewport. P/L spec slots untouched. */
- #app .p3d-fineaim{left:max(44px,env(safe-area-inset-left,0px));width:46px}
- #app .p3d-fineaim .p3d-fineaim__btn{width:46px}
+ #app .p3d-fineaim{left:max(44px,env(safe-area-inset-left,0px));width:46px;box-sizing:border-box}
+ #app .p3d-fineaim .p3d-fineaim__btn{width:100%;box-sizing:border-box;display:grid;place-items:center;text-align:center;padding:0}
  #app .p3d-fineaim::before{left:0;transform:none;
   width:100%;text-align:center}
  #app .px.p3d-hud .p3d-sound{top:144px;right:26px;width:44px;height:44px}

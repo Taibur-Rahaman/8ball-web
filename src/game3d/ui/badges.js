@@ -13,7 +13,7 @@
 // the same rule avatars.js follows.
 
 import {
-    resolveBadge
+    BADGES, resolveBadge
 } from "../../../shared/badges/badgeCatalogue.js";
 
 const STYLE_ID = "pool3d-badges-style";
@@ -155,13 +155,12 @@ function ensureStyle(doc) {
  * nothing and clear the element. Returns whether an emblem
  * was drawn.
  */
-export function paintBadge(element, badgeId) {
+function paintResolved(element, badgeId, resolved) {
 
     if (!element) {
         return false;
     }
 
-    const resolved = resolveBadge(badgeId);
     const svg = resolved ? badgeSvg(resolved) : null;
     const classes = element.classList;
 
@@ -202,6 +201,27 @@ export function paintBadge(element, badgeId) {
 
     return false;
 
+}
+
+export function paintBadge(element, badgeId) {
+    return paintResolved(element, badgeId,
+        resolveBadge(badgeId));
+}
+
+/**
+ * Shop/catalogue display only: paint a badge TEMPLATE
+ * (incl. bare season-bronze..season-diamond, which
+ * resolveBadge rightly refuses as a granted id).
+ * Granted-id rules are unchanged - this never grants,
+ * owns or features anything; it only draws catalogue art.
+ */
+export function paintBadgeTemplate(element, templateId) {
+    const template = typeof templateId === "string" &&
+        Object.prototype.hasOwnProperty.call(BADGES, templateId)
+        ? BADGES[templateId] : null;
+    return paintResolved(element, templateId,
+        template ? { ...template, templateId: template.id,
+            seasonId: null } : null);
 }
 
 export { resolveBadge };

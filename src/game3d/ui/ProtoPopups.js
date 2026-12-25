@@ -251,7 +251,7 @@ function ensureBatchHCss(doc) {
 .px-popups .p3d-nc-bell{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;color:#eef1e8;font-size:20px}
 .px-popups .px-layer[data-go="challenge-create"] .dh{display:none}
 .px-popups .p3d-nc-titlerow{display:flex;align-items:center;gap:12px}
-.px-popups .p3d-nc-back{width:46px;height:46px;flex:none;border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);color:#eef1e8;font-size:28px;line-height:1;cursor:pointer}
+.px-popups .p3d-nc-back{width:46px;height:46px;flex:none;border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);color:#eef1e8;font-size:28px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;text-align:center;box-sizing:border-box}
 .px-popups .p3d-nc-title{text-transform:uppercase;font-family:var(--fc);letter-spacing:.02em;padding-top:0}
 .px-popups .p3d-nc{gap:10px!important}
 .px-popups .p3d-nc-search{min-height:40px;height:40px}
