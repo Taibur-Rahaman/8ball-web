@@ -46,6 +46,7 @@ import BadgeService from "./BadgeService.js";
 // this file's transaction opens. No cycle: ChallengeService
 // does not import this file.
 import ChallengeService from "./ChallengeService.js";
+import BonusWalletService from "./BonusWalletService.js";
 
 /**
  * The only match status a settlement may run against.
@@ -964,7 +965,25 @@ export default class MatchSettlementService {
                     loserWallet.locked_balance
                 );
 
-            if (winnerLocked < winnerAmount) {
+            // Step414: per-part settlement. Each escrow recorded
+            // its cash/bonus split at lock; locked_balance holds
+            // only the cash part, bonus_locked_balance the bonus
+            // part. Winner: stake parts return to their OWN
+            // accounts, profit to CASH. Loser: both parts are
+            // consumed (bonus grant remaining burned FIFO).
+            const winnerParts =
+                BonusWalletService.escrowParts(winnerEscrow);
+            const loserParts =
+                BonusWalletService.escrowParts(loserEscrow);
+            const winnerBonus =
+                BonusWalletService.walletBonus(winnerWallet);
+            const loserBonus =
+                BonusWalletService.walletBonus(loserWallet);
+            const winnerCredit = BonusWalletService.settlePayout(
+                winnerParts, winnerPayout);
+
+            if (winnerLocked < winnerParts.cashPart ||
+                winnerBonus.bonusLocked < winnerParts.bonusPart) {
 
                 throw new Error(
                     "Winner locked balance is insufficient."
@@ -972,7 +991,8 @@ export default class MatchSettlementService {
 
             }
 
-            if (loserLocked < loserAmount) {
+            if (loserLocked < loserParts.cashPart ||
+                loserBonus.bonusLocked < loserParts.bonusPart) {
 
                 throw new Error(
                     "Loser locked balance is insufficient."
@@ -995,13 +1015,20 @@ export default class MatchSettlementService {
                 );
 
             const winnerAvailableAfter =
-                winnerAvailableBefore + winnerPayout;
+                winnerAvailableBefore + winnerCredit.cashCredit;
 
             const winnerLockedAfter =
-                winnerLocked - winnerAmount;
+                winnerLocked - winnerParts.cashPart;
 
             const loserLockedAfter =
-                loserLocked - loserAmount;
+                loserLocked - loserParts.cashPart;
+
+            const winnerBonusAfter =
+                winnerBonus.bonus + winnerCredit.bonusCredit;
+            const winnerBonusLockedAfter =
+                winnerBonus.bonusLocked - winnerParts.bonusPart;
+            const loserBonusLockedAfter =
+                loserBonus.bonusLocked - loserParts.bonusPart;
 
             // -------------------------------------------------
             // Update winner wallet
@@ -1013,12 +1040,16 @@ export default class MatchSettlementService {
                 SET
                     available_balance = $1,
                     locked_balance = $2,
+                    bonus_balance = $3,
+                    bonus_locked_balance = $4,
                     updated_at = NOW()
-                WHERE user_id = $3
+                WHERE user_id = $5
                 `,
                 [
                     winnerAvailableAfter,
                     winnerLockedAfter,
+                    winnerBonusAfter,
+                    winnerBonusLockedAfter,
                     winnerUserId
                 ]
             );
@@ -1032,14 +1063,23 @@ export default class MatchSettlementService {
                 UPDATE wallets
                 SET
                     locked_balance = $1,
+                    bonus_locked_balance = $2,
                     updated_at = NOW()
-                WHERE user_id = $2
+                WHERE user_id = $3
                 `,
                 [
                     loserLockedAfter,
+                    loserBonusLockedAfter,
                     loserEscrow.user_id
                 ]
             );
+
+            // Loser's bonus stake is consumed; winner's shortfall
+            // (payout below stake) consumes bonus first too.
+            await BonusWalletService.consumeBonusGrants(
+                client, loserEscrow.user_id, loserParts.bonusPart);
+            await BonusWalletService.consumeBonusGrants(
+                client, winnerUserId, winnerCredit.consumedBonus);
 
             // -------------------------------------------------
             // Mark both escrows settled
@@ -1082,13 +1122,25 @@ export default class MatchSettlementService {
                 `,
                 [
                     winnerUserId,
-                    winnerPayout,
+                    winnerCredit.cashCredit,
                     winnerAvailableBefore,
                     winnerAvailableAfter,
                     matchId,
                     `1v1 match winnings (pot minus ${feeBps / 100}% platform fee).`
                 ]
             );
+
+            if (winnerCredit.bonusCredit > 0) {
+                await BonusWalletService.insertBonusLedger(client, {
+                    userId: winnerUserId, type: "MATCH_WIN",
+                    amount: winnerCredit.bonusCredit,
+                    before: winnerBonus.bonus,
+                    after: winnerBonusAfter,
+                    referenceId: matchId,
+                    description:
+                        "1v1 match bonus stake returned to bonus."
+                });
+            }
 
             if (platformFee > 0) {
                 await client.query(
@@ -1140,6 +1192,18 @@ export default class MatchSettlementService {
                     "1v1 match loss; locked stake settled."
                 ]
             );
+
+            if (loserParts.bonusPart > 0) {
+                await BonusWalletService.insertBonusLedger(client, {
+                    userId: loserEscrow.user_id, type: "MATCH_LOSS",
+                    amount: 0,
+                    before: loserBonus.bonus,
+                    after: loserBonus.bonus,
+                    referenceId: matchId,
+                    description:
+                        "1v1 match loss; bonus stake consumed."
+                });
+            }
 
             // -------------------------------------------------
             // Persist match completion - SAME transaction
@@ -1288,6 +1352,12 @@ export default class MatchSettlementService {
                 totalPot,
                 platformFee,
                 winnerPayout,
+                winnerCashCredit: winnerCredit.cashCredit,
+                winnerBonusCredit: winnerCredit.bonusCredit,
+                winnerCashPart: winnerParts.cashPart,
+                winnerBonusPart: winnerParts.bonusPart,
+                loserCashPart: loserParts.cashPart,
+                loserBonusPart: loserParts.bonusPart,
                 status: "SETTLED",
 
                 // For the post-match result screen. Purely a

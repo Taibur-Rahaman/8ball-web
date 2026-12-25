@@ -1538,7 +1538,7 @@ export const HELP_LINKS = Object.freeze([
     Object.freeze({
         id: "terms",
         label: "Terms and privacy",
-        hint: "The staging terms and privacy policy."
+        hint: "Terms and privacy (launch draft)."
     })
 ]);
 
@@ -1583,8 +1583,10 @@ export const HELP_QUESTIONS = Object.freeze([
     Object.freeze({ id: "play-less",
         q: "I want to play less",
         a: "Limits and time check lets you cap " +
-            "deposits, set a reminder, or pause paid " +
-            "matches for a day or longer." })
+            "deposits and see a time reminder. To " +
+            "pause paid play, send a self-exclusion " +
+            "request in Message support; staff action " +
+            "it and confirm - it is not instant." })
 ]);
 
 export class HelpView extends TrustPage {

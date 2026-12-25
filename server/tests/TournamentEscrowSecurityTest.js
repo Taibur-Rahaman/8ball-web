@@ -362,10 +362,10 @@ section("D. releaseAmount cannot create money");
         /released_amount = \$1/.test(escrowSrc) &&
         /const releasedAfter = already \+ amount/.test(escrowSrc));
 
+    // Step414: per part - cash locked and bonus locked both drop.
     check("D6 the payer's locked balance is reduced",
-        /locked_balance = \$1[\s\S]{0,200}lockedBefore - amount/
-            .test(escrowSrc) ||
-        /lockedBefore - amount/.test(escrowSrc));
+        /lockedBefore - seg\.cashPart/.test(escrowSrc) &&
+        /bonusLockedBefore - seg\.bonusPart/.test(escrowSrc));
 
     check("D7 the existing releaseToWinner is untouched",
         /static async releaseToWinner\(\s*escrowId,\s*winnerUserId/
@@ -557,8 +557,10 @@ section("D. releaseAmount cannot create money");
             defersAt > -1 && writesAt > defersAt,
             `defer@${defersAt} insert@${writesAt}`);
 
+        // Step414: cash prize row records the cash credit total
+        // (own bonus stake returns on a separate BONUS row).
         check("D27 the row it writes is the prize row",
-            /LEDGER_TOURNAMENT_PRIZE,[\s\S]{0,80}payout\.amount,/
+            /LEDGER_TOURNAMENT_PRIZE,[\s\S]{0,80}cashCreditTotal,/
                 .test(tournamentSrc));
 
         check("D28 it records the payout, not the segment",

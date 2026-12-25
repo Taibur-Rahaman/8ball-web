@@ -557,6 +557,12 @@ export async function reserveWithdrawal(userId, request, {
 
         // ---- sufficient funds, inside the same lock ----
         //
+        // Step414: CASH ONLY. available_balance is the cash
+        // account; bonus_balance is deliberately NOT selected
+        // and never counts here - a bonus-only wallet (cash 0,
+        // any bonus) is refused INSUFFICIENT_FUNDS, and a
+        // cash-short wallet cannot top up from bonus.
+        //
         // Compared as BigInt so a balance beyond 2^53 cannot be
         // made to look sufficient by rounding. No floating-point
         // arithmetic is involved at any point.

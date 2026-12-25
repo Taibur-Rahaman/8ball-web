@@ -822,7 +822,9 @@ const MANIFEST = {
     "server/wallet/EscrowService.js": {
         "EscrowService>releaseAmount": { LOCK: 2, WRITE: 2 },
         "EscrowService>refundTournamentEscrow": LW,
-        "EscrowService>releaseToWinner": LW,
+        // Step414: winner credit + owner locked-parts consume
+        // (the owner debit was missing before).
+        "EscrowService>releaseToWinner": { LOCK: 2, WRITE: 2 },
         "EscrowService>refund": LW,
         // 10% platform fee on a tournament pot (2026-12): the fee
         // share leaves the payer's locked balance, single-row lock
@@ -878,7 +880,18 @@ const MANIFEST = {
     // itself already committed in MatchVoidService. Covered by
     // VoidDetailTest (22/22). Re-baselined 23 Dec 2026 after
     // run140 B1/B2/B5/B8 (READ 7->8, sites 59->60, files 15->16).
-    "server/net/voidDetail.js": { readVoidDetail: { READ: 1 } }
+    "server/net/voidDetail.js": { readVoidDetail: { READ: 1 } },
+    // Step411/414 bonus balance: balances read; grant/revoke/
+    // expire each lock the wallet row then write bonus_balance
+    // in the same transaction as the grant + ledger rows.
+    // Step410: debitBonus (admin bonus adjustment) same shape.
+    "server/services/BonusWalletService.js": {
+        "BonusWalletService>balances": { READ: 1 },
+        "BonusWalletService>grantBonus": LW,
+        "BonusWalletService>revokeBonus": LW,
+        "BonusWalletService>debitBonus": LW,
+        "BonusWalletService>expireBonuses": LW
+    }
 };
 
 const TRIP_PINS = {
@@ -888,7 +901,7 @@ const TRIP_PINS = {
     "server/services/MatchVoidService.js": 2,
     "server/services/MatchmakingService.js": 3,
     "server/services/MatchService.js": 2,
-    "server/wallet/EscrowService.js": 12,
+    "server/wallet/EscrowService.js": 14,
     "server/services/WalletService.js": 12,
     "server/payments/WithdrawalService.js": 4,
     "server/payments/DepositIntentService.js": 1,
@@ -897,7 +910,8 @@ const TRIP_PINS = {
     "server/services/CueSkinService.js": 2,
     "server/services/ChallengeService.js": 8,
     "server/services/BoardDesignService.js": 2,
-    "server/net/voidDetail.js": 1
+    "server/net/voidDetail.js": 1,
+    "server/services/BonusWalletService.js": 9
 };
 
 const SINGLE = [
@@ -1307,7 +1321,7 @@ try {
 
         const withSql = [...A.values()].filter((r) => r.sites.length > 0)
             .map((r) => r.rel).sort();
-        check("B1 exactly the 16 manifest files contain wallet SQL",
+        check("B1 exactly the 17 manifest files contain wallet SQL",
             same(withSql, Object.keys(MANIFEST).sort()), JSON.stringify(withSql));
 
         const problems = SERVER_FILES.flatMap((rel) =>
@@ -1339,8 +1353,8 @@ try {
         }).filter((t) => t.wire !== t.units || t.wire !== t.pin);
         const total = SERVER_FILES.reduce((n, rel) => n + tripwire(get(rel).src), 0);
         check("B5 per file, the tripwire count equals the classifier's literal " +
-            "count and the pinned number (60 in total)",
-            trip.length === 0 && total === 60, JSON.stringify({ total, trip }));
+            "count and the pinned number (71 in total)",
+            trip.length === 0 && total === 71, JSON.stringify({ total, trip }));
 
         const unlocked = allSites.filter((s) => s.kind === "WRITE").filter((w) =>
             !allSites.some((l) => l.rel === w.rel && l.path === w.path &&
@@ -1368,10 +1382,10 @@ try {
         const count = (k) => allSites.filter((s) => s.kind === k).length;
         const totals = { LOCK: count("LOCK"), WRITE: count("WRITE"),
             INSERT: count("INSERT"), READ: count("READ"), HELPER: allHelpers.length };
-        check("B8 totals: 26 LOCK, 25 WRITE, 1 INSERT, 8 READ (60 SQL sites) " +
+        check("B8 totals: 31 LOCK, 30 WRITE, 1 INSERT, 9 READ (71 SQL sites) " +
             "and 3 HELPER calls counted separately",
-            same(totals, { LOCK: 26, WRITE: 25, INSERT: 1, READ: 8, HELPER: 3 }) &&
-            allSites.length === 60, JSON.stringify(totals));
+            same(totals, { LOCK: 31, WRITE: 30, INSERT: 1, READ: 9, HELPER: 3 }) &&
+            allSites.length === 71, JSON.stringify(totals));
     }
 
     section("C. the helper and its integration points");
@@ -1511,7 +1525,8 @@ try {
 
     section("D. ascending escrow loops");
     {
-        const ESCROW_Q = "SELECT id, user_id, amount, status FROM escrows WHERE " +
+        const ESCROW_Q = "SELECT id, user_id, amount, cash_amount, " +
+            "bonus_amount, status FROM escrows WHERE " +
             "match_id = $1 ORDER BY user_id ASC FOR UPDATE";
         const loopCheck = (rel, p, loopRe, alias) => {
             const res = get(rel);
@@ -1654,7 +1669,6 @@ try {
             ["releaseAmount", "server/services/TournamentService.js", "TournamentService>finalize"],
             ["refundTournamentEscrow", "server/services/TournamentService.js",
                 "TournamentService>_refundLockedTournamentEscrows"],
-            ["injectedCredit", "server/payments/PaymentCreditProcessor.js", "creditPaymentEvent"],
             ["settlePaidWithdrawal", "server/wallet/WithdrawalSettlementService.js", "transitionWithdrawal"],
             ["releaseLockedWithdrawal", "server/wallet/WithdrawalSettlementService.js", "transitionWithdrawal"]
         ];
@@ -1663,9 +1677,22 @@ try {
             return { name, ok: calls.length === 1 && calls[0].rel === rel && calls[0].path === p,
                 calls: calls.map((c) => `${c.rel}:${c.line} ${c.path}`) };
         });
-        check("E5b releaseAmount, refundTournamentEscrow, wallet.credit, " +
+        // Step410 (Step414 admin ops): injected wallet.credit has
+        // a second documented caller - AdminOpsService.adjustBalance
+        // (platform-admin only, capped, reasoned, audited,
+        // idempotent). Exactly these two scopes, no third.
+        const ic = callsOf("injectedCredit");
+        const icScopes = ic.map((c) => `${c.rel} ${c.path}`).sort();
+        e5b.push({ name: "injectedCredit",
+            ok: JSON.stringify(icScopes) === JSON.stringify([
+                "server/payments/PaymentCreditProcessor.js creditPaymentEvent",
+                "server/services/AdminOpsService.js AdminOpsService>adjustBalance"
+            ].sort()),
+            calls: ic.map((c) => `${c.rel}:${c.line} ${c.path}`) });
+        check("E5b releaseAmount, refundTournamentEscrow, " +
             "settlePaidWithdrawal and releaseLockedWithdrawal each have exactly " +
-            "one caller, in its documented scope",
+            "one caller; injected wallet.credit exactly its two documented " +
+            "scopes (deposit credit + admin adjustment)",
             e5b.every((x) => x.ok), JSON.stringify(e5b.filter((x) => !x.ok)));
     }
 

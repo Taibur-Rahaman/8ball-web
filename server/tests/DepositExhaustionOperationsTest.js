@@ -385,7 +385,7 @@ check("B8 no migration was added for this BY CP256 - 033 is "
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 80 &&
+        return files.length === 83 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 
@@ -1032,7 +1032,7 @@ section("F. deduplication and recurrence");
             const files = fs
                 .readdirSync(path.join(ROOT, "database/migrations"))
                 .filter((f2) => f2.endsWith(".sql")).sort();
-            return files.length === 80 &&
+            return files.length === 83 &&
                 files[32] ===
                     "033_deposit_disposition_subject.sql";
         })());

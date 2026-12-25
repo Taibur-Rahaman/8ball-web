@@ -8,3 +8,4 @@
 User-agent: *
 Disallow: /admin/
 Disallow: /api/
+Sitemap: https://staging.8ballx.site/sitemap.xml

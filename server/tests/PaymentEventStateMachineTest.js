@@ -497,11 +497,11 @@ section("A. Phase 0 - the CP266 baseline, re-measured");
     // branding added deliberately; count 78 -> 80 files, highest 78 ->
     // 80, sentinel 081, 009 still the only gap. Neither touches a
     // wallet, escrow or ledger.
-    check("A3 there are eighty migrations and CP267 adds none - a "
+    check("A3 there are eighty-three migrations and CP267 adds none - a "
         + "new lifecycle state would need one, and none is "
         + "needed",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80);
+            .filter((f) => f.endsWith(".sql")).length === 83);
 
     check("A4 migration 009 is still deliberately ABSENT",
         !fs.existsSync(path.join(ROOT,

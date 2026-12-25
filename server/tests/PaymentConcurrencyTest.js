@@ -1256,7 +1256,13 @@ try {
     // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem
     // reports + 080 branding, deliberate; neither moves money.
     "079_problem_reports.sql",
-    "080_branding.sql"
+    "080_branding.sql",
+    // RE-BASELINED 2026-12-25 (Step410 launch merge): 081 bonus
+    // balance + 082 admin ops added deliberately; count 80 -> 83 (incl. 083 money rails, renumbered
+    // from money-lane 081), highest 083, sentinel 084, 009 still the only gap.
+    "081_bonus_balance.sql",
+    "082_admin_ops.sql",
+    "083_money_rails.sql"
     ]
 
     const concurrencyMigrations =
@@ -1416,6 +1422,12 @@ try {
         // M26c drives a thousand evaluations and asserts the
         // shared surface is byte-identical afterwards.
         "MoneyRailReadiness.js",
+        // Step410 money lane: reconciliation report (read-only
+        // counts/posture) and payout execution (claim-before-
+        // call, OFF while payout allowlist empty, never PAID
+        // on acceptance). Reviewed; sandbox-ready only.
+        "MoneyRailsReconciliation.js",
+        "PayoutExecutionService.js",
         // CP229. Pure and concurrency-irrelevant: a function of
         // frozen configuration and its arguments, holding no
         // state between calls, claiming no row and taking no

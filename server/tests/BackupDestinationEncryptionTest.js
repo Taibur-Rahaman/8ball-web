@@ -33,6 +33,7 @@
 //
 // Run: node server/tests/BackupDestinationEncryptionTest.js
 
+import "./support/severApplicationDatabase.js"; // Step410: sever before any pool-reaching import
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

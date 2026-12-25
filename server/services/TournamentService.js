@@ -13,6 +13,7 @@ import {
 // transaction (default 1000 bps = the decided 10%).
 import { readPlatformFeeBps } from "./PlatformConfigService.js";
 import MatchService from "./MatchService.js";
+import BonusWalletService from "./BonusWalletService.js";
 // Affiliate tracking (plan §7, Wave 6): wager + rake_generated
 // per escrow owner inside the finalisation transaction,
 // SAVEPOINT-guarded - tracking never blocks the payout.
@@ -398,7 +399,8 @@ export default class TournamentService {
 
             const walletResult = await client.query(
                 `
-                SELECT available_balance, locked_balance
+                SELECT available_balance, locked_balance,
+                    bonus_balance, bonus_locked_balance
                 FROM wallets
                 WHERE user_id = $1
                 FOR UPDATE
@@ -421,8 +423,13 @@ export default class TournamentService {
 
             const available = Number(wallet.available_balance);
             const locked = Number(wallet.locked_balance);
+            const { bonus, bonusLocked } =
+                BonusWalletService.walletBonus(wallet);
+            // Step414: bonus-first split at lock.
+            const split = BonusWalletService.splitForStake(
+                { cash: available, bonus }, entryFee);
 
-            if (available < entryFee) {
+            if (!split.ok) {
 
                 await client.query("ROLLBACK");
 
@@ -430,24 +437,29 @@ export default class TournamentService {
                     success: false,
                     reason: REGISTRATION.INSUFFICIENT_FUNDS,
                     required: entryFee,
-                    available
+                    available,
+                    bonus
                 };
 
             }
 
-            // ---- 5. move available -> locked ----
-            const newAvailable = available - entryFee;
-            const newLocked = locked + entryFee;
+            // ---- 5. move available -> locked (per part) ----
+            const newAvailable = available - split.cashPart;
+            const newLocked = locked + split.cashPart;
+            const newBonus = bonus - split.bonusPart;
 
             await client.query(
                 `
                 UPDATE wallets
                 SET available_balance = $1,
                     locked_balance = $2,
+                    bonus_balance = $3,
+                    bonus_locked_balance = $4,
                     updated_at = NOW()
-                WHERE user_id = $3
+                WHERE user_id = $5
                 `,
-                [newAvailable, newLocked, userId]
+                [newAvailable, newLocked, newBonus,
+                    bonusLocked + split.bonusPart, userId]
             );
 
             // ---- 6. ledger ----
@@ -467,13 +479,22 @@ export default class TournamentService {
                 [
                     userId,
                     LEDGER_TOURNAMENT_ENTRY,
-                    entryFee,
+                    split.cashPart,
                     available,
                     newAvailable,
                     tournamentId,
                     "Tournament entry fee locked."
                 ]
             );
+
+            if (split.bonusPart > 0) {
+                await BonusWalletService.insertBonusLedger(client, {
+                    userId, type: LEDGER_TOURNAMENT_ENTRY,
+                    amount: split.bonusPart, before: bonus,
+                    after: newBonus, referenceId: tournamentId,
+                    description: "Tournament bonus stake locked."
+                });
+            }
 
             // ---- 7. the pooled escrow ----
             //
@@ -491,12 +512,15 @@ export default class TournamentService {
                         tournament_id,
                         user_id,
                         amount,
+                        cash_amount,
+                        bonus_amount,
                         status
                     )
-                    VALUES (NULL, $1, $2, $3, 'LOCKED')
+                    VALUES (NULL, $1, $2, $3, $4, $5, 'LOCKED')
                     RETURNING *
                     `,
-                    [tournamentId, userId, entryFee]
+                    [tournamentId, userId, entryFee,
+                        split.cashPart, split.bonusPart]
                 );
 
                 escrow = escrowResult.rows[0];
@@ -558,7 +582,10 @@ export default class TournamentService {
                 escrowId: escrow ? escrow.id : null,
                 balance: {
                     availableBalance: newAvailable,
-                    lockedBalance: newLocked
+                    lockedBalance: newLocked,
+                    bonusBalance: newBonus,
+                    cashPart: split.cashPart,
+                    bonusPart: split.bonusPart
                 }
             };
 
@@ -1487,6 +1514,10 @@ export default class TournamentService {
 
                 let balanceBefore = null;
                 let balanceAfter = null;
+                let cashCreditTotal = 0;
+                let bonusCreditTotal = 0;
+                let bonusBefore = null;
+                let bonusAfter = null;
 
                 while (outstanding > 0) {
 
@@ -1532,9 +1563,13 @@ export default class TournamentService {
 
                     if (balanceBefore === null) {
                         balanceBefore = segment.availableBefore;
+                        bonusBefore = segment.bonusBefore;
                     }
 
                     balanceAfter = segment.availableAfter;
+                    bonusAfter = segment.bonusAfter;
+                    cashCreditTotal += segment.cashCredit;
+                    bonusCreditTotal += segment.bonusCredit;
 
                     outstanding -= take;
                     takenFromCurrent += take;
@@ -1594,7 +1629,7 @@ export default class TournamentService {
                         [
                             payout.playerId,
                             LEDGER_TOURNAMENT_PRIZE,
-                            payout.amount,
+                            cashCreditTotal,
                             balanceBefore,
                             balanceAfter,
                             tournamentId,
@@ -1602,6 +1637,21 @@ export default class TournamentService {
                             `${payout.placement}.`
                         ]
                     );
+
+                    if (bonusCreditTotal > 0) {
+                        await BonusWalletService.insertBonusLedger(
+                            client, {
+                                userId: payout.playerId,
+                                type: LEDGER_TOURNAMENT_PRIZE,
+                                amount: bonusCreditTotal,
+                                before: bonusBefore,
+                                after: bonusAfter,
+                                referenceId: tournamentId,
+                                description:
+                                    "Tournament bonus stake " +
+                                    "returned to bonus."
+                            });
+                    }
 
                     // Lifetime winnings (plan §1, 2026-12-15):
                     // a placement prize is gross money won and

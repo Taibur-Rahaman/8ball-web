@@ -662,7 +662,7 @@ check("B15 no migration was needed BY CP254 - the count is "
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 80 &&
+        return files.length === 83 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => /cp254|lifecycle_state/i.test(f));
     })());

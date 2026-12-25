@@ -2804,16 +2804,20 @@ section("Q. Phase 17 - the hidden-control search, classified");
     // file fails this, and so does the loss of any one.
     const CONFIG_LOADING = Object.freeze([
         "server/config/loadEnvFile.js",
-        "server/config/environment.js"
+        "server/config/environment.js",
+        // Step410: money posture/config only - canonical
+        // networks + stakes, no DB/wallet/provider socket.
+        "server/config/moneyRails.js"
     ]);
     const Q2_EXPECTED = [...CLOSURE, ...CONFIG_LOADING];
 
-    check("Q2 the CLOSURE ITSELF is pinned at EIGHTEEN files - the "
+    check("Q2 the CLOSURE ITSELF is pinned at NINETEEN files - the "
         + "sixteen of CLOSURE (CP397 removed the four payout modules "
-        + "by removing the edge that reached them) and the two "
-        + "config-loading files (loadEnvFile.js, environment.js) "
-        + "reached through both database.js and config/payments.js; "
-        + "a nineteenth arrival still fails this",
+        + "by removing the edge that reached them) and the three "
+        + "config/posture files (loadEnvFile.js, environment.js, "
+        + "moneyRails.js) reached through database.js, "
+        + "config/payments.js and the money posture; "
+        + "a twentieth arrival still fails this",
         new Set(Q2_EXPECTED).size === Q2_EXPECTED.length &&
         reachedClosure.length === Q2_EXPECTED.length &&
         reachedClosure.join(",") ===
@@ -3001,7 +3005,7 @@ section("R. Phase 18 - is a new replay contract justified?");
     check("R7 CP264 ADDED NO MIGRATION - the count is "
         + "eighty after later work, and 009 is still absent",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80 &&
+            .filter((f) => f.endsWith(".sql")).length === 83 &&
         !fs.readdirSync(path.join(ROOT, "database/migrations"))
             .some((f) => f.startsWith("009")));
 

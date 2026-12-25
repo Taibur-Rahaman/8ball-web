@@ -117,6 +117,9 @@ tr:hover td{background:#0f120d}td.r,th.r{text-align:right}
     <button data-tab="partners">Partners</button>
     <button data-tab="config">Config</button>
     <button data-tab="branding">Branding</button>
+    <button data-tab="support">Support <span class="pill" id="pillSupport">–</span></button>
+    <button data-tab="announce">Announce</button>
+    <button data-tab="audit">Audit</button>
     <div class="me"><b id="meName"></b><span id="meEnv"></span><br><a href="#" id="logout">Sign out</a></div>
   </nav>
   <main id="main"></main>
@@ -305,8 +308,14 @@ window.openPlayer = async (id) => {
       <div style="display:flex;gap:8px;margin-bottom:18px">
         ${suspended ? `<button class="btn sm" onclick="setStatus('${p.id}','ACTIVE')">Reinstate account</button>`
                     : `<button class="btn danger sm" onclick="setStatus('${p.id}','SUSPENDED')">Suspend account</button>`}
-        <span style="color:var(--ink3);font-size:12px;align-self:center">Suspending blocks login only. Balances are never edited here.</span>
+        <span style="color:var(--ink3);font-size:12px;align-self:center">Suspending blocks login only. Balance adjustment below is capped, reasoned and audited; bonus is separate and never withdrawable.</span>
       </div>
+      <div class="card"><h3>Balance adjustment (max 100 USDT; bonus never withdrawable)</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px">
+        <select id="adjBucket" aria-label="Bucket"><option value="cash">Cash (withdrawable)</option><option value="bonus">Bonus (not withdrawable)</option></select>
+        <input id="adjAmt" type="number" step="0.01" placeholder="+/- USDT e.g. 5 or -5" style="width:180px">
+        <input id="adjReason" placeholder="Reason (required, audited)" style="flex:1;min-width:200px">
+        <button class="btn sm" onclick="adjustBalance('${p.id}')">Apply adjustment</button></div></div>
       <div class="card"><h3>Wallet ledger (last 50)</h3>${table([
         {h:"When", f:t=>when(t.created_at)}, {h:"Type", f:t=>tag(t.type)}, {h:"Amount", r:1, f:t=>amt(t.amount)},
         {h:"Balance after", r:1, f:t=>`<span class="usdt">${usdt(t.balanceAfter)}</span>`}, {h:"Ref", f:t=>short(t.reference_id)}, {h:"Note", f:t=>esc(t.description||"")}
@@ -421,7 +430,8 @@ views.matches = async () => {
     {h:"Entry", r:1, f:x=>`<span class="usdt">${usdt(x.entryFee)}</span>`}, {h:"Pot", r:1, f:x=>`<span class="usdt">${usdt(x.pot)}</span>`},
     {h:"Fee", r:1, f:x=>x.fee!==null?`<span class="usdt">${usdt(x.fee)}</span>`:(x.challengeId?"in Challenge fees":"—")},
     {h:"Winner", f:x=>x.winnerUsername?`<span class="pos">${esc(x.winnerUsername)}</span>`:(x.status==="FINISHED"?"void":"—")},
-    {h:"Finished", f:x=>when(x.finishedAt)}
+    {h:"Finished", f:x=>when(x.finishedAt)},
+    {h:"", r:1, f:x=>x.status==="PLAYING"?`<button class="btn danger sm" onclick="voidMatch('${x.id}')">Void stuck</button>`:""}
   ], m.matches)}${pager(m.total, m.limit, m.offset, "o=>{state.matches.offset=o;render()}")}</div>`;
   $("#ms").onchange = () => { s.status=$("#ms").value; s.offset=0; render(); };
 };
@@ -1063,6 +1073,84 @@ async function bootInitial(){
 // bootInitial's own handling still lands in #loginErr.
 bootInitial().catch((err) =>
   showLoginError(`Could not start the admin page (${err && err.message ? err.message : err}). Sign in below.`));
+
+// ---- Step414 launch ops ----
+window.adjustBalance = async (id) => {
+  const amt = Number($("#adjAmt").value), reason = $("#adjReason").value.trim();
+  const bucket = $("#adjBucket") ? $("#adjBucket").value : "cash";
+  if (!amt || Math.abs(amt) > 100) return toast("Amount must be within ±100 USDT.");
+  if (reason.length < 8) return toast("Reason required (min 8 chars).");
+  if (!confirm(`Adjust ${bucket} balance by ${amt} USDT? Audited.${bucket==="bonus" ? " Bonus cannot be withdrawn." : ""}`)) return;
+  try { await api(`/admin/players/${id}/balance-adjust`, { method:"POST",
+    body: JSON.stringify({ bucket, amountUnits: Math.round(amt*U), reason,
+      idempotencyKey: "adj-" + Date.now() + "-" + Math.random().toString(36).slice(2,10) }) });
+    toast("Adjustment applied."); openPlayer(id); } catch(e){ toast(e.message); }
+};
+window.voidMatch = async (id) => {
+  const reason = prompt("Reason for voiding this stuck match (entries refunded, audited):");
+  if (!reason || reason.trim().length < 8) return;
+  if (!confirm("Void only if idle 30+ minutes. Refund both entries?")) return;
+  try { const r = await api(`/admin/matches/${id}/void`, { method:"POST",
+    body: JSON.stringify({ reason: reason.trim(), confirm:true, staleMinutes:30 }) });
+    toast(r.result && r.result.ok ? "Match voided, entries refunded." : "Not voided: " + (r.result?.reason||"see audit"));
+    render(true); } catch(e){ toast(e.message); }
+};
+views.support = async () => {
+  const r = await api(`/admin/support?limit=100`);
+  $("#pillSupport").textContent = r.counts.RECEIVED || 0;
+  main.innerHTML = `<div class="head"><div><h2>Support queue</h2><div class="sub">${r.counts.RECEIVED||0} new · ${r.counts.REVIEWING||0} reviewing · ${r.counts.CLOSED||0} closed · oldest first</div></div></div>
+  <div class="card">${table([
+    {h:"Sent", f:x=>when(x.createdAt)}, {h:"Player", f:x=>`<span class="link" onclick="openPlayer('${x.userId}')">${esc(x.username||"?")}</span>`},
+    {h:"Category", f:x=>tag(x.category)}, {h:"Message", f:x=>esc(x.message)},
+    {h:"Match", f:x=>x.matchId?short(x.matchId):"—"}, {h:"Status", f:x=>tag(x.status)},
+    {h:"Note", f:x=>esc(x.reviewNote||"—")},
+    {h:"", r:1, f:x=>x.status!=="CLOSED"?`<button class="btn ghost sm" onclick="supportStatus('${x.id}','REVIEWING')">Reviewing</button> <button class="btn sm" onclick="supportStatus('${x.id}','CLOSED')">Close</button>`:""}
+  ], r.reports, "No support reports.")}</div>`;
+};
+window.supportStatus = async (id, status) => {
+  const note = status==="CLOSED" ? prompt("Closing note (required):") : prompt("Note (optional):") || "";
+  if (status==="CLOSED" && (!note || note.trim().length<3)) return;
+  try { await api(`/admin/support/${id}/status`, { method:"POST", body: JSON.stringify({status, note}) });
+    toast("Report " + status.toLowerCase() + "."); render(true); } catch(e){ toast(e.message); }
+};
+views.announce = async () => {
+  const [a, f] = await Promise.all([api(`/admin/announcements`), api(`/admin/flags`)]);
+  const fl = f.flags;
+  main.innerHTML = `<div class="head"><div><h2>Announcements & flags</h2><div class="sub">Flags are read-only: money/spin/facebook change only by reviewed code/env.</div></div></div>
+  <div class="grid">${[["Deposits",fl.depositsEnabled],["Payouts",fl.payoutsEnabled],["Facebook login",fl.facebookLoginEnabled],["Spin",fl.spinEnabled]]
+    .map(([k,v])=>`<div class="tile"><div class="k">${k}</div><div class="v ${v?"lime":""}">${v?"ON":"OFF"}</div></div>`).join("")}</div>
+  <div class="card"><h3>New announcement</h3><div style="display:grid;gap:8px;padding:0 16px 16px">
+    <input id="anTitle" placeholder="Title (max 120)">
+    <input id="anBody" placeholder="Body (max 1000)">
+    <select id="anSev"><option>INFO</option><option>WARNING</option><option>MAINTENANCE</option></select>
+    <button class="btn sm" onclick="createAnnouncement()">Publish announcement</button></div></div>
+  <div class="card"><h3>All announcements</h3>${table([
+    {h:"Created", f:x=>when(x.createdAt)}, {h:"Severity", f:x=>tag(x.severity)},
+    {h:"Title", f:x=>esc(x.title)}, {h:"Body", f:x=>esc(x.body)},
+    {h:"Active", f:x=>x.active?"yes":"no"}, {h:"Ends", f:x=>when(x.endsAt)},
+    {h:"", r:1, f:x=>x.active?`<button class="btn danger sm" onclick="deactivateAnnouncement('${x.id}')">Deactivate</button>`:""}
+  ], a.announcements, "No announcements yet.")}</div>`;
+};
+window.createAnnouncement = async () => {
+  try { await api(`/admin/announcements`, { method:"POST", body: JSON.stringify({
+    title: $("#anTitle").value, body: $("#anBody").value, severity: $("#anSev").value }) });
+    toast("Announcement published."); render(true); } catch(e){ toast(e.message); }
+};
+window.deactivateAnnouncement = async (id) => {
+  if (!confirm("Deactivate this announcement?")) return;
+  try { await api(`/admin/announcements/${id}/deactivate`, { method:"POST", body:"{}" });
+    toast("Deactivated."); render(true); } catch(e){ toast(e.message); }
+};
+views.audit = async () => {
+  const r = await api(`/admin/audit?limit=100`);
+  main.innerHTML = `<div class="head"><div><h2>Admin audit log</h2><div class="sub">${r.total} entries · every admin mutation, newest first</div></div></div>
+  <div class="card">${table([
+    {h:"When", f:x=>when(x.createdAt)}, {h:"Admin", f:x=>esc(x.actor||"—")},
+    {h:"Action", f:x=>tag(x.action)}, {h:"Target", f:x=>esc((x.targetType||"")+" "+String(x.targetId||"").slice(0,8))},
+    {h:"Detail", f:x=>`<span class="mono">${esc(JSON.stringify(x.detail||{}))}</span>`}
+  ], r.entries, "No audit entries yet.")}</div>`;
+};
+
 </script>
 </body>
 </html>

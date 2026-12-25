@@ -72,9 +72,13 @@ const EXPECTED_TABLES = [
     // RE-BASELINED 2026-12-15 (affiliate tracking, plan §7):
     // 060 codes / events / cluster flags. Tracking only; no
     // money table.
+    // Step410: 082 admin audit log (operator actions only).
+    "admin_audit_log",
     "affiliate_cluster_flags",
     "affiliate_codes",
     "affiliate_events",
+    // Step410: 082 announcements (admin/support notices).
+    "announcements",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 best-shot prizes.
     "best_shot_prizes",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 board contest entries.
@@ -83,6 +87,8 @@ const EXPECTED_TABLES = [
     "board_contest_votes",
     // RE-BASELINED 2026-12-13 (Step 2): WS4 board design purchases.
     "board_design_purchases",
+    // Step410: 081 bonus grants (non-withdrawable bonus).
+    "bonus_grants",
     // RE-BASELINED 2026-12-20 (Step 214B): 080 branding
     // overrides / theme / state. Admin image+colour
     // overrides only; no money table.
@@ -726,7 +732,13 @@ const MIGRATIONS = [
     // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem
     // reports + 080 branding, deliberate; 009 still absent.
     "079_problem_reports.sql",
-    "080_branding.sql"
+    "080_branding.sql",
+    // RE-BASELINED 2026-12-25 (Step410 launch merge): 081 bonus
+    // balance + 082 admin ops added deliberately; count 80 -> 83 (incl. 083 money rails, renumbered
+    // from money-lane 081), highest 083, sentinel 084, 009 still the only gap.
+    "081_bonus_balance.sql",
+    "082_admin_ops.sql",
+    "083_money_rails.sql"
 ]
 
 console.log("\nDISPOSABLE DATABASE HARNESS\n");
@@ -1438,7 +1450,18 @@ try {
         "idx_users_influencer",
         "idx_influencer_audit_user",
         "idx_influencer_match_log_user",
-        "idx_promo_transactions_user"
+        "idx_promo_transactions_user",
+        // Step410 launch merge indexes: 079 problem reports,
+        // 081 bonus grants + wallet account chain, 082 admin
+        // audit + announcements, 083 withdrawal provider ref.
+        "idx_admin_audit_actor",
+        "idx_admin_audit_recent",
+        "idx_announcements_active",
+        "idx_bonus_grants_expiry",
+        "idx_bonus_grants_user_status",
+        "idx_problem_reports_status_recent",
+        "idx_wallet_tx_user_account",
+        "idx_withdrawals_provider_reference"
     ];
 
     const indexNames = idx.rows.map((r) => r.indexname);

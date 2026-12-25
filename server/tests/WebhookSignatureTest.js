@@ -558,13 +558,15 @@ try {
     const serverSource = read("server/server.js");
 
     const rawMount = serverSource.indexOf("app.use(RAW_BODY_PATH");
-    const jsonMount = serverSource.indexOf("app.use(express.json()");
+    const jsonMount = serverSource.indexOf("app.use(express.json(");
 
     check("K1 the raw capture is mounted in server.js",
         rawMount !== -1);
 
-    check("K2 express.json() is still mounted",
-        jsonMount !== -1);
+    check("K2 express.json() is still mounted with explicit limit",
+        jsonMount !== -1 &&
+        /app\.use\(express\.json\(\{ limit: "100kb" \}\)\)/
+            .test(serverSource));
 
     check("K3 raw comes BEFORE json - the other order loses the " +
         "bytes",
@@ -572,7 +574,7 @@ try {
         `raw@${rawMount} json@${jsonMount}`);
 
     check("K4 express.json() was not replaced by express.raw()",
-        /app\.use\(express\.json\(\)\)/.test(serverSource) &&
+        /app\.use\(express\.json\(\{ limit: "100kb" \}\)\)/.test(serverSource) &&
         !/app\.use\(express\.raw\(/.test(serverSource));
 
     check("K5 exactly one raw mount exists",
@@ -894,6 +896,12 @@ try {
         // derived through config/payments.js - and never reads,
         // holds or logs the secret itself. M7c pins that.
         "MoneyRailReadiness.js",
+        // Step410 money lane: reconciliation report (read-only
+        // counts/posture) and payout execution (claim-before-
+        // call, OFF while payout allowlist empty, never PAID
+        // on acceptance). Reviewed; sandbox-ready only.
+        "MoneyRailsReconciliation.js",
+        "PayoutExecutionService.js",
 
         // CP229. Provider-NEUTRAL: it names no rail and verifies
         // no signature. It reports WHETHER a webhook secret is
@@ -1184,9 +1192,9 @@ try {
             'import c from "coinbase-commerce";')),
         "one declaration and two named files, not a pattern");
 
-    check("L5r-g the payout allowlist is exactly the one chain the "
-        + "operator chose",
-        /export const SUPPORTED_PAYOUT_NETWORKS = Object\.freeze\(\[\s*"USDT_TRON"\s*\]\);/
+    check("L5r-g the payout allowlist is EMPTY (payouts off, Sir's "
+        + "decision 13 Dec 2026)",
+        /export const SUPPORTED_PAYOUT_NETWORKS = Object\.freeze\(\[\]\);/
             .test(read("server/payments/PayoutProviderContract.js")),
         "opening a second chain is a decision, not a drive-by");
 

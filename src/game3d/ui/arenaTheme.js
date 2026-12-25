@@ -2231,6 +2231,59 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-exit .p3d-over__card{max-height:calc(100dvh - 24px);overflow-y:auto}
 }
 
+/* ---- Step412 board/phone launch lane ----
+   - Callout to spec: P title 40 (was 34), wide 70 = 40x1.75
+     stage scale (was 52), bars 18.3x6.2 (was 18x5).
+   - Chip colours = 3D ball colours (disc already present).
+   - Avatar image disc inset 32-in-40 like the artboard
+     (letter fallback unchanged when no avatar chosen).
+   - P SHOOT anchored to the hint bar (bottom 62) instead of
+     fixed top:748, so shorter/taller phones keep the gap;
+     power track shrinks on short screens instead of running
+     into FINE AIM.
+   - Wide HUD stage scale at >=1600px landscape: cards,
+     avatar, chips, EXIT, spin, prize, fine-aim, SHOOT grow
+     toward the s=1.75 design recommendation; table slot
+     insets unchanged (camera fills them exactly, Step412). */
+#app .px.p3d-hud .p3d-banner__bar{width:18.3px;height:6.2px}
+#app .px.p3d-hud .p3d-chip--1,#app .px.p3d-hud .p3d-chip--9{--chip:#F6B81C}
+#app .px.p3d-hud .p3d-chip--2,#app .px.p3d-hud .p3d-chip--10{--chip:#1648C9}
+#app .px.p3d-hud .p3d-chip--3,#app .px.p3d-hud .p3d-chip--11{--chip:#DF1B2D}
+#app .px.p3d-hud .p3d-chip--4,#app .px.p3d-hud .p3d-chip--12{--chip:#7B2AE0}
+#app .px.p3d-hud .p3d-chip--5,#app .px.p3d-hud .p3d-chip--13{--chip:#F26A0A}
+#app .px.p3d-hud .p3d-chip--6,#app .px.p3d-hud .p3d-chip--14{--chip:#12B45E}
+#app .px.p3d-hud .p3d-chip--7,#app .px.p3d-hud .p3d-chip--15{--chip:#862233}
+#app .px.p3d-hud .p3d-player__avatar.p3d-ava-art{overflow:hidden}
+#app .px.p3d-hud .p3d-player__avatar.p3d-ava-art>svg{width:80%;height:80%;margin:10%;border-radius:50%}
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.p3d-hud .p3d-banner__title{font-size:40px}
+ #app .px.p3d-shoot{top:auto;bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+ #app .px.p3d-power{height:min(288px,calc(100dvh - 530px))}
+}
+@media (min-width:1600px) and (orientation:landscape){
+ #app .px.p3d-hud .p3d-player{flex-basis:410px;height:72px;border-radius:38px;grid-template-columns:56px minmax(0,1fr) auto;grid-template-rows:30px 28px;padding:7px 18px 7px 7px}
+ #app .px.p3d-hud .p3d-player:last-child{grid-template-columns:auto minmax(0,1fr) 56px;padding:7px 7px 7px 18px}
+ #app .px.p3d-hud .p3d-player__avatar{width:56px;height:56px;font-size:20px}
+ #app .px.p3d-hud .p3d-player__name{font-size:21px}
+ #app .px.p3d-hud .p3d-player__status{font-size:13px}
+ #app .px.p3d-hud .p3d-player__group{font-size:13px}
+ #app .px.p3d-hud .p3d-chip{width:24px;height:24px;flex-basis:24px;font-size:12px}
+ #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:100px;left:24px;width:112px;height:54px;min-height:54px;font-size:17px}
+ #app .px.p3d-hud .p3d-hud__rotate{top:168px;left:52px;width:58px;height:54px}
+ #app .px.p3d-english{left:31px;top:280px;width:64px;height:64px}
+ #app .p3d-fineaim{left:44px;bottom:140px;height:150px;width:64px}
+ #app .p3d-fineaim .p3d-fineaim__btn{width:64px}
+ #app .px.p3d-hud .p3d-hud__phrases{left:44px;bottom:20px;width:58px;height:54px}
+ #app .px.p3d-hud .p3d-hud__prize{top:100px;right:24px;width:92px;height:76px}
+ #app .px.p3d-power{right:58px;top:300px}
+ #app .px.p3d-power__label{right:24px;top:268px;width:92px}
+ #app .px.p3d-shoot{right:24px;bottom:20px;width:120px;min-width:120px;height:60px;font-size:19px}
+ #app .px.p3d-hud .p3d-banner__title{font-size:70px}
+ #app .px.p3d-hud .p3d-banner__detail{font-size:16px}
+ #app .px.p3d-hud .p3d-strip{height:54px;width:min(440px,36vw);font-size:15px}
+ #app .px.p3d-hud .p3d-sound{top:188px;right:24px;width:52px;height:52px}
+}
+
 `;
 
 let observed = null;

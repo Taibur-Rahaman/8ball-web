@@ -2441,7 +2441,7 @@ check("T6 no migration was added BY CP255 - the count is "
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 80 &&
+        return files.length === 83 &&
             files[32] === "033_deposit_disposition_subject.sql";
     })());
 

@@ -647,10 +647,16 @@ section("A. Phases 1 & 5 - the fix is in the tree");
         /recordProcessorFailure[\s\S]*?await client\.query\("BEGIN"\)[\s\S]*?UPDATE payment_events[\s\S]*?await client\.query\("COMMIT"\)/
             .test(rec));
 
-    check("A8 NO TIMEOUT WORKAROUND: production still passes no "
-        + "connectionTimeoutMillis, which CP268 was forbidden to "
-        + "add and did not",
-        !/connectionTimeoutMillis/.test(executable(read(DBCFG))));
+    check("A8 pool checkout is bounded (Step410 perf/load): "
+        + "env-tunable connect/idle timeouts, statement timeout, "
+        + "keepAlive, and still no explicit pool max (A9)",
+        /connectionTimeoutMillis:\s*poolInt\(\s*process\.env\.DB_POOL_CONNECT_TIMEOUT_MS,\s*10_000/
+            .test(executable(read(DBCFG))) &&
+        /idleTimeoutMillis:\s*poolInt\(\s*process\.env\.DB_POOL_IDLE_TIMEOUT_MS,\s*30_000/
+            .test(executable(read(DBCFG))) &&
+        /statement_timeout:\s*60_000/
+            .test(executable(read(DBCFG))) &&
+        /keepAlive:\s*true/.test(executable(read(DBCFG))));
 
     check("A9 NO POOL-SIZE WORKAROUND: production still passes "
         + "no `max`",
@@ -698,7 +704,7 @@ section("A. Phases 1 & 5 - the fix is in the tree");
         recovery.TERMINAL_STATUSES.length === 2 &&
         !/'EXHAUSTED'/.test(rec) &&
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80);
+            .filter((f) => f.endsWith(".sql")).length === 83);
 
     check("A13 NO REPLAY PROTECTION was added",
         !/replay|nonce/i.test(rec));
@@ -2493,7 +2499,7 @@ section("S. The production change, pinned");
         // pin: the next byte still fails it.
         crypto.createHash("sha256")
             .update(read(DBCFG))
-            .digest("hex").startsWith("1b0444877c4fb516"));
+            .digest("hex").startsWith("70aaed7b2a0581f5")); // Step410 perf/load pool bounds
 
     check("S2 THE CHANGE IS TWO EDITS, NOT A REWRITE: the "
         + "function takes `client` instead of `db`, and the "

@@ -2539,7 +2539,7 @@ section("Q. the migration, and the four subject shapes");
             const files = fs
                 .readdirSync(path.join(ROOT, "database", "migrations"))
                 .filter((f) => f.endsWith(".sql")).sort();
-            return files.length === 80 &&
+            return files.length === 83 &&
                 files[32] === "033_deposit_disposition_subject.sql";
         })());
 
@@ -2925,11 +2925,13 @@ check("R7 CP257 added exactly one production module",
 // WithdrawalSchemaTest I2, which pins them by name). CP257
 // itself added only the one reconciliation module R7 pins;
 // the four above are later work, not CP257's.
+// Step410: + MoneyRailsReconciliation + PayoutExecutionService
+// (Step406 money lane, reviewed; money OFF, sandbox-ready only).
 check("R8 and CP257 did NOT widen the payments layer - the "
-    + "four modules above thirty-two are later reviewed work, "
+    + "six modules above thirty-two are later reviewed work, "
     + "not CP257's",
     fs.readdirSync(path.join(ROOT, "server", "payments"))
-        .filter((f) => f.endsWith(".js")).length === 36);
+        .filter((f) => f.endsWith(".js")).length === 38);
 
 check("R9 the deposit rail status is still NOT_ENABLED",
     (await import("../payments/DepositActivationReadiness.js"))

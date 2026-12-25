@@ -755,10 +755,10 @@ section("N. phase-9 audit: SupportClient lazy, instant eager (Step 269)");
     // load (paired with TrustViews), one in the Support
     // load (paired with RemainingScreens). A third dynamic
     // import, or either load losing its pairing, fails.
-    check("N2 SupportClient IS imported dynamically (twice, named loads)",
+    check("N2 SupportClient IS imported dynamically (4 named loads, Step409 delete-account + self-exclusion)",
         (mainSrc.match(
             /import\(\s*"\.\.\/network\/SupportClient\.js"\s*\)/g) || [])
-            .length === 2 &&
+            .length === 4 &&
         /reportProblemView = createLazyView\(\{[\s\S]{0,600}import\("\.\/ui\/TrustViews\.js"\),\s*import\("\.\.\/network\/SupportClient\.js"\)/
             .test(mainSrc) &&
         /supportView = createLazyView\(\{[\s\S]{0,400}viewName: VIEW\.SUPPORT,[\s\S]{0,400}import\("\.\/ui\/RemainingScreens\.js"\),\s*import\("\.\.\/network\/SupportClient\.js"\)/

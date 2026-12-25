@@ -119,9 +119,18 @@ function staticAssertions() {
         !/req\.body\.(userId|user_id|walletId|email|username)/
             .test(source));
 
-    check("Q5 no destination or provider handling exists",
-        !/destination|address|iban|payout|provider|externalId|network|chain/i
-            .test(source));
+    // RE-BASELINED Step 406: the route now triggers the
+    // gated executor and reads payout policy for the
+    // response, but it still never reads a destination
+    // address from the body and never imports a provider
+    // or opens a socket itself.
+    check("Q5 no destination address from the body and no "
+        + "direct provider handling (Step 406 executor only)",
+        !/req\.body\.(address|iban|destination|network|chain|provider)/i
+            .test(source) &&
+        !/nowpayments-payout\/provider|fetch\s*\(|createNowPayments/i
+            .test(source) &&
+        /executeWithdrawal/.test(source));
 
     check("Q6 the route implements no reservation SQL itself",
         !/INSERT\s+INTO|UPDATE\s+\w+\s+SET|SELECT\s+/i
@@ -588,7 +597,13 @@ function staticAssertions() {
     // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem
     // reports + 080 branding, deliberate; neither moves money.
     "079_problem_reports.sql",
-    "080_branding.sql"
+    "080_branding.sql",
+    // RE-BASELINED 2026-12-25 (Step410 launch merge): 081 bonus
+    // balance + 082 admin ops added deliberately; count 80 -> 83 (incl. 083 money rails, renumbered
+    // from money-lane 081), highest 083, sentinel 084, 009 still the only gap.
+    "081_bonus_balance.sql",
+    "082_admin_ops.sql",
+    "083_money_rails.sql"
     ]
 
     const routeMigrations =
@@ -1171,8 +1186,11 @@ try {
              AND column_name IN
                  ('destination','address','wallet_address',
                   'payout_address','iban','external_id',
-                  'provider_reference','network','chain',
+                  'network','chain',
                   'balance')`) === 0);
+    // provider_reference left the forbidden list in Step
+    // 406 (migration 083): it is server-stamped from the
+    // provider's acceptance, never a user destination.
 
     check("M1d NOT ONE submitted value reached the stored row",
         !ROUTE_POISON.some((value) =>

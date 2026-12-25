@@ -326,13 +326,14 @@ try {
     // 039 records it. Deliberate, and the three are pinned
     // individually by B6e-B6h below; B2 keeps the exact-set form
     // so a fourth stray column still fails here with its name.
-    check("B2 the table has exactly these twenty-three columns",
+    check("B2 the table has exactly these twenty-five columns (081 adds provider_reference/batch)",
         Object.keys(columns).sort().join(",") ===
             ["amount", "attempt_count", "created_at", "currency",
                 "destination_id",
                 "failed_at", "failure_reason", "id",
                 "idempotency_key", "last_attempt_at", "paid_at",
-                "provider", "provider_tx_id", "released_at",
+                "provider", "provider_batch_id", "provider_reference",
+                "provider_tx_id", "released_at",
                 "reserved_at", "review_note", "review_required_at",
                 "reviewed_at", "reviewed_by",
                 "status", "submitted_at", "updated_at", "user_id"]
@@ -368,7 +369,7 @@ try {
     for (const forbidden of [
         "destination", "address",
         "wallet_address", "iban", "payout_address",
-        "external_id", "provider_reference", "provider_account",
+        "external_id", "provider_account",
         "memo", "tag", "network", "chain"
     ]) {
 
@@ -1071,6 +1072,7 @@ try {
             .rows.map((r) => r.indexname).join(",") ===
             ["idx_withdrawals_idempotency",
                 "idx_withdrawals_payout_queue",
+                "idx_withdrawals_provider_reference",
                 "idx_withdrawals_provider_tx",
                 "idx_withdrawals_reserved",
                 "idx_withdrawals_user",
@@ -1089,8 +1091,10 @@ try {
             `SELECT column_name FROM information_schema.columns
              WHERE table_name = 'wallets' ORDER BY column_name`))
             .rows.map((r) => r.column_name).join(",") ===
-            ["available_balance", "created_at", "currency", "id",
-                "locked_balance", "updated_at", "user_id"]
+            // Step410: 081 bonus columns (non-withdrawable).
+            ["available_balance", "bonus_balance",
+                "bonus_locked_balance", "created_at", "currency",
+                "id", "locked_balance", "updated_at", "user_id"]
                 .join(","),
         JSON.stringify((await db.query(
             `SELECT column_name FROM information_schema.columns
@@ -1234,6 +1238,11 @@ try {
         // row at all when no rail exists, rather than spending an
         // attempt on a fact about configuration.
         "PayoutRecoveryWorker.js",
+        // Step 406 - the gated payout executor (single submit
+        // caller, OFF by default) and the read-only money
+        // reconciliation report.
+        "PayoutExecutionService.js",
+        "MoneyRailsReconciliation.js",
 
         // CP185. It adds no column, no table and no constraint -
         // it is a specification of what crosses the rail
@@ -1447,8 +1456,15 @@ try {
             .test(read("server/services/WalletService.js")),
         "Stage 1 must not touch the money chokepoint");
 
-    check("I5 WalletService imports nothing new",
-        walletServiceImports.length === 1);
+    check("I5 WalletService imports only the pool and the "
+        + "bonus service (Step414), no payment layer",
+        walletServiceImports.length === 2 &&
+        walletServiceImports.some((l) =>
+            l.includes("../config/database.js")) &&
+        walletServiceImports.some((l) =>
+            l.includes("./BonusWalletService.js")) &&
+        !walletServiceImports.some((l) =>
+            /payments|providers/.test(l)));
 
     check("I6 the migration names no provider",
         !/stripe|coinbase|paypal|binance|tron|circle/i
@@ -1808,7 +1824,13 @@ try {
             // RE-BASELINED 2026-12-20 (Step 213/214): 079
             // problem reports + 080 branding, deliberate.
             "079_problem_reports.sql",
-            "080_branding.sql"
+            "080_branding.sql",
+    // RE-BASELINED 2026-12-25 (Step410 launch merge): 081 bonus
+    // balance + 082 admin ops added deliberately; count 80 -> 83 (incl. 083 money rails, renumbered
+    // from money-lane 081), highest 083, sentinel 084, 009 still the only gap.
+            "081_bonus_balance.sql",
+            "082_admin_ops.sql",
+    "083_money_rails.sql"
         ]),
         JSON.stringify(migrationFiles));
 

@@ -1052,9 +1052,14 @@ export default class LoginView {
         titleRow.append(this.titleEl);
         card.appendChild(titleRow);
         // FinalSignInP/L sub-line (design copy).
+        // Lane4 (2026-12-26): money copy is server-gated.
+        // Unknown rails (boot, fetch failed) must never claim
+        // real-USDT play while deposits/payouts may be closed;
+        // setMoneyRails() upgrades the copy only when BOTH
+        // rails are literally open.
+        this.moneyRails = null;
         this.subtitleEl = el("p", "t sm m p3d-login__subtitle",
-            "Sign in to play 8-ball for USDT against " +
-            "real players.");
+            this._subtitleCopy());
         card.appendChild(this.subtitleEl);
 
         // A real <form> so Enter submits, and semantic input
@@ -1287,8 +1292,7 @@ export default class LoginView {
         this.termsLink = termsLink;
         ageText.append(
             el("span", null,
-                "I\u2019m 18 or older, playing for real money " +
-                "is legal where I live, and I accept the "),
+                "I\u2019m 18 or older and I accept the "),
             termsLink,
             el("span", null, "."));
         ageLabel.append(this.regAgeInput, ageText);
@@ -1395,9 +1399,7 @@ export default class LoginView {
         if (this.titleEl) this.titleEl.textContent = "Sign in";
 
         const terms = el("p", "t sm m p3d-login__terms",
-            "18 and over only. Matches are played for " +
-            "real USDT. Google and Facebook only tell us " +
-            "your name and email; we never post for you.");
+            this._termsCopy());
         this.termsEl = terms;
 
         card.append(
@@ -1779,6 +1781,58 @@ export default class LoginView {
 
     }
 
+    /** True only when the server says BOTH money rails open. */
+    _moneyLive() {
+        return Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled === true &&
+            this.moneyRails.payoutsEnabled === true;
+    }
+
+    _subtitleCopy() {
+        return this._moneyLive()
+            ? "Sign in to play 8-ball for USDT against " +
+                "real players."
+            : "Sign in to play 8-ball against real " +
+                "players. Demo balances are not real " +
+                "money. Demo now: deposits and payouts " +
+                "are off.";
+    }
+
+    _termsCopy() {
+        return this._moneyLive()
+            ? "18 and over only. Matches are played for " +
+                "real USDT. Google and Facebook only tell " +
+                "us " +
+                "your name and email; we never post for you."
+            : "18 and over only. Deposits and withdrawals " +
+                "are not open yet, and demo balances cannot " +
+                "be withdrawn. Google and Facebook only tell " +
+                "us your name and email; we never post for you.";
+    }
+
+    /**
+     * The server's word on the money rails (same contract as
+     * WalletPanel/ShopView). Anything but both-open keeps the
+     * honest demo copy above.
+     */
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? {
+                depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true
+            }
+            : null;
+        if (this.mode !== "register") {
+            if (this.subtitleEl) {
+                this.subtitleEl.textContent = this._subtitleCopy();
+            }
+            if (this.termsEl) {
+                this.termsEl.textContent = this._termsCopy();
+            }
+        }
+        return this._moneyLive();
+    }
+
     /** Shows the create-account form in place of sign in. */
     showRegister() {
         if (!this.registerForm) {
@@ -1798,7 +1852,7 @@ export default class LoginView {
             "Create your account";
         if (this.subtitleEl) this.subtitleEl.textContent =
             "We\u2019ll email a code to confirm your address. " +
-            "Withdrawals need a confirmed email.";
+            "Demo now: deposits and payouts are off.";
         if (this.orLabel) this.orLabel.textContent = "or with email";
         this._refreshSocialLabels();
         this._swapForms(this.form, this.registerForm);
@@ -1842,13 +1896,10 @@ export default class LoginView {
         this._swapForms(this.registerForm, this.form);
         if (this.titleEl) this.titleEl.textContent = "Sign in";
         if (this.subtitleEl) this.subtitleEl.textContent =
-            "Sign in to play 8-ball for USDT against " +
-            "real players.";
+            this._subtitleCopy();
         if (this.orLabel) this.orLabel.textContent = "or use email";
         if (this.termsEl) this.termsEl.textContent =
-            "18 and over only. Matches are played for " +
-            "real USDT. Google and Facebook only tell us " +
-            "your name and email; we never post for you.";
+            this._termsCopy();
         this.switchText.textContent = "";
         this._refreshSocialLabels();
         this.switchButton.textContent = "Create an account";

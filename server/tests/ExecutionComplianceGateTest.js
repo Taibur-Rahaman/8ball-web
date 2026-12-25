@@ -337,7 +337,7 @@ check("C3 neither is a CP222-gated action",
     gate.EXECUTION_ACTIONS.every(
         (a) => !agg.CP222_GATED_ACTIONS.includes(a)));
 
-check("C4 the four user-initiated actions are NOT execution actions",
+check("C4 the six user-initiated actions are NOT execution actions",
     agg.CP222_GATED_ACTIONS.every(
         (a) => !gate.isExecutionAction(a)));
 
@@ -2087,9 +2087,9 @@ if (!permission.ok) {
     // branding added deliberately; count 78 -> 80 files, highest 78 ->
     // 80, sentinel 081, 009 still the only gap. Neither touches a
     // wallet, escrow or ledger.
-    check("S1 eighty migrations, CP250 added none and "
+    check("S1 eighty-three migrations, CP250 added none and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 80, String(migrations.rows[0].n));
+        migrations.rows[0].n === 83, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2215,9 +2215,9 @@ if (!permission.ok) {
     // by later work (latest: 053, 054, 055).
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S14 eighty migration files, highest is 080",
-        migrationFiles.length === 80 &&
-        numbers[numbers.length - 1] === 80);
+    check("S14 eighty-three migration files, highest is 083",
+        migrationFiles.length === 83 &&
+        numbers[numbers.length - 1] === 83);
 
     check("S15 009 is still the only gap",
         [...Array(34).keys()].filter(

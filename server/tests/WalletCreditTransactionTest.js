@@ -613,9 +613,12 @@ try {
         .map((line) => line.replace(/(^|[^:])\/\/.*$/, "$1"))
         .join("\n");
 
+    // Step414: + BonusWalletService (bonus split at lockFunds);
+    // still no payment module (N2).
     check("N1 WalletService imports nothing new",
-        (walletRaw.match(/^import .*$/gm) || []).length === 1 &&
-        /from "\.\.\/config\/database\.js"/.test(walletRaw),
+        (walletRaw.match(/^import .*$/gm) || []).length === 2 &&
+        /from "\.\.\/config\/database\.js"/.test(walletRaw) &&
+        /from "\.\/BonusWalletService\.js"/.test(walletRaw),
         JSON.stringify(walletRaw.match(/^import .*$/gm)));
 
     check("N2 it imports no payment module",
@@ -735,21 +738,35 @@ try {
         // GET/PUT the fee + AI win-target bands and GET their
         // audit, same PLATFORM_ADMIN gate; PlatformConfigTest
         // pins the gate, bounds and audit. No money moves.
+        // Step410 admin ops (PLATFORM_ADMIN): announcements,
+        // audit, flags, support queue; bonus/void/adjust writes
+        // audited, bonus non-withdrawable. Step414AdminOps pins.
+        "admin.routes.js GET /announcements",
+        "admin.routes.js GET /audit",
         "admin.routes.js GET /config",
         "admin.routes.js GET /config/audit",
         "admin.routes.js GET /deposits",
         "admin.routes.js GET /fairplay",
         "admin.routes.js GET /fairplay/matches/:id/shots",
         "admin.routes.js GET /fees",
+        "admin.routes.js GET /flags",
         "admin.routes.js GET /live",
         "admin.routes.js GET /matches",
         "admin.routes.js GET /overview",
         "admin.routes.js GET /players",
         "admin.routes.js GET /players/:id",
+        "admin.routes.js GET /support",
         "admin.routes.js GET /transactions",
         "admin.routes.js GET /withdrawals",
+        "admin.routes.js POST /announcements",
+        "admin.routes.js POST /announcements/:id/deactivate",
+        "admin.routes.js POST /bonus/:grantId/revoke",
         "admin.routes.js POST /fairplay/:kind/:id/reviewed",
+        "admin.routes.js POST /matches/:id/void",
+        "admin.routes.js POST /players/:id/balance-adjust",
+        "admin.routes.js POST /players/:id/bonus",
         "admin.routes.js POST /players/:id/status",
+        "admin.routes.js POST /support/:id/status",
         "admin.routes.js PUT /config",
         // ---- 13 Dec 2026: operator withdrawal review
         // (take/paid/failed via WithdrawalReviewService,
@@ -773,10 +790,16 @@ try {
         "adminInfluencer.routes.js POST /influencers/:id/unmark",
         "adminInfluencer.routes.js PUT /influencers/:id/override",
         "adminInfluencer.routes.js PUT /influencers/config",
+        // Step410 money ops: report read; approve/verify are
+        // PLATFORM_ADMIN operator actions, money OFF while the
+        // payout allowlist is empty (sandbox-ready only).
+        "adminWithdrawals.routes.js GET /money-report",
         "adminWithdrawals.routes.js GET /providers",
+        "adminWithdrawals.routes.js POST /:id/approve-payout",
         "adminWithdrawals.routes.js POST /:id/failed",
         "adminWithdrawals.routes.js POST /:id/paid",
         "adminWithdrawals.routes.js POST /:id/take",
+        "adminWithdrawals.routes.js POST /:id/verify-payout",
         // ---- 15 Dec 2026: affiliate tracking (plan §7).
         // Read-only GETs: own stats (authenticate, referred
         // names starred, no balances) and two PLATFORM_ADMIN
@@ -1067,8 +1090,13 @@ try {
         // Own reports only, behind authenticate
         // (router.use); filing moves no money and reverses
         // nothing. TrustBackendTest pins the gate/shape.
+        // Step410 legal/support: announcements read, delete-
+        // account and self-exclusion requests (authenticated).
+        "support.routes.js GET /announcements",
         "support.routes.js GET /my-reports",
+        "support.routes.js POST /delete-account-request",
         "support.routes.js POST /report-problem",
+        "support.routes.js POST /self-exclusion-request",
         "tournament.routes.js GET /",
         "tournament.routes.js GET /:id",
         "tournament.routes.js GET /:id/my-match",
@@ -1186,7 +1214,10 @@ try {
         "adminWithdrawals.routes.js GET /providers",
         "adminWithdrawals.routes.js POST /:id/take",
         "adminWithdrawals.routes.js POST /:id/paid",
-        "adminWithdrawals.routes.js POST /:id/failed"
+        "adminWithdrawals.routes.js POST /:id/failed",
+        "adminWithdrawals.routes.js GET /money-report",
+        "adminWithdrawals.routes.js POST /:id/approve-payout",
+        "adminWithdrawals.routes.js POST /:id/verify-payout"
     ]);
 
     check("N8 the deposit and withdrawal routes are exactly the "

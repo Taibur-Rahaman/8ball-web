@@ -964,7 +964,7 @@ const FH_CSS = `
  justify-content:center;color:#C6FF5A;filter:drop-shadow(0 calc(var(--u)*.4) calc(var(--u)*.6) rgba(0,0,0,.5))}
 .fh .fh-tile-art .fh-ic{width:calc(var(--u)*4.6);height:calc(var(--u)*4.6)}
 .fh .fh-tile-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;
- font-weight:800;font-size:calc(var(--u)*1.8);letter-spacing:calc(var(--u)*.01);white-space:nowrap;line-height:1.1}
+ font-weight:800;font-size:calc(var(--u)*1.58);letter-spacing:calc(var(--u)*.01);white-space:nowrap;line-height:1.1}/* Lane4: KNOCKOUTS sw117>cw105 at 390px overflowed its tile */
 .fh .fh-tile-s{font-size:calc(var(--u)*1.15);color:#A9B2A2;white-space:nowrap}
 .fh .fh-tile-mid{min-width:0;max-width:100%;text-align:center}
 .fh .fh-tile-t,.fh .fh-tile-s{display:block;max-width:100%;

@@ -1031,6 +1031,17 @@ export class ChatService {
         return this.store.isBlocked(viewerId, authorId);
     }
 
+    /** Step413: every viewer who blocked authorId, ONE query.
+     *  The chat announce fan-out used to ask isBlocked per
+     *  socket sequentially (500 in room = 500 serial queries
+     *  per message); this returns the blocker id set instead. */
+    async listBlockersOf(authorId) {
+        if (!authorId || typeof this.store.listBlockersOf !== "function") {
+            return new Set();
+        }
+        return this.store.listBlockersOf(authorId);
+    }
+
     /**
      * Platform-admin read-only review queue, Global half
      * (Step 201). PLATFORM_ADMIN only - the route guards
@@ -1394,6 +1405,15 @@ export class PostgresChatStore {
             [blockerId, blockedId]
         );
         return rows.length > 0;
+    }
+
+    async listBlockersOf(blockedId) {
+        const { rows } = await this.db.query(
+            `SELECT blocker_id FROM chat_blocks
+              WHERE blocked_id = $1`,
+            [blockedId]
+        );
+        return new Set(rows.map((row) => String(row.blocker_id)));
     }
 
     async blockUser(blockerId, blockedId) {

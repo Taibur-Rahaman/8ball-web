@@ -616,7 +616,13 @@ function staticAssertions() {
     // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem
     // reports + 080 branding, deliberate; neither moves money.
     "079_problem_reports.sql",
-    "080_branding.sql"
+    "080_branding.sql",
+    // RE-BASELINED 2026-12-25 (Step410 launch merge): 081 bonus
+    // balance + 082 admin ops added deliberately; count 80 -> 83 (incl. 083 money rails, renumbered
+    // from money-lane 081), highest 083, sentinel 084, 009 still the only gap.
+    "081_bonus_balance.sql",
+    "082_admin_ops.sql",
+    "083_money_rails.sql"
     ]
 
     const releaseMigrations =

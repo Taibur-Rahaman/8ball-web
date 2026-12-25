@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lane6 2026-12-25: only real public pages. No /admin, no /api. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://staging.8ballx.site/</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://staging.8ballx.site/privacy.html</loc><changefreq>monthly</changefreq></url>
+  <url><loc>https://staging.8ballx.site/terms.html</loc><changefreq>monthly</changefreq></url>
+</urlset>

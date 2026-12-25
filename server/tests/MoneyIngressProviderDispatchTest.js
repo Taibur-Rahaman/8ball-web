@@ -1068,15 +1068,15 @@ try {
         COMPLIANCE_POLICY_CONFIGURED === false &&
         DEPOSIT_RAIL_IMPLEMENTED === true);
 
-    check("R20b server/payments is 36 entries (WithdrawalReviewService, " +
-        "TronAddressValidator and registerPayoutValidators added), " +
+    check("R20b server/payments is 38 entries (Step 406 adds " +
+        "PayoutExecutionService and MoneyRailsReconciliation), " +
         "with no rail-named file among them",
         (() => {
 
             const entries = fs.readdirSync(
                 path.join(REPO_ROOT, "server/payments"));
 
-            return entries.length === 36 &&
+            return entries.length === 38 &&
                 entries.every((entry) => !/nowpayment|cryptomus|oxapay/i
                     .test(entry));
 

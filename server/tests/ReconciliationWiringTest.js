@@ -1296,7 +1296,15 @@ const EXPECTED_MIGRATIONS = [
     // RE-BASELINED 2026-12-20 (Step 213/214): 079 problem
     // reports + 080 branding, deliberate; neither moves money.
     "079_problem_reports.sql",
-    "080_branding.sql"
+    "080_branding.sql",
+    // RE-BASELINED 2026-12-25 (Step411/414): 081 bonus balance
+    // added deliberately; count 80 -> 81 files, highest 81,
+    // sentinel 082, 009 still the only gap.
+    "081_bonus_balance.sql",
+    // RE-BASELINED 2026-12-25 (Step410): 082 admin ops;
+    // count 81 -> 83 (082 admin + 083 money), sentinel 084.
+    "082_admin_ops.sql",
+    "083_money_rails.sql"
 ]
 
 const actualMigrations =
@@ -1571,6 +1579,12 @@ const PAYMENT_LAYER_MODULES = [
     // and imports no accounting module. It reads frozen config
     // and returns states.
     "MoneyRailReadiness.js",
+    // Step410 money lane: reconciliation report (read-only
+    // counts/posture) and payout execution (claim-before-
+    // call, OFF while payout allowlist empty, never PAID
+    // on acceptance). Reviewed; sandbox-ready only.
+    "MoneyRailsReconciliation.js",
+    "PayoutExecutionService.js",
 
     // CP229. A pure description of what activating a chain would
     // require. Neither reconciliation invariant can see it: it

@@ -437,6 +437,8 @@ const CSS = `
    .tb scroll row clipped FIND CLUB). */
 .px .tb.p3d-clubs__tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;overflow:visible}
 .px .tb.p3d-clubs__tabs button{min-width:0;padding:0 2px;font-size:13px;justify-content:center;letter-spacing:.02em}
+/* Lane4: Leaderboard (sw72>cw66 at 390px) clipped under Find clubs; 11px fits. */
+@media (max-width:700px){.px .tb.p3d-clubs__tabs button{font-size:9.5px!important;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 
 /* Step385C (FinalClubMembers/Find): em scale blew names
    to 20.6px and manage buttons to 107x47/19.8px; design

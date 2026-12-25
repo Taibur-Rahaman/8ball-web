@@ -382,8 +382,17 @@ check("A13 no module-level mutable compliance state exists",
     !/^let\s+\w*[Cc]ompliance/m.test(code) &&
     !/global\w*[Cc]ompliance/.test(code));
 
-check("A14 no environment flag can bypass the gate",
-    !/process\.env/.test(code));
+check("A14 no LIVE environment flag can bypass the gate - the " +
+    "only env path is the triple-gated sandbox bypass",
+    /sandboxComplianceBypass\(env, "deposit"\)/.test(source) &&
+    (() => {
+        const rails = read("server/config/moneyRails.js");
+        return /isSandboxMode\(env\)/.test(rails) &&
+            /SANDBOX_COMPLIANCE_BYPASS/.test(rails) &&
+            /depositRailEnabled\(env\)/.test(rails) &&
+            /payoutRailEnabled\(env\)/.test(rails);
+    })() &&
+    /executionPermitted\s*\(\s*decision\s*\)/.test(code));
 
 check("A15 no test-only branch exists in the processor",
     !/NODE_ENV|isTest|__test|forTests/.test(code));
@@ -2639,10 +2648,22 @@ check("M6 the payout provider is still the null one",
     (await import("../payments/payoutProvider.js"))
         .isSendAvailable() === false);
 
-check("M7 no production SUBMITTED write exists",
-    productionFiles.every(
-        (f) => !/SET\s+status\s*=\s*'SUBMITTED'|status\s*=\s*'SUBMITTED'/i
-            .test(read(f))));
+check("M7 the only SUBMITTED write is the reviewed payout " +
+    "execution path (claim-before-call, never PAID)",
+    (() => {
+        const writers = productionFiles.filter((f) =>
+            /SET\s+status\s*=\s*'SUBMITTED'|to:\s*WITHDRAWAL_STATE\.SUBMITTED/i
+                .test(read(f)));
+        const svc = read(
+            "server/payments/PayoutExecutionService.js");
+        return writers.length === 1 &&
+            writers[0] ===
+                "server/payments/PayoutExecutionService.js" &&
+            svc.indexOf("WITHDRAWAL_STATE.SUBMITTING") <
+                svc.indexOf("rail.submit(") &&
+            /REVIEW_REQUIRED/.test(svc) &&
+            !/to:\s*WITHDRAWAL_STATE\.PAID/.test(svc);
+    })());
 
 check("M8 the execution gate reports WIRED_RAIL_CLOSED",
     gate.describeExecutionPosture().status ===
@@ -2759,9 +2780,9 @@ check("M8d the posture is derived, not a literal",
     // branding added deliberately; count 78 -> 80 files, highest 78 ->
     // 80, sentinel 081, 009 still the only gap. Neither touches a
     // wallet, escrow or ledger.
-    check("M12 eighty migrations, CP252 added none and "
+    check("M12 eighty-three migrations, CP252 added none and "
         + "CP257 added exactly one",
-        migrations.n === 80, String(migrations.n));
+        migrations.n === 83, String(migrations.n));
 }
 
 

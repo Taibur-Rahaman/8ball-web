@@ -264,7 +264,16 @@ const REVIEWED_CREDIT_CALLERS = [
     // transaction, routes double-flag gated (404 otherwise).
     // Real-money credit through here requires CP250 wiring
     // plus a fresh review; A13-A15 pin the guard shape.
-    "server/providers/gateway/GatewayTopupService.js"
+    "server/providers/gateway/GatewayTopupService.js",
+
+    // 2026-12-25 Step410 (Step414 admin ops), REVIEWED: the
+    // platform-admin balance adjustment. Injected wallet.credit
+    // only from AdminOpsService.adjustBalance - capped at
+    // 100 USDT, reason required, idempotency key, no
+    // self-adjustment, admin-audit-logged, route behind
+    // requirePlatformAdmin. Bonus adjustments do NOT use this
+    // path (BonusWalletService grant/debit, bonus chain only).
+    "server/services/AdminOpsService.js"
 ].sort();
 
 /** Every file permitted to write the money ledger. */
@@ -305,7 +314,15 @@ const REVIEWED_LEDGER_WRITERS = [
     "server/services/MatchmakingService.js",
     "server/services/TournamentService.js",
     "server/services/WalletService.js",
-    "server/wallet/EscrowService.js"
+    "server/wallet/EscrowService.js",
+    // 2026-12-25 Step410 (Step411/414 bonus), REVIEWED:
+    // BonusWalletService writes BONUS-chain ledger rows only
+    // (account_type='BONUS', balance_before/after track
+    // bonus_balance) inside the wallet-row-lock transaction
+    // for grant/revoke/debit/expire and stake split/settle.
+    // It never writes a CASH row; cash chain stays with
+    // WalletService and the settlement services above.
+    "server/services/BonusWalletService.js"
 ].sort();
 
 /** The provider-neutral payment layer. */
@@ -353,6 +370,10 @@ const PAYMENT_MODULES = [
     // inventory working. It is listed here because it was
     // reviewed, not to make the test pass.
     "MoneyRailReadiness.js",
+    // Step 406: read-only money-rails reconciliation report.
+    // Counts/ids only; moves nothing. Reviewed in
+    // MoneyRailsWiringTest E16.
+    "MoneyRailsReconciliation.js",
     // ---- CP229 ----
     //
     // NetworkActivationContract.js is a pure DESCRIPTION of what
@@ -536,6 +557,10 @@ const PAYMENT_MODULES = [
     // guards REFUSE balances, secrets, addresses and raw provider
     // payloads, which is the opposite of a leak. F1 holds because
     // it names no rail.
+    // Step 406: payout submit execution (claim -> submit ->
+    // SUBMITTED/FAILED/REVIEW_REQUIRED). OFF by default;
+    // ambiguity never PAID. MoneyRailsWiringTest E9-E15.
+    "PayoutExecutionService.js",
     "PayoutObservability.js",
 
     // ---- CP180.1 ----
@@ -658,7 +683,7 @@ section("A. the credit caller inventory");
 
 const callers = creditCallers(sources);
 
-check("A1 exactly the four reviewed callers exist",
+check("A1 exactly the five reviewed callers exist",
     JSON.stringify(callers) ===
         JSON.stringify(REVIEWED_CREDIT_CALLERS),
     `found ${JSON.stringify(callers)}`);
@@ -674,7 +699,7 @@ check("A4 the dev fund tooling is present",
     callers.includes("database/fund-dev-users.js"));
 
 check("A5 the extraction is not vacuous",
-    callers.length === 4, String(callers.length));
+    callers.length === 5, String(callers.length));
 
 // ---- classification, so the four are not interchangeable ----
 
@@ -797,13 +822,13 @@ section("B. the ledger writer inventory");
 
 const writers = ledgerWriters(sources);
 
-check("B1 exactly the ten reviewed writers exist",
+check("B1 exactly the eleven reviewed writers exist",
     JSON.stringify(writers) ===
         JSON.stringify(REVIEWED_LEDGER_WRITERS),
     `found ${JSON.stringify(writers)}`);
 
 check("B2 the extraction is not vacuous",
-    writers.length === 10, String(writers.length));
+    writers.length === 11, String(writers.length));
 
 check("B3 no payment-layer module writes the ledger directly",
     !writers.some(PAYMENT_LAYER),
@@ -1215,21 +1240,42 @@ check("F4 no PaymentService appeared",
     !fs.existsSync(path.join(
         REPO_ROOT, "server/payments/PaymentService.js")));
 
-check("F4b the rail adapter that DID appear cannot send",
+check("F4b the default rail adapter cannot send (Step 406)",
     (() => {
         const source = executable(
             read("server/payments/payoutProvider.js"));
+        const contract = executable(
+            read("server/payments/PayoutProviderContract.js"));
 
+        // Step 406 wired the NOWPayments provider behind the
+        // moneyRails gates. The default is still the Null
+        // refusal (never a stubbed success), the refusal code
+        // lives in the contract (cycle break), and this file
+        // itself opens no socket - the provider module does,
+        // only after its own flag/allowlist/policy gates.
         return /NullPayoutProvider/.test(source) &&
-            /PAYOUT_PROVIDER_NOT_IMPLEMENTED/.test(source) &&
+            /PAYOUT_PROVIDER_NOT_IMPLEMENTED/.test(contract) &&
             !/fetch\(|axios|http\.request|https\.request/
                 .test(source);
     })(),
     "the default implementation must refuse, never stub a success");
 
-check("F4c and it cannot be swapped for one that can",
-    !/process\.env/.test(
-        executable(read("server/payments/payoutProvider.js"))),
+check("F4c env selection is gated, live allowlist empty (Step 406)",
+    (() => {
+        const source = executable(
+            read("server/payments/payoutProvider.js"));
+        // A copied sandbox env cannot start real payouts:
+        // selection requires the literal enable flag + an
+        // explicit mode, sandbox networks are ignored in
+        // live mode, and the live source allowlist is empty.
+        // Behaviour is pinned in MoneyRailsWiringTest A3-A5.
+        return /payoutRailEnabled/.test(source) &&
+            /effectivePayoutNetworks/.test(source) &&
+            /SUPPORTED_PAYOUT_NETWORKS = Object\.freeze\(\[\]\)/
+                .test(read(
+                    "server/payments/" +
+                    "PayoutProviderContract.js"));
+    })(),
     "an environment-selected rail is how a copied value starts "
     + "real payouts on a host holding real balances");
 
@@ -1281,8 +1327,11 @@ check("H1 the recovery sweep is wired to the reviewed processor",
 // (A13-A15); anything else joining it fails here by name.
 check("H2 the processor and the demo-only gateway service " +
     "are the sole payment-flow credit callers",
+    // Step410: AdminOpsService is an admin adjustment, not a
+    // payment flow - excluded by name like test-credit/fund.
     JSON.stringify(callers.filter((file) =>
         file !== "server/routes/wallet.routes.js" &&
+        file !== "server/services/AdminOpsService.js" &&
         file !== "database/fund-dev-users.js")) ===
     JSON.stringify([
         "server/payments/PaymentCreditProcessor.js",

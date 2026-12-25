@@ -2722,9 +2722,9 @@ if (!permission.ok) {
     // branding added deliberately; count 78 -> 80 files, highest 78 ->
     // 80, sentinel 081, 009 still the only gap. Neither touches a
     // wallet, escrow or ledger.
-    check("S1 eighty migrations - CP248 added none, and "
+    check("S1 eighty-three migrations - CP248 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 80,
+        migrations.rows[0].n === 83,
         String(migrations.rows[0].n));
 
     const tables = await db.query(
@@ -2797,8 +2797,8 @@ if (!permission.ok) {
     // as S1 - migrations 036-055 added deliberately by later work.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S11 eighty migration files on disk",
-        migrationFiles.length === 80, String(migrationFiles.length));
+    check("S11 eighty-three migration files on disk",
+        migrationFiles.length === 83, String(migrationFiles.length));
 
     // S12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2815,8 +2815,8 @@ if (!permission.ok) {
     // #6/#8): 056 exists deliberately, guard re-points at 057.
     // 14 Dec 2026 RE-BASELINE (deposit-window skins, decision
     // #13): 057 exists deliberately, guard re-points at 058.
-    check("S12 no migration 081 exists",
-        !migrationFiles.some((f) => f.startsWith("081")));
+    check("S12 no migration 084 exists (Step410 sentinel)",
+        !migrationFiles.some((f) => f.startsWith("084")));
 
     check("S12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column, not a rail",
@@ -2835,8 +2835,8 @@ if (!permission.ok) {
     // reason as S1 - migrations 036-055 added deliberately.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("S13 the highest migration number is 080",
-        highestMigration === 80, String(highestMigration));
+    check("S13 the highest migration number is 083",
+        highestMigration === 83, String(highestMigration));
 
     // MEASURED, after getting it wrong: the series starts at
     // 000, not 001, and 009 is DELIBERATELY absent. Asserting
@@ -2852,7 +2852,7 @@ if (!permission.ok) {
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("S14 the series runs 000 to 080",
-        numbers[0] === 0 && numbers[numbers.length - 1] === 80);
+        numbers[0] === 0 && numbers[numbers.length - 1] === 83);
 
     check("S15 009 is absent, and deliberately so",
         !numbers.includes(9));
