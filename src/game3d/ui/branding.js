@@ -73,6 +73,81 @@ export function slotUrl(key) {
     return override || slot.defaultPath;
 }
 
+// ------------------------------------------------------------
+// Step404: upload-only slots for SVG-code art (glossy icons,
+// season frames, badge emblems). Those painters draw built-in
+// SVG; an admin upload for the slot replaces it. The slot's
+// defaultPath is null, so slotUrl already answers upload-or-
+// null - artOverrideUrl additionally pattern-locks the URL to
+// the versioned override route before a painter puts it in an
+// <img>, keeping the "nothing a server sends becomes markup"
+// rule the painters follow for their own SVG.
+// ------------------------------------------------------------
+
+const ART_OVERRIDE_URL =
+    /^\/api\/branding\/assets\/[a-z0-9][a-z0-9-]{0,63}(\?v=\d+)?$/;
+
+/** The admin-upload URL for an art slot, or null = built-in SVG. */
+export function artOverrideUrl(key) {
+    const url = slotUrl(key);
+    return url && ART_OVERRIDE_URL.test(url) ? url : null;
+}
+
+/**
+ * Tag an element a painter drew (SVG or override <img>) so a
+ * branding payload landing after first paint can repaint it
+ * in place (refreshBrandingImages). kind/id identify the art;
+ * slotKey is the registry slot consulted for an override.
+ */
+export function tagBrandArt(element, kind, id, slotKey) {
+    if (!element) return;
+    if (element.dataset) {
+        element.dataset.brandArtKind = kind;
+        element.dataset.brandArtId = id;
+        element.dataset.brandArtSlot = slotKey;
+    }
+    element.setAttribute?.("data-brand-art", slotKey);
+}
+
+/** Remove art tagging (painter cleared the element). */
+export function untagBrandArt(element) {
+    if (!element) return;
+    if (element.dataset) {
+        delete element.dataset.brandArtKind;
+        delete element.dataset.brandArtId;
+        delete element.dataset.brandArtSlot;
+        delete element.dataset.brandArtTemplate;
+    }
+    element.removeAttribute?.("data-brand-art");
+}
+
+/**
+ * The override <img> markup for an art element. `url` must
+ * come from artOverrideUrl (pattern-locked same-origin path,
+ * no quotes possible); anything else answers "" and the
+ * painter keeps its built-in SVG.
+ */
+export function brandArtImgHtml(url) {
+    if (!url || !ART_OVERRIDE_URL.test(url)) return "";
+    return `<img src="${url}" alt="" aria-hidden="true" ` +
+        `decoding="async" draggable="false" ` +
+        `style="width:100%;height:100%;display:block;` +
+        `object-fit:contain">`;
+}
+
+// Painters register a repaint callback (element) -> handled?
+// so refreshBrandingImages can re-run the right painter for
+// each [data-brand-art] element without this module importing
+// the painters (they import slotUrl from here - no cycle).
+const artRepainters = [];
+
+export function registerArtRepainter(fn) {
+    if (typeof fn === "function" &&
+        !artRepainters.includes(fn)) {
+        artRepainters.push(fn);
+    }
+}
+
 /**
  * Broken-image fallback for a branded <img> (Step 223E).
  *
@@ -188,6 +263,18 @@ export function refreshBrandingImages(doc) {
             node.setAttribute?.("src", url);
             node.style.display = "";
             swapped += 1;
+        }
+    }
+    // Step404: SVG-code art elements (icons/frames/badges)
+    // repaint through their registered painter, which
+    // re-consults artOverrideUrl - an upload in this payload
+    // swaps SVG for the image, a reset swaps back. Elements
+    // whose painter is not loaded keep what they show.
+    for (const node of doc.querySelectorAll("[data-brand-art]")) {
+        for (const repaint of artRepainters) {
+            try {
+                if (repaint(node)) { swapped += 1; break; }
+            } catch { /* one bad element never blocks the rest */ }
         }
     }
     const hasLogo = Boolean(slotUrl("logo"));

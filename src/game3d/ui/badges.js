@@ -15,6 +15,12 @@
 import {
     BADGES, resolveBadge
 } from "../../../shared/badges/badgeCatalogue.js";
+import {
+    artOverrideUrl, brandArtImgHtml, tagBrandArt,
+    untagBrandArt, registerArtRepainter
+} from "./branding.js";
+import { badgeSlotKey }
+    from "../../../shared/branding/brandingSlots.js";
 
 const STYLE_ID = "pool3d-badges-style";
 
@@ -155,7 +161,8 @@ function ensureStyle(doc) {
  * nothing and clear the element. Returns whether an emblem
  * was drawn.
  */
-function paintResolved(element, badgeId, resolved) {
+function paintResolved(element, badgeId, resolved,
+    isTemplate = false) {
 
     if (!element) {
         return false;
@@ -169,9 +176,23 @@ function paintResolved(element, badgeId, resolved) {
         ensureStyle(element.ownerDocument ||
             (typeof document !== "undefined" ? document : null));
 
-        // this file's own constant, never anything sent or typed
+        // Step404: an admin upload for badge-<templateId>
+        // replaces the built-in SVG shield (seasonal stamped
+        // ids share their template slot); no upload (the
+        // shipped state) draws this file's own constant,
+        // never anything sent or typed.
+        const slotKey = badgeSlotKey(resolved.templateId);
         element.textContent = "";
-        element.innerHTML = svg;
+        element.innerHTML =
+            brandArtImgHtml(artOverrideUrl(slotKey)) || svg;
+        tagBrandArt(element, "badge", badgeId, slotKey);
+        if (element.dataset) {
+            if (isTemplate) {
+                element.dataset.brandArtTemplate = "1";
+            } else {
+                delete element.dataset.brandArtTemplate;
+            }
+        }
 
         if (classes && typeof classes.add === "function") {
             classes.add("p3d-badge-art");
@@ -198,6 +219,7 @@ function paintResolved(element, badgeId, resolved) {
     if (element.dataset) {
         delete element.dataset.badge;
     }
+    untagBrandArt(element);
 
     return false;
 
@@ -221,7 +243,19 @@ export function paintBadgeTemplate(element, templateId) {
         ? BADGES[templateId] : null;
     return paintResolved(element, templateId,
         template ? { ...template, templateId: template.id,
-            seasonId: null } : null);
+            seasonId: null } : null, true);
 }
 
 export { resolveBadge };
+
+// Step404: repaint in place when a branding payload lands
+// after first paint (upload appears / reset restores SVG).
+registerArtRepainter((element) => {
+    if (!element || !element.dataset ||
+        element.dataset.brandArtKind !== "badge") {
+        return false;
+    }
+    return element.dataset.brandArtTemplate
+        ? paintBadgeTemplate(element, element.dataset.brandArtId)
+        : paintBadge(element, element.dataset.brandArtId);
+});

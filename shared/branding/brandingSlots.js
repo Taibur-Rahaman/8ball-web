@@ -28,6 +28,15 @@
 //
 // Adding a future slot is one entry here plus the file under
 // public/assets/design/ (or defaultPath null for upload-only).
+//
+// Step404 (2026-12-25): 30 upload-only slots for the Step395
+// SVG-code art (8 glossy icons, 4 season frames, 18 badge
+// templates), all defaultPath null like logo. No upload = the
+// built-in SVG renders exactly as before; an upload replaces
+// it at the painters (glossyIcons/frames/badges consult
+// branding.js artOverrideUrl); reset returns to the SVG. The
+// key derivations below are the single mapping painters and
+// tests share, so registry and renderers cannot drift.
 // Slot keys are file-name stems and are also the on-disk override
 // file names, so they must stay [a-z0-9-] - the server rejects
 // anything not in this registry, which is what makes path
@@ -695,6 +704,350 @@ export const BRANDING_SLOTS = Object.freeze(
         ],
         "role": "VS screen background, landscape: London table by the river/Eye",
         "designDims": "1902x827"
+    },
+    {
+        "key": "icon-glossy-wallet",
+        "label": "Glossy Icon Wallet",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy wallet icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('wallet') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "icon-glossy-bell",
+        "label": "Glossy Icon Notifications",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy bell icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('bell') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "icon-glossy-gear",
+        "label": "Glossy Icon Settings",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy gear icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('gear') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "icon-glossy-friends",
+        "label": "Glossy Icon Friends",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy friends icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('friends') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "icon-glossy-clubs",
+        "label": "Glossy Icon Clubs",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy clubs icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('clubs') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "icon-glossy-ranks",
+        "label": "Glossy Icon Ranks",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy ranks icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('ranks') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "icon-glossy-shop",
+        "label": "Glossy Icon Shop",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy shop icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('shop') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "icon-glossy-chat",
+        "label": "Glossy Icon Chat",
+        "defaultPath": null,
+        "screens": [
+            "Home",
+            "CurrencyHud"
+        ],
+        "role": "Step395 glossy chat icon (built-in SVG in glossyIcons.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintIcon('chat') renders; reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "frame-bronze",
+        "label": "Season Frame Bronze",
+        "defaultPath": null,
+        "screens": [
+            "Seasons"
+        ],
+        "role": "Step395 Bronze season profile frame (built-in SVG ring in frames.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/WebP with transparent centre, square) replaces it wherever paintFrame('frame-bronze') renders; reset returns to the SVG.",
+        "designDims": "512x512"
+    },
+    {
+        "key": "frame-silver",
+        "label": "Season Frame Silver",
+        "defaultPath": null,
+        "screens": [
+            "Seasons"
+        ],
+        "role": "Step395 Silver season profile frame (built-in SVG ring in frames.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/WebP with transparent centre, square) replaces it wherever paintFrame('frame-silver') renders; reset returns to the SVG.",
+        "designDims": "512x512"
+    },
+    {
+        "key": "frame-gold",
+        "label": "Season Frame Gold",
+        "defaultPath": null,
+        "screens": [
+            "Seasons"
+        ],
+        "role": "Step395 Gold season profile frame (built-in SVG ring in frames.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/WebP with transparent centre, square) replaces it wherever paintFrame('frame-gold') renders; reset returns to the SVG.",
+        "designDims": "512x512"
+    },
+    {
+        "key": "frame-diamond",
+        "label": "Season Frame Diamond",
+        "defaultPath": null,
+        "screens": [
+            "Seasons"
+        ],
+        "role": "Step395 Diamond season profile frame (built-in SVG ring in frames.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/WebP with transparent centre, square) replaces it wherever paintFrame('frame-diamond') renders; reset returns to the SVG.",
+        "designDims": "512x512"
+    },
+    {
+        "key": "badge-level-10",
+        "label": "Badge Level 10",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 10' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-10' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-20",
+        "label": "Badge Level 20",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 20' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-20' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-30",
+        "label": "Badge Level 30",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 30' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-30' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-40",
+        "label": "Badge Level 40",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 40' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-40' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-50",
+        "label": "Badge Level 50",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 50' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-50' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-60",
+        "label": "Badge Level 60",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 60' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-60' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-70",
+        "label": "Badge Level 70",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 70' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-70' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-80",
+        "label": "Badge Level 80",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 80' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-80' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-90",
+        "label": "Badge Level 90",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 90' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-90' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-level-100",
+        "label": "Badge Level 100",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Level 100' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'level-100' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-season-bronze",
+        "label": "Badge Season Bronze",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Season Bronze' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'season-bronze' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-season-silver",
+        "label": "Badge Season Silver",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Season Silver' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'season-silver' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-season-gold",
+        "label": "Badge Season Gold",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Season Gold' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'season-gold' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-season-diamond",
+        "label": "Badge Season Diamond",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Season Diamond' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'season-diamond' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-box-rack",
+        "label": "Badge Lucky Rack",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Lucky Rack' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'box-rack' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-box-cue",
+        "label": "Badge Silver Cue",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Silver Cue' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'box-cue' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-box-crown",
+        "label": "Badge Box Crown",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Box Crown' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'box-crown' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
+    },
+    {
+        "key": "badge-box-eight",
+        "label": "Badge Golden Eight",
+        "defaultPath": null,
+        "screens": [
+            "Profile",
+            "Shop",
+            "Seasons"
+        ],
+        "role": "Badge emblem 'Golden Eight' (built-in SVG shield in badges.js). Upload-only slot: no upload keeps the built-in SVG; an upload (PNG/JPG/WebP, square) replaces it wherever paintBadge/paintBadgeTemplate renders template 'box-eight' (seasonal stamped ids share their template slot); reset returns to the SVG.",
+        "designDims": "256x256"
     }
 ].map((slot) => Object.freeze({
     ...slot,
@@ -707,6 +1060,23 @@ export const BRANDING_SLOT_BY_KEY = Object.freeze(
 export function isBrandingSlotKey(key) {
     return typeof key === "string" &&
         Object.prototype.hasOwnProperty.call(BRANDING_SLOT_BY_KEY, key);
+}
+
+/** Step404 slot key for a glossy icon name (resolved, no alias). */
+export function glossyIconSlotKey(name) {
+    return typeof name === "string" && name
+        ? `icon-glossy-${name}` : null;
+}
+
+/** Step404 slot key for a season frame id (the id is the key). */
+export function frameSlotKey(frameId) {
+    return typeof frameId === "string" && frameId ? frameId : null;
+}
+
+/** Step404 slot key for a badge TEMPLATE id. */
+export function badgeSlotKey(templateId) {
+    return typeof templateId === "string" && templateId
+        ? `badge-${templateId}` : null;
 }
 
 /**

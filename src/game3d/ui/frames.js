@@ -16,6 +16,13 @@
 // file's own constant table keyed by id; nothing a server
 // sends becomes markup. Unknown ids draw nothing.
 
+import {
+    artOverrideUrl, brandArtImgHtml, tagBrandArt,
+    untagBrandArt, registerArtRepainter
+} from "./branding.js";
+import { frameSlotKey }
+    from "../../../shared/branding/brandingSlots.js";
+
 const STYLE_ID = "pool3d-frames-style";
 
 const CSS = `
@@ -174,13 +181,20 @@ export function paintFrame(element, frameId) {
             classes.remove("p3d-frame-art");
         }
         if (element.dataset) delete element.dataset.frameTier;
+        untagBrandArt(element);
         return false;
     }
     ensureStyle(element.ownerDocument ||
         (typeof document !== "undefined" ? document : null));
     element.textContent = "";
-    // this file's own constant art, never server markup
-    element.innerHTML = frameSvg(frameId);
+    // Step404: an admin upload for the frame slot replaces
+    // the built-in SVG ring; no upload (the shipped state)
+    // draws this file's own constant art, never server markup.
+    const slotKey = frameSlotKey(frameId);
+    element.innerHTML =
+        brandArtImgHtml(artOverrideUrl(slotKey)) ||
+        frameSvg(frameId);
+    tagBrandArt(element, "frame", frameId, slotKey);
     if (classes && typeof classes.add === "function") {
         classes.add("p3d-frame-art");
     }
@@ -194,3 +208,13 @@ export function paintFrame(element, frameId) {
     element.title = `${TIERS[frameId].name} profile frame`;
     return true;
 }
+
+// Step404: repaint in place when a branding payload lands
+// after first paint (upload appears / reset restores SVG).
+registerArtRepainter((element) => {
+    if (!element || !element.dataset ||
+        element.dataset.brandArtKind !== "frame") {
+        return false;
+    }
+    return paintFrame(element, element.dataset.brandArtId);
+});

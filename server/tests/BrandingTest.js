@@ -4,7 +4,7 @@
 // answers the exact queries BrandingService issues, and uploads
 // land in a temp directory, so this runs anywhere `npm test`
 // runs. What it proves:
-//   - public GET serves all 47 slots + 6 tokens at shipped
+//   - public GET serves all 77 slots + 6 tokens at shipped
 //     defaults with an ETag, and 304s on revalidation
 //   - admin writes are 401 without a token, 403 without the
 //     PLATFORM_ADMIN grant
@@ -192,8 +192,14 @@ const upload = (slot, bytes, token = adminToken, type = "image/png") =>
 
 try {
     section("A. registry");
-    check("A1 47 slots: logo + 46 design assets",
-        BRANDING_SLOTS.length === 47 &&
+    // Re-baselined 2026-12-25 (Step404): 47 -> 77. The 30 new
+    // slots are upload-only (defaultPath null) for the Step395
+    // SVG-code art: 8 glossy icons + 4 season frames + 18 badge
+    // templates. The original logo + 46 design slots are
+    // unchanged and still first; A2 still pins design defaults
+    // to the files on disk (upload-only slots carry no file).
+    check("A1 77 slots: logo + 46 design assets + 30 art slots",
+        BRANDING_SLOTS.length === 77 &&
         BRANDING_SLOTS[0].key === "logo" &&
         BRANDING_SLOTS[0].defaultPath === null);
     const onDisk = fs.readdirSync(path.join(ROOT, "public/assets/design"))
@@ -239,9 +245,9 @@ try {
 
     section("C. public payload at defaults");
     const pub = await call("/api/branding");
-    check("C1 200 with 47 slots, 6 colours, version",
+    check("C1 200 with 77 slots, 6 colours, version",
         pub.status === 200 && pub.body.success === true &&
-        Object.keys(pub.body.slots).length === 47 &&
+        Object.keys(pub.body.slots).length === 77 &&
         Object.keys(pub.body.colours).length === 6 &&
         pub.body.version === 1);
     check("C2 zero overrides: design URLs, logo null, default colours",

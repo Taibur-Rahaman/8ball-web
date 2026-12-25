@@ -12,6 +12,13 @@
 // glyph. Same box as the line icon it replaces, so no layout
 // shift. Own constant table only; unknown names draw nothing.
 
+import {
+    artOverrideUrl, brandArtImgHtml, tagBrandArt,
+    untagBrandArt, registerArtRepainter
+} from "./branding.js";
+import { glossyIconSlotKey }
+    from "../../../shared/branding/brandingSlots.js";
+
 const STYLE_ID = "pool3d-glossy-icons-style";
 
 const CSS = `
@@ -173,13 +180,19 @@ export function paintIcon(element, name) {
             classes.remove("p3d-glossy-icon");
         }
         if (element.dataset) delete element.dataset.icon;
+        untagBrandArt(element);
         return false;
     }
     ensureStyle(element.ownerDocument ||
         (typeof document !== "undefined" ? document : null));
     element.textContent = "";
-    // this file's own constant art, never server markup
-    element.innerHTML = iconSvg(key);
+    // Step404: an admin upload for icon-glossy-<name> replaces
+    // the built-in SVG; no upload (the shipped state) draws
+    // this file's own constant art, never server markup.
+    const slotKey = glossyIconSlotKey(key);
+    element.innerHTML =
+        brandArtImgHtml(artOverrideUrl(slotKey)) || iconSvg(key);
+    tagBrandArt(element, "glossy-icon", key, slotKey);
     if (classes && typeof classes.add === "function") {
         classes.add("p3d-glossy-icon");
     }
@@ -205,3 +218,13 @@ export function glossyIconEl(doc, name, sizeEm = 3.2) {
     paintIcon(span, name);
     return span;
 }
+
+// Step404: repaint in place when a branding payload lands
+// after first paint (upload appears / reset restores SVG).
+registerArtRepainter((element) => {
+    if (!element || !element.dataset ||
+        element.dataset.brandArtKind !== "glossy-icon") {
+        return false;
+    }
+    return paintIcon(element, element.dataset.brandArtId);
+});
