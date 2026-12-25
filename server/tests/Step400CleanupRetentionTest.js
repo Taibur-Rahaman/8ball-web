@@ -3,7 +3,6 @@ import {
     existsSync, mkdirSync, mkdtempSync, readFileSync,
     rmSync, symlinkSync, utimesSync, writeFileSync
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,7 +34,15 @@ function check(name, cond, detail = "") {
 }
 
 function makeApp() {
-    const app = mkdtempSync(path.join(tmpdir(), "step400-app-"));
+    // Step402 (2026-12-25): pin the fake app root under /tmp
+    // explicitly, NOT tmpdir(). The full-suite runner exports
+    // TMPDIR=/var/tmp, so tmpdir() put the fake app under
+    // /var/tmp/... and the production guard in
+    // deploy/cleanup-old-releases.sh correctly refused it
+    // (test roots allowed only under /tmp/* with
+    // CLEANUP_ALLOW_TEST_ROOT=1) — run155 sole failure 10/7.
+    // Fix is test-side only; the deletion guard is NOT widened.
+    const app = mkdtempSync(path.join("/tmp", "step400-app-"));
     const releases = path.join(app, "releases");
     const backups = path.join(app, "backups");
     mkdirSync(releases);
