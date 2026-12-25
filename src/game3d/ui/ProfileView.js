@@ -660,6 +660,39 @@ const CSS = `
 .px.p3d-profile .sec{min-width:0;max-width:100%}
 .px.p3d-profile .sec .h{min-width:0;white-space:normal;
  overflow-wrap:anywhere}
+/* Step399 (live wide FAIL, head 031bdb2c): the embedded
+   CueShop carries its standalone >=700 two-column layout
+   (401px hero + 1fr groups, 480px at >=1400) into the
+   Profile's centred 560 column, so YOURS/SHOP/EARNED
+   were squeezed into the leftover strip (115px at
+   1024, 61px at 1366, 0px at >=1440 - headings wrapped
+   vertically, cards clipped to slivers). The section
+   also shrink-wrapped: Step353's align-items:start
+   survives Step382's flex column, and unlike the other
+   sections .p3d-cues had no width/stretch rule.
+   Scoped to the Profile embed only: section takes the
+   full column width and the cue columns stack (hero,
+   then YOURS/SHOP/EARNED full-width rows) at >=700,
+   which also un-squeezes landscape. Portrait <700,
+   design order, featured shelf, in-flow logout,
+   topbar and standalone Shop are untouched. */
+.px.p3d-profile .p3d-cues{
+ width:100%;max-width:100%;min-width:0;
+ align-self:stretch;box-sizing:border-box}
+@media (min-width:700px){
+ .px.p3d-profile .p3d-cues .b353-cue-cols{
+  display:flex;flex-direction:column;gap:8px;
+  width:100%;min-width:0;box-sizing:border-box}
+ .px.p3d-profile .p3d-cues .b353-cue-col{
+  width:100%;max-width:100%;min-width:0;
+  box-sizing:border-box}
+ .px.p3d-profile .p3d-cues .p3d-cues__grid{
+  display:flex;flex-direction:column;gap:6px;
+  width:100%;min-width:0;box-sizing:border-box}
+ .px.p3d-profile .p3d-cues .p3d-cue{
+  width:100%;max-width:100%;min-width:0;
+  box-sizing:border-box}
+}
 `;
 
 function ensureStyle(doc) {
