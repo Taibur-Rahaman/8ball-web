@@ -7,6 +7,7 @@ import CueShop from "./CueShop.js";
 import RewardsView from "./RewardsView.js";
 import { AVATARS, AVATAR_IDS, isAvatar, paintAvatar } from "./avatars.js";
 import { paintBadge } from "./badges.js";
+import { BADGE_IDS } from "../../../shared/badges/badgeCatalogue.js";
 import { slotUrl, guardBrandImage } from "./branding.js";
 import {
     partnerBadgeLabel
@@ -95,7 +96,14 @@ const CSS = `
 .p3d-avatars__cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .p3d-avatars__choice--locked { filter: grayscale(1); opacity: 0.45; cursor: default; }
 .p3d-avatars__how { font-size: 10px; line-height: 1.25; text-align: center; opacity: 0.72; }
-.p3d-badges__shelf { margin-top: 8px; }
+/* Step396: featured shelf is a 3-card row at every width.
+   The gd2 auto-fill min (9.5em at the proto fit font) made
+   each empty slot a full row in the wide 560 column. */
+.p3d-badges__shelf { margin-top: 8px; display:grid; width:100%;
+    grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.px .p3d-badges__featured { width:100%; align-self:stretch;
+    box-sizing:border-box; }
+.p3d-badges__shelf .p3d-badges__slot { min-width:0; }
 .px .p3d-badges__slot {
     /* Step214: legacy 34px box + proto .pad (1.2em) clipped
        "Empty slot" to "mpt slo" at proto font sizes. */
@@ -608,6 +616,15 @@ const CSS = `
  .px.p3d-profile .pbd{padding-bottom:32px}
  .px.p3d-profile .p3d-profile__foot{padding-bottom:84px}
 }
+/* Step396: LOG OUT lives at the end of the scroll body,
+   not as a sticky bar under it - the bar covered the
+   AVATAR section while scrolling on wide. It is
+   re-appended after every render (loading/error/profile)
+   so sign-out stays reachable in every state. */
+.px.p3d-profile .p3d-profile__foot{position:static;
+ flex:none;width:100%;box-sizing:border-box;
+ padding:14px 0 8px;margin-top:6px}
+.px.p3d-profile .p3d-profile__logout{width:100%}
 @media (prefers-reduced-motion:reduce){
  .px.p3d-profile .pbd>*,.px .p3d-profile__action{animation:none!important;transition:none!important}}
 `;
@@ -812,7 +829,8 @@ export default class ProfileView {
             }
         });
         this.footEl.appendChild(this.logoutButton);
-        this.element.appendChild(this.footEl);
+        // Step396: foot goes in the scroll body (see CSS);
+        // _appendFoot() re-attaches it after each render.
 
         this._renderLoading();
 
@@ -1007,6 +1025,12 @@ export default class ProfileView {
 
     }
 
+    _appendFoot() {
+        if (this.footEl && this.bodyEl) {
+            this.bodyEl.appendChild(this.footEl);
+        }
+    }
+
     _renderLoading() {
 
         this._clearBody();
@@ -1016,6 +1040,7 @@ export default class ProfileView {
         this.bodyEl.appendChild(
             el("div", "emp p3d-empty", "Loading profile…"));
         this.bodyEl.appendChild(buildSkeleton(this.doc, { rows: 6 }));
+        this._appendFoot();
 
     }
 
@@ -1038,6 +1063,7 @@ export default class ProfileView {
         box.appendChild(this.retryButton);
 
         this.bodyEl.appendChild(box);
+        this._appendFoot();
 
     }
 
@@ -1118,6 +1144,7 @@ export default class ProfileView {
         if (this.rewardsView && this.rewardsView.element) {
             this.bodyEl.appendChild(this.rewardsView.element);
         }
+        this._appendFoot();
 
     }
 
@@ -1281,7 +1308,7 @@ export default class ProfileView {
     _buildFeaturedBadges(p) {
 
         const el = (t, c, x) => this._el(t, c, x);
-        const block = el("div", "c");
+        const block = el("div", "c p3d-badges__featured");
 
         // Featured badges: sec + Edit + three-card shelf.
         const edit = el("button", "b s q", "Edit");
@@ -1299,7 +1326,7 @@ export default class ProfileView {
         block.appendChild(
             protoSec(this.doc, "Featured badges", edit));
 
-        this.shelfEl = el("div", "gd2 p3d-badges__shelf");
+        this.shelfEl = el("div", "p3d-badges__shelf");
         setVar(this.shelfEl, "--m", "9.5em");
         setVar(this.shelfEl, "--g", ".6em");
         const featured = this._featuredBadgeIds();
@@ -1555,13 +1582,30 @@ export default class ProfileView {
 
     }
 
-    /** Owned badges from the payload, featured first. */
+    /**
+     * Owned badges from the payload, in catalogue sequence
+     * (Step395): level 10 -> 100, season Bronze -> Diamond,
+     * box Rack -> Eight. Seasonal stamped ids sort by their
+     * template. Unknown ids keep payload order at the end.
+     */
     _ownedBadges() {
 
-        return this.cosmetics &&
+        const owned = this.cosmetics &&
             Array.isArray(this.cosmetics.badges)
             ? this.cosmetics.badges
             : [];
+        const rank = (badge) => {
+            const id = badge && typeof badge.id === "string"
+                ? badge.id : "";
+            const direct = BADGE_IDS.indexOf(id);
+            if (direct >= 0) return direct;
+            const template = BADGE_IDS.find((tid) =>
+                id.startsWith(`${tid}-`));
+            return template
+                ? BADGE_IDS.indexOf(template)
+                : BADGE_IDS.length;
+        };
+        return [...owned].sort((a, b) => rank(a) - rank(b));
 
     }
 

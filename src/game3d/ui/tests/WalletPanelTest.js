@@ -1202,7 +1202,7 @@ check("L8 a re-render shows the NEW balance and drops the old",
         return shown.includes("2.00 USDT") && !shown.includes("1.00 USDT");
     })());
 
-check("L9 BACK, DEPOSIT and WITHDRAW are the only controls that do anything",
+check("L9 BACK, logo-Home, DEPOSIT and WITHDRAW are the only controls that do anything",
     (() => {
         const doc = makeDocument();
         let backs = 0;
@@ -1218,6 +1218,8 @@ check("L9 BACK, DEPOSIT and WITHDRAW are the only controls that do anything",
         });
 
         panel.backButton.click();
+        // Step396: logo is the Home door (same onBack).
+        panel._page.brand.click();
 
         // Every OTHER listener in the whole overlay: there must
         // be none, on any node, anywhere.
@@ -1234,8 +1236,9 @@ check("L9 BACK, DEPOSIT and WITHDRAW are the only controls that do anything",
         });
 
         // Wave 26 B6: DEPOSIT and WITHDRAW (live) plus the four
-        // history filter segments. Nothing else listens.
-        return backs === 1 && others === 6;
+        // history filter segments; Step396 adds logo-Home
+        // click+keydown. Nothing else listens.
+        return backs === 2 && others === 8;
     })(),
     "BACK, DEPOSIT and WITHDRAW are the only controls that do anything");
 

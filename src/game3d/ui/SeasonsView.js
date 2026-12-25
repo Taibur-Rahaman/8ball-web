@@ -6,6 +6,7 @@ import {
 import {
     XP_PER_MATCH, XP_WIN_BONUS
 } from "../../ranking/XpSystem.js";
+import { paintFrame, frameRank } from "./frames.js";
 
 // ============================================================
 // SEASONS VIEW (2026-12-13, WS5 UI)
@@ -661,10 +662,20 @@ export default class SeasonsView {
             right.appendChild(mine);
 
             right.appendChild(protoSec(this.doc, "YOUR FRAMES"));
+            // Step395: frame art in sequence Bronze -> Diamond
+            // (then season), name + season text kept.
             const owned = Array.isArray(me.ownedFrames)
                 ? me.ownedFrames
-                    .map((frame) => ownedFrameText(frame))
-                    .filter(Boolean)
+                    .map((frame) => ({
+                        frame, line: ownedFrameText(frame)
+                    }))
+                    .filter((row) => row.line)
+                    .sort((a, b) =>
+                        frameRank(a.frame.frameId) -
+                            frameRank(b.frame.frameId) ||
+                        String(a.frame.seasonId)
+                            .localeCompare(
+                                String(b.frame.seasonId)))
                 : [];
             if (owned.length === 0) {
                 right.appendChild(el("div",
@@ -673,9 +684,34 @@ export default class SeasonsView {
                     "earn your tier's profile frame."));
             } else {
                 const list = el("div", "lst");
-                for (const line of owned) {
+                for (const { frame, line } of owned) {
                     const row = el("div", "li p3d-seasons__reward");
-                    row.append(protoIcon(this.doc, "crest", 3.6),
+                    const wrap = el("span",
+                        "p3d-seasons__frame-wrap");
+                    wrap.style.position = "relative";
+                    wrap.style.width = "3.6em";
+                    wrap.style.height = "3.6em";
+                    wrap.style.flex = "none";
+                    wrap.style.display = "inline-flex";
+                    const disc = el("span",
+                        "p3d-seasons__frame-disc", "8");
+                    disc.style.position = "absolute";
+                    disc.style.inset = "17%";
+                    disc.style.borderRadius = "50%";
+                    disc.style.display = "grid";
+                    disc.style.placeItems = "center";
+                    disc.style.background =
+                        "radial-gradient(circle at 35% 30%," +
+                        "#2e4a3a,#0a1a12)";
+                    disc.style.color = "#edeFE8";
+                    disc.style.fontWeight = "900";
+                    const art = el("span",
+                        "p3d-seasons__frame-art");
+                    art.style.position = "absolute";
+                    art.style.inset = "0";
+                    paintFrame(art, frame.frameId);
+                    wrap.append(disc, art);
+                    row.append(wrap,
                         el("span", "f1 nm", line),
                         protoTag(this.doc, "Ended", "m"));
                     list.appendChild(row);

@@ -657,7 +657,7 @@ button.ms-bal,button.ms-bell{cursor:pointer}
    back, seats lower with 8-ball centre, waiting card,
    hello label sr-only, Back dark left / Cancel right. */
 .ms-screen-lounge .ms-back{font-size:0!important}
-.ms-screen-lounge .ms-back::before{content:"\u2039";font-size:28px;line-height:1}
+.ms-screen-lounge .ms-back::before{content:"‹";font-size:28px;line-height:1}
 .ms-screen-lounge .ms-grid>.ms-card--lime{margin-top:26px}
 .ms-screen-lounge .ms-vs{width:54px;height:54px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3f3a,#050605 72%);border:1px solid #3a4a33;display:grid;place-items:center;color:#eef1e8;font-size:20px}
 .ms-screen-lounge .ms-lounge-waiting{order:3;background:linear-gradient(180deg,#161f16,#0d120d);border:1px solid #283528;border-radius:16px;padding:13px 15px;text-align:left}

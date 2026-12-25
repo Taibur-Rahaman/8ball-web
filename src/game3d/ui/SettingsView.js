@@ -357,6 +357,17 @@ const CSS = `
  .px.p3d-settings .p3d-settings__segment{min-width:0}
  .px.p3d-settings .p3d-settings__segment button{
   min-width:0;padding:0 6px}
+ /* Step396: one left/right edge for head, sections and
+    rows in the centred wide column (rows sat left of the
+    centred section cards). */
+ .px.p3d-settings .pbd>*,
+ .px.p3d-settings .p3d-settings__section,
+ .px.p3d-settings .p3d-settings__section .cut,
+ .px.p3d-settings .p3d-settings__row{
+  width:100%;box-sizing:border-box;margin-left:0;
+  margin-right:0}
+ .px.p3d-settings .p3d-settings__seclabel{
+  text-align:left}
 }
 
 `;

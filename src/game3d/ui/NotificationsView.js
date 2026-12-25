@@ -294,8 +294,13 @@ const CSS = `
 .px.p3d-notifications .p3d-notifications__action{border-radius:12px}
 .px.p3d-notifications .p3d-notifications__item{
  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
-.px.p3d-notifications .ptitle .bk::before{content:"\u2039";
+.px.p3d-notifications .ptitle .bk::before{content:"‹";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
+/* Step396: back glyph literal (was literal escape text) and the
+   title can never slide under the back button. */
+.px.p3d-notifications .ptitle .bk{flex:none}
+.px.p3d-notifications .ptitle .h{min-width:0;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 `;
 
 function ensureStyle(doc) {

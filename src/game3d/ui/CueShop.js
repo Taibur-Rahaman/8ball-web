@@ -398,6 +398,13 @@ const CSS = `
 }
 @media (prefers-reduced-motion:reduce) {
     .px .p3d-cues .b355c-cuebuy { animation:none; } }
+/* Step396: BUY\u00b7SOON readable + consistent with Avatars
+   hero (gold, dark ink). The p3d-btn:disabled rule made it
+   dark-on-dark; still disabled, money OFF, no door. */
+.px .p3d-cues .p3d-cue__action--soon.p3d-btn:disabled{
+ background:linear-gradient(180deg,#ffe27a,#f7d250);
+ color:#141005;border-color:#f7d250;opacity:.92;
+ box-shadow:none;cursor:default}
 `;
 
 function ensureStyle(doc) {
@@ -965,7 +972,8 @@ export default class CueShop {
         } else {
             const soon = el("button",
                 "b s p3d-btn p3d-cue__action " +
-                "p3d-cue__action--confirm",
+                "p3d-cue__action--confirm " +
+                "p3d-cue__action--soon",
                 doomSkin && doomSkin.owned
                     ? "YOURS" : "BUY · SOON");
             soon.type = "button";
@@ -1074,7 +1082,9 @@ export default class CueShop {
                             "p3d-cue__action--use"
                         : " l") +
                     (confirming || soonBuy
-                        ? " p3d-cue__action--confirm" : ""),
+                        ? " p3d-cue__action--confirm" : "") +
+                    (soonBuy
+                        ? " p3d-cue__action--soon" : ""),
                     label);
 
                 button.type = "button";

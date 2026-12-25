@@ -1162,7 +1162,14 @@ export default class WalletPanel {
             onNotifications:
                 typeof this.onNavigate === "function"
                     ? () => this.onNavigate("notifications")
-                    : null
+                    : null,
+            // Step396: logo = Home (same door as Back).
+            onHome: () => {
+                this._closeSubView();
+                if (typeof this.onBack === "function") {
+                    this.onBack();
+                }
+            }
         });
         this.element = this._page.root;
         this.backButton = this._page.backButton;

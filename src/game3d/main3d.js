@@ -4846,6 +4846,9 @@ async function boot() {
         // there is no payment rail and payout sending is disabled.
         const walletPanel = createLazyView({
             viewState, viewName: VIEW.WALLET,
+            // Step396: lazy default hid Wallet's Back button
+            // (trap: no back/nav, browser-back left the SPA).
+            hideBackButton: false,
             load: async () => {
                 const { default: WalletPanel } =
                     await import("./ui/WalletPanel.js");

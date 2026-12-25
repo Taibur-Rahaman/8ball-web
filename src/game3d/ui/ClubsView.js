@@ -450,7 +450,7 @@ const CSS = `
 .px.p3d-clubs .p3d-clubs__manage-btn{min-height:36px;height:36px;
  font-size:13px;border-radius:10px;padding:0 8px}
 .px.p3d-clubs .p3d-clubs__member-card{padding:8px 12px;gap:6px}
-.px.p3d-clubs .ptitle .bk::before{content:"\u2039";
+.px.p3d-clubs .ptitle .bk::before{content:"‹";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;
 

@@ -18,6 +18,11 @@ import {
 
 const STYLE_ID = "pool3d-badges-style";
 
+/** Rarity sequence rank, common -> legendary (Step395). */
+export const RARITY_RANK = Object.freeze({
+    common: 0, rare: 1, epic: 2, legendary: 3
+});
+
 const CSS = `
 .p3d-badge-art { padding: 0 !important; overflow: hidden; background: none !important; }
 .p3d-badge-art > svg { width: 100%; height: 100%; display: block; }
@@ -87,11 +92,44 @@ function badgeSvg(resolved) {
     // Gradient ids must be unique per badge template on a page.
     const gid = `bd-${resolved.templateId}`;
 
+    // Step395 glossy sequence: rarity trim escalates
+    // common (plain) -> rare (double rim) -> epic (gems) ->
+    // legendary (gems + crown studs + sparkle), highlight
+    // sweep on every shield, level badges carry their
+    // milestone number in a pill so 10..100 reads at a glance.
+    const rank = RARITY_RANK[resolved.rarity] ?? 0;
+    const trim = ({ BRONZE: "#cd8a52", SILVER: "#dfeaf6",
+        GOLD: "#f7d250", DIAMOND: "#bfeaff" })[resolved.tierBand] ||
+        ["#9aa3a8", "#8fd3ff", "#c39bff", "#f7d250"][rank];
+    const gems = rank >= 2
+        ? `<circle cx="14" cy="16" r="2.6" fill="${trim}"/>` +
+          `<circle cx="50" cy="16" r="2.6" fill="${trim}"/>` +
+          `<circle cx="32" cy="57" r="2.6" fill="${trim}"/>`
+        : "";
+    const crownStuds = rank >= 3
+        ? `<path d="M24 8l2.5-4L32 8l5.5-4L40 8l-1.5 4h-13z" ` +
+          `fill="${trim}"/>` +
+          `<path d="M52 34l1.2 2.6L56 38l-2.8 1.4L52 42l-1.2-2.6` +
+          `L48 38l2.8-1.4z" fill="#ffffff" opacity="0.9"/>`
+        : "";
+    const milestone = Number.isInteger(resolved.milestone)
+        ? `<rect x="${resolved.milestone >= 100 ? 19 : 22}" ` +
+          `y="47" width="${resolved.milestone >= 100 ? 26 : 20}" ` +
+          `height="12" rx="6" fill="#101418" ` +
+          `stroke="${trim}" stroke-width="1.4"/>` +
+          `<text x="32" y="56.5" text-anchor="middle" ` +
+          `font-family="system-ui,sans-serif" font-weight="900" ` +
+          `font-size="9.5" fill="${trim}">${resolved.milestone}</text>`
+        : "";
     return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
         `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">` +
         `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>` +
-        `<path d="M32 3l22 7v20c0 15-9 25-22 31C19 55 10 45 10 30V10z" fill="url(#${gid})" stroke="${ink}" stroke-width="2"/>` +
-        draw(ink) +
+        `<path d="M32 3l22 7v20c0 15-9 25-22 31C19 55 10 45 10 30V10z" fill="url(#${gid})" stroke="${trim}" stroke-width="${1.6 + rank * 0.7}"/>` +
+        (rank >= 1
+            ? `<path d="M32 7.5l18 5.7V30c0 12.4-7.4 20.7-18 25.7C21.4 50.7 14 42.4 14 30V13.2z" fill="none" stroke="${trim}" stroke-width="1" opacity="0.75"/>`
+            : "") +
+        `<ellipse cx="24" cy="17" rx="10" ry="5.5" fill="#ffffff" opacity="0.20" transform="rotate(-24 24 17)"/>` +
+        draw(ink) + gems + crownStuds + milestone +
         `</svg>`;
 
 }
@@ -141,6 +179,8 @@ export function paintBadge(element, badgeId) {
         }
 
         element.dataset && (element.dataset.badge = badgeId);
+        element.dataset &&
+            (element.dataset.rarity = resolved.rarity);
         element.setAttribute &&
             element.setAttribute("aria-label", resolved.name);
         element.title = `${resolved.name} · ${resolved.rarity}`;

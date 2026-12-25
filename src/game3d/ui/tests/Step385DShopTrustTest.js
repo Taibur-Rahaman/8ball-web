@@ -44,8 +44,8 @@ check("rewards board BUY SOON disabled while OFF",
 check("withdraw/limits SOON primaries disabled",
     withdraw.includes("submit.disabled = true") &&
     limits.includes("breakStart.disabled = true"));
-check("unknown balance is USDT, never em-dash USDT",
-    proto.includes('"USDT")') &&
+check("unknown balance is USDT SOON, never em-dash USDT (Step396)",
+    proto.includes("USDT \\u00b7 SOON") &&
     !proto.includes('"\\u2014 USDT"') &&
     profile.includes('clean !== "USDT"'));
 check("help L/W faq/links no overlap rule",

@@ -2087,7 +2087,7 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
    beat the batch1 rule). Stronger selector, centred glyph. */
 .px .pt button.bk.cut{clip-path:none!important;display:grid;
  place-items:center;padding:0}
-.px .pt button.bk.cut::before{content:"\u2039";position:static;
+.px .pt button.bk.cut::before{content:"‹";position:static;
  inset:auto;z-index:auto;clip-path:none;background:none;
  font:800 28px/1 var(--arena-font-display,sans-serif);
  color:#EEF1E8;transform:translateY(-1px);justify-self:center;text-align:center;width:100%}
@@ -2219,6 +2219,13 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-pause__row{min-height:40px}
 }
 @media (orientation:landscape) and (min-height:521px){
+ /* Step396: FINE AIM left arrow/label clipped at the
+    wide screen edge; inset the rail and keep the label
+    inside the viewport. P/L spec slots untouched. */
+ #app .p3d-fineaim{left:max(44px,env(safe-area-inset-left,0px));width:46px}
+ #app .p3d-fineaim .p3d-fineaim__btn{width:46px}
+ #app .p3d-fineaim::before{left:0;transform:none;
+  width:100%;text-align:center}
  #app .px.p3d-hud .p3d-sound{top:144px;right:26px;width:44px;height:44px}
  #app .px.p3d-hud .p3d-player:last-child .p3d-player__chips{justify-content:flex-end}
  #app .px.p3d-hud .p3d-exit .p3d-over__card{max-height:calc(100dvh - 24px);overflow-y:auto}

@@ -256,7 +256,7 @@ const SUPPLEMENT_CSS = `
 }
 /* Hand-built back buttons carry only the sr label; draw
    the chevron the arena sheet draws for .pt .bk. */
-.px .ptitle .bk:not(:has(svg))::before { content: "\u2039";
+.px .ptitle .bk:not(:has(svg))::before { content: "‹";
     font: 800 28px/1 var(--fc); color: var(--tx); }
 /* Icon-only back: label stays for assistive tech and
    textContent pins, never painted. */
@@ -617,7 +617,10 @@ export function protoTopBar(doc, options = {}) {
         walletButton.setAttribute("aria-label", "Wallet");
     }
     const usdtAmount = pel(doc, "span", "am u");
-    const usdtText = pel(doc, "span", null, "USDT");
+    // Step396: unknown balance reads "USDT \u00b7 SOON" with
+    // no plus - bare "USDT +" looked like an open deposit
+    // door while money is OFF (Home says DEPOSIT SOON).
+    const usdtText = pel(doc, "span", null, "USDT \u00b7 SOON");
     usdtAmount.append(protoIcon(doc, "coin"), usdtText);
     const coinsAmount = pel(doc, "span", "am");
     const coinsText = pel(doc, "span", null, "\u2014");
@@ -626,6 +629,7 @@ export function protoTopBar(doc, options = {}) {
     coinsAmount.setAttribute?.("aria-hidden", "true");
     const plus = pel(doc, "span", "pplus", "+");
     plus.setAttribute("aria-hidden", "true");
+    plus.style.display = "none";
     walletButton.append(usdtAmount, coinsAmount, plus);
     if (onWallet) {
         walletButton.addEventListener("click", onWallet);
@@ -655,10 +659,12 @@ export function protoTopBar(doc, options = {}) {
         setBalances({ usdt = null, coins = null } = {}) {
             if (typeof usdt === "string" && usdt) {
                 const clean = usdt.replace(/^\u2014\s*/, "");
-                usdtText.textContent = clean === "USDT" || !clean
-                    ? "USDT"
-                    : /USDT\s*$/i.test(clean)
-                        ? clean : `${clean} USDT`;
+                const known = clean && clean !== "USDT";
+                usdtText.textContent = known
+                    ? (/USDT\s*$/i.test(clean)
+                        ? clean : `${clean} USDT`)
+                    : "USDT \u00b7 SOON";
+                plus.style.display = known ? "" : "none";
             }
             if (typeof coins === "string" && coins) {
                 coinsText.textContent = coins;
@@ -679,6 +685,7 @@ export function protoPage(doc, options = {}) {
         backLabel = "Back",
         onWallet = null,
         onNotifications = null,
+        onHome = null,
         topBar = true,
         demo = false,
         singlePanel = false
@@ -759,6 +766,23 @@ export function protoPage(doc, options = {}) {
     const headTabs = makeTabs();
     if (headTabs) titleRow.appendChild(headTabs);
 
+    // Step396: logo navigates Home where the caller wires
+    // it (Wallet trap fix); unwired pages keep plain brand.
+    if (typeof onHome === "function" && brand) {
+        brand.setAttribute("role", "button");
+        brand.setAttribute("tabindex", "0");
+        brand.setAttribute("aria-label", "Home");
+        brand.removeAttribute?.("aria-hidden");
+        if (brand.style) brand.style.cursor = "pointer";
+        brand.addEventListener("click", onHome);
+        brand.addEventListener("keydown", (event) => {
+            if (event && (event.key === "Enter" ||
+                    event.key === " ")) {
+                event.preventDefault?.();
+                onHome();
+            }
+        });
+    }
     const walletButton = topBarParts.walletButton;
     const usdtText = topBarParts.usdtText;
     const coinsText = topBarParts.coinsText;

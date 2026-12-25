@@ -351,7 +351,7 @@ const CSS = `
 .px.b328-chal .p3d-chal__flowcard .r.sb{flex-wrap:nowrap;align-items:flex-start}
 .px.b328-chal .p3d-chal__flowcard .p3d-chal__disc{margin-right:12px}
 .px.b328-chal .p3d-chal__countdown{color:#f7d250;font-weight:800;white-space:nowrap}
-.px.b328-chal .p3d-chal__countdown::before{content:"\u23F1 "}
+.px.b328-chal .p3d-chal__countdown::before{content:"⏱ "}
 .px.b328-chal .p3d-chal__flowcard .r .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .px.b328-chal .p3d-chal__flowcard .r.wr .b{flex:1 1 0;min-height:44px;border-radius:12px;clip-path:none}
 .px.b328-chal .p3d-chal__flowcard .r.wr .b.d{flex:0 1 auto;background:none;border:1px solid rgba(255,122,122,.5);color:#ff9a9a}

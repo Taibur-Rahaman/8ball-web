@@ -19,6 +19,7 @@ import { ensureProtoTheme, watchProtoFit } from "./protoTheme.js";
 import {
     ensureProtoExtraCss, protoEl, protoIcon, protoGlyph
 } from "./HomeView.js";
+import { glossyIconEl } from "./glossyIcons.js";
 
 const STYLE_ID = "pool3d-currency-hud-style"; // MUST differ from GameplayHUD: same id meant whichever mounted first suppressed the other stylesheet (live B4 blank HUD, 18 Dec)
 
@@ -196,14 +197,16 @@ export default class CurrencyHud {
         });
 
         const pill = (icon, label, amountClass, goId,
-            aria) => {
+            aria, glossy = null) => {
             const amount = el("span",
                 `h ${amountClass} p3d-chud__amount`,
                 label === "USDT" ? "— USDT" : "— Coins",
                 { style: { "--z": "1.9em" } });
             const button = el("button",
                 "pill cut p3d-chud__chip", [
-                    protoIcon(doc, icons, icon, 2.8),
+                    glossy
+                        ? glossyIconEl(doc, glossy, 2.8)
+                        : protoIcon(doc, icons, icon, 2.8),
                     el("span", "c f1", [
                         el("span", "lb", label), amount
                     ], { style: { "--g": ".3em" } }),
@@ -216,7 +219,7 @@ export default class CurrencyHud {
             return { button, amount };
         };
         const usdt = pill("coin", "USDT", "go", "wallet",
-            "USDT balance, open wallet");
+            "USDT balance, open wallet", "wallet");
         this.usdtButton = usdt.button;
         this.usdtButton.className += " p3d-chud__chip--usdt";
         this.usdtEl = usdt.amount;
@@ -234,7 +237,7 @@ export default class CurrencyHud {
             "bdg p3d-chud__badge p3d-chud__badge--hidden", "");
         this.mailButton = el("button",
             "ib cut p3d-chud__icon-btn", [
-                protoIcon(doc, icons, "mail", 3.2),
+                glossyIconEl(doc, "bell", 3.2),
                 this.badgeEl
             ], {
                 type: "button",
@@ -243,7 +246,7 @@ export default class CurrencyHud {
             });
         this.settingsButton = el("button",
             "ib cut p3d-chud__icon-btn",
-            [protoIcon(doc, icons, "gear", 3.2)], {
+            [glossyIconEl(doc, "gear", 3.2)], {
                 type: "button", ariaLabel: "Settings",
                 on: { click: go("settings") }
             });
