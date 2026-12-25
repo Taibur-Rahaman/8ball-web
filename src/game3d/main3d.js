@@ -32,6 +32,7 @@ import { ensureArenaTheme } from "./ui/arenaTheme.js";
 // Step 214B: admin branding overrides (images + colours).
 import { loadBranding } from "./ui/branding.js";
 import LoginView from "./ui/LoginView.js";
+import { trackLaunch } from "./analytics/launchAnalytics.js"; // Step410: OFF unless endpoint set + privacy named
 import LobbyView, { NAV_ICONS } from "./ui/LobbyView.js";
 import LiveMatchCard from "./ui/LiveMatchCard.js";
 import AppShell from "./ui/AppShell.js";
@@ -1296,9 +1297,38 @@ function scheduleLazyViewPrefetch() {
 
     lazyPrefetchScheduled = true;
 
-    const run = () => {
-        for (const lazy of lazyViewsToPrefetch) {
-            lazy.preload();
+    // Step 413 (launch perf lane): prefetch is a courtesy,
+    // never a tax. Two bounds the old all-at-once loop lacked:
+    //
+    //   - Save-Data / 2G-class links get NO speculative
+    //     downloads. The prefetched door pages total several
+    //     hundred kB; on a metered slow link that data and
+    //     bandwidth belong to the lobby the player is looking
+    //     at. First entry still loads the chunk on demand,
+    //     exactly as a never-prefetched page does.
+    //   - Otherwise preloads run ONE at a time, each awaited
+    //     before the next idle slot, instead of ~15 chunk
+    //     fetches racing the venue art and lobby API calls
+    //     for the same connection. Order is registration
+    //     order (primary doors first). A failed preload does
+    //     not stop the rest and is not cached by lazyView,
+    //     so first entry retries it.
+    const connection = typeof navigator === "object"
+        ? navigator.connection : null;
+    if (connection && (connection.saveData ||
+            connection.effectiveType === "slow-2g" ||
+            connection.effectiveType === "2g")) {
+        return;
+    }
+
+    const queue = [...lazyViewsToPrefetch];
+    const run = async () => {
+        for (const lazy of queue) {
+            try {
+                await lazy.preload();
+            } catch {
+                // Entry retries; see lazyView.
+            }
         }
     };
 
@@ -3259,6 +3289,7 @@ function markOffTable(off) {
 }
 
 async function boot() {
+    trackLaunch("page_view", { surface: "landing" });
 
     const container = document.getElementById("app");
 
@@ -3880,14 +3911,19 @@ async function boot() {
         // ---- STEP 345 REMAINING SCREENS ----
         // Account / Message support / Blocked / Terms and
         // privacy: one lazy chunk (RemainingScreens.js).
-        // Delete-account and terms-acceptance have no server
-        // route and stay honest SOON/read-only in the views.
+        // Delete-account files a staff-visible request
+        // (Step 409, receipt only - nothing is deleted by
+        // the tap); terms stay read-only, no fake ACCEPT.
         const accountView = createLazyView({
             viewState, viewName: VIEW.ACCOUNT,
             hideBackButton: false,
             load: async () => {
-                const { AccountView } =
-                    await import("./ui/RemainingScreens.js");
+                const [{ AccountView },
+                    { default: SupportClient }] =
+                    await Promise.all([
+                        import("./ui/RemainingScreens.js"),
+                        import("../network/SupportClient.js")
+                    ]);
                 return new AccountView({
                     doc: document,
                     getAccount: () => ({
@@ -3904,6 +3940,8 @@ async function boot() {
                     onChangePassword: () =>
                         forgotView.open({ email: knownEmail }),
                     onSignOut: () => lobbyView.logout(),
+                    onDeleteAccountRequest: () =>
+                        SupportClient.deleteAccountRequest(),
                     onTerms: () => {
                         if (openStep213Page) {
                             openStep213Page("terms", VIEW.ACCOUNT);
@@ -4850,8 +4888,12 @@ async function boot() {
             // (trap: no back/nav, browser-back left the SPA).
             hideBackButton: false,
             load: async () => {
-                const { default: WalletPanel } =
-                    await import("./ui/WalletPanel.js");
+                const [{ default: WalletPanel },
+                    { default: SupportClient }] =
+                    await Promise.all([
+                        import("./ui/WalletPanel.js"),
+                        import("../network/SupportClient.js")
+                    ]);
                 const panel = new WalletPanel({
                     client: WalletClient,
 
@@ -4859,6 +4901,8 @@ async function boot() {
                     // LIMITS & TIME CHECK. The server
                     // enforces it; this only shows it.
                     limitsClient: ResponsibleClient,
+                    onSelfExclusionRequest: (days) =>
+                        SupportClient.selfExclusionRequest(days),
                     onBack: () => viewState.show(VIEW.LOBBY),
                     // Wave 26: coins pill + shop door.
                     rewardsClient: RewardsClient,
@@ -4982,6 +5026,7 @@ async function boot() {
         LobbyClient.getMoneyRails()
             .then((result) => {
                 if (result && result.ok) {
+                    loginView.setMoneyRails(result);
                     lobbyView.setMoneyRails(result);
                     walletPanel.setMoneyRails(result);
                     shopView.setMoneyRails(result);
@@ -6366,6 +6411,7 @@ async function boot() {
         // the server re-checks it against its own allowlist in
         // server/config/stakes.js regardless.
         lobbyView.onPlay = (entryFee, tier) => {
+            trackLaunch("match_start", { mode: "1v1" });
 
             // Wave 9: intent to play is a table need. Start
             // the engine now so its download overlaps the

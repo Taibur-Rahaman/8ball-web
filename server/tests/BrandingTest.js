@@ -401,7 +401,7 @@ try {
         !migration.includes("image/svg"));
     check("H3 server mounts branding before express.json()",
         read("server/server.js").indexOf('"/api/branding"') <
-        read("server/server.js").indexOf("app.use(express.json())"));
+        read("server/server.js").indexOf("app.use(express.json(") /* Step407 limit */);
     check("H4 admin panel has the Branding tab wired to the API",
         read("public/admin/index.html").includes('data-tab="branding"') &&
         read("public/admin/index.html").includes("/admin/branding/slots/"));

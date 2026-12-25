@@ -4966,18 +4966,22 @@ try {
         const nTargets = ({ matchId, winner, loser }) => [
             {
                 id: "N1", what: "the winner wallet UPDATE", rowCount: 1,
+                // Step410/Step414: winner UPDATE also carries
+                // bonus_balance/bonus_locked_balance.
                 matches: (t, p) => t ===
                     "UPDATE wallets SET available_balance = $1, " +
-                    "locked_balance = $2, updated_at = NOW() " +
-                    "WHERE user_id = $3" &&
-                    String(p[2]) === winner
+                    "locked_balance = $2, bonus_balance = $3, " +
+                    "bonus_locked_balance = $4, " +
+                    "updated_at = NOW() WHERE user_id = $5" &&
+                    String(p[4]) === winner
             },
             {
                 id: "N2", what: "the loser wallet UPDATE", rowCount: 1,
                 matches: (t, p) => t ===
                     "UPDATE wallets SET locked_balance = $1, " +
-                    "updated_at = NOW() WHERE user_id = $2" &&
-                    String(p[1]) === loser
+                    "bonus_locked_balance = $2, " +
+                    "updated_at = NOW() WHERE user_id = $3" &&
+                    String(p[2]) === loser
             },
             {
                 id: "N3", what: "the escrow SETTLED UPDATE", rowCount: 2,
@@ -7552,9 +7556,13 @@ try {
 
                     caseStage = "failing finalize";
 
+                    // Step410/Step414: payout write also
+                    // carries bonus_balance (own bonus returns
+                    // to BONUS, never cash).
                     const PAYOUT_WRITE = "UPDATE wallets SET " +
-                        "available_balance = $1, updated_at = NOW() " +
-                        "WHERE user_id = $2";
+                        "available_balance = $1, " +
+                        "bonus_balance = $2, updated_at = NOW() " +
+                        "WHERE user_id = $3";
 
                     const sentinel = oSentinel("R-8");
                     const track = oTrack("r8");
