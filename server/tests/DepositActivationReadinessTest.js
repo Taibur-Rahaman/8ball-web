@@ -1789,11 +1789,34 @@ const isGatewayDemoCredit = (f) => {
         (code.match(/\.credit\(/g) || []).length === 1;
 };
 
-check("P5 every OTHER caller is a dev-only route or the " +
-    "demo-only gateway credit service",
+// Step410: AdminOpsService is the reviewed operator credit
+// caller. It is NOT a deposit/payment path: cash credit only
+// for a positive cash-bucket adjustment after validateAdjustment
+// (reason, cap, no self-adjust, idempotency key), ledger type
+// ADMIN_ADJUSTMENT, admin_audit_log written; bonus bucket goes
+// through BonusWalletService, never wallet.credit. The route
+// gate (authenticate + PLATFORM_ADMIN) is pinned in admin tests.
+const ADMIN_CREDIT = "server/services/AdminOpsService.js";
+const isAdminAdjustmentCredit = (f) => {
+    if (f !== ADMIN_CREDIT) return false;
+    const code = executable(read(f));
+    const raw = read(f);
+    return /validateAdjustment\(body/.test(code) &&
+        /actorId === targetId/.test(raw) &&
+        /ADMIN_ADJUSTMENT/.test(raw) &&
+        /audit\(db, actorId, "BALANCE_ADJUST"/.test(raw) &&
+        /v\.bucket === "bonus"/.test(raw) &&
+        (code.match(/wallet\.credit\(/g) || []).length === 1 &&
+        !/deposit_intents|payment_events/.test(code);
+};
+
+check("P5 every OTHER caller is a dev-only route, the " +
+    "demo-only gateway credit service, or the audited admin " +
+    "adjustment service",
     creditCallers
         .filter((f) => f !== PROCESSOR)
         .every((f) => isGatewayDemoCredit(f) ||
+            isAdminAdjustmentCredit(f) ||
             (f.startsWith("server/routes/") &&
             // CP532A: the explicit development/test allow-list.
             /DEV_MONEY_ENDPOINTS = devMoneyEndpointsEnabled\(process\.env\.NODE_ENV\)/
@@ -1803,10 +1826,16 @@ check("P5 every OTHER caller is a dev-only route or the " +
 
 check("P5b and the dev route really 404s outside development/test " +
     "(production included); the gateway surface 404s unless " +
-    "a gateway is selected/enabled (requireGateway)",
+    "a gateway is selected/enabled (requireGateway); the admin " +
+    "adjustment route is behind PLATFORM_ADMIN",
     creditCallers
         .filter((f) => f !== PROCESSOR)
-        .every((f) => isGatewayDemoCredit(f)
+        .every((f) => isAdminAdjustmentCredit(f)
+            ? /requirePlatformAdmin/.test(
+                read("server/routes/admin.routes.js")) &&
+              /balance-adjust/.test(
+                read("server/routes/admin.routes.js"))
+            : isGatewayDemoCredit(f)
             ? /function requireGateway/.test(
                 read("server/routes/gatewayTopup.routes.js")) &&
               /status\(404\)/.test(
@@ -1839,7 +1868,8 @@ check("P10 CP253 added no credit path of its own",
     !creditCallers.includes(CONTRACT) &&
     !/credit\s*\(/.test(executable(read(CONTRACT))));
 
-check("P11 every production credit path includes CP250",
+check("P11 every production DEPOSIT credit path includes CP250 "
+    + "(admin adjustment is not a deposit path)",
     // The brief's expected result, stated as one assertion.
     // A dev-only route is recognised by the CP532A gate marker,
     // which P5/P5b above prove is a real 404 block.
@@ -1850,6 +1880,7 @@ check("P11 every production credit path includes CP250",
         // its non-DEMO fail-closed guard stands (P5); wiring
         // real-money credit there requires CP250 first.
         .every((f) => isGatewayDemoCredit(f) ||
+            isAdminAdjustmentCredit(f) ||
             /executionPermitted/.test(executable(read(f)))));
 
 
