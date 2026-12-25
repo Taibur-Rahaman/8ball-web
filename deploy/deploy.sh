@@ -92,6 +92,28 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
     if curl -fsS "$STATUS_URL"; then
         echo
         echo "Deploy $RELEASE OK"
+        # Retention (Step400, 2026-12-25): only AFTER health
+        # OK, prune old releases/backups so the VM disk never
+        # fills again (it hit 90%). Keep current + previous 2
+        # releases, newest 3 predeploy tarballs, newest 5
+        # deploy logs. Cleanup failure must NEVER fail the
+        # deploy or take live down: warn only.
+        #   CLEANUP_DRY_RUN=1  print plan, delete nothing
+        #   CLEANUP_DISABLE=1  skip retention entirely
+        if [ "${CLEANUP_DISABLE:-}" = "1" ]; then
+            echo "cleanup: skipped (CLEANUP_DISABLE=1)"
+        elif [ -x "$RELEASE_DIR/deploy/cleanup-old-releases.sh" ]; then
+            CLEANUP_MODE="--apply"
+            if [ "${CLEANUP_DRY_RUN:-}" = "1" ]; then
+                CLEANUP_MODE="--dry-run"
+            fi
+            if ! "$RELEASE_DIR/deploy/cleanup-old-releases.sh" \
+                    "$CLEANUP_MODE" --app-dir "$APP_DIR"; then
+                echo "cleanup: WARNING retention failed; deploy stays live" >&2
+            fi
+        else
+            echo "cleanup: WARNING cleanup script missing in release; skipped" >&2
+        fi
         exit 0
     fi
     sleep 2
