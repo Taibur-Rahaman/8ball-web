@@ -1996,7 +1996,7 @@ section("L. Phase 19/21 - posture, security, and what CP265 "
     // wallet, escrow or ledger.
     check("L8 migrations = 80 and CP265 added none",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80);
+            .filter((f) => f.endsWith(".sql")).length === 83);
 
     // ---- SECURITY GATE ON THE CHANGED PATH ----
 

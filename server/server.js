@@ -71,7 +71,7 @@ import {
     sendVoidDetails
 } from "./net/voidDetail.js";
 import ChatService, { PostgresChatStore } from "./services/ChatService.js";
-import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck } from "./net/chatNotifier.js";
+import { bind as bindChatNotifier, setViewerBlockCheck as setChatBlockCheck, setBlockersOfCheck as setChatBlockersOfCheck } from "./net/chatNotifier.js";
 import { registerChatSocket } from "./socket/chatSocket.js";
 import {
     bind as bindClubChatNotifier,
@@ -215,7 +215,8 @@ import {
     isTrustProxyConfigured
 } from "./config/deployment.js";
 import securityHeaders from "./middleware/securityHeaders.js";
-import { rateLimit } from "./middleware/rateLimit.js";
+import { rateLimit, apiRateLimit } from "./middleware/rateLimit.js";
+import { reportError } from "./operations/errorHook.js";
 import { requireHttps } from "./middleware/requireHttps.js";
 import { rawBody, RAW_BODY_PATH } from "./middleware/rawBody.js";
 import {
@@ -231,6 +232,11 @@ import {
     reapPayouts,
     RECOVERY_OUTCOME
 } from "./payments/PayoutRecoveryWorker.js";
+
+// Step 406: read-only money-rails reconciliation report,
+// logged on the reaper tick only when rows need attention.
+import { moneyRailsReport }
+    from "./payments/MoneyRailsReconciliation.js";
 
 // CP222. The one real-money eligibility boundary. Fail-closed:
 // with no approved compliance policy it refuses every account.
@@ -2335,6 +2341,30 @@ function corsOriginCheck(origin, callback) {
 
 }
 
+// Step407 crash reporting. No handler existed: a crash was a
+// journal line nobody was alerted on. Report, then exit(1)
+// exactly as Node's default would - systemd restarts the unit;
+// swallowing a crash and limping on corrupt state is worse.
+// Best-effort flush: race the webhook against 2.5s.
+function installCrashHandlers() {
+let crashReported = false;
+for (const [event, kind] of [
+    ["uncaughtException", "uncaught_exception"],
+    ["unhandledRejection", "unhandled_rejection"]
+]) {
+    process.on(event, (error) => {
+        console.error(`[crash] ${kind}:`,
+            error && error.stack ? error.stack : error);
+        if (crashReported) process.exit(1);
+        crashReported = true;
+        Promise.race([
+            reportError(kind, error),
+            new Promise((r) => setTimeout(r, 2500))
+        ]).finally(() => process.exit(1));
+    });
+}
+}
+
 const app = express();
 
 // ---- TRUST PROXY ----
@@ -2455,6 +2485,12 @@ app.use(
 // server/middleware/rawBody.js.
 app.use(RAW_BODY_PATH, rawBody());
 
+// Step407 global API ceiling (300/min per token-hash or IP,
+// bounded store). Health probes above are exempt by mount
+// order; /api/auth keeps its stricter 20/15min limiter below.
+// Covers branding/admin/chat/DM/etc. that had no limiter.
+app.use("/api", apiRateLimit({ env: process.env }));
+
 // Step 214B branding. Mounted BEFORE express.json() on purpose:
 // its 100 kB default would 413 a base64 image upload before the
 // route saw it. The admin router carries its own body parsers
@@ -2464,7 +2500,10 @@ app.use(RAW_BODY_PATH, rawBody());
 app.use("/api/branding", createBrandingRouter());
 app.use("/api/admin/branding", createAdminBrandingRouter());
 
-app.use(express.json());
+// Explicit 100kb (the Express default, pinned so a future
+// default change cannot silently widen the body surface).
+// Branding uploads carry their own parser after the admin gate.
+app.use(express.json({ limit: "100kb" }));
 
 // ---- AUTH RATE LIMIT ----
 //
@@ -2958,6 +2997,14 @@ app.use((error, req, res, next) => {
         ? error.status
         : 500;
 
+    // Step407: 5xx is an ops event, not just a log line.
+    // Fire-and-forget; reportError never throws.
+    if (status >= 500) {
+        void reportError("http_5xx", error, {
+            method: req.method, path: req.path, status
+        });
+    }
+
     return res.status(status).json({
         success: false,
         error: { code: "INTERNAL_ERROR" }
@@ -2967,7 +3014,25 @@ app.use((error, req, res, next) => {
 
 const server = http.createServer(app);
 
+// Step407 slow-loris bounds. Node defaults leave requestTimeout
+// at 300s; headers must arrive in 15s and a whole request in
+// 60s (generous for a 5MB branding upload on slow mobile,
+// fatal to a drip-feed). Socket.IO's default 1MB message buffer
+// is far above any legit game/chat emit (preset chat, shots):
+// 64KB caps per-message memory an unauthenticated socket can
+// force. Reconnect grace (120s) is app-level and unaffected.
+server.headersTimeout = 15_000;
+server.requestTimeout = 60_000;
+server.keepAliveTimeout = 5_000;
+
 const io = new Server(server, {
+    // Step410 merge of three caps: security 64KB is strictest
+    // and still >> any legit preset-chat/shot emit (Step407);
+    // perf 100kB and load 256KB were looser bounds on the same
+    // 1MB default. Load lane's deflate threshold kept: tiny
+    // shot/chat frames are not worth shared-vCPU compression.
+    maxHttpBufferSize: 64 * 1024,
+    perMessageDeflate: { threshold: 4096 },
     cors: {
         // Same check as the Express middleware above. Explicit
         // origins rather than "*": the handshake carries a bearer
@@ -2994,6 +3059,8 @@ bindTournamentNotifier(io);
 bindChatNotifier(io);
 setChatBlockCheck((viewerId, authorId) =>
     chatService.isBlocked(viewerId, authorId));
+setChatBlockersOfCheck((authorId) =>
+    chatService.listBlockersOf(authorId));
 
 // Same seam for the club-chat live announces (Steps 191,
 // 195): the post route announces clubChat:message and the
@@ -7816,6 +7883,35 @@ async function runReaperOnce(label) {
 
         }
 
+        // ---- Step 406: MONEY RAILS REPORT - READ ONLY ----
+        // Counts only, and only when attention > 0: provisional
+        // topups, held finalised IPNs, submitting/review
+        // withdrawals, submitted-without-reference, or the
+        // must-be-zero paid-without-tx bucket. The full report
+        // (with ids) is the admin money-report endpoint.
+        try {
+            const moneyReport = await moneyRailsReport();
+            if (moneyReport.attention > 0) {
+                console.log(
+                    `[money-rails] reconciliation ${label}: ` +
+                    `attention=${moneyReport.attention} ` +
+                    `provisionalTopups=` +
+                    `${moneyReport.deposits.provisionalTopups.count} ` +
+                    `heldEvents=` +
+                    `${moneyReport.deposits.heldPaymentEvents.count} ` +
+                    `review=` +
+                    `${moneyReport.payouts.reviewRequired.count} ` +
+                    `submittedNoReference=` +
+                    `${moneyReport.payouts.submittedNoReference.count} ` +
+                    `paidWithoutTx=` +
+                    `${moneyReport.payouts.paidWithoutTx.count}`);
+            }
+        } catch (error) {
+            console.error(
+                `[money-rails] report ${label} crashed: ` +
+                `${error.message}`);
+        }
+
         // ---- LEDGER RECONCILIATION - DETECTION ONLY ----
         //
         // reconcileWallets compares every wallet balance against
@@ -9603,6 +9699,8 @@ if (
     !autoStartSuppressed ||
     process.env.NODE_ENV === "production"
 ) {
+
+    installCrashHandlers();
 
     startServer().catch((error) => {
 

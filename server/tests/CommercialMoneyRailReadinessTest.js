@@ -683,31 +683,44 @@ try {
     // imports it (PayoutExecutionSafetyTest E2). The invariant
     // stands: outbound HTTP only inside the provider boundary
     // + the two OAuth services.
+    // RE-BASELINED Step410: a sixth caller,
+    // server/operations/errorHook.js - the launch alert hook.
+    // It POSTs only a scrubbed error payload to the operator-
+    // configured ALERT_WEBHOOK_URL (https, or http localhost),
+    // imports no wallet/payment/escrow/settlement code, and is
+    // log-only when unset. It is not a money path.
     check("DP3 OUTBOUND HTTP IS CONFINED TO THE PROVIDER "
-        + "BOUNDARY AND THE TWO OAUTH SERVICES - exactly five "
-        + "modules can reach the network: the NOWPayments client, "
-        + "the NOWPayments payout skeleton, the gateway stub, "
-        + "and the Facebook and Google auth services, each to "
-        + "its own IdP/provider only",
-        httpCallers.length === 5 &&
+        + "BOUNDARY, THE TWO OAUTH SERVICES AND THE ALERT HOOK - "
+        + "exactly six modules can reach the network: the "
+        + "NOWPayments client, the NOWPayments payout skeleton, "
+        + "the gateway stub, the Facebook and Google auth "
+        + "services, and the scrubbed operator alert hook",
+        httpCallers.length === 6 &&
         httpCallers.every((f) =>
             f === "server/providers/nowpayments/client.js" ||
             f === "server/providers/nowpayments-payout/provider.js" ||
             f === "server/providers/gateway/NowPaymentsGateway.js" ||
             f === "server/services/FacebookAuthService.js" ||
-            f === "server/services/GoogleAuthService.js"),
+            f === "server/services/GoogleAuthService.js" ||
+            f === "server/operations/errorHook.js"),
         JSON.stringify(httpCallers));
 
     check("DP3a AND NOT ONE money-path module can reach "
         + "the network - server/payments and the routes hold "
-        + "no HTTP client; the only services that do are the "
-        + "two named OAuth services",
+        + "no HTTP client; outside providers only the two named "
+        + "OAuth services and the scrubbed alert hook do, and "
+        + "the hook imports no money code",
         SERVER_SOURCES
             .filter((f) => !f.startsWith("server/providers/"))
             .filter((f) => HTTP_PATTERNS.test(executable(read(f))))
             .every((f) =>
                 f === "server/services/FacebookAuthService.js" ||
-                f === "server/services/GoogleAuthService.js"),
+                f === "server/services/GoogleAuthService.js" ||
+                f === "server/operations/errorHook.js") &&
+        !/wallet|payments|escrow|settlement/i.test(
+            executable(read("server/operations/errorHook.js"))) &&
+        /ALERT_WEBHOOK_URL/.test(
+            read("server/operations/errorHook.js")),
         JSON.stringify(SERVER_SOURCES
             .filter((f) => !f.startsWith("server/providers/") &&
                 HTTP_PATTERNS.test(executable(read(f))))));
@@ -823,10 +836,16 @@ try {
                 .test(body);
         })());
 
-    check("DP8 THERE IS NO PRODUCTION PROVIDER CONFIGURATION - "
-        + "`resolveProvider()` returns the NULL provider on BOTH "
-        + "branches, so flipping the send constant would still "
-        + "fail closed rather than reaching an undefined",
+    // RE-BASELINED Step 406: resolveProvider now has a third
+    // return - the NOWPayments provider - reachable only
+    // after the payout flag/mode gate AND a non-empty
+    // effective network list; both refusal branches still
+    // return the NULL provider, and DP8b proves the default
+    // runtime answer is still NULL.
+    check("DP8 PROVIDER CONFIGURATION IS GATED (Step 406) - "
+        + "`resolveProvider()` returns NULL on both refusal "
+        + "branches and the real provider only behind the "
+        + "flag + network gates",
         (() => {
             const body = withStrings(read(
                 CP247_FILES.payoutProvider));
@@ -834,9 +853,16 @@ try {
                 body.indexOf("export function resolveProvider"));
             const returns = fn.slice(0, fn.indexOf("\n}"))
                 .match(/return\s+([A-Za-z]+)/g) || [];
-            return returns.length === 2 &&
-                returns.every((r) =>
-                    r.includes("NullPayoutProvider"));
+            const gated = fn.indexOf("payoutRailEnabled(") > -1 &&
+                fn.indexOf("payoutRailEnabled(") <
+                    fn.indexOf("createNowPaymentsPayoutProvider") &&
+                fn.indexOf("networks.length === 0") <
+                    fn.indexOf("createNowPaymentsPayoutProvider");
+            return returns.length === 3 &&
+                returns.filter((r) =>
+                    r.includes("NullPayoutProvider")).length === 2 &&
+                returns[2].includes(
+                    "createNowPaymentsPayoutProvider") && gated;
         })(),
         JSON.stringify((() => {
             const body = withStrings(read(
@@ -2371,12 +2397,15 @@ try {
             compliance.ALL_CHECKS.length,
         JSON.stringify(compliance.ALL_CHECKS));
 
-    check("CO3 FOUR MONEY ACTIONS ARE GATED - a deposit intent, "
-        + "a withdrawal, a match entry and a tournament entry. "
-        + "Playing for money is gated as well as moving it",
-        Object.values(compliance.MONEY_ACTION).length === 4 &&
+    check("CO3 SIX MONEY ACTIONS ARE GATED - a deposit intent, "
+        + "a withdrawal, a match entry, a tournament entry, a "
+        + "paid challenge entry and a USDT shop purchase. "
+        + "Playing and spending for money are gated as well as "
+        + "moving it",
+        Object.values(compliance.MONEY_ACTION).length === 6 &&
         ["DEPOSIT_INTENT", "WITHDRAWAL_CREATE", "MATCH_ENTRY",
-            "TOURNAMENT_ENTRY"]
+            "TOURNAMENT_ENTRY", "CHALLENGE_ENTRY",
+            "SHOP_PURCHASE"]
             .every((a) => Object.values(compliance.MONEY_ACTION)
                 .includes(a)));
 
@@ -2485,7 +2514,17 @@ try {
     check("CF0 THE ENVIRONMENT SURFACE IS SMALL AND KNOWN - "
         + "every variable the server reads, enumerated from the "
         + "source rather than from a document",
-        ENV_READS.length > 10 && ENV_READS.length < 60,
+        // Step410 re-baseline: exactly 74 reviewed names after
+        // security/legal/money/load lanes (alert, legal/geo,
+        // NOWPayments sandbox/payout, DB pool timeouts). A new
+        // env read must be classified here, not absorbed.
+        ENV_READS.length === 74 &&
+        ["ALERT_WEBHOOK_URL", "LEGAL_ENTITY_NAME",
+            "GEO_ALLOWED_COUNTRIES", "NOWPAYMENTS_ENV",
+            "NOWPAYMENTS_PAYOUT_PASSWORD",
+            "DB_POOL_CONNECT_TIMEOUT_MS",
+            "DB_POOL_IDLE_TIMEOUT_MS"]
+            .every((n) => ENV_READS.includes(n)),
         JSON.stringify(ENV_READS));
 
     check("CF1 EXACTLY ONE MONEY SECRET IS READ - "
@@ -4868,7 +4907,7 @@ try {
             const conjunction = fn.slice(0, fn.indexOf("\n}"));
             return /WITHDRAWAL_SEND_IMPLEMENTED/
                     .test(conjunction) &&
-                /resolveProvider\(\)\.implemented === true/
+                /resolveProvider\([^)]*\)\.implemented === true/
                     .test(conjunction) &&
                 payoutProvider.resolveProvider()
                     .implemented !== true;
@@ -5248,12 +5287,14 @@ try {
 
     section("EQ - two equivalents, with the reason proven");
 
-    check("EQ-WD12 THE TWO BRANCHES OF resolveProvider RETURN "
-        + "THE SAME THING, so removing the first changes "
-        + "nothing - and that is the DESIGN, not an oversight: "
-        + "the second branch exists so that flipping the "
-        + "constant without building a rail fails closed "
-        + "instead of falling through to undefined",
+    // RE-BASELINED Step 406 (see DP8): the equivalence is
+    // gone by design - the third branch builds the gated
+    // provider. What is pinned instead: both refusal
+    // branches return NULL and the provider branch is last,
+    // behind both gates.
+    check("EQ-WD12 resolveProvider REFUSALS RETURN NULL AND "
+        + "THE PROVIDER BRANCH IS LAST, behind the flag and "
+        + "network gates (Step 406)",
         (() => {
             const body = withStrings(read(
                 CP247_FILES.payoutProvider));
@@ -5261,9 +5302,11 @@ try {
                 body.indexOf("export function resolveProvider"));
             const returns = fn.slice(0, fn.indexOf("\n}"))
                 .match(/return\s+([A-Za-z]+)/g) || [];
-            return returns.length === 2 &&
-                returns.every((r) =>
-                    r.includes("NullPayoutProvider"));
+            return returns.length === 3 &&
+                returns[0].includes("NullPayoutProvider") &&
+                returns[1].includes("NullPayoutProvider") &&
+                returns[2].includes(
+                    "createNowPaymentsPayoutProvider");
         })());
 
     check("EQ-WD12b AND THE BEHAVIOUR IS IDENTICAL EITHER WAY "

@@ -506,11 +506,11 @@ section("A. Phase 0 - database provenance freeze");
     // branding added deliberately; count 78 -> 80 files, highest 78 ->
     // 80, sentinel 081, 009 still the only gap. Neither touches a
     // wallet, escrow or ledger.
-    check("A4 the full migration chain really ran - all eighty "
+    check("A4 the full migration chain really ran - all eighty-three "
         + "migrations are present on disk and the fifth "
         + "subject column exists in the live schema",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80 &&
+            .filter((f) => f.endsWith(".sql")).length === 83 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
@@ -2082,9 +2082,11 @@ section("L. Phase 11 - the accounting equations, as written");
         /const expectedAvailable = head - holdingWithdrawals/
             .test(src));
 
-    check("L2 the LOCKED contributors are the escrow "
-        + "remainder and the same withdrawal holding",
-        /SUM\(amount - released_amount\)/.test(src) &&
+    check("L2 the LOCKED contributors are the escrow cash " +
+        "remainder, bonus remainder and withdrawal holding",
+        /SUM\(COALESCE\(cash_amount, amount - bonus_amount\)/
+            .test(src) &&
+        /bonus_outstanding/.test(src) &&
         /SUM\(amount\) AS reserved/.test(src));
 
     check("L3 the escrow term counts ONLY status LOCKED",
@@ -3000,7 +3002,7 @@ section("R. Phase 17 - production posture, unchanged");
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
     check("R12 migrations = 80, unchanged by CP260",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80);
+            .filter((f) => f.endsWith(".sql")).length === 83);
 }
 
 // ============================================================
@@ -4065,15 +4067,24 @@ section("W. what the mutation campaign found missing");
             })());
 
         check("W25c and the DISCOVERED fact behind the fixture "
-            + "is recorded: wallet_transactions.type carries "
-            + "NO database CHECK, so the type discipline is "
-            + "application-enforced",
+            + "is recorded: wallet_transactions.type itself "
+            + "carries NO database CHECK (Step410: account_type "
+            + "does), so type discipline is application-enforced",
             await count(
                 `SELECT count(*)::int AS n FROM pg_constraint
                  WHERE conrelid = 'wallet_transactions'::regclass
                  AND contype = 'c'
-                 AND pg_get_constraintdef(oid) ILIKE '%type%'`)
-            === 0);
+                 AND pg_get_constraintdef(oid) ILIKE '%type%'
+                 AND pg_get_constraintdef(oid)
+                     NOT ILIKE '%account_type%'`)
+            === 0 &&
+            await count(
+                `SELECT count(*)::int AS n FROM pg_constraint
+                 WHERE conrelid = 'wallet_transactions'::regclass
+                 AND contype = 'c'
+                 AND pg_get_constraintdef(oid)
+                     ILIKE '%account_type%'`)
+            >= 1);
     }
 
     // RC06: the ledger is read in CHAIN order.

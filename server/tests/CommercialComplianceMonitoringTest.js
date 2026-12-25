@@ -273,8 +273,8 @@ check("B3 the freshness period is still unset",
 check("B4 CP222 still requires eight checks",
     model.REQUIRED_CHECKS.length === 8);
 
-check("B5 CP222 still has exactly four money actions",
-    Object.keys(model.MONEY_ACTION).length === 4);
+check("B5 the boundary names exactly six money actions",
+    Object.keys(model.MONEY_ACTION).length === 6);
 
 check("B6 an unconfigured policy refuses every account",
     eligibility.evaluateRealMoneyEligibility(
@@ -292,12 +292,16 @@ check("B8 no compliance record exists for any user",
 check("B9 no test policy override is installed",
     eligibility.policyOverrideInstalled() === false);
 
-// The four guard call sites, read from the real route files.
+// The guard call sites, read from the real route files.
 const GUARD_SITES = [
     ["server/routes/paymentIntents.routes.js", "DEPOSIT_INTENT"],
     ["server/routes/withdrawals.routes.js", "WITHDRAWAL_CREATE"],
     ["server/routes/tournament.routes.js", "TOURNAMENT_ENTRY"],
-    ["server/server.js", "MATCH_ENTRY"]
+    ["server/server.js", "MATCH_ENTRY"],
+    // Launch P0 (Lane 8 F1/F2).
+    ["server/routes/challenge.routes.js", "CHALLENGE_ENTRY"],
+    ["server/routes/cues.routes.js", "SHOP_PURCHASE"],
+    ["server/routes/rewards.routes.js", "SHOP_PURCHASE"]
 ];
 
 for (const [file, action] of GUARD_SITES) {
@@ -315,7 +319,11 @@ const GUARD_CALLS = {
     "server/routes/paymentIntents.routes.js": 1,
     "server/routes/withdrawals.routes.js": 1,
     "server/routes/tournament.routes.js": 2,
-    "server/server.js": 1
+    "server/server.js": 1,
+    // create + join + rematch; cue purchase; board purchase.
+    "server/routes/challenge.routes.js": 3,
+    "server/routes/cues.routes.js": 1,
+    "server/routes/rewards.routes.js": 1
 };
 
 check("B12 the guard is called exactly once per money handler",
@@ -1857,13 +1865,13 @@ check("M15b and no CP249 module imports WithdrawalService",
 
 section("N. enforcement boundary");
 
-check("N1 six money actions are named",
-    agg.ALL_MONEY_ACTIONS.length === 6);
+check("N1 eight money actions are named",
+    agg.ALL_MONEY_ACTIONS.length === 8);
 
-check("N2 CP222 gates exactly four of them",
-    agg.CP222_GATED_ACTIONS.length === 4);
+check("N2 the guard gates exactly six of them",
+    agg.CP222_GATED_ACTIONS.length === 6);
 
-check("N3 the four are CP222's own four",
+check("N3 the six are the model's own six",
     agg.CP222_GATED_ACTIONS.every(
         (a) => model.MONEY_ACTION[a] === a) &&
     Object.keys(model.MONEY_ACTION).every(
@@ -2362,9 +2370,9 @@ if (!permission.ok) {
     // branding added deliberately; count 78 -> 80 files, highest 78 ->
     // 80, sentinel 081, 009 still the only gap. Neither touches a
     // wallet, escrow or ledger.
-    check("T1 eighty migrations - CP249 added none, and "
+    check("T1 eighty-three migrations - CP249 added none, and "
         + "CP257 added exactly one",
-        migrations.rows[0].n === 80, String(migrations.rows[0].n));
+        migrations.rows[0].n === 83, String(migrations.rows[0].n));
 
     const tables = await db.query(
         `SELECT table_name FROM information_schema.tables
@@ -2430,15 +2438,15 @@ if (!permission.ok) {
     // as T1 - migrations 036-055 added deliberately by later work.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("T10 eighty migration files on disk",
-        migrationFiles.length === 80,
+    check("T10 eighty-three migration files on disk",
+        migrationFiles.length === 83,
         String(migrationFiles.length));
 
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("T11 the highest migration number is 080",
-        numbers[numbers.length - 1] === 80);
+    check("T11 the highest migration number is 083",
+        numbers[numbers.length - 1] === 83);
 
     // T12 was "no migration 033 exists" - true until CP257 added
     // one. Re-pointed at the number ABOVE the new ceiling, which
@@ -2470,8 +2478,8 @@ if (!permission.ok) {
     // count/highest pins but missed this sentinel.
     // 17 Dec 2026 RE-BASELINE (Friends DM): 078 exists
     // deliberately, so the sentinel re-points at 079.
-    check("T12 no migration 081 exists",
-        !numbers.includes(81));
+    check("T12 no migration 084 exists (Step410 sentinel)",
+        !numbers.includes(84));
 
     check("T12b and 033 is CP257's deposit disposition subject "
         + "- a reporting column on an existing table",

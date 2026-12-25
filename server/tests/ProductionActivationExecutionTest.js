@@ -3488,8 +3488,8 @@ check("X14 the service writes to exactly two tables, both "
                 !hits.includes("ProductionActivationExecutionContract.js");
         })());
 
-    check("X18 no migration INSERTs anything except the 080 branding_state singleton, 072 backfills deep links only, and the one "
-        + "write-shaped statement in 026 is a deliberate no-op",
+    check("X18 no migration INSERTs anything except the 080 branding_state singleton, 072 backfills deep links only, 081 backfills "
+        + "legacy escrow cash_amount only, and the one write-shaped statement in 026 is a deliberate no-op",
         (() => {
             const dir = path.join(ROOT, "database", "migrations");
             const writes = [];
@@ -3528,6 +3528,18 @@ check("X14 the service writes to exactly two tables, both "
                         /WHERE\s+target_view\s+IS\s+NULL/gi) || [];
                     if (updates.length !== 2 ||
                         guards.length !== 2) {
+                        writes.push(`UPDATE:${name}`);
+                    }
+                    continue;
+                }
+                // Step410: 081 backfills legacy escrows as
+                // all-cash exactly once; no wallet/ledger write.
+                if (name.startsWith("081_")) {
+                    const updates = sql.match(
+                        /\bUPDATE\s+escrows\s+SET\s+cash_amount\s*=\s*amount\s*-\s*bonus_amount\s+WHERE\s+cash_amount\s+IS\s+NULL/gi) || [];
+                    const all = sql.match(
+                        /\bUPDATE\s+\w+\s+SET\b/gi) || [];
+                    if (updates.length !== 1 || all.length !== 1) {
                         writes.push(`UPDATE:${name}`);
                     }
                     continue;

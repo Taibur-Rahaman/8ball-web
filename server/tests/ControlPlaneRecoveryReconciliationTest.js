@@ -3893,12 +3893,12 @@ try {
                 .sort();
             // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
             // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-            return files.length === 80 &&
+            return files.length === 83 &&
                 files[32].startsWith("033_deposit_disposition") &&
                 files[files.length - 1]
                     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
                     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-                    .startsWith("080_branding") &&
+                    .startsWith("083_money_rails") /* Step410 */ &&
                 !files.some((f) => f.startsWith("009"));
         })());
 

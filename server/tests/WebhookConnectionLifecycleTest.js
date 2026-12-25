@@ -838,7 +838,10 @@ section("B. Phase 1 - the client lifecycle map");
     // nineteenth file fails this, and so does the loss of any one.
     const CONFIG_LOADING = Object.freeze([
         "server/config/loadEnvFile.js",
-        "server/config/environment.js"
+        "server/config/environment.js",
+        // Step410: money posture/config only - canonical
+        // networks + stakes, no DB/wallet/provider socket.
+        "server/config/moneyRails.js"
     ]);
     const B10_EXPECTED = [...CLOSURE, ...CONFIG_LOADING];
 
@@ -860,9 +863,10 @@ section("B. Phase 1 - the client lifecycle map");
         return [...seen].sort();
     })();
 
-    check("B10 THE CLOSURE IS PINNED AT EIGHTEEN FILES - the "
+    check("B10 THE CLOSURE IS PINNED AT NINETEEN FILES - the "
         + "sixteen of CLOSURE (CP397 removed the payout modules) and "
-        + "the two config-loading files (loadEnvFile.js, environment.js) "
+        + "the three config/posture files (loadEnvFile.js, "
+        + "environment.js, moneyRails.js) "
         + "reached through both database.js and config/payments.js; if "
         + "the route grew another import this map would be describing "
         + "the wrong program and would say so",
@@ -2927,9 +2931,9 @@ section("S. Phase 17 - production closure re-audit");
     // branding added deliberately; count 78 -> 80 files, highest 78 ->
     // 80, sentinel 081, 009 still the only gap. Neither touches a
     // wallet, escrow or ledger.
-    check("S9 NO MIGRATION was added - eighty now",
+    check("S9 NO MIGRATION was added - eighty-three now",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80);
+            .filter((f) => f.endsWith(".sql")).length === 83);
 
     check("S10 REPLAY DETECTION IS STILL NOT PRESENT - measured "
         + "over the delivery path; the payout subtree's "

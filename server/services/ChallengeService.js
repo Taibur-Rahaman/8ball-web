@@ -198,6 +198,7 @@ import {
 import EloSystem from "../../src/ranking/EloSystem.js";
 import XpSystem from "../../src/ranking/XpSystem.js";
 import MatchService from "./MatchService.js";
+import BonusWalletService from "./BonusWalletService.js";
 // Affiliate tracking (plan §7, Wave 6): entry wager at lockFee,
 // rake at settleToWinner, first_match on a decided table - all
 // SAVEPOINT-guarded in the Postgres store, never blocking money.
@@ -325,6 +326,7 @@ export class MemoryChallengeStore {
 
     seedPlayer(userId, {
         available = 0,
+        bonus = 0,
         rating = 1000,
         lastIp = null,
         lastUserAgent = null,
@@ -340,7 +342,8 @@ export class MemoryChallengeStore {
         accountType = "player"
     } = {}) {
         this.wallets.set(userId, {
-            available, locked: 0, rating, lastIp, lastUserAgent,
+            available, locked: 0, bonus, bonusLocked: 0,
+            rating, lastIp, lastUserAgent,
             wins, losses, matchesPlayed, currentStreak, bestStreak,
             totalWinnings, highestStake, exp, accountType,
             // Server-stored level; derived from exp when a
@@ -398,7 +401,9 @@ export class MemoryChallengeStore {
         if (!w) return null;
         return { id: userId, rating: w.rating, level: w.level,
             available: w.available,
-            locked: w.locked, lastIp: w.lastIp, lastUserAgent: w.lastUserAgent,
+            locked: w.locked, bonus: w.bonus || 0,
+            bonusLocked: w.bonusLocked || 0,
+            lastIp: w.lastIp, lastUserAgent: w.lastUserAgent,
             accountType: w.accountType || "player" };
     }
 
@@ -503,18 +508,32 @@ export class MemoryChallengeStore {
     async lockFee(_tx, userId, amount, challengeId) {
         const w = this.wallets.get(userId);
         if (!w) throw Object.assign(new Error("No wallet."), { code: "NO_WALLET" });
-        if (w.available < amount) {
+        // Step414: bonus-first split, parts on the escrow.
+        const split = BonusWalletService.splitForStake(
+            { cash: w.available, bonus: w.bonus || 0 }, amount);
+        if (!split.ok) {
             throw Object.assign(new Error("Insufficient funds."),
                 { code: "INSUFFICIENT_FUNDS" });
         }
         const before = w.available;
-        w.available -= amount;
-        w.locked += amount;
+        const bonusBefore = w.bonus || 0;
+        w.available -= split.cashPart;
+        w.locked += split.cashPart;
+        w.bonus = bonusBefore - split.bonusPart;
+        w.bonusLocked = (w.bonusLocked || 0) + split.bonusPart;
         this.ledger.push({ userId, type: LEDGER_CHALLENGE_ENTRY,
-            amount, balanceBefore: before, balanceAfter: w.available,
-            referenceId: challengeId });
+            amount: split.cashPart, balanceBefore: before,
+            balanceAfter: w.available, referenceId: challengeId,
+            accountType: "CASH" });
+        if (split.bonusPart > 0) {
+            this.ledger.push({ userId, type: LEDGER_CHALLENGE_ENTRY,
+                amount: split.bonusPart, balanceBefore: bonusBefore,
+                balanceAfter: w.bonus, referenceId: challengeId,
+                accountType: "BONUS" });
+        }
         const escrow = { id: this._id("esc"), challengeId, userId,
-            amount, status: "LOCKED" };
+            amount, cashPart: split.cashPart,
+            bonusPart: split.bonusPart, status: "LOCKED" };
         this.escrows.push(escrow);
         return escrow;
     }
@@ -522,14 +541,26 @@ export class MemoryChallengeStore {
     async refundEscrow(_tx, escrow) {
         const w = this.wallets.get(escrow.userId);
         if (!w || escrow.status !== "LOCKED") return;
+        const parts = BonusWalletService.escrowParts(escrow);
         const before = w.available;
-        w.locked -= escrow.amount;
-        w.available += escrow.amount;
+        const bonusBefore = w.bonus || 0;
+        w.locked -= parts.cashPart;
+        w.available += parts.cashPart;
+        w.bonusLocked = (w.bonusLocked || 0) - parts.bonusPart;
+        w.bonus = bonusBefore + parts.bonusPart;
         escrow.status = "REFUNDED";
         this.ledger.push({ userId: escrow.userId,
-            type: LEDGER_CHALLENGE_REFUND, amount: escrow.amount,
+            type: LEDGER_CHALLENGE_REFUND, amount: parts.cashPart,
             balanceBefore: before, balanceAfter: w.available,
-            referenceId: escrow.challengeId });
+            referenceId: escrow.challengeId, accountType: "CASH" });
+        if (parts.bonusPart > 0) {
+            this.ledger.push({ userId: escrow.userId,
+                type: LEDGER_CHALLENGE_REFUND,
+                amount: parts.bonusPart,
+                balanceBefore: bonusBefore, balanceAfter: w.bonus,
+                referenceId: escrow.challengeId,
+                accountType: "BONUS" });
+        }
     }
 
     async settleToWinner(_tx, challengeId, winnerId, netPayout, streakBonus) {
@@ -543,21 +574,39 @@ export class MemoryChallengeStore {
         const w = this.wallets.get(winnerId);
         if (!w) throw Object.assign(new Error("No wallet."), { code: "NO_WALLET" });
         const before = w.available;
-        w.available += netPayout + streakBonus;
-        // The winner's own fee was locked, not available: release
-        // it from locked without touching available twice.
+        const bonusBefore = w.bonus || 0;
+        // Step414: own stake parts return to own accounts,
+        // profit (incl. streak bonus) to cash.
         const own = locked.find((e) => e.userId === winnerId);
-        if (own) w.locked -= own.amount;
-        // Losers' locked balances drop by their fee; the money
-        // moves to the winner's available above, once, in full.
+        const ownParts = own
+            ? BonusWalletService.escrowParts(own)
+            : { cashPart: 0, bonusPart: 0 };
+        const credit = BonusWalletService.settlePayout(
+            ownParts, netPayout + streakBonus);
+        w.available += credit.cashCredit;
+        w.bonus = bonusBefore + credit.bonusCredit;
+        w.locked -= ownParts.cashPart;
+        w.bonusLocked = (w.bonusLocked || 0) - ownParts.bonusPart;
         for (const e of locked) {
             if (e.userId === winnerId) continue;
             const lw = this.wallets.get(e.userId);
-            if (lw) lw.locked -= e.amount;
+            if (lw) {
+                const p = BonusWalletService.escrowParts(e);
+                lw.locked -= p.cashPart;
+                lw.bonusLocked = (lw.bonusLocked || 0) - p.bonusPart;
+            }
         }
         this.ledger.push({ userId: winnerId, type: LEDGER_CHALLENGE_WIN,
-            amount: netPayout, balanceBefore: before,
-            balanceAfter: w.available, referenceId: challengeId });
+            amount: credit.cashCredit, balanceBefore: before,
+            balanceAfter: w.available, referenceId: challengeId,
+            accountType: "CASH" });
+        if (credit.bonusCredit > 0) {
+            this.ledger.push({ userId: winnerId,
+                type: LEDGER_CHALLENGE_WIN,
+                amount: credit.bonusCredit,
+                balanceBefore: bonusBefore, balanceAfter: w.bonus,
+                referenceId: challengeId, accountType: "BONUS" });
+        }
         if (streakBonus > 0) {
             this.ledger.push({ userId: winnerId,
                 type: LEDGER_CHALLENGE_STREAK, amount: streakBonus,
@@ -862,7 +911,8 @@ export class PostgresChallengeStore {
             [userId]);
         if (user.rows.length === 0) return null;
         const wallet = await tx.query(
-            `SELECT available_balance, locked_balance FROM wallets
+            `SELECT available_balance, locked_balance,
+                    bonus_balance, bonus_locked_balance FROM wallets
              WHERE user_id = $1`, [userId]);
         // Last-known IP / user-agent: the most recent refresh
         // token (AuthService records both on issue). No device
@@ -881,6 +931,11 @@ export class PostgresChallengeStore {
                 ? Number(wallet.rows[0].available_balance) : 0,
             locked: wallet.rows.length
                 ? Number(wallet.rows[0].locked_balance) : 0,
+            bonus: wallet.rows.length
+                ? Number(wallet.rows[0].bonus_balance || 0) : 0,
+            bonusLocked: wallet.rows.length
+                ? Number(wallet.rows[0].bonus_locked_balance || 0)
+                : 0,
             lastIp: seen.rows.length ? seen.rows[0].ip_address : null,
             lastUserAgent: seen.rows.length ? seen.rows[0].user_agent : null,
             accountType: user.rows[0].account_type || "player"
@@ -977,7 +1032,9 @@ export class PostgresChallengeStore {
             [challengeId]);
         return r.rows.map((e) => ({
             id: e.id, challengeId: e.challenge_id, userId: e.user_id,
-            amount: Number(e.amount), status: e.status
+            amount: Number(e.amount), status: e.status,
+            cashPart: BonusWalletService.escrowParts(e).cashPart,
+            bonusPart: BonusWalletService.escrowParts(e).bonusPart
         }));
     }
 
@@ -1017,7 +1074,8 @@ export class PostgresChallengeStore {
 
     async lockFee(tx, userId, amount, challengeId) {
         const wallet = await tx.query(
-            `SELECT available_balance, locked_balance FROM wallets
+            `SELECT available_balance, locked_balance,
+                    bonus_balance, bonus_locked_balance FROM wallets
              WHERE user_id = $1 FOR UPDATE`, [userId]);
         if (wallet.rows.length === 0) {
             throw Object.assign(new Error("No wallet."),
@@ -1025,30 +1083,47 @@ export class PostgresChallengeStore {
         }
         const available = Number(wallet.rows[0].available_balance);
         const locked = Number(wallet.rows[0].locked_balance);
-        if (available < amount) {
+        const { bonus, bonusLocked } =
+            BonusWalletService.walletBonus(wallet.rows[0]);
+        const split = BonusWalletService.splitForStake(
+            { cash: available, bonus }, amount);
+        if (!split.ok) {
             throw Object.assign(new Error("Insufficient funds."),
                 { code: "INSUFFICIENT_FUNDS" });
         }
-        const newAvailable = available - amount;
-        const newLocked = locked + amount;
+        const newAvailable = available - split.cashPart;
+        const newLocked = locked + split.cashPart;
+        const newBonus = bonus - split.bonusPart;
         await tx.query(
             `UPDATE wallets SET available_balance = $1,
-                locked_balance = $2, updated_at = NOW()
-             WHERE user_id = $3`,
-            [newAvailable, newLocked, userId]);
+                locked_balance = $2, bonus_balance = $3,
+                bonus_locked_balance = $4, updated_at = NOW()
+             WHERE user_id = $5`,
+            [newAvailable, newLocked, newBonus,
+                bonusLocked + split.bonusPart, userId]);
         await tx.query(
             `INSERT INTO wallet_transactions (
                 user_id, type, amount, balance_before, balance_after,
                 reference_id, description
              ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [userId, LEDGER_CHALLENGE_ENTRY, amount, available,
-                newAvailable, challengeId, "Challenge entry fee locked."]);
+            [userId, LEDGER_CHALLENGE_ENTRY, split.cashPart,
+                available, newAvailable, challengeId,
+                "Challenge entry fee locked."]);
+        if (split.bonusPart > 0) {
+            await BonusWalletService.insertBonusLedger(tx, {
+                userId, type: LEDGER_CHALLENGE_ENTRY,
+                amount: split.bonusPart, before: bonus,
+                after: newBonus, referenceId: challengeId,
+                description: "Challenge bonus stake locked." });
+        }
         const r = await tx.query(
             `INSERT INTO escrows (
                 match_id, tournament_id, challenge_id, user_id,
-                amount, status
-             ) VALUES (NULL, NULL, $1, $2, $3, 'LOCKED') RETURNING *`,
-            [challengeId, userId, amount]);
+                amount, cash_amount, bonus_amount, status
+             ) VALUES (NULL, NULL, $1, $2, $3, $4, $5, 'LOCKED')
+             RETURNING *`,
+            [challengeId, userId, amount, split.cashPart,
+                split.bonusPart]);
         // Affiliate tracking (plan §7, Wave 6): the entry fee
         // is the wager, recorded when it locks - creator at
         // create, joiner at join, champion's fresh fee at each
@@ -1070,23 +1145,30 @@ export class PostgresChallengeStore {
             referenceId: r.rows[0].id
         });
         return { id: r.rows[0].id, challengeId, userId, amount,
+            cashPart: split.cashPart, bonusPart: split.bonusPart,
             status: "LOCKED" };
     }
 
     async refundEscrow(tx, escrow) {
         if (escrow.status !== "LOCKED") return;
+        const parts = BonusWalletService.escrowParts(escrow);
         const wallet = await tx.query(
-            `SELECT available_balance, locked_balance FROM wallets
+            `SELECT available_balance, locked_balance,
+                    bonus_balance, bonus_locked_balance FROM wallets
              WHERE user_id = $1 FOR UPDATE`, [escrow.userId]);
         if (wallet.rows.length === 0) return;
         const available = Number(wallet.rows[0].available_balance);
         const locked = Number(wallet.rows[0].locked_balance);
+        const { bonus, bonusLocked } =
+            BonusWalletService.walletBonus(wallet.rows[0]);
         await tx.query(
             `UPDATE wallets SET available_balance = $1,
-                locked_balance = $2, updated_at = NOW()
-             WHERE user_id = $3`,
-            [available + escrow.amount, locked - escrow.amount,
-                escrow.userId]);
+                locked_balance = $2, bonus_balance = $3,
+                bonus_locked_balance = $4, updated_at = NOW()
+             WHERE user_id = $5`,
+            [available + parts.cashPart, locked - parts.cashPart,
+                bonus + parts.bonusPart,
+                bonusLocked - parts.bonusPart, escrow.userId]);
         await tx.query(
             `UPDATE escrows SET status = 'REFUNDED' WHERE id = $1`,
             [escrow.id]);
@@ -1095,9 +1177,18 @@ export class PostgresChallengeStore {
                 user_id, type, amount, balance_before, balance_after,
                 reference_id, description
              ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [escrow.userId, LEDGER_CHALLENGE_REFUND, escrow.amount,
-                available, available + escrow.amount,
+            [escrow.userId, LEDGER_CHALLENGE_REFUND, parts.cashPart,
+                available, available + parts.cashPart,
                 escrow.challengeId, "Challenge entry fee refunded."]);
+        if (parts.bonusPart > 0) {
+            await BonusWalletService.insertBonusLedger(tx, {
+                userId: escrow.userId, type: LEDGER_CHALLENGE_REFUND,
+                amount: parts.bonusPart, before: bonus,
+                after: bonus + parts.bonusPart,
+                referenceId: escrow.challengeId,
+                description:
+                    "Challenge bonus stake returned to bonus." });
+        }
     }
 
     async settleToWinner(tx, challengeId, winnerId, netPayout, streakBonus) {
@@ -1115,7 +1206,8 @@ export class PostgresChallengeStore {
         // unlocked (WalletLock B6 — a concurrent settlement could
         // otherwise read the winner's row between the two writes).
         const wallet = await tx.query(
-            `SELECT available_balance, locked_balance FROM wallets
+            `SELECT available_balance, locked_balance,
+                    bonus_balance, bonus_locked_balance FROM wallets
              WHERE user_id = $1 FOR UPDATE`, [winnerId]);
         if (wallet.rows.length === 0) {
             throw Object.assign(new Error("No wallet."),
@@ -1128,29 +1220,55 @@ export class PostgresChallengeStore {
             // Losers' locked balances drop by their fee; the
             // money reaches the winner once, below.
             if (e.user_id !== winnerId) {
+                const p = BonusWalletService.escrowParts(e);
                 await tx.query(
-                    `UPDATE wallets SET locked_balance =
-                        locked_balance - $2 WHERE user_id = $1`,
-                    [e.user_id, Number(e.amount)]);
+                    `UPDATE wallets SET
+                        locked_balance = locked_balance - $2,
+                        bonus_locked_balance =
+                            bonus_locked_balance - $3
+                     WHERE user_id = $1`,
+                    [e.user_id, p.cashPart, p.bonusPart]);
+                await BonusWalletService.consumeBonusGrants(
+                    tx, e.user_id, p.bonusPart);
             }
         }
         const available = Number(wallet.rows[0].available_balance);
         const lockedBal = Number(wallet.rows[0].locked_balance);
+        const { bonus, bonusLocked } =
+            BonusWalletService.walletBonus(wallet.rows[0]);
         const own = locked.rows.find((e) => e.user_id === winnerId);
-        const ownFee = own ? Number(own.amount) : 0;
-        const after = available + netPayout + streakBonus;
+        const ownParts = own
+            ? BonusWalletService.escrowParts(own)
+            : { cashPart: 0, bonusPart: 0 };
+        const credit = BonusWalletService.settlePayout(
+            ownParts, netPayout + streakBonus);
+        const after = available + credit.cashCredit;
+        const bonusAfter = bonus + credit.bonusCredit;
         await tx.query(
             `UPDATE wallets SET available_balance = $1,
-                locked_balance = $2, updated_at = NOW()
-             WHERE user_id = $3`,
-            [after, lockedBal - ownFee, winnerId]);
+                locked_balance = $2, bonus_balance = $3,
+                bonus_locked_balance = $4, updated_at = NOW()
+             WHERE user_id = $5`,
+            [after, lockedBal - ownParts.cashPart, bonusAfter,
+                bonusLocked - ownParts.bonusPart, winnerId]);
+        await BonusWalletService.consumeBonusGrants(
+            tx, winnerId, credit.consumedBonus);
         await tx.query(
             `INSERT INTO wallet_transactions (
                 user_id, type, amount, balance_before, balance_after,
                 reference_id, description
              ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [winnerId, LEDGER_CHALLENGE_WIN, netPayout, available,
-                after, challengeId, "Challenge win payout."]);
+            [winnerId, LEDGER_CHALLENGE_WIN, credit.cashCredit,
+                available, after, challengeId,
+                "Challenge win payout."]);
+        if (credit.bonusCredit > 0) {
+            await BonusWalletService.insertBonusLedger(tx, {
+                userId: winnerId, type: LEDGER_CHALLENGE_WIN,
+                amount: credit.bonusCredit, before: bonus,
+                after: bonusAfter, referenceId: challengeId,
+                description:
+                    "Challenge bonus stake returned to bonus." });
+        }
         if (streakBonus > 0) {
             await tx.query(
                 `INSERT INTO wallet_transactions (
@@ -2808,10 +2926,17 @@ export default class ChallengeService {
         let canDefend = challenge.entry_fee === 0;
         if (challenge.entry_fee > 0) {
             const holder = await this.store.getPlayer(tx, winner);
-            if (holder && holder.available >= challenge.entry_fee) {
-                await this.store.lockFee(tx, winner,
-                    challenge.entry_fee, challenge.id);
-                canDefend = true;
+            if (holder && holder.available +
+                    (holder.bonus || 0) >= challenge.entry_fee) {
+                try {
+                    await this.store.lockFee(tx, winner,
+                        challenge.entry_fee, challenge.id);
+                    canDefend = true;
+                } catch (error) {
+                    if (error.code !== "INSUFFICIENT_FUNDS") {
+                        throw error;
+                    }
+                }
             }
         }
         if (!canDefend) {

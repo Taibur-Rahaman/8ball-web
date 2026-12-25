@@ -470,12 +470,12 @@ check("A10 isAnyMoneyMovementEnabled() is false",
 // in its same position (files[32]); 009 is still absent.
 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-check("A11 eighty migrations, and 009 is still absent",
+check("A11 eighty-three migrations, and 009 is still absent",
     (() => {
         const files = fs
             .readdirSync(path.join(ROOT, "database/migrations"))
             .filter((f) => f.endsWith(".sql")).sort();
-        return files.length === 80 &&
+        return files.length === 83 &&
             files[32] === "033_deposit_disposition_subject.sql" &&
             !files.some((f) => f.startsWith("009"));
     })());
@@ -483,11 +483,11 @@ check("A11 eighty migrations, and 009 is still absent",
 // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
 
 // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-check("A12 a FRESH scratch database applied all eighty "
+check("A12 a FRESH scratch database applied all eighty-three "
     + "in order - the upgraded and fresh schemas agree",
     await count(
         `SELECT count(*)::int AS n FROM schema_migrations`)
-        === 80);
+        === 83);
 
 check("A13 and this fresh database holds NO real deposits",
     await count(`SELECT count(*)::int AS n FROM payment_events`)
@@ -2451,9 +2451,9 @@ section("M. Phase 10 - the database constraints");
     // CP258 itself still added no migration, which is the claim.
     // RE-BASELINED 2026-12-14 (platform config, decisions #6/#8): 056 added deliberately; count/highest re-pointed 55 -> 56, 009 still the only gap.
     // RE-BASELINED 2026-12-14 (deposit-window skins, decision #13): 057 added deliberately; count/highest re-pointed 56 -> 57, 009 still the only gap.
-    check("M10 CP258 added NO migration - eighty now",
+    check("M10 CP258 added NO migration - eighty-three now",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80);
+            .filter((f) => f.endsWith(".sql")).length === 83);
 }
 
 
@@ -2764,10 +2764,11 @@ check("O10 CP258 opened NO deposit credit path - it added no "
 // WithdrawalSchemaTest I2, which pins them by name). CP258
 // itself added none; the four above are later work, not
 // CP258's, and none of them opens a deposit credit path.
-check("O10b and no new payments module from CP258 - the four "
+// Step410: + MoneyRailsReconciliation + PayoutExecutionService.
+check("O10b and no new payments module from CP258 - the six "
     + "above thirty-two are later reviewed work",
     fs.readdirSync(path.join(ROOT, "server", "payments"))
-        .filter((f) => f.endsWith(".js")).length === 36);
+        .filter((f) => f.endsWith(".js")).length === 38);
 
 check("O11 CP258 opened NO payout submission path",
     (await import("../payments/PayoutProviderContract.js"))

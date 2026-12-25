@@ -494,7 +494,7 @@ section("A. Phase 0 - the CP262 baseline, re-measured");
     check("A2 migrations = 80, and this is the scratch "
         + "database, not production",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80 &&
+            .filter((f) => f.endsWith(".sql")).length === 83 &&
         String(scratch).startsWith("8ball_integration_") &&
         scratch !== "pool_platform");
 
@@ -3321,7 +3321,7 @@ section("R. Phase 19 - production fail-closed");
     check("R14 migrations = 80, and NO new persisted financial "
         + "state exists",
         fs.readdirSync(path.join(ROOT, "database/migrations"))
-            .filter((f) => f.endsWith(".sql")).length === 80 &&
+            .filter((f) => f.endsWith(".sql")).length === 83 &&
         await count(
             `SELECT count(*)::int AS n
              FROM information_schema.columns
