@@ -8,8 +8,9 @@
 // ---- IT DOES NOT REPLACE CP222 ----
 //
 // `EligibilityService.requireRealMoneyEligibility` is and
-// remains THE guard the four money routes call. CP249 adds no
-// fifth call site to any of them, because a boundary that
+// remains THE guard the money routes call (CP222's four, plus
+// challenge entry and shop purchase since the launch P0 fix).
+// CP249 adds no call site to any of them, because a boundary that
 // exists in two places is one that will eventually disagree
 // with itself, and the place it disagrees is the place money
 // moves.
@@ -101,11 +102,13 @@ const issue = (verdict) => {
 // MONEY ACTIONS
 // ============================================================
 //
-// The four CP222 already gates, plus the two it does not.
+// The six user-initiated actions already gated (CP222's four
+// plus CHALLENGE_ENTRY / SHOP_PURCHASE, launch P0), plus the
+// two platform-execution actions it does not.
 //
 // ---- THE TWO CP249 MEASURED AS UNGATED ----
 //
-// CP222 guards the four points a USER initiates. It does not
+// The guard covers the points a USER initiates. It does not
 // guard the two points the PLATFORM later acts on:
 //
 //   DEPOSIT_CREDIT      PaymentCreditProcessor, reached from
@@ -145,6 +148,9 @@ export const MONEY_ACTION = Object.freeze({
     WITHDRAWAL_CREATE: "WITHDRAWAL_CREATE",
     MATCH_ENTRY: "MATCH_ENTRY",
     TOURNAMENT_ENTRY: "TOURNAMENT_ENTRY",
+    // ---- gated since the launch P0 fix (Lane 8 F1/F2) ----
+    CHALLENGE_ENTRY: "CHALLENGE_ENTRY",
+    SHOP_PURCHASE: "SHOP_PURCHASE",
 
     // ---- named by CP249, ungated, currently unreachable ----
     DEPOSIT_CREDIT: "DEPOSIT_CREDIT",
@@ -155,12 +161,20 @@ export const MONEY_ACTION = Object.freeze({
 export const ALL_MONEY_ACTIONS = Object.freeze(
     Object.keys(MONEY_ACTION));
 
-/** The four CP222 already calls a guard for. */
+/**
+ * The actions a route/socket guard already calls
+ * requireRealMoneyEligibility for: CP222's original four plus
+ * CHALLENGE_ENTRY and SHOP_PURCHASE (launch P0, Lane 8 F1/F2).
+ * The export name is kept - suites and the execution gate read
+ * it as "user-initiated, guarded at request time".
+ */
 export const CP222_GATED_ACTIONS = Object.freeze([
     MONEY_ACTION.DEPOSIT_INTENT,
     MONEY_ACTION.WITHDRAWAL_CREATE,
     MONEY_ACTION.MATCH_ENTRY,
-    MONEY_ACTION.TOURNAMENT_ENTRY
+    MONEY_ACTION.TOURNAMENT_ENTRY,
+    MONEY_ACTION.CHALLENGE_ENTRY,
+    MONEY_ACTION.SHOP_PURCHASE
 ]);
 
 /**

@@ -15,6 +15,17 @@ import {
 } from "../compliance/EligibilityService.js";
 
 import { MONEY_ACTION } from "../compliance/ComplianceModel.js";
+import {
+    describeMoneyFees,
+    payoutRailEnabled,
+    sandboxComplianceBypass
+} from "../config/moneyRails.js";
+import {
+    evaluatePayoutPolicy,
+    PAYOUT_POLICY_DECISION
+} from "../providers/nowpayments-payout/policy.js";
+import { executeWithdrawal }
+    from "../payments/PayoutExecutionService.js";
 
 const router = express.Router();
 
@@ -144,8 +155,14 @@ router.post("/withdrawals", authenticate, requireSendCapability,
         //
         // `reasons` carries client-safe codes only - no screening
         // result, no provider, no reviewer, no PII.
-        const eligibility = await requireRealMoneyEligibility(
-            req.userId, MONEY_ACTION.WITHDRAWAL_CREATE);
+        // Step 406: triple-gated sandbox bypass (fake USDT,
+        // sandbox mode only). Live mode can never take it.
+        const sandboxBypass =
+            sandboxComplianceBypass(process.env, "payout");
+        const eligibility = sandboxBypass
+            ? { allowed: true, reasons: [] }
+            : await requireRealMoneyEligibility(
+                req.userId, MONEY_ACTION.WITHDRAWAL_CREATE);
 
         if (!eligibility.allowed) {
 
@@ -155,6 +172,29 @@ router.post("/withdrawals", authenticate, requireSendCapability,
                 reasons: eligibility.reasons
             });
 
+        }
+
+        // Step 406: when the payout rail is enabled, min/max
+        // policy is enforced BEFORE reserving, so a player is
+        // never locked into a withdrawal the rail would
+        // refuse. While OFF, behaviour is unchanged (manual
+        // review rail, no policy figures invented).
+        let policyDecision = null;
+        if (payoutRailEnabled(process.env)) {
+            const evaluation = evaluatePayoutPolicy(
+                req.body?.amount, process.env);
+            policyDecision = evaluation.decision;
+            if (evaluation.decision ===
+                PAYOUT_POLICY_DECISION.REJECTED) {
+                return res.status(400).json({
+                    success: false,
+                    error: evaluation.reason,
+                    minUnits: evaluation.minUnits,
+                    maxUnits: evaluation.maxUnits,
+                    fees: describeMoneyFees(
+                        process.env).payout
+                });
+            }
         }
 
         // req.userId FIRST and separately. The body never gets a
@@ -187,6 +227,43 @@ router.post("/withdrawals", authenticate, requireSendCapability,
 
         }
 
+        // Step 406: instant lane. At/below the threshold
+        // with the rail enabled, execution is attempted
+        // immediately (no approver). Above it, the
+        // withdrawal stays RESERVED for the admin
+        // approve-payout endpoint. A duplicate reserve never
+        // re-executes. Execution failure never un-reserves:
+        // the response names the resulting status honestly.
+        let payout = null;
+        if (!outcome.duplicate &&
+            payoutRailEnabled(process.env) &&
+            policyDecision ===
+                PAYOUT_POLICY_DECISION.INSTANT) {
+            try {
+                const executed = await executeWithdrawal({
+                    withdrawalId: outcome.withdrawal.id
+                });
+                payout = {
+                    status: executed.status ??
+                        outcome.withdrawal.status,
+                    outcome: executed.outcome ?? null,
+                    awaitingVerification:
+                        executed.awaitingVerification ===
+                            true
+                };
+                outcome.withdrawal.status = payout.status;
+            } catch (error) {
+                console.error(
+                    "[payments] instant payout failed:",
+                    error.message);
+                payout = {
+                    status: outcome.withdrawal.status,
+                    outcome: "UNKNOWN",
+                    awaitingVerification: false
+                };
+            }
+        }
+
         const body = {
             success: true,
             duplicate: outcome.duplicate === true,
@@ -194,7 +271,17 @@ router.post("/withdrawals", authenticate, requireSendCapability,
             amount: String(outcome.withdrawal.amount),
             currency: outcome.withdrawal.currency,
             status: outcome.withdrawal.status,
-            reservedAt: outcome.withdrawal.reserved_at
+            reservedAt: outcome.withdrawal.reserved_at,
+            // Honest figures only: policy decision + fee
+            // descriptor (no invented percentage).
+            ...(policyDecision
+                ? { payoutDecision: policyDecision }
+                : {}),
+            ...(payout ? { payout } : {}),
+            fees: describeMoneyFees(process.env).payout,
+            ...(sandboxBypass
+                ? { sandboxComplianceBypass: true }
+                : {})
         };
 
         // A repeat under the same key is success, not conflict.

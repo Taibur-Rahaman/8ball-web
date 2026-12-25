@@ -43,7 +43,9 @@ check("rewards board BUY SOON disabled while OFF",
     rewards.includes("!this.purchasesEnabled"));
 check("withdraw/limits SOON primaries disabled",
     withdraw.includes("submit.disabled = true") &&
-    limits.includes("breakStart.disabled = true"));
+    // Step410: self-exclusion break is wired only when the
+    // handler exists; disabled until wired/sending/sent.
+    limits.includes("breakStart.disabled = !breakWired ||"));
 check("unknown balance is USDT SOON, never em-dash USDT (Step396)",
     proto.includes("USDT \\u00b7 SOON") &&
     !proto.includes('"\\u2014 USDT"') &&

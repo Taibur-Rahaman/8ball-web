@@ -51,7 +51,13 @@ export const CAMERA_SETTINGS = Object.freeze({
         // Pool3D now anchors the fog to the camera's distance, so
         // standing off no longer dims the table.
         fov: 14,
-        distanceScale: 1.02,
+        // Step412: was 1.02 (2% spare). The HUD safe-area insets
+        // already equal the FinalMatch table rect (P free space
+        // 304x560, L 600x326), so the spare only shrank the
+        // board inside its slot (P dy+14.4 dh-28.8, L dx+15.2
+        // dw-30.4). Exact fit now; margin in GameplayCamera
+        // accounts for the timber exactly.
+        distanceScale: 1.0,
         followStrength: 0.0
     }
 

@@ -25,6 +25,13 @@ import {
     dispositionForDecision
 } from "./RefusalDisposition.js";
 
+import { SUPPORTED_DEPOSIT_NETWORKS }
+    from "../config/deposits.js";
+import {
+    effectiveDepositNetworks,
+    sandboxComplianceBypass
+} from "../config/moneyRails.js";
+
 // ============================================================
 // PAYMENT CREDIT PROCESSOR - RESOLVE, THEN MOVE THE MONEY
 // ============================================================
@@ -272,15 +279,15 @@ function refusalForStatus(status) {
 export async function creditPaymentEvent(event, client, {
     wallet = WalletService,
     hash = hashReference,
+    env = process.env,
 
-    // ---- CP218: THE ALLOWLIST, DEFAULTED TO THE REAL ONE ----
+    // ---- CP218 + Step 406: THE ALLOWLIST ----
     //
-    // `undefined` here means validateObservation resolves it to
-    // SUPPORTED_DEPOSIT_NETWORKS, which is empty. Every production
-    // caller - PaymentEventRecovery passes this function by
-    // reference and supplies no deps at all - therefore gets the
-    // empty allowlist and refuses every network.
-    //
+    // `undefined` here means the EFFECTIVE allowlist for this
+    // process (config/moneyRails.js): the sandbox env list in
+    // sandbox mode with the deposit enable flag, otherwise
+    // SUPPORTED_DEPOSIT_NETWORKS - which is empty, so every
+    // live production caller still refuses every network.
     // Present as a parameter only so the accounting suites can
     // exercise the ACCEPTANCE path against a network that is
     // allowed. A boundary that can only ever be observed refusing
@@ -309,6 +316,10 @@ export async function creditPaymentEvent(event, client, {
             .bind(DepositWindowRewardService),
     now = Date.now
 } = {}) {
+
+    const effectiveNetworks = networks ??
+        effectiveDepositNetworks(
+            env, SUPPORTED_DEPOSIT_NETWORKS);
 
     // ========================================================
     // CP218: THE OBSERVATION, BEFORE ANYTHING ELSE
@@ -349,7 +360,7 @@ export async function creditPaymentEvent(event, client, {
     // anything.
     const checked = validateObservation(
         observationFromEvent(event),
-        networks === undefined ? {} : { networks });
+        { networks: effectiveNetworks });
 
     if (!checked.valid) {
 
@@ -647,9 +658,28 @@ export async function creditPaymentEvent(event, client, {
     // state, not a refusal, and unknown must never become a
     // credit. It is allowed to propagate and become FAILED,
     // which is retryable.
-    const decision = await compliance({ event, intent });
+    // Step 406: the triple-gated sandbox bypass
+    // (config/moneyRails.js). Sandbox mode + deposit enable
+    // flag + bypass flag, all literal, or the CP250 gate
+    // below decides exactly as before. It cannot apply in
+    // live mode. A bypassed credit is logged by code so a
+    // sandbox credit is never mistaken for a compliance-
+    // permitted live credit in the evidence trail.
+    const sandboxBypass =
+        compliance === productionExecutionGate &&
+        sandboxComplianceBypass(env, "deposit");
 
-    if (!executionPermitted(decision)) {
+    const decision = sandboxBypass
+        ? null
+        : await compliance({ event, intent });
+
+    if (sandboxBypass) {
+        console.log(
+            "[payments] SANDBOX_COMPLIANCE_BYPASS credit " +
+            "attempt (fake sandbox USDT, test user only)");
+    }
+
+    if (!sandboxBypass && !executionPermitted(decision)) {
 
         // ---- CP254: A COMPLIANCE REFUSAL IS NOT A REJECTION ----
         //
@@ -745,6 +775,9 @@ export async function creditPaymentEvent(event, client, {
 
     }
 
+    // Step410: deposit credit is CASH-only (WalletService.credit
+    // writes available_balance + a CASH ledger row; the bonus
+    // account is never credited by a deposit).
     await wallet.credit(
         intent.user_id,
         amount,

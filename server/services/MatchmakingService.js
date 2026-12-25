@@ -4,6 +4,7 @@ import {
 
 import pool from "../config/database.js";
 import MatchService from "./MatchService.js";
+import BonusWalletService from "./BonusWalletService.js";
 import { isAutoMatchEnabled } from "./SkillPointService.js";
 import { readLevelTierConfig } from "./PlatformConfigService.js";
 import {
@@ -883,7 +884,8 @@ export default class MatchmakingService {
             // sequence.
             const escrowResult = await client.query(
                 `
-                SELECT id, user_id, amount, status
+                SELECT id, user_id, amount, cash_amount,
+                    bonus_amount, status
                 FROM escrows
                 WHERE match_id = $1
                 ORDER BY user_id ASC
@@ -904,11 +906,14 @@ export default class MatchmakingService {
                 }
 
                 const amount = Number(escrow.amount);
+                // Step414: refund each part to its OWN account.
+                const parts = BonusWalletService.escrowParts(escrow);
 
                 // ---- 4. wallet ----
                 const walletResult = await client.query(
                     `
-                    SELECT available_balance, locked_balance
+                    SELECT available_balance, locked_balance,
+                        bonus_balance, bonus_locked_balance
                     FROM wallets
                     WHERE user_id = $1
                     FOR UPDATE
@@ -928,12 +933,15 @@ export default class MatchmakingService {
 
                 const available = Number(wallet.available_balance);
                 const locked = Number(wallet.locked_balance);
+                const { bonus, bonusLocked } =
+                    BonusWalletService.walletBonus(wallet);
 
                 // An escrow whose funds are not actually locked
                 // means the ledger and the wallet disagree. Abort
                 // the whole transaction rather than paying out
                 // money that was never held.
-                if (locked < amount) {
+                if (locked < parts.cashPart ||
+                    bonusLocked < parts.bonusPart) {
 
                     throw new Error(
                         `Locked balance ${locked} is less than ` +
@@ -943,8 +951,10 @@ export default class MatchmakingService {
 
                 }
 
-                const newAvailable = available + amount;
-                const newLocked = locked - amount;
+                const newAvailable = available + parts.cashPart;
+                const newLocked = locked - parts.cashPart;
+                const newBonus = bonus + parts.bonusPart;
+                const newBonusLocked = bonusLocked - parts.bonusPart;
 
                 await client.query(
                     `
@@ -952,10 +962,13 @@ export default class MatchmakingService {
                     SET
                         available_balance = $1,
                         locked_balance = $2,
+                        bonus_balance = $3,
+                        bonus_locked_balance = $4,
                         updated_at = NOW()
-                    WHERE user_id = $3
+                    WHERE user_id = $5
                     `,
-                    [newAvailable, newLocked, escrow.user_id]
+                    [newAvailable, newLocked, newBonus,
+                        newBonusLocked, escrow.user_id]
                 );
 
                 // Fault injection point for the rollback test.
@@ -985,13 +998,27 @@ export default class MatchmakingService {
                     [
                         escrow.user_id,
                         LEDGER_MATCH_REFUND,
-                        amount,
+                        parts.cashPart,
                         available,
                         newAvailable,
                         matchId,
                         "Matchmaking cancelled; entry fee refunded."
                     ]
                 );
+
+                if (parts.bonusPart > 0) {
+                    await BonusWalletService.insertBonusLedger(
+                        client, {
+                            userId: escrow.user_id,
+                            type: LEDGER_MATCH_REFUND,
+                            amount: parts.bonusPart,
+                            before: bonus, after: newBonus,
+                            referenceId: matchId,
+                            description:
+                                "Matchmaking cancelled; bonus " +
+                                "stake returned to bonus."
+                        });
+                }
 
                 await client.query(
                     `

@@ -1,4 +1,5 @@
 import pool from "../config/database.js";
+import BonusWalletService from "./BonusWalletService.js";
 
 /**
  * The ledger type a confirmed payout writes. CP180.2.
@@ -29,7 +30,8 @@ const WITHDRAW_LEDGER_TYPE = "WITHDRAW";
  * WithdrawalService, because they name the same two outcomes and
  * a caller normalising between them should not have to translate.
  * They are restated rather than imported: WalletService imports
- * exactly one module (WalletCreditTransactionTest N1 pins that),
+ * no payment module (WalletCreditTransactionTest N1/N2 pin its
+ * imports: pool + BonusWalletService for the Step414 split),
  * and reaching into the payment layer from the money chokepoint
  * to obtain two strings would be a worse coupling than two lines.
  */
@@ -120,8 +122,12 @@ export default class WalletService {
     // =========================================================
 
     /**
-     * Credits available_balance and writes the matching ledger
-     * row, in ONE transaction.
+     * Credits available_balance (the CASH account) and writes
+     * the matching CASH ledger row, in ONE transaction.
+     * Step410 segregation: deposit credit lands here and ONLY
+     * here - bonus_balance/bonus_locked_balance are never
+     * touched by this method, so a deposit can never become
+     * bonus and bonus can never be credited as cash.
      *
      * ---- THE FIRST FIVE ARGUMENTS ARE UNCHANGED ----
      * Every existing caller passes positional arguments only and
@@ -289,9 +295,10 @@ export default class WalletService {
                     reference_id,
                     description,
                     provider,
-                    external_id
+                    external_id,
+                    account_type
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'CASH')
                 `,
                 [
                     userId,
@@ -503,7 +510,14 @@ export default class WalletService {
             const available =
                 Number(wallet.available_balance);
 
-            if (available < amount) {
+            // Step414: bonus-first split at lock (config in
+            // BonusWalletService); parts recorded on the escrow.
+            const { bonus: bonusBalance, bonusLocked } =
+                BonusWalletService.walletBonus(wallet);
+            const split = BonusWalletService.splitForStake(
+                { cash: available, bonus: bonusBalance }, amount);
+
+            if (!split.ok) {
 
                 throw new Error(
                     "Insufficient balance."
@@ -512,10 +526,12 @@ export default class WalletService {
             }
 
             const newAvailable =
-                available - amount;
+                available - split.cashPart;
 
             const newLocked =
-                Number(wallet.locked_balance) + amount;
+                Number(wallet.locked_balance) + split.cashPart;
+            const newBonusBalance = bonusBalance - split.bonusPart;
+            const newBonusLocked = bonusLocked + split.bonusPart;
 
             await client.query(
                 `
@@ -523,12 +539,16 @@ export default class WalletService {
                 SET
                     available_balance = $1,
                     locked_balance = $2,
+                    bonus_balance = $3,
+                    bonus_locked_balance = $4,
                     updated_at = NOW()
-                WHERE user_id = $3
+                WHERE user_id = $5
                 `,
                 [
                     newAvailable,
                     newLocked,
+                    newBonusBalance,
+                    newBonusLocked,
                     userId
                 ]
             );
@@ -539,14 +559,18 @@ export default class WalletService {
                     match_id,
                     user_id,
                     amount,
+                    cash_amount,
+                    bonus_amount,
                     status
                 )
-                VALUES ($1, $2, $3, 'LOCKED')
+                VALUES ($1, $2, $3, $4, $5, 'LOCKED')
                 `,
                 [
                     matchId,
                     userId,
-                    amount
+                    amount,
+                    split.cashPart,
+                    split.bonusPart
                 ]
             );
 
@@ -565,7 +589,7 @@ export default class WalletService {
                 `,
                 [
                     userId,
-                    -amount,
+                    -split.cashPart,
                     available,
                     newAvailable,
                     matchId,
@@ -573,11 +597,25 @@ export default class WalletService {
                 ]
             );
 
+            if (split.bonusPart > 0) {
+                await BonusWalletService.insertBonusLedger(client, {
+                    userId, type: "MATCH_ENTRY",
+                    amount: -split.bonusPart,
+                    before: bonusBalance, after: newBonusBalance,
+                    referenceId: matchId,
+                    description: "Match bonus stake locked."
+                });
+            }
+
             await client.query("COMMIT");
 
             return {
                 availableBalance: newAvailable,
-                lockedBalance: newLocked
+                lockedBalance: newLocked,
+                bonusBalance: newBonusBalance,
+                bonusLockedBalance: newBonusLocked,
+                cashPart: split.cashPart,
+                bonusPart: split.bonusPart
             };
 
         } catch (error) {

@@ -302,7 +302,10 @@ section("A12-A18. jurisdiction and geolocation");
             const routes = [
                 "server/routes/paymentIntents.routes.js",
                 "server/routes/withdrawals.routes.js",
-                "server/routes/tournament.routes.js"
+                "server/routes/tournament.routes.js",
+                "server/routes/challenge.routes.js",
+                "server/routes/cues.routes.js",
+                "server/routes/rewards.routes.js"
             ].map((f) => executable(read(f))).join("\n");
 
             return !/body\.(country|jurisdiction|region|geo|latitude|longitude|isAdult|dob|dateOfBirth|kycStatus|amlStatus|sanctions)\b/
@@ -404,7 +407,16 @@ section("A34-A42. the money boundary");
             "server/routes/tournament.routes.js",
             "TOURNAMENT_ENTRY"],
         ["A36/A38 match entry (socket)",
-            "server/server.js", "MATCH_ENTRY"]
+            "server/server.js", "MATCH_ENTRY"],
+        // Launch P0 (Lane 8 F1/F2): paid challenges escrow and
+        // USDT shop purchases debit the same wallet.
+        ["A43 challenge entry",
+            "server/routes/challenge.routes.js",
+            "CHALLENGE_ENTRY"],
+        ["A44 cue purchase",
+            "server/routes/cues.routes.js", "SHOP_PURCHASE"],
+        ["A45 board purchase",
+            "server/routes/rewards.routes.js", "SHOP_PURCHASE"]
     ];
 
     // ---- CP222.1: CALL, BRANCH AND REFUSAL - NOT JUST A CALL ----
@@ -447,7 +459,7 @@ section("A34-A42. the money boundary");
         })(),
         "the mutation that survived the first version");
 
-    check("A41 the boundary is the SAME module in all four",
+    check("A41 the boundary is the SAME module in all seven",
         GUARDED.every(([, file]) =>
             /compliance\/EligibilityService\.js/
                 .test(read(file))),
@@ -458,7 +470,10 @@ section("A34-A42. the money boundary");
             const http = [
                 "server/routes/paymentIntents.routes.js",
                 "server/routes/withdrawals.routes.js",
-                "server/routes/tournament.routes.js"
+                "server/routes/tournament.routes.js",
+                "server/routes/challenge.routes.js",
+                "server/routes/cues.routes.js",
+                "server/routes/rewards.routes.js"
             ].map((f) => executable(read(f))).join("\n");
 
             const sock = executable(read("server/server.js"));
@@ -470,9 +485,10 @@ section("A34-A42. the money boundary");
                     /requireRealMoneyEligibility\(\s*([\w.]+)/g)
             ].map((m) => m[1]);
 
-            // Five since the lobby's 4X/8X/16X quick-join route
-            // (tournament.routes.js) - also req.userId.
-            return calls.length === 5 &&
+            // Ten: deposit, withdrawal, tournament x2,
+            // challenge create/join/rematch, cue + board
+            // purchase, and the matchmaking socket.
+            return calls.length === 10 &&
                 calls.every((a) =>
                     a === "req.userId" || a === "userId");
         })(),
@@ -670,16 +686,19 @@ section("M. the money-action matrix - CP222.1 Phase 4");
 // Withdrawal creation | YES                 | DENIED
 // Tournament entry    | YES                 | DENIED
 // Paid matchmaking    | YES                 | DENIED
+// Paid challenge      | YES                 | DENIED
+// USDT shop purchase  | YES                 | DENIED
 // Payout submission   | YES                 | DENIED (no rail)
 //
 // Payout submission has no code path at all - CP219 established
 // that nothing in this repository submits a payout - so it is
 // denied by the absence of a provider as well as by this gate.
 {
-    check("M1 the matrix names exactly the four current actions",
-        Object.keys(MONEY_ACTION).length === 4 &&
+    check("M1 the matrix names exactly the six current actions",
+        Object.keys(MONEY_ACTION).length === 6 &&
         ["DEPOSIT_INTENT", "WITHDRAWAL_CREATE",
-            "MATCH_ENTRY", "TOURNAMENT_ENTRY"]
+            "MATCH_ENTRY", "TOURNAMENT_ENTRY",
+            "CHALLENGE_ENTRY", "SHOP_PURCHASE"]
             .every((a) => a in MONEY_ACTION),
         Object.keys(MONEY_ACTION).join(","));
 
@@ -695,7 +714,7 @@ section("M. the money-action matrix - CP222.1 Phase 4");
             }
             return true;
         })(),
-        "one reason, one posture, four actions");
+        "one reason, one posture, six actions");
 
     check("M3 payout submission is denied by absence as well",
         (() => {

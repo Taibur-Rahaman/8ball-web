@@ -174,7 +174,15 @@ export const MONEY_ACTION = Object.freeze({
     DEPOSIT_INTENT: "DEPOSIT_INTENT",
     WITHDRAWAL_CREATE: "WITHDRAWAL_CREATE",
     MATCH_ENTRY: "MATCH_ENTRY",
-    TOURNAMENT_ENTRY: "TOURNAMENT_ENTRY"
+    TOURNAMENT_ENTRY: "TOURNAMENT_ENTRY",
+    // Launch P0 (Lane 8 F1/F2, 2026-12-25): a paid challenge
+    // escrows the same USDT as a paid match, and a shop purchase
+    // debits the same wallet. Both were reachable with no gate
+    // while every action above refused. Named here so neither
+    // can skip the boundary; 0-fee challenges and promo/coins
+    // purchases never call it.
+    CHALLENGE_ENTRY: "CHALLENGE_ENTRY",
+    SHOP_PURCHASE: "SHOP_PURCHASE"
 });
 
 

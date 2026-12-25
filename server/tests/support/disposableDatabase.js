@@ -482,7 +482,9 @@ export const SEVERED_CONNECTION = Object.freeze({
     DB_PORT: "1",
     DB_NAME: "8ball_application_database_severed",
     DB_USER: "application_database_severed",
-    DB_PASSWORD: "application_database_severed"
+    DB_PASSWORD: "application_database_severed",
+    DB_POOL_CONNECT_TIMEOUT_MS: "10000",
+    DB_POOL_IDLE_TIMEOUT_MS: "30000"
 });
 
 /** The message every refusal carries, so callers can match it. */

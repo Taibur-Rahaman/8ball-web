@@ -783,13 +783,72 @@ export class SplashOverlay {
         const bar = el("div", "mp-splash__bar");
         bar.setAttribute?.("aria-hidden", "true");
         bar.appendChild(el("i", "mp-splash__bar-fill"));
+        this.connectEl = connect;
+        this.barEl = bar;
+        // Step412 FinalOffline: dedicated offline state on the
+        // splash - "Can't reach the table server" + TRY AGAIN
+        // 180x46 lime, 18+ footer stays. Hidden until offline.
+        this.offlineEl = el("div", "mp-splash__offline",
+            "Can't reach the table server");
+        this.offlineEl.setAttribute?.("role", "alert");
+        this.offlineEl.style.display = "none";
+        this.retryEl = el("button", "mp-splash__retry",
+            "TRY AGAIN");
+        this.retryEl.setAttribute?.("type", "button");
+        this.retryEl.style.display = "none";
+        this.onRetry = typeof options.onRetry === "function"
+            ? options.onRetry : null;
+        this.retryEl.addEventListener?.("click", () => {
+            if (this.onRetry) this.onRetry();
+            else if (typeof location !== "undefined" &&
+                location.reload) location.reload();
+        });
         this.element.append(
             el("div", "mp-splash__tag", "COMPETITIVE POOL"),
             bar,
             connect,
+            this.offlineEl,
+            this.retryEl,
             el("div", "mp-splash__legal",
                 "18+ only. Real-money play. Set limits " +
                 "any time in Settings."));
+        // Follow the browser's own online/offline signal while
+        // the splash is up; listeners removed on hide().
+        this.win = options.window ||
+            (typeof window !== "undefined" ? window : null);
+        this._onOffline = () => this.showOffline();
+        this._onOnline = () => this.hideOffline();
+        if (this.win && this.win.addEventListener) {
+            this.win.addEventListener("offline", this._onOffline);
+            this.win.addEventListener("online", this._onOnline);
+            if (this.win.navigator &&
+                this.win.navigator.onLine === false) {
+                this.showOffline();
+            }
+        }
+    }
+
+    /** FinalOffline state: swap progress for the retry. */
+    showOffline() {
+        if (!this.element) return false;
+        this.offline = true;
+        this.element.classList?.add("mp-splash--offline");
+        if (this.barEl) this.barEl.style.display = "none";
+        if (this.connectEl) this.connectEl.style.display = "none";
+        if (this.offlineEl) this.offlineEl.style.display = "";
+        if (this.retryEl) this.retryEl.style.display = "";
+        return true;
+    }
+
+    hideOffline() {
+        if (!this.element || !this.offline) return false;
+        this.offline = false;
+        this.element.classList?.remove("mp-splash--offline");
+        if (this.barEl) this.barEl.style.display = "";
+        if (this.connectEl) this.connectEl.style.display = "";
+        if (this.offlineEl) this.offlineEl.style.display = "none";
+        if (this.retryEl) this.retryEl.style.display = "none";
+        return true;
     }
 
     mount(parent) {
@@ -804,6 +863,10 @@ export class SplashOverlay {
     hide() {
         if (!this.element || !this.visible) return false;
         this.visible = false;
+        if (this.win && this.win.removeEventListener) {
+            this.win.removeEventListener("offline", this._onOffline);
+            this.win.removeEventListener("online", this._onOnline);
+        }
         if (this.element.classList) {
             this.element.classList.add("mp-splash--hide");
         }

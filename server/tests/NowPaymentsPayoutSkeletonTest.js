@@ -64,7 +64,13 @@ const ADMIN = "33333333-3333-4333-8333-333333333333";
 const DEST = "44444444-4444-4444-8444-444444444444";
 const FIXTURE_ADDRESS = "T" + "A".repeat(33);
 
+// Step 406: the provider now also requires the enable flag
+// + explicit mode. Fixture values only; fetch is mocked and
+// no socket ever opens. Live mode here only pins the base
+// URL shape the mocked handler asserts.
 const ENV = Object.freeze({
+    NOWPAYMENTS_PAYOUT_ENABLED: "true",
+    NOWPAYMENTS_ENV: "live",
     NOWPAYMENTS_API_KEY: "fixture-api-key-not-real",
     NOWPAYMENTS_PAYOUT_EMAIL: "fixture@example.invalid",
     NOWPAYMENTS_PAYOUT_PASSWORD: "fixture-password-not-real",
@@ -276,6 +282,8 @@ section("D. submit gates: zero fetch while closed");
 {
     const { calls, fetchImpl } = mockFetch(happyHandler);
     const provider = makeProvider({ fetchImpl, env: {
+        NOWPAYMENTS_PAYOUT_ENABLED: "true",
+        NOWPAYMENTS_ENV: "live",
         NOWPAYMENTS_PAYOUT_INSTANT_THRESHOLD_USDT: "50",
         NOWPAYMENTS_PAYOUT_MAX_USDT: "1000"
     } });
@@ -324,14 +332,30 @@ section("D. submit gates: zero fetch while closed");
         calls.length === 0, String(code));
 }
 
+{
+    // Step 406: flag OFF refuses even with credentials +
+    // injected allowlist, zero fetch.
+    const { calls, fetchImpl } = mockFetch(happyHandler);
+    const provider = makeProvider({
+        fetchImpl,
+        env: { ...ENV, NOWPAYMENTS_PAYOUT_ENABLED: "" }
+    });
+    const code = await refusalCode(
+        provider.submit(request(10_000_000)));
+    check("D7 enable flag OFF refuses, zero fetch",
+        code.startsWith(PAYOUT_PROVIDER_ERROR.DISABLED) &&
+        calls.length === 0 &&
+        provider.implemented === false, String(code));
+}
+
 // ============================================================
 section("E. submit happy path (mocked fetch)");
 
 {
     const { calls, fetchImpl } = mockFetch(happyHandler);
     const provider = makeProvider({ fetchImpl });
-    check("E0 provider presents the contract shape, not implemented",
-        implementsContract(provider) && provider.implemented === false);
+    check("E0 provider presents the contract shape; implemented only with every gate set",
+        implementsContract(provider) && provider.implemented === true);
 
     const result = await provider.submit(request(10_500_000));
     check("E1 accepted -> SUBMITTED (never PAID), contract-valid",

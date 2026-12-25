@@ -223,8 +223,11 @@ try {
     // The guard's intent stands: no money-moving SERVICE.
     check("G2 and imports no wallet, escrow, settlement or payout service",
         !/WalletService|EscrowService|MatchSettlementService|WithdrawalService|PaymentCreditProcessor|WithdrawalSettlement|PayoutRecovery/.test(src) &&
-        /SUPPORTED_DEPOSIT_NETWORKS\.length > 0/.test(src) &&
-        /SUPPORTED_PAYOUT_NETWORKS\.length > 0/.test(src));
+        // Step410: posture derived via describeMoneyRailsPosture
+        // with the live (empty) allowlists passed in.
+        /describeMoneyRailsPosture\(process\.env/.test(src) &&
+        /liveDepositNetworks: SUPPORTED_DEPOSIT_NETWORKS/.test(src) &&
+        /livePayoutNetworks: SUPPORTED_PAYOUT_NETWORKS/.test(src));
     check("G3 every route is behind authenticate",
         /router\.use\(authenticate\);[\s\S]*router\.get\("\/activity"/.test(src));
     const serverSrc = read("server/server.js");

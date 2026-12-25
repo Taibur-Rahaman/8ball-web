@@ -1,5 +1,6 @@
 import pool from "../config/database.js";
 import WalletService from "./WalletService.js";
+import BonusWalletService from "./BonusWalletService.js";
 
 export default class MatchService {
 
@@ -336,7 +337,18 @@ static async joinPaidMatch(
                 wallet.locked_balance
             );
 
-        if (availableBalance < entryFee) {
+        // Step414: split the stake cash/bonus at lock
+        // (bonus-first by default; see BonusWalletService).
+        // Cash part: available -> locked. Bonus part:
+        // bonus_balance -> bonus_locked_balance. Bonus can
+        // stake a match but can never become withdrawable.
+        const { bonus: bonusBalance, bonusLocked } =
+            BonusWalletService.walletBonus(wallet);
+        const split = BonusWalletService.splitForStake(
+            { cash: availableBalance, bonus: bonusBalance },
+            entryFee);
+
+        if (!split.ok) {
 
             // Stable code for the socket catch's allowlist:
             // the player is told the balance is short, not
@@ -347,15 +359,14 @@ static async joinPaidMatch(
 
         }
 
-        // -------------------------------------------------
-        // Move funds from available → locked
-        // -------------------------------------------------
-
         const newAvailableBalance =
-            availableBalance - entryFee;
+            availableBalance - split.cashPart;
 
         const newLockedBalance =
-            lockedBalance + entryFee;
+            lockedBalance + split.cashPart;
+
+        const newBonusBalance = bonusBalance - split.bonusPart;
+        const newBonusLocked = bonusLocked + split.bonusPart;
 
         await client.query(
             `
@@ -363,12 +374,16 @@ static async joinPaidMatch(
             SET
                 available_balance = $1,
                 locked_balance = $2,
+                bonus_balance = $3,
+                bonus_locked_balance = $4,
                 updated_at = NOW()
-            WHERE user_id = $3
+            WHERE user_id = $5
             `,
             [
                 newAvailableBalance,
                 newLockedBalance,
+                newBonusBalance,
+                newBonusLocked,
                 userId
             ]
         );
@@ -384,12 +399,16 @@ static async joinPaidMatch(
                     match_id,
                     user_id,
                     amount,
+                    cash_amount,
+                    bonus_amount,
                     status
                 )
                 VALUES (
                     $1,
                     $2,
                     $3,
+                    $4,
+                    $5,
                     'LOCKED'
                 )
                 RETURNING *
@@ -397,7 +416,9 @@ static async joinPaidMatch(
                 [
                     matchId,
                     userId,
-                    entryFee
+                    entryFee,
+                    split.cashPart,
+                    split.bonusPart
                 ]
             );
 
@@ -477,13 +498,23 @@ static async joinPaidMatch(
             `,
             [
                 userId,
-                entryFee,
+                split.cashPart,
                 availableBalance,
                 newAvailableBalance,
                 matchId,
                 "Paid match entry fee locked."
             ]
         );
+
+        if (split.bonusPart > 0) {
+            await BonusWalletService.insertBonusLedger(client, {
+                userId, type: "MATCH_ENTRY",
+                amount: split.bonusPart,
+                before: bonusBalance, after: newBonusBalance,
+                referenceId: matchId,
+                description: "Paid match bonus stake locked."
+            });
+        }
 
         if (ownsTransaction) {
             await client.query("COMMIT");
@@ -495,6 +526,10 @@ static async joinPaidMatch(
             escrow: escrowResult.rows[0],
             availableBalance: newAvailableBalance,
             lockedBalance: newLockedBalance,
+            bonusBalance: newBonusBalance,
+            bonusLockedBalance: newBonusLocked,
+            cashPart: split.cashPart,
+            bonusPart: split.bonusPart,
             potAmount: newPot
         };
 

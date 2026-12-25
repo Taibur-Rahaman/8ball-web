@@ -256,21 +256,25 @@ try {
             .map((f) => executable(read(f))).join("\n");
 
         // Step 369: the NOWPayments payout skeleton
-        // (server/providers/nowpayments-payout/) calls the
-        // contract builders internally, but NOTHING in
-        // production imports it - it is unreachable code with an
-        // empty allowlist, not a wired sender. The wired-scan
-        // below therefore excludes that one module, and E2b
-        // pins the unreachability that makes the exclusion
-        // sound: the day anything imports the skeleton, E2b
-        // fails and this section must be re-baselined.
+        // (server/providers/nowpayments-payout/) was unreachable.
+        // Step 406 wired it behind the OFF payout flag + empty
+        // live allowlist: payoutProvider resolves it only when
+        // the switchboard says so, PayoutExecutionService is
+        // the single submit caller (E4), and two routes read
+        // the policy for display/pre-checks. The wired-scan
+        // below still excludes the skeleton module itself (its
+        // internal contract-builder calls are not production
+        // callers), and E2b pins the exact importer census on
+        // RAW source - executable() strips imports, which is
+        // how the old E2b stayed green after wiring.
         const SKELETON = "server/providers/nowpayments-payout/";
         const reachableSources = prodFiles
             .filter((f) => !f.startsWith(SKELETON))
             .map((f) => executable(read(f))).join("\n");
         const skeletonImporters = prodFiles.filter((f) =>
             !f.startsWith(SKELETON) &&
-            /nowpayments-payout/.test(executable(read(f))));
+            /from\s+["'][^"']*nowpayments-payout\//.test(read(f)))
+            .sort();
 
         check("E0-CONTROL a real production corpus was read",
             sources.length > 100000 &&
@@ -325,9 +329,15 @@ try {
             "recorded so the day this flips, the diff says which "
             + "way - the CP218 pattern");
 
-        check("E2b the Step 369 payout skeleton is unreachable - "
-            + "no production module imports it",
-            skeletonImporters.length === 0,
+        check("E2b Step 406 importer census: exactly the gated "
+            + "resolver, the single executor and two policy "
+            + "readers import the payout module",
+            JSON.stringify(skeletonImporters) === JSON.stringify([
+                "server/payments/PayoutExecutionService.js",
+                "server/payments/payoutProvider.js",
+                "server/routes/lobby.routes.js",
+                "server/routes/withdrawals.routes.js"
+            ]),
             `importers: ${skeletonImporters.join(", ")}`);
 
         check("E5 reapPayouts IS wired now - CP221",
@@ -358,10 +368,20 @@ try {
                 "server/server.js"))),
             "and E5-E7 prove why that is safe");
 
-        check("E4 nothing in production calls provider.submit()",
-            !/\bprovider\.submit\s*\(/.test(sources) &&
-            !/\brail\.submit\s*\(/.test(sources),
-            "a payout is never sent, by any path");
+        check("E4 exactly one gated submit caller (Step 406)",
+            // Step 406 wired PayoutExecutionService as the
+            // single submit path, behind the payout flag +
+            // policy + self-approval ban. MoneyRailsWiringTest
+            // E9-E15 proves the behaviour; here the census:
+            // one rail.submit call site, in that file, and
+            // the flag gate named beside it.
+            (sources.match(/\brail\.submit\s*\(/g) || [])
+                .length === 1 &&
+            /payoutRailEnabled/.test(executable(read(
+                "server/payments/PayoutExecutionService.js"))) &&
+            /authorizePayout/.test(executable(read(
+                "server/payments/PayoutExecutionService.js"))),
+            "a payout is sent by one gated path, or not at all");
 
         check("E4-CONTROL the scanner would see one if it existed",
             /\bprovider\.submit\s*\(/.test("await provider.submit(r)"),

@@ -33,11 +33,20 @@ import {
     isSupportedNetwork,
     SUPPORTED_DEPOSIT_NETWORKS
 } from "../config/deposits.js";
+import {
+    depositLimits,
+    depositRailEnabled,
+    effectiveDepositNetworks
+} from "../config/moneyRails.js";
 
 export const RAIL_ERROR = Object.freeze({
     PROVIDER_REFUSED: "PROVIDER_REFUSED",
     PROVIDER_INDETERMINATE: "PROVIDER_INDETERMINATE",
-    NETWORK_UNSUPPORTED: "NETWORK_UNSUPPORTED"
+    NETWORK_UNSUPPORTED: "NETWORK_UNSUPPORTED",
+    // Step 406: the configured deposit ceiling. Refused
+    // before any intent row exists, like the network gate.
+    AMOUNT_TOO_LARGE: "DEPOSIT_AMOUNT_TOO_LARGE",
+    MAX_NOT_CONFIGURED: "DEPOSIT_MAX_NOT_CONFIGURED"
 });
 
 export async function openDeposit(userId, request, options = {}) {
@@ -58,7 +67,12 @@ export async function openDeposit(userId, request, options = {}) {
     // chain or a live provider. The list is checked here AND
     // handed to the provider call, so the two gates cannot
     // disagree about which networks are open.
-    const networks = options.networks ?? SUPPORTED_DEPOSIT_NETWORKS;
+    // Step 406: the default allowlist is the EFFECTIVE one -
+    // the sandbox env list in sandbox mode with the enable
+    // flag, otherwise the (empty) live source allowlist.
+    // Tests still inject their own list through options.
+    const networks = options.networks ??
+        effectiveDepositNetworks(env, SUPPORTED_DEPOSIT_NETWORKS);
 
     const network = typeof request?.network === "string" &&
         request.network.trim() !== ""
@@ -67,6 +81,33 @@ export async function openDeposit(userId, request, options = {}) {
 
     if (!network || !isSupportedNetwork(network, networks)) {
         return { success: false, reason: RAIL_ERROR.NETWORK_UNSUPPORTED };
+    }
+
+    // Step 406: deposit ceiling, fail-closed. Only when the
+    // rail is enabled in this process (sandbox or live): an
+    // enabled rail with no configured maximum opens nothing,
+    // and an amount above the maximum is refused BEFORE the
+    // intent row exists. The minimum stays where it was -
+    // checkDepositMinimum inside the provider client, before
+    // any socket. Injected-network test calls with the rail
+    // disabled keep their previous behaviour exactly.
+    if (depositRailEnabled(env) && options.networks === undefined) {
+        const limits = depositLimits(env);
+        if (!limits.maxConfigured) {
+            return {
+                success: false,
+                reason: RAIL_ERROR.MAX_NOT_CONFIGURED
+            };
+        }
+        const amount = request?.amount;
+        if (Number.isSafeInteger(amount) &&
+            amount > limits.maxUnits) {
+            return {
+                success: false,
+                reason: RAIL_ERROR.AMOUNT_TOO_LARGE,
+                maxUnits: limits.maxUnits
+            };
+        }
     }
 
     const intentOutcome = await createIntent(userId, request, {
@@ -83,7 +124,13 @@ export async function openDeposit(userId, request, options = {}) {
         network,
         amountUnits: Number(intent.amount),
         orderId: reference
-    }, { env, networks });
+    }, {
+        env,
+        networks,
+        ...(options.fetchImpl
+            ? { fetchImpl: options.fetchImpl }
+            : {})
+    });
 
     if (provider.outcome === CREATE_OUTCOME.CREATED) {
 

@@ -382,8 +382,7 @@ section("I. labels, SHOW/HIDE and the 18+ box");
     check("I3 the 18+ box is a checkbox, unticked to begin with, and says so",
         view.regAgeInput.type === "checkbox" && view.regAgeInput.checked !== true &&
         ageText(view.regFields.age.wrap.children[0])
-            .includes("I\u2019m 18 or older, playing for real money " +
-                "is legal where I live, and I accept the " +
+            .includes("I\u2019m 18 or older and I accept the " +
                 "Terms and Privacy Policy."));
 
     const eye = view.showPasswordButton;

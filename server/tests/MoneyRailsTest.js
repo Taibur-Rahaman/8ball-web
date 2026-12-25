@@ -49,17 +49,25 @@ try {
     check("public: 200 without a token", res.status === 200,
         String(res.status));
     // 2026-12-17 run43 re-baseline: Wave24-C adds
-    // demoTopupEnabled (DEMO gateway posture only; real
-    // deposits stay governed by the empty allowlist). Shape is
-    // still exact: success + three booleans, nothing else.
-    check("exact shape: success + three booleans, nothing else",
+    // demoTopupEnabled. Step 406 re-baseline: honest rail
+    // facts for the wallet UI - sandbox boolean, policy
+    // min/max/threshold amounts, fee descriptor (no invented
+    // percentage). Shape is still exact and still carries no
+    // network names, provider or secret.
+    check("exact shape: booleans + limits + fees, nothing else",
         body !== null &&
         Object.keys(body).sort().join(",") ===
-            "demoTopupEnabled,depositsEnabled,payoutsEnabled,success" &&
+            "demoTopupEnabled,depositMaxUnits,depositMinUnits," +
+            "depositsEnabled,fees,payoutInstantThresholdUnits," +
+            "payoutMaxUnits,payoutMinUnits,payoutsEnabled," +
+            "sandbox,success" &&
         body.success === true &&
         typeof body.depositsEnabled === "boolean" &&
         typeof body.payoutsEnabled === "boolean" &&
-        typeof body.demoTopupEnabled === "boolean",
+        typeof body.demoTopupEnabled === "boolean" &&
+        body.sandbox === false &&
+        body.fees.deposit.feeKnown === false &&
+        !JSON.stringify(body).includes("%"),
         JSON.stringify(body));
     check("depositsEnabled is the deposit allowlist, derived",
         body.depositsEnabled ===

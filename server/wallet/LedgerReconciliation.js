@@ -265,7 +265,9 @@ export async function reconcileWallets({
         SELECT
             user_id,
             available_balance,
-            locked_balance
+            locked_balance,
+            bonus_balance,
+            bonus_locked_balance
         FROM wallets
         WHERE ($1::uuid IS NULL OR user_id = $1::uuid)
         ORDER BY user_id
@@ -291,6 +293,7 @@ export async function reconcileWallets({
             amount,
             balance_before,
             balance_after,
+            account_type,
             created_at
         FROM wallet_transactions
         WHERE user_id = ANY($1::uuid[])
@@ -311,7 +314,16 @@ export async function reconcileWallets({
         `
         SELECT
             user_id,
-            SUM(amount - released_amount) AS outstanding
+            -- Step414: locked_balance holds only the CASH part
+            -- (released consumes bonus first, so cash released
+            -- is whatever released_amount exceeds bonus_amount);
+            -- bonus_locked_balance holds the bonus remainder.
+            SUM(COALESCE(cash_amount, amount - bonus_amount)
+                - GREATEST(0, released_amount - bonus_amount))
+                AS outstanding,
+            SUM(bonus_amount
+                - LEAST(released_amount, bonus_amount))
+                AS bonus_outstanding
         FROM escrows
         WHERE user_id = ANY($1::uuid[])
         AND status = 'LOCKED'
@@ -388,6 +400,13 @@ export async function reconcileWallets({
         ])
     );
 
+    const bonusEscrowByUser = new Map(
+        escrows.rows.map((row) => [
+            row.user_id,
+            big(row.bonus_outstanding)
+        ])
+    );
+
     const reservedByUser = new Map(
         reserved.rows.map((row) => [
             row.user_id,
@@ -407,6 +426,15 @@ export async function reconcileWallets({
 
         const available = big(wallet.available_balance);
         const locked = big(wallet.locked_balance);
+        const bonusAvailable = big(wallet.bonus_balance);
+        const bonusLocked = big(wallet.bonus_locked_balance);
+        // Step414: two ledger chains. CASH rows track
+        // available_balance, BONUS rows track bonus_balance;
+        // interleaving them would break both chains.
+        const cashRows = rows.filter(
+            (r) => (r.account_type || "CASH") !== "BONUS");
+        const bonusRows = rows.filter(
+            (r) => r.account_type === "BONUS");
 
         let clean = true;
 
@@ -462,10 +490,11 @@ export async function reconcileWallets({
         // ---------------------------------------------------
         // Chain continuity
         // ---------------------------------------------------
-        for (let i = 1; i < rows.length; i += 1) {
+        for (const chain of [cashRows, bonusRows]) {
+        for (let i = 1; i < chain.length; i += 1) {
 
-            const previousAfter = big(rows[i - 1].balance_after);
-            const thisBefore = big(rows[i].balance_before);
+            const previousAfter = big(chain[i - 1].balance_after);
+            const thisBefore = big(chain[i].balance_before);
 
             if (previousAfter !== thisBefore) {
 
@@ -474,7 +503,7 @@ export async function reconcileWallets({
                 discrepancies.push({
                     userId: uid,
                     code: CODE.LEDGER_CHAIN_BREAK,
-                    type: rows[i].type,
+                    type: chain[i].type,
                     expected: previousAfter.toString(),
                     actual: thisBefore.toString(),
                     delta: (thisBefore - previousAfter).toString(),
@@ -486,8 +515,8 @@ export async function reconcileWallets({
             }
 
             if (
-                rows[i].created_at.getTime() ===
-                rows[i - 1].created_at.getTime()
+                chain[i].created_at.getTime() ===
+                chain[i - 1].created_at.getTime()
             ) {
 
                 notes.push({
@@ -500,6 +529,7 @@ export async function reconcileWallets({
 
             }
 
+        }
         }
 
         // ---- ONE TERM, READ ONCE, USED BY BOTH CHECKS ----
@@ -516,7 +546,7 @@ export async function reconcileWallets({
         // ---------------------------------------------------
         // Available balance against the ledger head
         // ---------------------------------------------------
-        if (rows.length === 0) {
+        if (cashRows.length === 0) {
 
             // Not a discrepancy. A funded wallet that has never
             // transacted is exactly this, and so is every wallet
@@ -532,7 +562,7 @@ export async function reconcileWallets({
         } else {
 
             const head = big(
-                rows[rows.length - 1].balance_after
+                cashRows[cashRows.length - 1].balance_after
             );
 
             // ---- THE HEAD IS NOT THE WHOLE EXPECTATION ----
@@ -666,6 +696,44 @@ export async function reconcileWallets({
                     "withdrawals"
             });
 
+        }
+
+        // ---- Bonus balance against the BONUS ledger head ----
+        if (bonusRows.length > 0) {
+            const bonusHead = big(
+                bonusRows[bonusRows.length - 1].balance_after);
+            if (bonusHead !== bonusAvailable) {
+                clean = false;
+                discrepancies.push({
+                    userId: uid,
+                    code: CODE.AVAILABLE_MISMATCH,
+                    account: "BONUS",
+                    expected: bonusHead.toString(),
+                    actual: bonusAvailable.toString(),
+                    delta: (bonusAvailable - bonusHead).toString(),
+                    detail:
+                        "wallets.bonus_balance does not equal " +
+                        "the last BONUS ledger row's balance_after"
+                });
+            }
+        }
+
+        // ---- Bonus locked against outstanding bonus escrow ----
+        const bonusOutstanding = bonusEscrowByUser.get(uid) || 0n;
+        if (bonusOutstanding !== bonusLocked) {
+            clean = false;
+            discrepancies.push({
+                userId: uid,
+                code: CODE.LOCKED_MISMATCH,
+                account: "BONUS",
+                expected: bonusOutstanding.toString(),
+                actual: bonusLocked.toString(),
+                delta: (bonusLocked - bonusOutstanding).toString(),
+                escrow: bonusOutstanding.toString(),
+                detail:
+                    "wallets.bonus_locked_balance does not equal " +
+                    "outstanding LOCKED escrow bonus parts"
+            });
         }
 
         if (clean) {

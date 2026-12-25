@@ -23,6 +23,7 @@
 //
 // Run: node server/tests/PayoutProviderContractTest.js
 
+import "./support/severApplicationDatabase.js"; // Step410: sever before any pool-reaching import
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -831,11 +832,17 @@ check("N2 the mock lives outside the production payments tree",
     !fs.existsSync(path.join(REPO_ROOT,
         "server/payments/MockPayoutProvider.js")));
 
-check("N3 resolveProvider() cannot be steered - no argument, no "
-    + "environment read",
-    resolveProvider.length === 0 &&
-    !/process\.env/.test(executable(
-        read("server/payments/payoutProvider.js"))));
+check("N3 resolveProvider() defaults to the refusal (Step 406)",
+    // Step 406 wired the real provider behind the moneyRails
+    // gates: env is read, but OFF/empty/live-sandbox-copy all
+    // resolve to Null. Behaviour pinned in
+    // MoneyRailsWiringTest A3-A5; here the default posture.
+    resolveProvider({}).name === "NONE" &&
+    resolveProvider({
+        NOWPAYMENTS_PAYOUT_ENABLED: "true",
+        NOWPAYMENTS_ENV: "live",
+        NOWPAYMENTS_SANDBOX_PAYOUT_NETWORKS: "USDT_TRON"
+    }).name === "NONE");
 
 check("N4 the mock REFUSES to be constructed in production",
     (() => {

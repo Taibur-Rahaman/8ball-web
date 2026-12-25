@@ -435,13 +435,18 @@ section("F. the rail boundary contacts nothing");
         !/stripe|coinbase|paypal|binance|tron|circle/i
             .test(provider + machine));
 
-    check("F3 no credential, key or secret is read",
-        !/process\.env|apiKey|api_key|secret|privateKey|mnemonic|seed/i
+    check("F3 no credential value is read by the boundary (Step 406)",
+        // Step 406: env is read for the enable flag/mode via
+        // config/moneyRails.js, but no credential/key/secret
+        // VALUE is read in this boundary - the provider
+        // module reads its own credentials at call time.
+        !/apiKey|api_key|privateKey|mnemonic|seed|NOWPAYMENTS_API_KEY|NOWPAYMENTS_PAYOUT_PASSWORD/i
             .test(provider + machine),
-        "the boundary reads one boolean and nothing else");
+        "the boundary reads posture, never a secret");
 
-    check("F4 no environment-driven rail selection exists",
-        !/process\.env/.test(provider) &&
+    check("F4 rail selection is one gated branch, no registry (Step 406)",
+        /payoutRailEnabled/.test(provider) &&
+        /NullPayoutProvider/.test(provider) &&
         !/registry|REGISTRY|providers\[|PROVIDERS\[/.test(provider),
         "a registry makes 'which rail is live' a deployment detail");
 

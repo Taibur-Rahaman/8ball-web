@@ -1,3 +1,4 @@
+import "./support/severApplicationDatabase.js"; // Step410: sever before any pool-reaching import
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";

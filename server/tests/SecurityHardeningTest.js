@@ -496,7 +496,8 @@ section("E. wiring inside server.js");
 
     const headersAt = server.indexOf("app.use(securityHeaders");
     const corsAt = server.indexOf("app.use(\n    cors(");
-    const jsonAt = server.indexOf("app.use(express.json())");
+    // Step407: explicit 100kb limit pinned in server.js.
+    const jsonAt = server.indexOf("app.use(express.json({");
 
     check("E4 headers are mounted BEFORE cors and the body parser",
         headersAt > -1 && headersAt < corsAt &&
@@ -742,13 +743,17 @@ section("K. authenticated write limits, JWT pin, static headers (2026-12-15)");
     const nginx = await read("../../deploy/nginx.conf.example");
     const headerCount = (name) =>
         (nginx.match(new RegExp(`add_header ${name}`, "g")) || []).length;
-    check("K7 static responses carry the security headers in all three scopes",
-        // server level + /assets/ + = /index.html: a location
-        // with its own add_header inherits none of the server's.
-        headerCount("Strict-Transport-Security") === 3 &&
-        headerCount("X-Content-Type-Options") === 3 &&
-        headerCount("X-Frame-Options") === 3 &&
-        headerCount("Referrer-Policy") === 3);
+    check("K7 static responses carry the security headers in all scopes",
+        // server level + /assets/ + = /index.html + Step 413's
+        // five cache locations (/assets/design/, /sounds/,
+        // /icons/, = /sw.js, = /manifest.webmanifest): a
+        // location with its own add_header inherits none of
+        // the server's, so every scope repeats the block.
+        // Re-baselined 3 -> 8 in Step 413 with the new scopes.
+        headerCount("Strict-Transport-Security") === 8 &&
+        headerCount("X-Content-Type-Options") === 8 &&
+        headerCount("X-Frame-Options") === 8 &&
+        headerCount("Referrer-Policy") === 8);
     check("K8 dotfiles are refused by the reference proxy",
         /location ~ \/\\\.\(\?!well-known\/\) \{\s*return 404;/.test(nginx),
         "/.env and /.git must not depend on the root staying dist/");

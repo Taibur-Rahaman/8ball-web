@@ -31,12 +31,20 @@ const VIEW_MARGIN = 1.4;
 // on the design boards. The timber top now runs 0.6 past the cushion
 // nose (ARENA), 0.1 a side more than TABLE.RAIL_WIDTH, so 0.2 of
 // this is the table itself.
-const SAFE_AREA_MARGIN = 0.26;
+// Step412: extents = play + 2*rail + margin; the timber outer
+// edge is play + 2*(rail+0.1), so margin 0.2 makes the fitted
+// extent exactly the outer table - it fills the safe-area slot
+// edge to edge (was 0.26, a further ~1% shrink).
+const SAFE_AREA_MARGIN = 0.2;
 
 // On a wide screen the power bar and the spin control stand at the
 // table's ends rather than in a reserved strip, so the table keeps
 // enough room around it to clear them.
-const SAFE_AREA_MARGIN_WIDE = 1.1;
+// Step412: was 1.1, which shrank the wide table ~13% inside
+// its insets (1920: dy-35 dw-57 vs the stage-scaled design).
+// The wide HUD columns live inside the 116px side insets, so
+// the table may fill its slot exactly like portrait/landscape.
+const SAFE_AREA_MARGIN_WIDE = 0.2;
 
 // How much of the scene the depth range keeps either side of the
 // table: nothing sits more than this far above the cloth, and the

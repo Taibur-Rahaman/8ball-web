@@ -16,6 +16,14 @@ import {
     getOwnedTopup,
     toPublicTopup
 } from "../providers/gateway/GatewayTopupService.js";
+import {
+    sandboxComplianceBypass
+} from "../config/moneyRails.js";
+import {
+    requireRealMoneyEligibility
+} from "../compliance/EligibilityService.js";
+import { MONEY_ACTION }
+    from "../compliance/ComplianceModel.js";
 
 // ============================================================
 // GATEWAY TOPUPS - Wave24-C
@@ -38,11 +46,13 @@ import {
 // Switch off (or demo selected without DEMO_TOPUP_ENABLED=true):
 // every route answers 404, like the devOnly money endpoints - a
 // gateway that is not enabled does not advertise itself.
-// NOWPayments selected: posture/webhook shape are live, create
-// answers 503 NOWPAYMENTS_NOT_READY until Sir's switch-on steps
-// (see NowPaymentsGateway.js). The real-deposit allowlist, the
-// compliance boundary on /api/payments/intents, and payouts are
-// untouched by everything here.
+// NOWPayments selected: posture/webhook shape are live; create
+// answers 503 NOWPAYMENTS_NOT_READY until every moneyRails
+// gate is set (Step 406, see NowPaymentsGateway.js). A
+// NOWPAYMENTS create passes the same compliance eligibility
+// boundary as /api/payments/intents - the only exception is
+// the triple-gated sandbox bypass (fake USDT, sandbox mode
+// only, config/moneyRails.js), named in the response.
 //
 // ---- BENEFICIARY ----
 //
@@ -78,7 +88,13 @@ export function createGatewayTopupRouter(deps = {}) {
             success: true,
             gateway: p.gateway,
             demoTopupEnabled: p.demoEnabled,
-            creationAllowed: p.creationAllowed
+            creationAllowed: p.creationAllowed,
+            // Step 406: honest rail facts for the wallet UI.
+            // Booleans + policy amounts + fee descriptor only;
+            // no network names, no secrets.
+            sandbox: p.sandbox === true,
+            depositMaxUnits: p.depositMaxUnits ?? null,
+            fees: p.fees ?? null
         });
     });
 
@@ -113,11 +129,36 @@ export function createGatewayTopupRouter(deps = {}) {
                 });
             }
 
+            // Step 406: a NOWPayments create is a real-money
+            // action and passes the eligibility boundary,
+            // exactly like POST /api/payments/intents. Demo
+            // topups are not real money and skip it. The
+            // sandbox bypass is triple-gated and sandbox-only.
+            let sandboxBypass = false;
+            if (p.nowpaymentsSelected) {
+                sandboxBypass =
+                    sandboxComplianceBypass(env, "deposit");
+                if (!sandboxBypass) {
+                    const eligibility =
+                        await requireRealMoneyEligibility(
+                            req.userId,
+                            MONEY_ACTION.DEPOSIT_INTENT);
+                    if (!eligibility.allowed) {
+                        return res.status(503).json({
+                            success: false,
+                            error: "COMPLIANCE_NOT_AVAILABLE",
+                            reasons: eligibility.reasons
+                        });
+                    }
+                }
+            }
+
             try {
                 const outcome = await req.gateway.createTopup({
                     userId: req.userId,
                     amountUnits,
-                    idempotencyKey: idempotencyKey.trim()
+                    idempotencyKey: idempotencyKey.trim(),
+                    network: req.body?.network
                 });
 
                 if (!outcome.ok) {
@@ -126,11 +167,34 @@ export function createGatewayTopupRouter(deps = {}) {
                             GATEWAY_ERROR.NOWPAYMENTS_NOT_READY
                             ? 503
                             : outcome.reason ===
-                                "IDEMPOTENCY_CONFLICT"
+                                "IDEMPOTENCY_CONFLICT" ||
+                              outcome.reason ===
+                                GATEWAY_ERROR
+                                    .CREATION_IN_PROGRESS
                                 ? 409
-                                : 400;
+                                : outcome.reason ===
+                                    GATEWAY_ERROR
+                                        .PROVIDER_INDETERMINATE ||
+                                  outcome.reason ===
+                                    GATEWAY_ERROR
+                                        .PROVIDER_REFUSED
+                                    ? 502
+                                    : 400;
                     return res.status(status).json({
-                        success: false, error: outcome.reason
+                        success: false,
+                        error: outcome.reason,
+                        ...(outcome.minimumUnits
+                            ? {
+                                minimumUnits:
+                                    outcome.minimumUnits
+                            }
+                            : {}),
+                        ...(outcome.maxUnits
+                            ? { maxUnits: outcome.maxUnits }
+                            : {}),
+                        ...(outcome.limit
+                            ? { limit: outcome.limit }
+                            : {})
                     });
                 }
 
@@ -138,7 +202,22 @@ export function createGatewayTopupRouter(deps = {}) {
                     .json({
                         success: true,
                         replayed: outcome.replayed === true,
-                        topup: toPublicTopup(outcome.topup)
+                        topup: toPublicTopup(outcome.topup),
+                        // Step 406: pay instructions + honest
+                        // fee descriptor for NOWPayments;
+                        // absent on demo (no deposit object).
+                        ...(outcome.deposit
+                            ? { deposit: outcome.deposit }
+                            : {}),
+                        ...(outcome.fees
+                            ? { fees: outcome.fees }
+                            : {}),
+                        sandbox: outcome.sandbox === true,
+                        ...(sandboxBypass
+                            ? {
+                                sandboxComplianceBypass: true
+                            }
+                            : {})
                     });
 
             } catch (error) {

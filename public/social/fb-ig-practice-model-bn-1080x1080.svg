@@ -1,0 +1,11 @@
+<!-- Step412 Bangla practice variant, editable text source; PNG beside it is the ready raster. MODEL label kept honest: never a paid match. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<rect width="1080" height="1080" fill="#070e18"/>
+<image href="logo-lockup-light-900x220.png" x="64" y="56" width="360" height="88"/>
+<text x="64" y="320" font-family="'Noto Sans Bengali',sans-serif" font-size="84" font-weight="800" fill="#ffffff">কোনো বাজি নেই। শুধু</text>
+<text x="64" y="428" font-family="'Noto Sans Bengali',sans-serif" font-size="84" font-weight="800" fill="#ffffff">প্র্যাকটিস।</text>
+<text x="64" y="520" font-family="'Noto Sans Bengali',sans-serif" font-size="40" fill="#becdd7">MODEL EASY / MEDIUM / HARD-এর সাথে অনুশীলন —</text>
+<text x="64" y="576" font-family="'Noto Sans Bengali',sans-serif" font-size="40" fill="#becdd7">স্পষ্টভাবে লেবেল করা, কখনোই টাকার ম্যাচ নয়।</text>
+<rect x="64" y="930" width="260" height="64" rx="32" fill="#c6ff5a"/>
+<text x="92" y="973" font-family="'Noto Sans Bengali',sans-serif" font-size="34" font-weight="700" fill="#0a0d10">ফ্রি প্র্যাকটিস</text>
+</svg>

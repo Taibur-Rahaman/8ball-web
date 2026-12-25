@@ -64,8 +64,22 @@ server {
     add_header Referrer-Policy "no-referrer" always;
     add_header Permissions-Policy
         "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+'s wasm    # Step407 SPA CSP. The API origin already sends
+    # default-src 'none' (securityHeaders.js), but the shell
+    # nginx serves itself had NO CSP - one XSS would run
+    # unrestricted beside the session. Policy is same-origin
+    # only: bundle+wasm ('wasm-unsafe-eval' for Rapier),
+    # inline style attributes the UI generates, data:/blob:
+    # images+audio, same-origin socket (ws/wss), no objects,
+    # no framing. Share links (wa.me/facebook) are top-level
+    # navigations, not subresources, so they stay allowed.
+    # If a future feature loads a third-party origin, add it
+    # here deliberately - never 'unsafe-inline' scripts.
+    add_header Content-Security-Policy
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
 
-    # Rapier's wasm is a ~2.0 MB binary asset (Wave 10:
+    # Rapier is a ~2.0 MB binary asset (Wave 10:
     # @dimforge/rapier3d, hashed under /assets/).
     client_max_body_size 2m;
     gzip on;
@@ -79,6 +93,12 @@ server {
     gzip_types application/javascript application/json text/css
                image/svg+xml application/wasm;
     gzip_min_length 1024;
+    # Step 413: level 5 (default 1) - most of the byte saving
+    # on JS/CSS/WASM for a fraction of level 9's CPU on a
+    # small VM; Vary so shared caches never serve a gzipped
+    # body to a client that did not ask for one.
+    gzip_comp_level 5;
+    gzip_vary on;
 
     types {
         application/wasm wasm;
@@ -92,6 +112,7 @@ server {
 
     # Vite emits content-hashed filenames, so these can be
     # cached permanently. A deploy publishes new names.
+    # (Stable-name /assets/design/ is carved out above.)
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
@@ -102,7 +123,89 @@ server {
         add_header Referrer-Policy "no-referrer" always;
         add_header Permissions-Policy
             "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+        add_header Content-Security-Policy
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
         try_files $uri =404;
+    }
+
+    # ---- STABLE-NAME ART / SOUNDS / ICONS (Step 413) ----
+    # /assets/design/ lives UNDER /assets/ but its names are
+    # NOT content-hashed (venue-*.webp, splash-*.webp: the
+    # branding registry's shipped defaults). The /assets/
+    # block below would pin them `immutable` for a year, so
+    # a corrected/replaced design file could never reach a
+    # returning player - the service worker's
+    # stale-while-revalidate for these paths (public/sw.js)
+    # would never even see a fresh copy to revalidate with.
+    # nginx picks the LONGEST matching prefix, so this block
+    # wins for design art regardless of order: one day fresh,
+    # a week stale-while-revalidate. Same shape for the other
+    # stable-name trees. Each block repeats the security
+    # headers (REQUIRED (6): add_header does not inherit).
+    location /assets/design/ {
+        add_header Cache-Control
+            "public, max-age=86400, stale-while-revalidate=604800";
+        add_header Strict-Transport-Security
+            "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+        try_files $uri =404;
+    }
+
+    location /sounds/ {
+        add_header Cache-Control
+            "public, max-age=604800, stale-while-revalidate=604800";
+        add_header Strict-Transport-Security
+            "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+        try_files $uri =404;
+    }
+
+    location /icons/ {
+        add_header Cache-Control
+            "public, max-age=604800, stale-while-revalidate=604800";
+        add_header Strict-Transport-Security
+            "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+        try_files $uri =404;
+    }
+
+    # The service worker script and the PWA manifest must
+    # revalidate every load: a heuristically-cached sw.js
+    # delays every future cache fix, and a stale manifest
+    # pins old icons/names. no-cache still allows a 304.
+    location = /sw.js {
+        add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security
+            "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+    }
+
+    location = /manifest.webmanifest {
+        add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security
+            "max-age=63072000; includeSubDomains; preload" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
     }
 
     # index.html must NOT be cached, or a browser keeps loading
@@ -116,6 +219,9 @@ server {
         add_header Referrer-Policy "no-referrer" always;
         add_header Permissions-Policy
             "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()" always;
+        add_header Content-Security-Policy
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
     }
 
     # Dotfiles are never part of the built frontend. The root

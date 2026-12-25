@@ -878,7 +878,8 @@ check("I1c (R) the sweep is inside the reaper, not scheduled "
     "one bounded scheduler, with the overlap and shutdown guards "
     + "the other three sweeps already sit behind");
 
-check("I2 (S) no executable provider.submit caller exists",
+check("I2 (S) exactly one executable provider.submit caller: "
+    + "the reviewed payout execution path (claim-before-call)",
     (() => {
         const callers = [];
 
@@ -910,7 +911,13 @@ check("I2 (S) no executable provider.submit caller exists",
 
         walk("server");
 
-        return callers.length === 0;
+        const svc = read(
+            "server/payments/PayoutExecutionService.js");
+        return callers.length === 1 &&
+            callers[0] ===
+                "server/payments/PayoutExecutionService.js" &&
+            svc.indexOf("WITHDRAWAL_STATE.SUBMITTING") <
+                svc.indexOf("rail.submit(");
     })());
 
 check("I3 (T) no outbound HTTP anywhere under server/",

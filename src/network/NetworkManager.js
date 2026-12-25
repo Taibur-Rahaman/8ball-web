@@ -92,7 +92,12 @@ export default class NetworkManager {
 
                 reconnection: true,
                 reconnectionAttempts: Infinity,
-                reconnectionDelay: 1000
+                reconnectionDelay: 1000,
+                // Step413 reconnect-storm guard: jittered
+                // backoff to 10s so a server restart does not
+                // bring every client back in the same second.
+                reconnectionDelayMax: 10000,
+                randomizationFactor: 0.5
             }
         );
 

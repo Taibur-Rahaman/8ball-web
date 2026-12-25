@@ -132,3 +132,62 @@ Admin panel -> Withdrawals: copy the destination, send the USDT from
 NOWPayments custody or your own wallet, then **Mark paid** with the
 transaction hash. **Reject** returns the funds. A request with no
 saved address can only be rejected.
+
+## Step 406 (2026-12-25): wired behind OFF flags, sandbox-ready
+
+Current posture supersedes the 2026-12-06 notes above where
+they conflict: both live source allowlists are EMPTY
+(`SUPPORTED_DEPOSIT_NETWORKS`, `SUPPORTED_PAYOUT_NETWORKS`,
+owner decision 2026-12-13), money is OFF, and no env value
+alone can open the live rail.
+
+What is wired:
+
+- Deposit create: `NowPaymentsGateway.createTopup` (gateway
+  route `POST /api/payments/gateway/topups`) delegates to
+  the canonical `DepositRailService.openDeposit` intent
+  rail; the gateway row is the idempotency receipt (pay
+  address/amount recorded, migration 083). Credit remains
+  IPN-only: `POST /api/payments/webhook` HMAC verify ->
+  ingestion -> inline `PaymentCreditProcessor` (binding,
+  exact amount, CP250 compliance, ledger unique index).
+  The gateway surface itself never credits real money.
+- Payout: `payoutProvider.resolveProvider()` returns the
+  NOWPayments payout provider only with the payout flag;
+  `PayoutExecutionService` claims RESERVED -> SUBMITTING,
+  submits, and records SUBMITTED / FAILED (release) /
+  REVIEW_REQUIRED (UNKNOWN, funds locked, never PAID).
+  Instant at/below threshold; above it an admin approves
+  (`POST /api/admin/withdrawals/:id/approve-payout`,
+  self-approval banned). Operator 2FA:
+  `POST /api/admin/withdrawals/:id/verify-payout`.
+  Recovery asks `status(provider_reference)`; PAID only on
+  FINISHED + tx hash.
+- Reconciliation: `GET /api/admin/withdrawals/money-report`
+  (read-only counts/ids) plus the existing reaper tick.
+- Fees: no invented percentage anywhere. Only an exact
+  flat fee the owner configured is displayed; otherwise
+  "Shown before you confirm".
+
+Env names the owner sets via secure vault / VM only
+(values never in chat, files or logs): PAYMENT_GATEWAY,
+NOWPAYMENTS_ENV, NOWPAYMENTS_DEPOSIT_ENABLED,
+NOWPAYMENTS_PAYOUT_ENABLED, NOWPAYMENTS_API_KEY,
+NOWPAYMENTS_IPN_SECRET, NOWPAYMENTS_PAYOUT_EMAIL,
+NOWPAYMENTS_PAYOUT_PASSWORD,
+NOWPAYMENTS_SANDBOX_DEPOSIT_NETWORKS,
+NOWPAYMENTS_SANDBOX_PAYOUT_NETWORKS,
+NOWPAYMENTS_DEPOSIT_MAX_USDT, NOWPAYMENTS_PAYOUT_MIN_USDT,
+NOWPAYMENTS_PAYOUT_INSTANT_THRESHOLD_USDT,
+NOWPAYMENTS_PAYOUT_MAX_USDT, NOWPAYMENTS_PAYOUT_2FA_REQUIRED,
+NOWPAYMENTS_SANDBOX_COMPLIANCE_BYPASS (sandbox only),
+PUBLIC_API_ORIGIN, and optionally
+NOWPAYMENTS_DEPOSIT_FEE_USDT / NOWPAYMENTS_PAYOUT_FEE_USDT
+(honest flat-fee display).
+
+Sandbox credits land in a staging test user's wallet and
+are not backed by real money: use a dedicated test user
+and never carry that balance into a live launch. Live
+switch-on additionally needs the source allowlist change,
+live keys, the compliance programme, and a verified
+sandbox run. Migration 083 must run before deploy.

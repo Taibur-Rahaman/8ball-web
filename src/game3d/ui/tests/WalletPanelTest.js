@@ -414,7 +414,7 @@ check("A1 the panel renders and reports READY",
     ready.panel.state === WALLET_STATE.READY);
 
 check("A2 available, locked and total are all shown",
-    ready.text.includes("Available") &&
+    ready.text.includes("Cash") && ready.text.includes("Bonus") &&
     ready.text.includes("Held in matches") &&
     ready.text.includes("2.50") &&
     ready.text.includes("0.50") &&
@@ -671,7 +671,7 @@ check("G1 a display row carries ONLY allowlisted fields",
     (() => {
         const row = toDisplayTransaction(serverTx("DEPOSIT", 1000));
         const allowed = ["id", "type", "label", "direction",
-            "amountUnits", "amountText", "occurredAt", "description"];
+            "amountUnits", "amountText", "occurredAt", "accountType", "description"];
 
         return Object.keys(row).every((k) => allowed.includes(k));
     })(),
@@ -1235,10 +1235,10 @@ check("L9 BACK, logo-Home, DEPOSIT and WITHDRAW are the only controls that do an
             }
         });
 
-        // Wave 26 B6: DEPOSIT and WITHDRAW (live) plus the four
-        // history filter segments; Step396 adds logo-Home
+        // Wave 26 B6: DEPOSIT and WITHDRAW (live) plus the five
+        // history filter segments (Step411 adds Bonus); Step396 adds logo-Home
         // click+keydown. Nothing else listens.
-        return backs === 2 && others === 8;
+        return backs === 2 && others === 9;
     })(),
     "BACK, DEPOSIT and WITHDRAW are the only controls that do anything");
 

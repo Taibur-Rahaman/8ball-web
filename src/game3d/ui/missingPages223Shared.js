@@ -60,6 +60,7 @@ const CSS = `
  color:#0A1205;border-color:#5E8A1C}
 .mp-btn--danger{color:#FF9B8C;border-color:#5A2F2A}
 .mp-btn[disabled]{opacity:.45;cursor:not-allowed}
+.mp-btn--lime[disabled]{opacity:.35;filter:grayscale(.55)}/* Lane4: SOON spin must not look tappable-lime */
 .mp-btn small{display:block;font:600 12px "Barlow",sans-serif;
  letter-spacing:0;text-transform:none;opacity:.85;margin-top:2px}
 .mp-actions{display:flex;flex-direction:column;gap:10px}
@@ -171,6 +172,17 @@ const CSS = `
 .mp-splash__connect{position:absolute;left:0;right:0;
  bottom:67px;text-shadow:0 1px 10px rgba(0,0,0,.9);
  color:#D7DDD0;font-size:12px}
+/* Step412 FinalOffline: message + TRY AGAIN 180x46 lime. */
+.mp-splash__offline{position:absolute;left:16px;right:16px;
+ bottom:150px;color:#EEF1E8;font:700 17px "Barlow",sans-serif;
+ text-shadow:0 1px 10px rgba(0,0,0,.9)}
+.mp-splash__retry{position:absolute;left:50%;bottom:89px;
+ transform:translateX(-50%);width:180px;height:46px;border:0;
+ border-radius:13px;cursor:pointer;color:#0B0F05;
+ font:800 15px "Barlow",sans-serif;letter-spacing:.04em;
+ background:linear-gradient(180deg,#D8FF8A,#C6FF5A 55%,#9BE22D);
+ box-shadow:0 10px 24px rgba(198,255,90,.28)}
+.mp-splash__retry:active{transform:translateX(-50%) scale(.96)}
 .mp-splash__legal{position:absolute;left:16px;right:16px;
  bottom:calc(34px + env(safe-area-inset-bottom));
  color:#A9B2A2;font-size:11px;line-height:1.4}

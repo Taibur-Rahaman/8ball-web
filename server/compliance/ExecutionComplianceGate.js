@@ -211,7 +211,7 @@ export const FORBIDDEN_EXECUTION_FIELDS = Object.freeze([
  * Execution points the platform - not the user - initiates.
  *
  * These are the two CP249 measured as ungated. They are the
- * whole reason this module exists: the other four are guarded
+ * whole reason this module exists: the other six are guarded
  * at the moment the user asks, which is also the moment the
  * decision is made, so there is no gap between check and use.
  */

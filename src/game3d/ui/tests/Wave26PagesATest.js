@@ -59,7 +59,7 @@ section("B1 login");
     // skyline hero + "Call your pocket" line are gone.
     check("lamp hero + sign-in column",
         has(view.element, "two") && has(view.element, "p3d-login__hero") &&
-        text.includes("Sign in to play 8-ball for USDT"));
+        text.includes("Sign in to play 8-ball against real players"));
     // RE-BASELINED 2026-12-20 (Step214 batch B):
     // FinalSignIn divider reads "or use email" and the
     // footer "18 and over only".
@@ -233,16 +233,18 @@ section("B6 wallet");
         dep.attributes["data-design-only"] === "true" &&
         (dep.listeners.click || []).length === 1);
     // RE-BASELINED Step357b: limits row sub-line copy.
+    // RE-BASELINED Step410 (Step411 bonus): history filters are
+    // All/Matches/Deposit/Withdraw/Bonus (was Top-ups/Shop).
     check("limits row + history filter segments",
         text.includes("Limits and time check") &&
         text.includes("Deposit limit, reminders, take a break") &&
-        text.includes("Matches") && text.includes("Top-ups") &&
-        text.includes("Shop"));
-    panel._txButtons.Shop.click();
+        text.includes("Matches") && text.includes("Deposit") &&
+        text.includes("Withdraw") && text.includes("Bonus"));
+    panel._txButtons.Matches.click();
     const filtered = allText(panel.element);
-    check("Shop filter keeps purchases, drops match rows",
-        filtered.includes("Purchase") &&
-        !filtered.includes("Match winnings"));
+    check("Matches filter keeps match rows, drops purchases",
+        filtered.includes("Match winnings") &&
+        !filtered.includes("Purchase"));
     panel._txButtons.All.click();
     check("All filter restores every row",
         allText(panel.element).includes("Match winnings"));

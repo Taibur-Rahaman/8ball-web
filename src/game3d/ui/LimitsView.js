@@ -13,8 +13,11 @@
 // session summary (ResponsibleClient.getSession(1440): entries,
 // payouts, net - no match count or played time exists, so none
 // is shown). Loss limit / highest table / take a break /
-// self-exclusion have NO backing API: they render as disabled
-// SOON cards, never as controls that pretend to save. The time
+// self-exclusion: Step 409 adds a REQUEST hook (staff action
+// it, receipt only - see SupportClient.selfExclusionRequest);
+// without that handler wired the break card stays disabled
+// SOON. Loss limit / highest table still have NO backing API
+// and render as disabled SOON cards. The time
 // check interval is the real fixed 30 minutes (RealityCheck);
 // the prototype's 30/60/90/Off choice has no config behind it.
 //
@@ -221,6 +224,10 @@ export default class LimitsView {
         this.depositsEnabled = typeof options.depositsEnabled === "boolean"
             ? options.depositsEnabled : null;
         this.onPreviewTimeCheck = options.onPreviewTimeCheck || null;
+        this.onSelfExclusionRequest =
+            options.onSelfExclusionRequest || null;
+        // "" | "sending" | "sent" | "error"
+        this.breakState = "";
         this.session = null;
         this.element = null;
         // The server's last answer: { limit, pending, usage } or null.
@@ -587,8 +594,9 @@ export default class LimitsView {
         breakCard.appendChild(breakHead);
         breakCard.appendChild(this._el("p",
             "p3d-limits__intro",
-            "Pause paid matches and deposits. Practice " +
-            "stays open, and you can always withdraw."));
+            "Ask to be excluded from paid matches and " +
+            "deposits. Staff action the request and " +
+            "confirm it; it does not start instantly."));
         const breakThirds = this._el("div",
             "p3d-limits__periods");
         breakThirds.setAttribute("role", "group");
@@ -603,7 +611,14 @@ export default class LimitsView {
             const label = this._breakHours === 24
                 ? "24-HOUR" : `${this._breakHours / 24}-DAY`;
             breakStart.textContent =
-                `START A ${label} BREAK \u00b7 SOON`;
+                typeof this.onSelfExclusionRequest ===
+                    "function"
+                    ? (this.breakState === "sent"
+                        ? "BREAK REQUEST SENT"
+                        : this.breakState === "sending"
+                            ? "SENDING\u2026"
+                            : `REQUEST A ${label} BREAK`)
+                    : `START A ${label} BREAK \u00b7 SOON`;
             for (const b of breakThirds.children || []) {
                 b.setAttribute("aria-pressed", String(
                     Number(b.dataset?.hours) ===
@@ -627,14 +642,43 @@ export default class LimitsView {
             breakThirds.appendChild(b);
         }
         breakCard.appendChild(breakThirds);
-        // Step385D: SOON means disabled - no preview door.
-        breakStart.disabled = true;
-        breakStart.setAttribute("aria-disabled", "true");
+        const breakWired =
+            typeof this.onSelfExclusionRequest === "function";
+        breakStart.disabled = !breakWired ||
+            this.breakState === "sending" ||
+            this.breakState === "sent";
+        if (breakStart.disabled) {
+            breakStart.setAttribute("aria-disabled", "true");
+        }
+        if (breakWired) {
+            breakStart.addEventListener("click", async () => {
+                this.breakState = "sending";
+                this.render();
+                let result = null;
+                try {
+                    result = await this.onSelfExclusionRequest(
+                        this._breakHours / 24);
+                } catch { result = null; }
+                this.breakState = result &&
+                    result.ok === true ? "sent" : "error";
+                this.render();
+            });
+        }
         paintBreak();
         breakCard.appendChild(breakStart);
         breakCard.appendChild(this._el("p",
             "p3d-limits__intro",
-            "A break can't be ended early. Not available yet."));
+            this.breakState === "sent"
+                ? "Request sent. You are not excluded yet " +
+                    "- staff will confirm when it starts. " +
+                    "A break can't be ended early."
+                : this.breakState === "error"
+                    ? "Couldn't send the request. Check " +
+                        "your connection and try again."
+                    : breakWired
+                        ? "A break can't be ended early."
+                        : "A break can't be ended early. " +
+                            "Not available yet."));
         rightCol.appendChild(breakCard);
         rightCol.appendChild(introEl);
         rightCol.appendChild(today);

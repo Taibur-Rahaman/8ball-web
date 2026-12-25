@@ -1,45 +1,50 @@
 import { WITHDRAWAL_SEND_IMPLEMENTED } from "../config/payments.js";
+import {
+    effectivePayoutNetworks,
+    payoutRailEnabled
+} from "../config/moneyRails.js";
+import {
+    PAYOUT_ERROR,
+    SUPPORTED_PAYOUT_NETWORKS
+} from "./PayoutProviderContract.js";
+import {
+    createNowPaymentsPayoutProvider
+} from "../providers/nowpayments-payout/provider.js";
 
 // ============================================================
-// PAYOUT RAIL BOUNDARY - AN INTERFACE AND A REFUSAL
+// PAYOUT RAIL BOUNDARY - WIRED STEP 406, OFF BY DEFAULT
 // ============================================================
 //
-// CP180.1. The shape a sending rail would have to satisfy, and a
-// default implementation that satisfies none of it.
+// CP180.1 built this as an interface and a refusal. Step 406
+// wires the NOWPayments payout provider behind the moneyRails
+// gates (config/moneyRails.js):
 //
-// ---- NOTHING HERE SENDS ANYTHING ----
-// No fetch, no http, no socket, no SDK, no package dependency, no
-// credential, no address, no key, no chain. The only import is a
-// boolean from config/payments.js. PaymentSecurityScannerTest F1
-// scans this whole layer for named rails and finds none, because
-// naming one would bake a guess into the boundary before the
-// choice is made.
+//   NOWPAYMENTS_PAYOUT_ENABLED=true (literal)
+//   NOWPAYMENTS_ENV=sandbox|live (explicit)
+//   sandbox: networks from the sandbox env list
+//   live:    SUPPORTED_PAYOUT_NETWORKS (empty today)
 //
-// ---- WHY THE DEFAULT IS A REFUSAL AND NOT A STUB ----
-// A stub that returned a fabricated success would be the single
-// most dangerous object in this repository: every caller above it
-// would record a payout that never happened, and the withdrawal
-// would reach PAID with a made-up identifier. So the default
-// THROWS on every method. Code that forgets to check the posture
-// fails loudly instead of lying.
+// While any gate is unset - the current posture -
+// resolveProvider() returns NullPayoutProvider, which THROWS
+// on every method. A stub that returned a fabricated success
+// would still be the most dangerous object in this
+// repository, so the default remains a loud refusal, never a
+// quiet fake.
 //
-// ---- WHY THERE IS NO REGISTRY ----
-// The obvious design is a map of rails selected by an environment
-// variable. That is exactly what must not exist here. A registry
-// makes "which rail is live" a deployment detail, and the failure
-// mode is silent and one-directional - a value copied between
-// environments starts real payouts on a host holding real
-// balances.
+// The provider itself re-checks the enable flag, the
+// allowlist, credentials and the instant policy before any
+// socket, so this resolver is not the only guard.
 //
-// resolveProvider() therefore has no parameters, no lookup and no
-// branch that can reach anything but the refusal while
-// WITHDRAWAL_SEND_IMPLEMENTED is false. Adding a real rail means
-// editing this file in a diff, next to this comment.
+// Destination resolution: the contract request carries
+// destinationId, never an address. The resolver below reads
+// the immutable withdrawal_destinations row server-side
+// (lazy pool import, so importing this module binds no
+// database) and returns address + network; the provider
+// refuses a network mismatch.
 
-/** Stable codes. Safe to log. */
-export const PAYOUT_ERROR = Object.freeze({
-    NOT_IMPLEMENTED: "PAYOUT_PROVIDER_NOT_IMPLEMENTED"
-});
+/** Stable codes. Safe to log. Defined in the contract
+ * (Step 406 cycle break), re-exported here unchanged. */
+export { PAYOUT_ERROR };
 
 function refuse(operation) {
 
@@ -54,28 +59,24 @@ function refuse(operation) {
 }
 
 /**
- * The interface a real rail would implement.
+ * The interface a real rail implements.
  *
- * submit({ operationId, amount, currency, destination })
- *   operationId is withdrawals.id - server-generated, immutable,
- *   one per withdrawal forever (migration 012 section 6). It is
- *   the rail's idempotency key, so a resubmission of the same
- *   operation must be the same operation to the rail, never a
- *   second transfer.
+ * submit({ operationId, amount, currency, destinationId,
+ *          network, asset, userId }, approval)
+ *   operationId is withdrawals.id - server-generated,
+ *   immutable, one per withdrawal forever (migration 012
+ *   section 6). It is the rail's idempotency identity.
+ *   approval carries server-side approver facts for
+ *   above-threshold amounts (policy.js self-approval ban).
  *
  * lookup(operationId)
- *   The recovery primitive. After a crash the only safe question
- *   is "what happened to THIS operation", asked by an identifier
- *   we generated and still hold. A rail that cannot answer it is
- *   not acceptable - CP161 recorded that requirement before any
- *   rail was considered.
+ *   The recovery primitive by our id. NOWPayments cannot
+ *   answer it; it returns UNKNOWN honestly and recovery
+ *   falls back to status(providerReference).
  *
- * status(provider, providerTxId)
+ * status(providerReference)
  *   The reconciliation primitive, against the rail's own
- *   identifier for a transfer it accepted. Separate from
- *   operationId on purpose: one is ours and exists from the
- *   moment the row does, the other is theirs and may not exist
- *   yet - which is precisely what SUBMITTING means.
+ *   withdrawal id stored at submission (migration 083).
  */
 export const NullPayoutProvider = Object.freeze({
 
@@ -97,35 +98,76 @@ export const NullPayoutProvider = Object.freeze({
 
 });
 
+async function resolveDestinationFromDb(destinationId, db) {
+    const database = db ??
+        (await import("../config/database.js")).default;
+    const result = await database.query(
+        `SELECT address, network, asset
+           FROM withdrawal_destinations
+          WHERE id = $1`,
+        [destinationId]);
+    const row = result.rows[0];
+    if (!row) {
+        return null;
+    }
+    return {
+        address: row.address,
+        network: row.network,
+        asset: row.asset
+    };
+}
+
 /**
  * The rail this process will use.
  *
- * While WITHDRAWAL_SEND_IMPLEMENTED is false this returns the
- * refusal and cannot return anything else: there is no argument,
- * no environment read and no second branch. When a rail is built,
- * the `if` below is where it is wired, and CP179's constant is
- * what has to be flipped first - two edits, both reviewed.
+ * No argument in production: env is process.env, read per
+ * call so posture is never a stale snapshot. Tests may pass
+ * an env and injected fetch/db/resolver; injecting buys a
+ * caller nothing in production because the enable flag,
+ * allowlist, credentials and policy are re-checked inside
+ * the provider before any socket.
  *
- * @returns {object} an object satisfying the interface above
+ * @returns {object} NullPayoutProvider while OFF, else the
+ *   NOWPayments payout provider (implemented only when every
+ *   gate holds).
  */
-export function resolveProvider() {
+export function resolveProvider(env = process.env, deps = {}) {
 
-    if (!WITHDRAWAL_SEND_IMPLEMENTED) {
+    if (!WITHDRAWAL_SEND_IMPLEMENTED ||
+        !payoutRailEnabled(env)) {
         return NullPayoutProvider;
     }
 
-    // Unreachable while the constant is false. Left as a refusal
-    // rather than a TODO so that flipping the constant WITHOUT
-    // building a rail fails closed instead of falling through to
-    // undefined.
-    return NullPayoutProvider;
+    const networks = deps.networks ??
+        effectivePayoutNetworks(env, SUPPORTED_PAYOUT_NETWORKS);
+
+    if (!Array.isArray(networks) || networks.length === 0) {
+        return NullPayoutProvider;
+    }
+
+    return createNowPaymentsPayoutProvider({
+        env,
+        networks,
+        // No fetch default here: the provider boundary owns
+        // its own socket default (CommercialMoneyRail DP3).
+        ...(deps.fetchImpl
+            ? { fetchImpl: deps.fetchImpl }
+            : {}),
+        resolveDestination: deps.resolveDestination ??
+            ((destinationId) =>
+                resolveDestinationFromDb(destinationId, deps.db)),
+        ...(deps.now ? { now: deps.now } : {}),
+        ...(deps.timeoutMs
+            ? { timeoutMs: deps.timeoutMs }
+            : {})
+    });
 
 }
 
 /** Is a rail capable of sending available in this process? */
-export function isSendAvailable() {
+export function isSendAvailable(env = process.env) {
     return WITHDRAWAL_SEND_IMPLEMENTED &&
-        resolveProvider().implemented === true;
+        resolveProvider(env).implemented === true;
 }
 
 export default resolveProvider;

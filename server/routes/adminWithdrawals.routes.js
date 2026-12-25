@@ -1,6 +1,7 @@
 import express from "express";
 import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
+import { userWriteLimiter } from "../middleware/rateLimit.js";
 import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
 import {
     takeWithdrawal,
@@ -9,6 +10,12 @@ import {
     REVIEW_ERROR,
     REVIEW_PROVIDERS
 } from "../payments/WithdrawalReviewService.js";
+import {
+    executeWithdrawal,
+    verifyWithdrawalPayout
+} from "../payments/PayoutExecutionService.js";
+import { moneyRailsReport }
+    from "../payments/MoneyRailsReconciliation.js";
 
 /**
  * /api/admin/withdrawals/:id/{take,paid,failed}
@@ -26,6 +33,9 @@ export function createAdminWithdrawalsRouter({ db = pool } = {}) {
     router.use(authenticate, requirePlatformAdmin({
         check: (userId) => isPlatformAdmin(userId, { db })
     }));
+    // Step407: money-moving admin actions, capped per admin
+    // account (30/min) against a stolen-token script.
+    router.use(userWriteLimiter({ max: 30, windowMs: 60_000 }));
 
     const statusFor = (reason) => ({
         [REVIEW_ERROR.INVALID_WITHDRAWAL_ID]: 400,
@@ -77,6 +87,108 @@ export function createAdminWithdrawalsRouter({ db = pool } = {}) {
             reason: req.body?.reason, db })));
 
     router.get("/providers", (req, res) => res.json({ success: true, providers: REVIEW_PROVIDERS }));
+
+    // ---- Step 406: NOWPayments payout execution ----
+    // approve-payout executes a RESERVED withdrawal through
+    // the rail with this admin as approver. The instant
+    // policy + self-approval ban run inside
+    // executeWithdrawal (approver id from the verified
+    // token, never the body); while the payout flag is OFF
+    // it answers PAYOUT_DISABLED and sends nothing.
+    router.post("/:id/approve-payout", async (req, res) => {
+        try {
+            const outcome = await executeWithdrawal({
+                withdrawalId: req.params.id,
+                approverId: req.userId,
+                approverIsAdmin: true,
+                db
+            });
+            if (!outcome.success) {
+                const status =
+                    outcome.reason === "WITHDRAWAL_NOT_FOUND"
+                        ? 404
+                        : outcome.reason ===
+                            "PAYOUT_SELF_APPROVAL_FORBIDDEN"
+                            ? 403
+                            : 409;
+                return res.status(status).json({
+                    success: false,
+                    error: outcome.reason,
+                    status: outcome.status ?? null,
+                    decision: outcome.decision ?? null
+                });
+            }
+            console.log(
+                `[admin] ${req.userId} approve-payout ` +
+                `withdrawal ${req.params.id} -> ` +
+                `${outcome.status}`);
+            return res.json({
+                success: true,
+                status: outcome.status,
+                outcome: outcome.outcome ?? null,
+                decision: outcome.decision ?? null,
+                providerReference:
+                    outcome.providerReference ?? null,
+                awaitingVerification:
+                    outcome.awaitingVerification === true
+            });
+        } catch (error) {
+            console.error(
+                "[admin] approve-payout failed:",
+                error.message);
+            return res.status(500).json({
+                success: false,
+                error: "PAYOUT_EXECUTION_FAILED"
+            });
+        }
+    });
+
+    // Operator 2FA verify for an accepted batch. The code
+    // goes straight to the provider; never stored/logged.
+    router.post("/:id/verify-payout", async (req, res) => {
+        try {
+            const outcome = await verifyWithdrawalPayout({
+                withdrawalId: req.params.id,
+                verificationCode: req.body?.verificationCode,
+                db
+            });
+            return res
+                .status(outcome.success ? 200 : 409)
+                .json({
+                    success: outcome.success,
+                    verified: outcome.verified === true,
+                    outcome: outcome.outcome ?? null,
+                    status: outcome.status ?? null,
+                    ...(outcome.success
+                        ? {}
+                        : { error: outcome.reason })
+                });
+        } catch (error) {
+            console.error(
+                "[admin] verify-payout failed:",
+                error.code ?? error.message);
+            return res.status(500).json({
+                success: false,
+                error: "PAYOUT_VERIFY_FAILED"
+            });
+        }
+    });
+
+    // Read-only money-rails reconciliation report.
+    router.get("/money-report", async (req, res) => {
+        try {
+            const report = await moneyRailsReport({ db });
+            return res.json({ success: true, report });
+        } catch (error) {
+            console.error(
+                "[admin] money-report failed:",
+                error.message);
+            return res.status(500).json({
+                success: false,
+                error: "MONEY_REPORT_FAILED"
+            });
+        }
+    });
 
     return router;
 }

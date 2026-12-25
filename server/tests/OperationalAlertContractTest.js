@@ -27,6 +27,7 @@
 //
 // Run: node server/tests/OperationalAlertContractTest.js
 
+import "./support/severApplicationDatabase.js"; // Step410: sever before any pool-reaching import
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";

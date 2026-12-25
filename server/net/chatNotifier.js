@@ -45,6 +45,11 @@ let io = null;
 // broadcast rather than dropping the message.
 let viewerBlockCheck = null;
 
+// Step413: batch form - (authorUserId) => Promise<Set<viewerId>>
+// of everyone who blocked the author, fetched in ONE query.
+// Preferred over the per-socket check when registered.
+let blockersOfCheck = null;
+
 /** Called once by server.js. */
 export function bind(server) {
     io = server || null;
@@ -56,10 +61,15 @@ export function setViewerBlockCheck(check) {
     viewerBlockCheck = typeof check === "function" ? check : null;
 }
 
+export function setBlockersOfCheck(check) {
+    blockersOfCheck = typeof check === "function" ? check : null;
+}
+
 /** Test seam: forget the bound server. */
 export function reset() {
     io = null;
     viewerBlockCheck = null;
+    blockersOfCheck = null;
 }
 
 export function isBound() {
@@ -92,7 +102,7 @@ export function announceChatMessage(message, { authorUserId } = {}) {
     if (!io) {
         return false;
     }
-    if (!authorUserId || !viewerBlockCheck) {
+    if (!authorUserId || (!viewerBlockCheck && !blockersOfCheck)) {
         io.to(CHAT_ROOM).emit("chat:message", message);
         return true;
     }
@@ -103,6 +113,17 @@ export function announceChatMessage(message, { authorUserId } = {}) {
     (async () => {
         try {
             const sockets = await io.in(CHAT_ROOM).fetchSockets();
+            if (blockersOfCheck) {
+                const blockers = await blockersOfCheck(authorUserId);
+                for (const socket of sockets) {
+                    const viewerId = socket.data && socket.data.userId;
+                    if (viewerId && blockers.has(String(viewerId))) {
+                        continue;
+                    }
+                    socket.emit("chat:message", message);
+                }
+                return;
+            }
             for (const socket of sockets) {
                 const viewerId = socket.data && socket.data.userId;
                 if (viewerId &&

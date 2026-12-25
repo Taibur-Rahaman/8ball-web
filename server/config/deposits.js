@@ -43,6 +43,12 @@
 // flag.
 
 import { webhookSecret } from "./payments.js";
+import {
+    depositLimits,
+    depositRailEnabled,
+    effectiveDepositNetworks,
+    isSandboxMode
+} from "./moneyRails.js";
 
 
 // ---- THE THREE FACTS, EACH SEPARATELY FALSE ----
@@ -276,8 +282,22 @@ export function describeDepositPosture(env = process.env) {
 
     const production = env.NODE_ENV === "production";
 
-    const provider = depositProvider(env);
-    const network = depositNetwork(env);
+    // Step 406: in sandbox mode with the deposit enable flag,
+    // the provider/network facts come from the sandbox posture
+    // (config/moneyRails.js): provider NOWPAYMENTS, network
+    // from the sandbox env list. Live mode is unchanged - the
+    // source allowlist is empty, so depositNetwork() is null
+    // and this posture refuses, whatever env says.
+    const sandbox = isSandboxMode(env) && depositRailEnabled(env);
+    const sandboxNetworks = sandbox
+        ? effectiveDepositNetworks(env, SUPPORTED_DEPOSIT_NETWORKS)
+        : [];
+    const provider = sandbox
+        ? "NOWPAYMENTS"
+        : depositProvider(env);
+    const network = sandbox
+        ? (sandboxNetworks[0] ?? null)
+        : depositNetwork(env);
     const ipnSecret = env.NOWPAYMENTS_IPN_SECRET;
     const providerIngestion = provider === "NOWPAYMENTS" &&
         typeof ipnSecret === "string" && ipnSecret.trim() !== "";
@@ -304,6 +324,12 @@ export function describeDepositPosture(env = process.env) {
         missing.push("WEBHOOK_SECRET_NOT_CONFIGURED");
     }
 
+    // Step 406: an enabled rail with no deposit ceiling
+    // configured is not ready (fail-closed maximum).
+    if (sandbox && !depositLimits(env).maxConfigured) {
+        missing.push("DEPOSIT_MAX_NOT_CONFIGURED");
+    }
+
     // ---- ALL FOUR, NOT ANY ----
     //
     // `ready` is the conjunction. A provider with no network, or a
@@ -319,6 +345,7 @@ export function describeDepositPosture(env = process.env) {
         railImplemented: DEPOSIT_RAIL_IMPLEMENTED,
         provider,
         network,
+        sandbox,
         ingestionConfigured,
         production,
         creationAllowed,

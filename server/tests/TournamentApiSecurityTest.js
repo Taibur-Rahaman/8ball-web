@@ -689,10 +689,12 @@ section("H. the money path from 6F is untouched");
     check("H1 finalisation still derives standings itself",
         /const standingsTable = standings\(bracket\)/.test(service));
 
-    check("H2 the one-placing-one-row rule still holds",
+    check("H2 the one-placing-one-cash-row rule still holds "
+        + "(Step414: bonus stake returns on its own BONUS row)",
         /deferLedgerToCaller: true/.test(service) &&
-        /LEDGER_TOURNAMENT_PRIZE,[\s\S]{0,80}payout\.amount,/
-            .test(service));
+        /LEDGER_TOURNAMENT_PRIZE,[\s\S]{0,80}cashCreditTotal,/
+            .test(service) &&
+        /bonusCreditTotal > 0/.test(service));
 
     check("H3 conservation is still checked before paying",
         service.indexOf("isConserved(distribution)") <

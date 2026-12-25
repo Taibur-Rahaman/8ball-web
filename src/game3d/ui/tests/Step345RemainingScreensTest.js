@@ -64,7 +64,7 @@ check("no innerHTML in RemainingScreens",
         !text.includes("pat@example.com") &&
         text.includes("CONFIRMED") &&
         text.includes("Signed in as Pat_1"));
-    check("delete is honest SOON disabled + email route",
+    check("delete unwired is honest SOON disabled + email route",
         one(view.element, "p3d345-delete").disabled === true &&
         text.includes("DELETE ACCOUNT · SOON") &&
         text.includes("arifmjaved5@gmail.com"));
@@ -190,8 +190,8 @@ check("blocked rows honest paused/open",
     const view = new TermsPrivacyView({ doc: makeDocument() });
     let text = allText(view.element);
     check("terms reuses html content + 120s + masking",
-        TERMS_SECTIONS.length === 9 &&
-        text.includes("no real money") &&
+        TERMS_SECTIONS.length === 12 &&
+        text.includes("no real-money play is offered") &&
         text.includes("120 seconds") &&
         text.includes("first 3") &&
         text.includes("abc###") &&
@@ -202,8 +202,8 @@ check("blocked rows honest paused/open",
     view.refresh();
     text = allText(view.element);
     check("privacy tab reuses html content",
-        PRIVACY_SECTIONS.length === 8 &&
-        text.includes("Data retention and deletion") &&
+        PRIVACY_SECTIONS.length === 9 &&
+        text.includes("How long we keep it") &&
         text.includes("/privacy.html"));
 }
 

@@ -331,6 +331,15 @@ const CSS = `
   text-transform:uppercase; letter-spacing:.02em; }
 .px .p3d-wallet__action-label { font-size:clamp(13px,4.2vw,17px);
   font-weight:800; white-space:nowrap; }
+/* Lane4: THREE actions (demo top-up + deposit/withdraw SOON)
+   at 390px each ~102px; 16px nowrap labels overflowed into
+   each other (sw114-149 > cw100). Shrink label, not target. */
+@media (max-width:700px){
+  .px .p3d-wallet__actions{gap:6px}
+  .px .p3d-wallet__actions .b{padding:0 2px;gap:4px;overflow:hidden}
+  .px .p3d-wallet__action-label{font-size:11.5px!important;letter-spacing:0;white-space:normal;line-height:1.05;text-align:center}
+  .px .p3d-wallet__actions .b svg{width:14px;height:14px;flex:none}
+}
 .px .p3d-wallet__history .li { min-height:51px; }
 .px .p3d-wallet__filter .sg button { min-height:36px; }
 .px .p3d-wallet__limitrow .lb { font-size:14.5px;
@@ -436,6 +445,8 @@ export default class WalletPanel {
         // The player's own deposit limit (ResponsibleClient). Absent,
         // the LIMITS entry is not drawn at all.
         this.limitsClient = options.limitsClient || null;
+        this.onSelfExclusionRequest =
+            options.onSelfExclusionRequest || null;
         this._limits = null;
 
         // Whether the account's email is confirmed, as the server
@@ -692,6 +703,8 @@ export default class WalletPanel {
             depositsEnabled: this.moneyRails
                 ? this.moneyRails.depositsEnabled === true : null,
             onPreviewTimeCheck: this.onPreviewTimeCheck || null,
+            onSelfExclusionRequest:
+                this.onSelfExclusionRequest,
             onBack: () => {
                 this._limits.destroy();
                 this._limits = null;
@@ -857,8 +870,11 @@ export default class WalletPanel {
             usdtCard.appendChild(balanceError);
         } else {
             for (const [label, value] of [
-                ["Available",
+                ["Cash \u00b7 withdrawable",
                     twoDecimalUsdt(balance.availableUnits)
+                        .replace(/ USDT$/, "")],
+                ["Bonus \u00b7 cannot withdraw",
+                    twoDecimalUsdt(balance.bonusUnits || 0)
                         .replace(/ USDT$/, "")],
                 ["Held in matches",
                     twoDecimalUsdt(balance.lockedUnits)
@@ -891,6 +907,10 @@ export default class WalletPanel {
                 ? "Withdrawals are reviewed and sent by " +
                     "our team; the amount is held until then."
                 : "Withdrawals are not open yet.")));
+        usdtCard.appendChild(el("span", "t sm m p3d-wallet__bonus-note",
+            "Bonus balance is for playing only \u2014 it can never " +
+            "be withdrawn. Winnings from bonus stakes are paid " +
+            "to your cash balance."));
         two.appendChild(usdtCard);
 
         const coinsCard = el("div", "cut pad c");
@@ -992,7 +1012,7 @@ export default class WalletPanel {
         const seg = el("div", "r p3d-wallet__filter");
         const sg = el("div", "sg");
         this._txButtons = {};
-        for (const name of ["All", "Matches", "Top-ups", "Shop"]) {
+        for (const name of ["All", "Matches", "Deposit", "Withdraw", "Bonus"]) {
             const b = el("button",
                 name === this._txFilter ? "on" : "", name);
             b.type = "button";
@@ -1059,11 +1079,14 @@ export default class WalletPanel {
             switch (this._txFilter) {
                 case "Matches":
                     return row.type.startsWith("MATCH_");
-                case "Top-ups":
+                case "Deposit":
                     return row.type === "DEPOSIT" ||
                         row.type === "DEMO_TOPUP";
-                case "Shop":
-                    return row.type === "PURCHASE";
+                case "Withdraw":
+                    return row.type === "WITHDRAW";
+                case "Bonus":
+                    return row.type === "BONUS" ||
+                        row.accountType === "BONUS";
                 default:
                     return true;
             }

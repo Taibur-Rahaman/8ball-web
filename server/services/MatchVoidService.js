@@ -43,6 +43,7 @@
 
 import pool from "../config/database.js";
 import { LEDGER_MATCH_REFUND } from "./MatchmakingService.js";
+import BonusWalletService from "./BonusWalletService.js";
 
 /** The terminal status a voided match takes. */
 export const VOID_STATUS = "CANCELLED";
@@ -431,7 +432,8 @@ export default class MatchVoidService {
             // ---- 3. escrows ----
             const escrowResult = await client.query(
                 `
-                SELECT id, user_id, amount, status
+                SELECT id, user_id, amount, cash_amount,
+                    bonus_amount, status
                 FROM escrows
                 WHERE match_id = $1
                 ORDER BY user_id ASC
@@ -471,10 +473,14 @@ export default class MatchVoidService {
             for (const escrow of escrows) {
 
                 const amount = Number(escrow.amount);
+                // Step414: void returns each part to its OWN
+                // account - bonus never lands in cash.
+                const parts = BonusWalletService.escrowParts(escrow);
 
                 const walletResult = await client.query(
                     `
-                    SELECT available_balance, locked_balance
+                    SELECT available_balance, locked_balance,
+                        bonus_balance, bonus_locked_balance
                     FROM wallets
                     WHERE user_id = $1
                     FOR UPDATE
@@ -493,11 +499,15 @@ export default class MatchVoidService {
 
                 const locked =
                     Number(walletResult.rows[0].locked_balance);
+                const { bonus, bonusLocked } =
+                    BonusWalletService.walletBonus(
+                        walletResult.rows[0]);
 
                 // The ledger and the wallet disagree. Abort the
                 // whole transaction rather than paying out money
                 // that was never held.
-                if (locked < amount) {
+                if (locked < parts.cashPart ||
+                    bonusLocked < parts.bonusPart) {
                     throw new Error(
                         `Locked balance ${locked} is less than ` +
                         `escrow amount ${amount} for user ` +
@@ -505,18 +515,23 @@ export default class MatchVoidService {
                     );
                 }
 
-                const newAvailable = available + amount;
-                const newLocked = locked - amount;
+                const newAvailable = available + parts.cashPart;
+                const newLocked = locked - parts.cashPart;
+                const newBonus = bonus + parts.bonusPart;
+                const newBonusLocked = bonusLocked - parts.bonusPart;
 
                 await client.query(
                     `
                     UPDATE wallets
                     SET available_balance = $1,
                         locked_balance = $2,
+                        bonus_balance = $3,
+                        bonus_locked_balance = $4,
                         updated_at = NOW()
-                    WHERE user_id = $3
+                    WHERE user_id = $5
                     `,
-                    [newAvailable, newLocked, escrow.user_id]
+                    [newAvailable, newLocked, newBonus,
+                        newBonusLocked, escrow.user_id]
                 );
 
                 if (
@@ -541,7 +556,7 @@ export default class MatchVoidService {
                     [
                         escrow.user_id,
                         LEDGER_MATCH_REFUND,
-                        amount,
+                        parts.cashPart,
                         available,
                         newAvailable,
                         matchId,
@@ -552,6 +567,20 @@ export default class MatchVoidService {
                               "determined."
                     ]
                 );
+
+                if (parts.bonusPart > 0) {
+                    await BonusWalletService.insertBonusLedger(
+                        client, {
+                            userId: escrow.user_id,
+                            type: LEDGER_MATCH_REFUND,
+                            amount: parts.bonusPart,
+                            before: bonus, after: newBonus,
+                            referenceId: matchId,
+                            description:
+                                "Match voided; bonus stake " +
+                                "returned to bonus."
+                        });
+                }
 
                 await client.query(
                     `

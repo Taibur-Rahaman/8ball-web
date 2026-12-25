@@ -759,13 +759,22 @@ try {
         // $2` in the reserve path. An assertion written against
         // the shape this code "ought" to have would pass or fail
         // on style rather than on accounting.
-        check("W1 CP160's RESERVE model is unchanged",
-            /available\s*-\s*amount/.test(exec) &&
-            /Number\(wallet\.locked_balance\)\s*\+\s*amount/
+        // Step410: lockFunds now splits cash/bonus (Step414).
+        // Cash part moves available->locked; bonus part moves
+        // bonus->bonus_locked; both in one wallet UPDATE and
+        // the escrow records cash_amount/bonus_amount. The
+        // withdrawal reserve itself remains cash-only in
+        // WithdrawalService (bonus never selected there).
+        check("W1 CP160 reserve model, Step414 split: cash and "
+            + "bonus parts lock into their own locked columns",
+            /available\s*-\s*split\.cashPart/.test(exec) &&
+            /Number\(wallet\.locked_balance\)\s*\+\s*split\.cashPart/
                 .test(exec) &&
-            /available_balance = \$1,\s*locked_balance = \$2/
+            /bonusBalance\s*-\s*split\.bonusPart/.test(exec) &&
+            /bonusLocked\s*\+\s*split\.bonusPart/.test(exec) &&
+            /available_balance = \$1,\s*locked_balance = \$2,\s*bonus_balance = \$3,\s*bonus_locked_balance = \$4/
                 .test(exec.replace(/\s+/g, " ")),
-            "reserve moves available into locked, in one UPDATE");
+            "lock moves each part into its own locked column, one UPDATE");
 
         check("W2 credit adds to available and leaves locked alone",
             (() => {

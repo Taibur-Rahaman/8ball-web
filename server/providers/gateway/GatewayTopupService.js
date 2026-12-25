@@ -46,6 +46,7 @@ import {
 const COLUMNS = `
     id, user_id, provider, external_id, idempotency_key,
     amount_units, currency, status, credited_at,
+    network, pay_address, pay_amount, deposit_intent_id,
     created_at, updated_at
 `;
 
@@ -63,6 +64,13 @@ export function toPublicTopup(row) {
         status: row.status,
         credited: row.credited_at !== null &&
             row.credited_at !== undefined,
+        // Step 406: the provider's pay instructions, when the
+        // create call recorded them (migration 083). Public
+        // data the player must see to pay; null on demo rows
+        // and on rows opened before the provider answered.
+        network: row.network ?? null,
+        payAddress: row.pay_address ?? null,
+        payAmount: row.pay_amount ?? null,
         demo: row.provider === "DEMO",
         createdAt: row.created_at,
         updatedAt: row.updated_at
@@ -117,6 +125,57 @@ export async function getOwnedTopup(userId, topupId, db = pool) {
         `SELECT ${COLUMNS} FROM gateway_topups
           WHERE id = $1 AND user_id = $2`,
         [topupId, userId]);
+    return result.rows[0] ?? null;
+}
+
+
+/**
+ * Step 406: bind a provisionally-opened NOWPayments topup to
+ * the provider payment the canonical intent rail created.
+ * Only a row still carrying its provisional external id may
+ * be bound, and only once: the UPDATE predicate is the guard,
+ * so a concurrent binder or a replay can never re-aim a row
+ * at a second payment. Returns the bound row or null.
+ */
+export async function bindTopupPayment({
+    topupId, provisionalExternalId, externalId,
+    network = null, payAddress = null, payAmount = null,
+    depositIntentId = null, db = pool
+}) {
+    const result = await db.query(
+        `UPDATE gateway_topups
+            SET external_id = $3,
+                network = $4,
+                pay_address = $5,
+                pay_amount = $6,
+                deposit_intent_id = $7,
+                updated_at = NOW()
+          WHERE id = $1 AND external_id = $2
+            AND status = 'waiting' AND credited_at IS NULL
+          RETURNING ${COLUMNS}`,
+        [topupId, provisionalExternalId, externalId, network,
+            payAddress, payAmount, depositIntentId]);
+    return result.rows[0] ?? null;
+}
+
+/**
+ * Step 406: a provider create that was deterministically
+ * REFUSED leaves no payment to pay to, so the provisional
+ * row is terminally failed instead of waiting forever. An
+ * INDETERMINATE create must NEVER come here: a payment may
+ * exist provider-side, so that row stays waiting for
+ * reconciliation (see MoneyRailsReconciliation).
+ */
+export async function failProvisionalTopup({
+    topupId, provisionalExternalId, db = pool
+}) {
+    const result = await db.query(
+        `UPDATE gateway_topups
+            SET status = 'failed', updated_at = NOW()
+          WHERE id = $1 AND external_id = $2
+            AND status = 'waiting' AND credited_at IS NULL
+          RETURNING ${COLUMNS}`,
+        [topupId, provisionalExternalId]);
     return result.rows[0] ?? null;
 }
 

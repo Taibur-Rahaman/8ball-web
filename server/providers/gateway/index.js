@@ -15,8 +15,9 @@ import { createNowPaymentsGateway }
 /**
  * The gateway for this process, or null when the switch is off
  * (or demo is selected without its explicit flag). A selected
- * NOWPayments gateway is returned even though createTopup still
- * refuses NOT_READY, so its webhook verify/parse shape is live
+ * NOWPayments gateway is returned even while the rail is
+ * OFF (createTopup refuses NOT_READY until every moneyRails
+ * gate is set), so its webhook verify/parse shape is live
  * and testable before the rail opens.
  */
 export function resolveGateway(env = process.env, deps = {}) {
@@ -28,7 +29,11 @@ export function resolveGateway(env = process.env, deps = {}) {
     if (posture.gateway === GATEWAY_NAME.NOWPAYMENTS) {
         return assertGatewayShape(
             createNowPaymentsGateway({
-                env, fetchImpl: deps.fetchImpl
+                env,
+                fetchImpl: deps.fetchImpl,
+                db: deps.db,
+                openDeposit: deps.openDeposit,
+                networks: deps.networks
             }));
     }
     return null;

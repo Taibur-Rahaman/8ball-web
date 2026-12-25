@@ -72,6 +72,7 @@ function routeFor(request, origin) {
 
     if (path.startsWith("/assets/design/") ||
         path.startsWith("/sounds/") ||
+        path.startsWith("/social/") ||
         path.startsWith("/icons/")) {
         return "asset-revalidate";
     }

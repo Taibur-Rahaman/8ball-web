@@ -29,6 +29,14 @@
 // misspelt closes it. This mirrors the fail-closed posture of
 // config/deposits.js and config/payments.js.
 //
+// Step 406: PAYMENT_GATEWAY=nowpayments plus
+// NOWPAYMENTS_DEPOSIT_ENABLED=true plus an explicit
+// NOWPAYMENTS_ENV (sandbox|live) plus keys plus a network
+// (sandbox env list in sandbox mode; the empty live source
+// allowlist in live mode) plus a configured deposit maximum
+// is the conjunction that allows creation. Any one missing
+// closes it. See config/moneyRails.js.
+//
 // ---- WHAT THIS FILE NEVER DOES ----
 //
 // It never touches SUPPORTED_DEPOSIT_NETWORKS, the deposit
@@ -36,6 +44,16 @@
 // separate table, a separate provider name ("DEMO") and a separate
 // ledger type ("DEMO_TOPUP"); enabling it opens no real-money
 // path, and disabling it closes nothing real.
+
+import {
+    depositLimits,
+    depositRailEnabled,
+    describeMoneyFees,
+    effectiveDepositNetworks,
+    isSandboxMode,
+    nowPaymentsMode
+} from "./moneyRails.js";
+import { SUPPORTED_DEPOSIT_NETWORKS } from "./deposits.js";
 
 /** Gateway names the switch accepts. Anything else is "off". */
 export const GATEWAY_NAME = Object.freeze({
@@ -49,6 +67,11 @@ export const GATEWAY_ERROR = Object.freeze({
     NOT_ENABLED: "GATEWAY_NOT_ENABLED",
     DEMO_NOT_ENABLED: "DEMO_TOPUP_NOT_ENABLED",
     NOWPAYMENTS_NOT_READY: "NOWPAYMENTS_NOT_READY",
+    NETWORK_UNSUPPORTED: "NETWORK_UNSUPPORTED",
+    AMOUNT_TOO_SMALL: "DEPOSIT_BELOW_MINIMUM",
+    CREATION_IN_PROGRESS: "TOPUP_CREATION_IN_PROGRESS",
+    PROVIDER_REFUSED: "PROVIDER_REFUSED",
+    PROVIDER_INDETERMINATE: "PROVIDER_INDETERMINATE",
     AMOUNT_INVALID: "AMOUNT_INVALID",
     AMOUNT_TOO_LARGE: "AMOUNT_TOO_LARGE",
     IDEMPOTENCY_KEY_REQUIRED: "IDEMPOTENCY_KEY_REQUIRED",
@@ -129,6 +152,7 @@ export function describeGatewayPosture(env = process.env) {
     const nowpaymentsSelected =
         gateway === GATEWAY_NAME.NOWPAYMENTS;
 
+    let nowpaymentsReady = false;
     if (nowpaymentsSelected) {
         // Named, not valued: which prerequisite is absent is
         // operator information; the values are secrets.
@@ -138,20 +162,39 @@ export function describeGatewayPosture(env = process.env) {
         if (!present(env.NOWPAYMENTS_IPN_SECRET)) {
             missing.push("NOWPAYMENTS_IPN_SECRET_NOT_SET");
         }
-        // The real-money allowlist is checked by the gateway
-        // itself (it must stay empty until Sir decides); it is
-        // deliberately not read here so this file cannot become
-        // a second place that opens the real rail.
-        missing.push("REAL_DEPOSIT_ALLOWLIST_EMPTY");
+        if (nowPaymentsMode(env) === null) {
+            missing.push("NOWPAYMENTS_ENV_NOT_SET");
+        }
+        if (!depositRailEnabled(env)) {
+            missing.push("NOWPAYMENTS_DEPOSIT_NOT_ENABLED");
+        }
+        // Step 406: effective networks - sandbox env list in
+        // sandbox mode, the (empty) live source allowlist in
+        // live mode. This file still cannot open the live
+        // rail: the live list is a source constant.
+        if (effectiveDepositNetworks(
+            env, SUPPORTED_DEPOSIT_NETWORKS).length === 0) {
+            missing.push(isSandboxMode(env)
+                ? "SANDBOX_DEPOSIT_NETWORKS_EMPTY"
+                : "REAL_DEPOSIT_ALLOWLIST_EMPTY");
+        }
+        if (!depositLimits(env).maxConfigured) {
+            missing.push("DEPOSIT_MAX_NOT_CONFIGURED");
+        }
+        nowpaymentsReady = missing.length === 0;
     }
 
-    const creationAllowed = demoEnabled;
+    const creationAllowed = demoEnabled || nowpaymentsReady;
 
     return {
         gateway,
         production,
         demoEnabled,
         nowpaymentsSelected,
+        nowpaymentsReady,
+        sandbox: isSandboxMode(env),
+        depositMaxUnits: depositLimits(env).maxUnits,
+        fees: describeMoneyFees(env),
         creationAllowed,
         missing: Object.freeze(missing),
         reason: creationAllowed

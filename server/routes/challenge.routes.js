@@ -43,6 +43,18 @@
 // the board read calls before listing, so an expired challenge
 // never offers a Join button it cannot honour.
 //
+// ---- THE MONEY BOUNDARY (launch P0, Lane 8 F1) ----
+// A paid challenge escrows USDT exactly like a paid match, so
+// create / join / rematch with a non-zero entry fee call the
+// same requireRealMoneyEligibility boundary as matchmaking and
+// tournaments, and answer 503 COMPLIANCE_NOT_AVAILABLE while no
+// compliance policy is configured. A 0-fee practice/friendly
+// challenge never calls it and stays open. The fee judged at
+// join/rematch is the stored challenge's, never a body field;
+// entry_fee is BIGINT, so it is compared through Number() - a
+// pg string "0" must read as free, and anything unparseable
+// reads as paid (fail closed).
+//
 // ---- RESULT REPORTING (P0-1) ----
 // There is NO result route. The winner comes from the server
 // match engine (MatchSettlementService -> ChallengeService.
@@ -57,6 +69,10 @@ import express from "express";
 import { authenticate } from "../middleware/authenticate.js";
 import ChallengeService from "../services/ChallengeService.js";
 import { announceChatMessage } from "../net/chatNotifier.js";
+import {
+    requireRealMoneyEligibility
+} from "../compliance/EligibilityService.js";
+import { MONEY_ACTION } from "../compliance/ComplianceModel.js";
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -192,6 +208,19 @@ export function createChallengeRouter(
         const { category, entryFeeUnits, size, invitedUserId } =
             req.body || {};
         try {
+            if (Number(entryFeeUnits) !== 0) {
+                const eligibility =
+                    await requireRealMoneyEligibility(
+                        req.userId, MONEY_ACTION.CHALLENGE_ENTRY);
+                if (!eligibility.allowed) {
+                    return res.status(503).json({
+                        success: false,
+                        error: "COMPLIANCE_NOT_AVAILABLE",
+                        reasons: eligibility.reasons
+                    });
+                }
+            }
+
             const outcome = await challengeService.create({
                 creatorId: req.userId,
                 category,
@@ -219,6 +248,26 @@ export function createChallengeRouter(
 
     router.post("/:id/join", authenticate, async (req, res) => {
         try {
+            // Gate only a join that could actually escrow: a
+            // visible, open, paid challenge this caller may
+            // join. Every other shape falls through to the
+            // service's own verdict (NOT_INVITED, NOT_OPEN,
+            // ALREADY_JOINED, NOT_FOUND), which moves no money.
+            const existing = await challengeService.getChallenge(
+                req.params.id, req.userId);
+            if (existing.ok && existing.challenge.canJoin &&
+                Number(existing.challenge.entryFeeUnits) !== 0) {
+                const eligibility =
+                    await requireRealMoneyEligibility(
+                        req.userId, MONEY_ACTION.CHALLENGE_ENTRY);
+                if (!eligibility.allowed) {
+                    return res.status(503).json({
+                        success: false,
+                        error: "COMPLIANCE_NOT_AVAILABLE",
+                        reasons: eligibility.reasons
+                    });
+                }
+            }
             const outcome = await challengeService.join({
                 challengeId: req.params.id,
                 userId: req.userId,
@@ -309,6 +358,26 @@ export function createChallengeRouter(
 
     router.post("/:id/rematch", authenticate, async (req, res) => {
         try {
+            // As join: gate only a rematch that could escrow
+            // (a completed paid challenge, caller seated in
+            // it); other shapes keep the service verdict.
+            const existing = await challengeService.getChallenge(
+                req.params.id, req.userId);
+            if (existing.ok &&
+                existing.challenge.status === "COMPLETED" &&
+                existing.challenge.viewerRole !== null &&
+                Number(existing.challenge.entryFeeUnits) !== 0) {
+                const eligibility =
+                    await requireRealMoneyEligibility(
+                        req.userId, MONEY_ACTION.CHALLENGE_ENTRY);
+                if (!eligibility.allowed) {
+                    return res.status(503).json({
+                        success: false,
+                        error: "COMPLIANCE_NOT_AVAILABLE",
+                        reasons: eligibility.reasons
+                    });
+                }
+            }
             const outcome = await challengeService.rematch({
                 challengeId: req.params.id,
                 userId: req.userId

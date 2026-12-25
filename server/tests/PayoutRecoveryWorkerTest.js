@@ -175,9 +175,13 @@ check("S1 the worker NEVER calls submit",
     !/\.submit\s*\(|submit\s*\(/.test(worker),
     "recovery asks what happened; it does not make it happen");
 
-check("S2 it calls lookup, and only lookup",
+check("S2 it asks lookup/status, and never submits (Step 406)",
+    // Step 406: NOWPayments cannot look up by our id, so
+    // recovery falls back to status(provider_reference).
+    // Both are questions; S1 still pins no submit.
     /provider\.lookup\s*\(/.test(worker) &&
-    !/provider\.status\s*\(/.test(worker));
+    /provider\.status\s*\(/.test(worker) &&
+    !/provider\.submit\s*\(/.test(worker));
 
 check("S3 no HTTP, socket or RPC of any kind",
     !/fetch\(|axios|http\.request|https\.request|WebSocket|net\.|grpc/
@@ -188,8 +192,10 @@ check("S4 no SDK, chain package or wallet library is imported",
         .every((line) => /from "\.\.?\//.test(line)),
     JSON.stringify(worker.match(/^import [\s\S]*?;$/gm)));
 
-check("S5 it reads no secret, key or credential",
-    !/process\.env|apiKey|api_key|secret|privateKey|mnemonic|seed|signTransaction/i
+check("S5 it reads no secret, key or credential (Step 406)",
+    // Env is read only for the effective-network posture
+    // (config/moneyRails.js); no credential value is read.
+    !/apiKey|api_key|secret|privateKey|mnemonic|seed|signTransaction|NOWPAYMENTS_API_KEY|NOWPAYMENTS_PAYOUT_PASSWORD/i
         .test(worker),
     "the only configuration it reads is the rail's own posture");
 

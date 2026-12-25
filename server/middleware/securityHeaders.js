@@ -156,6 +156,16 @@ export function securityHeaders({ env = process.env } = {}) {
             res.setHeader(name, value);
         }
 
+        // Step407: API/auth JSON is per-player (wallet, admin,
+        // session status). Without this, only some routers set
+        // no-store, so a browser/private cache could retain the
+        // rest. Set here as the default; a route that is truly
+        // public (branding assets) overrides it after this runs.
+        const path = req.path || req.url || "";
+        if (path.startsWith("/api/") || path.startsWith("/auth/")) {
+            res.setHeader("Cache-Control", "no-store");
+        }
+
         return next();
 
     };

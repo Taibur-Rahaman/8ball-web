@@ -526,7 +526,13 @@ check("D3 the remaining static binders are INVENTORIED, so the "
             "FriendshipTest.js",
             "SeasonRolloverBootTickTest.js",
             "Workstream5Test.js",
-            "databaseTest.js"
+            "databaseTest.js",
+            // Step410: gates/admin/bonus suites bind the pool
+            // statically; each severs first, fake/memory only,
+            // no DB-backed assertions to skip.
+            "MoneyBoundaryGatesTest.js",
+            "Step414AdminOpsTest.js",
+            "Step414BonusWireTest.js"
         ];
 
         if (staticPoolBinders.length !== KNOWN.length) {
@@ -541,10 +547,10 @@ check("D3 the remaining static binders are INVENTORIED, so the "
     })(),
     JSON.stringify(staticPoolBinders));
 
-check("D4 NON-VACUITY: the detector still finds the twenty-seven "
+check("D4 NON-VACUITY: the detector still finds the thirty "
     + "remaining binders, so it is not returning an empty set "
     + "because it stopped working",
-    staticPoolBinders.length === 27,
+    staticPoolBinders.length === 30,
     String(staticPoolBinders.length));
 
 check("D5 and it correctly identifies databaseTest.js, which "

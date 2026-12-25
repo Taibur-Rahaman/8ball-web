@@ -1,8 +1,10 @@
 import express from "express";
 import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
+import { userWriteLimiter } from "../middleware/rateLimit.js";
 import { requirePlatformAdmin, isPlatformAdmin } from "../auth/PlatformAdminAuthority.js";
 import FairPlayService from "../services/FairPlayService.js";
+import BonusWalletService from "../services/BonusWalletService.js";
 import { registerInfluencerAdminRoutes }
     from "./adminInfluencer.routes.js";
 import {
@@ -10,6 +12,8 @@ import {
     updatePlatformConfig,
     listPlatformConfigAudit
 } from "../services/PlatformConfigService.js";
+import AdminOpsService, { flagStatus, audit }
+    from "../services/AdminOpsService.js";
 
 /**
  * Admin panel API - /api/admin
@@ -72,6 +76,11 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
     router.use(authenticate, requirePlatformAdmin({
         check: (userId) => isPlatformAdmin(userId, { db })
     }));
+    // Step407: admin reads are heavy ledger/live queries and
+    // writes suspend accounts / change config. Cap per admin
+    // account (120/min) so a stolen admin token cannot script
+    // the panel at full speed. Normal panel use is far below.
+    router.use(userWriteLimiter({ max: 120, windowMs: 60_000 }));
 
     // ---- live view (process memory: sockets + paid sessions) ----
 
@@ -314,11 +323,31 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
         if (rows.length === 0) {
             return res.status(404).json({ success: false, error: "USER_NOT_FOUND" });
         }
+        await audit(db, req.userId, "PLAYER_STATUS", "user", id,
+            { status, username: rows[0].username,
+              reason: typeof req.body?.reason === "string"
+                  ? req.body.reason.slice(0, 500) : null });
         console.log(`[admin] ${req.userId} set ${rows[0].username} status=${status}`);
         res.json({ success: true, player: rows[0] });
     }));
 
     // ---- ledger ----
+
+    // Step411: bonus grant/revoke (never withdrawable, audited).
+    router.post("/players/:id/bonus", safe(async (req, res) => {
+        const { amount, reason, idempotencyKey } = req.body || {};
+        const out = await BonusWalletService.grantBonus({
+            userId: req.params.id, amount: Number(amount),
+            grantedBy: req.userId, reason: reason || null,
+            idempotencyKey: idempotencyKey || null });
+        res.json({ success: true, ...out });
+    }));
+    router.post("/bonus/:grantId/revoke", safe(async (req, res) => {
+        const out = await BonusWalletService.revokeBonus({
+            grantId: req.params.grantId, revokedBy: req.userId,
+            reason: (req.body || {}).reason || null });
+        res.json({ success: true, ...out });
+    }));
 
     router.get("/transactions", safe(async (req, res) => {
         const { limit, offset } = page(req.query);
@@ -656,6 +685,57 @@ export function createAdminRouter({ getLiveState, db = pool } = {}) {
     // cap + disclosure and an admin enables it with a
     // reason. See adminInfluencer.routes.js.
     registerInfluencerAdminRoutes(router, { db, safe });
+
+    // ---- launch ops (Step414): support queue, announcements,
+    // audit log, flag status, stuck-match void, audited cash
+    // adjustment. All logic + money writes live in
+    // AdminOpsService; this router stays read-mostly SQL.
+    const ops = (fn, status = 200) => safe(async (req, res) => {
+        const r = await fn(req);
+        if (r && r.ok === false) {
+            return res.status(r.error === "NOT_FOUND" ? 404 : 400)
+                .json({ success: false, error: r.error,
+                        ...(r.message ? { message: r.message } : {}) });
+        }
+        res.status(status).json({ success: true, ...r });
+    });
+
+    router.get("/flags", safe(async (req, res) => {
+        res.json({ success: true, flags: flagStatus() });
+    }));
+
+    router.get("/support", safe(async (req, res) => {
+        const { limit, offset } = page(req.query);
+        const r = await AdminOpsService.listSupport(db,
+            { status: req.query.status || "", limit, offset });
+        res.json({ success: true, ...r, limit, offset });
+    }));
+
+    router.post("/support/:id/status", ops((req) =>
+        AdminOpsService.setSupportStatus(db, req.userId, req.params.id, req.body)));
+
+    router.get("/announcements", safe(async (req, res) => {
+        res.json({ success: true,
+            announcements: await AdminOpsService.listAnnouncements(db) });
+    }));
+
+    router.post("/announcements", ops((req) =>
+        AdminOpsService.createAnnouncement(db, req.userId, req.body), 201));
+
+    router.post("/announcements/:id/deactivate", ops((req) =>
+        AdminOpsService.deactivateAnnouncement(db, req.userId, req.params.id)));
+
+    router.get("/audit", safe(async (req, res) => {
+        const { limit, offset } = page(req.query);
+        const r = await AdminOpsService.listAudit(db, { limit, offset });
+        res.json({ success: true, ...r, limit, offset });
+    }));
+
+    router.post("/players/:id/balance-adjust", ops((req) =>
+        AdminOpsService.adjustBalance(db, req.userId, req.params.id, req.body)));
+
+    router.post("/matches/:id/void", ops((req) =>
+        AdminOpsService.voidStuckMatch(db, req.userId, req.params.id, req.body)));
 
     return router;
 }

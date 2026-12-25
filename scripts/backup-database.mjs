@@ -164,7 +164,8 @@ if (invokedDirectly) {
         process.exit(1);
     }
 
-    if (!process.env.DB_PASSWORD) {
+    // Step407: dry-run connects to nothing, needs no credential.
+    if (!args.dryRun && !process.env.DB_PASSWORD) {
         console.error(
             "\n  REFUSED: DB_PASSWORD is not set. Fail closed " +
             "rather than prompting.\n");

@@ -555,9 +555,15 @@ function pngSize(file) {
         fs.existsSync(path.join(ROOT, "public/sw.js")) &&
         fs.existsSync(path.join(ROOT, "public/offline.html")));
 
+    // Step412 re-baseline (2026-12-25): the old pin required
+    // "USDT" in the description, i.e. advertising a paid entry
+    // while deposits/payouts are OFF (both allowlists empty).
+    // Launch copy must say beta + money launching soon instead;
+    // restore a USDT mention only when money actually opens.
     check("I9 the description says what the site is, with no promise of money",
-        /USDT/.test(manifest.description) &&
-        !/profit|earn|guarantee|bonus|free money|win money|rich/i.test(manifest.description));
+        /public beta/i.test(manifest.description) &&
+        /launching soon/i.test(manifest.description) &&
+        !/USDT|profit|earn|guarantee|bonus|free money|win money|rich/i.test(manifest.description));
 }
 
 // ============================================================

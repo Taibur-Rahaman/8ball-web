@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 // ============================================================
 // RATE LIMITING - authentication endpoints
 // ============================================================
@@ -94,7 +96,8 @@ export function rateLimitConfig(env = process.env) {
 export function createRateLimitStore({
     windowMs = DEFAULT_WINDOW_MS,
     max = DEFAULT_MAX,
-    now = () => Date.now()
+    now = () => Date.now(),
+    maxKeys = Infinity
 } = {}) {
 
     const hits = new Map();
@@ -111,6 +114,21 @@ export function createRateLimitStore({
         const time = now();
 
         const existing = hits.get(key);
+
+        // Step407: bounded store. A limiter keyed on something an
+        // attacker can mint (tokens, IPs) must not be a memory
+        // tap. At capacity, expired windows are pruned first; if
+        // still full, a NEW key is refused (fail closed) rather
+        // than growing without limit. Existing keys unaffected.
+        if (!existing && hits.size >= maxKeys) {
+            prune();
+            if (hits.size >= maxKeys) {
+                return {
+                    allowed: false, remaining: 0,
+                    retryAfterMs: windowMs, count: max + 1
+                };
+            }
+        }
 
         // No window yet, or the previous one has expired.
         if (!existing || time >= existing.resetAt) {
@@ -214,11 +232,28 @@ export function rateLimit({
 
     const store = createRateLimitStore({ windowMs, max, now });
 
+    // Step413 launch fix: session-keeping calls (refresh, me,
+    // logout, status) are not credential guesses, and counting
+    // them against the strict per-IP credential budget locks
+    // out whole carrier-NAT crowds at launch (20 users behind
+    // one CGNAT address refreshing inside 15 minutes exhaust
+    // it). They get their own bucket at 10x, still bounded;
+    // login/register/reset/start/callback stay strict.
+    const sessionStore = createRateLimitStore({
+        windowMs, max: max * 10, now
+    });
+    const SESSION_PATHS = new Set([
+        "/refresh", "/me", "/logout", "/status"
+    ]);
+
     // Pruned on a timer rather than on every request so a burst
     // does not pay for the cleanup. unref'd: this must never hold
     // the process open, which matters for the graceful shutdown
     // added in 6L.
-    const pruneTimer = setInterval(() => store.prune(), windowMs);
+    const pruneTimer = setInterval(() => {
+        store.prune();
+        sessionStore.prune();
+    }, windowMs);
 
     if (typeof pruneTimer.unref === "function") {
         pruneTimer.unref();
@@ -230,9 +265,12 @@ export function rateLimit({
             return next();
         }
 
-        const outcome = store.consume(clientKey(req));
+        const isSession = SESSION_PATHS.has(req.path || "");
+        const outcome = (isSession ? sessionStore : store)
+            .consume(clientKey(req));
 
-        res.setHeader("X-RateLimit-Limit", String(max));
+        res.setHeader("X-RateLimit-Limit",
+            String(isSession ? max * 10 : max));
         res.setHeader(
             "X-RateLimit-Remaining", String(outcome.remaining));
 
@@ -332,4 +370,74 @@ export function userWriteLimiter({
 
     return middleware;
 
+}
+
+/**
+ * Step407 global API limiter. Only /api/auth (20/15min/IP) and a
+ * few write routes were throttled; every other router (chat, DM,
+ * friends, clubs, support, admin reads...) could be scripted at
+ * full speed against the database. This is a generous ceiling,
+ * not a product limit: 300 requests/minute.
+ *
+ * Keying: authenticated callers key on a SHA-256 prefix of their
+ * bearer token (never the token itself, never stored raw), so
+ * players behind one mobile CGNAT address do not share a bucket.
+ * Anonymous callers key on IP. Auth routes keep their stricter
+ * limiter on top. Same in-process limitation as above.
+ */
+export const API_RATE_LIMIT_MAX = 300;
+export const API_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+export const API_RATE_LIMIT_MAX_KEYS = 50_000;
+
+export function apiClientKey(req) {
+    const header = (req.get && req.get("authorization")) ||
+        (req.headers && req.headers.authorization) || "";
+    const [scheme, token] = String(header).split(" ");
+    if (scheme === "Bearer" && token) {
+        return "tok:" + createHash("sha256")
+            .update(token).digest("hex").slice(0, 32);
+    }
+    return "ip:" + clientKey(req);
+}
+
+export function apiRateLimit({
+    env = process.env,
+    now = () => Date.now()
+} = {}) {
+    const num = (raw, fallback) => {
+        const text = String(raw ?? "").trim();
+        return /^\d+$/.test(text) && Number(text) > 0
+            ? Number(text) : fallback;
+    };
+    const max = num(env.API_RATE_LIMIT_MAX, API_RATE_LIMIT_MAX);
+    const windowMs = num(
+        env.API_RATE_LIMIT_WINDOW_MS, API_RATE_LIMIT_WINDOW_MS);
+    const enabled =
+        String(env.RATE_LIMIT_DISABLED || "").trim() !== "1";
+    const store = createRateLimitStore({
+        max, windowMs, now, maxKeys: API_RATE_LIMIT_MAX_KEYS
+    });
+    const pruneTimer = setInterval(() => store.prune(), windowMs);
+    if (typeof pruneTimer.unref === "function") pruneTimer.unref();
+
+    function middleware(req, res, next) {
+        if (!enabled) return next();
+        const outcome = store.consume(apiClientKey(req));
+        if (outcome.allowed) return next();
+        const retryAfterSeconds = Math.max(
+            1, Math.ceil(outcome.retryAfterMs / 1000));
+        res.setHeader("Retry-After", String(retryAfterSeconds));
+        console.warn(
+            `[ratelimit] api ${req.method} ${req.path} refused ` +
+            `(>${max}/${windowMs}ms).`);
+        return res.status(429).json({
+            success: false,
+            error: { code: "TOO_MANY_REQUESTS" },
+            retryAfterSeconds
+        });
+    }
+    middleware.store = store;
+    middleware.stop = () => clearInterval(pruneTimer);
+    middleware.config = { max, windowMs, enabled };
+    return middleware;
 }

@@ -23,6 +23,7 @@
 //
 // Run: node server/tests/MoneyRailReadinessTest.js
 
+import "./support/severApplicationDatabase.js"; // Step410: sever before any pool-reaching import
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

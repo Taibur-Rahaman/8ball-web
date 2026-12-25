@@ -172,6 +172,10 @@ are not optional:
    default `proxy_read_timeout` of 60s will cut idle WebSocket
    connections. The example sets 7 days.
 
+Rate-limit stores are **per-instance** (in-process): limits reset
+on restart and do not add up across instances. One Node instance
+is the launch shape; a second instance needs a shared store first.
+
 The client already starts on polling and upgrades
 (`transports: ["polling", "websocket"]`), which is the
 proxy-tolerant order: a websocket-only client fails opaquely
@@ -222,19 +226,33 @@ exactly the problem the drain removes.
 
 ---
 
-## Withdrawals are refused in production
+## Real-money actions are refused until compliance is configured
 
 `POST /api/payments/withdrawals` answers **503
-`WITHDRAWALS_UNAVAILABLE`** whenever `NODE_ENV=production`.
+`COMPLIANCE_NOT_AVAILABLE`** in production. That is the current
+mechanism, and it is not a configuration problem to work
+around: no approved compliance policy exists
+(`COMPLIANCE_POLICY_CONFIGURED = false` and
+`ALLOWED_JURISDICTIONS = []` in
+`server/compliance/ComplianceModel.js`), so
+`requireRealMoneyEligibility` cannot decide that any account
+is eligible, and every real-money action refuses the same way:
 
-This is deliberate, and it is not a configuration problem to
-work around. No subsystem in this repository can complete a
-withdrawal: migration 012 defines the `SUBMITTING`, `SUBMITTED`,
-`PAID`, `FAILED` and `REVIEW_REQUIRED` states, and no code writes
-any of them. There is no provider, no destination column, no
-network selected and no custody model. A reservation created on a
-production database could therefore never be paid, only
-cancelled — so creating one is refused instead.
+- deposit intents, withdrawal creation;
+- paid matchmaking entry and tournament entry;
+- paid challenge create / join / rematch (non-zero entry fee);
+- USDT shop purchases (priced cue skins and board designs).
+
+Seeing that 503 at launch is the boundary working, not an
+outage. It is **not** `WITHDRAWALS_UNAVAILABLE`: the manual
+admin withdrawal rail is implemented
+(`WITHDRAWAL_SEND_IMPLEMENTED = true` in
+`server/config/payments.js`, operator take/paid/failed under
+platform-admin auth, no automated payout provider), so the
+capability gate passes and the compliance gate is the one
+refusing creation. Deposit and payout network allowlists are
+likewise empty, so no deposit can be credited and no payout
+submitted either.
 
 **`RESERVED` has never meant paid.** It means funds moved from
 `available_balance` to `locked_balance` on one wallet row and
@@ -245,33 +263,20 @@ What still works in production, unchanged:
 - **Cancelling an existing reservation** —
   `POST /api/payments/withdrawals/:id/cancel`. Gating the way
   back would strand the exact funds the refusal protects.
-- **Deposits, matches, escrow, settlement and tournaments.**
+- **0-fee practice/friendly challenges**, practice MODEL
+  matches, and every non-money feature.
+- **Promo-balance purchases and Coins spends/rentals** —
+  neither is real money. The shop UI's BUY · SOON state and
+  the server now agree on priced USDT items.
 
-Local development is unaffected: an unarmed process still
-reserves normally, which is how the path is tested at all.
+Local development is unaffected: the sandbox policy passes
+every check only when `NODE_ENV` is exactly `development`
+(`server/compliance/EligibilityService.js`), which is how the
+money paths are exercised at all. Test and production keep
+the refusing policy.
 
-The refusal is a single constant, `WITHDRAWAL_SEND_IMPLEMENTED`
-in `server/config/payments.js`. It is source, not an environment
-variable, so no stray value copied between environments can open
-it — and `WithdrawalSafetyGateTest` asserts it is `false`, so
-changing it turns a suite red until that is updated too. Both
-acts belong to the checkpoint that implements sending, not to a
-deployment.
-
----
-
-## Still manual
-
-Code cannot do these:
-
-- **TLS certificates** and renewal.
-- **Publishing `dist/`** wherever the proxy serves it.
-- **The proxy configuration itself** — see the four requirements
-  above.
-- **A termination grace period** longer than `SHUTDOWN_DRAIN_MS`.
-- **Database backups**, and TLS on the database if it is remote.
-- **Rate limiting is per-instance.** The counter is in process
-  memory, so N instances allow roughly N times the configured
-  rate. Horizontal scaling needs a shared store first.
-- **Secret rotation**, including the DB password that was
-  previously copied into `.env.backup-before-auth`.
+Opening real money is the last step of a compliance
+programme (licence, jurisdictions, age/KYC/AML/sanctions/geo
+vendors), recorded by changing the constants above in
+reviewed source — never an environment variable flipped
+during a deployment.

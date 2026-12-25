@@ -80,6 +80,7 @@ function fakeDb() {
             if (/FROM deposit_intents WHERE user_id/.test(s)) return { rows: [] };
             if (/FROM withdrawals WHERE user_id/.test(s)) return { rows: [] };
             if (/SELECT authority, granted_at/.test(s)) return { rows: [] };
+            if (/INSERT INTO admin_audit_log/.test(s)) return { rows: [] };
             if (/UPDATE users SET status/.test(s)) {
                 return { rows: params[0] === PLAYER ? [{ id: PLAYER, username: "pat", status: params[1] }] : [] };
             }
@@ -194,8 +195,9 @@ try {
     const s4 = await call(`/players/${PLAYER}/status`, playerToken, { method: "POST", body: JSON.stringify({ status: "ACTIVE" }) });
     check("D4 non-admin cannot change status", s4.status === 403);
     const writes = db.log.filter((q) => /\b(INSERT|UPDATE|DELETE)\b/i.test(q.sql));
-    check("D5 the only SQL write so far is UPDATE users SET status",
-        writes.length === 1 && /UPDATE users SET status/.test(writes[0].sql), writes.map((w) => w.sql.slice(0, 60)).join(" | "));
+    check("D5 SQL writes so far are UPDATE users SET status + audit log (Step414)",
+        writes.length === 2 && /UPDATE users SET status/.test(writes[0].sql) &&
+        /INSERT INTO admin_audit_log/.test(writes[1].sql), writes.map((w) => w.sql.slice(0, 60)).join(" | "));
 
     section("E. ledger, deposits, withdrawals, matches, fees");
     const t = await call("/transactions?type=match_entry&q=pat", adminToken);
@@ -229,8 +231,11 @@ try {
     check("F1 router never writes a money table",
         !/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(wallets|wallet_transactions|deposit_intents|withdrawals|matches|platform_fees|escrow\w*)\b/i.test(src));
     check("F2 the single UPDATE is users.status", (src.match(/\bUPDATE\b/gi) || []).length === 1 && /UPDATE users SET status/.test(src));
-    check("F3 router imports no wallet, settlement or payout service",
-        !/WalletService|EscrowService|MatchSettlementService|WithdrawalService|PaymentCreditProcessor|payoutProvider/.test(src));
+    // Step410: BonusWalletService is allowed (platform-admin
+    // bonus grant/revoke routes, Step411) - it moves bonus
+    // only, never cash. Cash wallet/settlement/payout stay out.
+    check("F3 router imports no cash wallet, settlement or payout service",
+        !/\bWalletService\b|EscrowService|MatchSettlementService|WithdrawalService|PaymentCreditProcessor|payoutProvider/.test(src));
     const serverSrc = read("server/server.js");
     check("F4 server mounts /api/admin with the live state accessor",
         /app\.use\(\s*"\/api\/admin",\s*createAdminRouter\(\{\s*getLiveState: \(\) => \(\{ io, paidGameSessions \}\)/.test(serverSrc));

@@ -178,7 +178,17 @@ export function toBalanceModel(wallet) {
         return { ok: false, displayOnlyTotal: true };
     }
 
-    const total = available + locked;
+    // Step411: bonus is separate and never withdrawable.
+    // Absent (pre-081 payload) reads as 0, never guessed.
+    const bonus = readUnits(
+        own(wallet, "bonus_balance") !== undefined
+            ? own(wallet, "bonus_balance")
+            : own(wallet, "bonusBalance")) ?? 0;
+    const bonusLocked = readUnits(
+        own(wallet, "bonus_locked_balance") !== undefined
+            ? own(wallet, "bonus_locked_balance")
+            : own(wallet, "bonusLockedBalance")) ?? 0;
+    const total = available + locked + bonus + bonusLocked;
 
     if (!Number.isSafeInteger(total)) {
         return { ok: false, displayOnlyTotal: true };
@@ -188,6 +198,10 @@ export function toBalanceModel(wallet) {
         ok: true,
         availableUnits: available,
         lockedUnits: locked,
+        cashUnits: available,
+        bonusUnits: bonus,
+        bonusLockedUnits: bonusLocked,
+        withdrawableUnits: available,
 
         // DISPLAY ONLY. See the header: the server never sent
         // this, and nothing may be decided from it.
@@ -196,6 +210,8 @@ export function toBalanceModel(wallet) {
 
         currency: "USDT",
         availableText: formatUsdt(available),
+        bonusText: formatUsdt(bonus),
+        withdrawableText: formatUsdt(available),
         lockedText: formatUsdt(locked),
         totalText: formatUsdt(total)
     });
@@ -243,6 +259,7 @@ export function toDisplayTransaction(row) {
             occurredAt instanceof Date
             ? String(occurredAt)
             : null,
+        accountType: own(row, "account_type") === "BONUS" ? "BONUS" : "CASH",
         description: typeof own(row, "description") === "string"
             ? own(row, "description")
             : null

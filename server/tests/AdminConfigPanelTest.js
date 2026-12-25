@@ -35,7 +35,7 @@ const ROOT = path.resolve(
 const page = fs.readFileSync(
     path.join(ROOT, "public/admin/index.html"), "utf8");
 const script = page.match(/<script>([\s\S]*)<\/script>/)[1];
-const cfgSection = page.slice(page.indexOf("// ---------- platform config"));
+const cfgSection = page.slice(page.indexOf("// ---------- platform config"), page.indexOf("// ---- Step414 launch ops ----"));
 
 // Extract + run the pure validator block exactly as shipped.
 const block = page.match(

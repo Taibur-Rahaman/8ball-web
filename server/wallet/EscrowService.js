@@ -1,4 +1,5 @@
 import pool from "../config/database.js";
+import BonusWalletService from "../services/BonusWalletService.js";
 
 /** Ledger type for a tournament prize payout. */
 export const LEDGER_TOURNAMENT_PRIZE = "TOURNAMENT_PRIZE";
@@ -171,7 +172,8 @@ export default class EscrowService {
 
         const walletResult = await client.query(
             `
-            SELECT available_balance, locked_balance
+            SELECT available_balance, locked_balance,
+                bonus_balance, bonus_locked_balance
             FROM wallets
             WHERE user_id = $1
             FOR UPDATE
@@ -187,17 +189,31 @@ export default class EscrowService {
 
         const wallet = walletResult.rows[0];
 
+        // Step414: a segment consumes the escrow's BONUS part
+        // first. From ANOTHER player's escrow the whole segment
+        // is profit -> recipient CASH. From the recipient's OWN
+        // escrow, its bonus portion returns to BONUS (own stake
+        // never converts to withdrawable cash).
+        const seg = BonusWalletService.segmentParts(escrow, amount);
+        const ownEscrow = escrow.user_id === recipientUserId;
+        const bonusCredit = ownEscrow ? seg.bonusPart : 0;
+        const cashCredit = amount - bonusCredit;
+        const { bonus: bonusBefore } =
+            BonusWalletService.walletBonus(wallet);
+        const bonusAfter = bonusBefore + bonusCredit;
+
         const availableBefore = Number(wallet.available_balance);
-        const availableAfter = availableBefore + amount;
+        const availableAfter = availableBefore + cashCredit;
 
         await client.query(
             `
             UPDATE wallets
             SET available_balance = $1,
+                bonus_balance = $2,
                 updated_at = NOW()
-            WHERE user_id = $2
+            WHERE user_id = $3
             `,
-            [availableAfter, recipientUserId]
+            [availableAfter, bonusAfter, recipientUserId]
         );
 
         // -----------------------------------------------------
@@ -210,7 +226,7 @@ export default class EscrowService {
 
         const payerResult = await client.query(
             `
-            SELECT locked_balance
+            SELECT locked_balance, bonus_locked_balance
             FROM wallets
             WHERE user_id = $1
             FOR UPDATE
@@ -225,8 +241,11 @@ export default class EscrowService {
         }
 
         const lockedBefore = Number(payerResult.rows[0].locked_balance);
+        const bonusLockedBefore =
+            Number(payerResult.rows[0].bonus_locked_balance || 0);
 
-        if (lockedBefore < amount) {
+        if (lockedBefore < seg.cashPart ||
+            bonusLockedBefore < seg.bonusPart) {
             throw new Error(
                 `Escrow owner ${escrow.user_id} has ${lockedBefore} ` +
                 `locked, cannot release ${amount}.`
@@ -237,11 +256,20 @@ export default class EscrowService {
             `
             UPDATE wallets
             SET locked_balance = $1,
+                bonus_locked_balance = $2,
                 updated_at = NOW()
-            WHERE user_id = $2
+            WHERE user_id = $3
             `,
-            [lockedBefore - amount, escrow.user_id]
+            [lockedBefore - seg.cashPart,
+                bonusLockedBefore - seg.bonusPart, escrow.user_id]
         );
+
+        // Another player's bonus segment is consumed for them;
+        // the recipient's own returned bonus is not.
+        if (!ownEscrow) {
+            await BonusWalletService.consumeBonusGrants(
+                client, escrow.user_id, seg.bonusPart);
+        }
 
         // -----------------------------------------------------
         // Advance the escrow, and close it when spent
@@ -291,13 +319,25 @@ export default class EscrowService {
                 [
                     recipientUserId,
                     LEDGER_TOURNAMENT_PRIZE,
-                    amount,
+                    cashCredit,
                     availableBefore,
                     availableAfter,
                     tournamentId,
                     description
                 ]
             );
+
+            if (bonusCredit > 0) {
+                await BonusWalletService.insertBonusLedger(client, {
+                    userId: recipientUserId,
+                    type: LEDGER_TOURNAMENT_PRIZE,
+                    amount: bonusCredit,
+                    before: bonusBefore, after: bonusAfter,
+                    referenceId: tournamentId,
+                    description:
+                        "Tournament bonus stake returned to bonus."
+                });
+            }
 
         }
 
@@ -307,8 +347,12 @@ export default class EscrowService {
             tournamentId,
             recipientUserId,
             amount,
+            cashCredit,
+            bonusCredit,
             availableBefore,
             availableAfter,
+            bonusBefore,
+            bonusAfter,
             ledgerWritten: !deferLedgerToCaller,
             releasedTotal: releasedAfter,
             remaining: total - releasedAfter,
@@ -404,7 +448,8 @@ export default class EscrowService {
 
         const walletResult = await client.query(
             `
-            SELECT available_balance, locked_balance
+            SELECT available_balance, locked_balance,
+                bonus_balance, bonus_locked_balance
             FROM wallets
             WHERE user_id = $1
             FOR UPDATE
@@ -422,25 +467,35 @@ export default class EscrowService {
 
         const availableBefore = Number(wallet.available_balance);
         const lockedBefore = Number(wallet.locked_balance);
+        const { bonus: bonusBefore, bonusLocked: bonusLockedBefore } =
+            BonusWalletService.walletBonus(wallet);
+        // Remaining parts (bonus-first release consumption).
+        const parts = BonusWalletService.remainingParts(escrow);
 
-        if (lockedBefore < amount) {
+        if (lockedBefore < parts.cashPart ||
+            bonusLockedBefore < parts.bonusPart) {
             throw new Error(
                 `Escrow owner ${escrow.user_id} has ${lockedBefore} ` +
                 `locked, cannot refund ${amount}.`
             );
         }
 
-        const availableAfter = availableBefore + amount;
+        const availableAfter = availableBefore + parts.cashPart;
+        const bonusAfter = bonusBefore + parts.bonusPart;
 
         await client.query(
             `
             UPDATE wallets
             SET available_balance = $1,
                 locked_balance = $2,
+                bonus_balance = $3,
+                bonus_locked_balance = $4,
                 updated_at = NOW()
-            WHERE user_id = $3
+            WHERE user_id = $5
             `,
-            [availableAfter, lockedBefore - amount, escrow.user_id]
+            [availableAfter, lockedBefore - parts.cashPart,
+                bonusAfter, bonusLockedBefore - parts.bonusPart,
+                escrow.user_id]
         );
 
         // Guarded on status so a concurrent transaction that
@@ -475,7 +530,7 @@ export default class EscrowService {
             [
                 escrow.user_id,
                 LEDGER_TOURNAMENT_REFUND,
-                amount,
+                parts.cashPart,
                 availableBefore,
                 availableAfter,
                 tournamentId,
@@ -483,7 +538,20 @@ export default class EscrowService {
             ]
         );
 
-        return { refunded: amount, alreadyDone: false };
+        if (parts.bonusPart > 0) {
+            await BonusWalletService.insertBonusLedger(client, {
+                userId: escrow.user_id,
+                type: LEDGER_TOURNAMENT_REFUND,
+                amount: parts.bonusPart,
+                before: bonusBefore, after: bonusAfter,
+                referenceId: tournamentId,
+                description:
+                    "Tournament bonus stake returned to bonus."
+            });
+        }
+
+        return { refunded: amount, cashPart: parts.cashPart,
+            bonusPart: parts.bonusPart, alreadyDone: false };
 
     }
 
@@ -553,6 +621,7 @@ export default class EscrowService {
 
             const amount =
                 Number(escrow.amount);
+            const parts = BonusWalletService.escrowParts(escrow);
 
             // -------------------------------------------------
             // Lock winner wallet
@@ -607,6 +676,37 @@ export default class EscrowService {
                     winnerUserId
                 ]
             );
+
+            // Consume the owner's locked parts (cash + bonus):
+            // the whole amount is profit to the winner's CASH,
+            // and the owner's bonus grant remaining burns.
+            const ownerResult = await client.query(
+                `SELECT locked_balance, bonus_locked_balance
+                 FROM wallets WHERE user_id = $1 FOR UPDATE`,
+                [escrow.user_id]);
+            if (ownerResult.rows.length === 0) {
+                throw new Error("Escrow owner wallet not found.");
+            }
+            const ownerLocked =
+                Number(ownerResult.rows[0].locked_balance);
+            const ownerBonusLocked = Number(
+                ownerResult.rows[0].bonus_locked_balance || 0);
+            if (ownerLocked < parts.cashPart ||
+                ownerBonusLocked < parts.bonusPart) {
+                throw new Error(
+                    "Escrow owner locked balance is insufficient.");
+            }
+            await client.query(
+                `UPDATE wallets
+                 SET locked_balance = $1,
+                     bonus_locked_balance = $2,
+                     updated_at = NOW()
+                 WHERE user_id = $3`,
+                [ownerLocked - parts.cashPart,
+                    ownerBonusLocked - parts.bonusPart,
+                    escrow.user_id]);
+            await BonusWalletService.consumeBonusGrants(
+                client, escrow.user_id, parts.bonusPart);
 
             // -------------------------------------------------
             // Update escrow
@@ -881,6 +981,7 @@ export default class EscrowService {
 
             const amount =
                 Number(escrow.amount);
+            const parts = BonusWalletService.escrowParts(escrow);
 
             // -------------------------------------------------
             // Lock wallet
@@ -917,8 +1018,12 @@ export default class EscrowService {
                 Number(
                     wallet.locked_balance
                 );
+            const { bonus: bonusBefore,
+                bonusLocked: bonusLockedBefore } =
+                BonusWalletService.walletBonus(wallet);
 
-            if (lockedBefore < amount) {
+            if (lockedBefore < parts.cashPart ||
+                bonusLockedBefore < parts.bonusPart) {
 
                 throw new Error(
                     "Locked balance is smaller than escrow amount."
@@ -927,10 +1032,13 @@ export default class EscrowService {
             }
 
             const availableAfter =
-                availableBefore + amount;
+                availableBefore + parts.cashPart;
 
             const lockedAfter =
-                lockedBefore - amount;
+                lockedBefore - parts.cashPart;
+            const bonusAfter = bonusBefore + parts.bonusPart;
+            const bonusLockedAfter =
+                bonusLockedBefore - parts.bonusPart;
 
             // -------------------------------------------------
             // Return funds to available balance
@@ -942,12 +1050,16 @@ export default class EscrowService {
                 SET
                     available_balance = $1,
                     locked_balance = $2,
+                    bonus_balance = $3,
+                    bonus_locked_balance = $4,
                     updated_at = NOW()
-                WHERE user_id = $3
+                WHERE user_id = $5
                 `,
                 [
                     availableAfter,
                     lockedAfter,
+                    bonusAfter,
+                    bonusLockedAfter,
                     userId
                 ]
             );
@@ -993,13 +1105,24 @@ export default class EscrowService {
                 `,
                 [
                     userId,
-                    amount,
+                    parts.cashPart,
                     availableBefore,
                     availableAfter,
                     referenceId,
                     "Match escrow refunded."
                 ]
             );
+
+            if (parts.bonusPart > 0) {
+                await BonusWalletService.insertBonusLedger(client, {
+                    userId, type: "MATCH_REFUND",
+                    amount: parts.bonusPart,
+                    before: bonusBefore, after: bonusAfter,
+                    referenceId,
+                    description:
+                        "Match bonus stake returned to bonus."
+                });
+            }
 
             await client.query("COMMIT");
 
@@ -1087,9 +1210,10 @@ export default class EscrowService {
             );
         }
 
+        const seg = BonusWalletService.segmentParts(escrow, amount);
         const payerResult = await client.query(
             `
-            SELECT locked_balance
+            SELECT locked_balance, bonus_locked_balance
             FROM wallets
             WHERE user_id = $1
             FOR UPDATE
@@ -1104,8 +1228,11 @@ export default class EscrowService {
         }
 
         const lockedBefore = Number(payerResult.rows[0].locked_balance);
+        const bonusLockedBefore =
+            Number(payerResult.rows[0].bonus_locked_balance || 0);
 
-        if (lockedBefore < amount) {
+        if (lockedBefore < seg.cashPart ||
+            bonusLockedBefore < seg.bonusPart) {
             throw new Error(
                 `Escrow owner ${escrow.user_id} has ${lockedBefore} ` +
                 `locked, cannot release ${amount} to the platform.`
@@ -1116,11 +1243,15 @@ export default class EscrowService {
             `
             UPDATE wallets
             SET locked_balance = $1,
+                bonus_locked_balance = $2,
                 updated_at = NOW()
-            WHERE user_id = $2
+            WHERE user_id = $3
             `,
-            [lockedBefore - amount, escrow.user_id]
+            [lockedBefore - seg.cashPart,
+                bonusLockedBefore - seg.bonusPart, escrow.user_id]
         );
+        await BonusWalletService.consumeBonusGrants(
+            client, escrow.user_id, seg.bonusPart);
 
         const releasedAfter = Number(escrow.released_amount) + amount;
 
@@ -1136,7 +1267,8 @@ export default class EscrowService {
             [releasedAfter, escrowId]
         );
 
-        return { escrowId, amount, releasedAfter };
+        return { escrowId, amount, cashPart: seg.cashPart,
+            bonusPart: seg.bonusPart, releasedAfter };
 
     }
 

@@ -1,0 +1,32 @@
+# ============================================================
+# LOG ROTATION (Step407) — install once on the VM (Sir/ops)
+# ============================================================
+# Two log streams exist:
+#  1. App stdout/stderr -> systemd journal (8ball-staging).
+#     Cap it in /etc/systemd/journald.conf.d/8ball.conf:
+#         [Journal]
+#         SystemMaxUse=500M
+#         MaxRetentionSec=14day
+#     then: sudo systemctl restart systemd-journald
+#     (Step400 already caps deploy logs + releases/backups;
+#     journal was the unbounded one on a disk that hit 90%.)
+#  2. File logs under /var/www/8ball-web (deploy-*.log etc.)
+#     -> this logrotate stanza. Install:
+#         sudo install -m 644 deploy/logrotate-8ball.conf.example \
+#             /etc/logrotate.d/8ball
+#         sudo logrotate --debug /etc/logrotate.d/8ball
+#
+# su line: logrotate refuses a parent dir writable by others
+# without it; adjust user/group to the app dir owner on the VM.
+
+/var/www/8ball-web/backups/*.log /var/www/8ball-web/*.log {
+    daily
+    rotate 7
+    maxsize 50M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su eightball eightball
+}

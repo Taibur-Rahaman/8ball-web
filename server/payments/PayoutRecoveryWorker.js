@@ -10,6 +10,8 @@ import { WITHDRAWAL_STATE } from "./WithdrawalStateMachine.js";
 import {
     SUPPORTED_PAYOUT_NETWORKS
 } from "./PayoutProviderContract.js";
+import { effectivePayoutNetworks }
+    from "../config/moneyRails.js";
 
 // ============================================================
 // PAYOUT RECOVERY - IT ASKS, IT NEVER SENDS
@@ -209,11 +211,19 @@ export async function reapPayouts({
     transition = null,
     maxAttempts = PAYOUT_MAX_ATTEMPTS,
 
-    // CP221. The approved chains. Defaulted to CP220's real,
-    // empty allowlist; injectable for the same reason `provider`
+    // CP221 + Step 406. The approved chains. Defaulted to the
+    // EFFECTIVE list (sandbox env list in sandbox mode with
+    // the payout flag; otherwise CP220's real, empty live
+    // allowlist); injectable for the same reason `provider`
     // is, so the acceptance path is reachable by a test.
-    networks = SUPPORTED_PAYOUT_NETWORKS
+    networks = undefined,
+    env = process.env
 } = {}) {
+
+    if (networks === undefined) {
+        networks = effectivePayoutNetworks(
+            env, SUPPORTED_PAYOUT_NETWORKS);
+    }
 
     const summary = {
         claimed: 0,
@@ -318,6 +328,23 @@ export async function reapPayouts({
             // submission.
             answer = await provider.lookup(row.id);
 
+            // Step 406: NOWPayments cannot look up by our
+            // operation id (lookup answers UNKNOWN honestly),
+            // but the accepted payout's provider reference
+            // was stored at submission (migration 083), so
+            // reconciliation asks status(reference) - the
+            // provider's own identity for the transfer.
+            const lookupOutcome = answer &&
+                typeof answer === "object"
+                ? (answer.status ?? answer.outcome)
+                : null;
+            if (lookupOutcome === LOOKUP_STATUS.UNKNOWN &&
+                nonEmpty(row.provider_reference) &&
+                typeof provider.status === "function") {
+                answer = await provider.status(
+                    row.provider_reference);
+            }
+
         } catch (error) {
 
             console.error(
@@ -380,6 +407,8 @@ export async function reapPayouts({
             summary.settled += 1;
         } else if (outcome === RECOVERY_OUTCOME.RELEASED) {
             summary.released += 1;
+        } else if (outcome === RECOVERY_OUTCOME.UNRESOLVED) {
+            summary.unresolved += 1;
         } else if (outcome === RECOVERY_OUTCOME.REVIEW) {
 
             summary.review += 1;
@@ -445,7 +474,8 @@ async function claimBatch({ db, limit, graceMs, maxAttempts }) {
         // transition. It selects; reapPayouts moves.
         const stranded = await client.query(
             `
-            SELECT id, user_id, status, attempt_count
+            SELECT id, user_id, status, attempt_count,
+                   provider, provider_reference
             FROM withdrawals
             WHERE status = ANY($1::text[])
             AND attempt_count >= $2
@@ -468,7 +498,8 @@ async function claimBatch({ db, limit, graceMs, maxAttempts }) {
         const selected = remaining > 0
             ? await client.query(
                 `
-                SELECT id, user_id, status, attempt_count
+                SELECT id, user_id, status, attempt_count,
+                   provider, provider_reference
                 FROM withdrawals
                 WHERE status = ANY($1::text[])
                 AND attempt_count < $4
@@ -607,18 +638,36 @@ async function escalateExhausted(move, row) {
  */
 async function resolveAnswer(move, row, answer) {
 
+    // Step 406: the provider contract answers { outcome },
+    // older fakes answer { status }. Both are read; neither
+    // is trusted beyond the evidence checks below.
     const status = answer && typeof answer === "object"
-        ? answer.status
+        ? (answer.status ?? answer.outcome)
         : null;
 
+    // Still in flight at the provider (PROCESSING etc.):
+    // not an answer about settlement. Leave the row exactly
+    // where it is for the next sweep; the attempt ceiling
+    // still escalates it if it never resolves.
+    if (status === "SUBMITTED") {
+        return RECOVERY_OUTCOME.UNRESOLVED;
+    }
+
+    const evidenceProvider = nonEmpty(answer?.provider)
+        ? answer.provider
+        : nonEmpty(row.provider)
+            ? row.provider
+            : null;
+
     if (status === LOOKUP_STATUS.PAID &&
-        nonEmpty(answer.provider) && nonEmpty(answer.providerTxId)) {
+        nonEmpty(evidenceProvider) &&
+        nonEmpty(answer.providerTxId)) {
 
         const result = await move({
             withdrawalId: row.id,
             to: WITHDRAWAL_STATE.PAID,
             evidence: {
-                provider: answer.provider,
+                provider: evidenceProvider,
                 providerTxId: answer.providerTxId
             }
         });

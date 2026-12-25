@@ -18,13 +18,27 @@
 // name, or contest text. There is NO route that earns Coins from
 // a client request and NO route that withdraws or converts Coins
 // — earning happens server-side (match finish, daily claim).
+//
+// ---- THE MONEY BOUNDARY (launch P0, Lane 8 F2) ----
+// Board purchase is the one USDT spend here, and the shop UI
+// shows BUY - SOON while the money rails are off. A priced
+// board (catalog price > 0, judged server-side) therefore
+// calls the same requireRealMoneyEligibility boundary as
+// deposits/withdrawals and answers 503
+// COMPLIANCE_NOT_AVAILABLE while no compliance policy is
+// configured. Promo purchase, every Coins path and the free
+// board never call it; an unknown design keeps its 404.
 
 import express from "express";
 
 import pool from "../config/database.js";
 import authenticate from "../middleware/authenticate.js";
 import { userWriteLimiter } from "../middleware/rateLimit.js";
-import { COIN_USES } from "../config/rewards.js";
+import { COIN_USES, findBoardDesign } from "../config/rewards.js";
+import {
+    requireRealMoneyEligibility
+} from "../compliance/EligibilityService.js";
+import { MONEY_ACTION } from "../compliance/ComplianceModel.js";
 import { findCueSkin } from "../config/cueSkins.js";
 import CoinsService from "../services/CoinsService.js";
 import DailyRewardsService from "../services/DailyRewardsService.js";
@@ -55,7 +69,8 @@ const STATUS = Object.freeze({
     INVALID_DAYS: 400,
     NOT_ELIGIBLE: 403,
     UNAUTHENTICATED: 401,
-    UNAVAILABLE: 503
+    UNAVAILABLE: 503,
+    COMPLIANCE_NOT_AVAILABLE: 503
 });
 
 function reply(res, result) {
@@ -256,8 +271,30 @@ export function createRewardsRouter({
 
     }));
 
-    router.post("/boards/:designId/purchase", ...writes, guarded((req) =>
-        BoardDesignService.purchase(db, req.userId, req.params.designId)));
+    router.post("/boards/:designId/purchase", ...writes,
+        guarded(async (req) => {
+
+        const design = findBoardDesign(req.params.designId);
+
+        if (design && design.priceUnits > 0) {
+
+            const eligibility = await requireRealMoneyEligibility(
+                req.userId, MONEY_ACTION.SHOP_PURCHASE);
+
+            if (!eligibility.allowed) {
+                return {
+                    ok: false,
+                    error: "COMPLIANCE_NOT_AVAILABLE",
+                    reasons: eligibility.reasons
+                };
+            }
+
+        }
+
+        return BoardDesignService.purchase(
+            db, req.userId, req.params.designId);
+
+    }));
 
     // Partner promo purchase (plan §8), as in cues.routes.
     router.post("/boards/:designId/purchase-promo", ...writes, guarded((req) =>

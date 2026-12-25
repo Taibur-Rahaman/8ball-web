@@ -111,7 +111,7 @@ function adminPanelRoute() {
 }
 
 // ============================================================
-// DESIGN-B64 SOURCES MUST NOT SHIP (Step 222, 2026-12-20)
+// B64 SOURCES MUST NOT SHIP (Step 222; Step417 icons/social)
 // ============================================================
 //
 // Design images are committed as base64 text under
@@ -141,13 +141,19 @@ function excludeDesignB64FromDist() {
             outDir = resolve(config.root, config.build.outDir);
         },
         closeBundle() {
-            const target = join(outDir, "assets", "design-b64");
-            rmSync(target, { recursive: true, force: true });
-            if (existsSync(target)) {
-                throw new Error(
-                    `exclude-design-b64-from-dist: ${target} ` +
-                    "still exists after removal; refusing to " +
-                    "ship design-b64 sources in dist");
+            // Step417: launch icons/social PNGs are also committed
+            // as .b64 (public/icons-b64, public/social-b64) and
+            // decoded to /icons/* + /social/*; sources must not ship.
+            for (const rel of [["assets", "design-b64"],
+                               ["icons-b64"], ["social-b64"]]) {
+                const target = join(outDir, ...rel);
+                rmSync(target, { recursive: true, force: true });
+                if (existsSync(target)) {
+                    throw new Error(
+                        `exclude-design-b64-from-dist: ${target} ` +
+                        "still exists after removal; refusing to " +
+                        "ship b64 sources in dist");
+                }
             }
         }
     };

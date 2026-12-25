@@ -66,6 +66,16 @@ import { UNITS_PER_USDT as U } from "../../src/shared/money.js";
 
 const { createChallengeRouter } =
     await import("../routes/challenge.routes.js");
+
+// Launch P0 (Lane 8 F1/F2): paid challenge/shop routes now call
+// the compliance boundary, which refuses while unconfigured.
+// This suite tests the chat-card hook, not that refusal (pinned in
+// MoneyBoundaryGatesTest), so it installs the sandbox pass
+// policy through the test-only seam.
+const { __setPolicyForTests, sandboxPolicy } =
+    await import("../compliance/EligibilityService.js");
+__setPolicyForTests(sandboxPolicy({ NODE_ENV: "development" }));
+
 const { default: ChallengeService, MemoryChallengeStore } =
     await import("../services/ChallengeService.js");
 

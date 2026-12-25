@@ -54,15 +54,19 @@ const src = (f) => readFileSync(
         tabbed.backButton.disabled !== true);
 }
 
-// B. Login: no Demo tag, Back hidden in sign-in, shown in
+// B. Login: honest Demo tag while rails OFF (Step408/Step410),
+// Back hidden in sign-in, shown in
 // register (back to sign-in is real there).
 {
     const login = new LoginView({
         document: makeDocument(),
         authClient: { login: async () => ({}) }
     });
-    check("B1 login has no Demo text",
-        !allText(login.element).includes("Demo"));
+    check("B1 login shows honest Demo text while deposits and "
+        + "payouts are off (Step408 server-driven copy)",
+        allText(login.element).includes("Demo") &&
+        allText(login.element).includes(
+            "deposits and payouts are off"));
     check("B2 sign-in Back hidden (nowhere to go)",
         login.backButton.style.display === "none");
     login.showRegister();

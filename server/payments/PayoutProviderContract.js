@@ -2,7 +2,17 @@ import {
     WITHDRAWAL_STATE
 } from "./WithdrawalStateMachine.js";
 
-import { PAYOUT_ERROR } from "./payoutProvider.js";
+// Step 406: PAYOUT_ERROR is defined HERE and re-exported by
+// payoutProvider.js. It used to live there and be imported
+// here; wiring the real provider into payoutProvider.js
+// would then form an import cycle (payoutProvider ->
+// provider -> contract -> payoutProvider) and the contract's
+// top-level PAYOUT_FAILURE would read it before
+// initialisation. Same frozen object, same identity for
+// every importer, no cycle.
+export const PAYOUT_ERROR = Object.freeze({
+    NOT_IMPLEMENTED: "PAYOUT_PROVIDER_NOT_IMPLEMENTED"
+});
 
 // ============================================================
 // THE PAYOUT PROVIDER CONTRACT - A SHAPE, NOT A RAIL
@@ -522,6 +532,9 @@ export function isLiveSubmittable(
 
 const SUBMISSION_FIELDS = Object.freeze([
     "outcome", "operationId", "provider", "providerReference",
+    // Step 406: optional provider batch identity (the 2FA
+    // verify address). Null when the rail has no batch.
+    "providerBatchId",
     "submittedAt"
 ]);
 

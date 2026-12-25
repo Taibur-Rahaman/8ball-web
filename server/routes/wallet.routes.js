@@ -1,5 +1,6 @@
 import express from "express";
 import WalletService from "../services/WalletService.js";
+import BonusWalletService from "../services/BonusWalletService.js";
 import authenticate from "../middleware/authenticate.js";
 import { devMoneyEndpointsEnabled } from "../config/environment.js";
 
@@ -101,10 +102,10 @@ router.get("/me", authenticate, async (req, res) => {
 
         }
 
-        res.json({
-            success: true,
-            wallet
-        });
+        // Step411: cash vs bonus, withdrawable = cash only.
+        const balances = await BonusWalletService.balances(req.userId)
+            .catch(() => null);
+        res.json({ success: true, wallet, balances });
 
     } catch (error) {
 

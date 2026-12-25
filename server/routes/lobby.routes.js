@@ -16,6 +16,12 @@ import { SUPPORTED_PAYOUT_NETWORKS }
     from "../payments/PayoutProviderContract.js";
 import { describeGatewayPosture }
     from "../config/gateway.js";
+import { describeMoneyRailsPosture }
+    from "../config/moneyRails.js";
+import { readPayoutPolicy }
+    from "../providers/nowpayments-payout/policy.js";
+import { DEPOSIT_MINIMUM_UNITS }
+    from "../providers/nowpayments/amount.js";
 
 // ============================================================
 // LOBBY ACTIVITY - how many people are at the tables
@@ -301,10 +307,29 @@ export function createLobbyRouter({
 
         res.set("Cache-Control", "no-store");
 
+        // Step 406: derived from the EFFECTIVE posture the
+        // money paths enforce (sandbox env networks in
+        // sandbox mode; the empty live allowlists otherwise),
+        // so the button can never look live while the server
+        // would refuse - and a sandbox run honestly shows
+        // sandbox:true with its limits and fee descriptor.
+        const rails = describeMoneyRailsPosture(process.env, {
+            liveDepositNetworks: SUPPORTED_DEPOSIT_NETWORKS,
+            livePayoutNetworks: SUPPORTED_PAYOUT_NETWORKS
+        });
+        const payoutPolicy = readPayoutPolicy(process.env);
         return res.json({
             success: true,
-            depositsEnabled: SUPPORTED_DEPOSIT_NETWORKS.length > 0,
-            payoutsEnabled: SUPPORTED_PAYOUT_NETWORKS.length > 0,
+            depositsEnabled: rails.depositEnabled,
+            payoutsEnabled: rails.payoutEnabled,
+            sandbox: rails.sandbox,
+            depositMinUnits: DEPOSIT_MINIMUM_UNITS,
+            depositMaxUnits: rails.depositMaxUnits,
+            payoutMinUnits: payoutPolicy.minUnits,
+            payoutMaxUnits: payoutPolicy.maxUnits,
+            payoutInstantThresholdUnits:
+                payoutPolicy.thresholdUnits,
+            fees: rails.fees,
             // Wave24-C: DEMO topup only, derived from the same
             // posture the gateway route enforces. It is NOT a
             // deposit rail: depositsEnabled above stays governed

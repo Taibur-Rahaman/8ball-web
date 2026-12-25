@@ -18,6 +18,9 @@ import {
 } from "./support/scratchDatabase.js";
 
 import CueSkinService from "../services/CueSkinService.js";
+import {
+    __setPolicyForTests, sandboxPolicy
+} from "../compliance/EligibilityService.js";
 import { CUE_SKINS, DEFAULT_CUE_SKIN } from "../config/cueSkins.js";
 import { CUE_PALETTES } from "../../src/game3d/ui/cuePalettes.js";
 
@@ -45,6 +48,13 @@ const strip = (src) => src.split("\n")
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const USDT = 1_000_000;
+
+// Launch P0 (Lane 8 F1/F2): paid challenge/shop routes now call
+// the compliance boundary, which refuses while unconfigured.
+// This suite tests cue-shop behaviour, not that refusal (pinned in
+// MoneyBoundaryGatesTest), so it installs the sandbox pass
+// policy through the test-only seam.
+__setPolicyForTests(sandboxPolicy({ NODE_ENV: "development" }));
 
 console.log("\nTHE CUE SHOP\n");
 

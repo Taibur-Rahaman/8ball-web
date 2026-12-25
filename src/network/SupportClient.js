@@ -10,6 +10,13 @@ import AuthClient from "./AuthClient.js";
 //
 //   POST /support/report-problem  { category, message, matchId? }
 //   GET  /support/my-reports
+//   POST /support/delete-account-request  { confirm, reason? }
+//   POST /support/self-exclusion-request  { confirm, days }
+//
+// Step 409: the two request calls confirm receipt only -
+// the answer carries deletionPerformed:false /
+// exclusionApplied:false, and callers must say staff still
+// have to action the request.
 //
 // This is not the fair-play match report (FairPlayClient),
 // which accuses an opponent. This one asks for help: the
@@ -135,6 +142,23 @@ const SupportClient = {
      */
     myReports() {
         return request("/support/my-reports");
+    },
+
+    /** Files a delete-account REQUEST (not a deletion). */
+    deleteAccountRequest(reason) {
+        return request("/support/delete-account-request", {
+            method: "POST",
+            body: { confirm: true,
+                ...(reason ? { reason } : {}) }
+        });
+    },
+
+    /** Files a self-exclusion REQUEST for `days` days. */
+    selfExclusionRequest(days) {
+        return request("/support/self-exclusion-request", {
+            method: "POST",
+            body: { confirm: true, days }
+        });
     }
 
 };

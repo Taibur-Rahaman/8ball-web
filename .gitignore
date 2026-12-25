@@ -64,3 +64,16 @@ data/branding/
 # Design images are committed as base64 text in public/assets/design-b64/
 # (push tooling is UTF-8 only); decoded at build/dev into design/.
 public/assets/design/
+
+# Step417 launch PNGs committed as base64 (push tooling UTF-8 only);
+# decoded at build/dev into icons/ + social/. Pre-existing tracked
+# icons (192/512/maskable/apple-touch) stay tracked.
+public/icons/icon-72.png
+public/icons/icon-96.png
+public/icons/icon-128.png
+public/icons/icon-144.png
+public/icons/icon-152.png
+public/icons/icon-180.png
+public/icons/icon-256.png
+public/icons/icon-384.png
+public/social/*.png

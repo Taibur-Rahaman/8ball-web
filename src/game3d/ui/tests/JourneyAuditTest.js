@@ -146,8 +146,9 @@ async function run() {
     {
         const html = await read("../../../../index.html");
 
-        check("D1 the tab says 8BALLX",
-            /<title>8BALLX<\/title>/.test(html),
+        check("D1 the tab says 8BALLX with honest demo label "
+            + "while money is OFF (Step410)",
+            /<title>8BALLX - 1v1 8-ball pool \(demo\)<\/title>/.test(html),
             (html.match(/<title>[^<]*<\/title>/) || [""])[0]);
     }
 

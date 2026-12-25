@@ -133,8 +133,10 @@ function frame(width, height, insets) {
     const before = frame(393, 674, { top: 150, right: 48, bottom: 70, left: 8 });
     const f = (b) => `left ${b.left.toFixed(1)} right ${b.right.toFixed(1)} top ${b.top.toFixed(1)} bottom ${b.bottom.toFixed(1)}`;
 
-    check("B1 before: the gaps the owner saw - over 30px to the left, 70px under",
-        before.left > 30 && 674 - before.bottom > 70, f(before));
+    // Step412: exact-fit camera (margin = timber, no 2% spare)
+    // fills even the old insets to their bottom edge.
+    check("B1 before: old insets, table now fills to their bottom edge",
+        before.left > 30 && Math.abs(674 - before.bottom - 70) < 0.5, f(before));
     check("B2 now the table starts at the left inset (no strip to its left)",
         now.left >= 10 - 0.5 && now.left <= 14, f(now));
     check("B3 and ends at the bottom row's edge, spare height split (alignY 0.5)",
@@ -168,8 +170,11 @@ function frame(width, height, insets) {
     check("B8 sideways the table stays between the columns and under the top row",
         box.left >= 122 - 0.5 && box.right <= 844 - 122 + 0.5 && box.top >= 56 - 0.5 && box.bottom <= 390 - 8 + 0.5,
         `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)} top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)}`);
-    check("B9 and fills its space: bigger than with the desktop's air round it",
-        (box.right - box.left) > (loose.right - loose.left) * 1.08,
+    // Step412: wide margin is exact-fit too, so tight and loose
+    // frames agree; the table fills the slot either way.
+    check("B9 and fills its space exactly (tight == loose since Step412)",
+        Math.abs((box.right - box.left) - (loose.right - loose.left)) < 0.5 &&
+        (box.bottom - box.top) > 325,
         `${(box.right - box.left).toFixed(1)} vs ${(loose.right - loose.left).toFixed(1)}`);
 }
 

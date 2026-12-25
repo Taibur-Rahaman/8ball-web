@@ -52,7 +52,7 @@ import { connectionFlags } from "./backup-database.mjs";
 
 export function parseRestoreArgs(argv) {
 
-    const args = { database: null, file: null, create: false };
+    const args = { database: null, file: null, create: false, dryRun: false };
 
     for (let i = 0; i < argv.length; i += 1) {
 
@@ -60,6 +60,13 @@ export function parseRestoreArgs(argv) {
 
         if (flag === "--create") {
             args.create = true;
+            continue;
+        }
+
+        // Step407: drill mode. Validates everything, prints the
+        // plan, spawns nothing, touches no database.
+        if (flag === "--dry-run") {
+            args.dryRun = true;
             continue;
         }
 
@@ -167,7 +174,8 @@ if (invokedDirectly) {
         process.exit(1);
     }
 
-    if (!process.env.DB_PASSWORD) {
+    // Dry-run needs no credential: it connects to nothing.
+    if (!args.dryRun && !process.env.DB_PASSWORD) {
         console.error("\n  REFUSED: DB_PASSWORD is not set.\n");
         process.exit(1);
     }
@@ -185,6 +193,13 @@ if (invokedDirectly) {
     console.log(`  host            : ${process.env.DB_HOST || "localhost"}`);
     console.log(`  backup file     : ${file}`);
     console.log(`  configured DB   : ${process.env.DB_NAME || "(unset)"}`);
+
+    if (args.dryRun) {
+        console.log(
+            "\n  DRY-RUN: plan only. Nothing was restored, " +
+            "no database was contacted.\n");
+        process.exit(0);
+    }
 
     if (isConfiguredDatabase(args.database)) {
         console.log(

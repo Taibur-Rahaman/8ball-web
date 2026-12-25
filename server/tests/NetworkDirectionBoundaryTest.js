@@ -514,6 +514,7 @@ const INBOUND_CLOSURE = [
     "server/config/deposits.js",
     "server/config/environment.js",
     "server/config/loadEnvFile.js",
+    "server/config/moneyRails.js",
     "server/config/payments.js",
     "server/config/stakes.js",
     "server/middleware/rawBody.js",
@@ -529,7 +530,8 @@ const INBOUND_CLOSURE = [
     "server/routes/payments.routes.js"
 ];
 
-check("F8 the inbound closure is exactly these EIGHTEEN files",
+check("F8 the inbound closure is exactly these NINETEEN files "
+    + "(Step410: + config/moneyRails.js posture, no payout edge)",
     JSON.stringify(closureFrom("server/routes/payments.routes.js")) ===
         JSON.stringify(INBOUND_CLOSURE),
     JSON.stringify(closureFrom("server/routes/payments.routes.js")));

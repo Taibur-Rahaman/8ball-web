@@ -6,18 +6,19 @@
 // PayoutProviderContract shapes (submit / lookup / status) and
 // gated by the instant policy in ./policy.js.
 //
-// ---- INERT IN THE CURRENT POSTURE ----
-//   * SUPPORTED_PAYOUT_NETWORKS is Object.freeze([]) - every
-//     submit refuses NETWORK_UNSUPPORTED before any socket.
-//   * No NOWPAYMENTS_API_KEY / payout email / password is
-//     configured - every call refuses NOT_CONFIGURED.
-//   * This module is NOT wired into payments/payoutProvider.js:
-//     resolveProvider() still returns the Null provider. Wiring
-//     it is a separate, reviewed decision (with Sir's named
-//     approval for live NOWPayments), not a side effect of this
-//     skeleton existing.
-//   * `implemented: false` until the live API behaviour below
-//     is verified against a real/sandbox account.
+// ---- WIRED STEP 406, INERT UNTIL EVERY GATE IS SET ----
+//   * payments/payoutProvider.js resolveProvider() returns
+//     this provider ONLY when NOWPAYMENTS_PAYOUT_ENABLED=true
+//     with an explicit NOWPAYMENTS_ENV; otherwise the Null
+//     provider. This module re-checks the flag itself.
+//   * SUPPORTED_PAYOUT_NETWORKS (live) is Object.freeze([]);
+//     sandbox networks come from the sandbox env list only
+//     in sandbox mode (config/moneyRails.js).
+//   * No credentials configured -> NOT_CONFIGURED, no socket.
+//   * `implemented` is true only when flag + allowlist +
+//     credentials + a valid policy with a maximum all hold.
+//     The API shape below is still claimed, not sandbox-
+//     verified; the sandbox run verifies it.
 //
 // ---- UNVERIFIED PROVIDER FACTS (payout side) ----
 // From NOWPayments' published API description (read
@@ -73,6 +74,8 @@ import {
     authorizePayout,
     readPayoutPolicy
 } from "./policy.js";
+import { payoutRailEnabled }
+    from "../../config/moneyRails.js";
 
 export const PROVIDER_NAME = "NOWPAYMENTS_PAYOUT";
 
@@ -86,6 +89,7 @@ export const PAYOUT_API = Object.freeze({
 
 export const PAYOUT_PROVIDER_ERROR = Object.freeze({
     NOT_CONFIGURED: "NOWPAYMENTS_PAYOUT_NOT_CONFIGURED",
+    DISABLED: "NOWPAYMENTS_PAYOUT_DISABLED",
     NETWORK_UNSUPPORTED: "PAYOUT_NETWORK_UNSUPPORTED",
     POLICY_REFUSED: "PAYOUT_POLICY_REFUSED",
     DESTINATION_UNRESOLVED: "PAYOUT_DESTINATION_UNRESOLVED",
@@ -169,9 +173,13 @@ export function describePayoutPosture({
         missing.push("NOWPAYMENTS_PAYOUT_PASSWORD");
     }
     const allowlist = Array.isArray(networks) ? networks : [];
+    const enabled = payoutRailEnabled(env);
     return Object.freeze({
         provider: PROVIDER_NAME,
-        implemented: false,
+        enabled,
+        implemented: enabled && missing.length === 0 &&
+            allowlist.length > 0 && policy.configValid &&
+            policy.maxUnits !== null,
         ...credentials,
         credentialsConfigured: missing.length === 0,
         missing: Object.freeze(missing),
@@ -183,7 +191,8 @@ export function describePayoutPosture({
             configValid: policy.configValid,
             problems: policy.problems
         }),
-        canSubmit: missing.length === 0 && allowlist.length > 0 &&
+        canSubmit: enabled && missing.length === 0 &&
+            allowlist.length > 0 &&
             policy.configValid && policy.maxUnits !== null
     });
 }
@@ -213,6 +222,13 @@ export function createNowPaymentsPayoutProvider({
 } = {}) {
 
     const allowlist = Array.isArray(networks) ? networks : [];
+
+    function requireEnabled() {
+        if (!payoutRailEnabled(env)) {
+            throw new PayoutRefusalError(
+                PAYOUT_PROVIDER_ERROR.DISABLED);
+        }
+    }
 
     function requireCredentials() {
         const { hasApiKey, hasPayoutEmail, hasPayoutPassword } =
@@ -294,6 +310,11 @@ export function createNowPaymentsPayoutProvider({
         }
         const request = built.request;
 
+        // Gate 0: the enable flag (Step 406). OFF by default;
+        // even injected credentials + allowlist cannot submit
+        // while it is unset.
+        requireEnabled();
+
         // Gate 1: the allowlist. Empty today -> always refuses,
         // before credentials are even read.
         if (!isLiveSubmittable(request, allowlist)) {
@@ -338,6 +359,21 @@ export function createNowPaymentsPayoutProvider({
         if (typeof address !== "string" || address.trim() === "") {
             throw new PayoutRefusalError(
                 PAYOUT_PROVIDER_ERROR.DESTINATION_UNRESOLVED);
+        }
+        // Step 406: a destination registered for another
+        // network must never receive this payout, even if
+        // the address string looks plausible.
+        const destinationNetwork =
+            typeof destination === "object" && destination
+                ? destination.network
+                : null;
+        if (typeof destinationNetwork === "string" &&
+            destinationNetwork.trim() !== "" &&
+            destinationNetwork.trim().toUpperCase() !==
+                request.network) {
+            throw new PayoutRefusalError(
+                PAYOUT_PROVIDER_ERROR.NETWORK_UNSUPPORTED,
+                "DESTINATION_NETWORK_MISMATCH");
         }
 
         // From here a request may reach the provider: every
@@ -390,6 +426,13 @@ export function createNowPaymentsPayoutProvider({
                 operationId: request.operationId,
                 provider: PROVIDER_NAME,
                 providerReference: String(reference),
+                // Step 406: the batch the 2FA verify call
+                // addresses. Stored beside the reference
+                // (migration 083), never a credential.
+                providerBatchId:
+                    batchId === undefined || batchId === null
+                        ? null
+                        : String(batchId),
                 submittedAt: now()
             });
         }
@@ -440,6 +483,9 @@ export function createNowPaymentsPayoutProvider({
         if (typeof providerReference !== "string" ||
             providerReference.trim() === "") {
             return unknown(PAYOUT_FAILURE.INVALID_REQUEST);
+        }
+        if (!payoutRailEnabled(env)) {
+            return unknown(PAYOUT_PROVIDER_ERROR.DISABLED);
         }
         if (allowlist.length === 0) {
             return unknown(PAYOUT_PROVIDER_ERROR.NETWORK_UNSUPPORTED);
@@ -513,6 +559,7 @@ export function createNowPaymentsPayoutProvider({
             throw new PayoutRefusalError(
                 PAYOUT_PROVIDER_ERROR.VERIFY_CODE_INVALID);
         }
+        requireEnabled();
         if (allowlist.length === 0) {
             throw new PayoutRefusalError(
                 PAYOUT_PROVIDER_ERROR.NETWORK_UNSUPPORTED);
@@ -555,9 +602,11 @@ export function createNowPaymentsPayoutProvider({
 
     return Object.freeze({
         name: PROVIDER_NAME,
-        // Skeleton: flips only after live/sandbox verification
-        // and a reviewed wiring into payoutProvider.js.
-        implemented: false,
+        // Step 406: true only when every gate holds (flag,
+        // allowlist, credentials, valid policy + maximum).
+        // The recovery worker claims nothing while false.
+        implemented: describePayoutPosture({
+            env, networks: allowlist }).implemented,
         submit,
         lookup,
         status,

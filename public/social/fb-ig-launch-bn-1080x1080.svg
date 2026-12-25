@@ -1,0 +1,10 @@
+<!-- Step412 Bangla launch variant, editable text source. Rasterize to PNG before posting (FB/IG do not accept SVG); fb-ig-launch-bn-1080x1080.png is the ready raster. Font: Noto Sans Bengali + sans fallback. Money OFF: beta/waitlist copy only. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<rect width="1080" height="1080" fill="#070e18"/>
+<image href="logo-lockup-light-900x220.png" x="64" y="56" width="360" height="88"/>
+<text x="64" y="320" font-family="'Noto Sans Bengali',sans-serif" font-size="84" font-weight="800" fill="#ffffff">টেবিল খুলে গেছে!</text>
+<text x="64" y="410" font-family="'Noto Sans Bengali',sans-serif" font-size="40" fill="#becdd7">8BALLX পাবলিক বেটা — আসল প্লেয়ারের সাথে 1v1 পুল,</text>
+<text x="64" y="466" font-family="'Noto Sans Bengali',sans-serif" font-size="40" fill="#becdd7">called pocket.</text>
+<rect x="64" y="930" width="620" height="64" rx="32" fill="#c6ff5a"/>
+<text x="92" y="973" font-family="'Noto Sans Bengali',sans-serif" font-size="34" font-weight="700" fill="#0a0d10">টাকার খেলা শীঘ্রই — waitlist-এ যোগ দিন</text>
+</svg>

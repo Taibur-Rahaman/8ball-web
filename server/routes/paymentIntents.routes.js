@@ -19,6 +19,8 @@ import {
 } from "../compliance/EligibilityService.js";
 
 import { MONEY_ACTION } from "../compliance/ComplianceModel.js";
+import { sandboxComplianceBypass }
+    from "../config/moneyRails.js";
 
 // ============================================================
 // DEPOSIT INTENTS - AUTHENTICATED, USER-BOUND
@@ -102,8 +104,13 @@ export function createPaymentIntentsRouter(deps = {}) {
         //
         // `reasons` carries client-safe codes only - no screening
         // result, no provider, no reviewer, no PII.
-        const eligibility = await requireRealMoneyEligibility(
-            req.userId, MONEY_ACTION.DEPOSIT_INTENT);
+        // Step 406: triple-gated sandbox bypass (fake USDT,
+        // sandbox mode only). Live mode can never take it.
+        const eligibility =
+            sandboxComplianceBypass(process.env, "deposit")
+                ? { allowed: true, reasons: [] }
+                : await requireRealMoneyEligibility(
+                    req.userId, MONEY_ACTION.DEPOSIT_INTENT);
 
         if (!eligibility.allowed) {
 

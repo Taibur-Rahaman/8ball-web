@@ -1,3 +1,4 @@
+import "./support/severApplicationDatabase.js"; // Step410: sever before any pool-reaching import
 import { readFile } from "node:fs/promises";
 
 import {
@@ -234,7 +235,7 @@ section("A. the health endpoints");
     const healthAt = server.indexOf("createHealthRouter({");
     const corsAt = server.indexOf("app.use(\n    cors(");
     const httpsAt = server.indexOf("app.use(requireHttps(");
-    const jsonAt = server.indexOf("app.use(express.json())");
+    const jsonAt = server.indexOf("app.use(express.json("); // Step407 explicit limit
 
     check("A11 health is mounted before CORS, HTTPS and the parser",
         healthAt > -1 && healthAt < corsAt &&
