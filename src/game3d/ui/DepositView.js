@@ -67,6 +67,8 @@ const CSS = `
 .p3d-deposit__primary { min-height:52px; border-radius:12px; border:0; font:inherit; font-weight:800;
   letter-spacing:.06em; background:var(--p3d-gold,#e9c877); color:#111; cursor:pointer; }
 .p3d-deposit__primary[disabled] { opacity:.5; cursor:default; }
+/* Step385D disabled SOON: token muted, radius-bar. */
+.px .p3d-deposit__primary[disabled] { opacity:.55; filter:saturate(.35); border-radius:14px; }
 .p3d-deposit__qr { display:flex; justify-content:center; padding:12px; background:#fff; border-radius:14px; }
 .p3d-deposit__qr canvas { display:block; width:200px; height:200px; }
 .p3d-deposit__addr { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; overflow-wrap:anywhere;

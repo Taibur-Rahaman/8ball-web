@@ -59,7 +59,7 @@ const CSS = `
 .px .p3d345-actions { display:flex; gap:10px; flex-wrap:wrap; }
 .px .p3d345-actions > * { flex:1; min-height:52px;
   border-radius:14px; }
-.px .p3d345-send { position:sticky; bottom:14px;
+.px .p3d345-send { position:sticky; bottom:14px; z-index:3;
   min-height:52px; border-radius:14px; z-index:3; width:100%; }
 .px .p3d345-radio { flex:none; width:22px; height:22px;
   border-radius:50%; border:2px solid #4a5a4a;
@@ -152,6 +152,41 @@ const CSS = `
   #9be22d); color:#0b0f05; border:1px solid #c6ff5a; }
 .px .p3d345-legal h4 { font-size:14.5px; }
 .px .p3d345-legal p { font-size:13.5px; line-height:1.45; }
+/* Step382 wide (Sir video 24Dec): Account phone layout
+   scaled, centred 560 column - no two-column scatter,
+   no giant em type, no empty right half. */
+@media (min-width:1000px){
+ .px.ly.pg.p3d345-account{font-size:11px!important;
+  align-items:center}
+ .px.ly.pg.p3d345-account>.pt,
+ .px.ly.pg.p3d345-account>.pbd{
+  width:min(560px,100%);margin-left:auto;margin-right:auto;
+  box-sizing:border-box}
+ .px.ly.pg.p3d345-account .ptop,
+ .px.ly.pg.p3d345-account .ptitle{
+  padding-left:16px;padding-right:16px}
+ .px.ly.pg.p3d345-account>.pbd{display:flex;
+  flex-direction:column;gap:14px;padding:10px 16px 96px;
+  max-width:560px}
+ .px.ly.pg.p3d345-account>.pbd>*{min-width:0;width:100%}
+ .px.p3d345-account .nm{white-space:normal;
+  overflow-wrap:anywhere}
+}
+/* Step385D wide: Support/Terms keep phone order in one
+   centred column (generic trust grid scattered cards,
+   clipped category text, detached footer at 1366). */
+@media (min-width:700px){
+ .px.ly.pg.p3d345-support>.pbd,
+ .px.ly.pg.p3d345-terms>.pbd{display:flex;
+  flex-direction:column;gap:14px;width:min(720px,100%);
+  margin-left:auto;margin-right:auto;padding-bottom:96px}
+ .px.ly.pg.p3d345-support>.pbd>*,
+ .px.ly.pg.p3d345-terms>.pbd>*{min-width:0;width:100%}
+ .px.p3d345-support .nm,.px.p3d345-terms .nm{
+  white-space:normal;overflow-wrap:anywhere}
+ .px.ly.pg.p3d345-support .p3d345-send,
+ .px.ly.pg.p3d345-terms .p3d345-send{position:static}
+}
 `;
 
 function ensureStyle(doc) {
@@ -278,6 +313,7 @@ export class AccountView extends RemainingPage {
         super({ doc: options.doc, title: "Account",
             onBack: options.onBack, onWallet: options.onWallet,
             onNotifications: options.onNotifications });
+        if (this.element) this.element.className += " p3d345-account";
         this.getAccount = options.getAccount || null;
         this.onChangeEmail = options.onChangeEmail || null;
         this.onChangePassword = options.onChangePassword || null;
@@ -426,6 +462,7 @@ export class SupportView extends RemainingPage {
         super({ doc: options.doc, title: "Message support",
             onBack: options.onBack, onWallet: options.onWallet,
             onNotifications: options.onNotifications });
+        if (this.element) this.element.className += " p3d345-support";
         this.supportClient = options.supportClient || null;
         this.onReportMatch = options.onReportMatch || null;
         this.category = null;
@@ -857,6 +894,7 @@ export class TermsPrivacyView extends RemainingPage {
         super({ doc: options.doc, title: "Terms and privacy",
             onBack: options.onBack, onWallet: options.onWallet,
             topBar: false });
+        if (this.element) this.element.className += " p3d345-terms";
         this._tab = "terms";
         if (this.doc) this.refresh();
     }

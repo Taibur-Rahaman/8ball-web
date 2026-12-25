@@ -1145,7 +1145,7 @@ const FH_CSS = `
 .fh .fh-chat-art .fh-img{width:calc(var(--u)*4.6);height:calc(var(--u)*4.2)}
 .fh .fh-season-art .fh-img{width:calc(var(--u)*4.4);height:calc(var(--u)*3.5)}
 .fh .fh-promo-av .fh-img{width:calc(var(--u)*5.8);height:calc(var(--u)*5.8);border-radius:50%}
-.fh .fh-promo-cue{position:absolute;right:calc(var(--u)*-3.4);top:calc(var(--u)*.8);width:calc(var(--u)*19);
+.fh .fh-promo-cue{position:absolute;right:calc(var(--u)*-1);top:calc(var(--u)*.8);width:calc(var(--u)*19);
  height:calc(var(--u)*2.5);overflow:hidden;transform:rotate(-7deg);opacity:.95}
 .fh .fh-promo-cue img{display:block;width:calc(var(--u)*19);height:calc(var(--u)*24.59);
  max-width:none;transform:translateY(calc(var(--u)*-22.13))}
@@ -1265,6 +1265,18 @@ const FH_CSS = `
    the viewport; landscape phone keeps the artboard u. */
 @media (orientation:landscape) and (min-width:1000px){
 .fh{--u:min(1.185vw,1.76dvh)}
+/* Step385B wide: WORLD CHAT type/art match sibling tiles
+   (was 1.05u vs 1.42u, tiny at 1920); tab row capped to
+   1100px centred (PLAY was 387px wide). */
+.fh .fh-tile-chat .fh-tile-t{font-size:calc(var(--u)*1.42);
+ letter-spacing:calc(var(--u)*-.02)}
+.fh .fh-tile-chat .fh-tile-art{width:calc(var(--u)*4.1)}
+.fh .fh-tile-chat .fh-tile-art .fh-img{
+ width:calc(var(--u)*4.6);height:calc(var(--u)*4.2)}
+.fh .fh-tabs{padding-left:max(calc(var(--u)*6),
+ calc((100vw - 1100px)/2));
+ padding-right:max(calc(var(--u)*6),
+ calc((100vw - 1100px)/2))}
 .fh .fh-bottom>*{min-width:0}
 .fh .fh-week,.fh .fh-promo,.fh .fh-live{min-width:0;
  overflow:hidden}

@@ -4027,6 +4027,10 @@ async function boot() {
                 return new StreakGoalsView({
                     leagueClient: LeagueClient,
                     profileClient: ProfileClient,
+                    // Step391: topbar pill/bell doors, the
+                    // same trust destinations other pages use.
+                    onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onBack: () => viewState.show(VIEW.SETTINGS),
                     onPractice: () => {
                         viewState.show(VIEW.LOBBY);
@@ -4082,6 +4086,10 @@ async function boot() {
                     await import("./ui/MissingPages223Lazy.js");
                 return new DailySpinView({
                     walletClient: WalletClient,
+                    // Step391: topbar pill/bell doors, the
+                    // same trust destinations other pages use.
+                    onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onBack: () => viewState.show(
                         trustBack[VIEW.DAILY_SPIN] || VIEW.LOBBY),
                     onFairPlay: () => fairPlay.open()
@@ -4974,6 +4982,7 @@ async function boot() {
                     lobbyView.setMoneyRails(result);
                     walletPanel.setMoneyRails(result);
                     shopView.setMoneyRails(result);
+                    profileView.setMoneyRails(result);
                 }
             })
             .catch(() => {});
@@ -6081,6 +6090,12 @@ async function boot() {
                             { usdt: usdtText });
                         mutedBlocked.setBalances(
                             { usdt: usdtText });
+                        // Step391: Spin/Goals topbar pills
+                        // (lazy shells queue setBalances).
+                        dailySpinView.setBalances(
+                            { usdt: usdtText });
+                        streakGoalsView.setBalances(
+                            { usdt: usdtText });
                         chatDrawer.setBalances(
                             { usdt: usdtText });
                     }
@@ -6302,6 +6317,7 @@ async function boot() {
                 // topbar themselves; the fixed HUD would
                 // double it. Profile stays on the tab bar,
                 // Settings in the drawer/profile.
+                name !== VIEW.SETTINGS &&
                 name !== VIEW.FRIENDS &&
                 name !== VIEW.CLUBS &&
                 name !== VIEW.ACCOUNT && name !== VIEW.SUPPORT &&

@@ -25,9 +25,9 @@ console.log("\nSTEP 355B SOCIAL PIXEL ROUND 2\n");
     check("A1 protoTopBar exported, bell only with handler",
         p.includes("export function protoTopBar") &&
         p.includes('typeof onNotifications === "function"'));
-    check("A2 pill button only with onWallet, dash balance",
+    check("A2 pill button only with onWallet, unknown balance plain USDT (step385D)",
         p.includes('onWallet ? "button" : "span", "r wm"') &&
-        p.includes('"\\u2014 USDT"'));
+        p.includes('unknown stays "USDT"'));
     check("A3 circled plus is decoration inside the one pill",
         p.includes('"pplus"') &&
         p.includes('plus.setAttribute("aria-hidden", "true")'));

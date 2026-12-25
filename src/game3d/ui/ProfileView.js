@@ -572,6 +572,42 @@ const CSS = `
   align-self:start}
  .px [data-profile-section="last-matches"]{grid-row:3}
 }
+/* Step382 wide (Sir video 24Dec): phone layout scaled,
+   centred 560 column - no full-bleed two-column scatter,
+   no logout foot overlapping content. */
+@media (min-width:1000px){
+ .px.p3d-profile{font-size:11px!important;align-items:center}
+ .px.p3d-profile .pt,.px.p3d-profile .pbd,
+ .px.p3d-profile .p3d-profile__foot{
+  width:min(560px,100%);margin-left:auto;margin-right:auto;
+  box-sizing:border-box}
+ .px.p3d-profile .ptop,.px.p3d-profile .ptitle{
+  padding-left:16px;padding-right:16px}
+ .px.p3d-profile .pbd{display:flex;flex-direction:column;
+  gap:9px;padding:8px 14px 24px;overflow-y:auto}
+ .px.p3d-profile .pbd>.two,.px.p3d-profile .pbd>.two>.c{
+  display:flex;flex-direction:column;gap:9px}
+ .px.p3d-profile [data-profile-section]{
+  grid-column:auto;grid-row:auto;align-self:stretch;
+  min-width:0}
+ .px.p3d-profile .p3d-profile__name{
+  white-space:normal;overflow-wrap:anywhere;font-size:28px!important}
+ .px.p3d-profile .p3d-profile__foot{flex:none;
+  justify-content:center;padding:10px 14px 96px;margin-top:0}
+ .px.p3d-profile .p3d-profile__logout{width:100%}
+}
+/* Step385B: last match row clipped hard at foot edge L/W -
+   scroll padding + foot room for dock, step382 centred
+   560 column untouched. */
+.px.p3d-profile .pbd{scroll-padding-bottom:24px}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-profile .pbd{padding-bottom:72px}
+ .px.p3d-profile .p3d-profile__foot{padding:6px 14px 72px}
+}
+@media (min-width:1000px){
+ .px.p3d-profile .pbd{padding-bottom:32px}
+ .px.p3d-profile .p3d-profile__foot{padding-bottom:84px}
+}
 @media (prefers-reduced-motion:reduce){
  .px.p3d-profile .pbd>*,.px .p3d-profile__action{animation:none!important;transition:none!important}}
 `;
@@ -699,6 +735,7 @@ export default class ProfileView {
                 cuesClient,
                 onEquipped: onCueEquipped,
                 onPurchased: onCuePurchased,
+                purchasesEnabled: false,
                 document: this.doc
             })
             : null;
@@ -708,6 +745,7 @@ export default class ProfileView {
         this.rewardsView = rewardsClient && this.doc
             ? new RewardsView({
                 rewardsClient,
+                purchasesEnabled: false,
                 document: this.doc
             })
             : null;
@@ -780,6 +818,22 @@ export default class ProfileView {
 
     }
 
+    /** Money rails from the shell; OFF = BUY\u00b7SOON. */
+    setMoneyRails(rails) {
+        const open = Boolean(rails &&
+            rails.depositsEnabled === true);
+        if (this.cueShop &&
+                typeof this.cueShop.setPurchasesEnabled ===
+                    "function") {
+            this.cueShop.setPurchasesEnabled(open);
+        }
+        if (this.rewardsView &&
+                typeof this.rewardsView
+                    .setPurchasesEnabled === "function") {
+            this.rewardsView.setPurchasesEnabled(open);
+        }
+    }
+
     /** Wallet pill figures from the shell (server text). */
     setBalances(balances = {}) {
         this._balances = balances || {};
@@ -792,8 +846,10 @@ export default class ProfileView {
 
     _walletTileSub() {
         const usdt = this._balances && this._balances.usdt;
-        return typeof usdt === "string" && usdt
-            ? usdt : "USDT \u00b7 deposit soon";
+        const clean = typeof usdt === "string"
+            ? usdt.replace(/^\u2014\s*/, "") : "";
+        return clean && clean !== "USDT"
+            ? clean : "USDT \u00b7 deposit soon";
     }
 
     /**

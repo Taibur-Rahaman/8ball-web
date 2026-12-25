@@ -306,6 +306,39 @@ const SUPPLEMENT_CSS = `
         padding-right: clamp(16px, 3vw, 48px); }
     .px:not(.P) .pbd .two { gap: 1.6em; }
 }
+/* Step385C social: .cut::before{display:none} above also
+   killed the hand-built back chevron (empty square on
+   Friends/Clubs/Notifications); restore it. Token press
+   feedback (motion.css: .16s spring, :active scale .96
+   .06s) scoped to social surfaces; wide title-row tabs
+   segmented like P/L instead of 24px underline text. */
+.px .ptitle .bk.cut::before { display: block; }
+.px.p3d-friends button, .px.p3d-clubs button,
+.px.p3d-notifications button, .px.p3d-drawer button,
+.px .p3d-mb button {
+    transition: transform .16s cubic-bezier(.3,1.6,.5,1); }
+.px.p3d-friends button:active, .px.p3d-clubs button:active,
+.px.p3d-notifications button:active,
+.px.p3d-drawer button:active, .px .p3d-mb button:active {
+    transform: scale(.96); transition-duration: .06s; }
+@media (prefers-reduced-motion: reduce) {
+    .px.p3d-friends button, .px.p3d-clubs button,
+    .px.p3d-notifications button, .px.p3d-drawer button,
+    .px .p3d-mb button { transition: none; } }
+.px .pst { padding-bottom: 2px; }
+@media (min-width: 1000px) {
+    .px:not(.P) .ptitle .tb { display: flex; gap: 4px;
+        padding: 4px; border: 1px solid var(--ln);
+        border-radius: 14px;
+        background: rgba(237,239,232,.04); }
+    .px:not(.P) .ptitle .tb button { min-height: 40px;
+        height: 40px; padding: 0 16px; border: 0;
+        border-radius: 10px; background: none;
+        color: var(--mu); font: 700 13.5px/1 var(--fb);
+        letter-spacing: .01em; text-transform: none; }
+    .px:not(.P) .ptitle .tb button.on { background: var(--li);
+        color: #0A1205; }
+}
 /* CTA clearance: the scrolling body keeps room below
    its last row and scroll-padding so a focused/anchored
    CTA never lands under the tab dock. The dock inset
@@ -563,7 +596,7 @@ export function fmtNum(value) {
  * mode). No dead controls: the pill is a button only with
  * onWallet, the bell exists only with onNotifications, the
  * brand is plain text. Balance text is the server's figure
- * handed in via setBalances; unknown stays "— USDT".
+ * handed in via setBalances; unknown stays "USDT" (never "— USDT", which reads negative).
  */
 export function protoTopBar(doc, options = {}) {
     const { onWallet = null, onNotifications = null } = options;
@@ -584,7 +617,7 @@ export function protoTopBar(doc, options = {}) {
         walletButton.setAttribute("aria-label", "Wallet");
     }
     const usdtAmount = pel(doc, "span", "am u");
-    const usdtText = pel(doc, "span", null, "\u2014 USDT");
+    const usdtText = pel(doc, "span", null, "USDT");
     usdtAmount.append(protoIcon(doc, "coin"), usdtText);
     const coinsAmount = pel(doc, "span", "am");
     const coinsText = pel(doc, "span", null, "\u2014");
@@ -621,8 +654,11 @@ export function protoTopBar(doc, options = {}) {
         usdtText, coinsText,
         setBalances({ usdt = null, coins = null } = {}) {
             if (typeof usdt === "string" && usdt) {
-                usdtText.textContent =
-                    /USDT\s*$/i.test(usdt) ? usdt : `${usdt} USDT`;
+                const clean = usdt.replace(/^\u2014\s*/, "");
+                usdtText.textContent = clean === "USDT" || !clean
+                    ? "USDT"
+                    : /USDT\s*$/i.test(clean)
+                        ? clean : `${clean} USDT`;
             }
             if (typeof coins === "string" && coins) {
                 coinsText.textContent = coins;

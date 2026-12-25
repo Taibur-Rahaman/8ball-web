@@ -14,7 +14,9 @@ function check(name, cond) {
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 console.log("\nSTEP 361 BOARD PIXEL ROUND7\n");
 const th = read("../arenaTheme.js");
-const block = th.slice(th.indexOf("Step361 board pixel round7"));
+// Step385E appends its own block after this one; slice to it.
+const block = th.slice(th.indexOf("Step361 board pixel round7"),
+    th.indexOf("Step385E board/newer pixel audit"));
 check("A1 landscape-only block (portrait untouched)",
     block.includes(
         "@media (orientation:landscape) and (max-height:520px)") &&

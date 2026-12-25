@@ -418,6 +418,17 @@ const CSS = `
  .px.p3d-drawer .dh{padding:8px 14px 6px}
  .px.p3d-drawer .tb{margin:0 14px 6px}
 }
+/* Step385C (FinalChatP): drawer pane pad was ~25px
+   (avatar x41 vs design x16, name x83 vs x58); design
+   inset 16, tabs 44 tall, names coloured (sky token
+   #8CCBFF; per-user gold/lilac needs payload colour). */
+.px.p3d-drawer .p3d-drawer__pane{padding:10px 16px}
+.px.p3d-drawer .p3d-drawer__pane--world{padding:6px 16px}
+.px.p3d-drawer .dh{padding-left:16px;padding-right:16px}
+.px.p3d-drawer .tb{padding:0 16px}
+.px.p3d-drawer .tb button{min-height:44px}
+.px.p3d-drawer .p3d-chat__name{color:#8CCBFF}
+.px.p3d-drawer .p3d-drawer__dm-act{border-radius:12px}
 /* PlayerCard sheet/panel */
 .px.p3d-drawer .p3d-profilecard{padding:16px 16px 0}
 .px.p3d-drawer .p3d-profilecard--open{justify-content:flex-end}

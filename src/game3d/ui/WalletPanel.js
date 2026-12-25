@@ -389,7 +389,7 @@ const CSS = `
 .px .p3d-wallet__history .t.sm { font-size:12px; }
 .px .p3d-wallet__row-amount { font-size:14px;
   font-weight:800; }
-.px .p3d-wallet__filter .sg button { min-height:32px;
+.px .p3d-wallet__filter .sg button { min-height:44px;
   font-size:11px; letter-spacing:.08em; }
 .px .p3d-wallet__total { font-size:56px; line-height:1;
   font-weight:900; }
@@ -652,11 +652,26 @@ export default class WalletPanel {
     }
 
     _syncBack() {
-        if (!this.backButton || !this.backButton.style) {
-            return;
+        // Step385D: design back-row stays on task pages.
+        // Hiding it trapped Deposit/Withdraw/Limits (own
+        // back below the fold); header back now closes the
+        // open sub-view first (see _ensureShell onBack).
+        if (this.backButton && this.backButton.style) {
+            this.backButton.style.display = "";
         }
-        const open = Boolean(this._deposit || this._withdraw || this._limits);
-        this.backButton.style.display = open ? "none" : "";
+    }
+
+    _closeSubView() {
+        const open = this._deposit || this._withdraw ||
+            this._limits;
+        if (!open) return false;
+        if (typeof open.destroy === "function") open.destroy();
+        this._deposit = null;
+        this._withdraw = null;
+        this._limits = null;
+        this._syncBack();
+        this.load();
+        return true;
     }
 
     /**
@@ -1139,6 +1154,7 @@ export default class WalletPanel {
         this._page = protoPage(this.doc, {
             title: "Wallet",
             onBack: () => {
+                if (this._closeSubView()) return;
                 if (typeof this.onBack === "function") {
                     this.onBack();
                 }

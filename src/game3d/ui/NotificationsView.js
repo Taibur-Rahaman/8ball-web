@@ -289,6 +289,11 @@ const CSS = `
   .px button { transition:none !important; } }
 
 
+/* Step385C: design action radius ~12 (not pill), token
+   card shadow on rows. */
+.px.p3d-notifications .p3d-notifications__action{border-radius:12px}
+.px.p3d-notifications .p3d-notifications__item{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
 .px.p3d-notifications .ptitle .bk::before{content:"\u2039";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;

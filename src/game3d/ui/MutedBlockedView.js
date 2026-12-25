@@ -173,6 +173,11 @@ const CSS = `
   place-items:center;border:1px solid #283528;border-radius:12px;
   background:rgba(237,239,232,.04);color:#EEF1E8;cursor:pointer}
 .p3d-mb .pbell svg{width:22px;height:22px}
+/* Step385C: design row pitch 65 (was 74), token shadow. */
+.p3d-mb__row{min-height:57px;padding:8px 12px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
+.p3d-mb__cols{gap:16px}
+.p3d-mb__explainer{margin-bottom:12px}
 @media (orientation:landscape) and (max-height:560px){
  .p3d-mb .ptop{min-height:54px;padding:4px 14px}
  .p3d-mb .ptop .wm{height:44px}

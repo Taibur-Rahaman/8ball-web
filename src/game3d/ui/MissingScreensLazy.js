@@ -246,18 +246,39 @@ export class StreakGoalsView extends BaseView {
      * @param {object} options.profileClient -
      *   { getYourGame(), getHistory(limit) }
      * @param {Function} [options.onPractice]
+     * @param {Function} [options.onWallet] - Step391
+     *   topbar pill destination (absent = plain span)
+     * @param {Function} [options.onNotifications] -
+     *   Step391 topbar bell destination (absent = span)
      */
     constructor(options = {}) {
 
         super(options);
         this.options = options;
         this.model = null;
+        this.balanceText = null;
         if (this.element) {
             this.element.className += " ms-screen-goals";
         }
         this.state = "idle";
 
         if (this.doc) {
+            this._render();
+        }
+
+    }
+
+    /** Step391: shell balance feed (refreshHud), like the
+        social topbars; server figure text only. */
+    setBalances(balances = {}) {
+
+        const usdt = balances && balances.usdt;
+        if (typeof usdt === "string" && usdt) {
+            const clean = usdt.replace(/^—\s*/, "");
+            this.balanceText = !clean || clean === "USDT"
+                ? null
+                : /USDT\s*$/i.test(clean)
+                    ? clean : `${clean} USDT`;
             this._render();
         }
 
@@ -305,6 +326,10 @@ export class StreakGoalsView extends BaseView {
         }
 
         this._clear();
+        this._topbar(this.balanceText,
+            { onWallet: this.options.onWallet,
+                onNotifications:
+                    this.options.onNotifications });
         this._head("8BallX", "Streak and goals",
             "Counted by the server from your real matches.");
 

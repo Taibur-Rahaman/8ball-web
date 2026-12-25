@@ -29,7 +29,7 @@ const CSS = `
  display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .mp-head{display:flex;align-items:center;gap:12px}
 .mp-back{width:46px;height:46px;min-height:46px;padding:0;border-radius:14px;
- border:1px solid #283528;background:#0E140E;color:#EEF1E8;
+ border:1px solid #283528;background:#0F150F;color:#EEF1E8;
  font:800 26px/1 "Barlow Condensed",sans-serif;
  cursor:pointer;flex:none;display:grid;place-items:center}
 .mp-back__sr{position:absolute;width:1px;height:1px;overflow:hidden;
@@ -39,11 +39,12 @@ const CSS = `
 .mp-title{font:italic 900 34px/1.05 "Barlow Condensed",sans-serif;
  letter-spacing:.02em;text-transform:uppercase;margin:2px 0 0}
 .mp-sub{color:#A9B2A2;font-size:15px;line-height:1.45;margin:0}
-.mp-card{background:linear-gradient(180deg,#121A12,#0C110C);
+.mp-card{background:linear-gradient(180deg,#161F16,#0D120D);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42);
  border:1px solid #283528;border-radius:16px;padding:16px;
  display:flex;flex-direction:column;gap:10px}
 .mp-card--lime{border-color:#5E8A1C;
- background:linear-gradient(180deg,#16220F,#0C110C)}
+ background:linear-gradient(180deg,#101A0C,#0D120D)}
 .mp-row{display:flex;justify-content:space-between;gap:14px;
  align-items:baseline}
 .mp-row+.mp-row{border-top:1px solid #1C261C;padding-top:10px}
@@ -52,11 +53,11 @@ const CSS = `
  letter-spacing:.03em;text-align:right}
 .mp-value--lime{color:#C6FF5A}
 .mp-btn{min-height:52px;border-radius:12px;border:1px solid #283528;
- background:#101810;color:#EEF1E8;cursor:pointer;padding:10px 16px;
+ background:#0F150F;color:#EEF1E8;cursor:pointer;padding:10px 16px;
  font:900 17px "Barlow Condensed",sans-serif;letter-spacing:.07em;
  text-transform:uppercase;text-align:center}
-.mp-btn--lime{background:linear-gradient(180deg,#E2FFA6,#C6FF5A 45%,#9BE22D);
- color:#0B0F05;border-color:#5E8A1C}
+.mp-btn--lime{background:linear-gradient(180deg,#D9FF8C,#C6FF5A 45%,#A6E23A);
+ color:#0A1205;border-color:#5E8A1C}
 .mp-btn--danger{color:#FF9B8C;border-color:#5A2F2A}
 .mp-btn[disabled]{opacity:.45;cursor:not-allowed}
 .mp-btn small{display:block;font:600 12px "Barlow",sans-serif;
@@ -116,7 +117,7 @@ const CSS = `
  margin:0 auto}
 .mp-level{display:flex;align-items:center;gap:12px;width:100%;
  min-height:56px;padding:10px 14px;border-radius:12px;cursor:pointer;
- border:1px solid #283528;background:#101810;color:#EEF1E8;
+ border:1px solid #283528;background:#0F150F;color:#EEF1E8;
  text-align:left;box-sizing:border-box}
 .mp-level--on{border-color:#5E8A1C;background:#16220F}
 .mp-level-words{flex:1;min-width:0;display:flex;
@@ -368,13 +369,44 @@ const CSS = `
 .mp-incoming-actions .mp-btn--danger{order:1}
 .mp-count{font-size:52px;text-align:center}
 .mp-seat-ava{border-radius:50%}
+/* Step385B: Practice P sticky START overlapped toggles at
+   first paint - reserve scroll room so Shot clock/Long aim
+   clear it; level sub in condensed italic per design. */
+.mp-wrap:has(.mp-grid--practice){padding-bottom:110px;
+ scroll-padding-bottom:96px}
+.mp-level .mp-note{font-family:"Barlow Condensed",sans-serif;
+ font-style:italic;font-weight:700}
+.mp-level-name{font-style:italic}
+/* Step385B Spin wide: stack bonus cards full column width
+   (was squeezed 59px word column), hero centred column,
+   wrap capped/centred, no top-third scatter. */
+@media (min-width:1000px){
+ .mp-wrap:has(.mp-grid--spin){max-width:1080px;
+  padding-top:44px;width:100%}
+ .mp-page:has(.mp-grid--spin){display:flex;
+  flex-direction:column;justify-content:center}
+ .mp-grid--spin{grid-template-columns:420px minmax(0,1fr);
+  align-items:start}
+ .mp-spin-hero{flex-direction:column;flex-wrap:nowrap;
+  align-items:center;text-align:center}
+ .mp-spin-hero .mp-wheel{width:300px;height:300px}
+ .mp-grid--spin>.mp-actions{flex-direction:column;
+  flex-wrap:nowrap}
+ .mp-grid--spin .mp-bonus-words{min-width:180px}
+ .mp-grid--spin .mp-bonus .mp-note{white-space:normal}
+ .mp-grid--spin .mp-card{padding:14px 16px}
+}
+/* Step385B Spin/Goals slice/odds clear of tab dock. */
+.mp-wrap:has(.mp-grid--spin){padding-bottom:110px;
+ scroll-padding-bottom:96px}
 @media (prefers-reduced-motion:reduce){.mp-page *{animation:none!important;transition:none!important}}
 
 /* Step 353 batch 2 (FinalSpinP/L, FinalPracticeP/L):
    design title/back slots, below-wheel bonus/odds rows at
    design pitch, practice level rows at design height.
    SOON/MODEL+PRO honesty unchanged; no odds invented. */
-.mp-wrap:has(.mp-grid--spin){padding-top:74px;gap:8px}
+.mp-wrap:has(.mp-grid--spin){padding-top:0;gap:8px}
+.mp-wrap:has(.mp-grid--spin)>.mp-head{margin-top:3px}
 .mp-wrap:has(.mp-grid--spin)>.mp-sub{display:none}
 .mp-wrap:has(.mp-grid--spin) .mp-title{font-size:30px;
  text-transform:none;margin:0}
@@ -420,23 +452,26 @@ const CSS = `
 @media (orientation:landscape) and (max-height:560px){
  .mp-wrap:has(.mp-grid--spin){display:grid;
   grid-template-columns:300px minmax(0,1fr);
-  grid-template-rows:68px auto auto auto;
-  gap:6px 22px;padding:18px 16px 64px;max-width:880px}
- .mp-wrap:has(.mp-grid--spin)>.mp-head{grid-column:1;grid-row:1}
+  grid-template-rows:54px 68px auto auto auto;
+  gap:6px 22px;padding:0 16px 64px;max-width:880px}
+ .mp-wrap:has(.mp-grid--spin)>.mp-topbar{grid-column:1/-1;
+  grid-row:1;margin:0 -16px}
+ .mp-wrap:has(.mp-grid--spin)>.mp-head{grid-column:1;grid-row:2;
+  margin-top:0}
  .mp-wrap:has(.mp-grid--spin) .mp-title{font-size:25px;
   text-transform:uppercase}
  .mp-grid--spin,.mp-spin-hero{display:contents}
- .mp-spin-hero .mp-wheel{grid-column:1;grid-row:2/6;
+ .mp-spin-hero .mp-wheel{grid-column:1;grid-row:3/7;
   width:236px;align-self:start}
- .mp-spin-headline{grid-column:2;grid-row:1;align-self:end;
+ .mp-spin-headline{grid-column:2;grid-row:2;align-self:end;
   font-size:24px}
- .mp-spin-hero .mp-tag{grid-column:2;grid-row:1;
+ .mp-spin-hero .mp-tag{grid-column:2;grid-row:2;
   justify-self:end;align-self:end}
- .mp-spin-sub{display:block;grid-column:2;grid-row:2;
+ .mp-spin-sub{display:block;grid-column:2;grid-row:3;
   text-align:left;font-size:11.5px}
- .mp-spin-hero .mp-btn{grid-column:2;grid-row:3;
+ .mp-spin-hero .mp-btn{grid-column:2;grid-row:4;
   min-height:48px;font-size:24px}
- .mp-grid--spin>.mp-actions{grid-column:2;grid-row:4;
+ .mp-grid--spin>.mp-actions{grid-column:2;grid-row:5;
   flex-direction:column;flex-wrap:nowrap;gap:7px}
  .mp-grid--spin .mp-card{padding:5px 12px}
  .mp-grid--spin .mp-bonus img{width:56px;height:44px}
@@ -606,9 +641,11 @@ const CSS = `
    FinalIncoming chrome 390x71 P, 844x54 L) painted by the
    page itself - main3d hides CurrencyHud on these views,
    so before this the whole stack sat ~60px too high.
-   Balance pill shows the real figure or an honest dash;
-   bell is a plain span (no notifications destination is
-   wired into these views, a dead button would be a lie). */
+   Balance pill shows the real figure or an honest dash.
+   Step391: pill/bell are buttons only when the view was
+   handed a real destination (onWallet/onNotifications,
+   the protoTopBar contract); without one they stay plain
+   spans, never dead buttons. */
 .mp-topbar{display:flex;align-items:center;gap:10px;
  min-height:71px;margin:0 -16px;padding:14px 16px 11px;
  box-sizing:border-box}
@@ -623,6 +660,8 @@ const CSS = `
 .mp-bell{width:46px;height:46px;flex:none;display:grid;place-items:center;
  border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);
  color:#EEF1E8;font-size:20px}
+button.mp-bal,button.mp-bell{cursor:pointer}
+button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
 .mp-wrap:has(>.mp-topbar){padding-top:0;gap:0;min-height:100dvh;
  box-sizing:border-box}
 .mp-wrap:has(>.mp-topbar)>.mp-head{margin-top:14px}
@@ -734,6 +773,16 @@ const CSS = `
  .mp-waiting-hero{padding:6px 12px}
 }
 
+/* Step385A play-flow (FinalIncoming/Waiting vs
+   tokens): countdown/VS/who 800 (was 900), buttons
+   r14 ls1.08 lime/dark token gradients+shadows,
+   danger cancel gradient+border. Honest TURN ON
+   absence kept. */
+.mp-count,.mp-vs,.mp-waiting-who{font-weight:800}
+.mp-btn{border-radius:14px;letter-spacing:1.08px}
+.mp-btn--lime{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#0A1205}
+.mp-btn--danger{background:linear-gradient(180deg,#2A1512 0%,#190C0A 100%);border:1px solid #5A2F2A;color:#FF9B8C}
+
 `;
 
 export function ensureStyle(doc) {
@@ -791,18 +840,34 @@ export class BasePage {
         return this.element;
     }
 
-    _topbar(balanceText) {
+    _topbar(balanceText, handlers = {}) {
+        const { onWallet = null,
+            onNotifications = null } = handlers || {};
         const bar = this._el("div", "mp-topbar");
         const brand = this._el("span", "mp-brand");
         brand.setAttribute?.("aria-hidden", "true");
         brand.append(this._el("span", null, "8BALL"),
             this._el("span", "mp-brand-x", "X"));
-        const bal = this._el("span", "mp-bal",
+        // Step391: the pill is the wallet door only when a
+        // real onWallet was handed in (protoTopBar
+        // contract); otherwise a plain balance span.
+        const bal = this._el(
+            typeof onWallet === "function"
+                ? "button" : "span", "mp-bal",
             balanceText || "— USDT");
-        bal.setAttribute?.("aria-label",
-            balanceText ? `Balance ${balanceText}`
-                : "Balance not loaded yet");
-        const bell = this._el("span", "mp-bell");
+        if (typeof onWallet === "function") {
+            bal.type = "button";
+            bal.setAttribute?.("aria-label", "Wallet");
+            bal.addEventListener("click", onWallet);
+        } else {
+            bal.setAttribute?.("aria-label",
+                balanceText ? `Balance ${balanceText}`
+                    : "Balance not loaded yet");
+        }
+        this.walletButton = bal;
+        const bell = this._el(
+            typeof onNotifications === "function"
+                ? "button" : "span", "mp-bell");
         try {
             bell.innerHTML = "<svg width=\"22\" height=\"22\" " +
                 "viewBox=\"0 0 24 24\" fill=\"none\" " +
@@ -810,7 +875,16 @@ export class BasePage {
                 "<path d=\"M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6\"/>" +
                 "<path d=\"M10 20a2 2 0 0 0 4 0\"/></svg>";
         } catch { /* text-free span in fake DOMs */ }
-        bell.setAttribute?.("aria-hidden", "true");
+        if (typeof onNotifications === "function") {
+            bell.type = "button";
+            bell.setAttribute?.("aria-label",
+                "Notifications");
+            bell.addEventListener("click",
+                onNotifications);
+        } else {
+            bell.setAttribute?.("aria-hidden", "true");
+        }
+        this.bellButton = bell;
         bar.append(brand, this._el("span", "mp-topsp"),
             bal, bell);
         this.wrap.appendChild(bar);

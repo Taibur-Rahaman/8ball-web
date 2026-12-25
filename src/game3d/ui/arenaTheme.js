@@ -2180,6 +2180,50 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-banner{top:calc(46% - 9px)}
 }
 
+/* ---- Step385E board/newer pixel audit fixes (layout/CSS only) ----
+   Measured vs claude-139 FinalMatchP/L geometry + tokens:
+   - P notice strip/chat slot was full-width (x0 w390) under an
+     !important legacy rule, covering EXIT/rotate/chat; pin it to
+     the design chat-bubble slot x88..284 y117 h34.
+   - Sound toggle covered the opponent ball row (P), avatar (L)
+     and WINNER amount (wide); move it to free HUD space in each
+     orientation (design has no speaker button; function kept).
+   - P SHOOT (y724 h44) overlapped FINE AIM (651..747); sit it in
+     the 747..782 gap above the hint bar, same right column.
+   - Leave sheet in phone landscape overflowed the viewport with
+     KEEP PLAYING / EXIT & FORFEIT off-screen; cap + scroll, and
+     compact the pause rows so the buttons are reachable.
+   - Token deltas: name 13.5px P, prize amount letter-spacing,
+     phrases icon ink (was sky) + no shadow, EXIT danger fill,
+     group label full opacity, potted chip solid ghost ring. */
+#app .px.p3d-hud .p3d-hud__prize-amount{letter-spacing:normal}
+#app .px.p3d-hud .p3d-hud__phrases{color:#EEF1E8;box-shadow:none}
+#app .px.p3d-hud button.p3d-btn.p3d-hud__exit{background:#1A0F0D}
+#app .px.p3d-hud .p3d-player__group{opacity:1}
+#app .px.p3d-hud .p3d-chip--potted{border-style:solid}
+#app .px.p3d-hud .p3d-sound{background:#0F150F;border:1px solid #283528}
+@media (orientation:portrait) and (max-width:700px){
+ #app .px.p3d-hud .p3d-strip{left:88px!important;right:106px!important;width:auto!important;top:calc(117px + env(safe-area-inset-top,0px));height:34px}
+ #app .px.p3d-hud .p3d-player__name{font-size:13.5px!important;line-height:17px}
+ #app .px.p3d-hud .p3d-player__status{line-height:12px}
+ #app .px.p3d-hud .p3d-hud__rotate,#app .px.p3d-hud .p3d-hud__phrases{top:114px!important}
+ #app .px.p3d-shoot{top:748px;bottom:auto;height:34px;min-height:34px}
+ #app .px.p3d-hud .p3d-sound{top:156px;left:10px;right:auto;width:30px;height:30px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:88px;left:auto;right:85px;width:36px;height:36px}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #app .px.p3d-hud .p3d-hud__exit,#app .px.p3d-hud .p3d-hud__rotate,#app .px.p3d-hud .p3d-hud__phrases{border-radius:11px}
+ #app .px.p3d-hud .p3d-sound{top:10px;left:498px;right:auto;width:34px;height:34px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:10px;left:498px;right:auto;width:34px;height:34px}
+ #app .px.p3d-hud .p3d-exit .p3d-over__card{max-height:calc(100dvh - 16px);overflow-y:auto}
+ #app .px.p3d-hud .p3d-pause__row{min-height:40px}
+}
+@media (orientation:landscape) and (min-height:521px){
+ #app .px.p3d-hud .p3d-sound{top:144px;right:26px;width:44px;height:44px}
+ #app .px.p3d-hud .p3d-player:last-child .p3d-player__chips{justify-content:flex-end}
+ #app .px.p3d-hud .p3d-exit .p3d-over__card{max-height:calc(100dvh - 24px);overflow-y:auto}
+}
+
 `;
 
 let observed = null;

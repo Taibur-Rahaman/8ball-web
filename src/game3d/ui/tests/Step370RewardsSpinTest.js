@@ -85,6 +85,7 @@ check("A3 skin source enum humanised",
     const timers = [];
     const cleared = [];
     let resolveClaim = null;
+    let purchaseCalls = 0;
     const me = {
         ok: true, streak: 1, claimedToday: false,
         todayReward: { day: 1, coins: 100 },
@@ -102,7 +103,9 @@ check("A3 skin source enum humanised",
     const client = {
         me: async () => me,
         claimDaily: () => new Promise((r) => { resolveClaim = r; }),
-        purchaseBoard: async () => ({ ok: true })
+        purchaseBoard: async () => {
+            purchaseCalls += 1; return { ok: true };
+        }
     };
     const view = new RewardsView({
         rewardsClient: client, document: doc,
@@ -120,6 +123,22 @@ check("A3 skin source enum humanised",
     check("C2 countdown anchored to secondsLeft without expiresAt",
         text.includes("1h 0m"), text);
 
+    // RE-BASELINED Step387 (run152, Step385D money OFF):
+    // default is BUY \u00b7 SOON disabled and a tap buys
+    // nothing; only explicit opt-in arms CONFIRM below.
+    const soon = buttons(view.element)
+        .find((b) => b.textContent === "BUY \u00b7 SOON");
+    check("C2b money OFF default: BUY SOON disabled, tap buys nothing",
+        Boolean(soon) && soon.disabled === true &&
+        soon.getAttribute("aria-disabled") === "true" &&
+        !buttons(view.element).some(
+            (b) => b.textContent === "BUY"));
+    soon.click();
+    check("C2c disabled BUY SOON sends no purchase, arms no CONFIRM",
+        purchaseCalls === 0 && timers.length === 0 &&
+        !buttons(view.element).some(
+            (b) => b.textContent === "CONFIRM"));
+    view.setPurchasesEnabled(true);
     const buy = buttons(view.element)
         .find((b) => b.textContent === "BUY");
     buy.click();
@@ -137,6 +156,12 @@ check("A3 skin source enum humanised",
         !buttons(view.element).some(
             (b) => b.textContent === "CONFIRM"));
 
+    view.setPurchasesEnabled(false);
+    check("C5b disabling purchases restores BUY SOON, no purchase sent",
+        buttons(view.element).some(
+            (b) => b.textContent === "BUY \u00b7 SOON" &&
+                b.disabled === true) &&
+        purchaseCalls === 0);
     const claim = buttons(view.element)
         .find((b) => b.textContent === "CLAIM");
     claim.click();

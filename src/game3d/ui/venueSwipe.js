@@ -393,8 +393,8 @@ export const VENUE_SWIPE_CSS = `
 .px .p3d-table-mode .tg{height:26px;font-size:15px;
  font-family:var(--fc);font-weight:800;padding:0 9px}
 .px .p3d-table-mode .lb{font-size:11px;white-space:nowrap}
-.px .p3d-table-mode-note{font-size:11.5px;white-space:nowrap;
- overflow:hidden;text-overflow:ellipsis}
+.px .p3d-table-mode-note{font-size:11.5px;line-height:1.3;
+ white-space:normal;overflow:visible;text-overflow:clip;min-width:0}
 .px .px-layer[data-go="play-setup"] .vs-wrap{position:relative;
  gap:0}
 .px .px-layer[data-go="play-setup"] .vs-hint{position:absolute;
@@ -524,6 +524,33 @@ export const VENUE_SWIPE_CSS = `
   top:auto;bottom:12px}
  .px .px-layer[data-go="play-setup"] .vs-arrow--prev{left:12px}
  .px .px-layer[data-go="play-setup"] .vs-arrow--next{right:12px}
+}
+/* Step385B wide: cap + centre play-setup (was 615px square
+   card, ALL VENUES detached right, void bottom half, PLAY
+   full-bleed). Card height capped, columns balanced. */
+@media (min-width:1000px) and (min-height:600px){
+ .px .px-layer[data-go="play-setup"] .dlg{
+  width:min(1280px,100%);margin-left:auto;margin-right:auto}
+ .px .px-layer[data-go="play-setup"] .db>.c{
+  grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr);
+  align-content:center}
+ .px .px-layer[data-go="play-setup"] .vs-card{
+  height:440px;min-height:440px}
+ .px .px-layer[data-go="play-setup"] .vs-img{height:100%}
+ .px .px-layer[data-go="play-setup"] .df{
+  width:min(1280px,100%);margin-left:auto;margin-right:auto}
+ .px .px-layer[data-go="play-setup"] .df .b.xl{
+  max-width:560px;margin-left:auto}
+ .px .px-layer[data-go="play-setup"] .dlg{
+  background:radial-gradient(90% 34% at 50% -4%,
+   rgba(255,214,140,.11),rgba(255,214,140,0) 70%),
+   radial-gradient(140% 60% at 50% 112%,
+   rgba(18,70,46,.38),rgba(18,70,46,0) 70%),#070A07;
+  border-left:1px solid #283528;border-right:1px solid #283528}
+ .px .px-layer[data-go="play-setup"] .db{
+  justify-content:flex-start;padding-top:28px}
+ .px .px-layer[data-go="play-setup"] .vs-name{font-size:44px}
+ .px .px-layer[data-go="play-setup"] .vs-sub{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){
  .px .vs-arrow,.px .vs-dot{transition:none}

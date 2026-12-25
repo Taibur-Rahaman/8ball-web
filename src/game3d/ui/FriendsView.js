@@ -463,6 +463,14 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.px.p3d-friends *{animation:none!important;transition:none!important}}
 
 
+/* Step385C: design action radius 11 (not pill), invite
+   card radius 18 + token card shadow, title ink. */
+.px.p3d-friends .p3d-friends__act{border-radius:11px}
+.px.p3d-friends .p3d-friends__invite{border-radius:18px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
+.px.p3d-friends .p3d-friends__row{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
+.px.p3d-friends .ptitle>.h{color:#EEF1E8}
 .px.p3d-friends .ptitle .bk::before{content:"\u2039";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;

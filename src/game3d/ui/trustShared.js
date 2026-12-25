@@ -365,6 +365,9 @@ const CSS = `
  .p3d-trust__help-stuck-label{grid-area:stucklabel}
  .p3d-trust__help-links{grid-area:links}
  .px .p3d-trust__faq{grid-template-columns:none}
+ /* Step385D: generic .lst full-width rule made FAQ and
+    links overlap in the same grid row at L/W. */
+ .px.ly.pg.p3d-trust-help>.pbd>.lst{grid-column:auto}
 }
 /* Stats */
 .px .p3d-trust__stat{padding:12px 13px;border-radius:16px}

@@ -292,14 +292,23 @@ section("B7 shop");
     check("tabs Cues/Skins/Badges/Avatars + deposit soon banner",
         ["Cues", "Skins", "Badges", "Avatars", "DEPOSIT SOON"]
             .every((t) => text.includes(t)));
-    // RE-BASELINED Step357b: equipped cue reads IN USE
-    // under YOURS; buyable cue carries its price.
+    // RE-BASELINED Step387 (run152, Step385D money OFF):
+    // equipped cue reads IN USE under YOURS; buyable cue
+    // is BUY \u00b7 SOON disabled, no price pill while OFF.
+    const soonBtns = [];
+    walk(shop.element, (n) => {
+        if (n.tagName === "BUTTON" &&
+            allText(n).includes("BUY \u00b7 SOON")) soonBtns.push(n);
+    });
     check("cues pane: equipped hero + real cue cards",
         text.includes("YOURS") &&
         text.includes("IN USE") &&
         text.includes("Arena Classic") &&
         text.includes("Midnight") &&
-        text.includes("1 USDT"));
+        text.includes("BUY \u00b7 SOON") &&
+        !text.includes("1 USDT") &&
+        soonBtns.length > 0 &&
+        soonBtns.every((b) => b.disabled === true));
     check("skins pane: real board design with price",
         text.includes("Neon Board") && text.includes("2 USDT"));
     check("badges pane: earned copy, owned + locked badges",

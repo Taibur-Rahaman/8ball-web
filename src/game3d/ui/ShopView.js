@@ -308,6 +308,7 @@ export default class ShopView {
                 // Step353 batch5: matching-avatar row jumps
                 // to this shop's Avatars tab (real nav).
                 onSeeAvatar: () => this.setTab(3),
+                purchasesEnabled: false,
                 document: doc
             })
             : null;
@@ -516,11 +517,17 @@ export default class ShopView {
                 am.append(el("span", null,
                     formatUsdt(design.priceUnits)));
                 card.appendChild(am);
+                const railsOpen = Boolean(this.moneyRails &&
+                    this.moneyRails.depositsEnabled);
                 const buy = el("button", "b s w",
-                    this._confirmBoard === design.id
-                        ? "Confirm" : "Buy");
+                    !railsOpen ? "BUY \u00b7 SOON"
+                        : this._confirmBoard === design.id
+                            ? "Confirm" : "Buy");
                 buy.type = "button";
-                buy.disabled = this.busy;
+                buy.disabled = this.busy || !railsOpen;
+                if (!railsOpen) {
+                    buy.setAttribute("aria-disabled", "true");
+                }
                 buy.addEventListener("click",
                     () => this._buyBoard(design));
                 card.appendChild(buy);
@@ -728,13 +735,10 @@ export default class ShopView {
         const heroBuy = el("button", "b353-doom-buy",
             "BUY \u00b7 SOON");
         heroBuy.type = "button";
-        if (firstLocked &&
-            typeof this.onBuyAvatar === "function") {
-            heroBuy.addEventListener("click",
-                () => this.onBuyAvatar(firstLocked));
-        } else {
-            heroBuy.disabled = true;
-        }
+        // Step385D: BUY\u00b7SOON is disabled, never a door.
+        // Locked avatar tiles still open the honest sheet.
+        heroBuy.disabled = true;
+        heroBuy.setAttribute("aria-disabled", "true");
         this.doomBuyButton = heroBuy;
         heroText.appendChild(heroBuy);
         hero.appendChild(heroText);
@@ -795,13 +799,10 @@ export default class ShopView {
                 "earned, never sold."));
         const soonBtn = el("button", "b s", "BUY · SOON");
         soonBtn.type = "button";
-        if (firstLocked &&
-            typeof this.onBuyAvatar === "function") {
-            soonBtn.addEventListener("click",
-                () => this.onBuyAvatar(firstLocked));
-        } else {
-            soonBtn.disabled = true;
-        }
+        // Step385D: BUY\u00b7SOON is disabled, never a door.
+        // Locked avatar tiles still open the honest sheet.
+        soonBtn.disabled = true;
+        soonBtn.setAttribute("aria-disabled", "true");
         this.buySoonButton = soonBtn;
         soonCard.append(soonText, soonBtn);
         rightCol.appendChild(soonCard);
@@ -902,6 +903,14 @@ export default class ShopView {
             this.soonTitleEl.textContent = open
                 ? "DEPOSITS OPEN IN WALLET" : "DEPOSIT SOON";
         }
+        const open = Boolean(this.moneyRails &&
+            this.moneyRails.depositsEnabled);
+        if (this.cueShop &&
+                typeof this.cueShop.setPurchasesEnabled ===
+                    "function") {
+            this.cueShop.setPurchasesEnabled(open);
+        }
+        if (this.panes) this._renderSkins();
     }
 
     setBalances({ usdtText = null, coins = null } = {}) {

@@ -486,6 +486,7 @@ export default class CueShop {
             onEquipped = null,
             onPurchased = null,
             onSeeAvatar = null,
+            purchasesEnabled = false,
             balanceUnits = null,
             document: doc = (typeof document !== "undefined" ? document : null),
             // wrapped: a browser's timers refuse to be called as
@@ -500,6 +501,9 @@ export default class CueShop {
         this.onEquipped = onEquipped;
         this.onPurchased = onPurchased;
         this.onSeeAvatar = onSeeAvatar;
+        // Step385D: Shop/Profile pass false while money
+        // rails are OFF -> BUY\u00b7SOON disabled, like Avatars.
+        this.purchasesEnabled = purchasesEnabled === true;
         // Display only, for the CueBuy sheet rows. Null =
         // unknown: the rows are omitted, never guessed.
         this.balanceUnits = Number.isSafeInteger(balanceUnits)
@@ -553,6 +557,14 @@ export default class CueShop {
 
         return node;
 
+    }
+
+    setPurchasesEnabled(enabled) {
+        const next = enabled === true;
+        if (next === this.purchasesEnabled) return;
+        this.purchasesEnabled = next;
+        this.confirming = null;
+        if (this.element) this._render();
     }
 
     /** Fetches the list and draws it. Never throws. */
@@ -651,11 +663,18 @@ export default class CueShop {
         }
 
         // An earned cue is never bought: a tap on one the player
-        // does not have yet says how it is earned, and sends nothing.
+        // does not have yet says how it is earned, and sends
+        // nothing - even while money is OFF (Step387: HOW
+        // unchanged by Step385D, only buyable cues are SOON).
         if (skin.earned) {
             this._clearConfirm();
             this._say(earnedHow(skin.earned));
             this._render();
+            return;
+        }
+
+        if (!this.purchasesEnabled) {
+            this._say("Cue buying is not open yet.");
             return;
         }
 
@@ -891,7 +910,8 @@ export default class CueShop {
                 "Obsidian with lava cracks, carbon shaft"));
         heroTop.appendChild(heroHead);
         heroTop.appendChild(el("span", "b353-cue-soon-pill",
-            doomSkin && !doomSkin.owned &&
+            this.purchasesEnabled && doomSkin &&
+                !doomSkin.owned &&
                 doomSkin.priceUnits !== null
                 ? formatUsdt(doomSkin.priceUnits) : "SOON"));
         hero.appendChild(heroTop);
@@ -923,7 +943,8 @@ export default class CueShop {
             el("span", "b353-cue-edition-sub",
                 "Lava-crack obsidian"));
         edition.appendChild(editionText);
-        if (doomSkin && !doomSkin.owned &&
+        if (this.purchasesEnabled && doomSkin &&
+                !doomSkin.owned &&
                 doomSkin.priceUnits !== null) {
             const confirming = this.confirming === doomSkin.id;
             const buy = el("button",
@@ -1035,9 +1056,12 @@ export default class CueShop {
             } else {
 
                 const confirming = this.confirming === skin.id;
+                const soonBuy = !skin.owned && !skin.earned &&
+                    !this.purchasesEnabled;
                 const label = skin.owned
                     ? "USE"
                     : (skin.earned ? "HOW"
+                        : soonBuy ? "BUY \u00b7 SOON"
                         : (confirming ? "CONFIRM"
                             : (skin.priceUnits === null
                                 ? "—"
@@ -1049,14 +1073,19 @@ export default class CueShop {
                         ? " q p3d-btn--secondary " +
                             "p3d-cue__action--use"
                         : " l") +
-                    (confirming
+                    (confirming || soonBuy
                         ? " p3d-cue__action--confirm" : ""),
                     label);
 
                 button.type = "button";
-                button.disabled = this.busy;
+                button.disabled = this.busy || soonBuy;
+                if (soonBuy) {
+                    button.setAttribute("aria-disabled", "true");
+                }
                 button.setAttribute("aria-label",
-                    skin.owned
+                    soonBuy
+                        ? `Buy ${skin.name} soon`
+                        : skin.owned
                         ? `Use ${skin.name}`
                         : skin.earned
                         ? `How to earn ${skin.name}`

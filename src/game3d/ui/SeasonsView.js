@@ -169,6 +169,20 @@ const CSS = `
  .px .p3d-seasons__card{padding-left:18px;
   padding-right:18px}
 }
+/* Step385D: tier track overflowed P (+55px, Diamond
+   clipped) and PAUSED pill sat at x<0 in L. Force the
+   grid, allow shrink, wrap tier text, pill in-flow. */
+.px.p3d-seasons .trk2{display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ overflow:visible}
+.px.p3d-seasons .tier{min-width:0;width:auto}
+.px.p3d-seasons .rw{min-width:0;height:auto;
+ overflow-wrap:anywhere}
+.px.p3d-seasons .rw .tg{position:static}
+@media (min-width:700px){
+ .px.p3d-seasons .trk2{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
 
 `;
 

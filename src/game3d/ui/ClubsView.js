@@ -438,6 +438,18 @@ const CSS = `
 .px .tb.p3d-clubs__tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;overflow:visible}
 .px .tb.p3d-clubs__tabs button{min-width:0;padding:0 2px;font-size:13px;justify-content:center;letter-spacing:.02em}
 
+/* Step385C (FinalClubMembers/Find): em scale blew names
+   to 20.6px and manage buttons to 107x47/19.8px; design
+   name 14.5/700, sub 12, action 36px tall, row pitch 57. */
+.px.p3d-clubs .p3d-clubs__item{min-height:57px;padding:8px 12px;
+ gap:10px;border-radius:14px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
+.px.p3d-clubs .p3d-clubs__item .nm{font-size:14.5px;font-weight:700}
+.px.p3d-clubs .p3d-clubs__item .t{font-size:12px}
+.px.p3d-clubs .p3d-clubs__item .h.go{font-size:17px}
+.px.p3d-clubs .p3d-clubs__manage-btn{min-height:36px;height:36px;
+ font-size:13px;border-radius:10px;padding:0 8px}
+.px.p3d-clubs .p3d-clubs__member-card{padding:8px 12px;gap:6px}
 .px.p3d-clubs .ptitle .bk::before{content:"\u2039";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
 `;

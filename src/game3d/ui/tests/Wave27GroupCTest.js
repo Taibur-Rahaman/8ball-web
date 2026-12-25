@@ -165,33 +165,31 @@ section("B. withdraw design-only (W3)");
     check("B3 status steps, prototype order",
         text.includes("Requested") && text.includes("Under review") &&
         text.includes("Sent on chain") && text.includes("Done"));
-    // RE-BASELINED Step357b (mandatory money-OFF triage):
-    // every payment control is disabled EXCEPT the Review
-    // preview opener + Back. Clicking Review opens only a
-    // SOON sheet whose Confirm stays disabled, no address/
-    // rail/fee promised, and (B6) no client call is made.
+    // RE-BASELINED Step387 (run152, Step385D money OFF):
+    // EVERY payment control is disabled, Review included -
+    // no preview door. Tapping Review opens no sheet, no
+    // confirm surface exists, and (B6) no client call.
     const lockedBtns = buttons(view.element).filter((b) =>
-        !allText(b).includes("Back to wallet") &&
-        b.getAttribute("data-surface") !== "withdraw-review-soon");
+        !allText(b).includes("Back to wallet"));
     const reviewBtn = bySurface(view.element, "withdraw-review-soon");
-    check("B4 every payment control disabled, Review is preview-only",
+    check("B4 every payment control disabled, Review included, no preview door",
         lockedBtns.length > 4 &&
         lockedBtns.every((b) => b.disabled === true) &&
-        reviewBtn !== null && reviewBtn.disabled === false &&
+        reviewBtn !== null && reviewBtn.disabled === true &&
+        reviewBtn.getAttribute("aria-disabled") === "true" &&
         allText(reviewBtn).includes("SOON"));
     reviewBtn.click();
     const sheetText = allText(view.element);
-    const confirmBtn = bySurface(view.element, "withdraw-confirm-soon");
-    check("B4b confirm sheet: confirm disabled, payouts off, no rail promised",
-        confirmBtn !== null && confirmBtn.disabled === true &&
-        sheetText.includes("Payouts are off") &&
-        sheetText.includes("No address saved") &&
-        sheetText.includes("Not open yet") &&
+    check("B4b no confirm sheet reachable, payouts off, no rail promised",
+        bySurface(view.element, "withdraw-confirm-soon") === null &&
+        !sheetText.includes("Go back and edit") &&
+        sheetText.includes("Real payouts are off") &&
+        !sheetText.includes("Confirm withdrawal") &&
+        !/TRC20|BEP20|ERC20/.test(sheetText) &&
         sheetText.includes("Shown before you confirm") &&
         calls.length === 0);
-    buttons(view.element)
-        .find((b) => allText(b).includes("Go back and edit")).click();
-    check("B4c sheet closes back to the locked screen",
+    check("B4c still on the locked screen after Review tap",
+        bySurface(view.element, "withdraw-review-soon") !== null &&
         bySurface(view.element, "withdraw-confirm-soon") === null);
     let addrDisabled = false;
     walk(view.element, (n) => {

@@ -396,6 +396,37 @@ const MM_CSS = `
  .px.p3d-mm[data-found="0"] .p3d-mm-hero{margin-left:72px}
 }
 
+/* Step385A play-flow (FinalVs/Search vs tokens/motion):
+   VS gold 58/800 (was lime 50/900), rating chips r12
+   gold/lime/muted, preset chips 13/700 Barlow r18
+   (were 11.3/400 Arial-ish r999), BREAKING lime token
+   shadow r13, Search back at left (was centred X),
+   SAME label lime, checks ink, cancel ink-on-dark
+   (was red), playing chip muted r12. FIFO honesty,
+   preset chat, money strip unchanged. */
+.px.p3d-mm .p3d-mm-vs{color:#F7D250;font-size:58px;font-weight:800}
+.px.p3d-mm .p3d-mm-pname{font-weight:800}
+.px.p3d-mm .p3d-mm-chip{border-radius:12px;min-height:26px;display:inline-flex;align-items:center;background:#0D120D;color:#C6FF5A;font:700 11px Barlow,sans-serif;letter-spacing:normal}
+.px.p3d-mm .p3d-mm-player:first-child .p3d-mm-chip:first-child{color:#F7D250}
+.px.p3d-mm .p3d-mm-chip:last-child{background:#0F150F;color:#A9B2A2}
+.px.p3d-mm .p3d-mm-hellochip{font:700 13px Barlow,sans-serif;border-radius:18px;background:#101810;border:1px solid #2F3F2F;min-height:36px;padding:0 18px;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.p3d-mm .p3d-mm-hellochip:active{transform:scale(.96);transition-duration:.06s}
+.px.p3d-mm .p3d-mm-breaking{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:13px;font-weight:800;letter-spacing:.06em}
+.px.p3d-mm .p3d-mm-player,.px.p3d-mm .p3d-mm-strip,.px.p3d-mm .p3d-mm-fair{background:linear-gradient(180deg,#161F16 0%,#0D120D 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42);border-radius:18px}
+.px.p3d-mm[data-found="0"] .pt{position:relative}
+.px.p3d-mm[data-found="0"] .bk{position:absolute;left:16px;top:14px;border-radius:12px}
+.px.p3d-mm .p3d-mm-sub{color:#D7DDD0;font-weight:700}
+.px.p3d-mm .p3d-mm-fair .lb{color:#C6FF5A}
+.px.p3d-mm .p3d-mm-check{color:#EEF1E8}
+.px.p3d-mm .p3d-mm-cancel{color:#EEF1E8;background:linear-gradient(180deg,#182118 0%,#0E140E 100%);border:1px solid #2F3F2F;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 3px 0 #040604;border-radius:13px;font-weight:800;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.p3d-mm .p3d-mm-cancel:active{transform:scale(.96);transition-duration:.06s}
+.px.p3d-mm .p3d-mm-pill{color:#A9B2A2;border-color:#283528;background:#0F150F;border-radius:12px;font:700 11px Barlow,sans-serif;letter-spacing:normal}
+.px.p3d-mm .p3d-mm-fairline{font-size:12px;font-weight:400;color:#D7DDD0}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-mm[data-found="1"] .p3d-mm-vs{font-size:54px}
+ .px.p3d-mm[data-found="0"] .bk{left:14px;top:12px;width:42px;height:42px}
+}
+
 `;
 function ensureMmStyle(doc) {
     if (!doc || !doc.head ||

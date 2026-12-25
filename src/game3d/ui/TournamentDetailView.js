@@ -572,6 +572,16 @@ const CSS = `
  .px.p3d-tdet .p3d-tdet__list-row{min-height:38px;padding:5px 12px}
 }
 
+/* Step385A play-flow (FinalBracket vs tokens):
+   status pills r8 11.5/700 ls.46 ink-on-card, READY
+   lime-on-green, PLAYING sky-on-navy (all were lime
+   r999), PLAY 14/800 ls.84 r14 lime token (was r12
+   flat), ready title 15/700. Prize row kept. */
+.px.p3d-tdet .tg.k{border-radius:8px;font-size:11.5px;letter-spacing:.46px;color:#EEF1E8;background:#161F16}
+.px.p3d-tdet .p3d-tdet__play{font-size:14px;letter-spacing:.84px;border-radius:14px;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#0A1205;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.p3d-tdet .p3d-tdet__play:active{transform:scale(.96);transition-duration:.06s}
+.px.p3d-tdet .p3d-tdet__ready-title{font-size:15px}
+
 `;
 
 function ensureStyle(doc) {

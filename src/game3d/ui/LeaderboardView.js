@@ -616,6 +616,14 @@ const CSS = `
  .px.p3d-board .pbd{padding-bottom:96px}
 }
 
+/* Step385A play-flow (FinalRanks vs tokens): row name
+   ink (was pure white), points Barlow 14/700 lime
+   (was condensed 15/800), week title ls normal,
+   active tab sky r10 h44. Total-won tab kept. */
+.px.p3d-board .p3d-board__player{color:#EEF1E8}
+.px.p3d-board .p3d-board__rating{font:700 14px Barlow,sans-serif;letter-spacing:normal;color:#C6FF5A}
+.px.p3d-board .h.go{letter-spacing:normal}
+
 `;
 
 function ensureStyle(doc) {

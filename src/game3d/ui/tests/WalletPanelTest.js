@@ -1290,8 +1290,8 @@ for (const [label, open, key] of [
         problem = error.message;
     }
 
-    check(`M2 ${label} open: BACK TO LOBBY is hidden`,
-        Boolean(view && panel[key]) && !shown(), problem);
+    check(`M2 ${label} open: design back row stays (Step385D, no trap)`,
+        Boolean(view && panel[key]) && shown(), problem);
 
     // The view's own BACK, as its button calls it.
     if (view && typeof view.onBack === "function") {

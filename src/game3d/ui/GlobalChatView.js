@@ -355,7 +355,7 @@ button.p3d-chat__name {
 .px.p3d-chat .p3d-chat__msg .c{gap:0}
 .px.p3d-chat .p3d-chat__who{display:flex;align-items:baseline;gap:8px;
  flex-wrap:nowrap;min-width:0}
-.px.p3d-chat .p3d-chat__name{font-size:14px;font-weight:700;color:var(--tx);
+.px.p3d-chat .p3d-chat__name{font-size:14px;font-weight:700;color:#8CCBFF;/* Step385C sky token, design coloured names */
  text-decoration:none;white-space:nowrap}
 .px.p3d-chat .p3d-chat__rating{font-size:11.5px;color:var(--mu)}
 .px.p3d-chat .p3d-chat__time{margin-left:auto;font-size:11.5px;color:var(--mu);

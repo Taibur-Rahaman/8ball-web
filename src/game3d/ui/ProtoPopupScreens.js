@@ -1185,6 +1185,12 @@ export const protoPopupScreens = {
             if (slot) {
                 art.className = "vs-img";
                 art.setAttribute?.("draggable", "false");
+                // Step385B: current venue art is above the fold -
+                // lazy left a black card at first paint L/W.
+                if (kind === "current") {
+                    art.setAttribute?.("loading", "eager");
+                    art.setAttribute?.("fetchpriority", "high");
+                }
             }
             const name = (v?.short || v?.name || "—")
                 .toUpperCase();

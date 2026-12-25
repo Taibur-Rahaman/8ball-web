@@ -290,6 +290,14 @@ function ensureBatchHCss(doc) {
 .px-popups .p3d-nc-entry button{height:44px;min-height:44px}
 .px-popups .p3d-nc .kv{padding:4px 0}
 
+/* Step385A play-flow (FinalNewChallenge vs tokens):
+   stake number Barlow 15/700 (was condensed 20/900),
+   entry tiles r12, segment 15/700 Barlow ls normal.
+   Server tiers 1/5/25/100 + TYPE + search kept. */
+.px-popups .p3d-nc-stake{font:700 15px Barlow,sans-serif;letter-spacing:normal}
+.px-popups .p3d-nc-entry button{border-radius:12px}
+.px-popups .p3d-nc .sg button{font:700 15px Barlow,sans-serif;letter-spacing:normal;border-radius:12px}
+
 `;
     (doc.head || doc.body).appendChild(style);
 }

@@ -114,9 +114,13 @@ console.log("D. earned cues in the shop");
     // under EARNED, NEVER SOLD - never Free, no price.
     check("D4 an earned cue the player has says Owned, never Free", text.includes("EARNED, NEVER SOLD") && text.includes("Seven Day") && text.includes("Owned") && !/\bFree\b/.test(text) && shop.skins.find((s) => s.id === "streak-7").earned.needs === 7);
     check("D5 one they have not says how it is earned, and shows no price", text.includes("30-day streak") && text.includes("League top 3") && !/0 USDT/.test(text));
-    // RE-BASELINED Step357b: buyable cue button carries
-    // its price (3 USDT), earned cues carry HOW only.
-    check("D6 its button is HOW, not a price", shop.buttons["streak-30"] && shop.buttons["streak-30"].textContent === "HOW" && shop.buttons["league-medal"].textContent === "HOW" && shop.buttons.neon.textContent === "3 USDT");
+    // RE-BASELINED Step387 (run152, Step385D money OFF):
+    // buyable cue is BUY \u00b7 SOON disabled (no price pill),
+    // earned cues carry HOW only and HOW still says how.
+    check("D6 its button is HOW, not a price", shop.buttons["streak-30"] && shop.buttons["streak-30"].textContent === "HOW" && shop.buttons["streak-30"].disabled !== true && shop.buttons["league-medal"].textContent === "HOW" && shop.buttons.neon.textContent === "BUY \u00b7 SOON" && shop.buttons.neon.disabled === true && !/3 USDT/.test(shop.buttons.neon.textContent));
+    await shop.press("neon");
+    await shop.press("neon");
+    check("D6b pressing BUY SOON twice buys nothing", calls.length === 0 && /not open yet/.test(shop.message));
     await shop.press("streak-30");
     await shop.press("streak-30");
     check("D7 tapping HOW, even twice, buys nothing and says how", calls.length === 0 && /Come in 30 days in a row/.test(shop.message));

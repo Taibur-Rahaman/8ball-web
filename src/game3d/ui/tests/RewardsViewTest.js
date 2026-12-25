@@ -135,7 +135,7 @@ section("B. the section draws what the server sent");
     const doc = makeDocument();
     const client = makeClient();
     const view = new RewardsView({
-        rewardsClient: client, document: doc, ...noTimers
+        rewardsClient: client, purchasesEnabled: true, document: doc, ...noTimers
     });
     await view.refresh();
 
@@ -191,7 +191,7 @@ section("B. the section draws what the server sent");
         })
     });
     const view = new RewardsView({
-        rewardsClient: client, document: doc, ...noTimers
+        rewardsClient: client, purchasesEnabled: true, document: doc, ...noTimers
     });
     await view.refresh();
     const text = allText(view.element);
@@ -210,7 +210,7 @@ section("C. claimed today, and the two-tap board purchase");
         me: makeMe({ claimedToday: true })
     });
     const view = new RewardsView({
-        rewardsClient: client, document: doc, ...noTimers
+        rewardsClient: client, purchasesEnabled: true, document: doc, ...noTimers
     });
     await view.refresh();
 
@@ -240,7 +240,7 @@ section("D. empty states and the profile wiring");
         me: makeMe({ temporarySkins: [], bestShotPrize: null, boards: [] })
     });
     const view = new RewardsView({
-        rewardsClient: client, document: doc, ...noTimers
+        rewardsClient: client, purchasesEnabled: true, document: doc, ...noTimers
     });
     await view.refresh();
     const text = allText(view.element);

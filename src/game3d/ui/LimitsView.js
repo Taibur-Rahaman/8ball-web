@@ -82,6 +82,8 @@ const CSS = `
   background:linear-gradient(180deg,var(--arena-lime,#C6FF5A) 0%,var(--arena-lime-2,#9BE22D) 100%); color:#0B0F05;
   font:800 15px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.08em; cursor:pointer; }
 .p3d-limits__primary[disabled] { opacity:.5; cursor:default; }
+/* Step385D disabled SOON: token muted, radius-bar. */
+.px .p3d-limits__primary[disabled] { opacity:.55; filter:saturate(.35); border-radius:14px; }
 .p3d-limits__ghost { min-height:44px; border-radius:12px; border:1px solid rgba(237,239,232,.18); background:transparent;
   color:inherit; font:700 14px/1 var(--arena-font-display,system-ui,sans-serif); letter-spacing:.08em; cursor:pointer; }
 .p3d-limits__link { align-self:flex-start; background:none; border:0; padding:4px 0; color:rgba(237,239,232,.6);
@@ -625,8 +627,9 @@ export default class LimitsView {
             breakThirds.appendChild(b);
         }
         breakCard.appendChild(breakThirds);
-        breakStart.addEventListener("click", () =>
-            this._openBreakSheet());
+        // Step385D: SOON means disabled - no preview door.
+        breakStart.disabled = true;
+        breakStart.setAttribute("aria-disabled", "true");
         paintBreak();
         breakCard.appendChild(breakStart);
         breakCard.appendChild(this._el("p",

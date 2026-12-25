@@ -108,7 +108,7 @@ const timers = () => {
 const makeShop = (server, extra = {}) => {
     const t = timers();
     const shop = new CueShop({
-        cuesClient: server.client, document: makeDocument(),
+        cuesClient: server.client, purchasesEnabled: true, document: makeDocument(),
         setTimeout: t.set, clearTimeout: t.clear, ...extra
     });
     return { shop, t };

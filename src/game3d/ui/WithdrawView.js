@@ -54,6 +54,8 @@ const CSS = `
   letter-spacing:.06em; text-transform:uppercase; cursor:pointer;
   background:linear-gradient(180deg,var(--arena-lime,#C6FF5A),var(--arena-lime-2,#9BE22D)); color:#0B0F05; }
 .p3d-withdraw__primary[disabled] { opacity:.5; cursor:default; }
+/* Step385D disabled SOON: token muted, radius-bar. */
+.px .p3d-withdraw__primary[disabled] { opacity:.55; filter:saturate(.35); border-radius:14px; }
 .p3d-withdraw__secondary { min-height:44px; border-radius:12px; border:1px solid rgba(255,255,255,.16);
   background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
 .p3d-withdraw__list { display:flex; flex-direction:column; gap:8px; }
@@ -617,12 +619,9 @@ export default class WithdrawView {
         submit.type = "button";
         submit.setAttribute("data-surface",
             "withdraw-review-soon");
-        // Step353 batch7: Review opens the confirm sheet
-        // as an honest SOON preview - payouts are OFF, the
-        // confirm inside stays disabled, nothing is sent
-        // and no rail/address/fee is promised.
-        submit.addEventListener("click", () =>
-            this._openConfirmSheet());
+        // Step385D: SOON means disabled - no preview door.
+        submit.disabled = true;
+        submit.setAttribute("aria-disabled", "true");
         root.appendChild(submit);
 
         const back = el("button", "b q p3d-withdraw__secondary",

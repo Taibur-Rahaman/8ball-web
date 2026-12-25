@@ -389,6 +389,20 @@ const CSS = `
  .px.b328-chal .pbd{padding-bottom:128px}
 }
 
+/* Step385A play-flow (FinalChallenges vs tokens):
+   section label lime 11/700 ls1.76 Barlow (was muted
+   condensed ls1.1), DECLINE/ACCEPT/PLAY 18/15/800
+   ls1.08/.9 r14 token gradients+shadows (were 13/800
+   r12 flat shadow), NEW CHALLENGE 800 + lime shadow.
+   OPEN/MINE tabs, ACCEPT amount, expiry kept. */
+.px.b328-chal .p3d-chal__flowlabel{font:700 11px Barlow,sans-serif;letter-spacing:1.76px;color:#C6FF5A}
+.px.b328-chal .p3d-btn{font-size:18px;font-weight:800;letter-spacing:1.08px;border-radius:14px;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.b328-chal .p3d-btn:active{transform:scale(.96);transition-duration:.06s}
+.px.b328-chal .p3d-btn.l{background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);color:#0A1205}
+.px.b328-chal .p3d-btn.q,.px.b328-chal .p3d-btn.s.l{background:linear-gradient(180deg,#182118 0%,#0E140E 100%);border:1px solid #2F3F2F;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 3px 0 #040604;color:#EEF1E8}
+.px.b328-chal .p3d-btn.s{font-size:15px;letter-spacing:.9px}
+.px.b328-chal .p3d-chal__new{font-weight:800;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:14px}
+
 `;
 
 function ensureStyle(doc) {

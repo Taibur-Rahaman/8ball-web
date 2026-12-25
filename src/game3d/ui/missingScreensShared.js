@@ -312,7 +312,8 @@ const CSS = `
    day circles 34px at 49px pitch with labels under,
    goal rows at design pitch. Server goals only - no
    reward labels invented; shield stays SOON. */
-.ms-screen-goals .ms-wrap{padding-top:74px;gap:12px}
+.ms-screen-goals .ms-wrap{padding-top:0;gap:12px}
+.ms-screen-goals .ms-topbar{margin-bottom:-9px}
 .ms-screen-goals .ms-head{gap:12px}
 .ms-screen-goals .ms-back{width:46px;height:46px;min-height:46px;
  padding:0;border-radius:14px;font-size:0;position:relative}
@@ -345,9 +346,9 @@ const CSS = `
 .ms-screen-goals .ms-actions .ms-btn{min-height:48px;
  font-size:20px}
 @media (orientation:landscape) and (max-height:560px){
- .ms-screen-goals .ms-wrap{padding:18px 12px 64px;gap:8px 24px;grid-template-rows:38px 0px auto auto;
+ .ms-screen-goals .ms-wrap{padding:0 12px 64px;gap:8px 24px;grid-template-rows:54px 38px 0px auto auto;
   grid-template-columns:342px minmax(0,1fr);max-width:880px}
- .ms-screen-goals .ms-head{grid-column:1;grid-row:1}
+ .ms-screen-goals .ms-head{grid-column:1;grid-row:2}
  .ms-screen-goals .ms-back{width:38px;height:38px;
   min-height:38px}
  .ms-screen-goals .ms-title{font-size:23px;
@@ -359,6 +360,59 @@ const CSS = `
 }
 
 
+/* Step391: design top bar for Goals (mirror of mp-topbar:
+   8BALLX + gold balance pill + bell, P 71 / L 54). Pill
+   and bell are buttons only with a real destination
+   handed in; otherwise plain spans, never dead controls. */
+.ms-topbar{display:flex;align-items:center;gap:10px;
+ min-height:71px;margin:0 -16px;padding:14px 16px 11px;
+ box-sizing:border-box}
+.ms-brand{font:italic 800 24px/1.2 "Barlow Condensed",sans-serif;
+ letter-spacing:.02em;flex:none}
+.ms-brand-x{color:#C6FF5A}
+.ms-topbar .ms-topsp{flex:1 1 auto}
+.ms-bal{display:flex;align-items:center;min-height:46px;height:46px;
+ padding:0 15px;border:1px solid #5A4C16;border-radius:22px;
+ background:#1A1608;color:#F7D250;font:700 15px/1 "Barlow",sans-serif;
+ flex:none}
+.ms-bell{width:46px;height:46px;flex:none;display:grid;place-items:center;
+ border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);
+ color:#EEF1E8;font-size:20px}
+button.ms-bal,button.ms-bell{cursor:pointer}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-topbar{min-height:54px;padding:4px 14px}
+ .ms-brand{font-size:23px}
+ .ms-bal{min-height:44px;height:44px}
+ .ms-bell{width:44px;height:44px}
+ .ms-screen-goals .ms-wrap>.ms-topbar{grid-column:1/-1;
+  grid-row:1;margin:0 -12px}
+ .ms-screen-goals .ms-card:first-child{grid-row:4}
+ .ms-screen-goals .ms-card:last-child{grid-row:4/span 2}
+ .ms-screen-goals .ms-actions{grid-row:5}
+}
+/* Step385B Goals: P CTA below fold + L title/CTA overlap.
+   Compress card rhythm only; shield SOON/no rewards kept. */
+.ms-screen-goals .ms-card{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
+@media (orientation:portrait){
+ .ms-screen-goals .ms-wrap{gap:10px;padding-bottom:104px;
+  scroll-padding-bottom:96px}
+ .ms-screen-goals .ms-card{padding:12px;gap:8px}
+ .ms-goal{padding:7px 0}
+}
+@media (orientation:landscape) and (max-height:560px){
+ .ms-screen-goals .ms-wrap{padding:0 12px 72px;
+  grid-template-rows:54px 56px 0px auto auto;row-gap:6px}
+ .ms-screen-goals .ms-head{align-self:center;min-height:40px}
+ .ms-screen-goals .ms-title{font-size:21px;line-height:1}
+ .ms-screen-goals .ms-card{padding:10px 12px;gap:6px}
+ .ms-screen-goals .ms-big{font-size:34px}
+ .ms-days{gap:9px}
+ .ms-day{width:30px;height:30px}
+ .ms-screen-goals .ms-note{font-size:11px;line-height:1.3}
+ .ms-screen-goals .ms-actions .ms-btn{min-height:44px;
+  font-size:18px}
+ .ms-goal{padding:5px 0}
+}
 /* Step353 batch3 (FinalLoungeP/L): hero/ribbon, preset
    chips, CTAs pinned bottom, labels 10-11px. */
 .ms-screen-lounge .ms-title{font-size:32px;text-align:center}
@@ -438,7 +492,7 @@ const CSS = `
  sans-serif;letter-spacing:0}
 .ms-btn--gold{background:linear-gradient(180deg,#ffe27a,#f7d250);
  color:#141005;border-color:#f7d250}
-.ms-screen-avatarbuy .ms-btn[disabled]{opacity:.75}
+.ms-screen-avatarbuy .ms-btn[disabled]{opacity:.55;filter:saturate(.35)}
 @media (min-width:700px){
  .ms-screen-avatarbuy{justify-content:center;padding:16px;
   box-sizing:border-box}
@@ -652,6 +706,17 @@ const CSS = `
  .ms-screen-lounge .ms-wrap{padding-left:22px}
 }
 
+/* Step385A play-flow (FinalLounge vs tokens): title
+   800 ls normal (was 900 ls.64), invite timer 12/700
+   Barlow gold inline size (was condensed 20/900),
+   preset chips 13/700 Barlow r18 bg #101810 border
+   #2F3F2F (were 400 Arial r999), rules label lime
+   ls1.4. Masking + BACK label kept. */
+.ms-screen-lounge .ms-title{font-weight:800;letter-spacing:normal}
+.ms-screen-lounge .ms-count{font:700 12px Barlow,sans-serif;color:#F7D250}
+.ms-screen-lounge .ms-lounge-chip{font:700 13px Barlow,sans-serif;border-radius:18px;background:#101810;border:1px solid #2F3F2F;padding:0 18px;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.ms-screen-lounge .ms-lounge-chip:active{transform:scale(.96);transition-duration:.06s}
+
 `;
 
 export function ensureStyle(doc) {
@@ -709,6 +774,56 @@ export class BaseView {
         }
 
         return this.element;
+
+    }
+
+    _topbar(balanceText, handlers = {}) {
+
+        const { onWallet = null,
+            onNotifications = null } = handlers || {};
+        const bar = this._el("div", "ms-topbar");
+        const brand = this._el("span", "ms-brand");
+        brand.setAttribute?.("aria-hidden", "true");
+        brand.append(this._el("span", null, "8BALL"),
+            this._el("span", "ms-brand-x", "X"));
+        const bal = this._el(
+            typeof onWallet === "function"
+                ? "button" : "span", "ms-bal",
+            balanceText || "— USDT");
+        if (typeof onWallet === "function") {
+            bal.type = "button";
+            bal.setAttribute?.("aria-label", "Wallet");
+            bal.addEventListener("click", onWallet);
+        } else {
+            bal.setAttribute?.("aria-label",
+                balanceText ? `Balance ${balanceText}`
+                    : "Balance not loaded yet");
+        }
+        this.walletButton = bal;
+        const bell = this._el(
+            typeof onNotifications === "function"
+                ? "button" : "span", "ms-bell");
+        try {
+            bell.innerHTML = "<svg width=\"22\" height=\"22\" " +
+                "viewBox=\"0 0 24 24\" fill=\"none\" " +
+                "stroke=\"currentColor\" stroke-width=\"1.8\">" +
+                "<path d=\"M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6\"/>" +
+                "<path d=\"M10 20a2 2 0 0 0 4 0\"/></svg>";
+        } catch { /* text-free span in fake DOMs */ }
+        if (typeof onNotifications === "function") {
+            bell.type = "button";
+            bell.setAttribute?.("aria-label",
+                "Notifications");
+            bell.addEventListener("click",
+                onNotifications);
+        } else {
+            bell.setAttribute?.("aria-hidden", "true");
+        }
+        this.bellButton = bell;
+        bar.append(brand, this._el("span", "ms-topsp"),
+            bal, bell);
+        this.wrap.appendChild(bar);
+        return bar;
 
     }
 

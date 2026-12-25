@@ -494,6 +494,16 @@ const CSS = `
  .px.b328-ko .b328-ko__tabs{max-width:980px}
 }
 
+/* Step385A play-flow (FinalKnockouts vs tokens):
+   JOIN 18/800 ls1.08 lime token (was 15/800 flat),
+   tabs Barlow 13.5/700 ls normal (was condensed
+   800 ls.81), entry/prize values 28/800 (was 24).
+   Server prize pool / coming-up list kept. */
+.px.b328-ko .p3d-tour__join{font-size:18px;font-weight:800;letter-spacing:1.08px;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:14px;color:#0A1205;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
+.px.b328-ko .p3d-tour__join:active{transform:scale(.96);transition-duration:.06s}
+.px.b328-ko .b328-ko__tab{font:700 13.5px Barlow,sans-serif;letter-spacing:normal}
+.px.b328-ko .p3d-tour__value{font-size:28px;font-weight:800;letter-spacing:normal}
+
 `;
 
 function ensureStyle(doc) {

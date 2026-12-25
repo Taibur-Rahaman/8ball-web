@@ -701,7 +701,7 @@ const CSS = `
 }
 .px.p3d-login .p3d-login__card > *,
 .px.p3d-login .p3d-login__form > * {
-    animation: p3d-login-in 0.45s ease-out both;
+    animation: p3d-login-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .px.p3d-login .p3d-login__social { animation-delay: 0.06s; }
 .px.p3d-login .p3d-login__form > * { animation-delay: 0.12s; }
@@ -709,22 +709,26 @@ const CSS = `
 .px.p3d-login .p3d-login__form > .b,
 .px.p3d-login .p3d-login__link,
 .px.p3d-login .p3d-login__forgot {
-    transition: transform 0.08s ease, filter 0.12s ease,
-        border-color 0.12s ease, color 0.12s ease;
+    transition: transform 0.16s cubic-bezier(0.3, 1.6, 0.5, 1),
+        filter 0.12s ease, border-color 0.12s ease,
+        color 0.12s ease;
 }
 .px.p3d-login .p3d-login__social-btn:active {
-    transform: translateY(1px) scale(0.99);
+    transform: scale(0.96);
+    transition-duration: 0.06s;
     border-color: rgba(198, 255, 90, 0.5);
 }
 .px.p3d-login .p3d-login__form > .b:active {
-    transform: translateY(3px);
+    transform: scale(0.96);
+    transition-duration: 0.06s;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
         0 1px 0 #5e8a1c, 0 6px 14px rgba(198, 255, 90, 0.14);
     filter: brightness(0.97);
 }
 .px.p3d-login .p3d-login__link:active,
 .px.p3d-login .p3d-login__forgot:active {
-    transform: translateY(1px);
+    transform: scale(0.96);
+    transition-duration: 0.06s;
 }
 @media (prefers-reduced-motion: reduce) {
     .px.p3d-login .p3d-login__card > *,
@@ -746,6 +750,25 @@ const CSS = `
 }
 
 /* Landscape / wide: lamp panel left, form right (Final L). */
+/* Step385B: register portrait - deliberate repeat/invite
+   fields pushed CREATE ACCOUNT to y803 (clipped) and the
+   switch link below fold. Compress rhythm only. */
+@media (orientation: portrait) {
+    .px.p3d-login.p3d-login--register .p3d-login__card {
+        padding-top: 104px;
+        row-gap: 9px;
+    }
+    .px.p3d-login.p3d-login--register
+        .p3d-login__social > .p3d-login__social-btn {
+        height: 46px;
+        min-height: 46px;
+    }
+    .px.p3d-login.p3d-login--register .p3d-login__input {
+        height: 46px;
+        min-height: 46px;
+    }
+    .px.p3d-login.p3d-login--register .p3d-field { gap: 4px; }
+}
 @media (min-width: 700px) and (min-aspect-ratio: 1/1) {
     .px.ly.pg.p3d-login {
         background:
@@ -836,6 +859,36 @@ const CSS = `
     }
 }
 @media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
+    /* Step385B wide: L board centred in a 1180px cap - hero
+       panel covers its column (was 640px img in ~890px panel,
+       black sides), form column capped (was ~980px inputs),
+       copy anchored inside the cap, no scatter. */
+    .px.p3d-login .p3d-login__hero {
+        left: calc((100vw - 1180px) / 2);
+        width: 540px;
+        top: 24px;
+        bottom: 24px;
+    }
+    .px.p3d-login .p3d-login__hero-img {
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        margin-left: 0;
+        object-fit: cover;
+    }
+    .px.p3d-login .p3d-login__card {
+        margin-left: calc((100vw - 1180px) / 2 + 562px);
+        margin-right: calc((100vw - 1180px) / 2);
+    }
+    .px.p3d-login .p3d-login__wordmark,
+    .px.p3d-login .p3d-login__titlerow,
+    .px.p3d-login .p3d-login__subtitle,
+    .px.p3d-login .p3d-login__social,
+    .px.p3d-login .p3d-login__terms {
+        left: calc((100vw - 1180px) / 2 + 18px);
+        width: 504px;
+    }
     /* Wide desktop: same L board, roomier right column. */
     .px.p3d-login .p3d-login__input {
         height: 50px;

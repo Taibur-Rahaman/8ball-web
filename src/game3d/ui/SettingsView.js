@@ -234,7 +234,8 @@ const CSS = `
  font-style:italic;color:#eef1e8}
 .p3d-settings__brand-x{color:#c6ff5a}
 .p3d-settings__bell{width:46px;height:46px;border-radius:14px;
- border:1px solid #283528;background:#0d120d;font-size:18px;
+ border:1px solid #283528;background:#0d120d;color:#eef1e8;
+ display:grid;place-items:center;
  cursor:pointer;flex:none}
 .p3d-settings__titlerow{display:flex;align-items:center;gap:12px}
 .px.p3d-settings .p3d-settings__backbtn{width:46px;height:46px;
@@ -320,7 +321,7 @@ const CSS = `
  place-items:center;background:#0d120d;border:1px solid #283528;
  border-radius:14px;clip-path:none;color:#eef1e8;padding:0}
 .px.p3d-settings .p3d-settings__backbtn::before{content:"‹";
- font:800 26px/1 "Barlow Condensed",sans-serif}
+ font:600 30px/1 "Barlow",sans-serif;padding-right:3px}
 .px.p3d-settings .p3d-settings__backbtn::after{display:none}
 .px.p3d-settings .cut{clip-path:none;
  background:linear-gradient(180deg,#161f16,#0d120d);
@@ -334,6 +335,28 @@ const CSS = `
 .px .p3d-settings__segment button::before{display:none}
 @media (min-width:700px){
  .px.p3d-settings .p3d-settings__head{width:min(880px,100%)}
+}
+
+/* Step382 wide (Sir video 24Dec): phone layout scaled,
+   centred 560 column, sections in design order - no
+   two-column scatter / empty left / clipped right. */
+@media (min-width:1000px){
+ .px.p3d-settings{font-size:11px!important}
+ .p3d-settings-page .p3d-over__card{width:min(560px,100vw)}
+ .px.p3d-settings .p3d-settings__head,
+ .px.p3d-settings .pbd{width:min(560px,100%);
+  margin-left:auto;margin-right:auto;box-sizing:border-box}
+ .px.p3d-settings .pbd{display:flex;flex-direction:column;
+  gap:14px;padding:10px 16px 118px}
+ .px.p3d-settings .pbd>*{grid-column:auto;grid-row:auto;
+  min-width:0;width:100%}
+ .px.p3d-settings .p3d-settings__row{min-width:0}
+ .px.p3d-settings .p3d-settings__words{min-width:0}
+ .px.p3d-settings .p3d-settings__label{
+  white-space:normal;overflow-wrap:anywhere}
+ .px.p3d-settings .p3d-settings__segment{min-width:0}
+ .px.p3d-settings .p3d-settings__segment button{
+  min-width:0;padding:0 6px}
 }
 
 `;
@@ -708,7 +731,16 @@ export default class SettingsView {
             this._walletPill());
         if (typeof this.onNotifications === "function") {
             const bell = this._el("button",
-                "p3d-settings__bell", "🔔");
+                "p3d-settings__bell");
+            bell.innerHTML =
+                '<svg aria-hidden="true" viewBox="0 0 24 24" ' +
+                'width="20" height="20" fill="none" ' +
+                'stroke="currentColor" stroke-width="1.8" ' +
+                'stroke-linecap="round" ' +
+                'stroke-linejoin="round"><path d="M18 8.5a6 6 ' +
+                '0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 ' +
+                '18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>' +
+                "</svg>";
             bell.type = "button";
             bell.setAttribute("aria-label", "Notifications");
             bell.addEventListener("click",

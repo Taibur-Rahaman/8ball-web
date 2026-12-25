@@ -82,12 +82,29 @@ export class DailySpinView extends BasePage {
 
     /**
      * Options: onBack, onFairPlay, walletClient (real balance
-     * read; absent/failed = dash, never invented).
+     * read; absent/failed = dash, never invented),
+     * onWallet/onNotifications (Step391 topbar pill/bell
+     * destinations; absent = plain spans, never dead).
      */
     constructor(options = {}) {
         super(options);
         this.balanceUnits = null;
+        this.balanceText = null;
         if (this.doc) this._render();
+    }
+
+    /** Step391: shell balance feed (refreshHud), like the
+        social topbars; server figure text only. */
+    setBalances(balances = {}) {
+        const usdt = balances && balances.usdt;
+        if (typeof usdt === "string" && usdt) {
+            const clean = usdt.replace(/^—\s*/, "");
+            this.balanceText = !clean || clean === "USDT"
+                ? null
+                : /USDT\s*$/i.test(clean)
+                    ? clean : `${clean} USDT`;
+            this._render();
+        }
     }
 
     async refresh() {
@@ -110,6 +127,14 @@ export class DailySpinView extends BasePage {
         this._clear();
         const model = spinModel();
 
+        this._topbar(
+            Number.isSafeInteger(this.balanceUnits)
+                ? formatUsdt(this.balanceUnits,
+                    { fixed2: true })
+                : this.balanceText,
+            { onWallet: this.options.onWallet,
+                onNotifications:
+                    this.options.onNotifications });
         this._head(null, "Daily spin",
             "Season XP and cosmetics. Never USDT, " +
             "never a purchase.");

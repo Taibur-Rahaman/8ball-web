@@ -356,6 +356,7 @@ export default class RewardsView {
 
         const {
             rewardsClient = null,
+            purchasesEnabled = false,
             document: doc = (typeof document !== "undefined" ? document : null),
             setInterval: setTimer = (typeof setInterval === "function"
                 ? (fn, ms) => setInterval(fn, ms) : null),
@@ -368,6 +369,7 @@ export default class RewardsView {
         } = options;
 
         this.rewardsClient = rewardsClient;
+        this.purchasesEnabled = purchasesEnabled === true;
         this.doc = doc;
         this._setTimer = setTimer;
         this._clearTimer = clearTimer;
@@ -392,6 +394,14 @@ export default class RewardsView {
             this._render();
         }
 
+    }
+
+    setPurchasesEnabled(enabled) {
+        const next = enabled === true;
+        if (next === this.purchasesEnabled) return;
+        this.purchasesEnabled = next;
+        this.confirming = null;
+        if (this.element) this._render();
     }
 
     _el(tag, className, text) {
@@ -646,8 +656,15 @@ export default class RewardsView {
                 const action = this._el(
                     "button", "p3d-btn p3d-rewards__action",
                     design.owned ? "OWNED"
-                        : this.confirming === design.id ? "CONFIRM" : "BUY");
-                action.disabled = Boolean(design.owned || this.busy);
+                        : !this.purchasesEnabled
+                            ? "BUY \u00b7 SOON"
+                            : this.confirming === design.id
+                                ? "CONFIRM" : "BUY");
+                action.disabled = Boolean(design.owned ||
+                    this.busy || !this.purchasesEnabled);
+                if (!this.purchasesEnabled && !design.owned) {
+                    action.setAttribute("aria-disabled", "true");
+                }
                 action.addEventListener("click", () =>
                     this._buyBoard(design, action));
                 card.appendChild(action);
@@ -702,7 +719,8 @@ export default class RewardsView {
 
     async _buyBoard(design, button) {
 
-        if (this.busy || design.owned) {
+        if (this.busy || design.owned ||
+                !this.purchasesEnabled) {
             return;
         }
 

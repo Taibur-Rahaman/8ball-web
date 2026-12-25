@@ -168,8 +168,14 @@ const VENUE_CSS = `
  .px .p3d-vcard{height:106px;min-height:106px;
   padding:10px 12px}
  .px .p3d-vcard .tn,.px .p3d-vcard__crowd,
- .px .p3d-vcard .b.s.p3d-vcard__play,
  .p3d-vcard__wlab,.p3d-vcard__unit{display:none}
+ /* Step385B: locked state must read in L too (DEPOSIT
+    SOON was hidden with PLAY). */
+ .px .p3d-vcard .b.s.p3d-vcard__play{display:inline-flex;
+  min-height:18px;height:18px;font-size:9.5px;padding:0 6px;
+  border-radius:6px;flex:none;white-space:nowrap}
+ .px .p3d-vcard__money{flex-wrap:nowrap;font-size:10px}
+ .px .p3d-vcard__money>span{white-space:nowrap;overflow-wrap:normal}
  .px .p3d-vcard .h{font-size:21px}
  .px .p3d-vcard__room{font-size:11px}
  .px .p3d-vcard__money{font-size:10.5px;margin-top:2px}
@@ -177,6 +183,12 @@ const VENUE_CSS = `
   color:#D8DECF;font-weight:400}
 }
 @media (min-width:1000px){
+ /* Step385B: DEPOSIT SOON chip wrapped under money line on
+    high-entry cards, misaligning rows. */
+ .px .p3d-vcard__money{flex-wrap:nowrap;font-size:10px}
+ .px .p3d-vcard__money>span{white-space:nowrap;overflow-wrap:normal}
+ .px .p3d-vcard .b.s.p3d-vcard__play{flex:none;
+  white-space:nowrap}
  .px .pbd:has(.p3d-vcard){padding:16px clamp(18px,3vw,48px) 84px}
  .px .pbd:has(.p3d-vcard) .p3d-venues-grid{
   grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
@@ -364,7 +376,7 @@ export class ProtoVenues {
                 const img = el("img", "p3d-vcard__img");
                 img.src = imgUrl; img.alt = "";
                 img.setAttribute("aria-hidden", "true");
-                img.setAttribute("loading", "lazy");
+                img.setAttribute("loading", i < 5 ? "eager" : "lazy");
                 img.setAttribute("decoding", "async");
                 if (img.dataset) {
                     img.dataset.brandSlot = effectiveSlot;
