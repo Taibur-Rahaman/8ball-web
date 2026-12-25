@@ -259,6 +259,52 @@ const CSS = `
         min-width:0; max-width:100%;
         box-sizing:border-box; }
 }
+/* Step398 (live wide clip, head cb03c7af): the >=700
+   auto-fill minmax(min(120px,100%),1fr) tracks are sized
+   from the grid's own width, so the last card sat flush
+   on the column edge and any live-only narrowing
+   (scrollbar, zoom, ancestor clip) cut the 5th card and
+   the EARNED heading. Explicit minmax(0,1fr) column
+   counts per breakpoint cannot overflow the column by
+   construction: the 5th card either fits whole or wraps
+   to the next row. Headings wrap instead of clipping.
+   Portrait (<700) keeps the design 4-col grid. */
+.px.b328-shop .pbd, .px.b328-shop .pn.on {
+    min-width:0; max-width:100%; box-sizing:border-box; }
+.px.b328-shop .b353-av-col .sec {
+    min-width:0; max-width:100%; }
+.px.b328-shop .b353-av-col .sec .h {
+    min-width:0; white-space:normal;
+    overflow-wrap:anywhere; }
+.px.b328-shop .b353-av-col .sec::after { min-width:12px; }
+.px.b328-shop .b353-av-col .gd2 {
+    width:100%; min-width:0; max-width:100%;
+    box-sizing:border-box; }
+.px.b328-shop .b353-av-col .gd2 > .cut {
+    min-width:0; max-width:100%; box-sizing:border-box; }
+.px.b328-shop .b353-av-col .gd2 .t,
+.px.b328-shop .b353-av-col .gd2 .tg {
+    min-width:0; max-width:100%; }
+@media (min-width:700px) {
+    .px.b328-shop .b353-av-cols {
+        grid-template-columns:repeat(2, minmax(0,1fr));
+        width:100%; }
+    .px.b328-shop .b353-av-col { width:100%; }
+    .px.b328-shop .b353-av-col .gd2 {
+        grid-template-columns:repeat(3, minmax(0,1fr)); }
+}
+@media (min-width:1024px) {
+    .px.b328-shop .b353-av-col .gd2 {
+        grid-template-columns:repeat(4, minmax(0,1fr)); }
+}
+@media (min-width:1440px) {
+    .px.b328-shop .b353-av-col .gd2 {
+        grid-template-columns:repeat(5, minmax(0,1fr)); }
+}
+@media (min-width:1800px) {
+    .px.b328-shop .b353-av-col .gd2 {
+        grid-template-columns:repeat(6, minmax(0,1fr)); }
+}
 `;
 
 function ensureStyle(doc) {

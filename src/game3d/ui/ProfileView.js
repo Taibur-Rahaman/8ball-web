@@ -630,6 +630,36 @@ const CSS = `
 .px.p3d-profile .p3d-profile__logout{width:100%}
 @media (prefers-reduced-motion:reduce){
  .px.p3d-profile .pbd>*,.px .p3d-profile__action{animation:none!important;transition:none!important}}
+/* Step398 (live wide clip, head cb03c7af): badge/avatar
+   grids inside the centred 560 wide column carried fixed
+   max-widths (560/460) and auto-fill mins, so a live-only
+   narrowing could push the last card past the column
+   edge. Bound every grid/cell to the column with
+   minmax(0,1fr)-style tracks; design order, featured
+   3-card shelf, in-flow logout and topbar unchanged. */
+.px.p3d-profile .p3d-badges__shelf{
+ width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.px.p3d-profile .p3d-badges__grid{
+ width:100%;max-width:min(560px,100%);min-width:0;
+ box-sizing:border-box}
+.px.p3d-profile .p3d-avatars__grid{
+ width:100%;max-width:min(460px,100%);min-width:0;
+ box-sizing:border-box}
+.px.p3d-profile .p3d-badges__grid{
+ grid-template-columns:repeat(auto-fill,minmax(min(76px,100%),1fr))}
+.px.p3d-profile .p3d-avatars__grid{
+ grid-template-columns:repeat(auto-fill,minmax(min(52px,100%),1fr))}
+.px.p3d-profile .p3d-badges__cell,
+.px.p3d-profile .p3d-avatars__cell,
+.px.p3d-profile .p3d-badges__slot{
+ min-width:0;max-width:100%;box-sizing:border-box}
+.px.p3d-profile .p3d-badges__name{
+ min-width:0;max-width:100%;overflow-wrap:anywhere}
+.px.p3d-profile [data-profile-section]>*{
+ min-width:0;max-width:100%;box-sizing:border-box}
+.px.p3d-profile .sec{min-width:0;max-width:100%}
+.px.p3d-profile .sec .h{min-width:0;white-space:normal;
+ overflow-wrap:anywhere}
 `;
 
 function ensureStyle(doc) {
