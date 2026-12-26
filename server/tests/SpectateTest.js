@@ -104,7 +104,7 @@ console.log("D. the server's two handlers");
     check("D2 the friendship is asked of the database, as accepted friends (either seat by match)", /FriendshipService\.areFriends\(\s*pgPool, watcherId, id\)/.test(join) && /answers\.some\(Boolean\)/.test(join) && /WHERE status = 'ACCEPTED'/.test(friends.slice(friends.indexOf("static async areFriends"))));
     check("D3 the verdict is taken again after the await", (join.match(/watchVerdict\(\s*watcherId, targetId, \{ paidGameSessions, poolGames \}\)/g) || []).length === 2 && join.indexOf("areFriends") < join.lastIndexOf("watchVerdict("));
     check("D4 a match takes a limited number of watchers", MAX_WATCHERS === 20 && />= MAX_WATCHERS/.test(join));
-    check("D5 the answer carries the seats through publicSeat, and no stake", /players: session\.players\.map\(publicSeat\)/.test(join) && !/entryFee|session\.players,/.test(join.slice(join.indexOf('socket.emit("spectate:joined"'))));
+    check("D5 seats through publicSeat, venue entry only, no balances", /players: session\.players\.map\(publicSeat\)/.test(join) && /entryFeeUnits:/.test(join.slice(join.indexOf('socket.emit("spectate:joined"'))) && !/balanceUnits|payoutUnits|session\.players,/.test(join.slice(join.indexOf('socket.emit("spectate:joined"'))));
     check("D6 a failure inside says UNAVAILABLE and nothing about why", /refuse\(WATCH_REFUSED\.UNAVAILABLE\);/.test(join) && !/refuse\(error/.test(join));
     // Wave 5 re-baseline: the room left is the WATCHER room,
     // never a match room (watchers no longer join one).

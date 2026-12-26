@@ -449,9 +449,89 @@ const CSS = `
   margin:0 auto 18px 16px;width:min(380px,42vw)}
  .p3d-profilecard__card{width:min(388px,52vw);max-height:none;
   border-radius:0;overflow-y:auto}
- .p3d-profilecard__action{min-height:54px}
+ .p3d-profilecard__action{min-height:46px;padding:6px 12px}
 }
-
+/* Step421C1 (Batch C FinalChat/PlayerCard): chat is a
+   full page with header (brand topbar + CHAT title), no
+   OPEN FULL CHAT foot; landscape left tab column + right
+   message column; open-challenge ACCEPT card in Global;
+   PlayerCard icon rows + report chips. */
+.px.p3d-drawer--full{left:0;right:0;width:100vw;
+ border-left:0;border-radius:0}
+.px.p3d-drawer--full .df{display:none}
+.px.p3d-drawer .p3d-drawer__title{text-transform:uppercase;
+ letter-spacing:.02em}
+.px.p3d-drawer .p3d-drawer__open-card{flex:none;
+ display:flex;align-items:center;gap:12px;margin:8px 16px 4px;
+ padding:12px 14px;border-radius:16px;
+ border:1px solid rgba(198,255,90,.4);
+ background:linear-gradient(180deg,#1a2314,#0d120d)}
+.px.p3d-drawer .p3d-drawer__open-words{flex:1 1 auto;
+ min-width:0;display:flex;flex-direction:column;gap:2px}
+.px.p3d-drawer .p3d-drawer__open-title{font-size:14.5px;
+ font-weight:800;color:var(--tx)}
+.px.p3d-drawer .p3d-drawer__open-meta{font-size:12.5px;
+ color:var(--mu)}
+.px.p3d-drawer .p3d-drawer__accept{flex:none;min-height:44px;
+ padding:0 18px;border:0;border-radius:12px;cursor:pointer;
+ background:#C6FF5A;color:#0A1205;
+ font:italic 800 14px/1 var(--fc);letter-spacing:.05em}
+.px.p3d-drawer .p3d-drawer__accept:disabled{opacity:.5;
+ cursor:default;background:rgba(247,210,80,.25);
+ color:var(--go)}
+.p3d-profilecard__action{flex-direction:row;align-items:center;
+ gap:12px}
+.p3d-profilecard__icon{flex:none;width:42px;height:42px;
+ border-radius:12px;display:grid;place-items:center;
+ font-size:18px;background:rgba(237,239,232,.06);
+ border:1px solid var(--ln)}
+.p3d-profilecard__action-words{display:flex;
+ flex-direction:column;gap:2px;min-width:0}
+.p3d-profilecard__report-title{color:#FF9B8A}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-drawer.p3d-drawer--open{display:grid;
+  grid-template-columns:230px minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr)}
+ .px.p3d-drawer .p3d-drawer__topbar{grid-column:1/3}
+ .px.p3d-drawer .dh{grid-column:1/3}
+ .px.p3d-drawer .tb{grid-column:1;grid-row:3;
+  flex-direction:column;align-self:start;margin:4px 8px 8px 14px}
+ .px.p3d-drawer .tb button{flex:none;width:100%;
+  justify-content:flex-start;padding:0 14px;text-align:left}
+ .px.p3d-drawer .p3d-drawer__pane{grid-column:2;grid-row:3;
+  min-height:0}
+ .px.p3d-drawer .df{display:none}
+}
+/* Step421Loop recheck fix (player-card landscape):
+   report chips rendered borderless - the single-class
+   chip rule lost to the proto theme's .px button reset
+   (border:0) on specificity, same trap as Batch D.
+   Scope chip/close under the drawer. Landscape card
+   compacts so both chip rows + the review note fit
+   the 420px fold (2nd row was below it). */
+.px.p3d-drawer .p3d-profilecard__chip{
+ border:1px solid rgba(255,155,138,.45);
+ background:rgba(237,239,232,.05);color:var(--tx)}
+.px.p3d-drawer .p3d-profilecard__close{
+ border:1px solid var(--ln);background:none;color:var(--tx)}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-profilecard__card{padding:12px 14px}
+ .p3d-profilecard__ava{width:40px;height:40px;font-size:16px}
+ .px.p3d-drawer .p3d-profilecard__name{font-size:20px}
+ .p3d-profilecard__meta{font-size:12px}
+ .p3d-profilecard__close{width:38px;height:38px}
+ .px.p3d-drawer .p3d-profilecard__actions{margin-top:6px}
+ .p3d-profilecard__action{min-height:38px;padding:4px 10px}
+ .p3d-profilecard__icon{width:32px;height:32px;
+  border-radius:9px;font-size:15px}
+ .p3d-profilecard__action-label{font-size:14px}
+ .p3d-profilecard__action-sub{font-size:11.5px}
+ .p3d-profilecard__report{margin-top:8px}
+ .p3d-profilecard__report-title{font-size:14px;margin:0 0 5px}
+ .p3d-profilecard__chips{gap:6px}
+ .p3d-profilecard__chip{min-height:36px;font-size:13px}
+ .p3d-profilecard__note{font-size:11px;margin:6px 0 0}
+}
 `;
 
 function ensureStyle(doc) {
@@ -482,6 +562,7 @@ export default class ChatDrawer {
             onJoinChallenge = null,
             onComposeChallenge = null,
             onWallet = null,
+            playerWeeklyClient = null,
             muteStore = null,
             tabsLoader = null,
             worldLoader = null,
@@ -493,7 +574,8 @@ export default class ChatDrawer {
             clubClient, friendsClient, dmClient,
             challengeClient, onChallengePlayer, onWatchPlayer,
             onAddFriend, onBlockPlayer, onJoinChallenge,
-            onComposeChallenge, onWallet, muteStore, doc
+            onComposeChallenge, onWallet, muteStore, doc,
+            playerWeeklyClient
         });
         // Step 277 test seam (precedent: ProtoPopups
         // ctx.screensLoader); seam loads do not populate
@@ -511,6 +593,9 @@ export default class ChatDrawer {
             this._installTabs(loadedTabsModule);
         }
         this.tab = "world";
+        // Step421C1: full page is the chat surface
+        // (FinalChatP/L header), not a drawer.
+        this.fullMode = true;
         this.isOpen = false;
         this.lobbyVisible = false;
         this.unread = 0;
@@ -634,7 +719,7 @@ export default class ChatDrawer {
         this.backButton.style.display = "none";
         this.backButton.addEventListener("click",
             () => this.setFullMode(false));
-        this.titleEl = el("span", "h p3d-drawer__title", "Chat");
+        this.titleEl = el("span", "h p3d-drawer__title", "CHAT");
         this.walletPill = this._walletPill();
         this.onlineEl = el("span", "p3d-drawer__online", "");
         this.onlineEl.style.cssText =
@@ -691,7 +776,11 @@ export default class ChatDrawer {
         // input, message row or Report/Block button exists
         // yet, so nothing can send/report/block early.
         this.worldStatus = el("div", "p3d-drawer__status", "");
-        this.panes.world.appendChild(this.worldStatus);
+        this.openCardEl = el("div",
+            "p3d-drawer__open-card");
+        this.openCardEl.style.display = "none";
+        this.panes.world.append(this.openCardEl,
+            this.worldStatus);
         if (loadedWorldModule && !this._worldLoader) {
             this._installWorld(loadedWorldModule);
         }
@@ -788,16 +877,17 @@ export default class ChatDrawer {
         const actions = el("div", "p3d-profilecard__actions");
         this.profileButtons = {};
         this.profileActionLabels = {};
-        for (const [id, label, sub] of [
-            ["challenge", "Challenge to a match",
+        for (const [id, icon, label, sub] of [
+            ["challenge", "\u26A1", "Challenge to a match",
                 "Pick the entry on the next screen"],
-            ["add", "Add friend", "They have to accept"],
-            ["mute", "Mute",
-                "You stop seeing their messages on this " +
-                "device. They are not told."],
-            ["watch", "Watch",
+            ["add", "\uD83D\uDC64+", "Add friend",
+                "They have to accept"],
+            ["mute", "\uD83D\uDD07", "Mute",
+                "You stop seeing their messages. " +
+                "They are not told."],
+            ["watch", "\uD83D\uDC41", "Watch",
                 "See their match if one is live"],
-            ["block", "Block",
+            ["block", "\u26D4", "Block",
                 "Hide their chat everywhere, on the server"]
         ]) {
             const b = el("button",
@@ -805,8 +895,14 @@ export default class ChatDrawer {
             b.type = "button";
             const lab = el("span",
                 "p3d-profilecard__action-label", label);
-            b.append(lab, el("span",
+            const words = el("span",
+                "p3d-profilecard__action-words");
+            words.append(lab, el("span",
                 "p3d-profilecard__action-sub", sub));
+            const iconEl = el("span",
+                "p3d-profilecard__icon", icon);
+            iconEl.setAttribute?.("aria-hidden", "true");
+            b.append(iconEl, words);
             b.addEventListener("click",
                 () => this.profileAction(id));
             this.profileButtons[id] = b;
@@ -816,7 +912,7 @@ export default class ChatDrawer {
         const report = el("div", "p3d-profilecard__report");
         report.appendChild(el("div",
             "p3d-profilecard__report-title",
-            "Report this message"));
+            "\u2691 Report this message"));
         const chips = el("div", "p3d-profilecard__chips");
         this.profileReportChips = {};
         for (const reason of ["Abuse or hate",
@@ -854,8 +950,10 @@ export default class ChatDrawer {
         }
 
         const foot = el("div", "df");
+        // Step421C1: full page is the default surface, so
+        // the footer label starts in sync with fullMode.
         this.fullChatButton = el("button", "b q w p3d-btn",
-            "Open full chat");
+            this.fullMode ? "Back to drawer" : "Open full chat");
         this.fullChatButton.type = "button";
         this.fullChatButton.addEventListener("click", () => {
             if (typeof this.onOpenFullChat === "function") {
@@ -1001,6 +1099,9 @@ export default class ChatDrawer {
 
     open(tab) {
         if (tab) this.tab = normalizeTab(tab);
+        // Via setFullMode so back/wallet/footer label stay
+        // in sync with the full-page surface.
+        this.setFullMode(true);
         this.isOpen = true;
         this.unread = 0;
         this._paintBadge();
@@ -1030,10 +1131,79 @@ export default class ChatDrawer {
     }
 
     _loadTab(tab) {
-        if (tab === "world") this._wantWorldOpen();
+        if (tab === "world") {
+            this._wantWorldOpen();
+            this.refreshOpenChallenge();
+        }
         if (tab === "club") this.refreshClub();
         if (tab === "friends") this.refreshFriends();
         if (tab === "challenges") this.refreshChallenges();
+    }
+
+    /** Open-challenge ACCEPT card in Global (FinalChat):
+     *  first real open duel the server says this player
+     *  can join. PRACTICE accepts here; a USDT duel is
+     *  money-OFF, so its ACCEPT is honestly disabled.
+     *  Creator stays masked - the payload carries no name. */
+    async refreshOpenChallenge() {
+        if (!this.openCardEl ||
+                !this.challengeClient?.list) {
+            return null;
+        }
+        const result = await this.challengeClient.list()
+            .catch(() => null);
+        const card = openDuelCards(result?.challenges)
+            .find((c) => c.canJoin !== false) || null;
+        this.openChallenge = card;
+        const el = (t, c, x) => this._el(t, c, x);
+        this.openCardEl.replaceChildren?.();
+        while (this.openCardEl.firstChild) {
+            this.openCardEl.removeChild(
+                this.openCardEl.firstChild);
+        }
+        if (!card) {
+            this.openCardEl.style.display = "none";
+            return null;
+        }
+        this.openCardEl.style.display = "";
+        const words = el("span",
+            "p3d-drawer__open-words");
+        let left = "";
+        if (card.expiresAt) {
+            const ms = Date.parse(card.expiresAt) -
+                Date.now();
+            if (Number.isFinite(ms) && ms > 0) {
+                const s = Math.floor(ms / 1000);
+                left = ` \u00b7 ${String(
+                    Math.floor(s / 60)).padStart(2, "0")}:` +
+                    `${String(s % 60).padStart(2, "0")} left`;
+            }
+        }
+        const free = card.category === "PRACTICE" ||
+            !card.entryFeeUnits;
+        words.append(
+            el("span", "p3d-drawer__open-meta",
+                `Open challenge${left}`),
+            el("span", "p3d-drawer__open-title",
+                `${free ? "Friendly duel" : "1v1 duel"}` +
+                (card.tier ? ` \u00b7 ${card.tier}` : "")),
+            el("span", "p3d-drawer__open-meta",
+                free ? "Free entry \u00b7 friendly"
+                    : "USDT entry \u00b7 SOON"));
+        const accept = el("button",
+            "p3d-drawer__accept", "ACCEPT");
+        accept.type = "button";
+        accept.disabled = !free;
+        accept.setAttribute?.("aria-label",
+            free ? "Accept this open challenge"
+                : "USDT challenges are not live yet");
+        accept.addEventListener("click", async () => {
+            accept.disabled = true;
+            await this.joinChallenge(card);
+            this.refreshOpenChallenge();
+        });
+        this.openCardEl.append(words, accept);
+        return card;
     }
 
     // ---- profile card ----
@@ -1053,20 +1223,45 @@ export default class ChatDrawer {
                 player.username.slice(0, 1).toUpperCase();
         }
         if (this.profileMeta) {
-            // Only real fields the tap carried - rating,
-            // plus weekly form only if a payload ever
-            // carries it (no endpoint sends it today, so
-            // it is omitted, never invented).
+            // Rating from the tap; the real week is
+            // fetched below (Step421C1 endpoint).
             const parts = [];
             if (Number.isFinite(player.rating)) {
                 parts.push(
                     `Rating ${player.rating.toLocaleString()}`);
             }
-            if (typeof player.weeklyForm === "string" &&
-                    player.weeklyForm.trim()) {
-                parts.push(player.weeklyForm.trim());
-            }
             this.profileMeta.textContent = parts.join(" \u00b7 ");
+        }
+        // Real week (wins/losses Mon UTC) from the server;
+        // no rating delta exists, so none is shown.
+        if (this.playerWeeklyClient?.getPlayerWeekly) {
+            const name = player.username;
+            this.playerWeeklyClient.getPlayerWeekly(name)
+                .then((r) => {
+                    const w = r && (r.weekly || r);
+                    if (!w || !this.profilePlayer ||
+                            this.profilePlayer.username !==
+                                name || !this.profileMeta) {
+                        return;
+                    }
+                    const bits = [];
+                    if (Number.isFinite(w.rating)) {
+                        bits.push(`Rating ${
+                            w.rating.toLocaleString()}`);
+                    }
+                    if (Number.isInteger(w.wins) &&
+                            Number.isInteger(w.losses)) {
+                        bits.push(`this week \u00b7 ` +
+                            `${w.wins} win${w.wins === 1
+                                ? "" : "s"}, ${w.losses} ` +
+                            `loss${w.losses === 1
+                                ? "" : "es"}`);
+                    }
+                    if (bits.length) {
+                        this.profileMeta.textContent =
+                            bits.join(" \u00b7 ");
+                    }
+                }).catch(() => {});
         }
         const hasMessage = typeof player.message === "string" &&
             player.message.trim() !== "";

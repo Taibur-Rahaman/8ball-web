@@ -624,6 +624,20 @@ const CSS = `
 .px.p3d-board .p3d-board__rating{font:700 14px Barlow,sans-serif;letter-spacing:normal;color:#C6FF5A}
 .px.p3d-board .h.go{letter-spacing:normal}
 
+/* Step420D issue14: Friends tab (real server order),
+   YOUR POSITION pinned bar clear of pager + dock. */
+.px.p3d-board .p3d-board__body--friends .p3d-board__list .p3d-board__row,
+.px.p3d-board .p3d-board__youslot--friends .p3d-board__you{grid-template-columns:30px minmax(0,1fr) 54px;gap:10px}
+.px.p3d-board .p3d-board__body--friends .p3d-board__sub,
+.px.p3d-board .p3d-board__body--friends .p3d-board__wl,
+.px.p3d-board .p3d-board__youslot--friends .p3d-board__sub,
+.px.p3d-board .p3d-board__youslot--friends .p3d-board__wl{display:none}
+.px.p3d-board .p3d-board__youslot{position:sticky;bottom:0;z-index:5;margin-top:10px;padding:8px 0 calc(84px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,#070a07 28%)}
+.px.p3d-board .p3d-board__you{display:grid;align-items:center;min-height:58px;height:auto;border:1.5px solid rgba(198,255,90,.75);box-shadow:0 10px 28px rgba(0,0,0,.55),0 0 0 1px rgba(198,255,90,.15)}
+.px.p3d-board .p3d-board__you .p3d-board__rating{justify-self:end}
+.px.p3d-board .p3d-board__youlabel{font:800 10px/1 Barlow,sans-serif;letter-spacing:.14em;color:#c6ff5a;margin:0 2px 6px;padding:4px 2px;background:#070a07}
+@media (orientation:landscape) and (max-height:560px){.px.p3d-board .p3d-board__youslot{padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}.px.p3d-board .p3d-board__you{min-height:50px}}
+
 `;
 
 function ensureStyle(doc) {
@@ -658,9 +672,10 @@ export const TABS = Object.freeze([
     // week's settled matches (LeagueService).
     Object.freeze({ id: "week", label: "This week", enabled: true }),
     Object.freeze({ id: "rating", label: "All time", enabled: true }),
-    // TOP WINNERS (plan §1, 2026-12-15): lifetime gross winnings
-    // DESC, ordered and paginated by the server like the ladder.
-    Object.freeze({ id: "winnings", label: "Total won", enabled: true })
+    // Step420D issue14: design third tab is Friends - viewer
+    // + accepted friends by rating, ordered by the server
+    // (sort=friends). Total-won ordering stays server-side.
+    Object.freeze({ id: "friends", label: "Friends", enabled: true })
 ]);
 
 /**
@@ -786,6 +801,7 @@ export default class LeaderboardView {
             authClient = null,
             onBack = null,
             onNavigate = null,
+            onPlayer = null,
             now = () => Date.now(),
             document: doc =
                 (typeof document !== "undefined" ? document : null)
@@ -799,12 +815,13 @@ export default class LeaderboardView {
         this.now = now;
 
         /** "rating", "week" (the league) or "winnings". */
-        this.mode = leagueClient ? "week" : "rating";
+        this.mode = "week"; // Step420D: This week default
         this.league = null;
 
         this.authClient = authClient;
         this.onBack = onBack;
         this.onNavigate = onNavigate;
+        this.onPlayer = onPlayer;
         this.doc = doc;
 
         this.entries = [];
@@ -963,7 +980,7 @@ export default class LeaderboardView {
     setMode(mode) {
 
         if (mode !== "rating" && mode !== "week" &&
-            mode !== "winnings") {
+            mode !== "winnings" && mode !== "friends") {
             return null;
         }
 
@@ -1201,18 +1218,26 @@ export default class LeaderboardView {
         const week = this.mode === "week";
 
         this.bodyEl.className = "c p3d-board__body" +
-            (week ? " p3d-board__body--week" : "");
+            (week ? " p3d-board__body--week" : "") +
+            (this.mode === "friends"
+                ? " p3d-board__body--friends" : "");
         this.youSlot.className = "p3d-board__youslot" +
-            (week ? " p3d-board__youslot--week" : "");
+            (week ? " p3d-board__youslot--week" : "") +
+            (this.mode === "friends"
+                ? " p3d-board__youslot--friends" : "");
 
         if (!this.entries.length) {
             if (week) this.bodyEl.appendChild(this._buildLeagueNote());
             this.bodyEl.appendChild(protoEmpty(this.doc, "trophy",
                 week ? "NO MATCHES FINISHED THIS WEEK YET"
-                    : "NO RANKED PLAYERS YET",
+                    : this.mode === "friends"
+                        ? "NO FRIENDS ON THE LADDER YET"
+                        : "NO RANKED PLAYERS YET",
                 week ? "Finish a ranked match to open the week."
-                    : "Play a ranked match to join the ladder."));
-            this._renderYou(null);
+                    : this.mode === "friends"
+                        ? "Add friends and play ranked matches."
+                        : "Play a ranked match to join the ladder."));
+            this._renderYou(this.me || null);
             return;
         }
 
@@ -1250,13 +1275,18 @@ export default class LeaderboardView {
         const card = el("div", "cut pad c");
         setVar(card, "--g", ".5em");
         card.appendChild(el("span", "lb",
-            this.mode === "winnings" ? "Total won" : "Global rating"));
+            this.mode === "winnings" ? "Total won"
+                : this.mode === "friends" ? "Friends"
+                : "Global rating"));
         card.appendChild(el("span", "t m",
             this.mode === "winnings"
                 ? "Lifetime prize money from matches and " +
                   "tournaments, after the fee."
-                : "Rating from ranked matches. Practice and " +
-                  "friendly challenges don't count."));
+                : this.mode === "friends"
+                    ? "You and your accepted friends, " +
+                      "by rating."
+                    : "Rating from ranked matches. Practice and " +
+                      "friendly challenges don't count."));
         return card;
     }
 
@@ -1270,7 +1300,11 @@ export default class LeaderboardView {
         }
 
         this.rowEls.push(node);
-
+        if (!mine && typeof this.onPlayer === "function") {
+            node.style.cursor = "pointer";
+            node.setAttribute?.("role", "button");
+            node.addEventListener?.("click", () => this.onPlayer(entry));
+        }
         return node;
 
     }
@@ -1464,6 +1498,9 @@ export default class LeaderboardView {
             return;
         }
 
+        const label = this._el("div",
+            "p3d-board__youlabel", "YOUR POSITION");
+        this.youSlot.appendChild(label);
         const bar = this._el("div", "li me p3d-board__you");
         bar.style.position = "sticky";
         bar.style.bottom = "0";

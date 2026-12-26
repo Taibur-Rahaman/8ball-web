@@ -115,7 +115,37 @@ async function notifyClubChallenge(
  *        NotificationService (Wave 13). Optional - without
  *        it the routes work exactly as before.
  */
-export function createClubsRouter({ clubs, notifications = null } = {}) {
+export function createClubsRouter({
+    clubs, notifications = null,
+    isOnline = null, isPlaying = null
+} = {}) {
+
+    // Real presence (Step421C1): the same live socket map
+    // the friends router reads, injected by server.js.
+    // Members get online/playing booleans + the design's
+    // presence word; without the injection no presence is
+    // claimed at all.
+    const decorate = (club) => {
+        if (!club || !Array.isArray(club.members) ||
+                typeof isOnline !== "function") {
+            return club;
+        }
+        let onlineCount = 0;
+        for (const m of club.members) {
+            m.online = Boolean(isOnline(m.userId));
+            m.playing = typeof isPlaying === "function"
+                ? Boolean(isPlaying(m.userId)) : false;
+            m.presence = m.playing ? "in a match"
+                : m.online ? "available" : "offline";
+            if (m.online) onlineCount += 1;
+        }
+        club.onlineCount = onlineCount;
+        return club;
+    };
+    const withClub = async (result) => {
+        if (result && result.club) decorate(result.club);
+        return result;
+    };
 
     if (!clubs) {
         throw new Error("createClubsRouter needs a ClubService.");
@@ -176,7 +206,7 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
     // Postgres-backed (migration 071); await either way.
     router.get("/mine", guarded(async (req) => ({
         ok: true,
-        club: await clubs.clubOf(req.userId)
+        club: decorate(await clubs.clubOf(req.userId))
     })));
 
     router.get("/leaderboard", guarded(async () => ({
@@ -205,14 +235,16 @@ export function createClubsRouter({ clubs, notifications = null } = {}) {
     router.post("/gift-requests/:id/donate", guarded((req) =>
         clubs.donateGift(req.params.id, req.userId)));
 
-    router.get("/:id", guarded((req) =>
-        clubs.getClub(req.params.id)));
+    router.get("/:id", guarded(async (req) =>
+        withClub(await clubs.getClub(req.params.id))));
 
-    router.post("/:id/join", guarded((req) =>
-        clubs.joinClub(req.params.id, req.userId)));
+    router.post("/:id/join", guarded(async (req) =>
+        withClub(await clubs.joinClub(
+            req.params.id, req.userId))));
 
-    router.post("/:id/leave", guarded((req) =>
-        clubs.leaveClub(req.params.id, req.userId)));
+    router.post("/:id/leave", guarded(async (req) =>
+        withClub(await clubs.leaveClub(
+            req.params.id, req.userId))));
 
     router.post("/:id/members/:userId/role", guarded((req) => {
         if (!req.body || typeof req.body.role !== "string") {

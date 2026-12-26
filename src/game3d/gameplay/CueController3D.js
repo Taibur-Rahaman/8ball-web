@@ -28,7 +28,10 @@ export const CUE = Object.freeze({
     // still unmistakably a cue, no longer the main object on
     // screen. Physical length has no effect on the shot, which is
     // driven entirely by ShotController.
-    LENGTH: 4.2,
+    // Step420C (Sir issue 10): 4.2 -> 3.5 and pullback 0.95 ->
+    // 0.65, so the butt stays on screen instead of running ~40px
+    // past the edge; the butt also fades (CueSkin alpha ramp).
+    LENGTH: 3.5,
 
     BUTT_RADIUS: 0.055,
     GRIP_RADIUS: 0.050,
@@ -51,7 +54,7 @@ export const CUE = Object.freeze({
     CUE_REST_DISTANCE: 0.12,
 
     // How far back the cue draws before striking, at full power.
-    CUE_PULLBACK_DISTANCE: 0.95,
+    CUE_PULLBACK_DISTANCE: 0.65,
 
     // How far past the ball the cue continues after contact.
     CUE_FOLLOW_THROUGH: 0.12,
@@ -198,7 +201,11 @@ export default class CueController3D {
         const wrapMaterial = new THREE.MeshStandardMaterial({
             color: 0x2e140c,
             roughness: 0.5,
-            metalness: 0.06
+            metalness: 0.06,
+            // Butt fade (issue 10) for the unskinned stick; the
+            // skin carries its own alpha ramp.
+            transparent: true,
+            opacity: 0.55
         });
 
         const wrap = new THREE.Mesh(wrapGeometry, wrapMaterial);

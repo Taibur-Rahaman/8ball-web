@@ -107,7 +107,8 @@ const UNITS_PER_USDT = 1_000_000;
  * else a client asks for falls back to "rating" - the ORDER BY
  * is chosen from this whitelist, never built from the query.
  */
-export const LEADERBOARD_SORTS = Object.freeze(["rating", "winnings"]);
+export const LEADERBOARD_SORTS =
+    Object.freeze(["rating", "winnings", "friends"]);
 
 /**
  * Account types kept off the public board (plan §1/§8,
@@ -553,15 +554,35 @@ export default class RankingService {
             ? "total_winnings DESC, rating DESC, id ASC"
             : "rating DESC, id ASC";
 
+        // Step420D issue14 Friends tab: viewer + accepted
+        // friends only, same rating order. No viewer (or a
+        // malformed id) = empty board, never the global one
+        // dressed as friends.
+        const friendsOnly = order === "friends";
+        const viewerOk = typeof viewerId === "string" &&
+            UUID_PATTERN.test(viewerId);
+        if (friendsOnly && !viewerOk) {
+            return { page: index, pageSize: size,
+                hasMore: false, sort: order, entries: [] };
+        }
         const rows = await db.query(
             `
             SELECT ${PUBLIC_COLUMNS}, fb.featured_badge
             FROM users ${FEATURED_BADGE_JOIN}
             WHERE username IS NOT NULL${accountTypeFilter()}
+            ${friendsOnly ? `AND (users.id = $3 OR users.id IN (
+                SELECT CASE WHEN requester_id = $3
+                            THEN addressee_id
+                            ELSE requester_id END
+                FROM friendships
+                WHERE status = 'ACCEPTED'
+                AND (requester_id = $3 OR addressee_id = $3)
+            ))` : ""}
             ORDER BY ${orderBy}
             LIMIT $1 OFFSET $2
             `,
-            [size + 1, offset]
+            friendsOnly ? [size + 1, offset, viewerId]
+                : [size + 1, offset]
         );
 
         // One extra row was fetched purely to answer "is there a
@@ -734,6 +755,17 @@ export default class RankingService {
                             AND ahead.id < users.id)
                     )`;
 
+        // Friends position counts only viewer + accepted
+        // friends ahead, mirroring the friends page query.
+        const friendsScope = order === "friends"
+            ? `AND (ahead.id = $1 OR ahead.id IN (
+                SELECT CASE WHEN requester_id = $1
+                            THEN addressee_id
+                            ELSE requester_id END
+                FROM friendships
+                WHERE status = 'ACCEPTED'
+                AND (requester_id = $1 OR addressee_id = $1)
+            ))` : "";
         const result = await db.query(
             `
             SELECT ${PUBLIC_COLUMNS}, fb.featured_badge,
@@ -742,6 +774,7 @@ export default class RankingService {
                     FROM users ahead
                     WHERE ahead.username IS NOT NULL
                     ${accountTypeFilter("ahead.")}
+                    ${friendsScope}
                     AND ${ahead}
                 ) + 1 AS ladder_position
             FROM users ${FEATURED_BADGE_JOIN}
@@ -892,6 +925,8 @@ export default class RankingService {
                     m.started_at,
                     m.finished_at,
                     m.winner_id,
+                    m.mode,
+                    m.tournament_id,
                     mp.rating_before,
                     mp.rating_after,
                     mp.xp_awarded,
@@ -930,6 +965,10 @@ export default class RankingService {
                 opponentMasked: !full && Boolean(row.opponent_username),
                 opponentId: row.opponent_id || null,
                 won: row.winner_id === userId,
+                mode: row.mode || null,
+                tournamentId: row.tournament_id || null,
+                knockout: row.mode === "TOURNAMENT" ||
+                    Boolean(row.tournament_id),
                 entryFeeUnits: Number(row.entry_fee),
                 potUnits: Number(row.pot_amount),
                 ratingBefore: row.rating_before,
@@ -1060,6 +1099,53 @@ export default class RankingService {
                 ? lastPlayedAt.toISOString()
                 : lastPlayedAt,
             ...stats
+        };
+
+    }
+
+    /**
+     * One player's week (Mon UTC, the club week): finished
+     * wins/losses + current rating, for the PlayerCard
+     * (FinalPlayerCard "this week"). No rating delta - no
+     * rating history is recorded, so none is claimed.
+     * Username is the exact public name the chat row already
+     * showed; unknown name -> null.
+     */
+    static async getPlayerWeekly(db, username, now = new Date()) {
+
+        if (typeof username !== "string" ||
+                !/^[A-Za-z0-9_]{3,30}$/.test(username)) {
+            return null;
+        }
+        const d = new Date(Date.UTC(now.getUTCFullYear(),
+            now.getUTCMonth(), now.getUTCDate()));
+        const dow = (d.getUTCDay() + 6) % 7;
+        d.setUTCDate(d.getUTCDate() - dow);
+        const { rows } = await db.query(
+            `SELECT u.username, u.rating,
+                    count(m.id) FILTER (
+                        WHERE m.winner_id = u.id)::int AS wins,
+                    count(m.id) FILTER (
+                        WHERE m.winner_id IS NOT NULL
+                          AND m.winner_id <> u.id)::int
+                        AS losses
+               FROM users u
+               LEFT JOIN match_players mp
+                 ON mp.user_id = u.id
+               LEFT JOIN matches m
+                 ON m.id = mp.match_id
+                AND m.status = 'FINISHED'
+                AND m.finished_at >= $2
+              WHERE lower(u.username) = lower($1)
+              GROUP BY u.id, u.username, u.rating`,
+            [username, d]);
+        if (!rows.length) return null;
+        return {
+            username: rows[0].username,
+            rating: rows[0].rating,
+            weekStart: d.toISOString().slice(0, 10),
+            wins: rows[0].wins,
+            losses: rows[0].losses
         };
 
     }

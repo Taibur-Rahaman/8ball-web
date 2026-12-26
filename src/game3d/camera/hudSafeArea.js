@@ -49,7 +49,12 @@
 // Step 334 (FinalMatch same-to-same): cards (10+93) + EXIT/chat
 // row (40) above; right rail 58+10; preset/SHOOT row + called
 // strip below. Board sits between them, never under the HUD.
-export const PORTRAIT_INSETS = Object.freeze({ top: 187, right: 76, bottom: 97, left: 10 });
+// Step420C (Sir issues 9+17): compact cards (68px) + EXIT row end
+// at ~124; the right controls ride over the rail instead of owning
+// a 76px column, and the called strip owns only the bottom 74.
+// 420x912: table 388x698 at x8 (was 334x601) - full-bleed, no
+// space gaps. 390x844 fits its band almost exactly (358x644).
+export const PORTRAIT_INSETS = Object.freeze({ top: 118, right: 24, bottom: 74, left: 8 });
 
 /**
  * Sideways on a phone: the screen is this tall or less (the same
@@ -57,7 +62,11 @@ export const PORTRAIT_INSETS = Object.freeze({ top: 187, right: 76, bottom: 97, 
  * 84px wide, 6px in, with 6px of air.
  */
 export const LANDSCAPE_PHONE_HEIGHT = 520;
-export const LANDSCAPE_COLUMN = 122;
+// Step420C landscape: 84px control columns, cards overlay only
+// the top rail (table top 36, corner pockets stay visible below
+// the 44-48px cards). 912x420: table 684x380 (was 641x356).
+export const LANDSCAPE_COLUMN = 84;
+export const LANDSCAPE_TOP = 36;
 
 /** The HUD's own edges before a notch moves them (see the CSS). */
 const HUD_TOP = 6;
@@ -138,9 +147,9 @@ export function hudSafeArea(width, height, device = {},
     // other card and the power bar), the table between them.
     if (height <= LANDSCAPE_PHONE_HEIGHT) {
         return {
-            top: 56,
+            top: LANDSCAPE_TOP,
             right: LANDSCAPE_COLUMN + Math.max(0, inset("right") - 6),
-            bottom: 8 + inset("bottom"),
+            bottom: 4 + inset("bottom"),
             left: LANDSCAPE_COLUMN + Math.max(0, inset("left") - 6),
             // nothing floats over the table here, so it needs no air
             tight: true

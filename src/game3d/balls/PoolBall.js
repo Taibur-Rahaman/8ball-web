@@ -100,6 +100,15 @@ export default class PoolBall {
     // Rendering
     // --------------------------------------------------------
 
+    /** Step420B: re-skin after Big ball numbers toggles. */
+    refreshTexture() {
+        if (!this.material) return;
+        const map = getBallTexture(this.number,
+            this.striped);
+        this.material.map = map;
+        this.material.needsUpdate = true;
+    }
+
     _createMesh(color, striped) {
 
         // Shared - never disposed per ball.

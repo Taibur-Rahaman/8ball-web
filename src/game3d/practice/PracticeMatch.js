@@ -69,6 +69,18 @@ export const AIM_SWEEP_MS = 520;
 /** The pause on the final aim before the stroke. */
 export const AIM_HOLD_MS = 320;
 
+/** How long the called-pocket popup/preview stays up (GameplayScene
+ * previewCalledPocket default). Step420C (Sir issue 8): the bot /
+ * MODEL must not shoot before that popup ends - it used to fire
+ * after sweep+hold = 840ms while the popup ran 2200ms. */
+export const CALL_PREVIEW_MS = 2200;
+
+/** Hold needed so sweep+hold covers the whole call preview. */
+export function aimHoldMs(sweepMs, holdMs, previewShown) {
+    if (!previewShown) return holdMs;
+    return Math.max(holdMs, CALL_PREVIEW_MS - sweepMs);
+}
+
 const AIM_STEP_MS = 16;
 
 function defaultSchedule(fn, ms) {
@@ -593,11 +605,12 @@ export default class PracticeMatch {
 
         // Show the pocket the computer is calling while it aims.
         // (Only once groups are set: an open table has no calls.)
+        let previewShown = false;
         if (typeof g.previewCalledPocket === "function" && !g.rules.openTable) {
             const seat = g.rules.players[COMPUTER_SEAT - 1];
-            g.previewCalledPocket(
+            previewShown = g.previewCalledPocket(
                 shot.calledPocket ?? null,
-                seat && seat.name ? String(seat.name).toUpperCase() : null);
+                seat && seat.name ? String(seat.name).toUpperCase() : null) === true;
         }
 
         // Swing the aim line from where it points to the shot, the
@@ -616,8 +629,8 @@ export default class PracticeMatch {
         const thinkMs = Number.isFinite(shot.thinkMs) ? shot.thinkMs : null;
         const sweepMs = thinkMs === null ? AIM_SWEEP_MS
             : Math.min(800, Math.max(220, thinkMs * 0.4));
-        const holdMs = thinkMs === null ? AIM_HOLD_MS
-            : Math.min(900, Math.max(120, thinkMs * 0.35));
+        const holdMs = aimHoldMs(sweepMs, thinkMs === null ? AIM_HOLD_MS
+            : Math.min(900, Math.max(120, thinkMs * 0.35)), previewShown);
 
         const steps = Math.max(1, Math.round(sweepMs / AIM_STEP_MS));
         let step = 0;

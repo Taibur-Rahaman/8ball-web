@@ -191,8 +191,42 @@ const CSS = `
 .p3d-sheet__confirm{min-height:50px;border-radius:14px;border:0;background:#C6FF5A;color:#0B0F05;font:800 16px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
 .p3d-sheet__confirm[disabled]{opacity:.45;cursor:not-allowed}
 .p3d-sheet__back{min-height:46px;border-radius:14px;border:1px solid #283528;background:transparent;color:#EEF1E8;font:700 14px/1 "Barlow",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
-@media (orientation:landscape) and (max-height:560px){.p3d-sheet{align-items:center}.p3d-sheet__card{border-radius:20px;max-height:94dvh}}
+@media (orientation:landscape) and (max-height:560px){.p3d-sheet{align-items:center;padding:12px}.p3d-sheet__card{border-radius:20px;max-height:94dvh;width:min(760px,100%);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);column-gap:22px;align-items:start;padding:16px 20px}
+.p3d-sheet__title{grid-column:1}.p3d-sheet__sub{grid-column:1}.p3d-sheet__rows{grid-column:1}
+.p3d-sheet__note{grid-column:2;grid-row:1/span 2}
+.p3d-sheet__confirm{grid-column:2}.p3d-sheet__back{grid-column:2}}
 
+/* Step421D1 (Batch D Limits P2): button rules scoped
+   under .px .p3d-limits - single-class rules lost to
+   the proto .px button reset, so SAVE rendered grey
+   text and unselected periods had no outline. SAVE is
+   design lime (muted only while unchanged/disabled);
+   L grouping deposit+time left, break right, compact
+   so Time check is in the fold (dock hidden). */
+.px .p3d-limits .p3d-limits__period{border:1px solid #283528;background:#0d120d;color:#EEF1E8;border-radius:12px}
+.px .p3d-limits .p3d-limits__period[aria-pressed="true"]{background:rgba(198,255,90,.14);border-color:#C6FF5A;color:#C6FF5A}
+.px .p3d-limits .p3d-limits__period[disabled]{opacity:.5;cursor:not-allowed}
+.px .p3d-limits__amount{min-width:0}
+.px .p3d-limits__save{width:64px}
+.px .p3d-limits .p3d-limits__primary{background:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);color:#0B0F05;border:0;border-radius:12px;font:800 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer;box-shadow:0 3px 0 #5E8A1C}
+.px .p3d-limits .p3d-limits__primary[disabled]{opacity:.62;filter:saturate(.55);cursor:not-allowed}
+.px .p3d-limits .p3d-limits__ghost{border:1px solid #283528;background:#141b11;color:#EEF1E8;border-radius:12px}
+.px .p3d-limits .p3d-limits__break-start{background:#3a1712;color:#ff9a8a;border:1px solid rgba(255,138,133,.4);box-shadow:none}
+.px .p3d-limits .p3d-limits__break-start[disabled]{opacity:.62;filter:saturate(.55)}
+.px .p3d-limits__sheet .p3d-sheet__confirm{min-height:56px;width:100%;border-radius:14px;border:0;background:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);color:#0B0F05;font:800 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center}
+.px .p3d-limits__sheet .p3d-sheet__confirm[disabled]{opacity:.62;filter:saturate(.55);cursor:not-allowed}
+.px .p3d-limits__sheet .p3d-sheet__back{min-height:52px;width:100%;border-radius:14px;border:1px solid #3a4a3a;background:#141b11;color:#EEF1E8;font:800 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;cursor:pointer}
+@media (orientation:landscape) and (max-height:560px){
+.px .p3d-limits{gap:8px}
+.px .p3d-limits__col{gap:8px}
+.px .p3d-limits__card{padding:10px 12px;gap:7px}
+.px .p3d-limits__period{min-height:38px;height:38px}
+.px .p3d-limits__amount{min-height:46px}
+.px .p3d-limits__amount input{font-size:22px;padding:8px 0}
+.px .p3d-limits__save{min-height:46px;height:46px}
+.px .p3d-limits__intro{font-size:12px;line-height:1.35}
+.px .p3d-limits__used{font-size:12px}
+}
 `;
 
 export function ensureStyle(doc) {
@@ -583,14 +617,20 @@ export default class LimitsView {
         // (local state only) and Start opens the confirm
         // sheet as an honest SOON preview - the confirm
         // inside stays disabled and no API is called.
+        const breakWiredEarly =
+            typeof this.onSelfExclusionRequest === "function";
         const breakCard = this._el("section",
-            "p3d-limits__card p3d-limits__soon");
+            "p3d-limits__card" +
+            (breakWiredEarly ? "" : " p3d-limits__soon"));
         breakCard.setAttribute("aria-label", "Take a break");
         const breakHead = this._el("div", "p3d-limits__head");
-        breakHead.append(
-            this._el("span", "p3d-limits__label",
-                "TAKE A BREAK"),
-            this._el("span", "p3d-limits__tag", "Soon"));
+        breakHead.appendChild(this._el("span",
+            "p3d-limits__label", "TAKE A BREAK"));
+        // Step421F1: no SOON tag contradicting a live button.
+        if (!breakWiredEarly) {
+            breakHead.appendChild(this._el("span",
+                "p3d-limits__tag", "Soon"));
+        }
         breakCard.appendChild(breakHead);
         breakCard.appendChild(this._el("p",
             "p3d-limits__intro",
@@ -606,7 +646,10 @@ export default class LimitsView {
         const breakStart = this._el("button",
             "p3d-limits__ghost p3d-limits__break-start", "");
         breakStart.type = "button";
-        breakStart.setAttribute("data-soon", "TAKE A BREAK");
+        if (!breakWiredEarly) {
+            breakStart.setAttribute("data-soon",
+                "TAKE A BREAK");
+        }
         const paintBreak = () => {
             const label = this._breakHours === 24
                 ? "24-HOUR" : `${this._breakHours / 24}-DAY`;
@@ -651,17 +694,10 @@ export default class LimitsView {
             breakStart.setAttribute("aria-disabled", "true");
         }
         if (breakWired) {
-            breakStart.addEventListener("click", async () => {
-                this.breakState = "sending";
-                this.render();
-                let result = null;
-                try {
-                    result = await this.onSelfExclusionRequest(
-                        this._breakHours / 24);
-                } catch { result = null; }
-                this.breakState = result &&
-                    result.ok === true ? "sent" : "error";
-                this.render();
+            // Step421F1: confirm sheet first - the request
+            // is sent only from START THE BREAK inside it.
+            breakStart.addEventListener("click", () => {
+                this._openBreakSheet();
             });
         }
         paintBreak();
@@ -759,15 +795,8 @@ export default class LimitsView {
         const hours = this._breakHours || 24;
         const label = hours === 24
             ? "24-hour" : `${hours / 24}-day`;
-        const ends = new Date(Date.now() + hours * 3600e3);
-        let endsText = "";
-        try {
-            endsText = ends.toLocaleString(undefined, {
-                weekday: "short", day: "numeric",
-                month: "short", hour: "2-digit",
-                minute: "2-digit"
-            });
-        } catch { endsText = ends.toISOString(); }
+        const wired =
+            typeof this.onSelfExclusionRequest === "function";
         const sheet = el("div", "p3d-sheet p3d-limits__sheet");
         sheet.setAttribute("role", "dialog");
         sheet.setAttribute("aria-modal", "true");
@@ -777,33 +806,64 @@ export default class LimitsView {
         card.append(
             el("h3", "p3d-sheet__title",
                 `Start a ${label} break?`),
-            el("p", "p3d-sheet__sub",
-                "Paid play stops now and comes back " +
-                "by itself."));
+            el("p", "p3d-sheet__sub", wired
+                ? "Staff action the request and confirm " +
+                    "when it starts; it does not start " +
+                    "instantly."
+                : "Paid play stops now and comes back " +
+                    "by itself."));
+        const rows = el("div", "p3d-sheet__rows");
         for (const [k, v] of [
-            ["Paid matches and knockouts", "Paused"],
-            ["Deposits", "Paused"],
+            ["Paid matches and knockouts",
+                wired ? "Paused once confirmed" : "Paused"],
+            ["Deposits",
+                wired ? "Paused once confirmed" : "Paused"],
             ["Practice and friendly games", "Stay open"],
             ["Withdrawals", "Stay open"],
-            ["Ends", endsText]
+            ["Length", label.replace("-", " ")]
         ]) {
             const row = el("div", "p3d-sheet__row");
             row.append(el("span", null, k),
                 el("b", null, v));
-            card.appendChild(row);
+            rows.appendChild(row);
         }
+        card.appendChild(rows);
         card.appendChild(el("p", "p3d-sheet__note",
-            "A break can\u2019t be ended early. Your " +
+            "A break can't be ended early. Your " +
             "balance stays yours, and withdrawals work " +
-            "during a break. Not available yet - nothing " +
-            "is paused by this preview."));
+            "during a break." +
+            (wired
+                ? " Staff confirm the request; " +
+                    "nothing pauses until they do."
+                : " Not available yet - nothing " +
+                    "is paused by this preview.")));
         const confirm = el("button", "p3d-sheet__confirm",
-            "Start the break \u00b7 SOON");
+            wired ? "Start the break"
+                : "Start the break \u00b7 SOON");
+        confirm.setAttribute("aria-label", wired
+            ? "Request the break" : "Start the break soon");
         confirm.type = "button";
-        confirm.disabled = true;
-        confirm.setAttribute("aria-disabled", "true");
         confirm.setAttribute("data-surface",
-            "break-confirm-soon");
+            wired ? "break-confirm" : "break-confirm-soon");
+        if (!wired) {
+            confirm.disabled = true;
+            confirm.setAttribute("aria-disabled", "true");
+        } else {
+            confirm.addEventListener("click", async () => {
+                confirm.disabled = true;
+                this.breakState = "sending";
+                let result = null;
+                try {
+                    result = await this.onSelfExclusionRequest(
+                        this._breakHours / 24);
+                } catch { result = null; }
+                this.breakState = result &&
+                    result.ok === true ? "sent" : "error";
+                sheet.remove?.();
+                this._sheetEl = null;
+                this.render();
+            });
+        }
         const back = el("button", "p3d-sheet__back",
             "Not now");
         back.type = "button";

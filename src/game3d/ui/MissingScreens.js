@@ -314,6 +314,13 @@ export class BallInHandOverlay {
             this.element.classList.toggle(
                 "ms-bih--show", this.visible);
         }
+        // Step421B1: SHOOT is hidden while placing (the
+        // scene also gates it; this keeps the overlay and
+        // button from ever coexisting on screen).
+        try {
+            this.doc?.body?.classList?.toggle(
+                "p3d-placing", this.visible);
+        } catch { /* fake DOM */ }
 
         if (this.visible && this.tipEl) {
             this.tipEl.style.display =
@@ -389,7 +396,7 @@ export class LossCareView extends BaseView {
             head.appendChild(back);
         }
         head.appendChild(this._el("span", "ms-loss-pill",
-            tier ? `${tier.name} · 1 on 1` : "1 on 1"));
+            tier ? `${tier.name} · 1v1` : "1v1"));
         head.appendChild(this._el("h1", "ms-title ms-loss-title",
             who ? `${who} won this one` : "That one got away"));
         head.appendChild(this._el("p", "ms-sub ms-loss-sub",

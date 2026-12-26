@@ -263,10 +263,12 @@ export default class CurrencyHud {
                 on: { click: go("settings") }
             });
 
-        const brand = el("span", "p3d-chud__brand", [
+        const brand = el("button", "p3d-chud__brand", [
             el("span", null, "8BALL"),
             el("span", "p3d-chud__brand-x", "X")]);
-        brand.setAttribute?.("aria-hidden", "true");
+        brand.type = "button";
+        brand.setAttribute?.("aria-label", "Open menu");
+        brand.addEventListener?.("click", go("menu"));
         this.element.append(brand, this.identityButton,
             el("span", "f1 sp p3d-chud__spacer"),
             this.usdtButton, this.coinsButton,

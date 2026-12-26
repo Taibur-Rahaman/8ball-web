@@ -221,6 +221,12 @@ const CSS = `
     .px.p3d-notifications .p3d-notifications__list .sec {
         grid-column:1 / -1; }
 }
+@media (orientation:landscape) and (max-height:560px) {
+    /* Step421C1: 3 columns so ANSWER/ACCEPT rows are
+       never clipped under the tab bar. */
+    .px.p3d-notifications .p3d-notifications__list {
+        grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
 /* Step341 Notifications: task page (no tab bar in main3d),
    r16 rows, entrance + press, reduced-motion off. */
 @keyframes p3d341-not-in { from { opacity:0; transform:translateY(8px); } }
@@ -301,6 +307,26 @@ const CSS = `
 .px.p3d-notifications .ptitle .bk{flex:none}
 .px.p3d-notifications .ptitle .h{min-width:0;
  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Step421C1: per-type icon discs, ACCEPT/DECLINE row
+   actions, landscape list scrolls clear of the tab bar
+   (3rd row was clipped under it). */
+.px.p3d-notifications .p3d-notifications__actions{
+ display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.px.p3d-notifications .p3d-notifications__actions
+ .p3d-notifications__action{margin-top:0;border:0;cursor:pointer}
+.px.p3d-notifications .p3d-notifications__action--quiet{
+ background:rgba(237,239,232,.08);color:var(--tx);
+ border:1px solid var(--ln)}
+.px.p3d-notifications .p3d-notifications__action:disabled{
+ opacity:.55;cursor:default}
+.px.p3d-notifications .pbd{overflow-y:auto;min-height:0;
+ padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-notifications .pbd{
+  padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+ .px.p3d-notifications .p3d-notifications__item{
+  padding:10px 12px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -327,6 +353,22 @@ export function kindLabel(kind) {
         case "SEASON_REWARD": return "SEASON REWARD";
         case "AFFILIATE_FIRST_MATCH": return "INVITE MILESTONE";
         default: return "NOTIFICATION";
+    }
+}
+
+/** Per-type icon (FinalNotifications discs). Pure. */
+export function kindIcon(kind) {
+    switch (kind) {
+        case "CHALLENGE_INVITED": return "\u26A1";
+        case "CHALLENGE_JOINED": return "\u2694";
+        case "CHALLENGE_STARTING": return "\uD83C\uDFC6";
+        case "YOUR_TURN": return "\uD83C\uDFB1";
+        case "FRIEND_REQUEST": return "\uD83D\uDC64+";
+        case "FRIEND_ACCEPTED": return "\uD83E\uDD1D";
+        case "CLUB_CHALLENGE": return "\uD83D\uDEE1";
+        case "SEASON_REWARD": return "\uD83C\uDFC6";
+        case "AFFILIATE_FIRST_MATCH": return "\uD83D\uDCB3";
+        default: return "\u2709";
     }
 }
 
@@ -435,6 +477,7 @@ export function clockLabel(iso, nowMs = Date.now()) {
 export function actionLabel(notification) {
     switch (notification && notification.kind) {
         case "CHALLENGE_INVITED": return "ANSWER";
+        case "CLUB_CHALLENGE": return "ANSWER";
         case "YOUR_TURN": return "GO TO MATCH";
         case "SEASON_REWARD": return "RANKS";
         default:
@@ -529,6 +572,7 @@ export default class NotificationsView {
             onNavigate = null,
             wallet = null,
             onWallet = null,
+            friendAction = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -539,6 +583,10 @@ export default class NotificationsView {
         this.onNavigate = onNavigate;
         this.wallet = wallet;
         this.onWallet = onWallet;
+        // ACCEPT/DECLINE on FRIEND_REQUEST rows: real
+        // FriendsClient accept/remove by requester id
+        // (the notification deep-link id).
+        this.friendAction = friendAction;
         this.tab = "all";
         this.selectedId = null;
         this.doc = doc;
@@ -919,7 +967,8 @@ export default class NotificationsView {
         const el = (t, c, x) => this._el(t, c, x);
         const head = el("div", "r");
         head.append(
-            el("span", "h go", "\u2709"),
+            el("span", "h go",
+                kindIcon(notification.kind)),
             el("span", "c f1"));
         head.children[1].append(
             el("span", "h", notification.title || ""),
@@ -950,11 +999,12 @@ export default class NotificationsView {
     _notificationNode(notification) {
         const unread = isUnread(notification);
         const selected = notification.id === this.selectedId;
-        const node = this._el("button",
+        const node = this._el("div",
             "li p3d-notifications__item" +
             (unread ? " un p3d-notifications__item--unread" : "") +
             (selected ? " me" : ""));
-        node.type = "button";
+        node.setAttribute?.("role", "button");
+        node.setAttribute?.("tabindex", "0");
         // Only the known keys are rendered: title, body, kind,
         // createdAt. A payload carrying a hidden point, a
         // balance or any other field renders none of it.
@@ -973,12 +1023,53 @@ export default class NotificationsView {
             this._el("span",
                 "t sm m p3d-notifications__body",
                 notificationBody(notification)));
-        const action = actionLabel(notification);
-        if (action) {
-            mid.appendChild(this._el("span",
-                "tg l p3d-notifications__action", action));
+        const link0 = deepLinkForNotification(notification);
+        if (notification.kind === "FRIEND_REQUEST" &&
+                link0?.id && this.friendAction) {
+            const row = this._el("span",
+                "p3d-notifications__actions");
+            const mk = (label, fn, quiet) => {
+                const b = this._el("button",
+                    "tg l p3d-notifications__action" +
+                    (quiet
+                        ? " p3d-notifications__action--quiet"
+                        : ""), label);
+                b.type = "button";
+                b.addEventListener("click", async (e) => {
+                    e?.stopPropagation?.();
+                    b.disabled = true;
+                    const r = await fn(link0.id)
+                        .catch(() => null);
+                    if (r?.ok) {
+                        b.textContent = label === "ACCEPT"
+                            ? "ACCEPTED" : "DECLINED";
+                        if (isUnread(notification)) {
+                            this.markRead(notification.id);
+                        }
+                    } else {
+                        b.disabled = false;
+                        b.textContent = "TRY AGAIN";
+                    }
+                });
+                return b;
+            };
+            row.append(
+                mk("ACCEPT",
+                    (id) => this.friendAction.accept(id)),
+                mk("DECLINE",
+                    (id) => this.friendAction.remove(id),
+                    true));
+            mid.appendChild(row);
+        } else {
+            const action = actionLabel(notification);
+            if (action) {
+                mid.appendChild(this._el("span",
+                    "tg l p3d-notifications__action",
+                    action));
+            }
         }
-        const icon = this._el("span", "h go", "\u2709");
+        const icon = this._el("span", "h go",
+            kindIcon(notification.kind));
         if (unread) {
             const dot = this._el("span",
                 "p3d-notifications__unread-dot");

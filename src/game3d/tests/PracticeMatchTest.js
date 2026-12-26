@@ -396,7 +396,7 @@ globalThis.document = {
     check("D1 a real match keeps its words",
         hud.rematchBtn.textContent === "REMATCH" && hud.resetBtn.textContent === "RESET" &&
         hud.exitTitleEl.textContent === EXIT_COPY.match.title &&
-        hud.exitGoBtn.textContent === "EXIT & FORFEIT");
+        hud.exitGoBtn.textContent === "LEAVE AND LOSE");
 
     hud.setPracticeMode({ computerSeat: 2, onLeave: () => { leaveCalls += 1; } });
 
@@ -445,7 +445,7 @@ globalThis.document = {
     check("D7 and after practice every word is back for a real match",
         hud.rematchBtn.textContent === "REMATCH" && hud.resetBtn.textContent === "RESET" &&
         hud.exitTitleEl.textContent === EXIT_COPY.match.title &&
-        hud.exitGoBtn.textContent === "EXIT & FORFEIT" &&
+        hud.exitGoBtn.textContent === "LEAVE AND LOSE" &&
         hud.exitGoBtn.classList.contains("p3d-btn--danger") &&
         hud.overWinner.textContent === "RAHIM WINS" &&
         hud.matchTurn.textContent === "OPPONENT'S SHOT");

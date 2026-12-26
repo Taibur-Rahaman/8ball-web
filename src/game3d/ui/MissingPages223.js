@@ -54,6 +54,7 @@ import { slotUrl } from "./branding.js";
 import { countdownText, tierForEntry } from "./MissingScreens.js";
 import { BasePage, ensureStyle }
     from "./missingPages223Shared.js";
+import { protoAvatar } from "./protoPage.js";
 
 /* ------------------------------------------------------------
    Pure logic (tested without a DOM)
@@ -121,6 +122,10 @@ export function incomingModel(challenge, nowMs = Date.now()) {
             challenge.creator?.username || null,
         creatorRating: Number.isInteger(challenge.creatorRating)
             ? challenge.creatorRating : null,
+        creatorAvatar: typeof challenge.creatorAvatar === "string"
+            ? challenge.creatorAvatar
+            : (typeof challenge.creator?.avatar === "string"
+                ? challenge.creator.avatar : null),
         venueName: tier ? tier.name
             : (typeof challenge.tier === "string" &&
                 challenge.tier ? challenge.tier : null),
@@ -156,6 +161,9 @@ export class FirstGameView extends BasePage {
     constructor(options = {}) {
         super(options);
         this.username = null;
+        if (this.element) {
+            this.element.className += " mp-screen-first";
+        }
         if (this.doc) this._render();
     }
 
@@ -209,6 +217,30 @@ export class FirstGameView extends BasePage {
         vs.append(you, this._el("span", "mp-vs", "VS"), cpu);
         this.wrap.appendChild(vs);
 
+        // Step421A1: controls OUTSIDE the table like the
+        // design - left rail (EXIT + spin/fine, landscape),
+        // table centre keeping its rails + aspect, right
+        // rail (free pill + spin portrait / power).
+        const board = this._el("div", "mp-first-board");
+        const leftRail = this._el("div",
+            "mp-first-rail mp-first-rail--left");
+        const exitBtn = this._el("button",
+            "mp-first-exit", "EXIT");
+        exitBtn.type = "button";
+        exitBtn.setAttribute?.("aria-label",
+            "Exit first game");
+        exitBtn.addEventListener("click",
+            () => this.options.onBack?.());
+        const leftDecor = this._el("div",
+            "mp-first-rail mp-first-rail--decor");
+        leftDecor.setAttribute?.("aria-hidden", "true");
+        leftDecor.append(
+            this._el("span", "mp-first-spinball", ""),
+            this._el("span", "mp-first-rail-lab", "SPIN"),
+            this._el("span", "mp-first-fine", ""),
+            this._el("span", "mp-first-rail-lab",
+                "FINE AIM"));
+        leftRail.append(exitBtn, leftDecor);
         const stage = this._el("div", "mp-first-stage");
         const hero = this._img(
             "table-first-shot-portrait",
@@ -218,28 +250,31 @@ export class FirstGameView extends BasePage {
             "table-first-shot-landscape",
             "mp-hero mp-first-hero mp-first-hero--l");
         if (heroL) stage.appendChild(heroL);
-        const rail = this._el("div", "mp-first-rail");
-        rail.setAttribute?.("aria-hidden", "true");
-        rail.append(
-            this._el("span", "mp-first-rail-pill",
-                "PRACTICE FREE"),
-            this._el("span", "mp-first-spinball", ""),
-            this._el("span", "mp-first-rail-lab", "SPIN"),
-            this._el("span",
-                "mp-first-rail-lab mp-first-rail-lab--lime",
-                "POWER"),
-            this._el("span", "mp-first-power", ""),
-            this._el("span", "mp-first-rail-lab",
-                "FINE AIM"));
         stage.append(
             this._el("span", "mp-first-callout " +
                 "mp-first-callout--power",
                 "Pull the power bar down, then let go"),
             this._el("span", "mp-first-callout " +
                 "mp-first-callout--aim",
-                "Drag on the table to aim"),
-            rail);
-        this.wrap.appendChild(stage);
+                "Drag on the table to aim"));
+        const rail = this._el("div",
+            "mp-first-rail mp-first-rail--right");
+        rail.setAttribute?.("aria-hidden", "true");
+        rail.append(
+            this._el("span", "mp-first-rail-pill",
+                "PRACTICE FREE"),
+            this._el("span", "mp-first-spinball", ""),
+            this._el("span",
+                "mp-first-rail-lab mp-first-spin-lab",
+                "SPIN"),
+            this._el("span",
+                "mp-first-rail-lab mp-first-rail-lab--lime",
+                "POWER"),
+            this._el("span", "mp-first-power", ""),
+            this._el("span", "mp-first-rail-lab",
+                "FINE AIM"));
+        board.append(leftRail, stage, rail);
+        this.wrap.appendChild(board);
 
         this.wrap.appendChild(this._el("p",
             "mp-first-note",
@@ -251,12 +286,13 @@ export class FirstGameView extends BasePage {
 
         const actions = this._el("div",
             "mp-actions mp-first-actions");
+        // Step421A1: one SKIP (top row, design) - the
+        // duplicate bottom SKIP button is gone; START is
+        // the single primary action under the table.
         actions.append(
             this._button("Start free practice", "mp-btn--lime",
                 () => this.options.onStart?.(),
-                "Against the MODEL computer \u00b7 EASY first"),
-            this._button("Skip, I know pool", "",
-                () => this.options.onSkip?.()));
+                "Against the MODEL computer \u00b7 EASY first"));
         this.wrap.appendChild(actions);
         this._restoreFocus();
     }
@@ -294,6 +330,8 @@ export class IncomingChallengeView extends BasePage {
             extra.balanceUnits) ? extra.balanceUnits : null;
         this.myRating = Number.isInteger(extra.myRating)
             ? extra.myRating : null;
+        this.myAvatar = typeof extra.myAvatar === "string"
+            ? extra.myAvatar : null;
         this._acting = false;
         this._render();
         this._syncTimer();
@@ -365,27 +403,34 @@ export class IncomingChallengeView extends BasePage {
         this._topbar(Number.isSafeInteger(this.balanceUnits)
             ? formatUsdt(this.balanceUnits, { fixed2: true })
             : null);
+        // Step421B1: no back chip in the design while
+        // DECLINE is offered; keep it when decline is not
+        // available so the page is never a trap.
         this._head(`Challenge · ${venue}`, "Incoming challenge",
-            null);
+            null, { back: !model.canDecline });
 
         const seatsCard = this._card(
             "mp-card--lime mp-incoming-seats");
         const seats = this._el("div", "mp-seats");
         const you = this._el("div", "mp-seat");
         you.append(
-            this._el("span", "mp-seat-ava", "Y"),
+            protoAvatar(this.doc, this.myAvatar || null,
+                "You", 6.4, null,
+                { slot: "avatar-player-you" }),
             this._el("span", null, "You"),
             this._el("span", "mp-seat-sub",
                 this.myRating !== null
-                    ? `Rating ${this.myRating}` : "Rating —"));
+                    ? `Rating ${this.myRating.toLocaleString("en-US")}`
+                    : "Rating —"));
         const them = this._el("div", "mp-seat");
         them.append(
-            this._el("span", "mp-seat-ava",
-                (model.who || "C").slice(0, 1).toUpperCase()),
+            protoAvatar(this.doc, model.creatorAvatar,
+                model.who || "Challenger", 6.4, null,
+                { emblem: "crown" }),
             this._el("span", null, model.who || "Challenger"),
             this._el("span", "mp-seat-sub",
-                model.creatorRating !== null
-                    ? `Rating ${model.creatorRating}`
+                Number.isInteger(model.creatorRating)
+                    ? `Rating ${model.creatorRating.toLocaleString("en-US")}`
                     : "Rating —"));
         seats.append(you, this._el("span", "mp-vs", "VS"), them);
         seatsCard.appendChild(seats);
@@ -399,7 +444,8 @@ export class IncomingChallengeView extends BasePage {
 
         const money = this._card("mp-incoming-money");
         if (model.entryUnits > 0) {
-            const f2 = (u) => formatUsdt(u);
+            // Step421B1: design two-decimal money (1.80).
+            const f2 = (u) => formatUsdt(u, { fixed2: true });
             money.append(
                 this._row("Entry, held when you accept",
                     f2(model.entryUnits)),
@@ -421,8 +467,7 @@ export class IncomingChallengeView extends BasePage {
         // figures only; balance line only when known).
         const trust = this._el("div", "mp-trust");
         const lines = model.entryUnits > 0
-            ? [`${model.who || "Their"} entry is already held. ` +
-               "Declining costs nothing and their stake is refunded.",
+            ? [`${model.who || "Their"}'s entry is already held.`,
                ...(Number.isSafeInteger(this.balanceUnits)
                    ? [`Your balance is ${formatUsdt(
                        this.balanceUnits, { fixed2: true })}.`]
@@ -481,10 +526,12 @@ export class IncomingChallengeView extends BasePage {
    the board's own invite name) carries it, held figure from
    the challenge entry, notified line only for a private
    invite (the server notifies that friend - board contract).
-   No TURN ON notifications button: there is no push /
-   permission flow in this build, so the card says so
-   honestly instead of faking one. Cancel goes through the
-   board's existing cancel path (onCancel handler).
+   Step421P0: TURN ON card requests the browser's real
+   Notification permission (injectable for tests) and
+   shows the real state; copy stays honest that push
+   delivery is not open yet - no fake hear-back promise.
+   Cancel goes through the board's existing cancel path
+   (onCancel handler) / ChallengeClient.cancel in main.
    ------------------------------------------------------------ */
 
 export function waitingModel(challenge, inviteeName = null,
@@ -519,6 +566,20 @@ export function waitingModel(challenge, inviteeName = null,
     };
 }
 
+/**
+ * Real browser-notification permission state for the
+ * TURN ON card: unsupported | granted | denied | default.
+ * Never invents a state the browser did not report.
+ */
+export function notificationState(api) {
+    if (!api || typeof api.requestPermission !== "function" ||
+            typeof api.permission !== "string") {
+        return "unsupported";
+    }
+    return ["granted", "denied", "default"].includes(
+        api.permission) ? api.permission : "unsupported";
+}
+
 export class ChallengeSentView extends BasePage {
 
     /**
@@ -531,7 +592,32 @@ export class ChallengeSentView extends BasePage {
         this.inviteeName = null;
         this._timer = null;
         this._acting = false;
+        this._notifyBusy = false;
         if (this.doc) this._render();
+    }
+
+    _notificationApi() {
+        if (this.options.notificationApi !== undefined) {
+            return this.options.notificationApi;
+        }
+        return typeof globalThis !== "undefined"
+            ? globalThis.Notification : null;
+    }
+
+    async _turnOnNotifications() {
+        const api = this._notificationApi();
+        if (this._notifyBusy ||
+                notificationState(api) !== "default") return;
+        this._notifyBusy = true;
+        this._render();
+        try {
+            await api.requestPermission();
+        } catch {
+            // Permission API refused/threw: state re-read
+            // below stays whatever the browser reports.
+        }
+        this._notifyBusy = false;
+        this._render();
     }
 
     show(challenge, inviteeName = null, extra = {}) {
@@ -633,9 +719,11 @@ export class ChallengeSentView extends BasePage {
         this.wrap.appendChild(hero);
 
         const card = this._card("mp-waiting-card");
-        const check = (title, note) => {
+        const check = (title, note, icon = "✓") => {
             const row = this._el("div", "mp-waiting-row");
-            row.append(this._el("span", "mp-check", "✓"));
+            row.append(this._el("span",
+                icon === "✓" ? "mp-check"
+                    : "mp-check mp-check--clock", icon));
             const words = this._el("span", "mp-waiting-words");
             words.append(this._el("b", null, title),
                 this._el("span", null, note));
@@ -657,16 +745,50 @@ export class ChallengeSentView extends BasePage {
                 "Anyone can accept it from Challenges.");
         }
         check("Waiting for the answer",
-            "The table opens from Challenges when they accept.");
+            "The table opens from Challenges when they accept.",
+            "◷");
         this.wrap.appendChild(card);
 
-        const note = this._card("mp-waiting-note");
-        note.append(
+        const note = this._card(
+            "mp-waiting-note mp-waiting-notify");
+        const notifyState = notificationState(
+            this._notificationApi());
+        const notifyWords = this._el("span",
+            "mp-waiting-notify-words");
+        notifyWords.append(
             this._el("b", null,
-                "Hear back when the app is closed"),
+                "Notifications on this phone"),
             this._el("span", "mp-note",
-                "Notifications are not available in this " +
-                "build yet — check Challenges for the answer."));
+                notifyState === "granted"
+                    ? "Allowed on this phone. Push is not " +
+                      "open yet, so also check Challenges " +
+                      "for the answer."
+                    : notifyState === "denied"
+                    ? "Blocked in your browser settings. " +
+                      "Check Challenges for the answer."
+                    : notifyState === "unsupported"
+                    ? "Notifications are not available " +
+                      "on this phone/browser yet — check " +
+                      "Challenges for the answer."
+                    : "Allow notifications on this phone. " +
+                      "Push is not open yet, so also check " +
+                      "Challenges for the answer."));
+        note.append(this._el("span", "mp-waiting-bell",
+            "\u{1F514}"), notifyWords);
+        if (notifyState === "default" ||
+                notifyState === "granted") {
+            const turnOn = this._button(
+                notifyState === "granted" ? "ON" : "TURN ON",
+                "mp-waiting-turnon",
+                () => this._turnOnNotifications());
+            turnOn.disabled = this._notifyBusy ||
+                notifyState === "granted";
+            turnOn.setAttribute?.("aria-pressed",
+                String(notifyState === "granted"));
+            turnOn.setAttribute?.("data-surface",
+                "waiting-turn-on");
+            note.appendChild(turnOn);
+        }
         this.wrap.appendChild(note);
 
         this.statusEl = this._el("p",
@@ -792,6 +914,12 @@ export class SplashOverlay {
             "Can't reach the table server");
         this.offlineEl.setAttribute?.("role", "alert");
         this.offlineEl.style.display = "none";
+        // Step421F1 design explainer under the heading.
+        this.offlineNoteEl = el("div",
+            "mp-splash__offline-note",
+            "Check your connection. Your balance and " +
+            "any match in play are safe on the server.");
+        this.offlineNoteEl.style.display = "none";
         this.retryEl = el("button", "mp-splash__retry",
             "TRY AGAIN");
         this.retryEl.setAttribute?.("type", "button");
@@ -808,6 +936,7 @@ export class SplashOverlay {
             bar,
             connect,
             this.offlineEl,
+            this.offlineNoteEl,
             this.retryEl,
             el("div", "mp-splash__legal",
                 "18+ only. Real-money play. Set limits " +
@@ -836,6 +965,9 @@ export class SplashOverlay {
         if (this.barEl) this.barEl.style.display = "none";
         if (this.connectEl) this.connectEl.style.display = "none";
         if (this.offlineEl) this.offlineEl.style.display = "";
+        if (this.offlineNoteEl) {
+            this.offlineNoteEl.style.display = "";
+        }
         if (this.retryEl) this.retryEl.style.display = "";
         return true;
     }
@@ -847,6 +979,9 @@ export class SplashOverlay {
         if (this.barEl) this.barEl.style.display = "";
         if (this.connectEl) this.connectEl.style.display = "";
         if (this.offlineEl) this.offlineEl.style.display = "none";
+        if (this.offlineNoteEl) {
+            this.offlineNoteEl.style.display = "none";
+        }
         if (this.retryEl) this.retryEl.style.display = "none";
         return true;
     }

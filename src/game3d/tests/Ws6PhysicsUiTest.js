@@ -514,13 +514,18 @@ section("C. Aim preview: cue ball after contact + pocket");
 
     aim.updateGuides({ x: 0, y: 0, z: 0 });
 
-    check("C11 the pocket ring is drawn on the predicted pocket",
+    check("C11 Step420C: no target ring while aiming by default",
+        aim.pocketRing.visible === false);
+
+    check("C12 the preview flag defaults OFF (Sir issue 7)",
+        POCKET_PREVIEW_DEFAULT === false && aim.pocketPreview === false);
+
+    aim.pocketPreview = true;
+    aim.updateGuides({ x: 0, y: 0, z: 0 });
+    check("C12b one flag still draws it on the predicted pocket",
         aim.pocketRing.visible === true &&
         near(aim.pocketRing.position.x, 2.4) &&
         near(aim.pocketRing.position.z, 0));
-
-    check("C12 the preview flag defaults on (WS6 brief §11)",
-        POCKET_PREVIEW_DEFAULT === true && aim.pocketPreview === true);
 
     aim.pocketPreview = false;
     aim.updateGuides({ x: 0, y: 0, z: 0 });

@@ -5,6 +5,7 @@ import {
     FIXED_TIMESTEP,
     MAX_STEPS_PER_FRAME
 } from "../physics/PhysicsConstants.js";
+import { setBigBallNumbers } from "../balls/BallTextures.js";
 import PoolRack, {
     HEAD_SPOT_Z,
     FOOT_SPOT_Z
@@ -4059,6 +4060,17 @@ export default class GameplayScene {
      * @param {object} [options] { practice }
      * @returns {object} the adopted profile
      */
+    /** Step420B issue 11: Big ball numbers, live re-skin. */
+    setBigBallNumbers(on) {
+        if (setBigBallNumbers(on) && this.rack) {
+            for (const ball of this.rack.balls || []) {
+                if (typeof ball.refreshTexture === "function") {
+                    ball.refreshTexture();
+                }
+            }
+        }
+    }
+
     setVenueStrictness(entryFeeUnits, config, options = {}) {
 
         this.venueProfile = venueRules(

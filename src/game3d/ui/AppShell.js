@@ -541,7 +541,19 @@ export default class AppShell {
         view.setOpponent(
             maskUsername(other.username),
             Number.isInteger(other.rating) ? other.rating : null,
-            mine && Number.isInteger(mine.rating) ? mine.rating : null
+            mine && Number.isInteger(mine.rating) ? mine.rating : null,
+            Number.isInteger(other.level) ? other.level : null,
+            {
+                avatar: typeof other.avatar === "string"
+                    ? other.avatar : null,
+                // Games are from MY seat's perspective as
+                // the server keyed them on my row.
+                games: mine && mine.games ? mine.games : null,
+                myLevel: mine && Number.isInteger(mine.level)
+                    ? mine.level : null,
+                myAvatar: mine && typeof mine.avatar === "string"
+                    ? mine.avatar : null
+            }
         );
 
         return true;

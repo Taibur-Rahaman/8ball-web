@@ -227,6 +227,73 @@ const CSS = `
   .px .p3d-deposit__demoqr { width:132px; height:132px; }
 }
 
+/* Step421D1 (Batch D Deposit/DepositPay P1+P2): compact
+   SOON banner (was pushing content down), design-size
+   amount box, CONTINUE in flow at the foot of the
+   summary column (sticky pinned overlapped the summary
+   rows in landscape), quiet preview link instead of a
+   second big NEXT SCREEN button, DepositPay fits L. */
+.px .p3d-deposit__soon{padding:8px 12px;gap:10px}
+.px .p3d-deposit__soon-h{font-size:16px}
+.px .p3d-deposit__soon-words{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}
+.px .p3d-deposit__soon-words .t{font-size:12px}
+.px .p3d-deposit__amount{min-height:72px}
+.px .p3d-deposit__amount input{font-size:34px;font-weight:800;height:auto;background:transparent;border:0;padding:0}
+.px .p3d-deposit__pinned{position:static;width:100%;min-height:56px;box-shadow:none}
+.px .p3d-deposit__preview-link{align-self:flex-start;min-height:40px;padding:0 2px;background:none;border:0;color:#c6ff5a;font:700 13px/1 "Barlow",sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.px .p3d-deposit__col .p3d-deposit__ghost{min-height:44px}
+.px .p3d-deposit__foot{display:flex;flex-direction:column;gap:8px}
+@media (min-width:700px){.px .p3d-deposit__foot{width:calc(50% - 9px);margin-left:auto}}
+@media (orientation:landscape) and (max-height:560px){
+.px .p3d-deposit{gap:8px}
+.px .p3d-deposit__col{gap:8px}
+.px .p3d-deposit__amount{min-height:56px}
+.px .p3d-deposit__amount input{font-size:28px}
+.px .p3d-deposit__chip{min-height:40px}
+.px .p3d-deposit .p3d-deposit__net{min-height:48px}
+.px .p3d-deposit__pinned{min-height:50px}
+.px .p3d-deposit__demoqr{width:104px;height:104px;font-size:13px}
+.px .p3d-deposit__exact{gap:12px}
+.px .p3d-deposit__exact-amount{font-size:28px}
+.px .p3d-deposit__step{min-height:32px}
+.px .p3d-deposit__mark{width:24px;height:24px}
+.px .p3d-deposit__addr{padding:10px 12px}
+.px .p3d-deposit__soon{padding:8px 12px}
+.px .p3d-deposit__row{min-height:30px;padding:4px 2px}
+.px .p3d-deposit__note{font-size:12px;line-height:1.35}
+.px .p3d-deposit__preview-link{min-height:32px}
+.px .p3d-deposit__col .p3d-deposit__ghost{min-height:40px}
+.px .p3d-deposit__net-sub{font-size:12px}
+}
+/* Step421Loop recheck fix (DepositPay landscape): the
+   foot (back-to-amount link + BACK TO WALLET) sat below
+   the fold and, in the lane rendering, over the balance
+   note / step 4. Compact the columns and put the foot
+   on one row so step 4, the note and both back actions
+   are all in the first fold with no overlap. Money OFF
+   copy untouched. */
+@media (orientation:landscape) and (max-height:560px){
+.px .p3d-deposit{gap:6px}
+.px .p3d-deposit__col{gap:6px}
+.px .p3d-deposit__soon{padding:6px 10px}
+.px .p3d-deposit__demoqr{width:84px;height:84px;
+ font-size:12px;padding:8px}
+.px .p3d-deposit__exact-amount{font-size:24px}
+.px .p3d-deposit__steps{gap:5px}
+.px .p3d-deposit__step{min-height:27px;font-size:13px}
+.px .p3d-deposit__mark{width:22px;height:22px;
+ font-size:11px}
+.px .p3d-deposit__addr{padding:8px 10px}
+.px .p3d-deposit__col .p3d-deposit__ghost{min-height:36px}
+.px .p3d-deposit__note{font-size:11.5px;line-height:1.3;
+ margin:0}
+.px .p3d-deposit__foot:has(> .p3d-deposit__ghost){flex-direction:row;
+ align-items:center;gap:10px;width:100%;margin-left:0}
+.px .p3d-deposit__foot:has(> .p3d-deposit__ghost) .p3d-deposit__preview-link{
+ flex:1 1 auto;min-height:36px;text-align:left}
+.px .p3d-deposit__foot:has(> .p3d-deposit__ghost) .p3d-deposit__ghost{
+ flex:1 1 auto;min-height:38px}
+}
 `;
 
 export function ensureStyle(doc) {
@@ -804,27 +871,33 @@ export default class DepositView {
         });
         cols.append(leftCol, rightCol);
         root.appendChild(this._locked([cols]));
-        // Step340: design CONTINUE pinned 14px above the
-        // bottom; while deposits are OFF it reads SOON and
-        // stays disabled - never a working-looking flow.
+        // Step421D1: CONTINUE sits in flow at the foot of
+        // the summary column (design L right column, P
+        // under the summary) - the sticky pin overlapped
+        // the summary rows in landscape. While deposits
+        // are OFF it reads SOON and stays disabled.
         const pinned = this._designButton(
             "b l w p3d-deposit__primary p3d-deposit__pinned",
             "Continue \u00b7 SOON");
         pinned.setAttribute("data-surface", "deposit-continue-soon");
-        root.appendChild(pinned);
+        const foot = this._el("div", "p3d-deposit__foot");
+        foot.appendChild(pinned);
+        root.appendChild(foot);
 
         // Design preview only: stepping between the two locked
-        // screens is not a payment action.
-        const next = this._el("button", "b q p3d-deposit__ghost",
-            "Next screen: send and track");
+        // screens is not a payment action. Quiet link, not
+        // a second big button (design has none).
+        const next = this._el("button",
+            "p3d-deposit__preview-link",
+            "Preview: send and track \u203a");
         next.type = "button";
         next.setAttribute("data-surface", "design-next");
         next.addEventListener("click", () => {
             this._designStep = 2;
             this.renderDesign();
         });
-        root.appendChild(next);
-        root.appendChild(this._designBack());
+        foot.appendChild(next);
+        foot.appendChild(this._designBack());
     }
 
     _renderDesignSend() {
@@ -910,16 +983,18 @@ export default class DepositView {
             "never marks money as arrived on its own."));
         root.appendChild(this._locked([cols]));
 
-        const prev = this._el("button", "b q p3d-deposit__ghost",
-            "Back to amount and pay with");
+        const prev = this._el("button",
+            "p3d-deposit__preview-link",
+            "\u2039 Back to amount and pay with");
         prev.type = "button";
         prev.setAttribute("data-surface", "design-prev");
         prev.addEventListener("click", () => {
             this._designStep = 1;
             this.renderDesign();
         });
-        root.appendChild(prev);
-        root.appendChild(this._designBack());
+        const foot = this._el("div", "p3d-deposit__foot");
+        foot.append(prev, this._designBack());
+        root.appendChild(foot);
     }
 
     _designBack() {

@@ -3257,7 +3257,28 @@ export default class TournamentService {
      * are named rather than deleted, so a column added by a
      * future migration is not exposed by accident.
      */
-    static toPublic(row) {
+    /**
+     * Step420D issue15: what the winner gets when the
+     * bracket is full - entry x seats, net of the platform
+     * fee at the configured bps. Server-computed; the
+     * client never derives a prize. Null when the fee rate
+     * was not read (callers that cannot read config), so
+     * the client falls back to the pool figure + label.
+     */
+    static winnerGetsUnits(row, feeBps) {
+        if (!row || feeBps === null || feeBps === undefined ||
+                !Number.isFinite(Number(feeBps))) {
+            return null;
+        }
+        const gross = Number(row.entry_fee) *
+            Number(row.max_players);
+        if (!Number.isSafeInteger(gross) || gross < 0) {
+            return null;
+        }
+        return gross - platformFeeUnits(gross, Number(feeBps));
+    }
+
+    static toPublic(row, feeBps = null) {
 
         if (!row) {
             return null;
@@ -3271,6 +3292,8 @@ export default class TournamentService {
             maxPlayers: Number(row.max_players),
             registeredPlayers: Number(row.registered_players),
             prizePoolUnits: Number(row.prize_pool),
+            winnerGetsUnits:
+                TournamentService.winnerGetsUnits(row, feeBps),
             createdAt: row.created_at,
             registrationClosesAt: row.registration_closes_at,
             startedAt: row.started_at,

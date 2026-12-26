@@ -402,6 +402,28 @@ const CSS = `
 .px.b328-chal .p3d-btn.q,.px.b328-chal .p3d-btn.s.l{background:linear-gradient(180deg,#182118 0%,#0E140E 100%);border:1px solid #2F3F2F;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 3px 0 #040604;color:#EEF1E8}
 .px.b328-chal .p3d-btn.s{font-size:15px;letter-spacing:.9px}
 .px.b328-chal .p3d-chal__new{font-weight:800;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:14px}
+/* Step421B1 (FinalChallengesP/L): own 8BALLX/balance
+   header; title no longer reserves the HUD slot; L CTA
+   sits clear above the dock; form submit dark. */
+.px.b328-chal .p3d-chal__topbar{display:flex;align-items:center;gap:10px;min-height:71px;padding:14px 16px 11px;box-sizing:border-box;flex:none}
+.px.b328-chal .p3d-chal__brand{font:italic 800 24px/1.2 var(--fc);color:var(--tx)}
+.px.b328-chal .p3d-chal__brand-x{color:#c6ff5a}
+.px.b328-chal .p3d-chal__bal{display:flex;align-items:center;min-height:46px;padding:0 8px 0 15px;border:1px solid #5a4c16;border-radius:22px;background:#1a1608;color:#f7d250;font:700 15px/1 var(--fb);cursor:pointer}
+.px.b328-chal .p3d-chal__bal::after{content:"+";width:30px;height:30px;margin-left:8px;border:1.5px solid #8a7428;border-radius:50%;display:grid;place-items:center;font-size:18px}
+.px.b328-chal .p3d-chal__bell{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid #283528;border-radius:12px;background:rgba(237,239,232,.04);color:#eef1e8;font-size:20px;cursor:pointer}
+.px.b328-chal .pt{padding-top:6px}
+.px.b328-chal .p3d-chal__form .b.p3d-chal__post{background:linear-gradient(180deg,#182118,#0e140e);color:#eef1e8;border:1px solid #2f3f2f}
+@media (orientation:landscape) and (max-height:560px){
+ .px.b328-chal .p3d-chal__topbar{min-height:54px;padding:4px 14px}
+ .px.b328-chal .p3d-chal__bal{min-height:44px}
+ .px.b328-chal .p3d-chal__bell{width:44px;height:44px}
+ .px.b328-chal .pt{padding-top:2px}
+ .px.b328-chal .p3d-chal__new{bottom:84px;right:16px}
+ .px.b328-chal .pbd{padding-bottom:156px}
+ .px.b328-chal .p3d-chal__new{width:min(320px,38vw);min-height:48px}
+}
+/* Step421B1 loop: portrait CTA clears dock + form. */
+.px.b328-chal .pbd{padding-bottom:150px}
 
 `;
 
@@ -440,8 +462,13 @@ export function timeLeftText(expiresAt, nowMs = Date.now()) {
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
 
-    // Step353 batch3: design expiry format mm:ss left
-    // (was "251m 58s left").
+    // Step421B1: mm:ss under an hour, h:mm:ss over it -
+    // never "251:56".
+    if (minutes >= 60) {
+        return `${Math.floor(minutes / 60)}:` +
+            `${String(minutes % 60).padStart(2, "0")}:` +
+            `${String(seconds).padStart(2, "0")} left`;
+    }
     return `${String(minutes).padStart(2, "0")}:` +
         `${String(seconds).padStart(2, "0")} left`;
 
@@ -457,7 +484,13 @@ export function countdownText(expiresAt, nowMs = Date.now()) {
     }
 
     const totalSeconds = Math.ceil(ms / 1000);
-    return `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:` +
+    const minutes = Math.floor(totalSeconds / 60);
+    if (minutes >= 60) {
+        return `${Math.floor(minutes / 60)}:` +
+            `${String(minutes % 60).padStart(2, "0")}:` +
+            String(totalSeconds % 60).padStart(2, "0");
+    }
+    return `${String(minutes).padStart(2, "0")}:` +
         String(totalSeconds % 60).padStart(2, "0");
 
 }
@@ -661,10 +694,13 @@ export default class ChallengesBoard {
             onMatchReady = null,
             onOpenLounge = null,
             onOpenIncoming = null,
+            onConfirmJoin = null,
             onOpenWaiting = null,
             onEnterMatch = null,
             wallet = null,
             onWallet = null,
+            onNotifications = null,
+            onNewChallenge = null,
             document: doc =
                 (typeof document !== "undefined" ? document : null)
         } = options;
@@ -682,10 +718,13 @@ export default class ChallengesBoard {
         // exactly as before. Handlers it receives are this
         // board's own join/decline - no new money path.
         this.onOpenIncoming = onOpenIncoming;
+        this.onConfirmJoin = onConfirmJoin;
         this.onOpenWaiting = onOpenWaiting;
         this.onEnterMatch = onEnterMatch;
         this.wallet = wallet;
         this.onWallet = onWallet;
+        this.onNotifications = onNotifications;
+        this.onNewChallenge = onNewChallenge;
         this.tab = "open";
         this.typeFilter = "All";
         this.tierFilter = "All tiers";
@@ -785,6 +824,58 @@ export default class ChallengesBoard {
         return pill;
     }
 
+    // Step421B1: the board paints its own design header
+    // (8BALLX + balance pill + bell) instead of relying on
+    // the fixed CurrencyHud overlay - main3d hides that HUD
+    // here so the header never doubles or goes missing.
+    _topbar() {
+        const el = (t, c, x) => this._el(t, c, x);
+        const bar = el("div", "p3d-chal__topbar");
+        const brand = el("span", "p3d-chal__brand");
+        brand.setAttribute?.("aria-hidden", "true");
+        brand.append(el("span", null, "8BALL"),
+            el("span", "p3d-chal__brand-x", "X"));
+        const bal = el(typeof this.onWallet === "function"
+            ? "button" : "span", "p3d-chal__bal");
+        bal.type = "button";
+        bal.setAttribute?.("aria-label", "Wallet");
+        if (typeof this.onWallet === "function") {
+            bal.addEventListener("click",
+                () => this.onWallet());
+        }
+        this.balancePill = bal;
+        this._paintBalance();
+        bar.append(brand, el("span", "f1"), bal);
+        if (typeof this.onNotifications === "function") {
+            const bell = el("button", "p3d-chal__bell",
+                "\u{1F514}");
+            bell.type = "button";
+            bell.setAttribute?.("aria-label", "Notifications");
+            bell.addEventListener("click",
+                () => this.onNotifications());
+            bar.appendChild(bell);
+        }
+        return bar;
+    }
+
+    _paintBalance() {
+        if (!this.balancePill) return;
+        const raw = this.wallet && this.wallet.usdt !== undefined
+            ? String(this.wallet.usdt) : null;
+        this.balancePill.textContent = raw
+            ? (/USDT$/i.test(raw) ? raw : `${raw} USDT`)
+            : "USDT";
+    }
+
+    /** Real balance from main3d's wallet feed. */
+    setBalances(balances = {}) {
+        if (balances && balances.usdt !== undefined) {
+            this.wallet = { ...(this.wallet || {}),
+                usdt: balances.usdt };
+            this._paintBalance();
+        }
+    }
+
     _tabs() {
         const el = (t, c, x) => this._el(t, c, x);
         const tabs = el("div", "tb");
@@ -868,7 +959,7 @@ export default class ChallengesBoard {
         this._tabButtonSets = {};
         head.append(this.backButton,
             el("h1", "h p3d-tour__title", "Challenges"),
-            this._tabs(), el("span", "f1"), this._walletPill());
+            this._tabs(), el("span", "f1"));
         const pst = el("div", "pst");
         pst.appendChild(this._tabs());
 
@@ -900,8 +991,11 @@ export default class ChallengesBoard {
             this.sizeSelect.appendChild(option);
         }
         this.sizeSelect.setAttribute("aria-label", "Bracket size");
+        // Step421B1: one lime CTA on the board (NEW
+        // CHALLENGE); the compose form's submit is the dark
+        // secondary, not a second green promise.
         this.createButton = el("button",
-            "b y p3d-btn", "+ Throw a challenge");
+            "b q p3d-btn p3d-chal__post", "Post this challenge");
         this.createButton.type = "button";
         this.createButton.addEventListener("click", () => {
             this._create();
@@ -969,6 +1063,13 @@ export default class ChallengesBoard {
             "b l p3d-chal__new", "NEW CHALLENGE");
         this.newChallengeButton.type = "button";
         this.newChallengeButton.addEventListener("click", () => {
+            // Step421B1: opens the New Challenge page when
+            // main3d wired it; the inline form stays the
+            // fallback (practice / custom entry).
+            if (typeof this.onNewChallenge === "function" &&
+                    this.onNewChallenge() !== false) {
+                return;
+            }
             this.tab = "open"; this._paintTabs();
             this.throwForm?.scrollIntoView?.(
                 { behavior: "smooth", block: "center" });
@@ -977,7 +1078,7 @@ export default class ChallengesBoard {
         body.append(this.status, this.flowEl,
             this.panes.open, this.panes.mine,
             this.newChallengeButton);
-        this.card.append(head, pst, body);
+        this.card.append(this._topbar(), head, pst, body);
         this.element.appendChild(this.card);
         this._paintTabs();
         this._render();
@@ -1168,12 +1269,23 @@ export default class ChallengesBoard {
             ? "Challenge sent — waiting for your friend."
             : "Challenge thrown — waiting for a player to " +
               "join.") + held);
+        const inviteeName = this._lastInviteName;
         this.pendingInvite = null;
         if (this.friendNote) {
             this.friendNote.textContent = "";
             this.friendNote.style.display = "none";
         }
         await this.refresh();
+        // Step421P0: sent state IS the dedicated Waiting
+        // (CHALLENGE SENT) page, not the board card. A
+        // started/filled challenge stays on the board
+        // (ENTER TABLE path); no handler = board fallback.
+        if (!result.started && result.challenge &&
+                typeof this.onOpenWaiting === "function") {
+            this.onOpenWaiting(result.challenge, inviteeName, {
+                cancel: (x) => this._cancel(x)
+            });
+        }
 
     }
 
@@ -1287,6 +1399,13 @@ export default class ChallengesBoard {
 
         this._setStatus("Rematch thrown — same terms, new challenge.");
         await this.refresh();
+        // Step421P0: rematch sent -> Waiting page too.
+        if (!result.started && result.challenge &&
+                typeof this.onOpenWaiting === "function") {
+            this.onOpenWaiting(result.challenge, null, {
+                cancel: (x) => this._cancel(x)
+            });
+        }
 
     }
 
@@ -1306,11 +1425,12 @@ export default class ChallengesBoard {
         if (!result.ok) {
             this._setStatus(challengeFailureText("cancel", result.reason));
             this._render();
-            return;
+            return result;
         }
 
         this._setStatus("Cancelled — entry fees refunded.");
         await this.refresh();
+        return result;
 
     }
 
@@ -1753,7 +1873,7 @@ export default class ChallengesBoard {
             join.setAttribute?.("aria-label", "Join challenge");
             join.type = "button";
             join.disabled = this._joining.has(challenge.id);
-            join.addEventListener("click", () => this._join(challenge));
+            join.addEventListener("click", () => typeof this.onConfirmJoin === "function" ? this.onConfirmJoin(challenge) : this._join(challenge));
             row.appendChild(join);
             hasButtons = true;
         }
@@ -1844,7 +1964,7 @@ export default class ChallengesBoard {
                 join.type = "button";
                 join.disabled = this._joining.has(king.id);
                 join.addEventListener("click",
-                    () => this._join(king));
+                    () => typeof this.onConfirmJoin === "function" ? this.onConfirmJoin(king) : this._join(king));
                 this.kingEl.appendChild(join);
             }
         } else {

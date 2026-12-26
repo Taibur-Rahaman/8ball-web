@@ -388,10 +388,11 @@ try {
     section("UI BUY - SOON and DEPLOYMENT.md agree");
 
     const cueShop = read("../../src/game3d/ui/CueShop.js");
-    check("U1 cue shop still shows BUY - SOON, disabled, " +
-        "while purchases are not enabled",
+    check("U1 cue shop BUY - SOON opens preview only, " +
+        "sheet confirm disabled while purchases off",
         cueShop.includes("BUY \\u00b7 SOON") &&
-        /button\.disabled = this\.busy \|\| soonBuy/.test(cueShop));
+        cueShop.includes("data-soon-preview") &&
+        /buy\.disabled = this\.busy \|\| previewOnly/.test(cueShop));
     const shopView = read("../../src/game3d/ui/ShopView.js");
     check("U2 board shop still shows BUY - SOON, disabled, " +
         "while deposit rails are closed",

@@ -38,11 +38,20 @@
 // both validate through here so the two can never drift into
 // different vocabularies.
 
-export const ORIENTATIONS = Object.freeze(["portrait", "landscape"]);
+export const ORIENTATIONS = Object.freeze(
+    ["auto", "portrait", "landscape"]);
+
+/** Shot-celebration sizes (Step420B issue 11). */
+export const CELEBRATION_MODES = Object.freeze(
+    ["full", "small", "off"]);
 
 export const PREFERENCE_KEYS = Object.freeze([
     "orientation", "sound", "soundVolume", "haptics",
-    "allowWatch", "leftHanded"
+    "allowWatch", "leftHanded",
+    // Step420B issue 11: the design Settings controls, now
+    // with real backing preferences (were disabled SOON).
+    "bigBallNumbers", "shotCelebrations", "clockTick",
+    "alertChallenges", "alertKnockout"
 ]);
 
 /** Volume a player who never chose gets (percent). */
@@ -53,13 +62,32 @@ export const PREFERENCES_STORAGE_KEY = "arena.preferences";
 
 /** True for a value that is a presentation orientation. */
 export function isOrientation(value) {
-    return value === "portrait" || value === "landscape";
+    return value === "auto" || value === "portrait" ||
+        value === "landscape";
+}
+
+/**
+ * The presentation an orientation choice resolves to in a
+ * viewport of this shape: "auto" follows the phone (the
+ * design default), portrait/landscape force their branch.
+ */
+export function resolvedOrientation(orientation, width, height) {
+    if (orientation === "portrait" ||
+        orientation === "landscape") {
+        return orientation;
+    }
+    return (Number(width) || 0) >= (Number(height) || 0)
+        ? "landscape" : "portrait";
 }
 
 function cleanField(key, value) {
 
     if (key === "orientation") {
         return isOrientation(value) ? value : null;
+    }
+
+    if (key === "shotCelebrations") {
+        return CELEBRATION_MODES.includes(value) ? value : null;
     }
 
     if (key === "soundVolume") {
@@ -201,13 +229,23 @@ export function resolvePreferences(input = {}) {
     const device = input.device || {};
 
     const defaults = {
-        orientation: defaultOrientation(device),
+        // Step420B: design default is Auto (follows the
+        // phone); an explicit earlier choice still wins via
+        // the account/local read order above.
+        orientation: "auto",
         sound: true,
         soundVolume: DEFAULT_SOUND_VOLUME,
         haptics: true,
         allowWatch: true,
         // Step 214 (21/22): mirror the thumb controls.
-        leftHanded: false
+        leftHanded: false,
+        // Step420B design defaults: every design toggle ON,
+        // celebrations Full.
+        bigBallNumbers: true,
+        shotCelebrations: "full",
+        clockTick: true,
+        alertChallenges: true,
+        alertKnockout: true
     };
 
     const effective = {};
@@ -254,7 +292,8 @@ export function presentationLayout(orientation, width, height) {
     const w = Number(width) || 0;
     const h = Number(height) || 0;
     const viewport = w >= h ? "landscape" : "portrait";
-    const forced = isOrientation(orientation)
+    const forced = orientation === "portrait" ||
+            orientation === "landscape"
         ? orientation : viewport;
 
     const mode = forced === viewport

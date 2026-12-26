@@ -351,7 +351,7 @@ section("A. Play is still disabled");
     // reach onPlay - pinned on _goHome itself.
     check("A5d navigation cannot start a match",
         /_goHome\(item\.id\)/.test(lobbyCode) &&
-        /this\.onNavigate\(id\);/.test(lobbyCode) &&
+        /this\.onNavigate\(id, payload\);/.test(lobbyCode) &&
         !/_goHome\(id\) \{[\s\S]{0,600}?onPlay\(/.test(lobbyCode) &&
         !/onNavigate[\s\S]{0,200}onPlay\(/.test(lobbyCode));
 

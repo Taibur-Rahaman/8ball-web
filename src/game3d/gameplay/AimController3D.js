@@ -68,8 +68,11 @@ const GUIDE_Y = BALL_RADIUS;
 // is a DETERMINISTIC aid: the same aim + english always draws
 // the same preview.
 
-/** Pocket preview on unless the owner switches it off (see above). */
-export const POCKET_PREVIEW_DEFAULT = true;
+/** Step420C (Sir issue 7): pocket preview OFF - no target-pocket
+ * ring while aiming/moving the cue. The called pocket itself is
+ * unchanged (shot controller + server); only this aim ring goes.
+ * One flag still switches it back on if Sir ever wants it. */
+export const POCKET_PREVIEW_DEFAULT = false;
 
 /** How far off the pocket's centre line a shot may be and still count as aimed at that pocket. */
 export const POCKET_AIM_TOLERANCE = 0.30;

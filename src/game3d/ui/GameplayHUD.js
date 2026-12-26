@@ -11,6 +11,7 @@ import { GROUP } from "../game/GameState.js";
 
 import { TURN_PHASE, SHOT_CLOCK_WARNING_SECONDS } from "../network/TurnClock.js";
 import { ensureProtoTheme } from "./protoTheme.js";
+import { maskUsername } from "../../../shared/identity/maskUsername.js";
 // Headless DOM stubs may lack dataset; the theme is decoration.
 const ensureProto = (doc) => {
     try {
@@ -352,6 +353,10 @@ const CSS = `
     transition: opacity 260ms ease;
 }
 .p3d-banner--show { opacity: 1; }
+/* Step420B: Small celebrations - quieter banner, no burst. */
+.p3d-banner--small .p3d-banner__title { font-size: 62% !important; }
+.p3d-banner--small .p3d-banner__burst,
+.p3d-banner--small .p3d-banner__bars { display: none; }
 
 .p3d-banner__title {
     font-size: clamp(14px, 1.5vw, 21px);
@@ -648,6 +653,25 @@ const CSS = `
   .p3d-over__again { background:linear-gradient(180deg,
   #d8ff8a,#c6ff5a 45%,#9be22d); color:#0b0f05;
   border-color:#c6ff5a; min-height:52px; }
+/* Step421E1 (Batch E P1): FreeResult landscape card fits
+   420px height - HOME never clipped at the bottom edge. */
+@media (min-width:700px) and (max-height:560px){
+ .px.p3d-hud .p3d-over--free .p3d-over__card{
+  width:min(520px,92vw);max-height:calc(100dvh - 16px);
+  padding:12px 18px;overflow-y:auto}
+ .px.p3d-hud .p3d-over--free .p3d-over__eyebrow{
+  margin-bottom:4px}
+ .px.p3d-hud .p3d-over--free .p3d-over__winner{font-size:34px}
+ .px.p3d-hud .p3d-over--free .p3d-over__reason{
+  margin-top:2px;font-size:13px}
+ .px.p3d-hud .p3d-over--free .p3d-over__rows{margin-top:8px}
+ .px.p3d-hud .p3d-over--free .p3d-over__row{min-height:32px}
+ .px.p3d-hud .p3d-over--free .p3d-over__buttons{
+  gap:7px;margin-top:9px}
+ .px.p3d-hud .p3d-over--free .p3d-over__buttons .p3d-btn,
+ .px.p3d-hud .p3d-over--free .p3d-over__buttons
+  .p3d-over__again{min-height:42px}
+}
 @media (prefers-reduced-motion: reduce) {
   .px.p3d-hud .p3d-exit .p3d-btn,
   .px.p3d-hud .p3d-over--free .p3d-btn { transition:none; } }
@@ -1348,6 +1372,26 @@ const CSS = `
 }
 .px.p3d-hud .p3d-pause__sw { flex: none; }
 .px.p3d-hud .p3d-pause__sw[disabled] { opacity: 0.45; cursor: not-allowed; }
+/* Step421F1 FinalLeave: no settings rows in the exit sheet;
+   landscape is the design two-column sheet (rows left,
+   notes + buttons right) so both buttons stay on screen. */
+.px.p3d-hud .p3d-exit__clock { margin-top:10px;
+  font:600 13px/1.45 "Barlow",system-ui,sans-serif; color:#A3AC9C; }
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-hud .p3d-exit .p3d-over__card{width:min(760px,calc(100vw - 32px));
+  display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+  column-gap:22px;align-items:start;padding:16px 20px}
+ .px.p3d-hud .p3d-exit__title{grid-column:1}
+ .px.p3d-hud .p3d-exit__body{grid-column:1}
+ .px.p3d-hud .p3d-exit__stake{grid-column:1}
+ .px.p3d-hud .p3d-exit__rows{grid-column:1;margin-top:10px}
+ .px.p3d-hud .p3d-exit__row{min-height:36px}
+ .px.p3d-hud .p3d-exit__clock{grid-column:2;grid-row:1;margin-top:2px}
+ .px.p3d-hud .p3d-exit__note{grid-column:2;grid-row:2;margin-top:8px}
+ .px.p3d-hud .p3d-exit .p3d-over__buttons{grid-column:2;grid-row:3/span 3;
+  margin-top:12px;gap:10px}
+ .px.p3d-hud .p3d-exit .p3d-over__buttons .p3d-btn{min-height:48px}
+}
 /* Reconnect card (prototype match-reconnect, banner form: the
    HUD is told a state, not a countdown, so no timer is faked). */
 .px.p3d-hud .p3d-connection {
@@ -1652,7 +1696,7 @@ export const EXIT_COPY = Object.freeze({
         title: "LEAVE THIS MATCH?",
         body: "Leaving now forfeits the match. Your opponent is " +
             "declared the winner and the pot is settled to them.",
-        go: "EXIT & FORFEIT"
+        go: "LEAVE AND LOSE"
     }),
     practice: Object.freeze({
         title: "LEAVE PRACTICE?",
@@ -2037,7 +2081,9 @@ export default class GameplayHUD {
                 typeof model.turnSecondsLeft === "number"
                 ? model.turnSecondsLeft : null;
             const key = [group, numbers.join(","),
-                [...potted].join(","), active, mine, seconds].join("|");
+                [...potted].join(","), active, mine, seconds,
+                model.ballInHand === true,
+                model.foul ? model.foulLabel : ""].join("|");
 
             if (panel.chipsKey === key || !panel.chips) {
                 return;
@@ -2046,7 +2092,18 @@ export default class GameplayHUD {
             panel.chipsKey = key;
 
             const done = numbers.filter((n) => potted.has(n)).length;
-            const who = active ? (mine ? "YOUR SHOT" : "SHOOTING") : "WAITING";
+            // Step421B1 (FinalBallInHand): the placing card
+            // reads BALL IN HAND with the real shot seconds
+            // appended below; the fouling card names the
+            // foul instead of a bare WAITING.
+            const who = active && model.ballInHand
+                ? "BALL IN HAND"
+                : active ? (mine ? "YOUR SHOT" : "SHOOTING")
+                : (model.ballInHand && model.foul &&
+                        model.foulLabel)
+                    ? `FOUL · ${String(model.foulLabel)
+                        .toUpperCase()}`
+                    : "WAITING";
 
             // As the design board writes it: the state, then the
             // count picked out in white, then "/7 POTTED" muted.
@@ -2323,7 +2380,12 @@ export default class GameplayHUD {
         const label = info && info.prizeLabel ? String(info.prizeLabel) : "";
         const amount = info && info.prizeText ? String(info.prizeText) : "";
 
-        this._matchInfo = tag ? { tag } : null;
+        this._matchInfo = tag ? { tag,
+            entryText: info && typeof info.entryText === "string"
+                ? info.entryText : null,
+            opponentGetsText: info &&
+                typeof info.opponentGetsText === "string"
+                ? info.opponentGetsText : null } : null;
         this._watchLabel = info &&
             typeof info.watchLabel === "string" &&
             info.watchLabel.trim()
@@ -2342,6 +2404,7 @@ export default class GameplayHUD {
             : label;
         this.prizeAmount.textContent = amount;
         this.prizeEl.style.display = label && amount ? "" : "none";
+        this._paintExitRows();
 
         // The line's turn part is memoised; force it to redraw.
         if (this._cache) {
@@ -2714,76 +2777,14 @@ export default class GameplayHUD {
             "held for 120 seconds while you come back.");
         card.appendChild(this.exitNoteEl);
 
-        // Prototype match-pause: the clock keeps running, the
-        // three switches, and the rules rows. A switch with no
-        // app callback behind it is disabled, never decorative.
-        card.appendChild(el("div", "p3d-pause__note",
-            "The table keeps running. Your shot clock does " +
-            "not stop while this menu is open."));
-        const pauseRows = el("div", "p3d-pause__rows");
-        const pause = this.pauseOptions || {};
+        // Step421F1: the leave sheet is only the leave
+        // decision (FinalLeave). Sound/music/rules live in
+        // Settings + the table sound button, not here - the
+        // extra rows pushed both buttons off-screen in L.
+        this.exitClockEl = el("div", "p3d-exit__clock",
+            "Your shot clock keeps running while you decide.");
+        card.appendChild(this.exitClockEl);
         this.pauseSwitches = {};
-        for (const [key, name, sub] of [
-            ["sound", "Sound", ""],
-            ["music", "Music", ""],
-            ["longPress", "Long press to shoot",
-                "Stops accidental shots"]
-        ]) {
-            const row = el("div", "p3d-pause__row");
-            const label = el("span", "p3d-pause__label");
-            label.appendChild(el("span", "p3d-pause__name", name));
-            if (sub) {
-                label.appendChild(el("span", "p3d-pause__sub", sub));
-            }
-            const sw = el("button", "sw p3d-pause__sw");
-            sw.type = "button";
-            sw.setAttribute?.("role", "switch");
-            sw.setAttribute?.("aria-label", name);
-            const on = pause[key] === true;
-            sw.classList?.toggle("on", on);
-            sw.setAttribute?.("aria-checked", String(on));
-            const handlerName =
-                "on" + key[0].toUpperCase() + key.slice(1);
-            if (typeof pause[handlerName] !== "function") {
-                sw.disabled = true;
-                sw.setAttribute?.("title",
-                    "Not available in this build");
-            }
-            // Reads pauseOptions live: main3d hands the real
-            // settings prefs in after construction
-            // (setPauseOptions), so the sheet built here must
-            // not capture a stale handler.
-            sw.addEventListener("click", () => {
-                const live = this.pauseOptions || {};
-                const handler = live[handlerName];
-                if (typeof handler !== "function") return;
-                const next = !sw.classList.contains("on");
-                if (handler(next) !== false) {
-                    sw.classList.toggle("on", next);
-                    sw.setAttribute?.(
-                        "aria-checked", String(next));
-                }
-            });
-            this.pauseSwitches[key] = sw;
-            row.append(label, sw);
-            pauseRows.appendChild(row);
-        }
-        for (const [name, value] of [
-            ["Rules", "8-ball, call pocket"],
-            ["Shot clock", null],
-            ["Ball in hand", "Move it freely"]
-        ]) {
-            const row = el("div", "p3d-pause__row");
-            row.appendChild(el("span", "p3d-pause__name", name));
-            const v = el("span", "p3d-pause__value",
-                value || "—");
-            if (value === null) {
-                this.pauseClockEl = v;
-            }
-            row.appendChild(v);
-            pauseRows.appendChild(row);
-        }
-        card.appendChild(pauseRows);
         const buttons = el("div", "p3d-over__buttons");
         const stay = el("button", "p3d-btn p3d-btn--secondary", "KEEP PLAYING");
         stay.type = "button";
@@ -2844,6 +2845,7 @@ export default class GameplayHUD {
             this.exitGoBtn.textContent = copy.go;
             this.exitGoBtn.classList?.toggle("p3d-btn--danger", !on);
         }
+        if (!on) this._paintExitRows();
 
         // Nothing is at stake in practice.
         if (on && this.exitStakeEl) {
@@ -2890,6 +2892,7 @@ export default class GameplayHUD {
             this.exitGoBtn.textContent = copy.go;
             this.exitGoBtn.classList?.toggle("p3d-btn--danger", !this._watching);
         }
+        if (!this._watching) this._paintExitRows();
 
         if (this.exitStayBtn) {
             this.exitStayBtn.textContent = this._watching
@@ -2941,27 +2944,16 @@ export default class GameplayHUD {
      * no preference behind them yet and say so.
      */
     setPauseOptions(options) {
+        // Kept for the app wiring: the leave sheet no longer
+        // carries pause switches (Step421F1), so this only
+        // remembers the prefs object.
         this.pauseOptions = options || null;
-        const pause = this.pauseOptions || {};
-        for (const [key, sw] of
-            Object.entries(this.pauseSwitches || {})) {
-            const handler = pause[
-                "on" + key[0].toUpperCase() + key.slice(1)];
-            const wired = typeof handler === "function";
-            sw.disabled = !wired;
-            if (wired) {
-                sw.removeAttribute?.("title");
-            } else {
-                sw.setAttribute?.("title",
-                    "Not available in this build");
-            }
-            const on = pause[key] === true;
-            sw.classList?.toggle("on", on);
-            sw.setAttribute?.("aria-checked", String(on));
-        }
     }
 
-    /** Step345: design rows for the leave sheet. */
+    /** Step421F1 FinalLeave rows: entry, opponent gets
+     *  (real 1v1 prize from matchInfoFor - pot less fee),
+     *  rating. Amounts only from the server-stated entry;
+     *  nothing is invented when they are unknown. */
     _paintExitRows() {
         if (!this.exitRowsEl) return;
         const real = !this._practice && !this._watching;
@@ -2969,11 +2961,27 @@ export default class GameplayHUD {
         if (this.exitNoteEl) {
             this.exitNoteEl.style.display = real ? "" : "none";
         }
+        if (this.exitClockEl) {
+            this.exitClockEl.style.display = real ? "" : "none";
+        }
         if (!real) return;
-        const rows = [];
+        const info = this._matchInfo || {};
         const stake = this.exitStakeEl
             ? this.exitStakeEl.textContent.trim() : "";
-        if (stake) rows.push(["Your entry", stake]);
+        const entry = info.entryText
+            ? `${info.entryText}, not returned` : stake;
+        const opp = this._exitOpponentName || "";
+        if (this.exitBodyEl) {
+            this.exitBodyEl.textContent = opp
+                ? `Leaving gives the match to ${opp}.`
+                : EXIT_COPY.match.body;
+        }
+        const rows = [];
+        if (entry) rows.push(["Your entry", entry]);
+        if (info.opponentGetsText) {
+            rows.push([opp ? `${opp} gets` : "Opponent gets",
+                info.opponentGetsText]);
+        }
         rows.push(["Your rating", "Drops, as for a loss"]);
         this.exitRowsEl.replaceChildren(...rows.map(
             ([label, value]) => {
@@ -2982,9 +2990,21 @@ export default class GameplayHUD {
                     el("b", null, value));
                 return row;
             }));
-        // The stake now reads as a row, not a loose line.
         if (stake && this.exitStakeEl) {
             this.exitStakeEl.style.display = "none";
+        }
+        // LEAVE AND LOSE <entry> (design); bare words when
+        // the entry is not known - never a guessed amount.
+        if (this.exitGoBtn) {
+            const m = /([\d,]+(?:\.\d+)?)\s*USDT/i
+                .exec(entry || "");
+            const amt = m
+                ? m[1].replace(/\.0+$/, "")
+                    .replace(/(\.\d*?)0+$/, "$1")
+                : null;
+            this.exitGoBtn.textContent = amt
+                ? `LEAVE AND LOSE ${amt} USDT`
+                : EXIT_COPY.match.go;
         }
     }
 
@@ -3146,6 +3166,12 @@ export default class GameplayHUD {
 
     _renderPlayers(model) {
 
+        // Step421F1: who leaving hands the match to (masked
+        // first3+###, as everywhere in-match).
+        this._exitOpponentName = Number.isInteger(model.localSeat)
+            ? maskUsername(model.localSeat === 1
+                ? model.player2Name : model.player1Name)
+            : "";
         const data = [
             {
                 group: model.player1Group,
@@ -3537,9 +3563,23 @@ export default class GameplayHUD {
 
     }
 
+    /** Step420B issue 11: full | small | off celebrations. */
+    setCelebrationMode(mode) {
+        this._celebrationMode =
+            mode === "small" || mode === "off" ? mode : "full";
+    }
+
     _renderBanner(model) {
 
-        const message = buildShotMessage(model);
+        let message = buildShotMessage(model);
+
+        // Off suppresses only the celebration (good pot);
+        // foul / timeout / missed information still shows.
+        if (message && this._celebrationMode === "off" &&
+            message.tone === "good" &&
+            (message.level || 0) >= 1) {
+            message = null;
+        }
 
         // Key on the shot number so the same message on a later
         // shot re-triggers rather than being swallowed.
@@ -3566,7 +3606,10 @@ export default class GameplayHUD {
             this.bannerEl.className =
                 `p3d-banner p3d-banner--show ` +
                 `p3d-banner--${message.tone} ` +
-                `p3d-banner--level${message.level || 0}`;
+                `p3d-banner--level${message.level || 0}` +
+                (this._celebrationMode === "small" &&
+                    message.tone === "good"
+                    ? " p3d-banner--small" : "");
 
         }
 

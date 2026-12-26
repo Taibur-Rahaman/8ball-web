@@ -29,7 +29,8 @@ import { slotUrl, guardBrandImage } from "./branding.js";
 export const PAGE_NAV_ICON_SLOTS = Object.freeze({
     leaderboard: "icon-knockouts-trophy",
     shop: "icon-win-box-chest",
-    play: "avatar-doomsday-8ball",
+    // Step421A1: PLAY carries no art slot - the design
+    // dock icon is the play-triangle SVG (NAV_ICONS.play).
     clubs: "icon-world-chat",
     profile: "avatar-player-you"
 });
@@ -115,7 +116,7 @@ const CSS = `
     .p3d-pagenav {
         left: 50%; right: auto;
         transform: translateX(-50%);
-        width: min(680px, calc(100% - 24px));
+        width: min(860px, calc(100% - 24px));/* Step421A1 design-wide L dock */
         height: 56px;
         padding: 0 10px 4px;
         bottom: calc(8px + env(safe-area-inset-bottom, 0px));

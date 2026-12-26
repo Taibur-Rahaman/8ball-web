@@ -115,12 +115,14 @@ import PreferencesClient from "../network/PreferencesClient.js";
 import {
     applyPresentationClasses,
     attemptOrientationLock,
+    releaseOrientationLock,
     presentationSwitchDeferred,
     readDeviceFacts
 } from "./camera/presentationOrientation.js";
 import {
     normalizePreferences,
     resolvePreferences,
+    resolvedOrientation,
     PREFERENCES_STORAGE_KEY
 } from "../../shared/preferences/preferences.js";
 import SoundEngine, { TABLE_SPRITE_URL, COINS_URL } from "./audio/SoundEngine.js";
@@ -288,6 +290,7 @@ import { matchInfoFor } from "./ui/matchInfo.js";
 
 // The single client-side connection for this page.
 const network = new NetworkManager();
+let pendingPresetHello = null; // Step422 SAY HELLO queue
 
 // Set once the scene exists. Until then a match start is held in
 // pendingMatchId rather than dropped - the server can start the
@@ -972,7 +975,22 @@ function applyEffectivePreferences(options = {}) {
         pool.setQualityMode(effectivePreferences.quality);
     }
 
-    requestOrientation(effectivePreferences.orientation, options);
+    // Step420B: Auto follows the viewport; portrait /
+    // landscape force their branch as before.
+    requestOrientation(resolvedOrientation(
+        effectivePreferences.orientation,
+        window.innerWidth, window.innerHeight), options);
+
+    if (gameplay && gameplay.hud &&
+        typeof gameplay.hud.setCelebrationMode === "function") {
+        gameplay.hud.setCelebrationMode(
+            effectivePreferences.shotCelebrations);
+    }
+    if (gameplay &&
+        typeof gameplay.setBigBallNumbers === "function") {
+        gameplay.setBigBallNumbers(
+            effectivePreferences.bigBallNumbers);
+    }
 
     if (gameSound &&
         gameSound.muted === effectivePreferences.sound) {
@@ -1011,6 +1029,38 @@ function applyEffectivePreferences(options = {}) {
 
     return effectivePreferences;
 
+}
+
+// Step420B: turning the phone in Auto re-resolves the
+// presentation (forced choices ignore resize, as before).
+if (typeof window !== "undefined" &&
+    typeof window.addEventListener === "function") {
+    window.addEventListener("resize", () => {
+        if (effectivePreferences &&
+            effectivePreferences.orientation === "auto") {
+            requestOrientation(resolvedOrientation("auto",
+                window.innerWidth, window.innerHeight));
+        }
+    });
+}
+
+/**
+ * Step420B phone alerts: a browser notification while the
+ * tab is hidden, only with permission the player granted
+ * (asked when an alert toggle is switched on). The in-app
+ * list and badge are unchanged either way.
+ */
+function maybePhoneAlert(title, body) {
+    try {
+        if (typeof document !== "undefined" &&
+            document.hidden &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted") {
+            new Notification(title, { body });
+        }
+    } catch {
+        // Alerts are best-effort; the in-app list carries it.
+    }
 }
 
 // The settings-pop volume slider (ProtoPopups) saves through
@@ -1095,8 +1145,21 @@ function changePreference(patch) {
 
     if (patch && patch.orientation) {
         // Opportunistic device lock; a refusal is fine, the
-        // forced render branch carries the choice.
-        attemptOrientationLock(patch.orientation);
+        // forced render branch carries the choice. Auto
+        // releases any lock so the phone can turn freely.
+        if (patch.orientation === "auto") {
+            releaseOrientationLock();
+        } else {
+            attemptOrientationLock(patch.orientation);
+        }
+    }
+
+    if (patch && (patch.alertChallenges === true ||
+            patch.alertKnockout === true) &&
+        typeof Notification !== "undefined" &&
+        Notification.permission === "default" &&
+        typeof Notification.requestPermission === "function") {
+        Notification.requestPermission().catch(() => {});
     }
 
     if (!AuthClient.accessToken) {
@@ -1638,6 +1701,10 @@ function beginWatching(payload) {
     }
 
     network.matchId = payload.matchId;
+    if (pendingPresetHello && network.socket) {
+        network.socket.emit("pool:chatText", { matchId: network.matchId, text: pendingPresetHello });
+        pendingPresetHello = null;
+    }
     network.matchPlayers = payload.players;
 
     const adapter = gameplay.initializeNetwork(
@@ -1679,11 +1746,15 @@ function beginWatching(payload) {
             tag: "WATCHING", prizeLabel: null, prizeText: null,
             // The watching pill names the table kind the
             // server reported; no venue is in the payload.
-            watchLabel: ({
-                "1V1": "1 on 1", FRIENDS: "Friendly",
-                CHALLENGE: "Challenge",
-                TOURNAMENT: "Knockout"
-            })[payload.mode] || null
+            watchLabel: (() => {
+                const tier = STAKE_TIERS.find((t) =>
+                    t.entryFeeUnits === payload.entryFeeUnits);
+                return tier ? tier.name : ({
+                    "1V1": "1v1", FRIENDS: "Friendly",
+                    CHALLENGE: "Challenge",
+                    TOURNAMENT: "Knockout"
+                })[payload.mode] || null;
+            })()
         });
         // After setMatchInfo, which clears the last match's count.
         // Wave 5: state the delay honestly on the pill -
@@ -2059,6 +2130,24 @@ function bindTerminalReturn() {
     // pre-settlement announce, {matchId, winnerId} with neither
     // flag, is still refused by it and still does nothing here -
     // that announce is not terminal from the server's side.
+    network.socket.on("notification:new", (notification) => {
+        const kind = notification && notification.kind;
+        const challengeKinds = ["CHALLENGE_INVITED",
+            "CHALLENGE_JOINED", "FRIEND_REQUEST",
+            "FRIEND_ACCEPTED", "CLUB_CHALLENGE"];
+        if (challengeKinds.includes(kind) &&
+            (!effectivePreferences ||
+                effectivePreferences.alertChallenges !== false)) {
+            maybePhoneAlert("8BallX",
+                "A challenge or friend request is waiting.");
+        } else if (kind === "CHALLENGE_STARTING" &&
+            (!effectivePreferences ||
+                effectivePreferences.alertKnockout !== false)) {
+            maybePhoneAlert("8BallX",
+                "Your knockout match is ready.");
+        }
+    });
+
     network.socket.on("match:liveMatch", (payload) => {
 
         if (!payload || !payload.matchId) {
@@ -2329,8 +2418,16 @@ function bindTerminalReturn() {
                             WalletClient.getMyWallet()
                                 .catch(() => null),
                             ProfileClient.getYourGame()
+                                .catch(() => null),
+                            // Step421E1: own best shot from
+                            // the server replay summary
+                            // (real shot/score/potted only).
+                            import("../network/Ws5Client.js")
+                                .then((m) => m.default
+                                    .getMyReplays())
                                 .catch(() => null)
-                        ]).then(([wallet, yourGame]) => {
+                        ]).then(([wallet, yourGame,
+                                replays]) => {
                             const g = yourGame &&
                                 yourGame.ok
                                 ? yourGame.yourGame : null;
@@ -2352,7 +2449,23 @@ function bindTerminalReturn() {
                                             g.todayMinutes,
                                         netUnits:
                                             g.todayNetUnits
-                                    } : null
+                                    } : null,
+                                    bestShot: (() => {
+                                        const list = replays &&
+                                            Array.isArray(
+                                                replays.replays)
+                                            ? replays.replays
+                                            : [];
+                                        const hit = list.find(
+                                            (r) => r &&
+                                                String(r.matchId) ===
+                                                String(payload
+                                                    .matchId));
+                                        return hit &&
+                                            hit.bestShot
+                                            ? hit.bestShot
+                                            : null;
+                                    })()
                                 });
                         }).catch(() => {});
                     }
@@ -2642,6 +2755,7 @@ async function startEngine(container) {
         const [
             { default: Pool3D }, { default: GameplayScene },
             { default: ImpactListener }, { default: BallReturn },
+            { default: PocketFlash },
             { default: CueSkin }, { CUE }
         ] =
             await Promise.all([
@@ -2649,6 +2763,7 @@ async function startEngine(container) {
                 import("./gameplay/GameplayScene.js"),
                 import("./audio/ImpactListener.js"),
                 import("./balls/BallReturn.js"),
+                import("./ui/PocketFlash.js"),
                 import("./ui/CueSkin.js"),
                 import("./gameplay/CueController3D.js")
             ]);
@@ -2705,6 +2820,10 @@ async function startEngine(container) {
         // it answers after sign-in.
         if (!effectivePreferences) {
             applyEffectivePreferences({ force: true });
+        } else {
+            // Step420B: hand the fresh HUD/balls the saved
+            // celebrations + big-number choices.
+            applyEffectivePreferences();
         }
 
         gameplay.gameplayCamera.setPresentationOrientation(
@@ -2809,12 +2928,15 @@ async function startEngine(container) {
             // vibration switch drives this same object.
             const haptics = new Haptics();
             gameHaptics = haptics;
-            // No visual on a pot: the ring of light out of the pocket
-            // (ui/PocketFlash.js) was taken off on the owner's call
-            // the same day it went on, 2026-12-07.
+            // Step420C (Sir issue 6, superseding the 2026-12-07
+            // no-ring call): a pot gets a SMALL burst at the pocket
+            // itself (PocketFlash ring 300ms + 12-dot burst 600ms);
+            // the big centre banner is gone for ordinary pots and
+            // kept only for big moments (HudModel level >= 2).
             gameplay.impacts = new ImpactListener({
                 sound: gameSound,
-                haptics
+                haptics,
+                effects: new PocketFlash({ scene: pool.scene })
             });
 
             // Every button in the lobby and the menus: a soft click
@@ -2893,7 +3015,12 @@ async function startEngine(container) {
                 // The shot clock's last five seconds tick
                 // (2026-12-08), on the player's own turn.
                 gameplay.hud.onClockTick = (seconds) => {
-                    if (gameSound) {
+                    // Step420B: Clock tick preference (ON
+                    // by design default) gates the last-5s
+                    // ticks; the 10s warning below stays.
+                    if (gameSound && (!effectivePreferences ||
+                            effectivePreferences.clockTick !==
+                                false)) {
                         gameSound.tick(seconds);
                     }
                 };
@@ -4085,6 +4212,8 @@ async function boot() {
                     await import("./ui/MissingScreensLazy.js");
                 return new PrivateLoungeView({
                     challengeClient: ChallengeClient,
+                    get myAvatar() { return myAvatar; },
+            playerWeeklyClient: ProfileClient,
                     onBack: () => {
                         privateLoungeView.stop();
                         viewState.show(VIEW.CHALLENGES);
@@ -4170,6 +4299,10 @@ async function boot() {
                 const { PracticeView } =
                     await import("./ui/MissingPages223Lazy.js");
                 return new PracticeView({
+                    // Step421A1 top chrome doors, same trust
+                    // destinations Spin/Goals use.
+                    onWallet: trustWallet,
+                    onNotifications: trustNotifications,
                     onBack: () => viewState.show(
                         trustBack[VIEW.PRACTICE] || VIEW.LOBBY),
                     onStart: (levelId) => {
@@ -4201,6 +4334,34 @@ async function boot() {
             onCancel: (challenge) => waitingHandlers &&
                 waitingHandlers.cancel(challenge)
         });
+        // Step421P0: one door into the Waiting page -
+        // board Open, board throw/rematch, and the
+        // NewChallenge SEND all land here. Cancel is the
+        // board's path when handed one, else the existing
+        // ChallengeClient.cancel. Balance is the real
+        // wallet figure or a dash, never invented.
+        const openChallengeSent = (challenge, inviteeName,
+                handlers) => {
+            waitingHandlers = handlers || {
+                cancel: (c) => ChallengeClient.cancel(c.id)
+            };
+            challengeSentView.show(challenge, inviteeName);
+            viewState.show(VIEW.CHALLENGE_SENT);
+            WalletClient.getMyWallet()
+                .then((wallet) => {
+                    if (viewState.getCurrentView() !==
+                            VIEW.CHALLENGE_SENT) return;
+                    challengeSentView.show(
+                        challenge, inviteeName, {
+                            balanceUnits: wallet &&
+                                wallet.ok &&
+                                Number.isSafeInteger(
+                                    wallet.availableBalance)
+                                ? wallet.availableBalance
+                                : null
+                        });
+                }).catch(() => {});
+        };
         incomingChallengeView = new IncomingChallengeView({
             onBack: () => {
                 incomingChallengeView.stop();
@@ -4294,6 +4455,10 @@ async function boot() {
                                 "function") {
                             lobbyView.onNavigate(id);
                         }
+                    },
+                    onPlayer: (entry) => {
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.openProtoPopup("player", entry);
                     }
                 });
             }
@@ -4460,28 +4625,13 @@ async function boot() {
                     // accept/decline are the board's own paths.
                     // Step353 batch3: sent card -> dedicated
                     // Challenge-sent page (FinalWaiting).
-                    onOpenWaiting: (challenge, inviteeName, handlers) => {
-                        waitingHandlers = handlers;
-                        challengeSentView.show(
-                            challenge, inviteeName);
-                        viewState.show(VIEW.CHALLENGE_SENT);
-                        // Step355A: design top-bar balance pill
-                        // gets the real wallet figure, dash
-                        // until it lands (never invented).
-                        WalletClient.getMyWallet()
-                            .then((wallet) => {
-                                if (viewState.getCurrentView() !==
-                                    VIEW.CHALLENGE_SENT) return;
-                                challengeSentView.show(
-                                    challenge, inviteeName, {
-                                        balanceUnits: wallet &&
-                                            wallet.ok &&
-                                            Number.isSafeInteger(
-                                                wallet.availableBalance)
-                                            ? wallet.availableBalance
-                                            : null
-                                    });
-                            }).catch(() => {});
+                    onOpenWaiting: (challenge, inviteeName, handlers) =>
+                        openChallengeSent(challenge,
+                            inviteeName, handlers),
+                    // Step422: challenge-join door.
+                    onConfirmJoin: (challenge) => {
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.openProtoPopup("challenge-join", challenge);
                     },
                     onOpenIncoming: (challenge, handlers) => {
                         incomingHandlers = handlers;
@@ -4502,11 +4652,25 @@ async function boot() {
                                     ? wallet.availableBalance : null,
                                 myRating: prof &&
                                     Number.isInteger(prof.rating)
-                                    ? prof.rating : null
+                                    ? prof.rating : null,
+                                myAvatar: prof &&
+                                    typeof prof.avatar === "string"
+                                    ? prof.avatar : myAvatar
                             });
                         }).catch(() => {});
                     },
                     onBack: () => viewState.show(VIEW.LOBBY),
+                    // Step421B1: NEW CHALLENGE opens the
+                    // New Challenge page (lobby popup).
+                    onNewChallenge: () => {
+                        if (!lobbyView.protoPopups) {
+                            return false;
+                        }
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.protoPopups.open(
+                            "challenge-create");
+                        return true;
+                    },
                     onChallengePosted: () => {
                         chatDrawer.refreshWorld();
                     },
@@ -4605,6 +4769,13 @@ async function boot() {
                             member && member.userId);
                         challengesBoard.refresh();
                     },
+                    onMessageMember: (member) => {
+                        if (!member?.username) return;
+                        viewState.show(VIEW.LOBBY);
+                        chatDrawer.setLobbyVisible(true);
+                        chatDrawer.open("friends");
+                        chatDrawer.openDm(member.username);
+                    },
                     onWatchMember: (member) => {
                         const target = member && {
                             id: member.userId,
@@ -4637,7 +4808,11 @@ async function boot() {
                 ]);
                 return new ReplaysView({
                     ws5Client: Ws5Client,
-                    onBack: () => viewState.show(VIEW.LOBBY)
+                    onBack: () => viewState.show(VIEW.LOBBY),
+                    onPractice: () => {
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.openPractice();
+                    }
                 });
             }
         });
@@ -4675,6 +4850,7 @@ async function boot() {
                     await import("./ui/NotificationsView.js");
                 const view = new NotificationsView({
             notificationClient: NotificationClient,
+            friendAction: FriendsClient,
             onWallet: trustWallet,
             onNotifications: trustNotifications,
             getSocket: () => network.socket,
@@ -4977,17 +5153,60 @@ async function boot() {
             challengesBoard, shopView, walletPanel);
 
         // VENUES (Wave 26 B2): the prototype all-16 page.
-        // Play goes through the lobby's guarded room path
-        // (_protoPlayVenue: same debounce/shortfall rules as
-        // every venue tap); a shortfall lands on the wallet,
-        // whose deposit state is the server's word.
+        // Step420A (issues 1-3): a card tap only selects
+        // the shared venue and returns to Choose refreshed
+        // (PLAY there is the guarded room path); Back
+        // returns to Choose when that is where All Venues
+        // was opened from, selection kept either way.
+        let venuesReturnToChoose = false;
+        let venuesActivityTimer = null;
+        const stopVenuesActivity = () => {
+            if (venuesActivityTimer) {
+                clearInterval(venuesActivityTimer);
+                venuesActivityTimer = null;
+            }
+        };
+        const refreshVenuesActivity = () => {
+            // Real crowd counts, same server feed the lobby
+            // polls; a failure clears to dash, never a
+            // remembered crowd.
+            return LobbyClient.getActivity()
+                .then((r) => {
+                    if (r && r.ok &&
+                            Array.isArray(r.tables)) {
+                        venuesView.setActivity(r.tables);
+                        protoMatchmaking.setActivity(
+                            Number.isInteger(r.online)
+                                ? r.online : null);
+                    } else {
+                        venuesView.setActivity(null);
+                    }
+                }).catch(() => {
+                    venuesView.setActivity(null);
+                });
+        };
         const venuesView = createLazyView({
             viewState, viewName: VIEW.VENUES,
             load: async () => {
                 const { ProtoVenues } =
                     await import("./ui/ProtoVenuesLazy.js");
                 return new ProtoVenues({
-                    onBack: () => viewState.show(VIEW.LOBBY),
+                    activityClient: LobbyClient,
+                    onBack: () => {
+                        stopVenuesActivity();
+                        viewState.show(VIEW.LOBBY);
+                        if (venuesReturnToChoose) {
+                            venuesReturnToChoose = false;
+                            lobbyView.openChooseTable();
+                        }
+                    },
+                    onSelect: (tier, modeSize, index) => {
+                        stopVenuesActivity();
+                        venuesReturnToChoose = false;
+                        viewState.show(VIEW.LOBBY);
+                        lobbyView.openChooseTable(
+                            index, modeSize);
+                    },
                     onNavigate: (id) => {
                         if (typeof lobbyView.onNavigate ===
                                 "function") {
@@ -5004,6 +5223,11 @@ async function boot() {
                             // page; AppShell shows SEARCHING
                             // on join.
                         }
+                    },
+                    onPresetHello: (text) => {
+                        if (network.socket && network.matchId) {
+                            network.socket.emit("pool:chatText", { matchId: network.matchId, text });
+                        } else { pendingPresetHello = text; }
                     },
                     onShortfall: () => {
                         if (typeof lobbyView.onNavigate ===
@@ -5503,6 +5727,11 @@ async function boot() {
         network.onTournamentMatchReady = (data) => {
             tournamentSession.handleMatchReady(data);
             tournamentDetailView.applyChanged(data);
+            if (!effectivePreferences ||
+                effectivePreferences.alertKnockout !== false) {
+                maybePhoneAlert("8BallX",
+                    "Your knockout match is ready.");
+            }
         };
 
         // Round one arrives on tournament:started rather than
@@ -5635,6 +5864,9 @@ async function boot() {
                 }
             },
 
+            // Step421E1: BEST SHOT replay door.
+            onReplay: () => lobbyView.onNavigate("replays"),
+
             // Step353 batch6: Win today-footer LIMITS door.
             onLimits: async () => {
                 viewState.show(VIEW.WALLET);
@@ -5684,6 +5916,9 @@ async function boot() {
         firstGameView.mount(container);
         practiceView.mount(container);
         incomingChallengeView.mount(container);
+        // Step422: CHALLENGE_SENT was registered/routed but
+        // never mounted - blank page. Mount like incoming.
+        challengeSentView.mount(container);
         reconnectOverlay.mount(container);
         leaderboardView.mount(container);
         friendsView.mount(container);
@@ -5746,10 +5981,11 @@ async function boot() {
              * maskUsername is idempotent, so this seat can
              * never show a full opponent name whoever calls it.
              */
-            setOpponent(name, rating = null, myRating = null) {
+            setOpponent(name, rating = null, myRating = null,
+                    level = null, extra = null) {
                 protoMatchmaking.setOpponent(
                     maskUsername(name) || "OPPONENT",
-                    rating, myRating);
+                    rating, myRating, level, extra);
             },
 
             /**
@@ -5889,7 +6125,7 @@ async function boot() {
         // Sidebar navigation. Each screen refetches on entry -
         // a profile is stale the moment a match ends, and a
         // cached one would show a rating the server has moved.
-        lobbyView.onNavigate = (id) => {
+        lobbyView.onNavigate = (id, payload = null) => {
 
             // Wave 24-B home ids. PLAY is home itself; SPECIAL
             // opens the panel on home; CUES / FREE REWARDS land
@@ -5913,25 +6149,30 @@ async function boot() {
                 return;
             }
 
-            if (id === "venues") {
-                venuesView.setMode(lobbyView.currentMode().size);
+            if (id === "venues" ||
+                    id === "venues-from-choose") {
+                venuesReturnToChoose =
+                    id === "venues-from-choose";
+                // Shared selection/mode, visible on entry.
+                venuesView.setMode(
+                    lobbyView.currentMode().size);
+                venuesView.selectTier(
+                    STAKE_TIERS[
+                        lobbyView.activeVenueIndex()]?.id);
                 viewState.show(VIEW.VENUES);
                 refreshHud();
-                // Real crowd counts, same read the lobby
-                // polls; a failure leaves dashes, never a
-                // remembered crowd.
-                LobbyClient.getActivity()
-                    .then((r) => {
-                        if (r && r.ok &&
-                            Array.isArray(r.tables)) {
-                            venuesView.setActivity(r.tables);
-                            protoMatchmaking.setActivity(
-                                Number.isInteger(r.online)
-                                    ? r.online : null);
-                        }
-                    }).catch(() => {});
+                refreshVenuesActivity();
+                stopVenuesActivity();
+                venuesActivityTimer = setInterval(
+                    refreshVenuesActivity, 20_000);
+                if (venuesActivityTimer &&
+                        typeof venuesActivityTimer.unref ===
+                            "function") {
+                    venuesActivityTimer.unref();
+                }
                 return;
             }
+            stopVenuesActivity();
 
             if (id === "shop" || id === "shop-badges") {
                 viewState.show(VIEW.SHOP);
@@ -5989,6 +6230,21 @@ async function boot() {
             if (id === "challenges") {
                 viewState.show(VIEW.CHALLENGES);
                 challengesBoard.refresh();
+                return;
+            }
+
+            // Step421P0: NewChallenge SEND landed here
+            // with the server challenge - Waiting page,
+            // cancel via ChallengeClient (openChallengeSent
+            // default). No payload = honest board fallback.
+            if (id === "challenge-sent") {
+                if (payload && payload.challenge) {
+                    openChallengeSent(payload.challenge,
+                        payload.inviteeName || null, null);
+                } else {
+                    viewState.show(VIEW.CHALLENGES);
+                    challengesBoard.refresh();
+                }
                 return;
             }
 
@@ -6062,6 +6318,7 @@ async function boot() {
                 return;
             }
 
+            if (id === "menu") { pageDrawer.show(); return; }
             if (id === "settings") {
                 viewState.show(VIEW.SETTINGS);
                 applyEffectivePreferences();
@@ -6144,8 +6401,24 @@ async function boot() {
                             { usdt: usdtText });
                         streakGoalsView.setBalances(
                             { usdt: usdtText });
+                        practiceView.setBalances(
+                            { usdt: usdtText });
                         chatDrawer.setBalances(
                             { usdt: usdtText });
+                        // Step421B1: board/bracket own
+                        // header balance pills.
+                        challengesBoard.setBalances(
+                            { usdt: usdtText });
+                        if (tournamentDetailView) {
+                            tournamentDetailView.setBalances(
+                                { usdt: usdtText });
+                        }
+                        // Step420B issue 12: Settings header
+                        // pill shows the real amount + USDT.
+                        if (settingsView) {
+                            settingsView.setBalances(
+                                { usdt: usdtText });
+                        }
                     }
                 }).catch(() => {});
             RewardsClient.me()
@@ -6181,6 +6454,19 @@ async function boot() {
                             uid: prof.id ?? null };
                         currencyHud.setIdentity(identity);
                         lobbyView.setIdentity(identity);
+                        // Step421B1: Search/Vs "you" card -
+                        // real name/avatar/level/rating.
+                        if (typeof protoMatchmaking !==
+                                "undefined" && protoMatchmaking) {
+                            protoMatchmaking.setMe({
+                                username: prof.username,
+                                avatar: prof.avatar || null,
+                                level: prof.level ?? null,
+                                rating: Number.isInteger(
+                                    prof.rating)
+                                    ? prof.rating : null
+                            });
+                        }
                     }
                 }).catch(() => {});
             // Step 203: one probe per session decides whether
@@ -6211,6 +6497,15 @@ async function boot() {
                             r.unreadCount);
                         lobbyView.setNotificationUnread(
                             r.unreadCount);
+                        if (settingsView &&
+                            settingsView.loadedView &&
+                            typeof settingsView.loadedView
+                                .setNotificationUnread ===
+                                "function") {
+                            settingsView.loadedView
+                                .setNotificationUnread(
+                                    r.unreadCount);
+                        }
                     }
                 }).catch(() => {});
             // Wave 25 left league panel, same throttled feed.
@@ -6272,14 +6567,15 @@ async function boot() {
             [VIEW.REPORT_PROBLEM]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.HELP]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.ADD_TO_HOME]: null, // Step341 chrome.json task/no-chrome page, no tab bar
-            [VIEW.CHAT]: "none",
             [VIEW.LOSS_CARE]: null, // Step341 Loss no chrome, no tab bar
             [VIEW.STREAK_GOALS]: "none",
             [VIEW.PRIVATE_LOUNGE]: null, // Step341 chrome.json task/no-chrome page, no tab bar
             [VIEW.BUY_AVATAR]: null, // Step340 overlay, no chrome
             [VIEW.DAILY_SPIN]: "none",
-            [VIEW.FIRST_GAME]: "none",
-            [VIEW.PRACTICE]: null,
+            // Step421A1: FirstShot is a teach surface with
+            // no dock (design); Practice carries the dock.
+            [VIEW.FIRST_GAME]: null,
+            [VIEW.PRACTICE]: "none",
             [VIEW.INCOMING_CHALLENGE]: null, // Step339: chrome.json overlay, no tab bar (DECLINE was under dock)
             [VIEW.CHALLENGE_SENT]: null, // Step353 batch3 FinalWaiting: no tab bar, cancel pinned
             [VIEW.VENUES]: null,
@@ -6370,7 +6666,11 @@ async function boot() {
                 name !== VIEW.CLUBS &&
                 name !== VIEW.ACCOUNT && name !== VIEW.SUPPORT &&
                 name !== VIEW.BLOCKED &&
-                name !== VIEW.TERMS_PRIVACY);
+                name !== VIEW.TERMS_PRIVACY &&
+                // Step421B1: these paint their own
+                // 8BALLX/balance header.
+                name !== VIEW.CHALLENGES &&
+                name !== VIEW.TOURNAMENT_DETAIL);
             if (name !== VIEW.LOGIN && name !== VIEW.MATCH) {
                 refreshHud();
             }

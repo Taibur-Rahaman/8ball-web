@@ -454,6 +454,56 @@ const CSS = `
 .px.p3d-clubs .p3d-clubs__member-card{padding:8px 12px;gap:6px}
 .px.p3d-clubs .ptitle .bk::before{content:"‹";
   font:800 28px/1 system-ui,sans-serif;color:#EEF1E8}
+/* Step421C1 (Batch C): presence dot, message icon button,
+   members/find two-column landscape with right card/search
+   column, sticky FIND ANOTHER/LEAVE footer, compact rows
+   so landscape shows more than 2 members. */
+.px.p3d-clubs .p3d-clubs__dot{flex:none;width:9px;height:9px;
+ border-radius:50%;background:#5A6B52}
+.px.p3d-clubs .p3d-clubs__dot--on{background:#C6FF5A;
+ box-shadow:0 0 6px rgba(198,255,90,.8)}
+.px.p3d-clubs .p3d-clubs__dot--match{background:#F7D250}
+.px.p3d-clubs .p3d-clubs__msg-btn{flex:none;width:40px;height:40px;
+ border-radius:12px;border:1px solid var(--ln);
+ background:rgba(237,239,232,.05);color:var(--tx);
+ font-size:16px;cursor:pointer}
+.px.p3d-clubs .p3d-clubs__members-foot{position:sticky;
+ bottom:8px;z-index:3;padding:8px;border-radius:16px;
+ background:rgba(10,14,10,.94);border:1px solid var(--ln)}
+.px.p3d-clubs .p3d-clubs__members-foot .p3d-btn--leave{
+ color:#FF9B8A;border-color:rgba(255,120,100,.4)}
+.px.p3d-clubs .p3d-clubs__cols{display:flex;
+ flex-direction:column;gap:12px;min-width:0}
+.px.p3d-clubs .p3d-clubs__side{display:flex;
+ flex-direction:column;gap:10px;min-width:0}
+.px.p3d-clubs .p3d-clubs__main{display:flex;
+ flex-direction:column;gap:10px;min-width:0}
+/* Portrait: club card / search first, list, sticky foot. */
+.px.p3d-clubs .p3d-clubs__side{order:-1}
+.px.p3d-clubs .p3d-clubs__cols>.p3d-clubs__members-foot{
+ order:1}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-clubs .p3d-clubs__cols{display:grid;
+  grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);
+  align-items:start;gap:14px}
+ .px.p3d-clubs .p3d-clubs__member-card{padding:5px 10px}
+ .px.p3d-clubs .p3d-clubs__member-row{min-height:44px;
+  padding:3px 0;flex-wrap:nowrap}
+ .px.p3d-clubs .p3d-clubs__item{min-height:48px;padding:6px 10px}
+ .px.p3d-clubs .p3d-clubs__members-head{padding:8px 12px}
+ .px.p3d-clubs .p3d-clubs__side{order:0}
+ .px.p3d-clubs .p3d-clubs__main{grid-row:span 2}
+ .px.p3d-clubs .p3d-clubs__cols>.p3d-clubs__members-foot{
+  grid-column:2}
+ .px.p3d-clubs .p3d-clubs__member-row .nm,
+ .px.p3d-clubs .p3d-clubs__member-row>*{min-width:0}
+ .px.p3d-clubs .p3d-clubs__msg-btn{width:32px;height:32px}
+ .px.p3d-clubs .p3d-clubs__member-act{padding:0 9px;
+  font-size:11px;min-height:34px}
+ .px.p3d-clubs .p3d-clubs__member-row .avw{width:32px;
+  height:32px}
+ .px.p3d-clubs .p3d-clubs__member-row .c{min-width:64px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -733,6 +783,17 @@ export default class ClubsView {
         }
         labelTabPanel(this.bodyEl,
             this.tabButtons?.[this.tab]);
+        // Step421C1: design page titles per tab
+        // (FinalClubMembers / FinalClubFind), not CLUBS
+        // for every tab.
+        if (this.titleEl) {
+            this.titleEl.textContent = {
+                home: "CLUBS", chat: "CLUB CHAT",
+                members: "CLUB MEMBERS",
+                leaderboard: "CLUB LEADERBOARD",
+                find: "FIND A CLUB"
+            }[this.tab] || "CLUBS";
+        }
     }
 
     _popup(title) {
@@ -804,8 +865,9 @@ export default class ClubsView {
         });
         this.tabButtons = {};
         this._tabButtonSets = {};
-        titleRow.append(this.backButton,
-            el("h1", "h p3d-clubs__title", "Clubs"),
+        this.titleEl = el("h1",
+            "h p3d-clubs__title", "CLUBS");
+        titleRow.append(this.backButton, this.titleEl,
             this._tabs());
         head.append(this.topBar.element, titleRow);
         const pst = el("div", "pst");
@@ -883,17 +945,17 @@ export default class ClubsView {
         words.append(
             el("span", "h", entry.name || "Club"),
             el("span", "t sm m",
-                `${entry.members ?? "?"} members \u00b7 ` +
-                `${entry.wins ?? 0} wins \u00b7 ` +
-                `${entry.matches ?? 0} matches`));
+                `${entry.members ?? "?"} of ` +
+                `${entry.capacity ?? 50} members \u00b7 ` +
+                `${entry.weeklyPoints ?? 0} pts this week`));
         card.append(el("span", "h go", "\u265f"), words);
         this.applyBody.append(card,
             el("div", "note",
                 this.myClub
                     ? `You're in ${this.myClub.name}. ` +
-                      "Leave it before joining another club."
+                      "Joining another club leaves this one."
                     : "Joining is instant. One club per player."));
-        this.applyJoinButton.disabled = Boolean(this.myClub);
+        this.applyJoinButton.disabled = false;
         this._showPopup(this.applyPop);
     }
 
@@ -1629,9 +1691,14 @@ export default class ClubsView {
                 el("span", "tg g", `Rank #${rankAt + 1}`));
         }
         words.append(titleRow, el("span", "t sm m",
-            `${this.myClub.memberCount ?? "?"} members \u00b7 ` +
-            `${this.myClub.wins ?? 0} wins \u00b7 ` +
-            `${this.myClub.matches ?? 0} matches`));
+            `${this.myClub.memberCount ?? "?"} of ` +
+            `${this.myClub.capacity ?? 50} members` +
+            (Number.isInteger(this.myClub.onlineCount)
+                ? ` \u00b7 ${this.myClub.onlineCount} online`
+                : "") +
+            (Number.isFinite(this.myClub.weeklyPoints)
+                ? ` \u00b7 ${this.myClub.weeklyPoints} pts this week`
+                : ` \u00b7 ${this.myClub.wins ?? 0} wins`)));
         bar.append(el("span", "h go", "\u265f"), words);
         const role = this._myRole();
         if (role) {
@@ -1670,7 +1737,9 @@ export default class ClubsView {
 
         const bar = this._clubBar(el);
         if (bar && this.tab !== "leaderboard" &&
-                this.tab !== "home") {
+                this.tab !== "home" &&
+                this.tab !== "members" &&
+                this.tab !== "find") {
             this.bodyEl.appendChild(bar);
         }
 
@@ -1818,9 +1887,13 @@ export default class ClubsView {
             : (Array.isArray(club.members)
                 ? club.members.length : 0);
         nameCol.append(name, el("span", "t sm m",
-            `My club · ${count} members · ` +
-            `${club.wins ?? 0} wins · ` +
-            `${club.matches ?? 0} matches`));
+            `My club · ${count} of ` +
+            `${club.capacity ?? 50} members` +
+            (Number.isInteger(club.onlineCount)
+                ? ` · ${club.onlineCount} online` : "") +
+            (Number.isFinite(club.weeklyPoints)
+                ? ` · ${club.weeklyPoints} pts this week`
+                : "")));
         head.append(crest, nameCol);
         const actions = el("div", "r");
         actions.style.gap = ".6em";
@@ -1852,12 +1925,14 @@ export default class ClubsView {
                 clashCountdown(this.league.weekEnd)));
         }
         clash.append(clashHead, el("span", "t sm m",
-            "Weekly club race. Ranked wins by " +
-            "members add points."));
+            "Weekly club race. Club challenge win = " +
+            "100 points, playing = 25."));
         const rows = (Array.isArray(this.leaderboard)
-            ? this.leaderboard : []).slice(0, 3);
+            ? [...this.leaderboard].sort((a, b) =>
+                (b.weeklyPoints || 0) -
+                (a.weeklyPoints || 0)) : []).slice(0, 3);
         const maxWins = Math.max(1,
-            ...rows.map((r) => r.wins || 0));
+            ...rows.map((r) => r.weeklyPoints || 0));
         if (!rows.length) {
             clash.appendChild(el("span", "t sm m",
                 "No club race standings yet."));
@@ -1870,7 +1945,8 @@ export default class ClubsView {
                     `${row.name || "Club"}` +
                     (mine ? " · your club" : "")),
                 el("span", "t",
-                    `${row.wins ?? 0} wins`));
+                    `${(row.weeklyPoints ?? 0)
+                        .toLocaleString("en-US")} pts`));
             const bar = el("div", null);
             bar.style.height = "6px";
             bar.style.background = "#283528";
@@ -1879,7 +1955,7 @@ export default class ClubsView {
             const fill = el("div", null);
             fill.style.height = "100%";
             fill.style.width =
-                `${Math.round(((row.wins || 0) /
+                `${Math.round(((row.weeklyPoints || 0) /
                     maxWins) * 100)}%`;
             fill.style.background = mine
                 ? "#C6FF5A" : "#5A6B52";
@@ -1901,8 +1977,9 @@ export default class ClubsView {
         // wired its callback.
         const membersCard = el("div",
             "cut pad c p3d-clubs__members-card");
-        membersCard.appendChild(
-            el("span", "lb", "Members"));
+        membersCard.appendChild(el("span", "lb",
+            Number.isInteger(club.onlineCount)
+                ? "Members online" : "Members"));
         const members = Array.isArray(club.members)
             ? club.members.slice(0, 5) : [];
         if (!members.length) {
@@ -1911,7 +1988,7 @@ export default class ClubsView {
         }
         for (const member of members) {
             const row = el("div", "r p3d-clubs__member-row");
-            row.style.gap = ".8em";
+            row.style.gap = "8px";
             row.style.alignItems = "center";
             const av = el("span", "cut avw",
                 (member.username || "P")
@@ -1923,24 +2000,35 @@ export default class ClubsView {
             av.style.display = "grid";
             av.style.placeItems = "center";
             const col = el("span", "c f1");
+            const roleWord = member.roleLabel ||
+                ({ owner: "Leader",
+                    co_leader: "Co-Leader",
+                    officer: "Officer",
+                    member: "Member" })[member.role] ||
+                "Member";
             col.append(
                 el("span", "nm",
                     member.username || "Player"),
                 el("span", "t sm m",
-                    member.roleLabel ||
-                    ({ owner: "Owner",
-                        co_leader: "Co-leader",
-                        officer: "Officer",
-                        member: "Member" })[member.role] ||
-                    "Member"));
-            row.append(av, col);
+                    roleWord + (member.presence
+                        ? ` · ${member.presence}` : "")));
+            const dot = el("span",
+                "p3d-clubs__dot" +
+                (member.playing
+                    ? " p3d-clubs__dot--match"
+                    : member.online
+                        ? " p3d-clubs__dot--on" : ""));
+            dot.setAttribute?.("aria-hidden", "true");
+            row.append(av, dot, col);
             const isSelf = member.userId != null &&
                 this.myUserId != null &&
                 String(member.userId) ===
                     String(this.myUserId);
             if (!isSelf && member.username) {
                 if (typeof this.onChallengeMember ===
-                        "function") {
+                        "function" &&
+                        member.presence !== "offline" &&
+                        !member.playing) {
                     const challenge = el("button",
                         "b s l p3d-btn p3d-clubs__member-act",
                         "CHALLENGE");
@@ -1952,7 +2040,7 @@ export default class ClubsView {
                     row.appendChild(challenge);
                 }
                 if (typeof this.onWatchMember ===
-                        "function") {
+                        "function" && member.playing) {
                     const watch = el("button",
                         "b s q p3d-btn p3d-clubs__member-act",
                         "WATCH");
@@ -1962,6 +2050,17 @@ export default class ClubsView {
                     watch.addEventListener("click",
                         () => this.onWatchMember(member));
                     row.appendChild(watch);
+                }
+                if (typeof this.onMessageMember ===
+                        "function") {
+                    const msg = el("button",
+                        "p3d-clubs__msg-btn", "\u2709");
+                    msg.type = "button";
+                    msg.setAttribute?.("aria-label",
+                        `Message ${member.username}`);
+                    msg.addEventListener("click",
+                        () => this.onMessageMember(member));
+                    row.appendChild(msg);
                 }
             }
             membersCard.appendChild(row);
@@ -2061,7 +2160,8 @@ export default class ClubsView {
             : (Array.isArray(club.members)
                 ? club.members.length : null);
         const sub = [count !== null
-            ? `${count} member${count === 1 ? "" : "s"}` : null,
+            ? `${count} of ${club.capacity ?? 50} members`
+            : null,
             Number.isInteger(club.onlineCount)
                 ? `${club.onlineCount} online` : null,
             Number.isFinite(club.weeklyPoints)
@@ -2070,8 +2170,18 @@ export default class ClubsView {
         head.append(
             el("span", "h p3d-clubs__members-club",
                 (club.name || "Your club").toUpperCase()),
-            el("span", "t sm m", sub));
-        this.bodyEl.appendChild(head);
+            el("span", "t sm m", sub),
+            el("span", "t sm m",
+                "Points are this week's: 10 per win."));
+        // Step421C1: landscape list left, club card +
+        // FIND ANOTHER/LEAVE right (FinalClubMembersL);
+        // portrait stacks card, list, sticky footer.
+        const cols = el("div", "p3d-clubs__cols");
+        const main = el("div", "p3d-clubs__main");
+        const side = el("div", "p3d-clubs__side");
+        cols.append(main, side);
+        side.appendChild(head);
+        this.bodyEl.appendChild(cols);
         const myRole = this._myRole();
         const canManage = myRole === "owner" ||
             myRole === "co_leader";
@@ -2103,10 +2213,14 @@ export default class ClubsView {
                 name.slice(0, 1).toUpperCase());
             paintAvatar(av, member.avatar,
                 name.slice(0, 1).toUpperCase());
-            const presence = typeof member.presence ===
-                    "string" && member.presence
-                ? member.presence
-                : (isSelf ? "that\u2019s you" : null);
+            const presence = isSelf ? "that\u2019s you"
+                : (typeof member.presence === "string" &&
+                        member.presence
+                    ? member.presence
+                    : member.playing ? "in a match"
+                    : member.online ? "available"
+                    : member.online === false
+                        ? "offline" : null);
             const col = el("span", "c f1 p3d-clubs__member-col");
             col.append(
                 el("span", "nm p3d-clubs__member-name", name),
@@ -2114,7 +2228,16 @@ export default class ClubsView {
                     (member.roleLabel ||
                         roleNames[member.role] || "Member") +
                     (presence ? ` \u00b7 ${presence}` : "")));
-            row.append(av, col);
+            const dot = el("span",
+                "p3d-clubs__dot" +
+                (member.playing ||
+                        presence === "in a match"
+                    ? " p3d-clubs__dot--match"
+                    : member.online ||
+                            presence === "available"
+                        ? " p3d-clubs__dot--on" : ""));
+            dot.setAttribute?.("aria-hidden", "true");
+            row.append(av, dot, col);
             if (Number.isFinite(member.weeklyPoints)) {
                 row.appendChild(el("span",
                     "p3d-clubs__member-pts",
@@ -2123,7 +2246,8 @@ export default class ClubsView {
             if (!isSelf && member.username &&
                     typeof this.onChallengeMember ===
                         "function" &&
-                    member.presence === "available") {
+                    presence !== "offline" &&
+                    presence !== "in a match") {
                 const challenge = el("button",
                     "b s l p3d-btn p3d-clubs__member-act",
                     "CHALLENGE");
@@ -2135,7 +2259,7 @@ export default class ClubsView {
                 row.appendChild(challenge);
             } else if (!isSelf && member.username &&
                     typeof this.onWatchMember === "function" &&
-                    member.presence === "in a match") {
+                    presence === "in a match") {
                 const watch = el("button",
                     "b s q p3d-btn p3d-clubs__member-act",
                     "WATCH");
@@ -2145,6 +2269,18 @@ export default class ClubsView {
                 watch.addEventListener("click",
                     () => this.onWatchMember(member));
                 row.appendChild(watch);
+            }
+            if (!isSelf && member.username &&
+                    typeof this.onMessageMember ===
+                        "function") {
+                const msg = el("button",
+                    "p3d-clubs__msg-btn", "\u2709");
+                msg.type = "button";
+                msg.setAttribute?.("aria-label",
+                    `Message ${member.username}`);
+                msg.addEventListener("click",
+                    () => this.onMessageMember(member));
+                row.appendChild(msg);
             }
             card.appendChild(row);
             if (canManage && !isSelf &&
@@ -2178,9 +2314,9 @@ export default class ClubsView {
             }
             list.appendChild(card);
         }
-        this.bodyEl.appendChild(list);
+        main.appendChild(list);
         if (count !== null && count > members.length) {
-            this.bodyEl.appendChild(el("div",
+            main.appendChild(el("div",
                 "t sm m p3d-clubs__members-more",
                 `${count - members.length} more member` +
                 `${count - members.length === 1 ? "" : "s"}`));
@@ -2195,12 +2331,13 @@ export default class ClubsView {
             this._tabChosen = true;
             this._render();
         });
-        const leave = el("button", "b s d p3d-btn",
+        const leave = el("button",
+            "b s d p3d-btn p3d-btn--leave",
             "LEAVE CLUB");
         leave.type = "button";
         leave.addEventListener("click", () => this._leaveClub());
         foot.append(find, leave);
-        this.bodyEl.appendChild(foot);
+        cols.appendChild(foot);
         const reqSec = el("div", "sec");
         reqSec.appendChild(el("span", "h", "Join requests"));
         this.bodyEl.appendChild(reqSec);
@@ -2314,21 +2451,32 @@ export default class ClubsView {
     }
 
     _renderFindTab(el) {
+        // Step421C1: landscape list left, search column
+        // right (FinalClubFindL); portrait search first.
+        const cols = el("div", "p3d-clubs__cols");
+        const main = el("div", "p3d-clubs__main");
+        const side = el("div", "p3d-clubs__side");
+        cols.append(main, side);
+        this.bodyEl.appendChild(cols);
         const top = el("div", "r wr");
         const searchRow = el("div", "cin f1 p3d-clubs__row");
         this.searchInput = el("input", "in p3d-clubs__input");
         this.searchInput.type = "text";
-        this.searchInput.placeholder = "Club name or tag";
+        this.searchInput.placeholder =
+            "Search clubs by name";
         this.searchInput.value = this.searchQuery || "";
         this.searchInput.setAttribute?.(
             "aria-label", "Search clubs by name");
         this.searchInput.addEventListener("keydown", (e) => {
             if (e && e.key === "Enter") this._search();
         });
-        const search = el("button", "b l p3d-btn", "SEARCH");
-        search.type = "button";
-        search.addEventListener("click", () => this._search());
-        searchRow.append(this.searchInput, search);
+        // Live search (design has no SEARCH button).
+        this.searchInput.addEventListener("input", () => {
+            clearTimeout(this._searchTimer);
+            this._searchTimer = setTimeout(
+                () => this._search(), 300);
+        });
+        searchRow.append(this.searchInput);
         top.appendChild(searchRow);
         if (!this.myClub) {
             const openCreate = el("button", "b y p3d-btn",
@@ -2341,34 +2489,35 @@ export default class ClubsView {
             });
             top.appendChild(openCreate);
         }
-        this.bodyEl.appendChild(top);
+        side.appendChild(top);
         // Step353 batch7 (FinalClubFindP/L): the you're-in
         // line, FULL state and START YOUR OWN CLUB door.
         if (this.myClub) {
-            this.bodyEl.appendChild(el("div",
+            side.appendChild(el("div",
                 "cut pad p3d-clubs__find-note t sm",
                 `You\u2019re in ${this.myClub.name || "a club"}. ` +
                 "Joining another club leaves this one."));
         }
-        const sec = el("div", "sec p3d-clubs__section",
-            "FIND CLUBS");
-        this.bodyEl.appendChild(sec);
-
-        const list = this.searchResults || this.leaderboard;
+        // Own club never listed in results (design).
+        const list = (this.searchResults ||
+            this.leaderboard).filter((entry) =>
+                !this.myClub ||
+                (entry.clubId || entry.id) !==
+                    this.myClub.id);
         const countRow = el("div", "r sb");
         countRow.appendChild(el("span", "lb",
             this.searchResults
                 ? `${list.length} club(s) found.`
                 : `${list.length} clubs \u00b7 recommended, ` +
                   "best first."));
-        this.bodyEl.appendChild(countRow);
+        main.appendChild(countRow);
         if (!list.length) {
             const emp = el("div", "emp");
             emp.append(el("div", "h", "No clubs found"),
                 el("div", "t m",
-                    "No clubs yet \u2014 create the first " +
-                    "one below."));
-            this.bodyEl.appendChild(emp);
+                    "No other clubs yet \u2014 create " +
+                    "the first one below."));
+            main.appendChild(emp);
         }
         const lst = el("div", "lst");
         for (const entry of list) {
@@ -2381,7 +2530,7 @@ export default class ClubsView {
                 `${entry.name}${mine ? " \u00b7 your club" : ""}`),
                 el("span", "t sm m",
                     `${entry.members ?? entry.memberCount ?? "?"} ` +
-                    `of ${Number.isInteger(entry.capacity) ? entry.capacity : 30} members` +
+                    `of ${Number.isInteger(entry.capacity) ? entry.capacity : 50} members` +
                     (Number.isFinite(entry.weeklyPoints)
                         ? ` \u00b7 ${entry.weeklyPoints} pts this week`
                         : ` \u00b7 ${entry.wins ?? 0} wins`)));
@@ -2389,7 +2538,7 @@ export default class ClubsView {
             const capacity = Number.isInteger(entry.capacity)
                 ? entry.capacity
                 : (Number.isInteger(entry.maxMembers)
-                    ? entry.maxMembers : 30);
+                    ? entry.maxMembers : 50);
             const full = Number.isInteger(entry.members)
                 ? entry.members >= capacity
                 : (Number.isInteger(entry.memberCount) &&
@@ -2397,7 +2546,7 @@ export default class ClubsView {
             if (full && !mine) {
                 row.appendChild(el("span",
                     "p3d-clubs__full", "FULL"));
-            } else if (!this.myClub) {
+            } else if (!mine) {
                 const join = el("button", "b s l p3d-btn",
                     "JOIN");
                 join.type = "button";
@@ -2408,7 +2557,7 @@ export default class ClubsView {
             }
             lst.appendChild(row);
         }
-        this.bodyEl.appendChild(lst);
+        main.appendChild(lst);
         const startOwn = el("button",
             "b q p3d-btn p3d-clubs__find-start",
             "START YOUR OWN CLUB");
@@ -2421,7 +2570,7 @@ export default class ClubsView {
                 : "One club per player. You become its Leader.";
             this._showPopup(this.createPop);
         });
-        this.bodyEl.appendChild(startOwn);
+        side.appendChild(startOwn);
     }
 
     _renderChallenges(el) {

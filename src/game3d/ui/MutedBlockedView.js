@@ -122,7 +122,7 @@ const CSS = `
   border:1px solid #283528;background:rgba(237,239,232,.04);
   color:#EEF1E8;font:800 28px/1 system-ui,sans-serif;cursor:pointer}
 .p3d-mb__title{font:italic 800 28px/1.1 var(--arena-font-display,system-ui,sans-serif);
-  text-transform:none;letter-spacing:0}
+  text-transform:uppercase;letter-spacing:.01em}
 .p3d-mb__body{padding:6px 16px 32px;gap:14px;display:block}
 .p3d-mb__explainer{font-size:13.5px;line-height:1.45;
   color:rgba(237,239,232,.72);max-width:62ch;margin:0 0 16px}
@@ -273,7 +273,7 @@ export default class MutedBlockedView {
         back.addEventListener("click", () => this.close());
         this.closeButton = back;
         titleRow.append(back,
-            this._el("h2", "p3d-mb__title", "Muted & blocked"));
+            this._el("h2", "p3d-mb__title", "MUTED & BLOCKED"));
         head.append(this.topBar.element, titleRow);
         card.appendChild(head);
 
@@ -389,7 +389,7 @@ export default class MutedBlockedView {
         body.replaceChildren();
         body.appendChild(this._el("p", "p3d-mb__explainer",
             "You don\u2019t see messages from muted players, " +
-            "in global or club chat on this device. " +
+            "in global chat, club chat or in a match. " +
             "They aren\u2019t told."));
         if (this.message) {
             body.appendChild(this._el("p",
@@ -408,10 +408,9 @@ export default class MutedBlockedView {
         cols.append(muted, blocked);
         body.appendChild(cols);
         body.appendChild(this._el("p", "p3d-mb__footer",
-            "Muting hides messages on this device only. " +
-            "Blocking hides their chat everywhere on the " +
-            "server; it does not stop matchmaking or " +
-            "challenges. To report someone, tap their " +
+            "Muting hides messages on this device. " +
+            "Blocking hides their chat everywhere on " +
+            "the server. To report someone, tap their " +
             "name in chat."));
     }
 
@@ -524,7 +523,7 @@ export default class MutedBlockedView {
             words.appendChild(this._el("span", "p3d-mb__name", entry.username));
             const when = blockedWhen(entry.blockedAt, this.now());
             words.appendChild(this._el("span", "p3d-mb__sub",
-                `Chat hidden${when ? `, since ${when}` : ""}`));
+                `Chat hidden everywhere${when ? ` \u00b7 since ${when}` : ""}`));
             row.appendChild(words);
             const unblock = this._el("button", "p3d-mb__action", "Unblock");
             unblock.type = "button";

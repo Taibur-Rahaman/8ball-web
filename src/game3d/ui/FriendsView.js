@@ -468,6 +468,12 @@ const CSS = `
 .px.p3d-friends .p3d-friends__act{border-radius:11px}
 .px.p3d-friends .p3d-friends__invite{border-radius:18px;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
+/* Step421C1: invite field always present (honest loading/
+   unavailable state, never a fake link); FOR USDT split is
+   money-OFF disabled; copy feedback in the button. */
+.px.p3d-friends .p3d-friends__invite-link:disabled{opacity:.65}
+.px.p3d-friends .p3d-friends__copy:disabled{opacity:.45;cursor:default}
+.px.p3d-friends .p3d-friends__split-usdt:disabled{opacity:.55;cursor:default}
 .px.p3d-friends .p3d-friends__row{
  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.42)}
 .px.p3d-friends .ptitle>.h{color:#EEF1E8}
@@ -1250,17 +1256,22 @@ export default class FriendsView {
         inviteWords.append(
             el("span", "lb", "Invite a friend"),
             el("span", "t sm m",
-                "Share your invite link \u2014 joins count for you."));
+                "Your link brings friends straight into the app \u2014 joins count for you."));
         invite.appendChild(inviteWords);
         const linkRow = el("div",
             "p3d-friends__invite-linkrow");
-        if (this.inviteLink) {
+        {
             const field = el("input",
                 "p3d-friends__invite-link");
             field.type = "text";
             field.readOnly = true;
-            field.value = this.inviteLink.replace(
-                /^https?:\/\//, "");
+            field.disabled = !this.inviteLink;
+            field.value = this.inviteLink
+                ? this.inviteLink.replace(
+                    /^https?:\/\//, "")
+                : (this.state === "ready"
+                    ? "Invite link unavailable"
+                    : "Loading your invite link\u2026");
             field.setAttribute?.("aria-label",
                 "Your invite link");
             field.addEventListener("click", () => {
@@ -1272,11 +1283,13 @@ export default class FriendsView {
             const copy = el("button",
                 "p3d-friends__copy", "\u29C9");
             copy.type = "button";
+            copy.disabled = !this.inviteLink;
             copy.setAttribute?.("aria-label", "Copy link");
             copy.addEventListener("click", async () => {
                 try {
                     await navigator.clipboard.writeText(
                         this.inviteLink);
+                    copy.textContent = "\u2713";
                     this._status("Invite link copied.",
                         "good");
                 } catch {
@@ -1349,7 +1362,11 @@ export default class FriendsView {
             const canChallenge =
                 typeof this.onChallenge === "function";
             const expanded = canChallenge &&
-                this._expandedId === f.id;
+                (this._expandedId === f.id ||
+                 (this._expandedId === null &&
+                  f.online === true &&
+                  ordered.find((x) => x.online)?.id ===
+                      f.id));
             colFriends.appendChild(this._row(f, {
                 online: f.online === true,
                 sub: (f.online
@@ -1360,7 +1377,7 @@ export default class FriendsView {
                 actions: canChallenge
                     ? [this._button("CHALLENGE", () => {
                         this._expandedId = expanded
-                            ? null : f.id;
+                            ? "__none__" : f.id;
                         this._renderBody();
                     })]
                     : [
@@ -1375,8 +1392,8 @@ export default class FriendsView {
             if (expanded) {
                 // FRIENDLY = private PRACTICE challenge
                 // (free, unranked - real server category);
-                // FOR USDT = private DUEL compose, entry
-                // picked there. Nothing posts from here.
+                // FOR USDT is money-OFF disabled (SOON).
+                // Nothing posts from here.
                 const split = el("div",
                     "p3d-friends__split");
                 const friendly = el("button",
@@ -1395,10 +1412,14 @@ export default class FriendsView {
                 usdt.type = "button";
                 usdt.append(
                     el("span", null, "FOR USDT"),
-                    el("small", null, "pick a table"));
-                usdt.addEventListener("click", () =>
-                    this.onChallenge(f,
-                        { category: "DUEL" }));
+                    el("small", null, "USDT \u00b7 SOON"));
+                // Money OFF: no USDT challenge can be
+                // composed or charged, so the button is
+                // honestly disabled - FRIENDLY is the
+                // playable path.
+                usdt.disabled = true;
+                usdt.setAttribute?.("aria-disabled",
+                    "true");
                 split.append(friendly, usdt);
                 colFriends.appendChild(split);
                 const quiet = el("div",

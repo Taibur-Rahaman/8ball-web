@@ -295,7 +295,11 @@ section("E. the warning is answered, not silenced");
     check("E7 design-b64 sources are excluded from dist",
         /name: "exclude-design-b64-from-dist"/.test(viteSrc) &&
         /excludeDesignB64FromDist\(\)/.test(viteSrc) &&
-        /join\(outDir, "assets", "design-b64"\)/.test(viteSrc) &&
+        // Step417: plugin loops the b64 source dirs
+        // (design + icons + social), same fail-loud removal.
+        /\["assets", "design-b64"\]/.test(viteSrc) &&
+        /\["icons-b64"\], \["social-b64"\]/.test(viteSrc) &&
+        /join\(outDir, \.\.\.rel\)/.test(viteSrc) &&
         /rmSync\(target, \{ recursive: true, force: true \}\)/
             .test(viteSrc) &&
         /still exists after removal/.test(viteSrc),
@@ -409,7 +413,12 @@ section("H. notifications + settings stay lazy (Step 257)");
         /settingsView\.setPreferences\(/.test(mainSrc) &&
         /settingsView\.setStatus\(/.test(mainSrc) &&
         /settingsView\.preload\(\)/.test(mainSrc) &&
-        !/settingsView\.loadedView/.test(mainSrc));
+        // Step422 connections: the one loadedView touch is
+        // the guarded unread-badge push (3 mentions: guard,
+        // typeof, call); state still goes via delegates.
+        (mainSrc.match(/settingsView\.loadedView/g) || [])
+            .length === 3 &&
+        /settingsView\.loadedView\s*\n?\s*\.setNotificationUnread\(/.test(mainSrc));
 
     check("H5 unread callback assigned in the load closure",
         /view\.onUnreadCount = \(count\)/.test(mainSrc) &&
@@ -906,9 +915,12 @@ section("Q. ProtoPopups bodies lazy behind eager shell (Step 275)");
     const fakeScreens = {
         protoPopupScreens: {
             _load() {},
-            _scr_gift() {
+            // Step422: gift/buy-coins left the registry
+            // (coins-gated, no door); "event" is a live
+            // registered screen, same lazy-body contract.
+            _scr_event() {
                 return { body: this.el("div", null,
-                    "gift-body") };
+                    "event-body") };
             }
         },
         protoPopupClients: {}
@@ -924,11 +936,11 @@ section("Q. ProtoPopups bodies lazy behind eager shell (Step 275)");
             new Promise((r) => { release = r; })
     });
     hanging.mount(makeDocument().createElement("div"));
-    const layer = hanging.open("gift");
+    const layer = hanging.open("event");
     check("Q5 open before load: layer + isOpen sync, loading",
-        Boolean(layer) && hanging.isOpen("gift") &&
+        Boolean(layer) && hanging.isOpen("event") &&
         allText(hanging.element).includes("Loading") &&
-        !allText(hanging.element).includes("gift-body"));
+        !allText(hanging.element).includes("event-body"));
     hanging.toast("still here");
     check("Q6 toast works before load",
         allText(hanging.element).includes("still here"));
@@ -937,8 +949,8 @@ section("Q. ProtoPopups bodies lazy behind eager shell (Step 275)");
     release(fakeScreens);
     await hanging.preload();
     check("Q7 closed-before-load entry not resurrected",
-        !hanging.isOpen("gift") &&
-        !allText(hanging.element).includes("gift-body"));
+        !hanging.isOpen("event") &&
+        !allText(hanging.element).includes("event-body"));
 
     // Fail: honest body, Close live, next open retries.
     let attempts = 0;
@@ -951,17 +963,17 @@ section("Q. ProtoPopups bodies lazy behind eager shell (Step 275)");
             return fakeScreens;
         }
     });
-    flaky.open("gift");
+    flaky.open("event");
     await flaky.preload();
     check("Q8 failed chunk: not-available body, still open",
-        flaky.isOpen("gift") &&
+        flaky.isOpen("event") &&
         allText(flaky.element).includes("could not load"));
     flaky.back();
-    flaky.open("gift");
+    flaky.open("event");
     await flaky.preload();
     check("Q9 retry on next open renders the body",
         attempts === 2 &&
-        allText(flaky.element).includes("gift-body"));
+        allText(flaky.element).includes("event-body"));
 
     // Real module: preload then sync render as eager.
     const real = new ProtoPopups({
@@ -970,8 +982,9 @@ section("Q. ProtoPopups bodies lazy behind eager shell (Step 275)");
     });
     check("Q10 real bodies preload + render",
         await real.preload() === true &&
-        Boolean(real.open("gift")) &&
-        allText(real.element).includes("Gifts are off"));
+        Boolean(real.open("event")) &&
+        allText(real.element).includes(
+            "No event is listed right now."));
 }
 
 

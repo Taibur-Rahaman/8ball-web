@@ -138,6 +138,21 @@ export class DailySpinView extends BasePage {
         this._head(null, "Daily spin",
             "Season XP and cosmetics. Never USDT, " +
             "never a purchase.");
+        // Step421A1: design (i) info button on the title
+        // row, wired to the real Fair-play page (odds are
+        // printed there when they exist - none invented).
+        if (typeof this.options.onFairPlay === "function" &&
+                this.backButton && this.backButton.parentNode) {
+            const info = this._el("button", "mp-info-btn", "i");
+            info.type = "button";
+            info.setAttribute?.("aria-label",
+                "Spin info and fair play");
+            info.setAttribute?.("data-focus-key",
+                "Spin info");
+            info.addEventListener("click",
+                () => this.options.onFairPlay());
+            this.backButton.parentNode.appendChild(info);
+        }
 
         const grid = this._el("div", "mp-grid mp-grid--spin");
 
@@ -250,7 +265,25 @@ export class PracticeView extends BasePage {
     constructor(options = {}) {
         super(options);
         this.levelId = practiceModel().selected;
+        this.balanceText = null;
+        if (this.element) {
+            this.element.className += " mp-screen-practice";
+        }
         if (this.doc) this._render();
+    }
+
+    /** Step421A1: shell balance feed (refreshHud), like
+        Spin/Goals; server figure text only. */
+    setBalances(balances = {}) {
+        const usdt = balances && balances.usdt;
+        if (typeof usdt === "string" && usdt) {
+            const clean = usdt.replace(/^—\s*/, "");
+            this.balanceText = !clean || clean === "USDT"
+                ? null
+                : /USDT\s*$/i.test(clean)
+                    ? clean : `${clean} USDT`;
+            this._render();
+        }
     }
 
     show() {
@@ -296,7 +329,14 @@ export class PracticeView extends BasePage {
         const model = practiceModel(this.levelId);
         this.levelId = model.selected;
 
-        this._head(null, "Practice", null);
+        // Step421A1: design top chrome (logo + balance
+        // pill + bell) - shown in landscape, where the
+        // board carries it; portrait keeps back+title.
+        this._topbar(this.balanceText,
+            { onWallet: this.options.onWallet,
+                onNotifications:
+                    this.options.onNotifications });
+        this._head(null, "PRACTICE", null);
 
         const grid = this._el("div",
             "mp-grid mp-grid--practice");
@@ -388,7 +428,9 @@ export class PracticeView extends BasePage {
         const coachBtn = this._button(
             "Coach and drills", "mp-practice-coach",
             () => this.options.onCoach?.());
-        side.append(onlineBtn, startBtn, coachBtn);
+        // Step421A1: START is the primary action (design
+        // order); online/coach follow, none sticky-overlap.
+        side.append(startBtn, onlineBtn, coachBtn);
         grid.appendChild(side);
 
         this.wrap.appendChild(grid);

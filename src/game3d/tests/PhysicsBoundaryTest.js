@@ -327,8 +327,15 @@ const EXPECTED = Object.freeze({
     // sensor, POCKET_RADIUS and every physics constant are
     // unchanged: PHYSICS-CONST and COLLIDER below are the same
     // values as before this re-baseline.
+    // Re-baselined 26 Dec 2026 (Step423 merge): Step420C
+    // (Sir issues 7/10) touched two text-scope files only -
+    // AimController3D POCKET_PREVIEW_DEFAULT true->false (no
+    // target-pocket ring; called pocket/server unchanged) and
+    // CueController3D LENGTH 4.2->3.5 / pullback 0.95->0.65 /
+    // butt fade (cue cut-off). Presentation/input only:
+    // PHYSICS-CONST and COLLIDER below are unchanged.
     physicsText:
-        "d3fb02b9ac8dbdb1644eaf60943545e2b88246ddf77f9594cfcede86bc47f2b4",
+        "1024e9026c5f00064880810d54030e07556b9a8a391f746e17fc07c417ac0703",
     physicsConstants:
         "1ec3ef3fa2e7791b74b45fbdf40c2d77cadf3733f1816fc84f6270ec8c913539",
     collider:

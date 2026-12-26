@@ -97,8 +97,9 @@ section("B. read order: account, then local, then default");
     const resolved = resolvePreferences({
         device: { touch: true, width: 390, height: 844 }
     });
-    check("B5 brand-new phone player: portrait, all on",
-        resolved.orientation === "portrait" &&
+    // Step420B issue 11: design default Auto (follows phone).
+    check("B5 brand-new phone player: Auto, all on",
+        resolved.orientation === "auto" &&
         resolved.sound === true && resolved.haptics === true &&
         resolved.allowWatch === true);
 }
@@ -113,8 +114,12 @@ check("C1 unknown keys dropped, bad values null",
         allowWatch: false, balance: 999
     })) === JSON.stringify({
         orientation: null, sound: null, soundVolume: null,
-        // leftHanded added Step214 missing-screens
-        haptics: null, allowWatch: false, leftHanded: null
+        // leftHanded added Step214 missing-screens;
+        // Step420B design Settings keys follow.
+        haptics: null, allowWatch: false, leftHanded: null,
+        bigBallNumbers: null, shotCelebrations: null,
+        clockTick: null, alertChallenges: null,
+        alertKnockout: null
     }));
 check("C2 non-object normalises to all null",
     normalizePreferences("portrait").orientation === null);
@@ -234,8 +239,8 @@ section("F. safe area letterbox rules");
     // - the board sits between the FinalMatch HUD rows. All four
     // sides pinned (was top+right only).
     check("F5 pillarbox uses the portrait insets",
-        pillarbox.top === 187 && pillarbox.right === 76 &&
-        pillarbox.bottom === 97 && pillarbox.left === 10,
+        pillarbox.top === 118 && pillarbox.right === 24 &&
+        pillarbox.bottom === 74 && pillarbox.left === 8,
         JSON.stringify(pillarbox));
     check("F6 pillarbox centres the column",
         pillarbox.alignX === 0.5);

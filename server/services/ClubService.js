@@ -159,6 +159,12 @@ const ROLE_RANK = Object.freeze(
 export const CLUB_GIFT_COINS = 50;
 /** Hours between gift requests by one player. */
 export const CLUB_GIFT_COOLDOWN_HOURS = 4;
+/** Member weekly points: 10 per finished-match win this
+ *  week (Mon UTC, clubWeekStart). Computed from the matches
+ *  table at read time - never stored, never invented; the
+ *  Clubs UI states the rule beside the numbers. */
+export const CLUB_MEMBER_WEEKLY_POINTS_PER_WIN = 10;
+
 /** Weekly league points: winner / loser of a club challenge. */
 export const CLUB_LEAGUE_POINTS = Object.freeze(
     { win: 100, played: 25 });
@@ -407,12 +413,19 @@ function publicClubRow(row, memberRows) {
         name: row.name,
         ownerId: row.owner_id,
         memberCount: memberRows.length,
+        capacity: CLUB_MAX_MEMBERS,
+        weeklyPoints: Number.isFinite(row.weekly_points)
+            ? row.weekly_points : 0,
         members: memberRows.map((m) => ({
             userId: m.user_id,
             username: m.username || null,
             role: m.role,
             roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
-            joinedAt: m.joined_at
+            joinedAt: m.joined_at,
+            weeklyPoints:
+                CLUB_MEMBER_WEEKLY_POINTS_PER_WIN *
+                (Number.isInteger(m.week_wins)
+                    ? m.week_wins : 0)
         })),
         wins: row.wins,
         matches: row.matches,
@@ -444,12 +457,17 @@ function publicClub(club) {
         name: club.name,
         ownerId: club.ownerId,
         memberCount: club.members.size,
+        capacity: CLUB_MAX_MEMBERS,
+        // In-memory store records no matches or league
+        // points, so the honest weekly figures are 0.
+        weeklyPoints: 0,
         members: [...club.members.entries()].map(([userId, m]) => ({
             userId,
             username: m.username || null,
             role: m.role,
             roleLabel: CLUB_ROLE_LABELS[m.role] || "Member",
-            joinedAt: m.joinedAt
+            joinedAt: m.joinedAt,
+            weeklyPoints: 0
         })),
         wins: club.wins,
         matches: club.matches,
@@ -564,22 +582,33 @@ export default class ClubService {
     async _fetchClub(db, clubId) {
 
         const { rows } = await db.query(
-            `SELECT id, name, owner_id, wins, matches, created_at
-               FROM clubs WHERE id = $1`,
-            [clubId]);
+            `SELECT c.id, c.name, c.owner_id, c.wins,
+                    c.matches, c.created_at,
+                    COALESCE(p.points, 0)::int
+                        AS weekly_points
+               FROM clubs c
+               LEFT JOIN club_weekly_points p
+                 ON p.club_id = c.id AND p.week_start = $2
+              WHERE c.id = $1`,
+            [clubId, clubWeekStart()]);
 
         if (!rows.length) {
             return null;
         }
 
         const members = await db.query(
-            `SELECT m.user_id, m.role, m.joined_at, u.username
+            `SELECT m.user_id, m.role, m.joined_at, u.username,
+                    (SELECT count(*)::int FROM matches mt
+                      WHERE mt.winner_id = m.user_id
+                        AND mt.status = 'FINISHED'
+                        AND mt.finished_at >= $2::date)
+                        AS week_wins
                FROM club_members m
                LEFT JOIN users u ON u.id = m.user_id
               WHERE m.club_id = $1
               ORDER BY (m.role = 'owner') DESC,
                        m.joined_at ASC, m.user_id ASC`,
-            [clubId]);
+            [clubId, clubWeekStart()]);
 
         return publicClubRow(rows[0], members.rows);
 
@@ -705,8 +734,23 @@ export default class ClubService {
                     return { ok: false, error: "CLUB_NOT_FOUND" };
                 }
 
-                if (await this._membershipOf(db, userId)) {
+                const currentId =
+                    await this._membershipOf(db, userId);
+                if (currentId === clubId) {
                     return { ok: false, error: "ALREADY_IN_CLUB" };
+                }
+                if (currentId) {
+                    // Joining another club leaves this one
+                    // (FinalClubFind) - except its owner, who
+                    // cannot leave (same rule as leaveClub).
+                    const cur = await db.query(
+                        `SELECT owner_id FROM clubs
+                          WHERE id = $1`, [currentId]);
+                    if (cur.rows.length &&
+                            cur.rows[0].owner_id === userId) {
+                        return { ok: false,
+                            error: "OWNER_CANNOT_LEAVE" };
+                    }
                 }
 
                 const count = await db.query(
@@ -718,6 +762,12 @@ export default class ClubService {
                     return { ok: false, error: "CLUB_FULL" };
                 }
 
+                if (currentId) {
+                    await db.query(
+                        `DELETE FROM club_members
+                          WHERE club_id = $1 AND user_id = $2`,
+                        [currentId, userId]);
+                }
                 await db.query(
                     `INSERT INTO club_members
                          (club_id, user_id, role)
@@ -1078,13 +1128,19 @@ export default class ClubService {
 
         const { rows } = await this.db.query(
             `SELECT c.id AS "clubId", c.name, c.wins, c.matches,
-                    count(m.user_id)::int AS members
+                    count(m.user_id)::int AS members,
+                    ${CLUB_MAX_MEMBERS}::int AS capacity,
+                    COALESCE(p.points, 0)::int
+                        AS "weeklyPoints"
                FROM clubs c
                LEFT JOIN club_members m ON m.club_id = c.id
+               LEFT JOIN club_weekly_points p
+                 ON p.club_id = c.id AND p.week_start = $1
               GROUP BY c.id, c.name, c.wins, c.matches,
-                       c.created_at
+                       c.created_at, p.points
               ORDER BY c.wins DESC, c.matches ASC, c.name ASC,
-                       c.created_at ASC, c.id ASC`);
+                       c.created_at ASC, c.id ASC`,
+            [clubWeekStart()]);
 
         return rows;
 
@@ -1177,14 +1233,21 @@ export default class ClubService {
             return { ok: false, error: "CLUB_NOT_FOUND" };
         }
 
-        if (this.membership.has(userId)) {
+        const currentId = this.membership.get(userId);
+        if (currentId === club.id) {
             return { ok: false, error: "ALREADY_IN_CLUB" };
+        }
+        const current = currentId
+            ? this.clubs.get(currentId) : null;
+        if (current && current.ownerId === userId) {
+            return { ok: false, error: "OWNER_CANNOT_LEAVE" };
         }
 
         if (club.members.size >= CLUB_MAX_MEMBERS) {
             return { ok: false, error: "CLUB_FULL" };
         }
 
+        if (current) current.members.delete(userId);
         club.members.set(userId, { role: "member", joinedAt: new Date() });
         this.membership.set(userId, club.id);
 
@@ -1803,15 +1866,21 @@ export default class ClubService {
         if (this.db) {
             const { rows } = await this.db.query(
                 `SELECT c.id AS "clubId", c.name, c.wins, c.matches,
-                        count(m.user_id)::int AS members
+                        count(m.user_id)::int AS members,
+                        ${CLUB_MAX_MEMBERS}::int AS capacity,
+                        COALESCE(p.points, 0)::int
+                            AS "weeklyPoints"
                    FROM clubs c
                    LEFT JOIN club_members m ON m.club_id = c.id
+                   LEFT JOIN club_weekly_points p
+                     ON p.club_id = c.id
+                    AND p.week_start = $2
                   WHERE ($1 = '' OR c.name ILIKE '%' || $1 || '%')
                   GROUP BY c.id, c.name, c.wins, c.matches,
-                           c.created_at
+                           c.created_at, p.points
                   ORDER BY c.wins DESC, c.matches ASC, c.name ASC
                   LIMIT 50`,
-                [q]);
+                [q, clubWeekStart()]);
             return { ok: true, clubs: rows };
         }
         const all = await this.leaderboard();
@@ -2031,7 +2100,9 @@ export default class ClubService {
                 name: club.name,
                 wins: club.wins,
                 matches: club.matches,
-                members: club.members.size
+                members: club.members.size,
+                capacity: CLUB_MAX_MEMBERS,
+                weeklyPoints: 0
             }))
             .sort((a, b) =>
                 (b.wins - a.wins) ||

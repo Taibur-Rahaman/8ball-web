@@ -1013,29 +1013,24 @@ export const protoPopupScreens = {
             venue: selected, size };
         const venue = venues[selected] || {};
         const short = this._shortfall(venue.entryUnits || 0);
-        const formatWords = {
-            2: "2X: 1 on 1, 2 players.",
-            4: "4X: Knockout, 4 players, winner takes the pot.",
-            8: "8X: Knockout, 8 players, winner takes the pot.",
-            16: "16X: Knockout, 16 players, winner takes " +
-                "the pot."
-        };
         // Step214 flow order (Sir): mode -> player count
         // -> venue/table. Player count is step 1 at the
         // top; the Final Choose-a-table card below it.
+        // Step420B issue 5: no step labels, no extra notes -
+        // the segment row, then ONE small subheading below.
         const playersStep = this.el("div", "c p3d-table-players", [
-            this.el("span", "lb", "1 · Players"),
             protoSeg(doc,
                 [[2, "2X"], [4, "4X"], [8, "8X"], [16, "16X"]],
                 size,
                 (v) => {
                     entry.local.size = +v;
+                    // Step420A: player count is shared state,
+                    // so All Venues opens in the same mode.
+                    this.ctx.setFormat?.(+v);
                     this.refresh();
                 }),
-            this.el("span", "t sm m p3d-table-format",
-                `${formatWords[size]} Call pocket, ` +
-                "30 second shot clock.")
-        ], { style: { "--g": ".5em" } });
+        ], { style: { "--g": ".5em" },
+            attrs: { "data-format-size": String(size) } });
         const VENUE_SLOT = {
             london: "venue-london-downtown",
             sydney: "venue-sydney-harbour-lounge",
@@ -1134,6 +1129,10 @@ export const protoPopupScreens = {
             const slide = adjNext && adjPrev ? (dir || 1)
                 : adjNext ? 1 : adjPrev ? -1 : 0;
             entry.local.venue = target;
+            // Step420A (issue 2): one shared selected venue -
+            // a swipe/dot/arrow pick is the lobby selection
+            // immediately, not a popup-local copy.
+            this.ctx.setVenue?.(target);
             entry.local.pendingFocus = focus;
             const track = entry.local.trackEl;
             if (slide && !reduced && track && track.style) {
@@ -1451,18 +1450,9 @@ export const protoPopupScreens = {
                 })),
             { attrs: { role: "group",
                 "aria-label": "Venue dots" } }) : null;
-        const hint = multi ? this.el("div",
-            "vs-hint" + (hintAnim ? " vs-hint--anim" : ""), [
-                this.el("span", "vs-hint-chev", "‹‹",
-                    { attrs: { "aria-hidden": "true" } }),
-                this.el("span", null,
-                    "Swipe to change venue"),
-                this.el("span",
-                    "vs-hint-chev vs-hint-chev-r", "››",
-                    { attrs: { "aria-hidden": "true" } })
-            ]) : null;
+        // Step420B issue 5: swipe pill removed; the
+        // carousel aria-label still says swipe/arrows/dots.
         const carousel = this.el("div", "vs-wrap", [
-            hint,
             viewport,
             dots,
             this.el("div", "vs-sr",
@@ -1511,11 +1501,10 @@ export const protoPopupScreens = {
             playersStep,
             this.el("div", "r p3d-table-mode", [
                 protoTag(doc,
-                    size > 2 ? "Knockout" : "1 on 1", "l"),
-                this.el("span", "lb", "2 · Venue / table"),
+                    size > 2 ? "Knockout" : "1v1", "l"),
                 this.el("span", "t sm m f1 p3d-table-mode-note",
-                    "Mode and players picked. Entry " +
-                    "doubles each venue.")
+                    "Mode picked. Now swipe to choose your " +
+                    "table; entry doubles each one.")
             ], { style: { "--g": ".8em" } }),
             carousel,
             this.el("div", "cut pad c p3d-table-selected", [
@@ -1544,9 +1533,6 @@ export const protoPopupScreens = {
                         ? String(activity.waiting) : "—"),
                     statBox("Shot", "30 s")
                 ], { style: { "--g": ".6em" } }),
-                this.el("span", "t sm m p3d-table-cue",
-                    "Every cue plays the same. Cues " +
-                    "only change the look.")
             ], { style: { "--g": "1em" } }),
             short
                 ? this.el("div", "note",
@@ -1595,11 +1581,16 @@ export const protoPopupScreens = {
                         `Tier ${index + 1} of ` +
                         `${venues.length || 16}`, "k"),
                     this.el("span", "r t sm", [
-                        this.el("span", "dot on"),
+                        this.el("span",
+                            "dot" + (venue.activity?.[2]?.playing
+                                ? " on" : "")),
                         this.el("span", null,
-                            Number.isFinite(venue.online)
-                                ? `${venue.online} playing`
-                                : "— playing")
+                            venue.activity && venue.activity[2]
+                                ? `${venue.activity[2].playing} ` +
+                                    "playing · " +
+                                    `${venue.activity[2].waiting} ` +
+                                    "waiting"
+                                : "— playing · — waiting")
                     ], { style: { "--g": ".4em" } })
                 ], { style: { "--g": ".6em" } }),
                 this.el("span", "t m", venue.subtitle || "")
@@ -2925,7 +2916,8 @@ export const protoPopupScreens = {
             who: "friend",
             friendId: target ? (target.id || target.userId || null) : null,
             friendName: target ? target.username || null : null,
-            query: "", searchResults: null, searching: false
+            query: "", searchResults: null, searching: false,
+            searchError: false
         };
         entry.local = local;
         const tiers = [
@@ -2946,18 +2938,23 @@ export const protoPopupScreens = {
             const id = friend.id || friend.userId || null;
             const selected = id && local.friendId === id;
             const online = friend.online === true;
+            // Step421B1: presence from the real payload -
+            // playing beats online (design third row).
+            const presence = friend.playing === true
+                ? "Playing a match · can answer after"
+                : online ? "In the app now"
+                : "Not in the app · gets a notification";
             const row = this.el("button",
                 `li p3d-nc-friend${selected ? " on" : ""}`, [
                     protoAvatar(doc, {
                         name: friend.username, sizeEm: 3.2,
-                        online
+                        online, avatar: friend.avatar || null,
+                        emblem: "crown"
                     }),
                     this.el("span", "f1 c", [
                         this.el("span", "nm",
                             friend.username || "—"),
-                        this.el("span", "t sm m", online
-                            ? "In the app now"
-                            : "Not in the app · gets a notification")
+                        this.el("span", "t sm m", presence)
                     ], { style: { "--g": ".2em" } }),
                     this.el("span",
                         `p3d-nc-radio${selected ? " on" : ""}`,
@@ -2979,7 +2976,7 @@ export const protoPopupScreens = {
                 });
             return row;
         };
-        const whoSection = this.el("div", "c", [
+        const whoSection = this.el("div", "c p3d-nc-who", [
             this.el("span", "lb", "1 · Who"),
             protoSeg(doc,
                 [["friend", "A friend"], ["anyone", "Anyone"]],
@@ -2989,6 +2986,38 @@ export const protoPopupScreens = {
                     this.refresh();
                 }),
             local.who === "friend" ? this.el("div", "c", [
+                // Step421B1: the real friend list is the
+                // picker (design); search is the fallback
+                // under it, with honest failure states.
+                ...(local.searchResults
+                    ? (local.searchResults.length
+                        ? local.searchResults.map(friendRow)
+                        : [this.el("span", "t sm m",
+                            local.searchError
+                                ? "Search could not reach the " +
+                                  "server. Your friends are " +
+                                  "still listed below."
+                                : "No players found for " +
+                                  "that search.")])
+                    : []),
+                ...(friends === null
+                    ? [this.el("span", "t sm m",
+                        "Loading friends…")]
+                    : friends.length
+                        ? friends.map(friendRow)
+                        : [this.el("span", "t sm m",
+                            entry.data?.error
+                                ? "Friends could not load. " +
+                                  "Search for a player below, " +
+                                  "or pick Anyone."
+                                : "No friends yet. Search " +
+                                  "for a player below.")]),
+                ...(entry.data?.error
+                    ? [this.btn("Retry loading friends",
+                        () => this.refresh(), "s")]
+                    : []),
+                this.el("span", "t sm m p3d-nc-searchlabel",
+                    "Or search any player:"),
                 this.el("div", "r", [
                     this.el("input", "in p3d-nc-search", null, {
                         attrs: {
@@ -3013,29 +3042,14 @@ export const protoPopupScreens = {
                         const result = await this._call(() =>
                             this.clients.friends.search(q));
                         local.searching = false;
+                        local.searchError =
+                            !(result && result.ok);
                         local.searchResults = result && result.ok
                             ? (result.players || result.results || [])
                             : [];
                         this.refresh();
                     }, "s")
                 ], { style: { "--g": ".5em" } }),
-                ...(local.searchResults
-                    ? (local.searchResults.length
-                        ? local.searchResults.map(friendRow)
-                        : [this.el("span", "t sm m",
-                            "No players found for that search.")])
-                    : friends === null
-                        ? [this.el("span", "t sm m",
-                            "Loading friends…")]
-                        : friends.length
-                            ? friends.map(friendRow)
-                            : [this.el("span", "t sm m",
-                                entry.data?.error
-                                    ? "Friends could not load. " +
-                                      "Anyone can still join an " +
-                                      "open challenge."
-                                    : "No friends yet. Search " +
-                                      "for a player above.")])
             ], { style: { "--g": ".5em" } }) : null
         ], { style: { "--g": ".5em" } });
         const balText = this.state().balanceText;
@@ -3058,18 +3072,21 @@ export const protoPopupScreens = {
                 this.el("h2", "p3d-nc-title", "New challenge")
             ]),
             whoSection,
-            this.el("div", "c", [
+            this.el("div", "c p3d-nc-entrywrap", [
                 this.el("span", "lb", "2 · Entry"),
                 this.el("div", "sg p3d-nc-entry", tiers.map(
                     ([name, icon, stake], i) =>
                         this.el("button",
                             i === local.tier ? "on" : "", [
+                                // Step421B1: design chip =
+                                // the number alone; server
+                                // tiers stay 1/5/25/100 and
+                                // the venue line under the
+                                // row names the tier.
                                 this.el("span", "c ce", [
                                     this.el("span",
                                         "p3d-nc-stake",
-                                        String(stake)),
-                                    this.el("span", "t sm m",
-                                        `${name} · USDT`)
+                                        String(stake))
                                 ], { style: { "--g": ".15em" } })
                             ], {
                                 type: "button",
@@ -3089,7 +3106,7 @@ export const protoPopupScreens = {
                 this.el("span", "t sm m",
                     `${venueName} · USDT`)
             ], { style: { "--g": ".5em" } }),
-            this.el("div", "c", [
+            this.el("div", "c p3d-nc-type", [
                 this.el("span", "lb", "Type"),
                 protoSeg(doc,
                     ["Duel", "Bracket 4", "Bracket 8",
@@ -3100,19 +3117,22 @@ export const protoPopupScreens = {
                         this.refresh();
                     })
             ], { style: { "--g": ".5em" } }),
-            this.el("div", "cut pad c", [
+            this.el("div", "cut pad c p3d-nc-money", [
                 protoKv(doc, "Held from you now",
-                    f2(entryUnits)),
+                    moneyPrize(entryUnits)),
                 protoKv(doc, size === 2
                     ? "Pot, two entries" : `Pot (${size} players)`,
-                    f2(entryUnits * size)),
+                    moneyPrize(entryUnits * size)),
                 protoKv(doc, `Fee, ${platformFeePercentText()}`,
-                    f2(entryUnits * size -
+                    moneyPrize(entryUnits * size -
                         modePrizeUnits(entryUnits, size))),
                 protoKv(doc, "Winner gets",
-                    f2(modePrizeUnits(entryUnits, size)))
+                    moneyPrize(modePrizeUnits(entryUnits, size)))
             ], { style: { "--g": "0" } }),
-            this.el("p", "t sm m",
+            this.el("p", "t sm m p3d-nc-note",
+                (local.who === "friend" && !local.friendId
+                    ? "Pick a friend above to send. "
+                    : "") +
                 "Not accepted in 10 minutes? The whole entry " +
                 "comes back to you.")
         ], { style: { "--g": "1.1em" } });
@@ -3122,9 +3142,11 @@ export const protoPopupScreens = {
             ? this.btn(`Add ${money(short)}`,
                 () => this.open("wallet-pop"), "y w")
             : [
-                this.btn(needFriend
-                    ? "Pick a friend"
-                    : `SEND · HOLD ${stakeUsdt} USDT`,
+                // Step421B1: CTA always names the real hold
+                // (design SEND · HOLD 1 USDT); disabled with
+                // the pick-a-friend hint until a friend is
+                // chosen, never a different promise.
+                this.btn(`SEND · HOLD ${stakeUsdt} USDT`,
                 async () => {
                     if (needFriend) return;
                     const category =
@@ -3146,7 +3168,22 @@ export const protoPopupScreens = {
                         ? "Challenge sent — waiting for an answer"
                         : "Could not post that challenge");
                     if (result?.ok) {
-                        this.navigate("challenges");
+                        // Step421P0: sent -> dedicated
+                        // Waiting page with the server
+                        // challenge; board only as fallback
+                        // (no challenge payload / started).
+                        if (result.challenge &&
+                                !result.started) {
+                            this.navigate("challenge-sent", {
+                                challenge: result.challenge,
+                                inviteeName:
+                                    local.who === "friend"
+                                        ? local.friendName
+                                        : null
+                            });
+                        } else {
+                            this.navigate("challenges");
+                        }
                     }
                 }, "l w", needFriend
                     ? { disabled: true } : {}),

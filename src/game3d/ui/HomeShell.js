@@ -30,7 +30,7 @@ export const HOME_ICON_ITEMS = Object.freeze([
  * hidden inside Profile/Wallet and are first-class now.
  */
 export const DRAWER_ITEMS = Object.freeze([
-    Object.freeze({ id: "play", label: "PLAY 1 ON 1", group: "Play" }),
+    Object.freeze({ id: "play", label: "PLAY 1v1", group: "Play" }),
     Object.freeze({ id: "special", label: "PLAY SPECIAL", group: "Play" }),
     Object.freeze({ id: "tournament", label: "TOURNAMENT", group: "Play" }),
     Object.freeze({ id: "challenges", label: "CHALLENGES", group: "Play" }),
@@ -69,7 +69,7 @@ export const PLAY_SPECIAL_ITEMS = Object.freeze([
  * a player taps; the drawer carries all of them as backstop.
  */
 export const REACHABILITY = Object.freeze([
-    ["PLAY (rail)", "Big PLAY 1 ON 1 button (home centre) + drawer"],
+    ["PLAY (rail)", "Big PLAY 1v1 button (home centre) + drawer"],
     ["LEADERBOARD (rail)", "LEAGUE home icon (weekly league first) + drawer"],
     ["PROFILE (rail)", "Avatar/level chip (HUD, top-left, every screen) + drawer"],
     ["WALLET (rail)", "USDT chip (HUD) + SHOP + drawer"],

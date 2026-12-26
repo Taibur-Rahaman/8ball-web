@@ -3,6 +3,8 @@ import express from "express";
 import pool from "../config/database.js";
 import { authenticate } from "../middleware/authenticate.js";
 import TournamentService from "../services/TournamentService.js";
+import { readPlatformFeeBps }
+    from "../services/PlatformConfigService.js";
 import {
     tournamentStarted,
     registrationChanged
@@ -150,10 +152,12 @@ router.get("/", authenticate, async (req, res) => {
             [LISTABLE]
         );
 
+        const feeBps = await readPlatformFeeBps(pool)
+            .catch(() => null);
         return res.json({
             success: true,
             tournaments: result.rows.map(
-                (row) => TournamentService.toPublic(row))
+                (row) => TournamentService.toPublic(row, feeBps))
         });
 
     } catch (error) {
@@ -196,6 +200,8 @@ router.get("/mine", authenticate, async (req, res) => {
             [req.userId]
         );
 
+        const feeBps = await readPlatformFeeBps(pool)
+            .catch(() => null);
         return res.json({
             success: true,
             tournaments: result.rows.map((row) => ({
@@ -203,7 +209,7 @@ router.get("/mine", authenticate, async (req, res) => {
                 // The same whitelist every other route uses, so a
                 // column added by a future migration is not
                 // exposed here by accident.
-                ...TournamentService.toPublic(row),
+                ...TournamentService.toPublic(row, feeBps),
 
                 you: {
                     registered: true,

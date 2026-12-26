@@ -109,7 +109,7 @@ export function feeExample(feePercent) {
     const winner = pot - (pot * fee) / 100;
     const text = Number.isInteger(winner)
         ? String(winner) : winner.toFixed(2);
-    return `Example: 1 on 1 at 10 USDT entry pays the ` +
+    return `Example: 1v1 at 10 USDT entry pays the ` +
         `winner ${text} USDT.`;
 }
 
@@ -186,6 +186,77 @@ const CSS = `
 .p3d-admin__status { margin: 10px 0; color: #A3AC9C; }
 .p3d-admin__status--bad { color: #FF7A7A; }
 .p3d-admin__status--good { color: #C6FF5A; }
+/* Step421F1: the proto .cut clip-path ate the card labels
+   ("Money" clipped at the edge) and columns could overflow
+   under the bottom nav. Padded unclipped cards, minmax
+   grids, full-width SAVE, nav clearance + own scroll. */
+.px.p3d-admin { overflow-y:auto; min-width:0;
+    padding-bottom:calc(var(--p3d-pagenav-clear,96px) + 18px); }
+.px.p3d-admin .p3d-admin__tiles {
+    grid-template-columns:repeat(2,minmax(0,1fr)); }
+.px.p3d-admin .p3d-admin__cols {
+    grid-template-columns:minmax(0,1fr); }
+.px.p3d-admin .p3d-admin__card { min-width:0; padding:16px;
+    border-radius:16px; clip-path:none;
+    border:1px solid rgba(237,239,232,.14);
+    background:rgba(20,24,18,.72); overflow-wrap:anywhere; }
+.px.p3d-admin .p3d-admin__card .sec { margin:0 0 10px; }
+.px.p3d-admin .p3d-admin__save { width:100%; min-height:48px;
+    margin:8px 0 4px; white-space:normal; }
+.px.p3d-admin .p3d-admin__switchrow > :first-child {
+    min-width:0; }
+.px.p3d-admin .p3d-admin__switchrow .sw,
+.px.p3d-admin .p3d-admin__switchrow button { flex:none; }
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-admin{padding:12px 18px
+   calc(var(--p3d-pagenav-clear,96px) + 12px)}
+ .px.p3d-admin .p3d-admin__title{font-size:30px}
+ .px.p3d-admin .p3d-admin__tiles{
+   grid-template-columns:repeat(4,minmax(0,1fr));
+   margin:8px 0}
+ .px.p3d-admin .p3d-admin__cols{
+   grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .px.p3d-admin .note{padding:8px 12px;margin:6px 0;font-size:13px}
+ .px.p3d-admin .p3d-admin__tiles .st{padding:8px 12px;min-height:0}
+ .px.p3d-admin .p3d-admin__card{padding:10px 14px}
+ .px.p3d-admin .p3d-admin__slider{min-height:32px}
+ .px.p3d-admin .p3d-admin__save{min-height:44px}
+}
+@media (min-width:761px){
+ .px.p3d-admin .p3d-admin__tiles{
+   grid-template-columns:repeat(4,minmax(0,1fr)); }
+ .px.p3d-admin .p3d-admin__cols{
+   grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+/* Step421Loop recheck fix: landscape dock overlapped the
+   Example line, AI-cap text and its slider. Root cause:
+   this root was static, so applyPageNavInset's bottom
+   cut did nothing and the scroll area ran under the
+   dock. Absolute inset root (proto-page pattern) lets
+   the inset end the page above the dock; landscape
+   compaction then keeps Example + AI slider in the
+   first fold above it. */
+.px.p3d-admin{position:absolute;inset:0;min-height:0}
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-admin{padding:8px 16px 14px}
+ .px.p3d-admin .p3d-admin__title{font-size:24px}
+ .px.p3d-admin .r .b.q{min-height:36px;padding:0 14px;
+   font-size:14px}
+ .px.p3d-admin .note{padding:6px 10px;margin:4px 0;
+   font-size:12px}
+ .px.p3d-admin .p3d-admin__tiles{margin:6px 0;gap:8px}
+ .px.p3d-admin .p3d-admin__tiles .st{padding:6px 10px;
+   gap:2px}
+ .px.p3d-admin .p3d-admin__card{padding:8px 12px}
+ .px.p3d-admin .p3d-admin__card .sec{margin:0 0 4px}
+ .px.p3d-admin .p3d-admin__card .h{font-size:17px}
+ .px.p3d-admin .p3d-admin__card .t{font-size:12.5px;
+   line-height:1.35;margin:2px 0}
+ .px.p3d-admin .p3d-admin__slider{min-height:24px;
+   height:24px;margin:0}
+ .px.p3d-admin .p3d-admin__save{min-height:40px;
+   margin:4px 0 2px}
+}
 `;
 
 const STYLE_ID = "pool3d-admin-style";
@@ -378,8 +449,8 @@ export default class ProtoAdminView {
         this.element.appendChild(tiles);
 
         const cols = el("div", "p3d-admin__cols");
-        const money = el("div", "cut");
-        const gameplay = el("div", "cut");
+        const money = el("div", "cut p3d-admin__card");
+        const gameplay = el("div", "cut p3d-admin__card");
         cols.append(money, gameplay);
         this.element.appendChild(cols);
 
@@ -409,7 +480,7 @@ export default class ProtoAdminView {
             feeRow.children[1].textContent =
                 `${feeSlider.value}%`;
         });
-        const feeSave = el("button", "b l", "Save fee");
+        const feeSave = el("button", "b l p3d-admin__save", "Save fee");
         feeSave.type = "button";
         feeSave.addEventListener("click", () => this._save(
             { platformFeeBps: Number(feeSlider.value) * 100 },
@@ -454,7 +525,7 @@ export default class ProtoAdminView {
             capRow.children[1].textContent =
                 `${capSlider.value}%`;
         });
-        const capSave = el("button", "b l", "Save AI cap");
+        const capSave = el("button", "b l p3d-admin__save", "Save AI cap");
         capSave.type = "button";
         capSave.disabled = cap === null;
         capSave.addEventListener("click", () => {

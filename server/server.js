@@ -2738,6 +2738,14 @@ app.use("/api/seasons", createSeasonsRouter());
 app.use("/api/missions", createMissionsRouter({ missions: missionService }));
 app.use("/api/clubs", createClubsRouter({
     clubs: clubService,
+    // Step421C1: real member presence, same live socket
+    // map + seated-match check the friends router uses.
+    isOnline: (userId) =>
+        Object.prototype.hasOwnProperty.call(
+            onlinePlayers, String(userId)),
+    isPlaying: (userId) =>
+        isPlayingLive(String(userId),
+            { paidGameSessions, poolGames }),
     // Wave 13: club-challenge notifications to the
     // challenged club's members, same instance as above.
     notifications: notificationService
@@ -5039,17 +5047,44 @@ io.on("connection", (socket) => {
 
                 if (result.action === "JOINED") {
                     try {
-                        seated = (await MatchService.getPlayers(
-                            result.match.id
-                        )).map((p) => ({
+                        const rows = await MatchService
+                            .getPlayers(result.match.id);
+                        seated = rows.map((p) => ({
                             userId: p.user_id,
                             username: p.username,
                             // Public already (the leaderboard);
                             // shown on the OPPONENT FOUND card.
                             rating: Number.isInteger(p.rating)
                                 ? p.rating
-                                : null
+                                : null,
+                            // Step421B1: LEVEL chip + avatar
+                            // art on the Vs card (public, as
+                            // on the leaderboard/profile).
+                            level: Number.isInteger(p.level)
+                                ? p.level : null,
+                            avatar: typeof p.avatar === "string"
+                                ? p.avatar : null
                         }));
+                        // Real head-to-head for the Vs games
+                        // line; failure omits it, never fakes.
+                        if (rows.length === 2) {
+                            const h2h = await MatchService
+                                .headToHead(rows[0].user_id,
+                                    rows[1].user_id)
+                                .catch(() => null);
+                            if (h2h && h2h.played > 0) {
+                                seated[0].games = {
+                                    played: h2h.played,
+                                    myWins: h2h.winsA,
+                                    theirWins: h2h.winsB
+                                };
+                                seated[1].games = {
+                                    played: h2h.played,
+                                    myWins: h2h.winsB,
+                                    theirWins: h2h.winsA
+                                };
+                            }
+                        }
                     } catch (error) {
                         console.error(
                             "[matchmaking] seat names unavailable " +
@@ -6766,6 +6801,11 @@ io.on("connection", (socket) => {
             socket.emit("spectate:joined", {
                 matchId: session.matchId,
                 mode: session.mode,
+                // Step421B1: venue entry (already public on
+                // the watch list) so the pill can name the
+                // venue; nothing about balances/payouts.
+                entryFeeUnits: Number.isFinite(session.entryFee)
+                    ? session.entryFee : null,
                 players: session.players.map(publicSeat),
                 currentTurn: delivered
                     ? delivered.currentTurn

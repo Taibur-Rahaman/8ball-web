@@ -227,10 +227,14 @@ section("F. the remaining in-match surfaces mask at display");
             read("src/game3d/bots/BotMatch.js")));
     // RE-BASELINED 2026-12-20 (batch C FinalWin/Loss):
     // "You beat <masked>" / "<masked> won this one".
+    // Step421E1: masked once into maskedOpp, verdict is
+    // "<MASKED> WON THIS ONE"; masking itself unchanged.
     check("F2 the match result card masks its vs line",
-        /You beat \$\{maskUsername\(theirs\.username\)\}/.test(
+        /maskedOpp = theirs && theirs\.username\s*\n?\s*\? maskUsername\(theirs\.username\)/.test(
             read("src/game3d/ui/MatchResultView.js")) &&
-        /\$\{maskUsername\(theirs\.username\)\} won this one/.test(
+        /You beat \$\{maskedOpp\}/.test(
+            read("src/game3d/ui/MatchResultView.js")) &&
+        /\$\{maskedOpp\.toUpperCase\(\)\} WON THIS ONE/.test(
             read("src/game3d/ui/MatchResultView.js")));
     check("F3 the tournament result card masks opponent and next",
         /maskUsername\(theirs\.username\)/.test(

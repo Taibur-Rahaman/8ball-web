@@ -484,6 +484,15 @@ const CSS = `
 .px .p3d-profile__season .h{font-size:28px;line-height:1}
 .px .p3d-profile__season-art{width:52px!important;
  height:40px!important}
+/* Step421C1: design shield art large at card right. */
+.px .p3d-profile__season-art{width:104px!important;
+ height:84px!important;object-fit:contain}
+.px .p3d-profile__season-tier{font:800 15px/1 var(--fc);
+ letter-spacing:.06em;color:var(--tx)}
+@media (orientation:landscape) and (max-height:560px){
+ .px .p3d-profile__season-art{width:64px!important;
+  height:52px!important}
+}
 .px.p3d-profile .t.p3d-profile__earn{font-size:11.5px;line-height:1.25}
 .px .p3d-profile__tier-chip{flex-direction:column;
  gap:1px;padding:7px 4px;min-height:43px;
@@ -828,6 +837,16 @@ export default class ProfileView {
         this.rewardsView = rewardsClient && this.doc
             ? new RewardsView({
                 rewardsClient,
+                // Step421D1: Rewards header back returns to
+                // the profile top (its section home).
+                onBack: () => {
+                    if (this.bodyEl &&
+                            typeof this.bodyEl.scrollTo ===
+                                "function") {
+                        this.bodyEl.scrollTo({ top: 0,
+                            behavior: "smooth" });
+                    }
+                },
                 purchasesEnabled: false,
                 document: this.doc
             })
@@ -922,6 +941,15 @@ export default class ProfileView {
     setBalances(balances = {}) {
         this._balances = balances || {};
         if (this._page) this._page.setBalances(balances);
+        if (this.rewardsView &&
+                typeof this.rewardsView.setBalanceText ===
+                    "function") {
+            this.rewardsView.setBalanceText(
+                typeof balances.usdt === "string" &&
+                    balances.usdt.includes("USDT") &&
+                    !balances.usdt.startsWith("\u2014")
+                    ? balances.usdt : null);
+        }
         if (this.walletTileSubEl) {
             this.walletTileSubEl.textContent =
                 this._walletTileSub();
@@ -1946,8 +1974,8 @@ export default class ProfileView {
             img.setAttribute?.("alt", "");
             img.setAttribute?.("data-brand-slot",
                 "icon-season-pass-shield");
-            img.style.width = "4.6em";
-            img.style.height = "3.6em";
+            img.style.width = "7.5em";
+            img.style.height = "6em";
             img.style.objectFit = "contain";
             img.setAttribute?.("loading", "lazy");
             img.setAttribute?.("decoding", "async");
@@ -1957,11 +1985,16 @@ export default class ProfileView {
         card.appendChild(head);
         const tierRow = el("span", "r");
         tierRow.style.gap = ".6em";
+        const ladder0 = RANKS || [];
+        const band0 = ladder0.findIndex(
+            (band) => band.id === rank.id);
         tierRow.append(
             el("span", "tg g", String(rank.name || "—")
                 .toUpperCase()),
-            el("span", "t m",
-                `Rating ${p.rating ?? "—"}`));
+            el("span", "t m p3d-profile__season-tier",
+                band0 >= 0
+                    ? `TIER ${band0 + 1} / ${ladder0.length}`
+                    : `Rating ${p.rating ?? "—"}`));
         card.appendChild(tierRow);
         if (progress !== null) {
             const bar = el("span", "br flat p3d-bar");

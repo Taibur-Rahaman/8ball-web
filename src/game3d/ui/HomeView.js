@@ -31,6 +31,7 @@ import {
     tabUid, paintTab, wireTabKeys, wireTabPanel
 } from "./tablist.js";
 import { glossyIconEl } from "./glossyIcons.js";
+import { paintAvatar, isAvatar } from "./avatars.js";
 
 export const POOLHOME_ACTIONS = Object.freeze({
     "home": Object.freeze({ kind: "home", id: "play" }),
@@ -622,13 +623,37 @@ export function protoGlyph(doc, name, sizePx = 16, width = 2) {
 
 /** Avatar box with level badge + optional presence dot. */
 export function protoAvatar(doc, { name = "", level = null,
-    sizeEm = 4.4, online = null } = {}) {
+    sizeEm = 4.4, online = null, avatar = null,
+    slot = null, emblem = null } = {}) {
     const initial = typeof name === "string" && name.trim()
         ? name.trim().slice(0, 1).toUpperCase() : "8";
-    const box = protoEl(doc, "span", "cut avw", [
-        protoEl(doc, "span", "px-av", initial)
-    ], { style: { "--s":
-        `${safeIconSize(sizeEm, 4.4, 16)}em` } });
+    const face = protoEl(doc, "span", "px-av", initial);
+    // Step421B1: real emblem / design slot art before
+    // initials (see protoPage.protoAvatar).
+    const url = !isAvatar(avatar) && avatar !== "initials" &&
+        slot ? slotUrl(slot) : null;
+    if (url) {
+        const img = protoEl(doc, "img", "p3d-ava-img", null,
+            { attrs: { src: url, alt: "", loading: "lazy",
+                decoding: "async",
+                "data-brand-slot": slot } });
+        guardBrandImage(img, slot, doc);
+        img.style.width = "100%";
+        img.style.height = "100%";
+        img.style.objectFit = "cover";
+        img.style.borderRadius = "50%";
+        img.style.display = "block";
+        face.textContent = "";
+        face.appendChild(img);
+        face.classList?.add?.("p3d-ava-art");
+    } else if (isAvatar(avatar)) {
+        paintAvatar(face, avatar, initial);
+    } else if (avatar !== "initials" && emblem) {
+        paintAvatar(face, emblem, initial);
+    }
+    const box = protoEl(doc, "span", "cut avw", [face],
+        { style: { "--s":
+            `${safeIconSize(sizeEm, 4.4, 16)}em` } });
     const wrap = protoEl(doc, "span", "avx", [box]);
     if (Number.isInteger(level) && level > 0) {
         wrap.appendChild(
@@ -901,28 +926,30 @@ const FH_CSS = `
 .fh .fh-head{flex:none;display:flex;align-items:center;gap:calc(var(--u)*1);padding:calc(var(--u)*1.4) calc(var(--u)*1.6) calc(var(--u)*1)}
 .fh .fh-brand{flex:1;min-width:0;text-align:left;
  font-family:'Barlow Condensed',sans-serif;font-style:italic;
- font-weight:800;font-size:calc(var(--u)*2.4);letter-spacing:calc(var(--u)*.02);line-height:1}
+ font-weight:800;font-size:calc(var(--u)*2.15);letter-spacing:calc(var(--u)*.02);line-height:1;white-space:nowrap}
 .fh .fh-brand b{color:#C6FF5A;font-weight:800}
 .fh .fh-pill{display:flex;align-items:center;gap:calc(var(--u)*.7);min-height:calc(var(--u)*4.4);
- padding:0 0 0 calc(var(--u)*.8);border-radius:calc(var(--u)*2.2);border:1px solid #5A4C16;background:#1A1608}
+ padding:0 calc(var(--u)*.5) 0 calc(var(--u)*1.4);border-radius:calc(var(--u)*2.2);border:1px solid #5A4C16;background:#1A1608}
 /* Step 317 (2026-12-22): dead sizing declarations pruned
    sheet-wide - the Step 223E tap-floor rules at the end of
    this sheet redeclare each for the identical selector
    unconditionally, so none of them ever won. */
 .fh .fh-pill-bal{display:flex;flex-direction:column;
- justify-content:center;color:#F7D250;font-weight:700;font-size:calc(var(--u)*1.5);
+ justify-content:center;color:#F7D250;font-weight:700;font-size:calc(var(--u)*1.35);
  font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.05}
-.fh .fh-pill-bal .fh-dep{font-size:calc(var(--u)*.57);font-weight:800;letter-spacing:calc(var(--u)*.12);color:#C9A44A}
+.fh .fh-pill-bal .fh-dep{display:none}/* Step420B: design pill is one line; DEPOSIT SOON lives on the + button label/title */
 .fh .fh-pill-plus{flex:none;display:flex;
  align-items:center;justify-content:center;color:#F7D250}
 .fh .fh-pill-plus span{width:calc(var(--u)*3);height:calc(var(--u)*3);border-radius:calc(var(--u)*1.5);
  border:1.5px solid #8A7428;display:flex;align-items:center;justify-content:center}
-.fh .fh-iconbtn{position:relative;flex:none;
+.fh .fh-iconbtn{position:relative;flex:none;background:#0D120D;
  border-radius:calc(var(--u)*1.2);border:1px solid #283528;color:#EEF1E8;
  display:flex;align-items:center;justify-content:center}
+.fh .fh-outline-ic{width:calc(var(--u)*2.2);height:calc(var(--u)*2.2);display:block}
 .fh .fh-dot{position:absolute;top:calc(var(--u)*.8);right:calc(var(--u)*.9);width:calc(var(--u)*.9);height:calc(var(--u)*.9);
  border-radius:50%;background:#F7D250}
-.fh .fh-gear{display:none}
+/* Step420B issue 12: gear visible in portrait too (was landscape-only). */
+.fh .fh-gear{display:flex}
 /* main portrait */
 .fh .fh-main{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;
  display:flex;flex-direction:column;gap:calc(var(--u)*1);padding:calc(var(--u)*.2) calc(var(--u)*1.4) calc(var(--u)*3.2);scroll-padding-bottom:calc(var(--u)*3.2)}
@@ -941,7 +968,10 @@ const FH_CSS = `
  font-family:'Barlow Condensed',sans-serif;font-style:italic;
  font-weight:800;font-size:calc(var(--u)*1.4);letter-spacing:calc(var(--u)*.03);line-height:1;
  clip-path:polygon(calc(var(--u)*.7) 0,100% 0,calc(100% - calc(var(--u)*.7)) 100%,0 100%)}
-.fh .fh-h1{margin:calc(var(--u)*1.3) 0 calc(var(--u)*.9);font-family:'Barlow Condensed',sans-serif;
+/* Step421: no uppercase transform on the hero heading —
+   source copy is exact "PLAY 1v1" (PLAY capital, v small),
+   Sir's 1v1 writing must not render as 1V1. */
+.fh .fh-h1{margin:calc(var(--u)*1.3) 0 calc(var(--u)*.9);font-family:'Barlow Condensed',sans-serif;text-transform:none;
  font-style:italic;font-weight:800;font-size:calc(var(--u)*4.6);line-height:.92;
  letter-spacing:calc(var(--u)*.01);
  text-shadow:0 1px 0 #9BE22D,0 2px 0 #78B81C,0 3px 0 #4F7D12,0 calc(var(--u)*1) calc(var(--u)*1.8) rgba(0,0,0,.7)}
@@ -963,7 +993,7 @@ const FH_CSS = `
 .fh .fh-tile-art{width:calc(var(--u)*5.8);height:calc(var(--u)*5.4);display:flex;align-items:center;
  justify-content:center;color:#C6FF5A;filter:drop-shadow(0 calc(var(--u)*.4) calc(var(--u)*.6) rgba(0,0,0,.5))}
 .fh .fh-tile-art .fh-ic{width:calc(var(--u)*4.6);height:calc(var(--u)*4.6)}
-.fh .fh-tile-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+.fh .fh-tile-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;
  font-weight:800;font-size:calc(var(--u)*1.58);letter-spacing:calc(var(--u)*.01);white-space:nowrap;line-height:1.1}/* Lane4: KNOCKOUTS sw117>cw105 at 390px overflowed its tile */
 .fh .fh-tile-s{font-size:calc(var(--u)*1.15);color:#A9B2A2;white-space:nowrap}
 .fh .fh-tile-mid{min-width:0;max-width:100%;text-align:center}
@@ -997,7 +1027,7 @@ const FH_CSS = `
 .fh .fh-bar.gold{height:calc(var(--u)*.4);border-radius:calc(var(--u)*.4)}
 .fh .fh-bar.gold i{background:#F7D250;border-radius:calc(var(--u)*.4)}
 .fh .fh-caption{font-size:calc(var(--u)*1.15);color:#A9B2A2}
-.fh .fh-goals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr);gap:calc(var(--u)*.6)}
+.fh .fh-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*.6)}/* Step421A1 equal chips */
 .fh .fh-goal{min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.4);
  padding:calc(var(--u)*.7) calc(var(--u)*.8);border-radius:calc(var(--u)*1);background:#0F150F;border:1px solid #222E22}
 .fh .fh-goal-n{font-size:calc(var(--u)*1.08);font-weight:700;line-height:1.15;
@@ -1013,11 +1043,11 @@ const FH_CSS = `
  border-radius:50%;display:flex;align-items:center;justify-content:center;
  background:radial-gradient(circle at 35% 30%,#3a3a3a,#0a0a0a 70%);color:#FF9A5A}
 .fh .fh-promo-av .fh-ic{width:calc(var(--u)*3.4);height:calc(var(--u)*3.4)}
-.fh .fh-promo-mid{position:relative;flex:1;min-width:0;display:flex;
+.fh .fh-promo-mid{position:relative;z-index:1;flex:1;min-width:0;display:flex;
  flex-direction:column;gap:calc(var(--u)*.2);align-items:flex-start}
 .fh .fh-promo-badge{padding:calc(var(--u)*.2) calc(var(--u)*.7);border-radius:calc(var(--u)*.6);background:#FF6A1A;
  color:#1A0700;font-size:calc(var(--u)*1);font-weight:800;letter-spacing:calc(var(--u)*.12)}
-.fh .fh-promo-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+.fh .fh-promo-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;
  font-weight:800;font-size:calc(var(--u)*2.3);line-height:1;text-shadow:0 calc(var(--u)*.2) calc(var(--u)*.8) rgba(0,0,0,.6)}
 .fh .fh-promo-s{font-size:calc(var(--u)*1.2);color:#E5C9B8}
 /* live */
@@ -1052,7 +1082,7 @@ const FH_CSS = `
 /* friends */
 .fh .fh-friends{flex:none;padding:calc(var(--u)*.8) calc(var(--u)*1.2) calc(var(--u)*.4)}
 .fh .fh-ftabs{display:flex;align-items:center;gap:calc(var(--u)*1.4)}
-.fh .fh-ftab{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+.fh .fh-ftab{font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;
  font-weight:800;font-size:calc(var(--u)*1.8);color:#A9B2A2;
  display:flex;align-items:center}
 .fh .fh-ftab.on{color:#C6FF5A;border-bottom:2px solid #C6FF5A}
@@ -1093,7 +1123,7 @@ const FH_CSS = `
  align-items:center;justify-content:center;color:#F7D250}
 .fh .fh-spin-art .fh-ic{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6)}
 .fh .fh-spin-mid{flex:1;min-width:0;text-align:left}
-.fh .fh-spin-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;
+.fh .fh-spin-t{font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;
  font-weight:800;font-size:calc(var(--u)*2.7);line-height:1}
 .fh .fh-spin-state{margin-top:calc(var(--u)*.3);font-family:'Barlow Condensed',sans-serif;
  font-style:italic;font-weight:700;font-size:calc(var(--u)*1.6);color:#F7D250;line-height:1.1}
@@ -1104,7 +1134,7 @@ const FH_CSS = `
 .fh .fh-chat-art{flex:none;width:calc(var(--u)*4.6);height:calc(var(--u)*4.2);display:flex;
  align-items:center;justify-content:center;color:#C6FF5A}
 .fh .fh-chat-art .fh-ic{width:calc(var(--u)*3.6);height:calc(var(--u)*3.6)}
-.fh .fh-chat-t{flex:1;font-family:'Barlow Condensed',sans-serif;
+.fh .fh-chat-t{flex:1;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;
  font-style:italic;font-weight:800;font-size:calc(var(--u)*2.2);text-align:left}
 .fh .fh-chat-n{font-size:calc(var(--u)*1.25);color:#A9B2A2;white-space:nowrap}
 .fh .fh-chat-slot{display:flex;flex:none;min-width:0}
@@ -1146,7 +1176,7 @@ const FH_CSS = `
 .fh .fh-chat-art .fh-img{width:calc(var(--u)*4.6);height:calc(var(--u)*4.2)}
 .fh .fh-season-art .fh-img{width:calc(var(--u)*4.4);height:calc(var(--u)*3.5)}
 .fh .fh-promo-av .fh-img{width:calc(var(--u)*5.8);height:calc(var(--u)*5.8);border-radius:50%}
-.fh .fh-promo-cue{position:absolute;right:calc(var(--u)*-1);top:calc(var(--u)*.8);width:calc(var(--u)*19);
+.fh .fh-promo-cue{position:absolute;right:calc(var(--u)*1.6);top:calc(var(--u)*1.1);width:calc(var(--u)*17);
  height:calc(var(--u)*2.5);overflow:hidden;transform:rotate(-7deg);opacity:.95}
 .fh .fh-promo-cue img{display:block;width:calc(var(--u)*19);height:calc(var(--u)*24.59);
  max-width:none;transform:translateY(calc(var(--u)*-22.13))}
@@ -1446,8 +1476,9 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     });
     // Compat: update() flips label text on this node.
     refs.depositButton._labelEl = refs.depositLabelEl;
+    // Step420B issue 12: design wallet pill is amount + plus
+    // only (no glossy wallet tile crowding the header).
     const pill = el("div", "fh-pill", [
-        glossy("wallet", 2.6),
         balanceButton, refs.depositButton
     ]);
     refs.coinsEl = el("span", "fh-hidden", "—");
@@ -1459,8 +1490,22 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
 
     refs.mailBadgeEl = el("span", "fh-dot", "");
     refs.mailBadgeEl.style.display = "none";
-    const bellIcon = glossy("bell", 2.8);
-    bellIcon.className = "fh-ic fh-ring p3d-glossy-icon";
+    // Step420B issue 12: design bell is a white outline in a
+    // dark rounded box with a yellow unread dot - not the
+    // orange glossy tile. Gear matches it.
+    const outlineIcon = (paths) => {
+        const s = el("span", "fh-ic fh-outline-ic");
+        s.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" ' +
+            'width="100%" height="100%" fill="none" ' +
+            'stroke="currentColor" stroke-width="1.8" ' +
+            'stroke-linecap="round" stroke-linejoin="round">' +
+            paths + "</svg>";
+        return s;
+    };
+    const bellIcon = outlineIcon(
+        '<path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 18 8.5"/>' +
+        '<path d="M10.3 20a2 2 0 0 0 3.4 0"/>');
+    bellIcon.className = "fh-ic fh-outline-ic fh-ring";
     refs.mailButton = el("button", "fh-iconbtn", [
         bellIcon, refs.mailBadgeEl
     ], {
@@ -1468,8 +1513,23 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         dataset: { go: "mail-drawer" },
         on: { click: open("mail-drawer") }
     });
+    const gearIcon = outlineIcon(
+        '<circle cx="12" cy="12" r="3"/>' +
+        '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06' +
+        'a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82' +
+        '-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09' +
+        'A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l' +
+        '-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0' +
+        '.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09' +
+        'A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06' +
+        '-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82' +
+        '.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65' +
+        ' 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2' +
+        ' 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9' +
+        'a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65' +
+        ' 1.65 0 0 0-1.51 1z"/>');
     refs.settingsButton = el("button", "fh-iconbtn fh-gear",
-        [glossy("gear", 2.8)], {
+        [gearIcon], {
             type: "button", ariaLabel: "Settings",
             dataset: { go: "settings-pop" },
             on: { click: open("settings-pop") }
@@ -1483,10 +1543,13 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
     refs.hudEl = head;
 
     // ---- hero ----
-    refs.heroBg = el("div", "fh-hero-bg", [
-        img("hero-london-table",
-            "fh-hero-img")
-    ]);
+    // Step420A (issue 16): hero art is above the fold - eager,
+    // like the current venue card, or first paint is a black
+    // hero with no London table.
+    const heroImg = img("hero-london-table", "fh-hero-img");
+    heroImg.setAttribute?.("loading", "eager");
+    heroImg.setAttribute?.("fetchpriority", "high");
+    refs.heroBg = el("div", "fh-hero-bg", [heroImg]);
     refs.heroEntryEl = el("span", "fh-eamt", "— USDT");
     refs.heroTablesEl = el("span", null, "· — tables");
     refs.heroSubEl = el("div", "fh-hero-sub",
@@ -1501,8 +1564,8 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         el("div", "fh-hero-scrim",
             null, { attrs: { "aria-hidden": "true" } }),
         el("div", "fh-hero-in", [
-            el("span", "fh-tag", "8-BALL · 1 ON 1"),
-            el("h1", "fh-h1", "PLAY 1 ON 1"),
+            el("span", "fh-tag", "8-BALL · 1v1"),
+            el("h1", "fh-h1", "PLAY 1v1"),
             el("div", "fh-entry", [
                 el("span", "fh-elab", "ENTRY FROM"),
                 refs.heroEntryEl, refs.heroTablesEl,
@@ -1879,7 +1942,9 @@ export function buildProtoHome(doc, { icons = {}, actions = {},
         on: { click: nav("profile") }
     });
     refs.playTab = el("button", "fh-tab-play", [
-        img("avatar-doomsday-8ball", "fh-tabimg"),
+        // Step421A1: design dock PLAY is a play triangle
+        // in a ring (NAV_ICONS.play), not the 8-ball art.
+        icon("play", 2.6),
         el("span", null, "PLAY")
     ], {
         type: "button",

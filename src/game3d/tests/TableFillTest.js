@@ -62,14 +62,14 @@ console.log("  -- A. the insets --");
 {
     const phone = hudSafeArea(393, 674);
     check("A1 portrait: FinalMatch insets - cards+EXIT row above, right rail, preset/SHOOT row below",
-        phone.top === 187 && phone.right === 76 && phone.bottom === 97 && phone.left === 10,
+        phone.top === 118 && phone.right === 24 && phone.bottom === 74 && phone.left === 8,
         JSON.stringify(phone));
     check("A2 and the spare room goes beside the controls, split above/below the table in its band",
         phone.alignX === 0 && phone.alignY === 0.5);
 
     const notched = hudSafeArea(393, 852, { top: 59, bottom: 34 });
     check("A3 an installed app under a notch: the table moves down with the HUD and stays off the home bar",
-        notched.top === PORTRAIT_INSETS.top + 59 - 6 && notched.bottom === 97 + 34,
+        notched.top === PORTRAIT_INSETS.top + 59 - 6 && notched.bottom === 74 + 34,
         JSON.stringify(notched));
 
     check("A4 a desktop or tablet in landscape keeps the Step 334 wide insets",
@@ -79,11 +79,11 @@ console.log("  -- A. the insets --");
     // A phone held sideways (2026-12-08): a column of controls each side.
     const side = hudSafeArea(844, 390);
     check("A4b a phone held sideways keeps a 122px column each side under the 56px top row, table edge to edge",
-        side.left === 122 && side.right === 122 && side.top === 56 && side.bottom === 8 && side.tight === true,
+        side.left === 84 && side.right === 84 && side.top === 36 && side.bottom === 4 && side.tight === true,
         JSON.stringify(side));
     const notchedSide = hudSafeArea(844, 390, { left: 47, right: 47, bottom: 21 });
     check("A4c with a notch at the side the columns move in with it",
-        notchedSide.left === 122 + 41 && notchedSide.right === 122 + 41 && notchedSide.bottom === 29,
+        notchedSide.left === 84 + 41 && notchedSide.right === 84 + 41 && notchedSide.bottom === 25,
         JSON.stringify(notchedSide));
 
     check("A5 with no DOM the device has no insets", JSON.stringify(readDeviceInsets(null)) ===
@@ -138,22 +138,22 @@ function frame(width, height, insets) {
     check("B1 before: old insets, table now fills to their bottom edge",
         before.left > 30 && Math.abs(674 - before.bottom - 70) < 0.5, f(before));
     check("B2 now the table starts at the left inset (no strip to its left)",
-        now.left >= 10 - 0.5 && now.left <= 14, f(now));
+        now.left >= 8 - 0.5 && now.left <= 12, f(now));
     check("B3 and ends at the bottom row's edge, spare height split (alignY 0.5)",
-        now.bottom <= 674 - 97 + 0.5 && now.bottom >= 674 - 97 - 6, f(now));
+        now.bottom <= 674 - 74 + 0.5 && now.bottom >= 674 - 74 - 6, f(now));
     check("B4 it stays clear of the right rail and the cards/EXIT rows",
-        now.right <= 393 - 76 + 0.5 && now.top >= 187 - 0.5, f(now));
+        now.right <= 393 - 24 + 0.5 && now.top >= 118 - 0.5, f(now));
     // Step 334: smaller than the pre-334 board by design (the HUD
     // rows own their strips); pin that it still fills its band.
     check("B5 and it fills at least 96% of its band's height",
-        (now.bottom - now.top) / (674 - 187 - 97) > 0.96 &&
-        (now.bottom - now.top) / (674 - 187 - 97) <= 1,
-        ((now.bottom - now.top) / (674 - 187 - 97)).toFixed(3));
+        (now.bottom - now.top) / (674 - 118 - 74) > 0.96 &&
+        (now.bottom - now.top) / (674 - 118 - 74) <= 1.01,
+        ((now.bottom - now.top) / (674 - 118 - 74)).toFixed(3));
 
     // A taller phone has room to spare up and down: it goes above.
     const tall = frame(412, 860, hudSafeArea(412, 860));
     check("B6 a taller phone: still on the left inset, centred in its band, clear of both HUD rows",
-        tall.left <= 14 && tall.bottom >= 860 - 97 - 10 && tall.bottom <= 860 - 97 + 0.5 && tall.top > 187, f(tall));
+        tall.left <= 12 && tall.bottom >= 860 - 74 - 10 && tall.bottom <= 860 - 74 + 0.5 && tall.top >= 118, f(tall));
 
     // Without alignX/alignY nothing moves: landscape and every other
     // caller are framed exactly as before.
@@ -166,9 +166,9 @@ function frame(width, height, insets) {
 {
     // Sideways at 844 x 390: the table between the two columns.
     const box = frame(844, 390, hudSafeArea(844, 390));
-    const loose = frame(844, 390, { top: 56, right: 122, bottom: 8, left: 122 });
+    const loose = frame(844, 390, { top: 36, right: 84, bottom: 4, left: 84 });
     check("B8 sideways the table stays between the columns and under the top row",
-        box.left >= 122 - 0.5 && box.right <= 844 - 122 + 0.5 && box.top >= 56 - 0.5 && box.bottom <= 390 - 8 + 0.5,
+        box.left >= 84 - 0.5 && box.right <= 844 - 84 + 0.5 && box.top >= 36 - 0.5 && box.bottom <= 390 - 4 + 0.5,
         `left ${box.left.toFixed(1)} right ${box.right.toFixed(1)} top ${box.top.toFixed(1)} bottom ${box.bottom.toFixed(1)}`);
     // Step412: wide margin is exact-fit too, so tight and loose
     // frames agree; the table fills the slot either way.

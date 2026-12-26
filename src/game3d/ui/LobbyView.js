@@ -1802,15 +1802,19 @@ export default class LobbyView {
                     .replace(/\s*USDT$/i, ""),
                 artSvg: (venueArt(tier.environment) || {}).svg || "",
                 online: null,
-                // Real server activity by player count
-                // (Choose-a-table Playing/Waiting); null
-                // rows stay dash, never guessed.
+                // Step420A (issue 1): real server activity.
+                // The feed omits empty tables, so once an
+                // answer has arrived a missing row is an
+                // honest 0/0 - never a dash, never guessed.
+                // No answer yet (or a failed read) stays
+                // null and renders dash.
                 activity: this._activity
                     ? Object.fromEntries(
                         [2, 4, 8, 16].map((size) => [size,
                             this._activity.get(
                                 `${size}:` +
-                                tier.entryFeeUnits) || null]))
+                                tier.entryFeeUnits) ||
+                            { playing: 0, waiting: 0 }]))
                     : null
             };
         });
@@ -1828,7 +1832,7 @@ export default class LobbyView {
             document: doc,
             icons: NAV_ICONS,
             getState: () => this._protoState(),
-            navigate: (id) => this._goHome(id),
+            navigate: (id, payload) => this._goHome(id, payload),
             playVenue: (index, size) =>
                 this._protoPlayVenue(index, size),
             setVenue: (index) => {
@@ -1837,6 +1841,11 @@ export default class LobbyView {
                         STAKE_TIERS.length - 1, index)));
                 this._syncProtoHome();
             },
+            setFormat: (size) => {
+                const mode = findMode(`${size}x`);
+                if (mode) this._applyMode(mode);
+            },
+            refreshActivity: () => this.refreshActivity(),
             practice: (levelId) =>
                 this._onPracticeClicked(levelId),
             practiceQueue: () =>
@@ -1900,8 +1909,8 @@ export default class LobbyView {
                     this._syncProtoHome();
                     this.protoPopups.toast(size > 2
                         ? `${size}X selected. Tap it again ` +
-                            "to go back to 1 on 1"
-                        : "1 on 1 selected");
+                            "to go back to 1v1"
+                        : "1v1 selected");
                 },
                 quickMatch: () => this._protoQuickMatch(),
                 watchMatch: (match) => {
@@ -2161,7 +2170,37 @@ export default class LobbyView {
     }
 
     /**
-     * Wave 27 Quick Match: one tap into a 1 on 1 at the
+     * Step420A (issues 2/3): show Choose-a-table with the
+     * shared selection - the preserved layer refreshed in
+     * place when returning from All Venues, a fresh layer
+     * otherwise. Selection only; nothing starts a match.
+     */
+    // Step422: public door for popup sheets (challenge-join/player)
+    openProtoPopup(id, param) {
+        if (!this.protoPopups) return false;
+        this.protoPopups.open(id, param); return true;
+    }
+    openChooseTable(index = this.activeVenueIndex(),
+            size = this.currentMode().size) {
+        const clamped = Math.max(0, Math.min(
+            STAKE_TIERS.length - 1, Math.trunc(index) || 0));
+        const mode = findMode(`${size}x`);
+        if (mode) this._applyMode(mode);
+        this._setActiveVenue(clamped);
+        this._syncProtoHome();
+        if (!this.protoPopups) return false;
+        if (!this.protoPopups.syncPlaySetup(
+                clamped, this.currentMode().size)) {
+            this.protoPopups.open("play-setup");
+            this.protoPopups.syncPlaySetup(
+                clamped, this.currentMode().size);
+        }
+        this.refreshActivity();
+        return true;
+    }
+
+    /**
+     * Wave 27 Quick Match: one tap into a 1v1 at the
      * selected venue (the last table used; London, the
      * cheapest, before any selection). Same guarded room
      * path as PLAY NOW / play-setup confirm - balance,
@@ -2638,7 +2677,7 @@ export default class LobbyView {
             info.appendChild(modePrize);
             info.appendChild(
                 el("span", "p3d-lobby__mode-name",
-                    mode.id === "2x" ? "PLAY 1 ON 1" : mode.title));
+                    mode.id === "2x" ? "PLAY 1v1" : mode.title));
             const modeSub = el("span", "p3d-lobby__mode-sub",
                 // Plain words (2026-12-08): "Pot 2× · winner 1.8×"
                 // needed working out. The figure is the same one,
@@ -2984,7 +3023,7 @@ export default class LobbyView {
                 `WIN AFTER ${platformFeePercentText()} FEE`));
         const track = el("div", "p3d-home-venues__track");
         track.setAttribute?.("aria-label",
-            "Venues for 1 on 1, entry in USDT");
+            "Venues for 1v1, entry in USDT");
         this.venueStripButtons = [];
         STAKE_TIERS.forEach((tier, index) => {
             const card = el("button", "p3d-home-venue");
@@ -4760,6 +4799,9 @@ export default class LobbyView {
         this._renderPulse();
         // Quick Match live count follows the same answer.
         this._syncProtoHome();
+        // Step420A (issue 1): an open Choose screen shows
+        // the fresh counts too, not the dash it opened with.
+        this.protoPopups?.refreshPlaySetup?.();
 
     }
 
@@ -4820,7 +4862,7 @@ export default class LobbyView {
      * onNavigate by id - the same handler, and the same
      * no-stake-can-pass rule, as the old rail.
      */
-    _goHome(id) {
+    _goHome(id, payload = null) {
         if (id === "play") {
             this.showModes();
             return;
@@ -4830,7 +4872,7 @@ export default class LobbyView {
             return;
         }
         if (typeof this.onNavigate === "function") {
-            this.onNavigate(id);
+            this.onNavigate(id, payload);
         }
     }
 

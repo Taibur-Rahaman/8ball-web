@@ -1,4 +1,5 @@
 import { formatUsdt } from "../../shared/money.js";
+import { findStakeByEntryFee } from "../../match/StakeConfig.js";
 import { maskUsername } from "../../../shared/identity/maskUsername.js";
 import { playCoinFlow } from "./CoinFlow.js";
 // winningCard.js is NOT imported statically (Step 271 bundle
@@ -659,11 +660,82 @@ const CSS = `
  .p3d-result__today{padding:5px 12px}
  .p3d-result__consent{font-size:10.5px}
 }
+/* Step421E1 (Batch E P1): confetti (win only, decorative),
+   BEST SHOT card from real replay data, loss heading size,
+   today footer pinned in view, compact portrait fit. */
+.p3d-result__confetti{position:relative;height:0;overflow:visible;
+ pointer-events:none}
+.p3d-result__confetti i{position:absolute;top:-6px;width:7px;height:11px;
+ border-radius:2px;opacity:.9;transform:rotate(24deg)}
+.px.p3d-result .p3d-result__verdict--loss{font-size:40px;
+ color:#eef1e8;line-height:1.02}
+.p3d-result__bestshot{display:flex;align-items:center;gap:12px;
+ border:1px solid #283528;border-radius:16px;padding:10px 12px;
+ background:linear-gradient(180deg,#161f16,#0d120d);text-align:left}
+.p3d-result__bestshot-ball{flex:none;width:44px;height:44px;
+ border-radius:12px;display:grid;place-items:center;
+ background:#0a2e16;border:1px solid #283528;
+ font:800 18px "Barlow Condensed",sans-serif;color:#eef1e8}
+.p3d-result__bestshot-words{flex:1;min-width:0;display:flex;
+ flex-direction:column;gap:1px}
+.p3d-result__bestshot-label{font:800 10.5px "Barlow Condensed",sans-serif;
+ letter-spacing:.14em;color:#a9b2a2}
+.p3d-result__bestshot-title{font:800 17px/1.15 "Barlow Condensed",sans-serif;
+ font-style:italic;color:#eef1e8;text-transform:uppercase}
+.p3d-result__bestshot .p3d-btn{min-height:40px;padding:0 14px;
+ font-size:14px;flex:none}
+.px.p3d-result--loss .p3d-result__again{
+ background:#141b11;color:#eef1e8;border:1px solid #283528;
+ box-shadow:none}
+.p3d-result__today{position:sticky;bottom:0;z-index:3;
+ box-shadow:0 -10px 24px rgba(0,0,0,.55)}
+@media (max-width:699px){
+ .px.p3d-result .p3d-over__card{padding:10px 14px 14px}
+ .px.p3d-result .pn.on{gap:8px}
+ .px.p3d-result .p3d-result__verdict{font-size:48px;margin-top:10px}
+ .px.p3d-result .p3d-result__verdict--loss{font-size:34px}
+ .px.p3d-result .p3d-result__youget{padding:11px 13px 10px;gap:5px}
+ .px.p3d-result .p3d-result__amount{font-size:30px}
+ .px.p3d-result .p3d-result__cell{padding:7px 9px}
+ .px.p3d-result .p3d-result__value{font-size:19px}
+ .px.p3d-result .p3d-result__actions{gap:8px}
+ .px.p3d-result .p3d-result__again{min-height:46px}
+ .px.p3d-result .p3d-result__share-row2 .p3d-btn,
+ .px.p3d-result .p3d-result__backhome .p3d-btn{min-height:40px}
+}
+@media (min-width:700px){
+ .px.p3d-result .pn.on{grid-template-areas:"venue youget"
+  "verdict youget" "vs youget" "tiles bestshot"
+  "actions actions" "detail detail"}
+ .p3d-result__bestshot{grid-area:bestshot;align-self:start}
+ .px.p3d-result .p3d-result__verdict--loss{font-size:34px}
+}
+@media (prefers-reduced-motion:reduce){
+ .p3d-result__confetti{display:none}}
 /* Step355C (FinalVoidP/L): void-only design geometry -
    venue pill, 34px one-line verdict, inset kv card
    13.5px rows, shield note, centred stacked actions
    pinned after the card. Win/Loss untouched (scoped
    under .p3d-result__body--void). 120s kept. */
+/* Step421F1 Void landscape: verdict left, settlement +
+   all three buttons right, visible above the nav. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-result .p3d-result__body--void{display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  column-gap:24px;align-items:start;text-align:left}
+ .p3d-result__body--void .p3d-result__eyebrow{grid-column:1}
+ .p3d-result__body--void .p3d-result__verdict{grid-column:1}
+ .p3d-result__body--void .p3d-result__vs{grid-column:1}
+ .p3d-result__body--void .p3d-result__pendingnote{grid-column:1;grid-row:4}
+ .p3d-result__body--void .p3d-result__settle{grid-column:2;
+  grid-row:1/span 2;margin:0}
+ .p3d-result__body--void .p3d-result__actions{grid-column:2;
+  grid-row:3/span 2}
+ .p3d-result__body--void .p3d-result__buttons{
+  flex-direction:column;gap:8px}
+ .p3d-result__body--void .p3d-result__buttons .p3d-btn{
+  min-height:46px;width:100%}
+}
 .px.p3d-result .p3d-result__body--void{display:flex;
  flex-direction:column;gap:10px;max-width:560px;
  margin:0 auto;width:100%}
@@ -706,6 +778,30 @@ const CSS = `
  .p3d-btn--ghost{min-height:46px;font-size:16px}
 @media (min-width:700px){
  .px.p3d-result .p3d-result__body--void{max-width:620px}
+}
+/* Step421F1 Void landscape (after the flex rules so it
+   wins): verdict left, settlement + buttons right. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-result .p3d-result__body--void{display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  column-gap:24px;align-items:start;text-align:left;
+  max-width:860px;width:100%}
+ .px.p3d-result .p3d-result__body--void
+  .p3d-result__eyebrow{grid-column:1;grid-row:1;justify-self:start}
+ .px.p3d-result .p3d-result__body--void
+  .p3d-result__verdict{grid-column:1;grid-row:2;text-align:left}
+ .px.p3d-result .p3d-result__body--void
+  .p3d-result__vs{grid-column:1;grid-row:3;text-align:left}
+ .px.p3d-result .p3d-result__body--void
+  .p3d-result__pendingnote{grid-column:1}
+ .px.p3d-result .p3d-result__body--void
+  .p3d-result__settle{grid-column:2;grid-row:1/span 2;margin:0}
+ .px.p3d-result .p3d-result__body--void
+  .p3d-result__actions{grid-column:2;grid-row:3/span 2}
+ .px.p3d-result .p3d-result__body--void
+  .p3d-result__buttons{flex-direction:column;gap:8px}
+ .px.p3d-result .p3d-result__body--void .p3d-btn{
+  min-height:44px;width:100%}
 }
 `;
 
@@ -817,6 +913,7 @@ export default class MatchResultView {
         this.onReturnToLobby = onReturnToLobby;
         this.onChallengeFriend = onChallengeFriend;
         this.onHistory = options.onHistory || null;
+        this.onReplay = options.onReplay || null;
         this.onLimits = options.onLimits || null;
         this._resultDetail = null;
         this.doc = doc;
@@ -1102,7 +1199,16 @@ export default class MatchResultView {
                 "p3d-result__body--void");
         }
         const el = (t, c, x) => this._el(t, c, x);
-        const venue = typeof payload.venue === "string" &&
+        // Step421F1: design chip "DOWNTOWN LONDON \u00b7
+        // 1v1". The room void carries no venue, but the
+        // private detail's returned entry maps exactly to
+        // one venue tier - exact match only, never guessed.
+        const tier = Number.isInteger(
+                payload.entryReturnedUnits)
+            ? findStakeByEntryFee(payload.entryReturnedUnits)
+            : null;
+        const venue = tier ? tier.name
+            : typeof payload.venue === "string" &&
                 payload.venue.trim()
             ? payload.venue.trim()
             : typeof payload.venueName === "string" &&
@@ -1110,7 +1216,7 @@ export default class MatchResultView {
                 ? payload.venueName.trim() : null;
         this.bodyEl.appendChild(
             el("div", "p3d-result__eyebrow",
-                venue ? `${venue} \u00b7 NO RESULT`
+                venue ? `${venue} \u00b7 1v1`
                     : "NO RESULT"));
         this.verdictEl = el("div",
             "p3d-result__verdict p3d-result__verdict--loss",
@@ -1401,6 +1507,11 @@ export default class MatchResultView {
 
     _render() {
 
+        if (this.element) {
+            this.element.className = this.element.className
+                .replace(/\s*p3d-result--loss/g, "") +
+                (this.won ? "" : " p3d-result--loss");
+        }
         this._clearBody();
         this._buildTabs();
 
@@ -1418,13 +1529,20 @@ export default class MatchResultView {
         // lobby; the design pill reads venue · mode. No
         // table named, no pill - never a guessed room.
         this.venueEl = null;
-        if (this.playAgainInfo && this.playAgainInfo.table) {
-            const parts = this.playAgainInfo.table
+        const tableName = (this.playAgainInfo &&
+                this.playAgainInfo.table) ||
+            (typeof p.venue === "string" && p.venue.trim()
+                ? p.venue.trim() : "") ||
+            (typeof p.venueName === "string" &&
+                p.venueName.trim() ? p.venueName.trim() : "");
+        if (tableName) {
+            const parts = tableName
                 .split("·").map((x) => x.trim())
                 .filter(Boolean);
-            const pillText = parts.length === 2
+            const pillText = parts.length === 2 &&
+                    /^(1v1|1 on 1|knockout)/i.test(parts[0])
                 ? `${parts[1]} · ${parts[0]}`
-                : this.playAgainInfo.table;
+                : tableName;
             this.venueEl = el("div",
                 "p3d-result__venue" +
                 (this.won ? "" : " p3d-result__venue--loss"),
@@ -1436,14 +1554,6 @@ export default class MatchResultView {
             "p3d-result__eyebrow p3d-result__sr",
             "MATCH COMPLETE"));
 
-        this.verdictEl = el(
-            "div",
-            "p3d-result__verdict p3d-result__verdict--" +
-                (this.won ? "win" : "loss"),
-            this.won ? "YOU WON" : "LOSS"
-        );
-        pane.appendChild(this.verdictEl);
-
         const progression = p.progression || null;
         const mine = progression
             ? (this.won ? progression.winner : progression.loser)
@@ -1451,16 +1561,51 @@ export default class MatchResultView {
         const theirs = progression
             ? (this.won ? progression.loser : progression.winner)
             : null;
+        const maskedOpp = theirs && theirs.username
+            ? maskUsername(theirs.username) : null;
 
-        if (theirs && theirs.username) {
-            // Masking kept (first3+###): the opponent stays
-            // masked on the match's own surface.
+        // Step421E1: confetti on a win (decorative only,
+        // reduced-motion hides it); loss heading names the
+        // masked opponent who won, design words.
+        if (this.won && !this._reducedMotion()) {
+            const confetti = el("div",
+                "p3d-result__confetti");
+            confetti.setAttribute?.("aria-hidden", "true");
+            const colours = ["#c6ff5a", "#f7d250", "#7ac7ff",
+                "#ff9d5c", "#eef1e8"];
+            for (let i = 0; i < 18; i += 1) {
+                const piece = el("i", null);
+                piece.style.left = `${(i * 53) % 96}%`;
+                piece.style.top = `${(i * 29) % 44 - 8}px`;
+                piece.style.background =
+                    colours[i % colours.length];
+                piece.style.transform =
+                    `rotate(${(i * 47) % 160 - 80}deg)`;
+                confetti.appendChild(piece);
+            }
+            this.confettiEl = confetti;
+            pane.appendChild(confetti);
+        } else {
+            this.confettiEl = null;
+        }
+
+        this.verdictEl = el(
+            "div",
+            "p3d-result__verdict p3d-result__verdict--" +
+                (this.won ? "win" : "loss"),
+            this.won ? "YOU WON"
+                : (maskedOpp
+                    ? `${maskedOpp.toUpperCase()} WON THIS ONE`
+                    : "LOSS")
+        );
+        pane.appendChild(this.verdictEl);
+
+        if (maskedOpp) {
             this.opponentEl = el(
                 "div", "p3d-result__vs",
                 this.won
-                    ? `You beat ${maskUsername(theirs.username)}`
-                    : `${maskUsername(theirs.username)} won this one. ` +
-                      "Good game. Here's how it went.");
+                    ? `You beat ${maskedOpp}`
+                    : "Good game. Here's how it went.");
             pane.appendChild(this.opponentEl);
         }
 
@@ -1554,15 +1699,42 @@ export default class MatchResultView {
                 fixed2(p.winnerPayout + p.platformFee)
                     .replace(/ USDT$/, ""));
         }
-        if (Number.isFinite(p.platformFee) &&
+        if (this.won && Number.isFinite(p.platformFee) &&
             p.platformFee > 0) {
             kv("Fee, 10%",
                 `-${fixed2(p.platformFee)
                     .replace(/ USDT$/, "")}`);
         }
-        if (stakeUnits !== null) {
+        if (this.won && stakeUnits !== null) {
             kv("Your entry",
                 `-${fixed2(stakeUnits).replace(/ USDT$/, "")}`);
+        }
+        if (!this.won) {
+            // Design loss card, each figure once: entry in
+            // the head, then rating + balance rows. No fee
+            // row (the fee comes from the winner's side)
+            // and no repeated entry amount.
+            if (mine && Number.isFinite(mine.ratingBefore) &&
+                    Number.isFinite(mine.rating)) {
+                kv("Rating",
+                    `${mine.ratingBefore.toLocaleString("en-US")}` +
+                    ` \u2192 ${mine.rating.toLocaleString("en-US")}` +
+                    (Number.isFinite(mine.ratingDelta)
+                        ? ` (${signed(mine.ratingDelta)})` : ""));
+            } else if (mine &&
+                    Number.isFinite(mine.ratingDelta)) {
+                kv("Rating", signed(mine.ratingDelta));
+            }
+            const balRow = detail &&
+                    Number.isFinite(detail.balanceUnits)
+                ? detail.balanceUnits
+                : (Number.isFinite(p.balanceUnits)
+                    ? p.balanceUnits
+                    : (Number.isFinite(p.balanceAfterUnits)
+                        ? p.balanceAfterUnits : null));
+            if (balRow !== null) {
+                kv("Balance", fixed2(balRow));
+            }
         }
 
         // Balance footer: coins fly here at sequence stage 1.
@@ -1585,20 +1757,20 @@ export default class MatchResultView {
                 el("span", "p3d-result__balance-amt",
                     fixed2(p.winnerPayout, true)));
         } else if (!this.won && stakeUnits !== null) {
-            up.append(
-                el("span", null,
-                    "Your entry went to the winner. " +
-                    "No prize on this match."),
-                el("span", "p3d-result__balance-amt",
-                    `-${fixed2(stakeUnits)}`));
+            up.append(el("span", null,
+                "Your entry went to the winner, " +
+                "not returned. No prize on this match."));
         }
         this.balanceEl.appendChild(up);
         const balanceUnits = detail &&
             Number.isFinite(detail.balanceUnits)
             ? detail.balanceUnits
             : (Number.isFinite(p.balanceUnits)
-                ? p.balanceUnits : null);
-        if (balanceUnits !== null) {
+                ? p.balanceUnits
+                : (Number.isFinite(p.balanceAfterUnits)
+                    ? p.balanceAfterUnits : null));
+        if (balanceUnits !== null && this.won) {
+            // Loss already carries Balance in its rows.
             this.balanceEl.appendChild(el("div",
                 "p3d-result__balancenow",
                 `Balance now ${fixed2(balanceUnits)}`));
@@ -1680,6 +1852,55 @@ export default class MatchResultView {
                   "friend, or head back to the lobby."
                 : "Rematch, challenge a friend, or take a " +
                   "break in the lobby."));
+
+        // ---- BEST SHOT card: real replay data only ----
+        // From applyResultDetail (server replay summary:
+        // {shotNumber, score, potted}) or the payload.
+        // No data, no card - never an invented shot.
+        const best = (detail && detail.bestShot) ||
+            p.bestShot || null;
+        this.bestShotEl = null;
+        if (best && Number.isInteger(best.shotNumber)) {
+            const card = el("div", "p3d-result__bestshot");
+            const potted = Array.isArray(best.potted)
+                ? best.potted.filter((n) =>
+                    Number.isInteger(n)) : [];
+            const ball = el("span",
+                "p3d-result__bestshot-ball",
+                potted.length ? String(potted[0]) : "\u25b8");
+            ball.setAttribute?.("aria-hidden", "true");
+            const words = el("span",
+                "p3d-result__bestshot-words");
+            words.appendChild(el("span",
+                "p3d-result__bestshot-label",
+                this.won ? "BEST SHOT" : "YOUR BEST SHOT"));
+            words.appendChild(el("span",
+                "p3d-result__bestshot-title",
+                potted.length
+                    ? `Potted the ${potted.join(" and ")}`
+                    : `Shot ${best.shotNumber}`));
+            if (Number.isFinite(best.score)) {
+                words.appendChild(el("span",
+                    "p3d-result__cell-sub " +
+                    "p3d-result__cell-sub--muted",
+                    `Shot ${best.shotNumber} \u00b7 ` +
+                    `${best.score}/100`));
+            }
+            card.append(ball, words);
+            if (typeof this.onReplay === "function") {
+                const replay = el("button",
+                    "p3d-btn p3d-btn--ghost " +
+                    "p3d-result__bestshot-replay",
+                    "\u25b8 REPLAY");
+                replay.type = "button";
+                replay.addEventListener("click", () =>
+                    this.onReplay(p.matchId, best));
+                this.bestShotReplayButton = replay;
+                card.appendChild(replay);
+            }
+            this.bestShotEl = card;
+            pane.appendChild(card);
+        }
 
         // ---- actions: share/challenge, rematch, back/home,
         // today footer - all above the fold (design) ----
@@ -1765,7 +1986,19 @@ export default class MatchResultView {
                     ? t.netUnits : null
             };
         }
-        if (!("balanceUnits" in clean) && !clean.today) {
+        const bs = detail.bestShot;
+        if (bs && Number.isInteger(bs.shotNumber)) {
+            clean.bestShot = {
+                shotNumber: bs.shotNumber,
+                score: Number.isFinite(bs.score)
+                    ? bs.score : null,
+                potted: Array.isArray(bs.potted)
+                    ? bs.potted.filter((n) =>
+                        Number.isInteger(n)) : []
+            };
+        }
+        if (!("balanceUnits" in clean) && !clean.today &&
+                !clean.bestShot) {
             return false;
         }
         this._resultDetail = clean;
@@ -1969,8 +2202,23 @@ export default class MatchResultView {
      */
     setPlayAgain(info) {
 
-        const table = info && typeof info.table === "string" ? info.table : "";
-        const fee = info && typeof info.fee === "string" ? info.fee : "";
+        // Lobby shape {table, fee}; also accept the
+        // {label/venue, entryText/entryUnits} shape other
+        // callers use, so the venue pill + REMATCH entry
+        // never vanish on a naming difference.
+        const table = info && typeof info.table === "string"
+            ? info.table
+            : info && typeof info.label === "string"
+                ? info.label
+                : info && typeof info.venue === "string"
+                    ? info.venue : "";
+        const fee = info && typeof info.fee === "string"
+            ? info.fee
+            : info && typeof info.entryText === "string"
+                ? info.entryText
+                : info && Number.isFinite(info.entryUnits)
+                    ? formatUsdt(info.entryUnits,
+                        { group: true }) : "";
 
         this.playAgainInfo = table || fee ? { table, fee } : null;
 
@@ -1996,10 +2244,19 @@ export default class MatchResultView {
     _labelPlayAgain() {
 
         if (this.playAgainButton) {
-            this.playAgainButton.textContent =
-                this.playAgainInfo && this.playAgainInfo.fee
-                    ? `REMATCH \u00b7 ${this.playAgainInfo.fee}`
-                    : "REMATCH";
+            // Entry amount: lobby fee, else this match's
+            // own stake (the rematch queues the same
+            // table at the same entry).
+            const stake = !this.pending && this.payload &&
+                    this.payload.settled === true &&
+                    Number.isFinite(this.payload.winnerStake) &&
+                    this.payload.winnerStake > 0
+                ? formatUsdt(this.payload.winnerStake,
+                    { group: true }) : "";
+            const fee = (this.playAgainInfo &&
+                this.playAgainInfo.fee) || stake;
+            this.playAgainButton.textContent = fee
+                ? `REMATCH \u00b7 ${fee}` : "REMATCH";
         }
 
         if (this.tableEl) {
@@ -2643,7 +2900,8 @@ export default class MatchResultView {
                     ? ` · ${today.minutes} min` : "") + net));
             if (typeof this.onLimits === "function") {
                 const limits = el("button",
-                    "p3d-result__limits", "LIMITS");
+                    "p3d-result__limits",
+                    this.won ? "LIMITS" : "SET A LIMIT");
                 limits.type = "button";
                 limits.addEventListener("click",
                     () => this.onLimits());

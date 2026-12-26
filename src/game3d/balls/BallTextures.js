@@ -73,6 +73,18 @@ export const STRIPE_BOTTOM = 0.70;
 // inside the stripe band (disc top y = 0.48R < 0.588R).
 export const NUMBER_DISC_RADIUS_FRACTION = 0.16;
 
+// Step420B issue 11: Big ball numbers preference. ON (the
+// design default) keeps the reference disc above; OFF
+// shrinks disc + numeral for players who prefer plain balls.
+let bigBallNumbers = true;
+export function setBigBallNumbers(on) {
+    const next = on !== false;
+    const changed = next !== bigBallNumbers;
+    bigBallNumbers = next;
+    return changed;
+}
+export function bigBallNumbersOn() { return bigBallNumbers; }
+
 const cache = new Map();
 
 function drawNumberCircle(ctx, cx, cy, number, radius) {
@@ -187,7 +199,8 @@ function createBallCanvas(number, striped) {
     // Two number discs on opposite sides, on the equator where
     // equirectangular distortion is at its lowest so they stay
     // circular.
-    const radius = HEIGHT * NUMBER_DISC_RADIUS_FRACTION;
+    const radius = HEIGHT * NUMBER_DISC_RADIUS_FRACTION *
+        (bigBallNumbers ? 1 : 0.72);
 
     drawNumberCircle(ctx, WIDTH * 0.25, HEIGHT * 0.5, number, radius);
     drawNumberCircle(ctx, WIDTH * 0.75, HEIGHT * 0.5, number, radius);
@@ -206,7 +219,8 @@ export function getBallTexture(number, striped) {
         return null;
     }
 
-    const key = `${number}:${striped ? 1 : 0}`;
+    const key = `${number}:${striped ? 1 : 0}:` +
+        `${bigBallNumbers ? "big" : "small"}`;
 
     if (cache.has(key)) {
         return cache.get(key);

@@ -87,7 +87,7 @@ export default class CueSkin {
             return;
         }
 
-        const L = options.length || 4.2;
+        const L = options.length || 3.5;
         const k = CUE_SKIN_THICKNESS;
         const base = options.radii ||
             { butt: 0.055, grip: 0.050, shaft: 0.030, ferrule: 0.026 };
@@ -136,9 +136,24 @@ export default class CueSkin {
 
         // Lacquered (2026-12-08): a clear coat over the painting, so
         // the room's lights run along the stick as on a finished cue.
+        // Step420C (Sir issue 10): butt fade - alpha ramps from
+        // 0.35 at the butt (v=0) to full by a quarter along, so a
+        // butt near the screen edge reads as fading out, not cut.
+        const alphaData = new Uint8Array(64 * 4);
+        for (let i = 0; i < 64; i += 1) {
+            const v = i / 63;
+            const a = Math.round(255 * (v >= 0.25 ? 1 : 0.35 + 0.65 * (v / 0.25)));
+            alphaData.set([a, a, a, 255], i * 4);
+        }
+        const alphaMap = new THREE.DataTexture(alphaData, 1, 64);
+        alphaMap.needsUpdate = true;
+        this.alphaMap = alphaMap;
+
         const material = new THREE.MeshPhysicalMaterial({
             color: this.texture ? 0xffffff : 0xecd2a0,
             map: this.texture,
+            alphaMap,
+            transparent: true,
             roughness: 0.38,
             metalness: 0.05,
             // Current quality rung's clearcoat (Wave 9).

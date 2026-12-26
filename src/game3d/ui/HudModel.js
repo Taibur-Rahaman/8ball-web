@@ -509,6 +509,14 @@ export function buildShotMessage(model) {
             : ["bank", "kick", "combo", "double"]
                 .includes(kind) ? 3
             : model.lastShotPotted.length > 1 ? 2 : 1;
+        // Step420C (Sir issue 6): an ordinary pot (level 1) gets
+        // NO centre banner - the small burst at the pocket itself
+        // (PocketFlash) is the feedback. The callout is kept for
+        // big moments only: multi-pot, bank/kick/combo/double,
+        // break-and-run.
+        if (level === 1) {
+            return null;
+        }
         const title = level === 4 ? "BREAK AND RUN"
             : kind === "bank" ? "BANK SHOT"
             : kind === "kick" ? "KICK SHOT"

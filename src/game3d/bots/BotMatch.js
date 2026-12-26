@@ -60,6 +60,7 @@ import {
     PLACE_PAUSE_MS,
     AIM_SWEEP_MS,
     AIM_HOLD_MS,
+    aimHoldMs,
     PRACTICE_SHOT_MS
 } from "../practice/PracticeMatch.js";
 import { createAdaptiveBot } from "./adaptiveBot.js";
@@ -788,11 +789,12 @@ export default class BotMatch {
 
         // Show the pocket the bot is calling while it aims.
         // (Only once groups are set: an open table has no calls.)
+        let previewShown = false;
         if (typeof g.previewCalledPocket === "function" && !g.rules.openTable) {
             const seat = g.rules.players[BOT_SEAT - 1];
-            g.previewCalledPocket(
+            previewShown = g.previewCalledPocket(
                 shot.calledPocket ?? null,
-                seat && seat.name ? String(seat.name).toUpperCase() : null);
+                seat && seat.name ? String(seat.name).toUpperCase() : null) === true;
         }
 
         // Swing the aim line from where it points to the shot, the
@@ -824,7 +826,7 @@ export default class BotMatch {
             if (step < steps) {
                 this._after(AIM_STEP_MS, sweep);
             } else {
-                this._after(AIM_HOLD_MS, () => this._shoot(token, shot));
+                this._after(aimHoldMs(AIM_SWEEP_MS, AIM_HOLD_MS, previewShown), () => this._shoot(token, shot));
             }
 
         };

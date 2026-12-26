@@ -294,6 +294,16 @@ const CSS = `
 .p3d-field--invalid .p3d-login__input {
     border-color: #ff8a72;
 }
+/* Step421F1 FormErrors: red outline + ring, and it wins
+   over the lime focus ring so a focused invalid box never
+   looks valid. */
+.px.p3d-login .p3d-field--invalid .in.p3d-login__input,
+.px.p3d-login .p3d-field--invalid .in.p3d-login__input:focus{
+ border-color:#ff7a72;
+ box-shadow:0 0 0 3px rgba(255,122,114,.38),
+  inset 0 1px 0 rgba(255,255,255,.05)}
+.px.p3d-login .p3d-btn[disabled]{opacity:.45!important;
+ cursor:not-allowed;filter:grayscale(.4)}
 .p3d-check {
     pointer-events: auto;
     display: flex;
@@ -811,15 +821,27 @@ const CSS = `
             "create forgot" "msg msg";
     }
     .px.p3d-login.p3d-login--register .p3d-login__card {
-        /* Taller than the panel (extra fields): start at the
-           top and scroll, never centre-clip the first field. */
+        /* Step421A1: deliberate repeat/invite fields pair
+           up two-across in landscape so the age checkbox
+           and CREATE ACCOUNT sit above the fold at
+           912x420 (was: both below it, scroll-only). */
         align-content: start;
-        padding-top: 10px;
+        padding-top: 8px;
+        row-gap: 8px;
         grid-template-areas:
-            "or or" "user user" "email email" "pass pass"
-            "confirm confirm" "invite invite" "age age"
+            "or or" "user email" "pass confirm"
+            "invite invite" "age age"
             "cta cta" "msg msg" "switch switch";
     }
+    .px.p3d-login.p3d-login--register .p3d-field { gap: 4px; }
+    .px.p3d-login.p3d-login--register .p3d-field__label {
+        font-size: 12px; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis; }
+    .px.p3d-login.p3d-login--register .p3d-login__input {
+        height: 42px; min-height: 42px; }
+    .px.p3d-login.p3d-login--register
+        .p3d-login__form > .b {
+        height: 46px; min-height: 46px; }
     .px.p3d-login .p3d-login__wordmark,
     .px.p3d-login .p3d-login__titlerow,
     .px.p3d-login .p3d-login__subtitle,
@@ -835,10 +857,15 @@ const CSS = `
         bottom: 93px;
         margin-top: 0;
     }
-    .px.p3d-login .p3d-login__subtitle { bottom: 229px; }
+    /* Step421A1: subtitle hangs BELOW the wordmark (top
+       anchored to the wordmark's bottom edge), never
+       bottom-anchored up into it - the live demo copy
+       wraps to 3 lines where the board's took 2. */
+    .px.p3d-login .p3d-login__subtitle {
+        top: calc(100dvh - 280px); bottom: auto; }
     .px.p3d-login .p3d-login__wordmark { bottom: 288px; }
     .px.p3d-login.p3d-login--register .p3d-login__subtitle {
-        bottom: 27px;
+        top: auto; bottom: 27px;
     }
     .px.p3d-login.p3d-login--register .p3d-login__social {
         bottom: 74px;
@@ -857,6 +884,23 @@ const CSS = `
         height: 46px;
         min-height: 46px;
     }
+    /* Step421Loop recheck fix (form-errors landscape):
+       CREATE YOUR ACCOUNT wraps to two lines (72px), so
+       its top edge rose into the wordmark (bottom:184px
+       put the logo at y200-236, title at y212-284).
+       Wordmark moves up clear of the two-line title;
+       register rhythm tightens so CREATE ACCOUNT and
+       the switch link sit in the first fold even with
+       every field error showing. */
+    .px.p3d-login.p3d-login--register
+        .p3d-login__wordmark { bottom: 220px; }
+    .px.p3d-login.p3d-login--register .p3d-login__card {
+        row-gap: 6px; padding-top: 4px; }
+    .px.p3d-login.p3d-login--register .p3d-login__input {
+        height: 40px; min-height: 40px; }
+    .px.p3d-login.p3d-login--register
+        .p3d-login__form > .b {
+        height: 44px; min-height: 44px; }
 }
 @media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
     /* Step385B wide: L board centred in a 1180px cap - hero
@@ -1096,6 +1140,11 @@ export default class LoginView {
 
         this.submitButton = el("button", "b l w p3d-btn", "Sign in");
         this.submitButton.type = "submit";
+        for (const input of [this.identifierInput,
+                this.passwordInput]) {
+            input.addEventListener("input", () =>
+                this._refreshSubmitState());
+        }
 
         this.messageEl = el("div", "p3d-login__msg", "");
         // Step345 item9: the form message is a live region from
@@ -1183,8 +1232,10 @@ export default class LoginView {
             input.setAttribute("aria-describedby", describedBy.join(" "));
             wrap.append(error);
 
-            input.addEventListener("input", () =>
-                this._setFieldError(key, ""));
+            input.addEventListener("input", () => {
+                this._serverBlocked = false;
+                this._liveValidateRegister();
+            });
 
             this.regFields[key] = { wrap, input, error, control };
 
@@ -1304,8 +1355,10 @@ export default class LoginView {
         const ageField = el("div", "p3d-field p3d-field--check");
         ageField.append(ageLabel, ageError);
 
-        this.regAgeInput.addEventListener("change", () =>
-            this._setFieldError("age", ""));
+        this.regAgeInput.addEventListener("change", () => {
+            this._serverBlocked = false;
+            this._liveValidateRegister();
+        });
 
         this.regFields.age = {
             wrap: ageField, input: this.regAgeInput, error: ageError
@@ -1330,6 +1383,7 @@ export default class LoginView {
             }
             this.register();
         });
+        this._refreshSubmitState();
 
         // ---- Google / Facebook: design only (see SOCIAL_PROVIDERS) ----
         // Outside both forms, so it shows under whichever is in use.
@@ -1565,17 +1619,83 @@ export default class LoginView {
     }
 
     _setBusy(busy) {
-
         this.busy = busy;
+        this._refreshSubmitState();
+    }
 
+    /** Step421F1: submit stays disabled until the form is
+     *  valid (sign-in: both boxes filled; register: every
+     *  rule passes and 18+ is ticked). */
+    _refreshSubmitState() {
         if (this.submitButton) {
-            this.submitButton.disabled = busy;
+            const ok = Boolean(
+                (this.identifierInput?.value || "").trim() &&
+                (this.passwordInput?.value || ""));
+            this.submitButton.disabled = this.busy || !ok;
         }
-
         if (this.registerButton) {
-            this.registerButton.disabled = busy;
+            this.registerButton.disabled = this.busy ||
+                this._serverBlocked ||
+                !this._registerValid();
         }
+    }
 
+    _registerProblems() {
+        const username = (this.regUsernameInput?.value || "")
+            .trim();
+        const email = (this.regEmailInput?.value || "").trim();
+        const password = this.regPasswordInput?.value || "";
+        const confirm = this.regConfirmInput?.value || "";
+        const problems = {};
+        if (!USERNAME_RULE.test(username)) {
+            problems.username = REGISTER_FIELD_ERRORS.username;
+        }
+        if (!EMAIL_RULE.test(email)) {
+            problems.email = REGISTER_FIELD_ERRORS.email;
+        }
+        if (password.length < PASSWORD_MIN) {
+            problems.password = REGISTER_FIELD_ERRORS.password;
+        }
+        if (password.length >= PASSWORD_MIN &&
+                (confirm !== password || !confirm)) {
+            problems.confirm = confirm
+                ? REGISTER_FIELD_ERRORS.confirm
+                : REGISTER_FIELD_ERRORS.confirmEmpty;
+        }
+        if (!this.regAgeInput?.checked) {
+            problems.age = REGISTER_FIELD_ERRORS.age;
+        }
+        return problems;
+    }
+
+    _registerValid() {
+        return Object.keys(this._registerProblems()).length === 0;
+    }
+
+    /** Live errors: a box the player has typed in (or the
+     *  age box once anything is filled) shows its problem
+     *  straight away; untouched empty boxes stay quiet. */
+    _liveValidateRegister() {
+        const problems = this._registerProblems();
+        const values = {
+            username: this.regUsernameInput?.value || "",
+            email: this.regEmailInput?.value || "",
+            password: this.regPasswordInput?.value || "",
+            confirm: this.regConfirmInput?.value || ""
+        };
+        for (const key of REGISTER_FIELD_ORDER) {
+            if (key === "age") continue;
+            const show = problems[key] &&
+                (values[key].length > 0 ||
+                    (key === "confirm" &&
+                        values.password.length > 0));
+            this._setFieldError(key, show ? problems[key] : "");
+        }
+        const anyTyped = Object.values(values)
+            .some((v) => v.length > 0);
+        this._setFieldError("age",
+            problems.age && anyTyped ? problems.age : "");
+        this._refreshSubmitState();
     }
 
     /**
@@ -1859,6 +1979,7 @@ export default class LoginView {
         this.switchText.textContent = "";
         this.switchButton.textContent = "I already have an account";
         this._setMessage("", "");
+        this._refreshSubmitState();
     }
 
     /**
@@ -1904,6 +2025,7 @@ export default class LoginView {
         this._refreshSocialLabels();
         this.switchButton.textContent = "Create an account";
         this._setMessage("", "");
+        this._refreshSubmitState();
     }
 
     /**
@@ -1959,6 +2081,7 @@ export default class LoginView {
         this._clearFieldErrors();
 
         const first = REGISTER_FIELD_ORDER.find((key) => problems[key]);
+        this._refreshSubmitState();
 
         if (first) {
 
@@ -2035,6 +2158,7 @@ export default class LoginView {
             const key = REGISTER_MESSAGE_FIELD.get(message);
 
             if (key && this.regFields && this.regFields[key]) {
+                this._serverBlocked = true;
                 this._setFieldError(key, message);
                 this._setMessage("", "");
             } else {

@@ -989,7 +989,8 @@ static async readyAndCheckMatch(
         // partial disclosure, chipped beside the seat name.
         const result = await pool.query(
             `
-            SELECT mp.*, u.username, u.avatar, u.rating, u.account_type
+            SELECT mp.*, u.username, u.avatar, u.rating, u.level,
+                   u.account_type
             FROM match_players mp
             JOIN users u ON u.id = mp.user_id
             WHERE mp.match_id = $1
@@ -999,6 +1000,43 @@ static async readyAndCheckMatch(
         );
 
         return result.rows;
+
+    }
+
+    /**
+     * Step421B1: real head-to-head between two seated
+     * players for the Vs card - finished matches both
+     * played, wins each. Display only; a failed read
+     * answers null and the client omits the line.
+     */
+    static async headToHead(userA, userB) {
+
+        if (!userA || !userB || userA === userB) return null;
+
+        const result = await pool.query(
+            `
+            SELECT
+                COUNT(*)::int AS played,
+                COUNT(*) FILTER (
+                    WHERE m.winner_id = $1)::int AS wins_a,
+                COUNT(*) FILTER (
+                    WHERE m.winner_id = $2)::int AS wins_b
+            FROM matches m
+            JOIN match_players pa
+              ON pa.match_id = m.id AND pa.user_id = $1
+            JOIN match_players pb
+              ON pb.match_id = m.id AND pb.user_id = $2
+            WHERE m.status = 'FINISHED'
+            `,
+            [userA, userB]
+        );
+
+        const row = result.rows[0] || {};
+        return {
+            played: Number(row.played) || 0,
+            winsA: Number(row.wins_a) || 0,
+            winsB: Number(row.wins_b) || 0
+        };
 
     }
 

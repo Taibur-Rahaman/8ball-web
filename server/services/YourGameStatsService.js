@@ -390,7 +390,7 @@ export async function yourGameStats(db, userId, now = new Date()) {
         now.getTime() - 2 * WINDOW_DAYS * DAY_MS);
     const day = utcDayWindow(now);
 
-    const [windowRows, todayRows, ledgerRows] =
+    const [windowRows, todayRows, ledgerRows, allRows] =
         await Promise.all([
             db.query(
                 `
@@ -438,6 +438,20 @@ export async function yourGameStats(db, userId, now = new Date()) {
                 [userId, day.startsAt, day.endsAt,
                     TODAY_ENTRY_TYPES, TODAY_REFUND_TYPES,
                     TODAY_PAYOUT_TYPES]
+            ),
+            // All-time best run (FinalStats "Your best ever
+            // is N"): own recorded matches only, shots only.
+            db.query(
+                `
+                SELECT r.shots
+                FROM match_players mp
+                JOIN matches m ON m.id = mp.match_id
+                JOIN match_shot_records r
+                    ON r.match_id = m.id
+                WHERE mp.user_id = $1
+                AND m.status = 'FINISHED'
+                `,
+                [userId]
             )
         ]);
 
@@ -453,8 +467,14 @@ export async function yourGameStats(db, userId, now = new Date()) {
     const today = todayRows.rows;
     const ledger = ledgerRows.rows[0] || {};
 
+    const best = summariseWindow(
+        allRows.rows.map((r) => ({ shots: r.shots })),
+        userId);
+
     return {
         ...fields,
+        bestLongestRun: allRows.rows.length
+            ? best.longestRun : null,
         todayMatches: today.length,
         todayWins: today.filter(
             (r) => r.winner_id === userId).length,

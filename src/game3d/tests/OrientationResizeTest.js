@@ -390,8 +390,11 @@ section("G. gameplay runs in BOTH orientations - no gate");
 
     // Strip both JS comments and CSS comments - the CSS lives in
     // a template literal, so // filtering alone is not enough.
-    const hudCode = executable(hudSrc)
-        .replace(/\/\*[\s\S]*?\*\//g, "");
+    // Block comments first: executable() drops the /* line,
+    // which would orphan the comment's later lines (the
+    // Step421E1 "420px height" note tripped G6 that way).
+    const hudCode = executable(
+        hudSrc.replace(/\/\*[\s\S]*?\*\//g, ""));
 
     check("G1 no gate element is built",
         !/p3d-landscape-gate/.test(hudCode),
@@ -427,7 +430,9 @@ section("G. gameplay runs in BOTH orientations - no gate");
         // (portrait+max-width:700px, landscape+max-height:520px)
         // sizing the seat cards / EXIT row / rails; layout only,
         // no gate, G1/G2 unchanged.
-        orientationQueries.length === 10 &&
+        // Step421F1: 10 -> 11, FinalLeave exit sheet two-column
+        // at landscape+max-height:560px; same compound shape.
+        orientationQueries.length === 11 &&
         orientationQueries.every((q) =>
             /max-(width|height):/.test(q)),
         JSON.stringify(orientationQueries));

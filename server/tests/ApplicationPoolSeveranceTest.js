@@ -114,7 +114,9 @@ const verdict = (rel, source) => {
     const anyReach = reaches(rel, source);
     const staticReach = reaches(rel, source, STATIC_KINDS);
     const governed = !injects && ((anyReach && !scratch) || staticReach);
-    const severAt = specs.findIndex((s) => s.spec === SEVER && s.kind === "bare");
+    const severAt = specs.findIndex((s) => (s.spec === SEVER ||
+        s.spec.endsWith("/server/tests/support/severApplicationDatabase.js")) &&
+        s.kind === "bare");
     const before = severAt < 0 ? [] : specs.slice(0, severAt);
     const severedFirst = severAt >= 0 &&
         before.every((s) => !s.spec.startsWith(".") && s.kind !== "dynamic");

@@ -26,6 +26,7 @@ import { maskUsername } from
 import { countdownText, isVoidRow }
     from "./MissingScreens.js";
 import { BaseView } from "./missingScreensShared.js";
+import { slotUrl, guardBrandImage } from "./branding.js";
 
 /* ------------------------------------------------------------
    Pure logic (tested without a DOM)
@@ -190,6 +191,10 @@ export function loungeModel(challenge, nowMs = Date.now()) {
             state === "waiting",
         opponentName: challenge.invitedUsername ||
             challenge.inviteeUsername || null,
+        opponentAvatar: typeof challenge.invitedAvatar ===
+                "string" ? challenge.invitedAvatar
+            : (typeof challenge.inviteeAvatar === "string"
+                ? challenge.inviteeAvatar : null),
         format: [
             challenge.category || null,
             challenge.tier || null,
@@ -330,7 +335,7 @@ export class StreakGoalsView extends BaseView {
             { onWallet: this.options.onWallet,
                 onNotifications:
                     this.options.onNotifications });
-        this._head("8BallX", "Streak and goals",
+        this._head(null, "STREAK AND GOALS",
             "Counted by the server from your real matches.");
 
         if (this.state === "loading" || !this.model) {
@@ -348,12 +353,13 @@ export class StreakGoalsView extends BaseView {
         const m = this.model;
         const grid = this._el("div", "ms-grid");
 
-        const streakCard = this._card("ms-card--lime");
+        const streakCard = this._card(
+            "ms-card--lime ms-goals-streak");
         const top = this._el("div", "ms-row");
         top.append(
             this._el("span", "ms-big",
                 m.dayStreak === null ? "—" : String(m.dayStreak)),
-            this._el("span", "ms-tag", "Day streak"));
+            this._el("span", "ms-tag", "DAY STREAK"));
         streakCard.appendChild(top);
         streakCard.appendChild(this._el("p", "ms-sub",
             m.dayStreak === null
@@ -364,13 +370,23 @@ export class StreakGoalsView extends BaseView {
                     : `Play any game today to make it ` +
                         `${m.dayStreak + 1}. Free practice counts.`));
 
+        // Step421A1: design day circles - played days are
+        // lime ticks, today is a dashed ring, weekday
+        // letter (TODAY for today) under each circle.
         const days = this._el("div", "ms-days");
         for (const day of m.days) {
-            days.appendChild(this._el("span",
-                "ms-day" +
-                (day.played ? " ms-day--played" : "") +
-                (day.today ? " ms-day--today" : ""),
-                day.today ? "•" : day.letter));
+            const cell = this._el("span", "ms-day-cell");
+            cell.append(
+                this._el("span",
+                    "ms-day" +
+                    (day.played ? " ms-day--played" : "") +
+                    (day.today ? " ms-day--today" : ""),
+                    day.played ? "\u2713" : ""),
+                this._el("span",
+                    "ms-day-lab" +
+                    (day.today ? " ms-day-lab--today" : ""),
+                    day.today ? "TODAY" : day.letter));
+            days.appendChild(cell);
         }
         streakCard.appendChild(days);
         streakCard.appendChild(this._el("p", "ms-note",
@@ -381,19 +397,59 @@ export class StreakGoalsView extends BaseView {
                     (m.bestStreak !== null
                         ? ` Best streak: ${m.bestStreak}.` : "")
                 : "Every streak cue earned."));
-        streakCard.appendChild(this._el("p", "ms-note",
-            "Streak shield · SOON — a shield that covers one " +
-            "missed day is not live yet, and it can't be bought."));
+        // Step421A1: shield as a design card, still honest
+        // SOON (not live, can't be bought, no fake count).
+        const shield = this._el("div", "ms-shield");
+        const shieldIcon = this._el("span", "ms-shield-ic");
+        shieldIcon.setAttribute?.("aria-hidden", "true");
+        try {
+            shieldIcon.innerHTML =
+                '<svg width="26" height="26" viewBox="0 0 24 24" ' +
+                'fill="none" stroke="currentColor" ' +
+                'stroke-width="1.8" stroke-linejoin="round">' +
+                '<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/>' +
+                "</svg>";
+        } catch { /* fake DOM */ }
+        const shieldWords = this._el("span",
+            "ms-shield-words");
+        shieldWords.append(
+            this._el("b", null, "Streak shield · SOON"),
+            this._el("span", "ms-note",
+                "A shield that covers one missed day is " +
+                "not live yet, and it can't be bought."));
+        shield.append(shieldIcon, shieldWords);
+        streakCard.appendChild(shield);
         grid.appendChild(streakCard);
 
-        const goalsCard = this._card();
+        const goalsCard = this._card("ms-goals-list");
         goalsCard.append(
             this._el("span", "ms-kicker", "This week's goals"),
             this._el("p", "ms-note", "New goals on Monday."));
 
-        for (const goal of m.goals) {
+        // Step421A1: design icon cards per goal. Icons are
+        // plain line glyphs; no reward label is invented
+        // (goals carry no promised reward, note below).
+        const GOAL_ICONS = [
+            '<circle cx="12" cy="12" r="8"/><path d="M12 8v.01M8.5 15.5c1-1.6 6-1.6 7 0"/>',
+            '<path d="M5 20h14M6 20v-6l4 3V9l2-3 2 3v8l4-3v6"/>',
+            '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M8 4v4M16 4v4"/>'
+        ];
+        m.goals.forEach((goal, gi) => {
 
             const box = this._el("div", "ms-goal");
+            const icon = this._el("span", "ms-goal-ic");
+            icon.setAttribute?.("aria-hidden", "true");
+            try {
+                icon.innerHTML =
+                    '<svg width="24" height="24" ' +
+                    'viewBox="0 0 24 24" fill="none" ' +
+                    'stroke="currentColor" stroke-width="1.8" ' +
+                    'stroke-linecap="round" ' +
+                    'stroke-linejoin="round">' +
+                    (GOAL_ICONS[gi] || GOAL_ICONS[0]) +
+                    "</svg>";
+            } catch { /* fake DOM */ }
+            const mid = this._el("span", "ms-goal-mid");
             const row = this._el("div", "ms-row");
             row.append(
                 this._el("span", "ms-label", goal.label),
@@ -404,10 +460,11 @@ export class StreakGoalsView extends BaseView {
             fill.style.width =
                 `${Math.round(goal.done / goal.target * 100)}%`;
             bar.appendChild(fill);
-            box.append(row, bar);
+            mid.append(row, bar);
+            box.append(icon, mid);
             goalsCard.appendChild(box);
 
-        }
+        });
 
         goalsCard.appendChild(this._el("p", "ms-note",
             "Counted from your real matches this week. Goals " +
@@ -609,6 +666,22 @@ export class PrivateLoungeView extends BaseView {
         const who = this.inviteeName || model.opponentName;
         const whoText = who ? maskUsername(who) : "your friend";
 
+        // Step421B1: hall art band (branding slot) behind
+        // the hero, design FinalLoungeP/L.
+        const hallUrl = slotUrl("background-lounge-hall");
+        if (hallUrl) {
+            const hall = this._el("div", "ms-lounge-hall");
+            hall.setAttribute?.("aria-hidden", "true");
+            const img = this._el("img", null);
+            img.setAttribute?.("src", hallUrl);
+            img.setAttribute?.("alt", "");
+            img.setAttribute?.("data-brand-slot",
+                "background-lounge-hall");
+            guardBrandImage(img, "background-lounge-hall",
+                this.doc);
+            hall.appendChild(img);
+            this.wrap.appendChild(hall);
+        }
         // Step353 batch3 (FinalLoungeP/L): hero title +
         // ribbon; masking (RAF###) deliberate and kept.
         this._head(null, "PRIVATE LOUNGE", null);
@@ -645,11 +718,16 @@ export class PrivateLoungeView extends BaseView {
         const grid = this._el("div", "ms-grid");
         const seats = this._card("ms-card--lime");
         const seatRow = this._el("div", "ms-seats");
-        const seat = (name, state, ready) => {
+        const seat = (name, state, ready, isMe) => {
             const box = this._el("div", "ms-seat");
             try {
                 box.appendChild(protoAvatar(
-                    this.doc, null, name, 3.2));
+                    this.doc,
+                    isMe ? (this.options.myAvatar || null)
+                        : (model.opponentAvatar || null),
+                    name, 3.2, null,
+                    isMe ? { slot: "avatar-player-you" }
+                        : { emblem: "crown" }));
             } catch { /* initials circle is decoration */ }
             box.append(
                 this._el("span", null, name),
@@ -658,13 +736,27 @@ export class PrivateLoungeView extends BaseView {
                     state));
             return box;
         };
+        const cuesUrl = slotUrl(
+            "icon-challenge-crossed-cues");
+        const centre = this._el("span", "ms-vs", cuesUrl
+            ? "" : "8");
+        if (cuesUrl) {
+            const img = this._el("img", "ms-lounge-cues");
+            img.setAttribute?.("src", cuesUrl);
+            img.setAttribute?.("alt", "");
+            img.setAttribute?.("data-brand-slot",
+                "icon-challenge-crossed-cues");
+            guardBrandImage(img,
+                "icon-challenge-crossed-cues", this.doc);
+            centre.appendChild(img);
+        }
         seatRow.append(
-            seat("You", "READY", true),
-            this._el("span", "ms-vs", "8"),
+            seat("You", "READY", true, true),
+            centre,
             seat(whoText,
                 model.state === "accepted" ? "JOINED"
                     : "INVITE SENT",
-                model.state === "accepted"));
+                model.state === "accepted", false));
         seats.appendChild(seatRow);
 
         if (model.state === "waiting") {
@@ -891,8 +983,14 @@ export class BuyAvatarView extends BaseView {
             balanceUnits: this.balanceUnits
         });
 
-        this._head("Avatar · looks only",
-            model ? model.name : "Buy an avatar",
+        // Step421D1 (Batch D AvatarBuy P1): design sheet
+        // over the Avatars page - page chrome on top
+        // (brand + balance pill + back/AVATARS), sheet
+        // below it filling the rest, no empty void.
+        this._topbar(model && model.balanceText
+            ? model.balanceText : null);
+        this._head("Avatars",
+            "Avatars",
             "It changes nothing about how a shot plays.");
 
         if (!model) {
@@ -932,12 +1030,16 @@ export class BuyAvatarView extends BaseView {
         const facts = this._card();
         facts.append(
             this._row("Price", "Not set yet"),
+            this._row("Your balance now",
+                model.balanceText || "—"),
+            // Step421D1: design After-buying row; with no
+            // price set it cannot be a figure.
+            this._row("After buying",
+                "Shown when buying opens"),
             ...(model.tier && model.tier !== "default"
                 ? [this._row("Availability",
                     "Earned, never sold")]
                 : []),
-            this._row("Your balance now",
-                model.balanceText || "—"),
             this._row("How to earn it", model.howToEarn));
         facts.appendChild(this._el("p", "ms-note",
             model.owned
@@ -947,7 +1049,9 @@ export class BuyAvatarView extends BaseView {
                     "has been set and nothing can be charged. " +
                     "Earn it by playing, as above."));
         grid.appendChild(facts);
-        this.wrap.appendChild(grid);
+        const sheet = this._el("div", "ms-avatarbuy-sheet");
+        sheet.appendChild(grid);
+        this.wrap.appendChild(sheet);
 
         const actions = this._el("div", "ms-actions");
         actions.appendChild(this._button(
@@ -969,10 +1073,10 @@ export class BuyAvatarView extends BaseView {
             actions.appendChild(this.buyButton);
         }
 
-        this.wrap.appendChild(actions);
+        sheet.appendChild(actions);
 
         if (this.status) {
-            this.wrap.appendChild(
+            sheet.appendChild(
                 this._el("p", "ms-status", this.status));
         }
 

@@ -405,6 +405,36 @@ const CSS = `
  background:linear-gradient(180deg,#ffe27a,#f7d250);
  color:#141005;border-color:#f7d250;opacity:.92;
  box-shadow:none;cursor:default}
+
+/* Step420D issue13 (FinalCuesP/L): big cue art, catalogue
+   price pill visible while money OFF (disabled, SOON),
+   title-case names, clear IN USE. No price is invented:
+   pills print only the server catalogue priceUnits. */
+.px .p3d-cues .b353-cue-art{height:76px}
+.px .p3d-cues .b353-cue-edition-art{width:150px;height:42px}
+.px .p3d-cues .p3d-cue{min-height:66px;grid-template-columns:150px minmax(0,1fr) auto;padding:8px 12px}
+.px .p3d-cues .p3d-cue__detail{height:44px}
+.px .p3d-cues .p3d-cue__picture{min-height:52px;justify-content:center}
+.px .p3d-cues .p3d-cue__name{text-transform:none;font-size:15.5px}
+.px .p3d-cues .p3d-cue > .r.sb .tg.p3d-cue__inuse{display:grid}
+.px .p3d-cues .p3d-cue__inuse{min-width:68px;width:auto;height:30px;padding:0 12px;font-size:12px;color:#c6ff5a;background:rgba(198,255,90,.12);border:1px solid rgba(198,255,90,.65);border-radius:999px}
+.px .p3d-cues .p3d-cue__action--soon.p3d-btn{min-width:104px;width:auto;padding:0 12px;white-space:nowrap}
+@media (max-width:560px){.px .p3d-cues .p3d-cue{grid-template-columns:118px minmax(0,1fr) auto}.px .p3d-cues .b353-cue-edition-art{width:112px}.px .p3d-cues .b353-cue-art{height:62px}}
+@media (orientation:landscape) and (max-height:560px){.px .p3d-cues .b353-cue-art{height:54px}.px .p3d-cues .p3d-cue{min-height:58px}}
+/* Step421D1 (Batch D CueBuy P1): while buying is OFF the
+   BUY\u00b7SOON pill and the cue row are a preview door to
+   the BUY THIS CUE? sheet (confirm inside disabled
+   SOON, no price invented). Sheet two-column in L. */
+.px .p3d-cues .b355c-cuebuy-scrim{padding:14px;z-index:220}
+.px .p3d-cues .b355c-cuebuy{width:min(430px,100%);max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box}
+.px .p3d-cues .b355c-cuebuy-main,.px .p3d-cues .b355c-cuebuy-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.px .p3d-cues .b355c-cuebuy-buy[disabled]{opacity:.62;filter:saturate(.55);cursor:not-allowed}
+.px .p3d-cues .p3d-cue--preview{cursor:pointer}
+@media (orientation:landscape) and (max-height:560px){
+.px .p3d-cues .b355c-cuebuy{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:20px;align-items:start;padding:16px 20px}
+.px .p3d-cues .b355c-cuebuy-side{padding-top:36px}
+.px .p3d-cues .b355c-cuebuy-row{min-height:34px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -529,6 +559,9 @@ export default class CueShop {
         /** The skin whose BUY was tapped once and is waiting for its confirm. */
         this.confirming = null;
         this._confirmTimer = null;
+        // Step421D1: SOON preview sheet skin (or the
+        // Doomsday edition stub); never a purchase arm.
+        this.previewSkin = null;
 
         /** True while a purchase or a choice is on its way. */
         this.busy = false;
@@ -566,11 +599,18 @@ export default class CueShop {
 
     }
 
+    /** Display-only balance for the buy sheet rows. */
+    setBalanceUnits(units) {
+        this.balanceUnits = Number.isSafeInteger(units)
+            ? units : null;
+    }
+
     setPurchasesEnabled(enabled) {
         const next = enabled === true;
         if (next === this.purchasesEnabled) return;
         this.purchasesEnabled = next;
         this.confirming = null;
+        this.previewSkin = null;
         if (this.element) this._render();
     }
 
@@ -681,7 +721,11 @@ export default class CueShop {
         }
 
         if (!this.purchasesEnabled) {
-            this._say("Cue buying is not open yet.");
+            // Step421D1: preview door - the sheet is
+            // viewable, its confirm stays disabled SOON.
+            this.previewSkin = skin;
+            this._say("");
+            this._render();
             return;
         }
 
@@ -917,8 +961,7 @@ export default class CueShop {
                 "Obsidian with lava cracks, carbon shaft"));
         heroTop.appendChild(heroHead);
         heroTop.appendChild(el("span", "b353-cue-soon-pill",
-            this.purchasesEnabled && doomSkin &&
-                !doomSkin.owned &&
+            doomSkin && !doomSkin.owned &&
                 doomSkin.priceUnits !== null
                 ? formatUsdt(doomSkin.priceUnits) : "SOON"));
         hero.appendChild(heroTop);
@@ -975,13 +1018,50 @@ export default class CueShop {
                 "p3d-cue__action--confirm " +
                 "p3d-cue__action--soon",
                 doomSkin && doomSkin.owned
-                    ? "YOURS" : "BUY · SOON");
+                    ? "YOURS"
+                    : doomSkin && doomSkin.priceUnits !== null
+                        ? `${formatUsdt(doomSkin.priceUnits)} · SOON`
+                        : "BUY · SOON");
             soon.type = "button";
-            soon.disabled = true;
-            soon.setAttribute("aria-disabled", "true");
+            if (doomSkin && doomSkin.owned) {
+                soon.disabled = true;
+                soon.setAttribute("aria-disabled", "true");
+            } else {
+                // Step421D1: tap opens the BUY THIS CUE?
+                // preview; confirm inside is disabled SOON
+                // and no Doomsday price is invented.
+                soon.setAttribute("aria-label",
+                    "Preview buying Doomsday - buying soon");
+                soon.addEventListener("click", () => {
+                    this.previewSkin = doomSkin || {
+                        id: "doomsday", name: "Doomsday",
+                        priceUnits: null, owned: false,
+                        earned: null,
+                        sub: "Obsidian with lava cracks."
+                    };
+                    this._say("");
+                    this._render();
+                });
+            }
             this.doomBuyButton = soon;
             edition.appendChild(soon);
         }
+        edition.addEventListener?.("click", (event) => {
+            if (event && event.target &&
+                    event.target !== edition &&
+                    typeof event.target.closest === "function" &&
+                    event.target.closest("button")) return;
+            if (!this.purchasesEnabled &&
+                    !(doomSkin && doomSkin.owned)) {
+                this.previewSkin = doomSkin || {
+                    id: "doomsday", name: "Doomsday",
+                    priceUnits: null, owned: false,
+                    earned: null,
+                    sub: "Obsidian with lava cracks."
+                };
+                this._render();
+            }
+        });
         leftCol.appendChild(edition);
         if (typeof this.onSeeAvatar === "function") {
             const matching = el("div",
@@ -1069,7 +1149,10 @@ export default class CueShop {
                 const label = skin.owned
                     ? "USE"
                     : (skin.earned ? "HOW"
-                        : soonBuy ? "BUY \u00b7 SOON"
+                        : soonBuy
+                            ? (skin.priceUnits === null
+                                ? "BUY \u00b7 SOON"
+                                : `${formatUsdt(skin.priceUnits)} \u00b7 SOON`)
                         : (confirming ? "CONFIRM"
                             : (skin.priceUnits === null
                                 ? "—"
@@ -1088,13 +1171,15 @@ export default class CueShop {
                     label);
 
                 button.type = "button";
-                button.disabled = this.busy || soonBuy;
+                // Step421D1+422: BUY\u00b7SOON preview door
+                // to the sheet; sheet confirm disabled SOON.
+                button.disabled = this.busy;
                 if (soonBuy) {
-                    button.setAttribute("aria-disabled", "true");
+                    button.setAttribute("data-soon-preview", "true");
                 }
                 button.setAttribute("aria-label",
                     soonBuy
-                        ? `Buy ${skin.name} soon`
+                        ? `Preview buying ${skin.name} - buying soon`
                         : skin.owned
                         ? `Use ${skin.name}`
                         : skin.earned
@@ -1111,6 +1196,19 @@ export default class CueShop {
             }
 
             card.appendChild(row);
+            if (!skin.owned && !skin.earned &&
+                    !this.purchasesEnabled) {
+                card.className += " p3d-cue--preview";
+                card.addEventListener("click", (event) => {
+                    if (event && event.target &&
+                            typeof event.target.closest ===
+                                "function" &&
+                            event.target.closest("button")) {
+                        return;
+                    }
+                    this.press(skin.id);
+                });
+            }
             grid.appendChild(card);
 
         }
@@ -1132,20 +1230,30 @@ export default class CueShop {
         const confirmingSkin = this.confirming
             ? this.skins.find((s) => s.id === this.confirming)
             : null;
+        const sheetSkin = confirmingSkin || this.previewSkin;
+        const previewOnly = !confirmingSkin &&
+            Boolean(this.previewSkin);
         this.cueBuySheet = null;
         this.cueBuyButton = null;
         this.cueBuyCancel = null;
-        if (confirmingSkin &&
-                confirmingSkin.priceUnits !== null) {
+        if (sheetSkin &&
+                (sheetSkin.priceUnits !== null || previewOnly)) {
+            const confirmingSkin = sheetSkin;
             const scrim = el("div", "b355c-cuebuy-scrim");
             const sheet = el("div", "b355c-cuebuy");
             sheet.setAttribute("role", "dialog");
             sheet.setAttribute("aria-label",
                 `Buy ${confirmingSkin.name}?`);
-            sheet.append(
+            const sheetMain = el("div",
+                "b355c-cuebuy-main");
+            const sheetSide = el("div",
+                "b355c-cuebuy-side");
+            sheet.append(sheetMain, sheetSide);
+            sheetMain.append(
                 el("div", "b355c-cuebuy-title",
                     "BUY THIS CUE?"),
                 el("div", "b355c-cuebuy-sub",
+                    confirmingSkin.sub ||
                     `${confirmingSkin.name} · looks only.`));
             const rows = el("div", "b355c-cuebuy-rows");
             const kv = (label, value, gold = false) => {
@@ -1154,52 +1262,76 @@ export default class CueShop {
                     el("b", gold ? "gold" : null, value));
                 rows.appendChild(row);
             };
-            kv(`${confirmingSkin.name} cue`,
-                formatUsdt(confirmingSkin.priceUnits,
-                    { fixed2: true }));
+            if (confirmingSkin.priceUnits !== null) {
+                kv(`${confirmingSkin.name} cue`,
+                    formatUsdt(confirmingSkin.priceUnits,
+                        { fixed2: true }));
+            } else {
+                kv(`${confirmingSkin.name} cue`,
+                    "Price not set yet");
+            }
             if (Number.isSafeInteger(this.balanceUnits)) {
                 kv("Your balance now",
                     formatUsdt(this.balanceUnits,
                         { fixed2: true }));
                 kv("After buying",
-                    formatUsdt(Math.max(0,
-                        this.balanceUnits -
-                        confirmingSkin.priceUnits),
-                        { fixed2: true }), true);
+                    confirmingSkin.priceUnits !== null
+                        ? formatUsdt(Math.max(0,
+                            this.balanceUnits -
+                            confirmingSkin.priceUnits),
+                            { fixed2: true })
+                        : "Shown when buying opens", true);
             }
-            sheet.appendChild(rows);
+            sheetMain.appendChild(rows);
             for (const note of [
                 "Looks only. Every cue hits with the same " +
                     "power, aim and spin.",
-                "It's yours once the server confirms the " +
-                    "purchase, and it stays yours."]) {
+                previewOnly
+                    ? "Cue buying is not open yet - nothing " +
+                        "can be charged. This is a preview."
+                    : "It's yours once the server confirms " +
+                        "the purchase, and it stays yours."]) {
                 const line = el("div", "b355c-cuebuy-note");
                 line.append(el("i", null, "✓"),
                     el("span", null, note));
-                sheet.appendChild(line);
+                sheetSide.appendChild(line);
             }
             const buy = el("button", "b355c-cuebuy-buy",
-                `BUY · ${formatUsdt(confirmingSkin.priceUnits)}`);
+                previewOnly ? "BUY · SOON"
+                    : `BUY · ${formatUsdt(confirmingSkin.priceUnits)}`);
             buy.type = "button";
-            buy.disabled = this.busy;
-            buy.setAttribute("aria-label",
-                `Confirm buying ${confirmingSkin.name} for ` +
-                formatUsdt(confirmingSkin.priceUnits));
-            buy.addEventListener("click", () =>
-                this.press(confirmingSkin.id));
+            buy.disabled = this.busy || previewOnly ||
+                !this.purchasesEnabled;
+            if (previewOnly || !this.purchasesEnabled) {
+                buy.setAttribute("aria-disabled", "true");
+                buy.setAttribute("data-surface",
+                    "cue-buy-soon");
+            }
+            buy.setAttribute("aria-label", previewOnly
+                ? `Buy ${confirmingSkin.name} soon. ` +
+                    "Cue buying is not open yet."
+                : `Confirm buying ${confirmingSkin.name} for ` +
+                    formatUsdt(confirmingSkin.priceUnits));
+            buy.addEventListener("click", () => {
+                if (!previewOnly && this.purchasesEnabled) {
+                    this.press(confirmingSkin.id);
+                }
+            });
             const cancel = el("button",
                 "b355c-cuebuy-cancel", "CANCEL");
             cancel.type = "button";
             cancel.addEventListener("click", () => {
                 this._clearConfirm();
+                this.previewSkin = null;
                 this._say("");
                 this._render();
             });
-            sheet.append(buy, cancel);
+            sheetSide.append(buy, cancel);
             scrim.appendChild(sheet);
             scrim.addEventListener("click", (event) => {
                 if (event && event.target === scrim) {
                     this._clearConfirm();
+                    this.previewSkin = null;
                     this._say("");
                     this._render();
                 }

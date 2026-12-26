@@ -173,7 +173,7 @@ const CSS = `
  border:1px solid #283528;background:#0d120d;font-size:26px;
  color:#eef1e8}
 .p3d-fair__title{margin:0;font:800 28px/1.1 "Barlow Condensed",
- sans-serif;font-style:italic;text-transform:none;color:#eef1e8}
+ sans-serif;font-style:italic;text-transform:uppercase;color:#eef1e8}
 .p3d-fair__sr{position:absolute;width:1px;height:1px;overflow:hidden;
  clip:rect(0 0 0 0);white-space:nowrap}
 .p3d-fair__body{padding:10px 16px 28px;gap:10px;
@@ -214,6 +214,24 @@ const CSS = `
  .p3d-fair__item[data-fair="wallet"]{grid-column:1/-1}
 }
 
+/* Step421E1 (Batch E P1): compact cards so the last design
+   card is visible portrait and the clock card landscape. */
+.p3d-fair__head{padding:8px 16px 2px;gap:4px}
+.p3d-fair__top{min-height:40px}
+.p3d-fair__close{width:40px;height:40px}
+.p3d-fair__title{font-size:26px}
+.p3d-fair__body{padding:8px 16px 20px;gap:8px;overflow-y:auto}
+.p3d-fair__grid{gap:8px}
+.p3d-fair__item{padding:11px 13px}
+.p3d-fair__p{font-size:12.5px;line-height:1.4}
+.p3d-fair__sum{margin-top:8px;padding:8px 10px;gap:5px 12px;
+ font-size:13px}
+@media (min-width:700px){
+ .p3d-fair__head{padding-top:6px}
+ .p3d-fair__body{padding-top:6px}
+ .p3d-fair__grid{gap:8px 12px}
+ .p3d-fair__item{padding:10px 12px}
+}
 `;
 
 function ensureStyle(doc) {
@@ -241,10 +259,9 @@ export function fairPlaySections() {
         {
             id: "server",
             title: "The server plays every shot",
-            text: "Your phone sends aim, power and spin. The server runs " +
-                "the shot and tells both players where the balls stopped. " +
-                "A changed app can't move a ball, pot one, or take an " +
-                "extra turn, because the result never comes from a phone."
+            text: "Your phone sends aim, power and spin. The server " +
+                "runs the shot and tells both players where the " +
+                "balls stopped."
         },
         {
             id: "money",
@@ -256,9 +273,8 @@ export function fairPlaySections() {
         {
             id: "fee",
             title: `The fee is ${fee} of the pot`,
-            text: `The only charge for a match, the same at ` +
-                "every venue and in every knockout. The prize on each venue " +
-                "card is already the figure after the fee.",
+            text: "The only charge for a match, the same at " +
+                "every venue.",
             sum: [
                 { label: "Two entries at Downtown London", value: money(potUnits(tier)) },
                 { label: `Fee, ${fee}`, value: money(platformFeeUnits(tier)) },
@@ -268,9 +284,8 @@ export function fairPlaySections() {
         {
             id: "matching",
             title: "First come, first seated",
-            text: "Public matches seat players in the order they arrive. " +
-                "Rating plays no part. You see your opponent's name and " +
-                "rating before the first shot."
+            text: "Public matches seat players in the order " +
+                "they arrive. Rating plays no part."
         },
         {
             id: "people",
@@ -289,12 +304,10 @@ export function fairPlaySections() {
             id: "clock",
             title: `${FAIR_FACTS.shotSeconds} seconds a shot, ` +
                 `${FAIR_FACTS.reconnectSeconds} to come back`,
-            text: `Run out of time and it's a foul: your opponent gets the ` +
-                `cue ball in hand. ${FAIR_FACTS.timeoutsToLose} timeouts in a ` +
-                "row lose the match. If your connection drops you have " +
-                `${FAIR_FACTS.reconnectSeconds} seconds to return before the ` +
-                "match goes to your opponent. If both players leave, the " +
-                "match is cancelled and both entries are returned."
+            text: `Out of time is a foul, and ` +
+                `${FAIR_FACTS.timeoutsToLose} in a row lose the ` +
+                "match. If your connection drops you have " +
+                `${FAIR_FACTS.reconnectSeconds} seconds to return.`
         },
         {
             id: "wallet",
@@ -307,10 +320,9 @@ export function fairPlaySections() {
         {
             id: "report",
             title: "If something looked wrong",
-            text: "Open Match history, pick the match and tap Report a " +
-                "problem. The server keeps its own record of every shot, " +
-                "so a person can check what happened against that, not " +
-                "against anyone's word."
+            text: "Open Match history, pick the match and tap " +
+                "Report a problem. The server keeps its own " +
+                "record of every shot."
         }
     ];
 
@@ -379,12 +391,14 @@ export default class FairPlayView {
         const spacer = doc.createElement("span");
         spacer.className = "p3d-fair__spacer";
         top.appendChild(spacer);
-        if (this.walletText) {
+        {
             const pill = doc.createElement(
                 typeof this.onWallet === "function"
                     ? "button" : "span");
             pill.className = "p3d-fair__wallet";
-            pill.textContent = this.walletText;
+            pill.textContent = this.walletText ||
+                "USDT \u00b7 SOON";
+            this.walletPill = pill;
             if (typeof this.onWallet === "function") {
                 pill.type = "button";
                 pill.setAttribute("aria-label", "Wallet");
@@ -422,7 +436,7 @@ export default class FairPlayView {
         kicker.textContent = "HOW MATCHES ARE JUDGED AND PAID";
         const title = doc.createElement("h1");
         title.className = "p3d-fair__title";
-        title.textContent = "Fair play";
+        title.textContent = "FAIR PLAY";
         titles.append(kicker, title);
         titleRow.append(close, titles);
         head.appendChild(titleRow);
@@ -549,6 +563,23 @@ export default class FairPlayView {
         this._builtFeeBps = getDisplayFeeBps();
         this._builtActions = `${typeof this.onReport}/${typeof this.onLimits}`;
 
+    }
+
+    /** Wallet pill feed (shell setBalances shape). */
+    setBalances(balances = {}) {
+        const usdt = balances && balances.usdt;
+        if (typeof usdt === "string" && usdt) {
+            const clean = usdt.replace(/^\u2014\s*/, "");
+            this.walletText = clean && clean !== "USDT"
+                ? (/USDT\s*$/i.test(clean)
+                    ? clean : `${clean} USDT`)
+                : "USDT \u00b7 SOON";
+        }
+        // usdtUnits alone never paints an amount: money is
+        // OFF and every other page reads USDT · SOON.
+        if (this.walletPill && this.walletText) {
+            this.walletPill.textContent = this.walletText;
+        }
     }
 
     open() {

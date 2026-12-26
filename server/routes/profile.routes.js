@@ -241,6 +241,28 @@ router.get("/your-game", authenticate, async (req, res) => {
 // Declared BEFORE /:userId or Express would match
 // "leaderboard" as a user id.
 
+// GET /api/profile/weekly/:username - PlayerCard week
+// (Step421C1). Declared BEFORE /:userId.
+router.get("/weekly/:username", authenticate,
+    async (req, res) => {
+        try {
+            const weekly = await RankingService
+                .getPlayerWeekly(pool, req.params.username);
+            if (!weekly) {
+                return res.status(404).json({
+                    success: false,
+                    error: "PROFILE_NOT_FOUND" });
+            }
+            return res.json({ success: true, weekly });
+        } catch (error) {
+            console.error("[profile] weekly failed:",
+                error.message);
+            return res.status(500).json({
+                success: false,
+                error: "WEEKLY_UNAVAILABLE" });
+        }
+    });
+
 router.get("/leaderboard", authenticate, async (req, res) => {
 
     try {
