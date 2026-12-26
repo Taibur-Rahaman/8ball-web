@@ -354,6 +354,31 @@ const CSS = `
 /* Step382 wide (Sir video 24Dec): phone layout scaled,
    centred 560 column, sections in design order - no
    two-column scatter / empty left / clipped right. */
+/* Step425E cycle2 (FinalSettingsL): Table orientation
+   sat below the dock at 912x420 (Auto bottom 436);
+   design shows it in the left column. Compact the
+   landscape head/rows so orientation clears the dock. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-settings .p3d-settings__head{padding:8px 16px 2px;gap:4px}
+ .p3d-settings__top{min-height:32px}
+ .px.p3d-settings .p3d-settings__backbtn{width:34px;height:34px;min-height:34px}
+ .px.p3d-settings .p3d-settings__title{font-size:22px}
+ .p3d-settings__bell{width:34px;height:34px}
+ .px.p3d-settings .pbd{gap:10px;padding-top:6px}
+ .p3d-settings__seclabel{margin:0 0 4px}
+ .px.p3d-settings .p3d-settings__row{padding:6px 0}
+ .px .p3d-settings__label{font-size:13px}
+ .px .p3d-settings__hint{font-size:11px;line-height:1.25;margin-top:1px}
+ .px .p3d-settings__switch{height:28px;min-height:28px}
+ .px .p3d-settings__segment button{min-height:34px}
+ .px.p3d-settings .p3d-settings__trust{min-height:44px;padding:7px 0}
+ /* Design L puts the segment beside its label, not
+    stacked under it - stacked pushed Auto under dock. */
+ .px.p3d-settings .p3d-settings__row--stack{flex-direction:row;align-items:center;gap:10px}
+ .px.p3d-settings .p3d-settings__row--stack .p3d-settings__words{flex:1 1 auto;min-width:0}
+ .px.p3d-settings .p3d-settings__row--stack .p3d-settings__segment{width:auto;flex:none}
+ .px.p3d-settings .p3d-settings__segment button{padding:0 10px}
+}
 @media (min-width:1000px){
  .px.p3d-settings{font-size:11px!important}
  .p3d-settings-page .p3d-over__card{width:min(560px,100vw)}

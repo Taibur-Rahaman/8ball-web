@@ -430,6 +430,13 @@ const CSS = `
 .px .p3d-wallet__total{font-size:40px}
 .px .p3d-wallet__actions .b{min-height:44px}
 .px .p3d-wallet__history .li{min-height:46px}
+/* Step425D: design FinalWalletL puts Limits under
+   Activity (right); under the tall balance card it was
+   clipped below the fold. History caps shorter so the
+   Limits row is visible without scrolling. */
+.px .p3d-wallet{grid-template-areas:"top sec" "top history" "top limit" "email limit"}
+.px .p3d-wallet__history{max-height:calc(100dvh - 252px)}
+.px .p3d-wallet__limitrow{min-height:44px}
 }
 `;
 

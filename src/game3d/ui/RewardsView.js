@@ -171,7 +171,7 @@ const CSS = `
    bottom clears the profile dock. */
 .p3d-rewards{padding-bottom:calc(var(--p3d-pagenav-clear,90px) + 18px + env(safe-area-inset-bottom,0px));color:#EEF1E8;font-family:"Barlow",system-ui,sans-serif}
 .p3d-rewards__head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.px .p3d-rewards .p3d-rewards__back,.p3d-rewards .p3d-rewards__back{width:46px;height:46px;min-height:46px;flex:none;display:grid;place-items:center;border:1px solid #283528;border-radius:14px;background:#141b11;color:#EEF1E8;font:800 24px/1 "Barlow Condensed",sans-serif;cursor:pointer}
+.px .p3d-rewards .p3d-rewards__back,.p3d-rewards .p3d-rewards__back{width:46px;height:46px;min-height:46px;flex:none;display:grid;place-items:center;padding:0;text-align:center;box-sizing:border-box;border:1px solid #283528;border-radius:14px;background:#141b11;color:#EEF1E8;font:800 24px/1 "Barlow Condensed",sans-serif;cursor:pointer}
 .p3d-rewards__title{font:italic 800 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;flex:1;min-width:0;margin:0}
 .p3d-rewards__bal{flex:none;display:flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid #5A4C16;border-radius:22px;background:#1A1608;color:#F7D250;font:700 15px/1 "Barlow",sans-serif}
 .p3d-rewards__balance{gap:8px;margin-bottom:12px}

@@ -303,6 +303,22 @@ export class ProtoVenues {
         if (this._page) this._page.setBalances(balances);
     }
 
+    _moneyLive() {
+        return Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled === true &&
+            this.moneyRails.payoutsEnabled === true;
+    }
+
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? { depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true }
+            : null;
+        if (this._page) this._page.setMoneyRails(this.moneyRails);
+        if (this.doc) this._render();
+        return this._moneyLive();
+    }
+
     setBalance(units) {
         this.balanceUnits = Number.isSafeInteger(units)
             ? units : null;
@@ -428,8 +444,11 @@ export class ProtoVenues {
         body.appendChild(controls);
         body.appendChild(el("p", "t sm m p3d-venues-note",
             (this.balanceUnits !== null
-                ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}. ` +
-                  "Venues above it open once deposits do. "
+                ? (this._moneyLive()
+                    ? `Your balance is ${formatUsdt(this.balanceUnits, { group: true })}. ` +
+                      "Venues above it open once deposits do. "
+                    : `Your demo balance is ${formatUsdt(this.balanceUnits, { group: true })} ` +
+                      "- no cash value, deposits are off. ")
                 : "") +
             "Entries double from one venue to the next."));
 
@@ -449,6 +468,7 @@ export class ProtoVenues {
                 `winner gets ${formatUsdt(
                     modePrizeUnits(tier.entryFeeUnits, this.modeSize),
                     { group: true })}` +
+                (this._moneyLive() ? "" : " in demo balance") +
                 (tier.id === this.selectedId
                     ? ", selected" : "") +
                 (typeof this.onSelect === "function"

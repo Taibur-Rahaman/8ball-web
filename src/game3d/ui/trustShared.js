@@ -164,6 +164,12 @@ const CSS = `
 .px .p3d-trust__form-card, .px .p3d-trust__worth {
   border-radius:16px;
   background:linear-gradient(180deg,#161f16,#0d120d); }
+/* Step425C (FinalStatsP/L): PRACTICE sits right of the
+   worth-practising words, not full-width under them. */
+.px .p3d-trust__worth{display:flex;flex-direction:column}
+.px .p3d-trust__worth .p3d-trust__practice{
+ align-self:flex-end;width:auto;min-width:150px;
+ min-height:48px;padding:0 22px;margin-top:4px}
 @media (min-width:700px) {
   .px.ly.pg.p3d-trust-add-home > .pbd {
     grid-template-areas:"hero install" "hero notnow"
@@ -353,6 +359,20 @@ const CSS = `
  .p3d-trust__status{grid-area:status}
  .px .p3d-trust__reason-row{min-height:38px}
 }
+/* Step425E cycle2 (FinalReportL): YOUR REPORTS toggle
+   half-clipped at the 912x420 fold (bottom 434). Compact
+   landscape rows/textarea/send so SEND + toggle both
+   sit in the fold, design order kept. */
+@media (orientation:landscape) and (max-height:560px){
+ .px .p3d-trust__reason-row{min-height:31px;padding:3px 2px}
+ .px .p3d-trust__match-card,.px .p3d-trust__reasons-card,
+ .px .p3d-trust__report-intro{padding:10px 14px}
+ .px .p3d-trust__textarea{height:56px}
+ .px .p3d-trust__send{min-height:44px}
+ .p3d-trust__report-form{gap:8px 14px}
+ .px .p3d-trust__reports-toggle{min-height:38px;margin-top:0}
+ .px.ly.pg.p3d-trust-report>.pbd{padding-top:6px;gap:8px}
+}
 /* Help */
 .px .p3d-trust__faq,.px .p3d-trust__help-links{display:flex;
  flex-direction:column;gap:0;border:1px solid #283528;
@@ -409,7 +429,7 @@ const CSS = `
  .p3d-trust__all-matches{grid-column:2;grid-row:4}
  .p3d-trust__window-note{grid-column:2;grid-row:5}
  .px .p3d-trust__worth .p3d-trust__practice{
-  align-self:flex-start;min-height:44px;padding:0 18px}
+  align-self:flex-end;min-height:44px;padding:0 18px}
 }
 /* Install sheet over dimmed backdrop */
 .px.ly.pg.p3d-trust-add-home{background:

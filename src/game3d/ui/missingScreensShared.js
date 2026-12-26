@@ -316,9 +316,12 @@ const CSS = `
 .ms-screen-goals .ms-topbar{margin-bottom:-9px}
 .ms-screen-goals .ms-head{gap:12px}
 .ms-screen-goals .ms-back{width:46px;height:46px;min-height:46px;
- padding:0;border-radius:14px;font-size:0;position:relative}
-.ms-screen-goals .ms-back::before{content:"‹";
- font:800 26px/1 "Barlow Condensed",sans-serif}
+ padding:0;border-radius:14px;font-size:0;position:relative;
+ display:grid;place-items:center}
+.ms-screen-goals .ms-back::before{content:none}
+.ms-screen-goals .ms-back span{display:none}
+.ms-back{display:inline-flex;align-items:center;gap:4px;
+ justify-content:center}
 .ms-screen-goals .ms-head .ms-kicker{display:none}
 .ms-screen-goals .ms-title{font-size:30px;text-transform:none;
  margin:0}
@@ -719,11 +722,13 @@ button.ms-bal,button.ms-bell{cursor:pointer}
    it; SHOOT hidden while placing. */
 body.p3d-placing .p3d-shoot{display:none!important}
 .ms-bih__place{left:16px;right:16px;width:auto;transform:none;bottom:calc(14px + env(safe-area-inset-bottom));min-height:56px}
-.ms-bih__tip{bottom:calc(84px + env(safe-area-inset-bottom))}
+.ms-bih__tip{bottom:calc(84px + env(safe-area-inset-bottom));padding:12px 14px}
+.ms-bih__tip p{margin:4px 0 8px;font-size:13.5px;line-height:1.35}
+.ms-bih__got{min-height:40px}
 .ms-bih__got{width:auto;min-width:110px;float:right}
 @media (orientation:landscape) and (max-height:560px){
- .ms-bih__place{left:76px;right:auto;width:min(300px,40vw);bottom:calc(14px + env(safe-area-inset-bottom))}
- .ms-bih__tip{left:76px;transform:none;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));width:min(340px,44vw);padding:12px 14px;font-size:13px}
+ .ms-bih__place{left:76px;right:auto;width:min(220px,32vw);bottom:calc(14px + env(safe-area-inset-bottom))}
+ .ms-bih__tip{left:auto;right:76px;transform:none;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));width:min(300px,38vw);padding:12px 14px;font-size:13px}
 }
 /* Step421B1 (FinalLoungeP/L): hall art band behind hero;
    head/back fully inside the frame in landscape (logo/
@@ -884,6 +889,8 @@ export class BaseView {
             (typeof document !== "undefined" ? document : null);
         this.onBack = options.onBack || null;
         this.element = null;
+        // Step425A: demo balance until BOTH rails open.
+        this.moneyRails = null;
 
         if (this.doc) {
             ensureStyle(this.doc);
@@ -920,6 +927,27 @@ export class BaseView {
 
     }
 
+    _moneyLive() {
+        return Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled === true &&
+            this.moneyRails.payoutsEnabled === true;
+    }
+
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? { depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true }
+            : null;
+        if (typeof this._render === "function") this._render();
+        return this._moneyLive();
+    }
+
+    _balLabel(balanceText) {
+        if (!balanceText) return "USDT \u00b7 SOON";
+        return this._moneyLive() || /^demo\b/i.test(balanceText)
+            ? balanceText : `Demo ${balanceText}`;
+    }
+
     _topbar(balanceText, handlers = {}) {
 
         const { onWallet = null,
@@ -932,14 +960,14 @@ export class BaseView {
         const bal = this._el(
             typeof onWallet === "function"
                 ? "button" : "span", "ms-bal",
-            balanceText || "USDT · SOON");
+            this._balLabel(balanceText));
         if (typeof onWallet === "function") {
             bal.type = "button";
             bal.setAttribute?.("aria-label", "Wallet");
             bal.addEventListener("click", onWallet);
         } else {
             bal.setAttribute?.("aria-label",
-                balanceText ? `Balance ${balanceText}`
+                balanceText ? `Balance ${this._balLabel(balanceText)}`
                     : "Balance not loaded yet");
         }
         this.walletButton = bal;
@@ -973,7 +1001,18 @@ export class BaseView {
     _head(kicker, title, sub) {
 
         const head = this._el("div", "ms-head");
-        const back = this._el("button", "ms-back", "‹ Back");
+        const back = this._el("button", "ms-back");
+        // Step425A: SVG chevron (Barlow "‹" renders tiny).
+        try {
+            back.innerHTML = "<svg width=\"20\" height=\"20\" " +
+                "viewBox=\"0 0 24 24\" fill=\"none\" " +
+                "stroke=\"currentColor\" stroke-width=\"2.4\" " +
+                "stroke-linecap=\"round\" stroke-linejoin=\"round\" " +
+                "aria-hidden=\"true\">" +
+                "<path d=\"M14.5 5.5 8 12l6.5 6.5\"/></svg>" +
+                "<span>Back</span>";
+        } catch { back.textContent = "‹ Back"; }
+        back.setAttribute?.("aria-label", "Back");
         back.type = "button";
         back.addEventListener("click", () => {
             if (typeof this.onBack === "function") {

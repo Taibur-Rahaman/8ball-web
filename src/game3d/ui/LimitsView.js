@@ -227,6 +227,12 @@ const CSS = `
 .px .p3d-limits__intro{font-size:12px;line-height:1.35}
 .px .p3d-limits__used{font-size:12px}
 }
+/* Step425D (cycle2 D recheck): SAVE clipped at card edge
+   P+L - proto button padding/min-width pushed the 64px
+   button past the amount row. Pin its box. */
+.px .p3d-limits__amount-row{min-width:0}
+.px .p3d-limits .p3d-limits__save{flex:0 0 64px;width:64px;max-width:64px;min-width:64px;box-sizing:border-box;padding:0;text-align:center}
+.px .p3d-limits__amount input{color:#EEF1E8}
 `;
 
 export function ensureStyle(doc) {

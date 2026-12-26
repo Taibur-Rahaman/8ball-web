@@ -84,7 +84,7 @@ console.log("A. daily spin is honest SOON, hourly/win-box inside");
     // default trim (12.4 USDT; fixed2 is opt-in design
     // rows only) - still the server figure, labelled.
     check("A5 real balance shown",
-        text.includes("Your balance") &&
+        text.includes("Your demo balance") && // Step425A money OFF
         text.includes("12.4 USDT") &&
         view.balanceUnits === 12_400_000, text.slice(0, 300));
     check("A6 branding slotUrl images",

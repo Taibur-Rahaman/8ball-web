@@ -686,17 +686,36 @@ export function protoTopBar(doc, options = {}) {
         element.appendChild(bellButton);
     }
 
+    // Step425A: pill reads "Demo 42 USDT" until BOTH money
+    // rails open (Login/Home contract); default demo.
+    let moneyLive = false;
+    let lastUsdt = null;
+    const paintUsdt = () => {
+        if (!lastUsdt) return;
+        usdtText.textContent = moneyLive ||
+            /^demo\b/i.test(lastUsdt)
+            ? lastUsdt : `Demo ${lastUsdt}`;
+    };
     return {
         element, brand, walletButton, bellButton,
         usdtText, coinsText,
+        setMoneyRails(rails) {
+            moneyLive = Boolean(rails) &&
+                rails.depositsEnabled === true &&
+                rails.payoutsEnabled === true;
+            paintUsdt();
+            return moneyLive;
+        },
         setBalances({ usdt = null, coins = null } = {}) {
             if (typeof usdt === "string" && usdt) {
                 const clean = usdt.replace(/^\u2014\s*/, "");
                 const known = clean && clean !== "USDT";
-                usdtText.textContent = known
+                lastUsdt = known
                     ? (/USDT\s*$/i.test(clean)
                         ? clean : `${clean} USDT`)
-                    : "USDT \u00b7 SOON";
+                    : null;
+                if (known) paintUsdt();
+                else usdtText.textContent = "USDT \u00b7 SOON";
                 plus.style.display = known ? "" : "none";
             }
             if (typeof coins === "string" && coins) {
@@ -867,6 +886,17 @@ export function protoPage(doc, options = {}) {
         },
         setBalances(balances = {}) {
             topBarParts.setBalances(balances);
+        },
+        setMoneyRails(rails) {
+            const live = topBarParts.setMoneyRails(rails);
+            if (live) {
+                if (demoEl.parentNode) {
+                    demoEl.parentNode.removeChild(demoEl);
+                }
+            } else if (!demoEl.parentNode) {
+                titleRow.appendChild(demoEl);
+            }
+            return live;
         }
     };
 }

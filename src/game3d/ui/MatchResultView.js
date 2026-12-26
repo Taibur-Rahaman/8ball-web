@@ -802,6 +802,12 @@ const CSS = `
   .p3d-result__buttons{flex-direction:column;gap:8px}
  .px.p3d-result .p3d-result__body--void .p3d-btn{
   min-height:44px;width:100%}
+ .p3d-result__body--void .kv .t{white-space:nowrap}
+ .px.p3d-result .p3d-result__today{position:static}
+}
+@media (orientation:portrait) and (max-width:699px){
+ .px.p3d-result .p3d-result__body--void{min-height:calc(100dvh - 36px)}
+ .px.p3d-result .p3d-result__body--void .p3d-result__actions{margin-top:auto}
 }
 `;
 
@@ -1249,6 +1255,10 @@ export default class MatchResultView {
             kv("Fee", payload.platformFee > 0
                 ? formatUsdt(payload.platformFee,
                     { group: true }) : "None");
+        } else if (Number.isFinite(
+                payload.entryReturnedUnits)) {
+            // Entry returned in full: no fee was taken.
+            kv("Fee", "None");
         }
         kv("Rating", "No change");
         if (Number.isFinite(payload.balanceUnits)) {
@@ -1542,7 +1552,10 @@ export default class MatchResultView {
             const pillText = parts.length === 2 &&
                     /^(1v1|1 on 1|knockout)/i.test(parts[0])
                 ? `${parts[1]} · ${parts[0]}`
-                : tableName;
+                : parts.length === 1 &&
+                    !/(1v1|1 on 1|knockout)/i.test(parts[0])
+                    ? `${parts[0]} · 1v1`
+                    : tableName;
             this.venueEl = el("div",
                 "p3d-result__venue" +
                 (this.won ? "" : " p3d-result__venue--loss"),

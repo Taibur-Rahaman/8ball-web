@@ -269,7 +269,16 @@ const CSS = `
 }
 @media (prefers-reduced-motion: reduce) {
   .px .p3d-withdraw__footer { transition:none; } }
-
+/* Step425D: amount/address inputs rendered as a small
+   grey inner box (proto .in) vs design big white figure
+   in one box (FinalWithdrawP/L, Deposit pattern). */
+.px .p3d-withdraw__field--amount{min-height:72px}
+.px .p3d-withdraw__field--amount input.in{font-size:34px!important;font-weight:800;height:auto;background:transparent;border:0;padding:0;color:#EEF1E8;-webkit-text-fill-color:#EEF1E8;opacity:1}
+.px .p3d-withdraw__field input.in{background:transparent;border:0;padding:0;color:#EEF1E8}
+@media (orientation:landscape) and (max-height:560px){
+.px .p3d-withdraw__field--amount{min-height:56px}
+.px .p3d-withdraw__field--amount input.in{font-size:28px!important}
+}
 `;
 
 /** What each server state means to a player. Never "sent" before PAID. */

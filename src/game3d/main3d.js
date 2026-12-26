@@ -5287,6 +5287,13 @@ async function boot() {
                     }
                     loginView.setMoneyRails(result);
                     lobbyView.setMoneyRails(result);
+                    // Step425A: batch-A pages label the demo
+                    // balance until both rails open (lazy
+                    // shells queue + replay setMoneyRails).
+                    venuesView.setMoneyRails(result);
+                    dailySpinView.setMoneyRails(result);
+                    streakGoalsView.setMoneyRails(result);
+                    practiceView.setMoneyRails(result);
                     walletPanel.setMoneyRails(result);
                     shopView.setMoneyRails(result);
                     profileView.setMoneyRails(result);

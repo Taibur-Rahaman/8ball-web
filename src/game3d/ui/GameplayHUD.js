@@ -2696,7 +2696,7 @@ export default class GameplayHUD {
 
     _buildExit() {
 
-        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "↪ EXIT");
+        this.exitBtn = el("button", "p3d-btn p3d-hud__exit", "EXIT");
         this.exitBtn.type = "button";
         this.exitBtn.setAttribute?.("aria-label", "Exit match");
         this.exitBtn.addEventListener("click", () => this.openExitSheet());
@@ -2902,7 +2902,7 @@ export default class GameplayHUD {
         // Design word for a spectator is LEAVE, not EXIT.
         if (this.exitBtn) {
             this.exitBtn.textContent = this._watching
-                ? "LEAVE" : "\u21aa EXIT";
+                ? "LEAVE" : "EXIT";
         }
 
         this.root?.classList?.toggle("p3d-hud--watching", this._watching);

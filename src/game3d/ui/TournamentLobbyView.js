@@ -501,6 +501,8 @@ const CSS = `
    Server prize pool / coming-up list kept. */
 .px.b328-ko .p3d-tour__join{font-size:18px;font-weight:800;letter-spacing:1.08px;background:linear-gradient(180deg,#D9FF8C 0%,#C6FF5A 45%,#A6E23A 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 #5E8A1C,0 12px 20px rgba(198,255,90,.14);border-radius:14px;color:#0A1205;transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
 .px.b328-ko .p3d-tour__join:active{transform:scale(.96);transition-duration:.06s}
+/* Step425D: JOIN SOON muted while deposits off. */
+.px.b328-ko .p3d-tour__join--soon{background:linear-gradient(180deg,#8fae6b,#6f8f4e);box-shadow:none;filter:saturate(.55)}
 .px.b328-ko .b328-ko__tab{font:700 13.5px Barlow,sans-serif;letter-spacing:normal}
 .px.b328-ko .p3d-tour__value{font-size:28px;font-weight:800;letter-spacing:normal}
 
@@ -1408,11 +1410,18 @@ export default class TournamentLobbyView {
         // like.
         const canJoin =
             display.joinable && !mine && !submitting;
+        // Step425D: paid JOIN reads SOON while deposits are
+        // off (shop pattern); still opens confirm, which
+        // refuses honestly. No gate weakened.
+        const joinSoon = Boolean(tournament.entryFeeUnits) &&
+            this.moneyRails &&
+            this.moneyRails.depositsEnabled !== true;
         const canOpenMine = mine && !submitting;
 
         const joinButton = el(
             "button",
             "b s l p3d-btn p3d-tour__join" +
+            (joinSoon && canJoin ? " p3d-tour__join--soon" : "") +
             (canJoin ? "" : " p3d-btn--disabled"),
             submitting
                 ? "JOINING…"
@@ -1421,7 +1430,8 @@ export default class TournamentLobbyView {
                     : display.joinable
                         ? (tournament.entryFeeUnits
                             ? `JOIN · ${formatUsdt(
-                                tournament.entryFeeUnits)}`
+                                tournament.entryFeeUnits)}` +
+                                (joinSoon ? " · SOON" : "")
                             : "JOIN · FREE")
                         : display.label
         );

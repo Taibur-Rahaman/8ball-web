@@ -31,7 +31,8 @@ const CSS = `
 .mp-back{width:46px;height:46px;min-height:46px;padding:0;border-radius:14px;
  border:1px solid #283528;background:#0F150F;color:#EEF1E8;
  font:800 26px/1 "Barlow Condensed",sans-serif;
- cursor:pointer;flex:none;display:grid;place-items:center}
+ cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
+.mp-back__chev{display:grid;place-items:center;line-height:0}
 .mp-back__sr{position:absolute;width:1px;height:1px;overflow:hidden;
  clip:rect(0 0 0 0);white-space:nowrap}
 .mp-kicker{font:800 12px "Barlow Condensed",sans-serif;
@@ -1037,6 +1038,18 @@ button.mp-bal{font:700 15px/1 "Barlow",sans-serif}
  .mp-grid--spin .mp-bonus .mp-btn{min-height:30px}
  .mp-grid--spin .mp-card{padding:5px 12px}
 }
+/* Step425B (FinalWaitingL): right column compact so the
+   leave note sits inside the 390px fold, not clipped. */
+@media (orientation:landscape) and (max-height:560px){
+ .mp-wrap:has(.mp-waiting-hero){padding:6px 16px 8px;gap:5px 16px}
+ .mp-waiting-card{padding:6px 14px}
+ .mp-waiting-note{padding:6px 14px}
+ .mp-waiting-actions .mp-btn{min-height:44px}
+ .mp-waiting-leave{margin-top:0;font-size:11.5px;line-height:1.3}
+ .mp-waiting-hero{padding:2px 12px}
+ .mp-waiting-count{font-size:36px;margin-top:2px}
+ .mp-waiting-ava{width:44px;height:44px;font-size:19px}
+}
 `;
 
 export function ensureStyle(doc) {
@@ -1057,6 +1070,9 @@ export class BasePage {
             (typeof document !== "undefined" ? document : null);
         this.onBack = options.onBack || null;
         this.options = options;
+        // Step425A: balance is demo until BOTH money rails
+        // open (same contract as Login/Home); default demo.
+        this.moneyRails = null;
         this.element = null;
         if (this.doc) {
             ensureStyle(this.doc);
@@ -1094,6 +1110,28 @@ export class BasePage {
         return this.element;
     }
 
+    _moneyLive() {
+        return Boolean(this.moneyRails) &&
+            this.moneyRails.depositsEnabled === true &&
+            this.moneyRails.payoutsEnabled === true;
+    }
+
+    setMoneyRails(rails) {
+        this.moneyRails = rails && typeof rails === "object"
+            ? { depositsEnabled: rails.depositsEnabled === true,
+                payoutsEnabled: rails.payoutsEnabled === true }
+            : null;
+        if (typeof this._render === "function") this._render();
+        return this._moneyLive();
+    }
+
+    /** Pill label: "Demo 42 USDT" while money is OFF. */
+    _balLabel(balanceText) {
+        if (!balanceText) return "USDT \u00b7 SOON";
+        return this._moneyLive() || /^demo\b/i.test(balanceText)
+            ? balanceText : `Demo ${balanceText}`;
+    }
+
     _topbar(balanceText, handlers = {}) {
         const { onWallet = null,
             onNotifications = null } = handlers || {};
@@ -1108,14 +1146,14 @@ export class BasePage {
         const bal = this._el(
             typeof onWallet === "function"
                 ? "button" : "span", "mp-bal",
-            balanceText || "USDT · SOON");
+            this._balLabel(balanceText));
         if (typeof onWallet === "function") {
             bal.type = "button";
             bal.setAttribute?.("aria-label", "Wallet");
             bal.addEventListener("click", onWallet);
         } else {
             bal.setAttribute?.("aria-label",
-                balanceText ? `Balance ${balanceText}`
+                balanceText ? `Balance ${this._balLabel(balanceText)}`
                     : "Balance not loaded yet");
         }
         this.walletButton = bal;
@@ -1153,7 +1191,19 @@ export class BasePage {
         if (opts && opts.back === false) {
             back.style.display = "none";
         }
-        back.append(this._el("span", null, "‹"),
+        // Step425A: SVG chevron - the "‹" glyph renders
+        // tiny/clipped in Barlow Condensed (design chip
+        // carries a full-height chevron, cf. protoPage bk).
+        const chev = this._el("span", "mp-back__chev");
+        chev.setAttribute?.("aria-hidden", "true");
+        try {
+            chev.innerHTML = "<svg width=\"22\" height=\"22\" " +
+                "viewBox=\"0 0 24 24\" fill=\"none\" " +
+                "stroke=\"currentColor\" stroke-width=\"2.4\" " +
+                "stroke-linecap=\"round\" stroke-linejoin=\"round\">" +
+                "<path d=\"M14.5 5.5 8 12l6.5 6.5\"/></svg>";
+        } catch { chev.textContent = "‹"; }
+        back.append(chev,
             this._el("span", "mp-back__sr", "Back"));
         back.setAttribute?.("aria-label", "Back");
         back.type = "button";

@@ -389,7 +389,9 @@ const CSS = `
 .px.p3d-friends .p3d-friends__invite{flex-direction:column;align-items:stretch;
  padding:12px 14px;gap:8px}
 .px.p3d-friends .p3d-friends__invite-words{flex:none}
-.px.p3d-friends .p3d-friends__invite-linkrow{display:flex;gap:8px;flex-wrap:wrap}
+.px.p3d-friends .p3d-friends__invite-linkrow{display:flex;gap:8px;flex-wrap:nowrap} /* Step425C FinalFriendsL: link+copy+SHARE one row */
+.px.p3d-friends .p3d-friends__invite-linkrow .p3d-btn{flex:none}
+.px.p3d-friends .p3d-friends__invite-link{min-width:0}
 .px.p3d-friends .p3d-friends__invite-link{flex:1 1 150px}
 .px.p3d-friends .p3d-friends__invite-link{flex:1 1 auto;min-width:0;height:42px;
  padding:0 12px;border-radius:11px;border:1px solid var(--ln);
@@ -446,7 +448,7 @@ const CSS = `
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-friends .pbd{width:100%;padding:4px 14px 20px}
  .px.p3d-friends .p3d-friends__cols{
-  grid-template-columns:236px minmax(0,1fr) minmax(0,1fr);
+  grid-template-columns:300px minmax(0,1fr) minmax(0,1fr); /* Step425C: invite col fits link+copy+SHARE */
   gap:14px}
  .px.p3d-friends .p3d-friends__split{margin-left:0}
  .px.p3d-friends .p3d-friends__quiet{margin-left:0}

@@ -669,7 +669,7 @@ export default class EmoteBar {
     _showBubble(name, text) {
 
         const who = this.doc.createElement("b");
-        who.textContent = `${name}: `;
+        who.textContent = `${name}:\u00a0`;
 
         const said = this.doc.createTextNode
             ? this.doc.createTextNode(text)

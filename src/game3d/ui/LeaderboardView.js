@@ -648,6 +648,15 @@ const CSS = `
  background:#070a07;border-top:1px solid rgba(198,255,90,.18)}
 .px.p3d-board .p3d-board__youslot:empty{display:none}
 .px.p3d-board .pbd{padding-bottom:16px}
+/* Step425D: landscape tabs wrapped under RANKS, leaving
+   only 3 rows vs design FinalRanksL (tabs inline, 5
+   rows). Keep title+tabs one row, compact league card. */
+@media (orientation:landscape) and (max-height:560px){
+ .px.p3d-board .ptitle{flex-wrap:nowrap}
+ .px.p3d-board .ptitle .tb{order:0;flex-basis:auto;margin:0}
+ .px.p3d-board .p3d-board__league{padding:10px 14px}
+ .px.p3d-board .pbd{padding-top:8px}
+}
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-board .p3d-board__youslot{margin-left:0;
   padding:6px 14px calc(10px + env(safe-area-inset-bottom,0px))}

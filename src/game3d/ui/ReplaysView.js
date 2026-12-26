@@ -410,6 +410,17 @@ const CSS = `
  accent-color:#C6FF5A;height:44px;cursor:pointer}
 .px.p3d-replays .p3d-replays__ttime{flex:none;font:700 11.5px/1.3 Barlow,sans-serif;
  color:#A9B2A2;text-align:right;font-variant-numeric:tabular-nums}
+/* Step425E cycle2 (FinalReplayP): the \n in ttime never
+   broke (no pre-line), so "Shot 1 of 19 0:00 / 0:04" ran
+   one wide line and clipped at the card edge; the
+   \u25b6/\u23ee glyphs rendered as a cut-out wedge/tiny
+   marks in Barlow. Two-line time, narrower scrubber
+   floor, inline SVG transport icons (design). */
+.px.p3d-replays .p3d-replays__ttime{white-space:pre-line}
+.px.p3d-replays .p3d-replays__scrubber{min-width:40px}
+.px.p3d-replays .p3d-replays__transport2{box-sizing:border-box;max-width:100%}
+.px.p3d-replays .p3d-replays__tbtn{display:grid;place-items:center;padding:0}
+.px.p3d-replays .p3d-replays__tbtn svg{display:block}
 .px.p3d-replays .p3d-replays__empty-cta{margin-top:6px;min-height:48px;
  padding:0 22px;border-radius:14px;border:0;cursor:pointer;
  background:linear-gradient(180deg,#d8ff8a,#c6ff5a 45%,#9be22d);
@@ -426,6 +437,14 @@ const CSS = `
  .px.p3d-replays .p3d-replays__tbtn--play{width:50px;height:50px}
  .px.p3d-replays .p3d-replays__line--dim{display:none}
  .px.p3d-replays .p3d-replays__section{margin:4px 0}
+ /* Step425E: empty card filled the fold, LOAD REPLAY
+    below it at 912x420. Compact so watch-by-id shows. */
+ .px.p3d-replays .p3d-replays__empty{padding:10px 18px;gap:4px}
+ .px.p3d-replays .p3d-replays__empty-disc{width:34px;height:34px}
+ .px.p3d-replays .p3d-replays__empty-cta{min-height:42px}
+ .px.p3d-replays .p3d-replays__head{gap:10px}
+ .px.p3d-replays .p3d-replays__title{font-size:24px}
+ .px.p3d-replays .p3d-replays__backbtn{width:38px;height:38px;min-height:38px}
 }
 @media (max-width:560px){
  .px.p3d-replays .p3d-replays__match{flex-wrap:nowrap}
@@ -433,6 +452,21 @@ const CSS = `
   .p3d-replays__line{font-size:13px;line-height:1.35}
 }
 `;
+
+/* Step425E: design transport icons as inline SVG
+   (currentColor) - font glyphs for play/prev/next
+   rendered broken in Barlow. */
+function transportIcon(kind) {
+    const paths = {
+        prev: '<path d="M6 5h2v14H6zM20 5v14L9.5 12z"/>',
+        next: '<path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/>',
+        play: '<path d="M8 5v14l11-7z"/>',
+        pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>'
+    };
+    return '<svg width="20" height="20" viewBox="0 0 24 24" ' +
+        'fill="currentColor" aria-hidden="true">' +
+        (paths[kind] || paths.play) + "</svg>";
+}
 
 function ensureStyle(doc) {
     ensureOverlayStyles(doc);
@@ -2112,15 +2146,17 @@ export default class ReplaysView {
                 (this.play3d && this.play3d.playing) ||
                 this._clipTimer !== null);
             const prev = el("button",
-                "p3d-replays__tbtn", "\u23ee");
+                "p3d-replays__tbtn");
+            prev.innerHTML = transportIcon("prev");
             prev.type = "button";
             prev.setAttribute?.("aria-label", "Previous shot");
             prev.disabled = this.currentShot <= 0;
             prev.addEventListener("click", () =>
                 this._seekBoard(this.currentShot - 1));
             const playPause = el("button",
-                "p3d-replays__tbtn p3d-replays__tbtn--play",
-                playing ? "\u275a\u275a" : "\u25b6");
+                "p3d-replays__tbtn p3d-replays__tbtn--play");
+            playPause.innerHTML = transportIcon(
+                playing ? "pause" : "play");
             playPause.type = "button";
             playPause.setAttribute?.("aria-label",
                 playing ? "Pause replay" : "Play replay");
@@ -2136,7 +2172,8 @@ export default class ReplaysView {
                 }
             });
             const next = el("button",
-                "p3d-replays__tbtn", "\u23ed");
+                "p3d-replays__tbtn");
+            next.innerHTML = transportIcon("next");
             next.type = "button";
             next.setAttribute?.("aria-label", "Next shot");
             next.disabled =

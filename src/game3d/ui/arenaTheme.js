@@ -2309,7 +2309,7 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud .p3d-hud__rotate{top:calc(82px + env(safe-area-inset-top,0px))!important;right:54px}
  #app .px.p3d-hud .p3d-hud__phrases{top:calc(82px + env(safe-area-inset-top,0px))!important;right:8px!important;width:38px!important;height:38px!important}
  #app .p3d-emote__bubble{top:calc(84px + env(safe-area-inset-top,0px));left:86px;right:100px;height:34px}
- #app .px.p3d-hud .p3d-strip{top:calc(84px + env(safe-area-inset-top,0px));left:86px!important;right:100px!important;height:34px}
+ #app .px.p3d-hud .p3d-strip{top:calc(126px + env(safe-area-inset-top,0px));left:86px!important;right:100px!important;height:34px}
  #app .px.p3d-hud .p3d-hud__prize{top:calc(184px + env(safe-area-inset-top,0px));right:6px;width:52px;height:48px}
  #app .px.p3d-hud .p3d-practice-tag{display:none}
  #app .px.p3d-hud .p3d-sound{top:auto;bottom:calc(62px + env(safe-area-inset-bottom,0px));left:8px;width:30px;height:30px}
@@ -2325,7 +2325,10 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
 @media (orientation:landscape) and (max-height:520px){
  #app .px.p3d-hud .p3d-hud__players{top:6px;left:8px;right:8px}
  #app .px.p3d-hud .p3d-player{height:48px;padding:4px 10px 4px 42px;width:252px;max-width:252px}
- #app .px.p3d-hud .p3d-player__row{display:none}
+ #app .px.p3d-hud .p3d-player__row{display:flex;position:absolute;right:10px;bottom:5px}
+ #app .px.p3d-hud .p3d-player:last-child .p3d-player__row{right:auto;left:10px}
+ #app .px.p3d-hud .p3d-player__balls,#app .px.p3d-hud .p3d-player__eight{display:none}
+ #app .px.p3d-hud .p3d-player__group{font-size:10px;letter-spacing:.04em}
  #app .px.p3d-hud .p3d-player__name{max-width:140px}
  #app .px.p3d-hud .p3d-practice-tag{display:none!important}
  #app .px.p3d-hud .p3d-player:last-child{padding:4px 42px 4px 10px;width:264px;max-width:264px}
@@ -2335,7 +2338,7 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
  #app .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:60px!important;left:8px!important;width:68px;height:36px!important;min-height:36px}
  #app .px.p3d-hud .p3d-hud__rotate{top:102px;left:20px!important;width:44px;height:36px}
  #app .px.p3d-english{left:20px;top:144px;width:44px;height:44px}
- #app .p3d-fineaim{left:20px;bottom:58px;height:88px}
+ #app .p3d-fineaim{left:20px;bottom:74px;height:88px}
  #app .px.p3d-hud .p3d-hud__phrases{left:20px!important;bottom:8px!important;width:44px!important;height:38px!important}
  #app .px.p3d-hud .p3d-hud__prize{top:60px;right:10px;width:60px;height:48px}
  #app .px.p3d-power__label{top:116px;left:auto;right:6px;width:72px}
@@ -2349,21 +2352,21 @@ html,body{background:radial-gradient(90% 34% at 50% -4%,rgba(255,214,140,.11),rg
    under the cards with LEAVE + wired sound beside it.
    No share button: no match share link is wired. */
 @media (orientation:portrait) and (max-width:700px){
- #app.p3d-watching .px.p3d-hud .p3d-player{height:92px!important;grid-template-rows:none!important}
+ #app.p3d-watching .px.p3d-hud .p3d-player{height:68px!important}
  #app.p3d-watching .px.p3d-hud .p3d-player__row{display:flex!important}
  #app.p3d-watching .px.p3d-hud .p3d-player__chips{display:flex!important}
  #app.p3d-watching .px.p3d-hud .p3d-hud__players .p3d-turnclock{display:none}
- #app.p3d-watching .px.p3d-hud .p3d-spectator{top:calc(108px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:none;justify-content:center}
- #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(156px + env(safe-area-inset-top,0px))!important;right:62px;width:76px}
- #app.p3d-watching .px.p3d-hud .p3d-sound{top:calc(156px + env(safe-area-inset-top,0px));left:auto;right:10px;width:44px;height:46px}
- #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{top:calc(156px + env(safe-area-inset-top,0px))!important;right:auto;left:10px!important}
+ #app.p3d-watching .px.p3d-hud .p3d-spectator{top:calc(84px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:none;justify-content:center}
+ #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:calc(132px + env(safe-area-inset-top,0px))!important;right:62px;width:76px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:calc(132px + env(safe-area-inset-top,0px));left:auto;right:10px;width:44px;height:46px}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{display:none!important}
 }
 @media (orientation:landscape) and (max-height:520px){
  #app.p3d-watching .px.p3d-hud .p3d-player__chips{display:flex!important}
- #app.p3d-watching .px.p3d-hud .p3d-spectator{top:78px;left:10px;transform:none}
- #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:78px!important;left:auto!important;right:62px;width:84px}
- #app.p3d-watching .px.p3d-hud .p3d-sound{top:78px;left:auto;right:10px;width:44px;height:40px}
- #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{top:126px;right:10px;left:auto!important}
+ #app.p3d-watching .px.p3d-hud .p3d-spectator{top:62px;left:50%;transform:translateX(-50%)}
+ #app.p3d-watching .px.p3d-hud button.p3d-btn.p3d-hud__exit{top:110px!important;left:10px!important;right:auto;width:98px}
+ #app.p3d-watching .px.p3d-hud .p3d-sound{top:110px;left:116px;right:auto;width:44px;height:40px}
+ #app.p3d-watching .px.p3d-hud .p3d-hud__rotate{display:none!important}
 }
 
 `;

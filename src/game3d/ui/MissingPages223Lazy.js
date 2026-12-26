@@ -237,7 +237,8 @@ export class DailySpinView extends BasePage {
                 "Prizes and odds will be printed here before " +
                 "the spin opens — the printed odds will be " +
                 "the real odds."),
-            this._row("Your balance",
+            this._row(this._moneyLive()
+                ? "Your balance" : "Your demo balance",
                 Number.isSafeInteger(this.balanceUnits)
                     ? formatUsdt(this.balanceUnits) : "—"));
         side.appendChild(slices);

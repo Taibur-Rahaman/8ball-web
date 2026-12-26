@@ -1510,13 +1510,16 @@ export const protoPopupScreens = {
             this.el("div", "cut pad c p3d-table-selected", [
                 this.el("div", "r sb p3d-table-money", [
                     this.el("span", "c", [
-                        this.el("span", "lb", "Entry"),
+                        this.el("span", "lb",
+                            state.demo ? "Entry \u00b7 demo" : "Entry"),
                         this.el("span", "h",
                             money(venue.entryUnits),
                             { style: { "--z": "2.4em" } })
                     ], { style: { "--g": ".2em" } }),
                     this.el("span", "c", [
-                        this.el("span", "lb", "Winner gets"),
+                        this.el("span", "lb",
+                            state.demo ? "Winner gets \u00b7 demo"
+                                : "Winner gets"),
                         this.el("span", "h", moneyPrize(prize),
                             { style: { "--z": "2.4em" } }),
                         this.el("span", "t sm m",

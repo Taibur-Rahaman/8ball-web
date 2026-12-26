@@ -80,7 +80,9 @@ ok("Lounge L logo not clipped",
     shared.includes(".ms-screen-lounge .ms-head{margin-top:26px}"));
 ok("BIH PLACE full-width/bottom-left",
     shared.includes(".ms-bih__place{left:16px;right:16px") &&
-    shared.includes("width:min(300px,40vw)"));
+    // Step425B: landscape PLACE narrowed 300->220 toward
+    // Claude FinalBallInHandL (96px PLACE BALL).
+    shared.includes("width:min(220px,32vw)"));
 ok("BIH SHOOT hidden while placing",
     shared.includes("body.p3d-placing .p3d-shoot"));
 
