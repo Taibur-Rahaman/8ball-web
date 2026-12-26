@@ -177,7 +177,7 @@ const CSS = `
 .p3d-rewards__balance{gap:8px;margin-bottom:12px}
 .p3d-rewards__balance span{border:1px solid #283528;border-radius:999px;padding:7px 12px;background:#0d120d;font-size:13px;font-weight:700}
 .p3d-rewards__daily{padding:16px}
-.px .p3d-rewards .p3d-rewards__claim,.p3d-rewards .p3d-rewards__claim{min-height:54px;min-width:150px;border:0;border-radius:14px;background:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);color:#0B0F05;font:800 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer;box-shadow:0 4px 0 #5E8A1C;margin-left:auto}
+.px .p3d-rewards .p3d-rewards__claim,.p3d-rewards .p3d-rewards__claim{min-height:54px;min-width:150px;border:0;border-radius:14px;background:linear-gradient(180deg,#D8FF8A,#C6FF5A 45%,#9BE22D);color:#0B0F05;font:italic 800 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer;box-shadow:0 4px 0 #5E8A1C;margin-left:auto}
 .px .p3d-rewards .p3d-rewards__claim[disabled],.p3d-rewards .p3d-rewards__claim[disabled]{opacity:.55;filter:saturate(.4);cursor:not-allowed;box-shadow:none}
 .px .p3d-rewards .p3d-rewards__soon-btn,.p3d-rewards .p3d-rewards__soon-btn{min-height:46px;min-width:110px;border:1px dashed rgba(247,210,80,.5);border-radius:12px;background:rgba(247,210,80,.07);color:#F7D250;font:800 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em}
 .px .p3d-rewards .p3d-rewards__buy-soon,.p3d-rewards .p3d-rewards__buy-soon{min-height:48px;width:100%;border:1px solid #f7d250;border-radius:12px;background:linear-gradient(180deg,#ffe27a,#f7d250);color:#141005;font:800 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;opacity:.62;filter:saturate(.55);cursor:not-allowed}

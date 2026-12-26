@@ -334,8 +334,13 @@ const CSS = `
 .px.b328-chal [data-flow-state="waiting"]>.r.sb{min-height:0}
 .px.b328-chal [data-flow-state="waiting"]> .r.wr{margin-top:0}
 .px.b328-chal .p3d-chal__card{min-height:60px;padding:8px 12px}
-.px.b328-chal .p3d-chal__meta{white-space:nowrap;overflow:hidden;
- text-overflow:ellipsis}
+/* Step431A: design meta wraps (venue/entry/win + expiry
+   were ellipsised away at 420px). */
+.px.b328-chal .p3d-chal__meta{white-space:normal;overflow:visible;
+ text-overflow:clip;line-height:1.3;overflow-wrap:anywhere}
+.px.b328-chal .p3d-chal__flowcard .t.sm{white-space:normal!important;
+ overflow:visible!important;text-overflow:clip!important;
+ overflow-wrap:anywhere;min-width:0}
 .px.b328-chal .p3d-chal__grid{gap:8px}
 .px.b328-chal .pn.on{gap:8px}
 @media (orientation:landscape) and (max-height:560px){

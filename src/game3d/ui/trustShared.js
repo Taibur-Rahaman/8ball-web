@@ -487,6 +487,8 @@ const CSS = `
  "Barlow Condensed",sans-serif;letter-spacing:.14em;
  text-transform:uppercase;color:#a9b2a2;font-style:normal}
 .px .p3d-trust__all-matches{justify-content:flex-start}
+/* Step431C FinalStatsP/L: 'Match history' sentence case, straight, ink */
+#app .px .p3d-trust__all-matches{text-transform:none!important;font-style:normal!important;color:#eef1e8!important;letter-spacing:.01em}
 .px.ly.pg.p3d-trust-add-home .pt{background:transparent;
  border-bottom:0}
 .px.ly.pg.p3d-trust-add-home .ptitle .h{display:none}

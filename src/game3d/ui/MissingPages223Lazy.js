@@ -240,7 +240,8 @@ export class DailySpinView extends BasePage {
             this._row(this._moneyLive()
                 ? "Your balance" : "Your demo balance",
                 Number.isSafeInteger(this.balanceUnits)
-                    ? formatUsdt(this.balanceUnits) : "—"));
+                    ? formatUsdt(this.balanceUnits,
+                        { fixed2: true }) : "—"));
         side.appendChild(slices);
 
         grid.appendChild(side);

@@ -729,6 +729,11 @@ button.ms-bal,button.ms-bell{cursor:pointer}
    foot in portrait, bottom-left in landscape; tip above
    it; SHOOT hidden while placing. */
 body.p3d-placing .p3d-shoot{display:none!important}
+/* Step431B cycle5: fine aim also hides while placing - the
+   first-foul tip covered it (40x62px overlap at 420x912,
+   ZOOM unreachable under the tip) and there is no aim to
+   trim until the cue ball is placed. */
+body.p3d-placing .p3d-fineaim{display:none!important}
 .ms-bih__place{left:16px;right:16px;width:auto;transform:none;bottom:calc(14px + env(safe-area-inset-bottom));min-height:56px}
 .ms-bih__tip{bottom:calc(84px + env(safe-area-inset-bottom));padding:12px 14px}
 .ms-bih__tip p{margin:4px 0 8px;font-size:13.5px;line-height:1.35}

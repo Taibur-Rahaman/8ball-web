@@ -383,7 +383,11 @@ export const VENUE_SWIPE_CSS = `
  font:700 12.5px var(--fb);letter-spacing:.08em;
  color:#C6FF5A;white-space:nowrap;border:1px solid #283528;
  border-radius:12px;background:rgba(237,239,232,.04)}
+/* Step431A: cue note half-clipped under PLAY in L;
+   portrait keeps it, landscape hides the duplicate line. */
 .px .p3d-table-cue-note{font-size:12px}
+@media (orientation:landscape) and (max-height:560px){
+ .px .p3d-table-cue-note{display:none}}
 .px .px-layer[data-go="play-setup"] .db{padding:2px 16px 8px;
  overflow-x:hidden;overflow-y:auto;min-height:0;flex:1 1 auto}
 .px .px-layer[data-go="play-setup"] .df{flex:none}

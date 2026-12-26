@@ -320,6 +320,18 @@ export default class AimPowerUI {
 
         this.root = document.createElement("div");
         this.root.className = "px p3d-power";
+        // Step431B cycle5 (Claude At-the-table a11y): the meter
+        // is a slider - role, label and value for assistive
+        // tech, focusable for the keyboard path below. It had
+        // none of these; aria-valuenow was null in QA.
+        this.root.setAttribute?.("role", "slider");
+        this.root.setAttribute?.("aria-label",
+            "Power. Pull down, then let go to shoot");
+        this.root.setAttribute?.("aria-valuemin", "0");
+        this.root.setAttribute?.("aria-valuemax", "100");
+        this.root.setAttribute?.("aria-valuenow", "0");
+        this.root.setAttribute?.("aria-orientation", "vertical");
+        this.root.tabIndex = 0;
 
         // The groove the fill rises in, and the grip on top of it.
         this.track = document.createElement("div");
@@ -371,8 +383,10 @@ export default class AimPowerUI {
         this._onDown = this._onDown.bind(this);
         this._onMove = this._onMove.bind(this);
         this._onUp = this._onUp.bind(this);
+        this._onKey = this._onKey.bind(this);
 
         this.root.addEventListener("pointerdown", this._onDown);
+        this.root.addEventListener?.("keydown", this._onKey);
 
         if (typeof window !== "undefined") {
             window.addEventListener("pointermove", this._onMove);
@@ -574,6 +588,62 @@ export default class AimPowerUI {
     }
 
     /**
+     * Keyboard path (Step431B, Claude spec): arrows change
+     * power by 5, Enter shoots, Escape cancels. Same callbacks
+     * and same minimum-power threshold as the pointer path -
+     * Enter below the threshold cancels, never shoots.
+     */
+    _onKey(event) {
+
+        if (!this.interactive || !this.enabled || !event) {
+            return;
+        }
+
+        const key = event.key;
+        const step = key === "ArrowUp" || key === "ArrowRight"
+            ? 0.05
+            : key === "ArrowDown" || key === "ArrowLeft"
+                ? -0.05 : 0;
+
+        if (step !== 0) {
+            event.preventDefault?.();
+            if (!this.isCharging) {
+                this.isCharging = true;
+                this.power = 0;
+                if (this.onPowerStart) this.onPowerStart();
+            }
+            this.power = Math.max(0,
+                Math.min(1, this.power + step));
+            if (this.onPower) this.onPower(this.power);
+            this.update(this.power);
+            return;
+        }
+
+        if (key === "Enter" && this.isCharging) {
+            event.preventDefault?.();
+            this.isCharging = false;
+            const power = this.power;
+            this.power = 0;
+            this.update(0);
+            if (power < MIN_SHOT_POWER) {
+                if (this.onCancel) this.onCancel();
+            } else if (this.onRelease) {
+                this.onRelease(power);
+            }
+            return;
+        }
+
+        if (key === "Escape" && this.isCharging) {
+            event.preventDefault?.();
+            this.isCharging = false;
+            this.power = 0;
+            this.update(0);
+            if (this.onCancel) this.onCancel();
+        }
+
+    }
+
+    /**
      * @param {number} power - 0..1
      *
      * Callers still pass the speed in m/s as a second argument; it
@@ -601,6 +671,9 @@ export default class AimPowerUI {
         if (this.labelPct && this.labelPct.textContent !== pct) {
             this.labelPct.textContent = pct;
         }
+        // Step431B: slider value follows the same percent.
+        this.root.setAttribute?.("aria-valuenow",
+            String(Math.round(p * 100)));
 
     }
 
@@ -622,6 +695,7 @@ export default class AimPowerUI {
         }
 
         this.root.removeEventListener("pointerdown", this._onDown);
+        this.root.removeEventListener?.("keydown", this._onKey);
 
         if (typeof window !== "undefined") {
             window.removeEventListener("pointermove", this._onMove);

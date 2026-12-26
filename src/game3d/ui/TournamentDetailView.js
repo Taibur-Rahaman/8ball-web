@@ -498,8 +498,13 @@ const CSS = `
 .px.p3d-tdet .p3d-tdet__title{display:none}
 .px.p3d-tdet .p3d-tdet__badge{display:none}
 .px.p3d-tdet .p3d-tdet__stats{display:none}
+/* Step431A: subtitle winner amount ellipsised at 420px. */
 .px.p3d-tdet .p3d-tdet__subtitle{display:block;font-size:13px;
- line-height:1.4;white-space:normal}
+ line-height:1.4;white-space:normal;overflow:visible;
+ text-overflow:clip;min-width:0;overflow-wrap:anywhere}
+.px.p3d-tdet .cut.gd.pad.r.wr>.c.f1{min-width:0}
+.px.p3d-tdet .pbd>.cut.gd .p3d-tdet__subtitle{display:block!important;
+ -webkit-line-clamp:unset!important;overflow:visible!important}
 .px.p3d-tdet .b328-bracket-sec{display:none}
 .px.p3d-tdet .p3d-tdet__you{padding:12px 14px;gap:4px}
 .px.p3d-tdet .p3d-tdet__list{gap:14px}

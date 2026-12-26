@@ -389,11 +389,13 @@ const CSS = `
 .px.p3d-friends .p3d-friends__invite{flex-direction:column;align-items:stretch;
  padding:12px 14px;gap:8px}
 .px.p3d-friends .p3d-friends__invite-words{flex:none}
-.px.p3d-friends .p3d-friends__invite-linkrow{display:flex;gap:8px;flex-wrap:nowrap} /* Step425C FinalFriendsL: link+copy+SHARE one row */
+.px.p3d-friends .p3d-friends__invite-linkrow{display:flex;gap:8px;flex-wrap:nowrap}
+.px.p3d-friends .p3d-friends__invite-linkrow{width:100%;box-sizing:border-box}
+.px.p3d-friends .p3d-friends__invite-linkrow .p3d-btn{padding:0 10px} /* Step431C: SHARE inside card edge L */ /* Step425C FinalFriendsL: link+copy+SHARE one row */
 .px.p3d-friends .p3d-friends__invite-linkrow .p3d-btn{flex:none}
 .px.p3d-friends .p3d-friends__invite-link{min-width:0}
-.px.p3d-friends .p3d-friends__invite-link{flex:1 1 150px}
-.px.p3d-friends .p3d-friends__invite-link{flex:1 1 auto;min-width:0;height:42px;
+.px.p3d-friends .p3d-friends__invite-link{flex:1 1 0;min-width:0} /* Step431C: SHARE clipped in 300px L column */
+.px.p3d-friends .p3d-friends__invite-link{flex:1 1 0;min-width:0;height:42px; /* Step431C: basis auto clipped SHARE */
  padding:0 12px;border-radius:11px;border:1px solid var(--ln);
  background:#070907;color:var(--tx);font-size:13px}
 .px.p3d-friends .p3d-friends__split{display:grid;grid-template-columns:1fr 1fr;
@@ -426,8 +428,8 @@ const CSS = `
 .px.p3d-friends .p3d-friends__invite{padding:14px;gap:10px;
   border-radius:16px;background:linear-gradient(180deg,#161F16,#0D120D);
   border:1px solid var(--ln)}
-.px.p3d-friends .p3d-friends__invite-words .lb{
-  font:italic 800 17px/1.1 var(--fc);letter-spacing:.04em;
+#app .px.p3d-friends .p3d-friends__invite-words .lb{
+  font:italic 800 17px/1.1 var(--fc)!important;letter-spacing:.04em; /* Step431C FinalFriends: italic heading, arena .lb straight !important beat it */
   text-transform:uppercase;color:var(--tx)}
 .px.p3d-friends .p3d-friends__invite-words .t{
   font-size:12.5px;line-height:1.4;color:var(--mu)}

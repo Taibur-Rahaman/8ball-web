@@ -183,7 +183,7 @@ const CSS = `
     box-shadow: 0 14px 40px rgba(0,0,0,.6);
 }
 .p3d-profilecard--open { display: block; }
-.p3d-profilecard__name { font-size: 20px; font-weight: 800; margin-bottom: 12px; overflow-wrap: anywhere; }
+.px .p3d-profilecard__name.h { font-style:normal; text-transform:none; font-size: 20px; font-weight: 800; /* Step431C FinalPlayerCard: name straight */ margin-bottom: 12px; overflow-wrap: anywhere; }
 .p3d-profilecard__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 560px) {
     .p3d-drawer { left: 0; right: 0; bottom: 0; width: 100vw; height: min(78dvh, 640px); border-radius: 16px 16px 0 0; }
@@ -326,6 +326,7 @@ const CSS = `
  cursor:pointer;text-align:left;color:var(--tx)}
 .p3d-profilecard__action:hover{background:rgba(198,255,90,.07)}
 .p3d-profilecard__action-label{font-size:15px;font-weight:700}
+.p3d-profilecard__actions .p3d-profilecard__action:first-child .p3d-profilecard__action-label{color:#C6FF5A} /* Step431C: Challenge lime as design */
 .p3d-profilecard__action-sub{font-size:12.5px;color:var(--mu)}
 .p3d-profilecard__report{margin-top:14px}
 .p3d-profilecard__report-title{font-size:15px;font-weight:700;margin:0 0 8px}

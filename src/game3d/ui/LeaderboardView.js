@@ -666,7 +666,9 @@ const CSS = `
    upright (design), rows design pitch in portrait,
    own-position label quieter than the bar itself. */
 .px.p3d-board .p3d-board__league .h{font-style:normal}
-@media (orientation:portrait){.px.p3d-board .p3d-board__list .p3d-board__row{min-height:56px}}
+@media (orientation:portrait){.px.p3d-board .p3d-board__list .p3d-board__row{min-height:50px}}
+/* Step431C FinalRanksP/L: tabs sentence case as design (labels already are) */
+#app .px.p3d-board .tb button,#app .px.p3d-board .sg button{text-transform:none;letter-spacing:.01em}
 .px.p3d-board .p3d-board__youlabel{color:#a9b2a2}
 
 `;
@@ -1574,7 +1576,7 @@ export default class LeaderboardView {
         titles.append(title,
             el("span", "t sm m",
                 "Points are the rating you gained this week."));
-        left.append(protoIcon(this.doc, "crest", 3.4), titles);
+        left.append(protoIcon(this.doc, "trophy", 3.4), titles);
         // Step353 batch3: week card compaction - the reset
         // moment was printed three times (title / RESETS IN /
         // Monday line) at ~2x design height, pushing every

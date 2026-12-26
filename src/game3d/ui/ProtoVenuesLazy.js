@@ -198,6 +198,28 @@ const VENUE_CSS = `
 @media (orientation:landscape) and (max-height:560px){
  .px.p3d-venues-page .ptitle .bk{width:42px;height:42px;
   min-width:42px;min-height:42px}}
+/* Step431A: manual counts refresh (Sir venues refresh) +
+   landscape card fit: Entry128/DEPOSIT SOON overlapped the
+   win amount and room names ellipsised beside the crowd
+   pill at 912x420. */
+.px .p3d-venues-refresh{flex:none;width:40px;height:40px;min-width:40px;
+ border-radius:12px;border:1px solid #283528;background:#10160f;
+ color:#C6FF5A;font-size:19px;line-height:1;cursor:pointer;
+ display:grid;place-items:center}
+.p3d-venues-refresh[disabled]{opacity:.45;cursor:wait}
+@media (orientation:landscape) and (max-height:560px){
+ .p3d-venues-refresh{width:36px;height:36px;min-width:36px}
+ .px .p3d-vcard{padding:10px}
+ .px .p3d-vcard__room{font-size:10.5px;gap:4px}
+ .px .p3d-vcard__crowd{font-size:9.5px;padding:2px 4px;gap:3px}
+ .px .p3d-vcard__crowd span{font-size:9.5px}
+ .px .p3d-vcard__money{font-size:11px!important;gap:3px;flex-wrap:nowrap}
+ .px .p3d-vcard__money>span{font-size:11px!important}
+ .px .p3d-vcard__crowd,.px .p3d-vcard__crowd span{font-size:10px!important}
+ .px .p3d-vcard__room{font-size:11px!important}
+ .px .p3d-vcard .b.s.p3d-vcard__play{font-size:8.5px;
+  padding:0 4px;min-height:17px;height:17px}
+}
 @media (min-width:1000px){
  /* Step385B: DEPOSIT SOON chip wrapped under money line on
     high-entry cards, misaligning rows. */
@@ -460,7 +482,24 @@ export class ProtoVenues {
         }
         // Step427A subheading sweep: no step label, no mode
         // caption - the segment row speaks for itself.
-        left.append(sgMode);
+        const refreshBtn = el("button",
+            "p3d-venues-refresh", "\u21bb");
+        refreshBtn.type = "button";
+        refreshBtn.setAttribute("aria-label",
+            "Refresh venue counts");
+        refreshBtn.title = "Refresh venue counts";
+        refreshBtn.addEventListener("click", () => {
+            if (refreshBtn.disabled) return;
+            refreshBtn.disabled = true;
+            refreshBtn.setAttribute("aria-busy", "true");
+            Promise.resolve(this.refreshActivity())
+                .catch(() => {})
+                .finally(() => {
+                    refreshBtn.disabled = false;
+                    refreshBtn.removeAttribute("aria-busy");
+                });
+        });
+        left.append(sgMode, refreshBtn);
         const sgFilter = el("div", "sg p3d-venues-tier");
         for (const id of VENUE_TIERS) {
             const label = id === "all" ? "ALL" : id.toUpperCase();

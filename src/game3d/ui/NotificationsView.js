@@ -150,6 +150,8 @@ const CSS = `
 
 /* Wave 26 B16: prototype mail page over the real list. */
 .px.p3d-notifications { display:flex; flex-direction:column; }
+/* Step431C FinalNotificationsP/L: tabs sentence case */
+#app .px.p3d-notifications .tb button,#app .px.p3d-notifications .sg button{text-transform:none;letter-spacing:.01em}
 .px:not(.P) .pst { display:none; }
 .px .p3d-notifications__card { width:100%; max-width:none; height:100%; max-height:none; padding:0; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; overflow:hidden; }
 .px .p3d-notifications__list { gap:.4em; padding:0; }

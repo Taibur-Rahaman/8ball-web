@@ -596,6 +596,10 @@ const CSS = `
    stays reachable via arrows + Coming up; hide spine in L. */
 @media (orientation:landscape) and (max-height:560px){
  .px.b328-ko .b328-ko__peek{display:none}}
+/* Step431A: intro fee line ellipsised in L ("after the
+   10...") - wrap to full height, never clip. */
+.px.b328-ko .pbd>.b328-ko__intro{white-space:normal!important;overflow:visible!important;
+ text-overflow:clip!important;height:auto;flex:none;line-height:1.35}
 
 `;
 
